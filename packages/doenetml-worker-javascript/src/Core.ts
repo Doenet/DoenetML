@@ -1,4 +1,6 @@
+import type { RootNameChanges } from "@doenet/doenetml-worker";
 import ParameterStack from "./ParameterStack";
+import { fieldPathOfResponseSource } from "./utils/responseFieldPath";
 import { codedDiagnostic } from "./utils/diagnostics";
 // `Numerics.js` is still JavaScript; cast at the import site once.
 // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -33,11 +35,21 @@ import { DependencyHandler } from "./core/dependencies";
 import { ActionTriggerScheduler } from "./core/ActionTriggerScheduler";
 import { AutoSubmitManager } from "./core/AutoSubmitManager";
 import { addComponents } from "./core/ComponentBuilder";
+import {
+    componentsReferencedWhole,
+    unexpandedReferenceWouldFit,
+} from "./core/ChildMatcher";
+import { ENTERED_BY_CORE, hasUnenteredEdit } from "./utils/input";
+import { CircularDependencyError } from "./core/dependencies/CircularDependencyError";
 import { CompositeReplacementUpdater } from "./core/CompositeReplacementUpdater";
-import { DiagnosticsManager } from "./core/DiagnosticsManager";
+import {
+    DiagnosticsManager,
+    type ErrorsAfterLoad,
+} from "./core/DiagnosticsManager";
 import { EssentialValueWriter } from "./core/EssentialValueWriter";
 import { navigateToTarget } from "./core/NavigationHandler";
 import { ProcessQueue } from "./core/ProcessQueue";
+import { refreshRootNames } from "./core/ResolverAdapter";
 import { RendererInstructionBuilder } from "./core/RendererInstructionBuilder";
 import { StalenessPropagator } from "./core/StalenessPropagator";
 import { StatePersistence } from "./core/StatePersistence";
@@ -46,9 +58,20 @@ import { UpdateExecutor } from "./core/UpdateExecutor";
 import { VisibilityTracker } from "./core/VisibilityTracker";
 import * as nameResolver from "./StateVariableNameResolver";
 import { numberAnswers } from "./utils/answer";
+import { buildReaderWritableIndex } from "./utils/readerWritable";
+import { changeContext } from "./utils/decidedByDoenetML";
 
 /** A coded diagnostic `ChildMatcher` recorded for `Core` to raise later. */
-type UnmatchedChildren = { code: DiagnosticCode; args: DiagnosticArgs };
+type UnmatchedChildren = {
+    code: DiagnosticCode;
+    args: DiagnosticArgs;
+    /**
+     * Where the first child it names is written, to mark it at when the
+     * parent is the `<document>`, which is written nowhere or around
+     * everything (DIAGNOSTICS-2.4).
+     */
+    child?: { position?: any; sourceDoc?: number };
+};
 
 /**
  * Constructor arguments passed in from `CoreWorker`. The resolver callbacks
@@ -65,6 +88,12 @@ export interface CoreOptions {
     flags: Record<string, any>;
     allDoenetMLs: string[];
     preliminaryDiagnostics?: any;
+    /**
+     * What happens to an error reported after load (DIAGNOSTICS-1.1,
+     * `ErrorsAfterLoad`). Left out, `"assert"` in tests and `"warn"` in a
+     * browser (`defaultErrorsAfterLoad`).
+     */
+    errorsAfterLoad?: ErrorsAfterLoad;
     activityId: string;
     cid: string | null;
     docId: string;
@@ -82,7 +111,7 @@ export interface CoreOptions {
     replaceIndexResolutionsInResolver?: (...args: any[]) => any;
     deleteNodesFromResolver?: (...args: any[]) => any;
     resolvePath?: (...args: any[]) => any;
-    calculateRootNames?: () => { names: Record<ComponentIdx, any> };
+    updateRootNames?: (reportAll: boolean) => RootNameChanges;
     updateRenderersCallback: (...args: any[]) => any;
     reportScoreAndStateCallback: (...args: any[]) => any;
     requestAnimationFrame: (...args: any[]) => any;
@@ -142,6 +171,30 @@ export default class Core {
     doenetML: string;
     allDoenetMLs: string[];
     serializedDocument: any;
+    /**
+     * The components a reader can write to, found from the serialized
+     * document at load (`buildReaderWritableIndex`): the pass that marks
+     * what a reader can change.
+     */
+    readerWritable: Set<ComponentIdx> = new Set();
+    /**
+     * The components a reader drags in a graph only to place them (a
+     * `<number>`, a `<math>`), which changes their `anchor` alone, found
+     * with {@link readerWritable} and, like it, kept current as components
+     * are made after load (an iteration of a repeat).
+     */
+    readerPlaced: Set<ComponentIdx> = new Set();
+    /**
+     * The components the DoenetML references whole (`$aw`, `copy="$aw"`),
+     * so a tag placed where no parent uses it is not warned of when it is
+     * defined there to be used where it is referenced (`ChildMatcher.ts`).
+     * Found from the serialized document at load, and, like
+     * {@link readerWritable}, kept current as components are made after load
+     * (an iteration of a repeat, whose references name its own components).
+     * A name read after an index (`$r[1].aw`) is kept as the text
+     * `"<index of r>.aw"` (`referencedAfterIndex` in `ChildMatcher.ts`).
+     */
+    componentsReferencedWhole: Set<ComponentIdx | string> = new Set();
     nComponentsInit: number;
     cid: string | null;
     flags: Record<string, any>;
@@ -186,8 +239,8 @@ export default class Core {
     replaceIndexResolutionsInResolver?: (...args: any[]) => any;
     deleteNodesFromResolver?: (...args: any[]) => any;
     resolvePath?: (...args: any[]) => any;
-    calculateRootNames?: () => { names: Record<ComponentIdx, any> };
-    rootNames: Record<ComponentIdx, any> | undefined;
+    updateRootNames?: (reportAll: boolean) => RootNameChanges;
+    rootNames: Record<ComponentIdx, string>;
 
     // ─── Host callbacks ───────────────────────────────────────────────────
     updateRenderersCallback: (...args: any[]) => any;
@@ -206,6 +259,75 @@ export default class Core {
     requestedVariant?: Record<string, any>;
     receivedStateVariableChanges: boolean;
     cumulativeStateVariableChanges: any;
+    /**
+     * The `stateId`s a reader's own action has written to, in this session or
+     * a previous one, and the `stateId`s whose entries were merged in from
+     * `essentialValuesSavedInDefinition` — the values ordinary *definitions*
+     * computed, which the reader's first interaction anywhere flushes into
+     * `cumulativeStateVariableChanges` document-wide.
+     *
+     * `StatePersistence` saves an entry unless it is in the second set and not
+     * in the first: what a definition computed and no reader ever touched. That
+     * is what made working one exercise persist state for every other exercise
+     * on a page — none of it the reader's, and all of it recomputed identically
+     * on a fresh load of the same document under the same variant
+     * (Doenet/DoenetML#1940).
+     *
+     * Two sets rather than one, and phrased as "drop what is known to be only a
+     * definition's" rather than "keep what is known to be the reader's", so an
+     * entry that arrives by some route neither set knows about is saved rather
+     * than silently dropped. The failure mode of a bookkeeping slip should not
+     * be losing a reader's work.
+     *
+     * The values stay in `cumulativeStateVariableChanges` either way: a partial
+     * write to an array merges into whatever entry is recorded there, and the
+     * definition path is what puts the `mergeObject` base in place (see
+     * `EssentialValueWriter.mergeIntoCumulative`). The filter is applied on the
+     * way out, in `buildDocStatePayload`, where both of `performUpdate`'s
+     * passes have already run — so a component touched for the first time in
+     * the current update is already accounted for.
+     */
+    readerTouchedStateIds!: Set<string>;
+    definitionSetStateIds!: Set<string>;
+    /**
+     * The input the reader is editing: the last to receive an edit not yet
+     * entered (`setComponentNeedingUpdateValue`), until it is entered, is
+     * withheld or deleted (`inputNoLongerFocused`), or is disabled
+     * (`_stopEditingIfDisabled`), none of which it can be while focused.
+     * Kept only in memory: after a reload nothing is being edited (SAVING-2.4).
+     */
+    componentBeingEdited: number | null = null;
+    /**
+     * Called each time a change an action asks for is refused because a
+     * component, or a source it shadows, is `fixed` or has `fixLocation`. Not
+     * called for a change asked for by an action that action set off (one
+     * triggered by a change, or chained to it). Unset in a viewer, where a
+     * refused change is only logged; the headless core sets it to reject the
+     * action that asked for the change.
+     */
+    onChangeRefused?: (refusal: {
+        componentIdx: ComponentIdx;
+        stateVariable: string;
+        reason: "fixed" | "fixLocation";
+    }) => void;
+    /**
+     * Inputs made, or shown again, since unentered edits were last committed
+     * (`commitUnenteredEdits`, SAVING-2.4), and the input an `extend` withheld or
+     * deleted while edited extends (`inputNoLongerFocused`), and the input
+     * being edited once it is disabled (`_stopEditingIfDisabled`): each of
+     * those that shows an edit not entered, other than the edit of the input
+     * being edited, is committed.
+     */
+    inputsToCommit: Set<number> = new Set();
+    /**
+     * What an update has written to each `stateId` but not yet merged into
+     * `cumulativeStateVariableChanges`, which it does at its end
+     * (`performUpdate`): the values written, in the order written. A component
+     * deleted before then with its saved state kept (`deleteComponents`'
+     * `keepSavedStateFor`) has them merged as it is deleted, so they are kept
+     * with the rest.
+     */
+    unsavedWrites!: Map<string, Record<string, any>[]>;
     canonicalGeneratedVariantString?: string;
     canonicalDocVariantStrings?: string[];
     coreInfoString?: string;
@@ -243,6 +365,11 @@ export default class Core {
      * evaluation to gate definition arguments during initial document
      * construction. */
     initialAddPhase?: boolean;
+    /** Wall-clock milliseconds of each phase of the initial document build,
+     * keyed by phase name with a `total`, recorded by
+     * `ComponentBuilder.addComponents` on `initialAdd`. Read by the
+     * performance harness (Doenet/DoenetML#2026, #2126); diagnostic only. */
+    loadPhaseTimings?: Record<string, number>;
 
     // ─── Manager instances ────────────────────────────────────────────────
     diagnosticsManager: DiagnosticsManager;
@@ -273,6 +400,7 @@ export default class Core {
         flags,
         allDoenetMLs,
         preliminaryDiagnostics,
+        errorsAfterLoad,
         activityId,
         cid,
         docId,
@@ -290,7 +418,7 @@ export default class Core {
         replaceIndexResolutionsInResolver,
         deleteNodesFromResolver,
         resolvePath,
-        calculateRootNames,
+        updateRootNames,
         updateRenderersCallback,
         reportScoreAndStateCallback,
         requestAnimationFrame,
@@ -314,9 +442,10 @@ export default class Core {
             replaceIndexResolutionsInResolver;
         this.deleteNodesFromResolver = deleteNodesFromResolver;
         this.resolvePath = resolvePath;
-        this.calculateRootNames = calculateRootNames;
+        this.updateRootNames = updateRootNames;
 
-        this.rootNames = this.calculateRootNames?.().names;
+        this.rootNames = {};
+        refreshRootNames(this, true);
 
         this.updateRenderersCallback = updateRenderersCallback;
         this.reportScoreAndStateCallback = reportScoreAndStateCallback;
@@ -330,7 +459,11 @@ export default class Core {
 
         this.diagnosticsManager = new DiagnosticsManager({
             preliminaryDiagnostics,
+            errorsAfterLoad,
         });
+        this.diagnosticsManager.isShown = (componentIdx: number) =>
+            this.isComponentShown(componentIdx);
+        this.diagnosticsManager.sources = allDoenetMLs;
 
         this.numerics = new (Numerics as any)();
         this.flags = flags;
@@ -360,6 +493,14 @@ export default class Core {
             performAction: this.performAction.bind(this),
             triggerChainedActions: this.triggerChainedActions.bind(this),
             updateRenderers: this.updateRenderers.bind(this),
+            // Writes a component can undo: a `rigid` polyline's drag that
+            // couldn't be rigid (`EssentialValueWriter.beginTentativeWrites`).
+            beginTentativeWrites: () =>
+                this.essentialValueWriter.beginTentativeWrites(),
+            endTentativeWrites: (args: any) =>
+                this.essentialValueWriter.endTentativeWrites(args),
+            undoTentativeWrites: (args: any) =>
+                this.essentialValueWriter.undoTentativeWrites(args),
             requestRecordEvent: this.requestRecordEvent.bind(this),
             requestAnimationFrame: this.requestAnimationFrame.bind(this),
             cancelAnimationFrame: this.cancelAnimationFrame.bind(this),
@@ -379,6 +520,48 @@ export default class Core {
             // reach core through `svComponent.coreFunctions`.
             getStateVariableValue: this.getStateVariableValue, // bound above
             addDiagnostic: this.addDiagnostic.bind(this),
+            // The path of the source of an `<answer>`'s response, from the
+            // answer, for the `submitted` event (ANSWERS-1.2).
+            fieldPathOfResponseSource: ({
+                answerIdx,
+                sourceIdx,
+            }: {
+                answerIdx: number;
+                sourceIdx: number;
+            }) =>
+                fieldPathOfResponseSource({
+                    rootNames: this.rootNames,
+                    resolvePath: this.resolvePath,
+                    answerIdx,
+                    sourceIdx,
+                }),
+            // Whether the component at `componentIdx` is withheld from what
+            // is shown (a case not shown, an iteration a repeat no longer
+            // has), for an action not to act on it (SAVING-1.1, #2152). An index
+            // with no component, as one reserved for a list entry, is not.
+            componentIsWithheld: async (componentIdx: number) =>
+                Boolean(
+                    await this._components[componentIdx]?.stateValues
+                        .isInactiveCompositeReplacement,
+                ),
+            // What a save holds of an unlinked copy, by the copy's stateId:
+            // its snapshot, with what decided what it made
+            // (`heldCopySnapshot`, `readHeldCopySnapshot`).
+            savedCopySnapshot: (stateId: string) =>
+                this.cumulativeStateVariableChanges?.__copySnapshots?.[stateId],
+            // The component with `stateId`, if one is made, for an unlinked
+            // copy to find the `<conditionalContent>` a save held it was
+            // made through (`heldSourceInCase` in `Copy.js`).
+            // What can change as a reader works, for a component to decide
+            // the level of a diagnostic it reports (DIAGNOSTICS-2.2,
+            // `utils/decidedByDoenetML.ts`). Good only while the components
+            // stay as they are.
+            changeContext: () => changeContext(this),
+            componentOfStateId: (stateId: string) => {
+                const component =
+                    this._components[this.componentIdxByStateId[stateId]];
+                return component?.stateId === stateId ? component : undefined;
+            },
         };
 
         this.updateInfo = {
@@ -413,6 +596,19 @@ export default class Core {
             JSON.stringify(stateVariableChanges, serializedComponentsReplacer),
             serializedComponentsReviver,
         );
+
+        // Everything restored from a previous session was saved as the
+        // reader's work, so it stays theirs now — otherwise re-saving would
+        // quietly drop it. A `__`-prefixed key (`__componentTypes`) is
+        // reserved, rather than a component's entry, and
+        // `buildDocStatePayload` carries every `__` key across regardless.
+        this.readerTouchedStateIds = new Set(
+            Object.keys(this.cumulativeStateVariableChanges).filter(
+                (stateId) => !stateId.startsWith("__"),
+            ),
+        );
+        this.definitionSetStateIds = new Set();
+        this.unsavedWrites = new Map();
 
         this.requestedVariantIndex = requestedVariantIndex;
         this.requestedVariant = requestedVariant;
@@ -460,6 +656,21 @@ export default class Core {
         this.doenetMLNewlines = findAllNewlines(this.allDoenetMLs[0]);
 
         let serializedComponents = [deepClone(this.serializedDocument)];
+
+        // What a reader can write to, read from the whole document, the
+        // content of a case not shown included, before it is dropped. It
+        // marks the serialized components it finds, so a component made
+        // from one later (an iteration of a repeat) is added as it is made.
+        this.readerPlaced = new Set();
+        this.readerWritable = buildReaderWritableIndex(
+            serializedComponents[0],
+            this.componentInfoObjects,
+            this.readerPlaced,
+        );
+
+        this.componentsReferencedWhole = componentsReferencedWhole(
+            serializedComponents[0],
+        );
 
         // The serialized document is consumed only by the clone above;
         // release it so the worker does not retain a full serialized copy
@@ -533,6 +744,8 @@ export default class Core {
         // Reset the process queue (see ProcessQueue.ts) so a previous
         // run does not leak into this document.
         this.processQueue.reset();
+        this.componentBeingEdited = null;
+        this.inputsToCommit = new Set();
 
         this.dependencies = new DependencyHandler({
             _components: this._components,
@@ -628,17 +841,9 @@ export default class Core {
             serializedComponentsReplacer,
         );
 
-        if (this.cumulativeStateVariableChanges.__componentNeedingUpdateValue) {
-            await this.performAction({
-                actionName: "updateValue",
-                componentIdx:
-                    this.componentIdxByStateId[
-                        this.cumulativeStateVariableChanges
-                            .__componentNeedingUpdateValue
-                    ],
-                args: { doNotIgnore: true },
-            });
-        }
+        // An input restored with an edit not entered shows it no longer
+        // (SAVING-2.4): nothing is being edited after a reload.
+        await this.commitUnenteredEdits();
 
         if (!this.receivedStateVariableChanges) {
             // TODO: find a way to delay this until after sending the result.
@@ -664,17 +869,46 @@ export default class Core {
                 let parent = this._components[Number(componentIdxStr)];
                 const unmatched =
                     this.unmatchedChildren[Number(componentIdxStr)];
+                if (
+                    this.isInsideError(parent) &&
+                    (parent.activeChildren ?? []).every((child: any) =>
+                        unexpandedReferenceWouldFit({
+                            core: this,
+                            parent,
+                            child,
+                        }),
+                    )
+                ) {
+                    // A component in error, such as an `<evaluate>` whose
+                    // `input` is `doenet-e0094`, is not expanded, so a
+                    // reference in its attributes is left a `_copy`, which
+                    // nothing matches. Its error is reported at its cause:
+                    // one cause, one diagnostic (DIAGNOSTICS-2.4). A reference to
+                    // what wouldn't fit there either (`grid="$P"` of a
+                    // point) has a cause of its own, and is reported.
+                    continue;
+                }
+                // at the parent, or, for the `<document>` (written nowhere,
+                // or written around everything), at the first child it
+                // names (DIAGNOSTICS-2.4)
+                const where =
+                    parent.position && parent.componentType !== "document"
+                        ? parent
+                        : (unmatched.child ?? parent);
                 this.addDiagnostic(
                     codedDiagnostic({
                         type: "warning",
                         code: unmatched.code,
                         args: unmatched.args,
-                        position: parent.position,
-                        sourceDoc: parent.sourceDoc,
+                        position: where?.position,
+                        sourceDoc: where?.sourceDoc,
                     }),
                 );
             }
         }
+
+        // The document has loaded: every error is decided by now (DIAGNOSTICS-1.1).
+        this.diagnosticsManager.markLoaded();
 
         let diagnostics: any = undefined;
         if (this.hasPendingDiagnostics) {
@@ -682,6 +916,28 @@ export default class Core {
         }
 
         return { ...returnResult, diagnostics };
+    }
+
+    /**
+     * Whether `component` or a component it is in (as a child or as an
+     * attribute) has become an `_error` in its place.
+     */
+    isInsideError(component: any): boolean {
+        const seen = new Set<number>();
+        let current = component;
+        while (current && !seen.has(current.componentIdx)) {
+            seen.add(current.componentIdx);
+            const live = this._components[current.componentIdx];
+            if (live?.componentType === "_error") {
+                return true;
+            }
+            const parentIdx = (live ?? current).parentIdx;
+            current =
+                parentIdx === undefined
+                    ? undefined
+                    : this._components[parentIdx];
+        }
+        return false;
     }
 
     async onDocumentFirstVisible(): Promise<void> {
@@ -713,6 +969,19 @@ export default class Core {
     get componentsWithChangedChildrenToRender(): any {
         return this.rendererInstructionBuilder
             .componentsWithChangedChildrenToRender;
+    }
+
+    /**
+     * The variables whose change `component`'s renderer is sent, keyed by
+     * name: those of its type (`rendererVariablesByComponentType`), or, for
+     * a value reference (`_ref`), the ones it names, which are none unless
+     * it is drawn (`ValueRef.rendererVariables`).
+     */
+    rendererVariablesOf(component: any): Record<string, any> {
+        return (
+            component.rendererVariables ??
+            this.rendererVariablesByComponentType[component.componentType]
+        );
     }
 
     get rendererState(): any {
@@ -757,6 +1026,42 @@ export default class Core {
         return this.diagnosticsManager.addDiagnostic(diagnostic);
     }
 
+    /**
+     * Whether component `componentIdx` exists and is not inside content a
+     * composite withholds (`replacementsToWithhold`), as a
+     * `<conditionalContent>` withholds a case that is not chosen: neither it
+     * nor any component it is inside, through parents and the composites
+     * that made them, is withheld.
+     */
+    isComponentShown(componentIdx: number): boolean {
+        let component: any = this._components[componentIdx];
+        if (!component) {
+            return false;
+        }
+        while (component) {
+            let replacement = component;
+            while (replacement.replacementOf) {
+                const composite = replacement.replacementOf;
+                const withheld = composite.replacementsToWithhold ?? 0;
+                if (withheld > 0) {
+                    const ind = composite.replacements.findIndex(
+                        (x: any) =>
+                            x?.componentIdx === replacement.componentIdx,
+                    );
+                    if (ind >= composite.replacements.length - withheld) {
+                        return false;
+                    }
+                }
+                replacement = composite;
+            }
+            component =
+                component.parentIdx === undefined
+                    ? undefined
+                    : this._components[component.parentIdx];
+        }
+        return true;
+    }
+
     getSourceLocationForComponent(component: ComponentInstance): {
         position: any;
         sourceDoc: number | undefined;
@@ -766,6 +1071,65 @@ export default class Core {
 
     async updateRendererInstructions(args: any): Promise<any> {
         return this.rendererInstructionBuilder.updateRendererInstructions(args);
+    }
+
+    componentsOnVisibleGraphs(targets: number[]): Set<number> {
+        return this.rendererInstructionBuilder.componentsOnVisibleGraphs(
+            targets,
+        );
+    }
+
+    async updateRenderersForComponents(
+        componentIndices: Iterable<number>,
+        sourceInformation: any = {},
+        actionId?: string,
+    ): Promise<void> {
+        return this.rendererInstructionBuilder.updateRenderersForComponents(
+            componentIndices,
+            sourceInformation,
+            actionId,
+        );
+    }
+
+    scheduleDeferredRendererUpdate(
+        sourceInformation: any = {},
+        actionId?: string,
+    ): void {
+        return this.rendererInstructionBuilder.scheduleDeferredRendererUpdate(
+            sourceInformation,
+            actionId,
+        );
+    }
+
+    async updateOnScreenRenderers(
+        targets: number[],
+        sourceInformation: any = {},
+        actionId?: string,
+    ): Promise<void> {
+        return this.rendererInstructionBuilder.updateOnScreenRenderers(
+            targets,
+            sourceInformation,
+            actionId,
+        );
+    }
+
+    async flushPendingRenderers(): Promise<void> {
+        return this.rendererInstructionBuilder.flushPendingRenderers();
+    }
+
+    /**
+     * Record whether a block is near the viewport, and when it has just come
+     * near, wake the idle lane so anything it was holding there goes out first.
+     */
+    recordRenderVisibility(
+        componentIdx: number,
+        report: { isVisible?: boolean; isNear?: boolean },
+    ): void {
+        if (
+            this.visibilityTracker.recordRenderVisibility(componentIdx, report)
+        ) {
+            this.rendererInstructionBuilder.scheduleIdleRendererFlush();
+        }
     }
 
     async initializeRenderedComponentInstruction(
@@ -836,20 +1200,6 @@ export default class Core {
         );
     }
 
-    findCaseInsensitiveMatches({
-        stateVariables,
-        componentClass,
-    }: {
-        stateVariables: any;
-        componentClass: any;
-    }): any {
-        return nameResolver.findCaseInsensitiveMatches({
-            stateVariables,
-            componentClass,
-            componentInfoObjects: this.componentInfoObjects,
-        });
-    }
-
     matchPublicStateVariables({
         stateVariables,
         componentClass,
@@ -878,14 +1228,14 @@ export default class Core {
         });
     }
 
-    publicCaseInsensitiveAliasSubstitutions({
+    publicAliasSubstitutions({
         stateVariables,
         componentClass,
     }: {
         stateVariables: any;
         componentClass: any;
     }): any {
-        return nameResolver.publicCaseInsensitiveAliasSubstitutions({
+        return nameResolver.publicAliasSubstitutions({
             stateVariables,
             componentClass,
             componentInfoObjects: this.componentInfoObjects,
@@ -973,8 +1323,39 @@ export default class Core {
 
     // → processQueue
 
-    requestAction(args: any): any {
-        return this.processQueue.requestAction(args);
+    /**
+     * Run an action, and say in the reply whether a renderer batch was sent
+     * for it (`rendererUpdateSent`). The reply and the batch reach the viewer
+     * on different message channels, so the reply can arrive first; the
+     * viewer then keeps the value an input showed ahead of core until the
+     * batch arrives, and when no batch was sent it lets go of the value at
+     * once instead of waiting for one that is not coming.
+     */
+    async requestAction(args: any): Promise<any> {
+        const actionId: string | undefined = args?.args?.actionId;
+        try {
+            const result = await this.processQueue.requestAction(args);
+            if (
+                actionId !== undefined &&
+                result !== null &&
+                typeof result === "object"
+            ) {
+                return {
+                    ...result,
+                    rendererUpdateSent:
+                        this.rendererInstructionBuilder.actionsWithRendererUpdate.has(
+                            actionId,
+                        ),
+                };
+            }
+            return result;
+        } finally {
+            if (actionId !== undefined) {
+                this.rendererInstructionBuilder.actionsWithRendererUpdate.delete(
+                    actionId,
+                );
+            }
+        }
     }
 
     async requestUpdate(args: any): Promise<any> {
@@ -993,6 +1374,148 @@ export default class Core {
 
     async performUpdate(args: any): Promise<any> {
         return this.updateExecutor.performUpdate(args);
+    }
+
+    /**
+     * Commit the edit not entered of each input made, or shown again, since
+     * this was last run (`inputsToCommit`), other than the input being edited
+     * (`componentBeingEdited`): its `immediateValue` becomes its `value`, as
+     * when the reader enters it (its `updateValue` action), so an input that
+     * isn't focused never shows an edit that wasn't entered (SAVING-2.4).
+     * Such an input was made from saved state (at load, or in a case shown
+     * again), carried by a `copyWithState` of an input with an edit not
+     * entered, or withheld while the reader edited it; or it is extended by
+     * an input withheld or deleted while the reader edited it.
+     *
+     * A disabled input can't be focused, so it is treated as one withheld
+     * (SAVING-2.4): one made disabled is committed as it is made, and
+     * the input being edited is committed once it is disabled, and is no
+     * longer being edited. Its edit is entered with the `answered` event a
+     * blur would record. Under `flags.readOnly`, an edit is entered with no
+     * event and nothing saved (SAVING-2.4). Both are asked of the action
+     * with `ENTERED_BY_CORE`, which a reader's action can't carry.
+     *
+     * Run at the end of load and after each update or action request
+     * (`ProcessQueue`), never during an update. Each input is committed on
+     * its own: an error committing one is logged, and the others are still
+     * committed (#2614 item 6). A cycle is not caught: at load, the
+     * document is built again around it (DIAGNOSTICS-2.5, `rebuildAroundLoadCycle`);
+     * after load, it stops the document, as anywhere else. Skipped: an input withheld (committed when
+     * shown again), and an input showing the edit of the input being edited,
+     * with the same source (`sourceOfInput`): the input itself, what it
+     * extends, or an `extend` of either.
+     */
+    async commitUnenteredEdits(): Promise<void> {
+        while (true) {
+            // checked again after each round: committing an input can
+            // disable the input being edited
+            await this._stopEditingIfDisabled();
+            if (this.inputsToCommit.size === 0) {
+                break;
+            }
+            const candidates = [...this.inputsToCommit];
+            this.inputsToCommit.clear();
+            const edited =
+                this.componentBeingEdited === null
+                    ? null
+                    : this.sourceOfInput(this.componentBeingEdited);
+            for (const componentIdx of candidates) {
+                try {
+                    await this._commitUnenteredEdit(componentIdx, edited);
+                } catch (e) {
+                    if (e instanceof CircularDependencyError) {
+                        throw e;
+                    }
+                    console.error(e);
+                }
+            }
+        }
+    }
+
+    /**
+     * Commit the edit not entered of the input `componentIdx`, unless it is
+     * gone, withheld, shows no such edit, or shows the edit of the input
+     * being edited, whose source is `edited` (`commitUnenteredEdits`).
+     */
+    async _commitUnenteredEdit(
+        componentIdx: number,
+        edited: number | null,
+    ): Promise<void> {
+        const component = this._components[componentIdx];
+        if (
+            !component ||
+            this.sourceOfInput(componentIdx) === edited ||
+            (await component.stateValues.isInactiveCompositeReplacement) ||
+            !(await hasUnenteredEdit(component))
+        ) {
+            return;
+        }
+        await this.performAction({
+            componentIdx,
+            actionName: "updateValue",
+            args: {
+                [ENTERED_BY_CORE]: { readOnly: Boolean(this.flags.readOnly) },
+            },
+        });
+    }
+
+    /**
+     * If the input being edited is now disabled, it isn't focused: nothing
+     * is being edited, and it is committed (SAVING-2.4,
+     * `commitUnenteredEdits`).
+     */
+    async _stopEditingIfDisabled(): Promise<void> {
+        const editedIdx = this.componentBeingEdited;
+        if (editedIdx === null) {
+            return;
+        }
+        const edited = this._components[editedIdx];
+        let disabled = false;
+        try {
+            disabled = Boolean(await edited?.stateValues.disabled);
+        } catch (e) {
+            if (e instanceof CircularDependencyError) {
+                throw e;
+            }
+            console.error(e);
+        }
+        if (disabled) {
+            this.componentBeingEdited = null;
+            this.inputsToCommit.add(editedIdx);
+        }
+    }
+
+    /**
+     * The input whose edit the input `componentIdx` shows: the input it
+     * shadows (an `extend`), at any depth, or itself.
+     */
+    sourceOfInput(componentIdx: number): number {
+        let component = this._components[componentIdx];
+        while (component?.shadows) {
+            const source = this._components[component.shadows.componentIdx];
+            if (!source) {
+                break;
+            }
+            component = source;
+        }
+        return component?.componentIdx ?? componentIdx;
+    }
+
+    /**
+     * The input `componentIdx` is withheld or deleted, and so isn't focused:
+     * if it is the input being edited, nothing is, and the input whose edit
+     * it showed (`sourceOfInput`, an input it extends, which may still be
+     * shown) is committed (SAVING-2.4, `commitUnenteredEdits`).
+     */
+    inputNoLongerFocused(componentIdx: number): void {
+        if (this.componentBeingEdited !== componentIdx) {
+            return;
+        }
+        this.componentBeingEdited = null;
+        const source = this.sourceOfInput(componentIdx);
+        if (source !== componentIdx) {
+            this.inputsToCommit.add(source);
+        }
     }
 
     // → actionTriggerScheduler (cont.)
@@ -1059,8 +1582,10 @@ export default class Core {
                 event.context,
                 serializedComponentsReplacer,
             ),
-            timestamp: new Date().toISOString().slice(0, 19).replace("T", " "),
-            version: "0.1.1",
+            // ISO 8601 UTC, such as "2026-11-07T22:21:06.123Z". Before
+            // version 0.2.0 it was "YYYY-MM-DD HH:MM:SS", UTC with no zone.
+            timestamp: new Date().toISOString(),
+            version: "0.2.0",
         };
 
         this.sendEvent(payload);
@@ -1180,8 +1705,61 @@ export default class Core {
         if (documentIsVisible) {
             this.resumeVisibilityMeasuring();
         } else {
-            this.suspendVisibilityMeasuring();
+            // Not awaited, so a failure is logged here. Once the document
+            // has stopped, the queue rejects the visibility event this sends;
+            // that rejection is expected and dropped.
+            this.suspendVisibilityMeasuring().catch((e) => {
+                if (this.processQueue.stoppedByError === null) {
+                    reportTimerError(TimerLabels.visibilityHideSuspend)(e);
+                }
+            });
         }
+    }
+
+    /**
+     * Rethrow `e` unless a circular dependency has stopped the document (see
+     * `ProcessQueue.executeProcesses`), in which case the request queue
+     * rejects whatever is sent to it and the rejection is expected.
+     */
+    ignoreIfStopped(e: unknown): void {
+        if (this.processQueue.stoppedByError === null) {
+            throw e;
+        }
+    }
+
+    /**
+     * Tell the viewer that an update after load raised a circular dependency
+     * and the document has stopped (see `ProcessQueue.executeProcesses`). The
+     * viewer shows `message` in place of the document, as it shows the cause
+     * of a document that could not be built.
+     */
+    reportDocumentStopped(message: string): void {
+        // The viewer's callback is a proxy across the worker boundary, so it
+        // can fail either way: by throwing or by rejecting.
+        try {
+            Promise.resolve(
+                this.updateRenderersCallback({
+                    updateInstructions: [],
+                    documentStopped: message,
+                }),
+            ).catch((e) => console.error(e));
+        } catch (e) {
+            console.error(e);
+        }
+    }
+
+    /**
+     * This core's load stopped on a circular dependency, and the document is
+     * being built again by another (DIAGNOSTICS-2.5, `rebuildAroundLoadCycle`): stop
+     * what this one started without saving anything, as nothing it made was
+     * shown.
+     */
+    abandonLoad(): void {
+        this.processQueue.stopProcessingRequests = true;
+        this.rendererInstructionBuilder.cancelDeferredRendererUpdate();
+        this.rendererInstructionBuilder.cancelIdleRendererFlush();
+        this.statePersistence.reset();
+        this.actionTriggerScheduler.reset();
     }
 
     async terminate(): Promise<void> {
@@ -1191,12 +1769,36 @@ export default class Core {
             });
         };
 
-        // Suspend visibility measuring so remaining times collected are saved.
-        await this.suspendVisibilityMeasuring();
+        // Once a circular dependency has stopped the document, the request
+        // queue rejects the visibility events and auto-submits sent here.
+        // Both clear their timers before sending, so drop the rejection and
+        // finish the teardown: a terminate that throws reads to the viewer
+        // as a wedged core.
+        const ignoreIfStopped = (e: unknown) => this.ignoreIfStopped(e);
 
-        await this.autoSubmitManager.flush();
+        // Suspend visibility measuring so remaining times collected are saved.
+        await this.suspendVisibilityMeasuring().catch(ignoreIfStopped);
+
+        await this.autoSubmitManager.flush().catch(ignoreIfStopped);
 
         this.processQueue.stopProcessingRequests = true;
+
+        // A drag interrupted by teardown can leave a deferred renderer flush
+        // pending, and any update can leave offscreen components waiting in
+        // the idle lane; the viewer is going away, so drop both rather than
+        // push an update into it.
+        //
+        // The `saveImmediately` below therefore serializes a `rendererState`
+        // that is behind for the components those batches would have
+        // covered, and `DocViewer` skips core's init batch when it restores a
+        // saved one — so those components would come back drawn from the
+        // dropped state until something re-renders them. `coreState` is
+        // complete either way, and this needs `saveRendererState` (off in
+        // every package today) plus teardown before the batches went out, but
+        // it is the reason to look here first if a restored document ever
+        // comes back stale. `skipRendererUpdate` leaves the same kind of gap.
+        this.rendererInstructionBuilder.cancelDeferredRendererUpdate();
+        this.rendererInstructionBuilder.cancelIdleRendererFlush();
 
         if (this.processQueue.processing) {
             for (let i = 0; i < 10; i++) {
@@ -1207,7 +1809,14 @@ export default class Core {
             }
         }
 
-        await this.saveImmediately();
+        // A request still running past the wait can stop the document with
+        // a circular dependency, which rejects the save's queued work
+        await this.saveImmediately().catch(ignoreIfStopped);
+
+        // The core is done: clear the save debounce and the 60-second
+        // throttle the final save just armed, and arm no more, so no timer
+        // keeps this core in memory or a Node process from exiting.
+        this.statePersistence.dispose();
     }
 
     // → autoSubmitManager

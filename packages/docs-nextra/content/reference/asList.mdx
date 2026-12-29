@@ -1,0 +1,68 @@
+import { DoenetViewer, DoenetEditor, DoenetExample } from "../../components"
+
+import { ComponentDisplay, AttrPropDisplay } from "../../components"
+
+
+# `<asList>{:dn}`
+
+<ComponentDisplay name='asList'/>
+
+`<asList>{:dn}` is **deprecated**: write a [`<group>{:dn}`](group) that
+shows its children separated by commas instead, as the examples below do. The
+`<asList>{:dn}` tag is gone in the next version of DoenetML, where the
+group's attribute is named `displayWithCommas`.
+
+`<asList>{:dn}` rendered its children as a **comma-separated list**. Unlike a
+[`<list>{:dn}`](list), the children were not collected into an indexable list
+of values: the component was purely for display.
+
+When you want to display a single **array property** (e.g.
+`$eig.eigenvalues`, `$ode.rhss`, `$choiceInput.selectedValues`), the property
+already renders as a comma-separated list on its own, so no wrapper is needed.
+
+<AttrPropDisplay name='asList'/>
+
+## Examples
+
+### Example: Joining individually-named children with commas
+
+
+```doenet-editor-horiz
+<setup>
+  <number name="a">2</number>
+  <number name="b">3</number>
+  <number name="c">5</number>
+</setup>
+
+<p>The first three primes are: <group asList>$a $b $c</group>.</p>
+```
+
+
+
+Where `<asList>{:dn}` was written, write `<group asList>{:dn}`: each
+child is rendered in place, with `,` between them. Without it, the three
+references would be separated only by the whitespace of the surrounding
+markup.
+
+
+
+---
+
+### Example: Mixing component types
+
+
+```doenet-editor-horiz
+<setup>
+  <number name="n">3</number>
+  <math name="m">x^2 + 1</math>
+  <text name="t">hello</text>
+</setup>
+
+<p>The values are: <group asList>$n $m $t</group>.</p>
+```
+
+
+
+Such a group accepts any inline children (numbers,
+maths, texts, booleans, references, and so on) and joins their rendered
+output with commas.

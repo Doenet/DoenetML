@@ -4,6 +4,10 @@ import { useAppSelector } from "../../state/hooks";
 import { doenetSourceSelector } from "../../state/redux-slices/dast";
 import { doenetToMarkdown } from "@doenet/lsp-tools";
 import { VscMarkdown } from "react-icons/vsc";
+import { useT } from "../../i18n";
+
+/** The format's name, which is not translated. */
+const MARKDOWN = "Markdown";
 
 export function DownloadMarkdownDropdownItem({
     setFiles,
@@ -12,6 +16,7 @@ export function DownloadMarkdownDropdownItem({
     setFiles: (files: Record<string, string>) => void;
     setError: (error: string) => void;
 }) {
+    const t = useT();
     const source = useAppSelector(doenetSourceSelector);
     return (
         <DropdownItem
@@ -23,12 +28,12 @@ export function DownloadMarkdownDropdownItem({
                     };
                     setFiles(fileList);
                 } catch (e) {
-                    setError("Could not convert to Markdown");
+                    setError(t("editor-convert-failed", { format: MARKDOWN }));
                     console.error(e);
                 }
             }}
         >
-            <VscMarkdown /> Markdown
+            <VscMarkdown /> {MARKDOWN}
         </DropdownItem>
     );
 }

@@ -1,0 +1,7 @@
+<mathInput name="n" prefill="2"/><booleanInput name="b"/>
+<repeat name="r" for="1 2 3" valueName="v" indexName="i"><math name="m">$v x+$i</math><point name="p">($v,$i)</point></repeat>
+<repeatForSequence name="q" length="$n" valueName="v"><group name="g"><number name="k">$v</number></group></repeatForSequence>
+<conditionalContent name="cc"><case condition="$b"><repeat name="x" extend="$r"/><repeat name="y" copy="$r"/></case><case condition="$n > 2"><repeatForSequence name="x" extend="$q"/></case><else><repeat name="x" for="a b" type="text" valueName="w"><text>$w</text></repeat></else></conditionalContent>
+<select name="s" numToSelect="2" withReplacement><option><repeat name="x" extend="$r"/></option><option><repeatForSequence name="x" copy="$q"/></option><option><group name="x" extend="$r[2]"/></option></select>
+<p>$cc.x $cc.x[1] $s.x $s[1].x[2] $r[2].m</p>
+<collect name="c" componentType="math" from="$cc"/><p>$c</p>

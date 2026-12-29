@@ -1,0 +1,76 @@
+import { DoenetViewer, DoenetEditor, DoenetExample } from "../../components"
+
+import { ComponentDisplay, AttrPropDisplay } from "../../components"
+
+
+# `<standardDeviation>{:dn}`
+
+<ComponentDisplay name='standardDeviation'/>
+
+`<standardDeviation>{:dn}` is a [Math Operator](../concepts/essentialConcepts#component-types) 
+component that renders the standard deviation of a list of enclosed data values according to the equation: 
+
+
+$$\sigma(x) = \sqrt{\frac{\sum_{i=1}^n (x_{i} - \bar x)^2}{n-1}}$$
+
+
+In this equation, $\bar x$ 
+represents the mean of the sample and $n$ the number of data points.  By default, the sample 
+standard deviation is calculated.  If instead, the `population` attribute is specified as "true", the
+ equation becomes: 
+ 
+ 
+$$\sigma(x) = \sqrt{\frac{\sum_{i=1}^n (x_{i} - \bar x)^2}{n}}$$
+
+
+<AttrPropDisplay name='standardDeviation'/>
+
+## Examples
+
+### Example: `<standardDeviation>{:dn}` of a list of numbers
+
+
+```doenet-editor-horiz
+<p><m>A = \{1, 2, 3, 4, -1\}</m></p>
+<p>The standard deviation of <m>A</m> is <standardDeviation>
+  1 2 3 4 -1
+</standardDeviation>
+</p>         
+```
+
+```yaml expect
+expect:
+    shows: 'A = \{1, 2, 3, 4, -1\} The standard deviation of A is 1.92'
+```
+
+
+
+The `<standardDeviation>{:dn}` component is used without any additional attributes. 
+Data is directly entered in the form of a list of numbers separated by spaces within the opening and closing tags.
+
+
+
+## Attribute Examples
+
+### Attribute Example: population
+
+
+```doenet-editor-horiz
+<p><m>A = \{1, 2, 3, 4, -1\} </m></p>
+<p>The population standardDeviation of <m>A</m> is 
+<standardDeviation population="true">
+    1 2 3 4 -1
+</standardDeviation>
+</p>   
+```
+
+```yaml expect
+expect:
+    shows: 'A = \{1, 2, 3, 4, -1\} The population standardDeviation of A is 1.72'
+```
+
+
+
+The `<standardDeviation>{:dn}` component is used with the `population` attribute and the population standard deviation is calculated according 
+the second equation shown above.
+

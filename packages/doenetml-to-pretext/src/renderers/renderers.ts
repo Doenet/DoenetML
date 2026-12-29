@@ -40,14 +40,6 @@ const PassThroughWithoutTagConverter: ComponentWithPassthroughChildren = {
     component: PretextComponent._PassThroughWithoutTag,
     passthroughChildren: true,
 };
-/**
- * Special converter only used for logging.
- */
-const _DEBUG_PassThroughWithLoggingConverter: ComponentWithPassthroughChildren =
-    {
-        component: PretextComponent._PassThroughWithLogging,
-        passthroughChildren: true,
-    };
 const OmitElementConverter = {
     component: PretextComponent._Omit,
     passthroughChildren: false,
@@ -124,14 +116,19 @@ export const PRETEXT_TEXT_MODE_COMPONENTS: RendererObject = {
     isBetween: {
         component: PretextComponent.Boolean,
     },
+    isBlank: {
+        component: PretextComponent.Boolean,
+    },
     isInteger: {
         component: PretextComponent.Boolean,
     },
     isNumber: {
         component: PretextComponent.Boolean,
     },
-    // Labels should be inside of things and removed from the DAST tree, but if someone happens to put a top-level label, show something
-    label: showAttrOnly("value"),
+    // The label of an input or answer is printed by that component (see
+    // `detachLabelChildren`); a slider's or button's is not printed. A label written on
+    // its own is printed where it stands.
+    label: { component: PretextComponent.Label, passthroughChildren: true },
     latex: showAttrOnly("text"),
     matrix: {
         component: PretextComponent.Math,
@@ -144,6 +141,12 @@ export const PRETEXT_TEXT_MODE_COMPONENTS: RendererObject = {
     },
     paginator: PassThroughWithoutTagConverter,
     paginatorControls: OmitElementConverter,
+    // An action with nothing to print. The core API sends it as an
+    // element (for its writable props); the current core sends nothing.
+    animateFromSequence: OmitElementConverter,
+    // Placeholder text: its items, as the current core prints the text it
+    // generates in its place.
+    lorem: { component: PretextComponent.Lorem, passthroughChildren: true },
     pluralize: showAttrOnly("text"),
     hasSameFactoring: {
         component: PretextComponent.Boolean,
@@ -153,6 +156,22 @@ export const PRETEXT_TEXT_MODE_COMPONENTS: RendererObject = {
     },
     spreadsheet: {
         component: PretextComponent.Spreadsheet,
+    },
+    // `<tabular>`/`<row>`/`<cell>` keep their names in PreTeXt, but not their
+    // attribute spellings, and a PreTeXt `<col>` has to be written from the
+    // `<tabular>`'s `columnSpecs` — so they cannot ride the pass-through
+    // fallback.
+    tabular: {
+        component: PretextComponent.Tabular,
+        passthroughChildren: true,
+    },
+    row: {
+        component: PretextComponent.Row,
+        passthroughChildren: true,
+    },
+    cell: {
+        component: PretextComponent.Cell,
+        passthroughChildren: true,
     },
     booleanInput: {
         component: PretextComponent.MathInput,
@@ -193,7 +212,38 @@ export const PRETEXT_TEXT_MODE_COMPONENTS: RendererObject = {
     mdn: { component: PretextComponent.DisplayMathNumbered },
     math: { component: PretextComponent.Math },
     derivative: { component: PretextComponent.Math },
+    // Operators that core renders as a math. The lookup is by tag name, so
+    // each one left unlisted falls through to the pass-through renderer and
+    // prints as an empty tag.
+    argMax: { component: PretextComponent.Math },
+    argMin: { component: PretextComponent.Math },
+    ceil: { component: PretextComponent.Math },
+    clampFunction: { component: PretextComponent.Math },
+    clampNumber: { component: PretextComponent.Math },
+    convertSetToList: { component: PretextComponent.Math },
+    count: { component: PretextComponent.Math },
+    electronConfiguration: { component: PretextComponent.Math },
+    floor: { component: PretextComponent.Math },
+    gcd: { component: PretextComponent.Math },
+    lcm: { component: PretextComponent.Math },
+    max: { component: PretextComponent.Math },
+    mean: { component: PretextComponent.Math },
+    median: { component: PretextComponent.Math },
+    min: { component: PretextComponent.Math },
+    mod: { component: PretextComponent.Math },
+    piecewiseFunction: { component: PretextComponent.Math },
+    product: { component: PretextComponent.Math },
+    rightHandSide: { component: PretextComponent.Math },
+    round: { component: PretextComponent.Math },
+    setSmallToZero: { component: PretextComponent.Math },
+    sign: { component: PretextComponent.Math },
+    standardDeviation: { component: PretextComponent.Math },
+    sum: { component: PretextComponent.Math },
+    variance: { component: PretextComponent.Math },
+    wrapFunctionPeriodic: { component: PretextComponent.Math },
+    wrapNumberPeriodic: { component: PretextComponent.Math },
     graph: { component: PretextComponent.Graph },
+    chart: { component: PretextComponent.Graph },
     point: { component: PretextComponent.PointInText },
     division: {
         component: PretextComponent.Division,
@@ -207,12 +257,21 @@ export const PRETEXT_TEXT_MODE_COMPONENTS: RendererObject = {
     displayMathNumbered: { component: PretextComponent.DisplayMathNumbered },
     text: { component: PretextComponent.Text },
     boolean: { component: PretextComponent.Boolean },
+    // Operators that core renders as a boolean; see the math operators above.
+    and: { component: PretextComponent.Boolean },
+    iff: { component: PretextComponent.Boolean },
+    implies: { component: PretextComponent.Boolean },
+    matchesPattern: { component: PretextComponent.Boolean },
+    not: { component: PretextComponent.Boolean },
+    or: { component: PretextComponent.Boolean },
+    xor: { component: PretextComponent.Boolean },
     title: { component: PretextComponent.Title, passthroughChildren: true },
     _fragment: {
         component: PretextComponent._Fragment,
         passthroughChildren: true,
     },
-    // Ref and Xref are treated the same, but PreTeXt only has <xref>.
+    // Ref and Xref share a renderer: a link within the document becomes a
+    // PreTeXt <xref>, a link to a URL becomes a <url>.
     ref: { component: PretextComponent.Xref, passthroughChildren: true },
     xref: { component: PretextComponent.Xref, passthroughChildren: true },
     ol: { component: PretextComponent.Ol, passthroughChildren: true },
@@ -233,11 +292,16 @@ export const PRETEXT_TEXT_MODE_COMPONENTS: RendererObject = {
     aside: TheoremLikeConverter,
     note: TheoremLikeConverter,
     problem: TheoremLikeConverter,
+    // An item of a `<problems>` or `<exercises>` printed on a worksheet; see
+    // `arrangePrintoutPages`.
+    exercise: TheoremLikeConverter,
 
     // Inline text formatting elements. These are the same in Doenet and Pretext
     alert: NoProcessingConverter,
     attr: NoProcessingConverter,
+    delete: NoProcessingConverter,
     em: NoProcessingConverter,
+    insert: NoProcessingConverter,
     c: NoProcessingConverter,
     q: NoProcessingConverter,
     pre: NoProcessingConverter,
@@ -263,10 +327,31 @@ export const PRETEXT_TEXT_MODE_COMPONENTS: RendererObject = {
         component: PretextComponent._PassThroughWithTagAndNewline,
         passthroughChildren: true,
     },
+    // Inserted around a document that needs room for a reader to write; see
+    // `addWritingSpace`.
+    handout: {
+        component: PretextComponent._PassThroughWithTagAndNewline,
+        passthroughChildren: true,
+    },
+    // Inserted around a document written in pages, which are its children; see
+    // `arrangePrintoutPages`.
+    worksheet: {
+        component: PretextComponent._PassThroughWithTagAndNewline,
+        passthroughChildren: true,
+    },
+    page: {
+        component: PretextComponent._PassThroughWithTagAndNewline,
+        passthroughChildren: true,
+    },
 
     // Tags where only the capitalization changes
     sideBySide: passThroughWithRenamedTag("sidebyside"),
     blockQuote: passThroughWithRenamedTag("blockquote"),
+
+    // Tags PreTeXt spells differently. A footnote is `<fn>` there; left unmapped it
+    // reaches the fallback renderer, which emits a literal `<footnote>` that PreTeXt has
+    // no template for, so the note's text runs on inside the sentence that cited it.
+    footnote: passThroughWithRenamedTag("fn"),
 
     // Tags with no representation in PreTeXt
     br: OmitElementConverter,
@@ -279,10 +364,8 @@ export const PRETEXT_TEXT_MODE_COMPONENTS: RendererObject = {
     div: PassThroughWithoutTagConverter,
     cascade: PassThroughWithoutTagConverter,
 
-    // XXX: Currently we have no access to the children of <solution>. Update this to a passthrough when we do.
-    solution: _DEBUG_PassThroughWithLoggingConverter,
-    // XXX: <givenAnswer> should be renamed to <answer> in PreTeXt, but we currently don't have access to the children. Update this when we do.
-    givenAnswer: _DEBUG_PassThroughWithLoggingConverter,
+    // A given answer is what PreTeXt calls an `<answer>`.
+    givenAnswer: passThroughWithRenamedTag("answer"),
 
     // Provide a renderer for unrecognized elements. This allows us to support
     // pretext tags we don't currently know about.

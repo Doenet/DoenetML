@@ -1,0 +1,795 @@
+//! `styleNumber`, the style number every type has (ADR 0126), planned for
+//! every element after its planner, in INHERITANCE-1.5's order: what the
+//! element writes, a literal or a reference; else what its referent
+//! writes, and so on through the referents; else the nearest container's;
+//! else the type's default, 1 for a graphical object and for what is
+//! inside one (a label takes its object's style), else 0, the page's
+//! text. A 0 on a graphical object or around it is passed over, as style 0
+//! draws no graphics. `Document::style_number` reads the cell.
+
+use super::Planning;
+use super::remap::Remap;
+use crate::compile::*;
+
+/// How deep a chain of referents is followed: deeper than a document
+/// plausibly nests them, its default is taken.
+const MAX_REFERENTS: u32 = 32;
+
+/// What the walk finds: a constant, or a reference that a 0 may pass
+/// over to what lies beyond it.
+enum Found {
+    Const(f64),
+    /// The type's default: nothing writes one.
+    Default(f64),
+    /// A value only the running document knows, and, on what draws in a
+    /// style's colors, what a 0 in it gives way to.
+    Live(Source, Option<Box<Found>>),
+}
+
+/// `source`, read from a template, as read `hops` templates down from it.
+fn lift(ar: &mut Arenas, source: &mut Source, hops: u32) -> Result<()> {
+    match source {
+        _ if hops == 0 => Ok(()),
+        Source::Leaf(Leaf::Const(_)) => Ok(()),
+        Source::Flow(Flow::Alias(Arg::Ref(p, _))) => {
+            let mut plan = ar.refs[p.index()].clone();
+            plan.hops += hops;
+            *p = ar.push_ref(plan);
+            Ok(())
+        }
+        _ => Err(Error::Unsupported(
+            "a styleNumber given by an expression on a component in another template than what it styles"
+                .into(),
+        )),
+    }
+}
+
+impl<'a> Planning<'a> {
+    /// Plan element `e`'s `styleNumber` (ADR 0126), unless its planner
+    /// did (a `<series>`'s, which it declares).
+    pub(super) fn plan_style_number(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
+        let component_type = self.rd.own_row(t, e).component_type;
+        let Some(pi) = component_type.style_prop() else {
+            return Ok(());
+        };
+        let plan = &self.tables[t.index()].plans[e.index()];
+        let Some(planned) = plan.props.get(pi) else {
+            return Ok(());
+        };
+        if !is_absent(planned) {
+            return Ok(());
+        }
+        let before = plan.props.len();
+        let source = if !component_type.style_is_trailing() {
+            // A type that declares its own is read through it.
+            let own = component_type
+                .prop_index("styleNumber")
+                .expect("a type with a style number of its own");
+            Source::own(Port::table(own))
+        } else if let Some(v) = self.whole_copy_writes(t, e) {
+            // An extend made whole from its referent takes every port of
+            // the referent's but those of its own (`own_settings`): a
+            // literal it writes is its own, computed, not one a change
+            // sets, which such a copy holds none of.
+            Source::Flow(Flow::op(OpSpec::Round, vec![Arg::Const(v)]))
+        } else if !self.style_written && self.style_named.is_empty() {
+            // Nothing writes one: the default, from the types alone.
+            Source::constant(self.style_default(t, e))
+        } else {
+            let walked = self.style_walk(t, e, false)?;
+            let from_around = !matches!(walked, Found::Default(_)) && self.takes_style_around(t, e);
+            let found = match walked {
+                Found::Default(v) => self.style_unwritten(t, e, v),
+                found => found,
+            };
+            let source = self.found_source(t, e, component_type, found);
+            if from_around {
+                // A change to the style number it takes from its container
+                // is its own from then on (INHERITANCE-1.5, ACTIONS-1.2,
+                // #4819), as a flag's is: a value that holds none until
+                // then.
+                let own = self.hidden_given_flag(t, e, "styleNumber", Source::given(f64::NAN));
+                let around = self.style_arg(t, e, component_type, source);
+                Source::Flow(Flow::op(OpSpec::NanTo, vec![own, around]))
+            } else {
+                source
+            }
+        };
+        let plan = &mut self.tables[t.index()].plans[e.index()];
+        plan.props[pi] = source;
+        // What spares the style number (a `fixLocation`, INHERITANCE-1.2)
+        // spares the ports it is made of.
+        let made = before as u16..plan.props.len() as u16;
+        for by in &mut plan.hold.0 {
+            if by.spares.contains(&(pi as u16)) {
+                by.spares.extend(made.clone());
+            }
+        }
+        Ok(())
+    }
+
+    /// Whether element `e`, which a reference names the style number of,
+    /// takes it from what it sits in: it writes none, and refers to
+    /// nothing that could (a copy takes its source's, INHERITANCE-1.7).
+    fn takes_style_around(&self, t: TemplateId, e: ElemId) -> bool {
+        let row = self.rd.own_row(t, e);
+        let node = row.attr_node(self.rd.dast, "styleNumber");
+        self.style_is_named(t, e)
+            && (node == NodeId::NONE || self.rd.dast.attr(node, "styleNumber").is_none())
+            && row.extend.is_none()
+            && self.tables[t.index()].plans[e.index()].extend.is_none()
+            && !row.cloned
+            && !row.component_type.gathers_components()
+    }
+
+    /// The literal style number an extend made whole from its referent
+    /// (`ListLen::AsReferent`) writes, rounded; none where it writes none,
+    /// a reference, or a 0 on what draws in a style's colors.
+    fn whole_copy_writes(&self, t: TemplateId, e: ElemId) -> Option<f64> {
+        if self.tables[t.index()].plans[e.index()].list != ListLen::AsReferent {
+            return None;
+        }
+        let row = self.rd.own_row(t, e);
+        let node = row.attr_node(self.rd.dast, "styleNumber");
+        if node == NodeId::NONE {
+            return None;
+        }
+        let attr = self.rd.dast.attr(node, "styleNumber")?;
+        let v = self.rd.attr_text(attr)?.trim().parse::<f64>().ok()?;
+        let graphical = row.component_type.draws_in_style_colors();
+        Some(v.round()).filter(|v| v.is_finite() && !(graphical && *v == 0.0))
+    }
+
+    /// The style number of element `e`, which nothing writes, `default`: a
+    /// value a change sets where a reference names it (ATTRIBUTES-2.4), its
+    /// source's for an extend of one a reference names.
+    fn style_unwritten(&mut self, t: TemplateId, e: ElemId, default: f64) -> Found {
+        let beyond = |source| Found::Live(source, Some(Box::new(Found::Const(default))));
+        if !self.rd.own_row(t, e).copy.unlinked()
+            && let Some((rt, re, _)) = self.style_referent(t, e)
+            && self.style_is_named(rt, re)
+            // Not one its source takes from where it sits (INHERITANCE-1.5).
+            && matches!(self.style_walk(rt, re, false), Ok(Found::Default(_)))
+            && let Some(source) = self.style_of(t, (rt, re), 0)
+        {
+            return beyond(source);
+        }
+        // An extend made whole from its referent holds no value of its own: a
+        // constant, as its `hide` is (#4557).
+        let whole = self.tables[t.index()].plans[e.index()].list == ListLen::AsReferent;
+        // What names a collect's reads what it gathers, which takes the
+        // collect's only where that is not 0 (`collect_style_port`).
+        let gathers = self.rd.own_row(t, e).component_type.gathers_components();
+        if self.style_is_named(t, e) && !whole && !gathers {
+            return beyond(Source::given(default));
+        }
+        Found::Const(default)
+    }
+
+    /// Whether a reference may name element `e`'s `styleNumber`
+    /// ([`named_with`]).
+    fn style_is_named(&self, t: TemplateId, e: ElemId) -> bool {
+        self.is_among(t, e, &self.style_named)
+    }
+
+    /// Whether element `e` writes one of the names `named`
+    /// ([`named_with`]).
+    pub(super) fn is_among(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+        named: &std::collections::HashSet<String>,
+    ) -> bool {
+        let node = self.rd.own_row(t, e).node;
+        !named.is_empty()
+            && node != NodeId::NONE
+            && name_of(self.rd.dast, node).is_some_and(|name| named.contains(&name))
+    }
+
+    /// The `styleNumber` of element `of`, read from template `t`, itself
+    /// `hops` templates up from the element that asked. None where `of` is
+    /// in no template around `t`, or has none.
+    fn style_of(&mut self, t: TemplateId, of: (TemplateId, ElemId), hops: u32) -> Option<Source> {
+        let (mut at, mut up) = (t, 0);
+        while at != of.0 {
+            // Any element of a template is enclosed as its first is.
+            (at, _, _) = self
+                .rd
+                .enclosing_row(at, ElemId::new(0))
+                .filter(|r| r.0 != at)?;
+            up += 1;
+        }
+        self.container_flag(of.0, of.1, hops + up, "styleNumber")
+            .map(Source::reference)
+    }
+
+    /// A `styleNumber` given by a reference on what draws in a style's
+    /// colors, where the DoenetML gives the value as 0 (ADR 0126, decision
+    /// 5; INHERITANCE-1.5): a constant, a warning at the attribute; a given
+    /// value, one once the check finds nothing writes it
+    /// (`compile::style_zero_warnings`). One the document computes is no
+    /// diagnostic: the compile reports only what it decides. Run once every
+    /// element is planned, when what the reference names is.
+    pub(super) fn warn_style_zero(&mut self) {
+        for (node, t, p) in std::mem::take(&mut self.ar.style_refs) {
+            let Some((rt, re, pi, given)) = self.style_ref_zero(t, p) else {
+                continue;
+            };
+            if given {
+                self.ar.style_zero.push(StyleZero {
+                    weight: false,
+                    node,
+                    template: rt,
+                    elem: re,
+                    port: pi,
+                });
+                continue;
+            }
+            let message = "Invalid value `0` for attribute `styleNumber`, using value `1`";
+            self.ar.warn_as_warning_with(
+                node,
+                "doenet-i0048",
+                message,
+                Vec::from([
+                    ("value", "0".to_string()),
+                    ("attribute", "styleNumber".to_string()),
+                    ("default", "1".to_string()),
+                ]),
+            );
+            if let Some(d) =
+                self.ar.warnings.iter_mut().rev().find(|w| {
+                    w.node == Some(node) && w.code == "doenet-i0048" && w.message == message
+                })
+            {
+                d.attribute = Some("styleNumber".to_string());
+            }
+        }
+    }
+
+    /// A `weight` left unused by an `aggregateScores` that references a
+    /// value the DoenetML gives as false, warned as a `styleNumber` of 0 is
+    /// ([`Self::warn_style_zero`]).
+    pub(super) fn warn_weight_unused(&mut self) {
+        for (node, t, p) in std::mem::take(&mut self.ar.weight_refs) {
+            match self.style_ref_zero(t, p) {
+                Some((template, elem, port, true)) => self.ar.style_zero.push(StyleZero {
+                    weight: true,
+                    node,
+                    template,
+                    elem,
+                    port,
+                }),
+                Some(_) => {
+                    let message = crate::components::containers::check_work::UNUSED_WEIGHT;
+                    self.ar.warn(node, "doenet-w0254", message);
+                }
+                None => {}
+            }
+        }
+    }
+
+    /// Where reference `p` of template `t` names an element's single-cell
+    /// prop (its default with none named) planned as a 0: its template,
+    /// element and port, and whether it is a given value, which something
+    /// may write.
+    fn style_ref_zero(&self, t: TemplateId, p: RefId) -> Option<(TemplateId, ElemId, usize, bool)> {
+        let (rt, re) = self.rd.static_target(&self.ar, t, p)?;
+        let ty = self.rd.own_row(rt, re).component_type;
+        let pi = match &self.ar.refs[p.index()].prop {
+            None => ty.prop_index(ty.default_prop()?)?,
+            Some(RefProp {
+                sel: crate::components::PropSel::At(crate::components::PropAt::Position(pi)),
+                ..
+            }) => *pi,
+            Some(_) => return None,
+        };
+        let given = match self.tables[rt.index()]
+            .plans
+            .get(re.index())?
+            .props
+            .get(pi)?
+        {
+            Source::Leaf(Leaf::Const(v)) => (v.round() == 0.0).then_some(false),
+            Source::Leaf(Leaf::Given(v, _)) => (v.round() == 0.0).then_some(true),
+            _ => None,
+        }?;
+        Some((rt, re, pi, given))
+    }
+
+    /// The default style number of element `e`: 1 when it or what it is
+    /// in is a graphical object, else 0.
+    fn style_default(&self, mut t: TemplateId, mut e: ElemId) -> f64 {
+        if self.rd.own_row(t, e).component_type.draws_in_style_colors() {
+            return 1.0;
+        }
+        while let Some((at, ae, row)) = self.rd.enclosing_row(t, e) {
+            if row.component_type.draws_in_style_colors() {
+                return 1.0;
+            }
+            (t, e) = (at, ae);
+        }
+        0.0
+    }
+
+    /// The walk of INHERITANCE-1.5 from element `e`, `graphical` when what
+    /// it starts from draws in a style's colors.
+    fn style_walk(&mut self, t: TemplateId, e: ElemId, graphical: bool) -> Result<Found> {
+        let row = self.rd.own_row(t, e);
+        let graphical = graphical || row.component_type.draws_in_style_colors();
+        self.style_walk_at(t, e, 0, graphical, Some((t, e, row)), 0, true)
+    }
+
+    /// The walk from element `k` of the chain of element `e` and its
+    /// referents (a copy takes what its source writes, not what its source
+    /// inherits: INHERITANCE-1.7), `depth` referents in, then on up from
+    /// `e`, `hops` templates down from the element that asked: the first
+    /// that writes a style number. A reference found on what draws in a
+    /// style's colors gives way to the rest of the walk where it holds 0.
+    /// `own`: `e` is the element that asked. Where a reference names a
+    /// style number, a literal is the value of what writes it, which a
+    /// change sets and what takes it follows (ATTRIBUTES-2.4).
+    #[allow(clippy::too_many_arguments)]
+    fn style_walk_at(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        hops: u32,
+        graphical: bool,
+        mut k: Option<(TemplateId, ElemId, &'a Elem)>,
+        mut depth: u32,
+        own: bool,
+    ) -> Result<Found> {
+        while let Some((kt, ke, krow)) = k {
+            let next = self
+                .style_referent(kt, ke)
+                .filter(|_| depth + 1 < MAX_REFERENTS);
+            let node = krow.attr_node(self.rd.dast, "styleNumber");
+            let attr = (node != NodeId::NONE)
+                .then(|| self.rd.dast.attr(node, "styleNumber"))
+                .flatten();
+            if let Some(attr) = attr {
+                // What a clone of a copy takes from its original names what
+                // was copied with it (ADR 0056).
+                let maps = self
+                    .clones
+                    .origin(t, e)
+                    .filter(|&(w, _)| depth > 0 && w == (kt, ke))
+                    .filter(|_| self.rd.own_row(t, e).copy.unlinked())
+                    .map(|(_, maps)| maps.into_iter().cloned().collect::<Vec<CopyMap>>());
+                let given = match maps {
+                    Some(maps) => {
+                        let mut given = self.style_given(kt, krow, attr, 0)?;
+                        if let Some(Found::Live(source, _)) = &mut given {
+                            Remap::new(*self.rd, maps, true).source(&mut self.ar, source);
+                            lift(&mut self.ar, source, hops)?;
+                        }
+                        given
+                    }
+                    None => {
+                        let referent_hops = if kt == t { hops } else { u32::MAX };
+                        self.style_given(kt, krow, attr, referent_hops)?
+                    }
+                };
+                match given {
+                    // Style 0 draws no graphics: a 0 written on what draws
+                    // in a style's colors, or around it, is read as if it
+                    // weren't written (INHERITANCE-1.5).
+                    Some(Found::Const(v)) if v == 0.0 && graphical => {}
+                    Some(Found::Const(v)) => {
+                        let unlinked = self.rd.own_row(t, e).copy.unlinked();
+                        let source = if self.style_named.is_empty() {
+                            None
+                        } else if !own {
+                            self.style_of(t, (t, e), hops)
+                        } else if depth == 0 || unlinked {
+                            Some(Source::given(v))
+                        } else {
+                            self.style_of(t, (kt, ke), hops)
+                        };
+                        let Some(source) = source else {
+                            return Ok(Found::Const(v));
+                        };
+                        let beyond =
+                            self.style_beyond(t, e, hops, graphical, (next, depth + 1), own)?;
+                        return Ok(Found::Live(source, beyond));
+                    }
+                    Some(Found::Live(source, _)) => {
+                        // A graphical object's own, which a 0 the DoenetML
+                        // gives makes a warning (`warn_style_zero`).
+                        if depth == 0
+                            && krow.component_type.draws_in_style_colors()
+                            && krow.node != NodeId::NONE
+                            && let Source::Flow(Flow::Alias(Arg::Ref(p, _))) = source
+                            && !self.ar.style_refs.iter().any(|&(n, ..)| n == krow.node)
+                        {
+                            self.ar.style_refs.push((krow.node, kt, p));
+                        }
+                        let beyond =
+                            self.style_beyond(t, e, hops, graphical, (next, depth + 1), own)?;
+                        return Ok(Found::Live(source, beyond));
+                    }
+                    // Not a number: as if not written.
+                    Some(Found::Default(_)) | None => {}
+                }
+            }
+            depth += 1;
+            k = next;
+        }
+        // A container that writes none, which a change may give one.
+        if !own
+            && self.style_is_named(t, e)
+            && let Some(source) = self.style_of(t, (t, e), hops)
+        {
+            let beyond = self.style_beyond(t, e, hops, graphical, (None, 0), true)?;
+            return Ok(Found::Live(source, beyond));
+        }
+        match self.rd.enclosing_row(t, e) {
+            Some((pt, pe, prow)) => {
+                let graphical = graphical || prow.component_type.draws_in_style_colors();
+                let hops = hops + u32::from(pt != t);
+                self.style_walk_at(pt, pe, hops, graphical, Some((pt, pe, prow)), 0, false)
+            }
+            None => Ok(Found::Default(if graphical { 1.0 } else { 0.0 })),
+        }
+    }
+
+    /// What a 0 found on the walk gives way to, on what draws in a style's
+    /// colors: the walk from there on.
+    fn style_beyond(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        hops: u32,
+        graphical: bool,
+        (k, depth): (Option<(TemplateId, ElemId, &'a Elem)>, u32),
+        own: bool,
+    ) -> Result<Option<Box<Found>>> {
+        if !graphical {
+            return Ok(None);
+        }
+        self.style_walk_at(t, e, hops, graphical, k, depth, own)
+            .map(|found| Some(Box::new(found)))
+    }
+
+    /// The element element `e` of template `t` refers to, when the
+    /// source says which: its extend's or copy's static target.
+    fn style_referent(&self, t: TemplateId, e: ElemId) -> Option<(TemplateId, ElemId, &'a Elem)> {
+        let row = self.rd.own_row(t, e);
+        let p = self.tables[t.index()]
+            .plans
+            .get(e.index())
+            .and_then(|plan| plan.extend)
+            .or(row.extend)?;
+        let plan = &self.ar.refs[p.index()];
+        if plan.names_nothing() || plan.prop.is_some() {
+            return None;
+        }
+        let (rt, re) = self.rd.static_target(&self.ar, t, p)?;
+        Some((rt, re, self.rd.referent_row(rt, re)))
+    }
+
+    /// The style number attribute `attr` of element `row` gives: a literal,
+    /// rounded, or a reference planned where it is written and reached
+    /// from the element that asked, `hops` templates down (`u32::MAX`: a
+    /// referent's, reached by no path from it, read where it sits only
+    /// when it is in the same template). None for a literal that is no
+    /// number.
+    fn style_given(
+        &mut self,
+        t: TemplateId,
+        row: &Elem,
+        attr: AttrId,
+        hops: u32,
+    ) -> Result<Option<Found>> {
+        if let Some(text) = self.rd.attr_text(attr) {
+            return Ok(text
+                .trim()
+                .parse::<f64>()
+                .ok()
+                .filter(|v| v.is_finite())
+                .map(|v| Found::Const(v.round())));
+        }
+        let unsupported = || {
+            Error::Unsupported(
+                "a styleNumber given by a reference on a component in another template than what it styles"
+                    .into(),
+            )
+        };
+        if hops == u32::MAX {
+            return Err(unsupported());
+        }
+        let nodes = self.rd.dast.attr_children(attr);
+        if hops == 0 {
+            let source = self
+                .rd
+                .plan_scalar(&mut self.ar, t, row.name_scope, nodes)?;
+            return Ok(Some(Found::Live(source, None)));
+        }
+        let Some(m) = self.rd.single_macro(attr) else {
+            return Err(unsupported());
+        };
+        let p = self.rd.plan_ref(&mut self.ar, t, row.name_scope, m)?;
+        self.ar.ref_mut(p).hops += hops;
+        Ok(Some(Found::Live(Source::reference(p), None)))
+    }
+
+    /// What the walk found as the source of element `e`'s style number: a
+    /// constant; a reference, rounded, and on what draws in a style's
+    /// colors, with a 0 giving way to what lies beyond it.
+    fn found_source(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        component_type: ComponentType,
+        found: Found,
+    ) -> Source {
+        match found {
+            Found::Const(v) | Found::Default(v) => Source::constant(v),
+            Found::Live(source, beyond) => {
+                let v = self.style_arg(t, e, component_type, source);
+                let rounded = Source::Flow(Flow::op(OpSpec::Round, vec![v]));
+                match beyond {
+                    None => rounded,
+                    Some(beyond) => {
+                        let rounded = self.style_arg(t, e, component_type, rounded);
+                        let beyond = self.found_source(t, e, component_type, *beyond);
+                        let beyond = self.style_arg(t, e, component_type, beyond);
+                        Source::Flow(Flow::op(OpSpec::ZeroTo, vec![rounded, beyond]))
+                    }
+                }
+            }
+        }
+    }
+
+    /// Element `e`'s style overrides written as a reference (`markerSize="$s"`,
+    /// ATTRIBUTES-1.3, #3010): each a hidden port holding the value, which
+    /// the document reads in place of the attribute's text, a value the
+    /// key can't take read as not written (DIAGNOSTICS-2.8). One read from
+    /// what a reader enters gives an info at the attribute, decided at
+    /// compile and there for good (DIAGNOSTICS-2.2, #3949), as a setting's.
+    /// One written as literal text the document reads as written. A
+    /// `<styleDefinition>`'s values and a `<stylePalette>`'s `palette` the
+    /// same (#4203), which the document makes its scope's table of; one in
+    /// a repeat, whose iterations share their scope's table, is refused.
+    pub(super) fn plan_style_overrides(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
+        let Elem {
+            node,
+            name_scope: scope,
+            component_type,
+            ..
+        } = *self.rd.own_row(t, e);
+        if node == NodeId::NONE || component_type.def().presentation.is_empty() {
+            return Ok(());
+        }
+        use crate::style::{Key, table::Kind};
+        let d = self.rd.dast;
+        if d.attrs(node).next().is_none() {
+            return Ok(());
+        }
+        let flags = component_type.def().flags;
+        let of_scope = flags.style_definition || flags.style_palette;
+        // Few elements write any of them: gathered only where one does.
+        let declared = component_type.def().presentation;
+        let written = |name: &str| {
+            declared.iter().any(|p| p.eq_ignore_ascii_case(name))
+                && d.attr_peek(node, name).is_some()
+        };
+        let settings: Vec<(u8, &'static str, Kind)> = if flags.style_palette {
+            vec![(crate::style::PALETTE, "palette", Kind::Text)]
+        } else if flags.style_definition {
+            // The attributes written, few of the keys there are.
+            d.attrs(node)
+                .filter_map(|a| Key::of(d.attr_name(a)))
+                .map(|key| {
+                    (
+                        crate::style::definition_setting(key),
+                        key.name(),
+                        key.kind(),
+                    )
+                })
+                .collect()
+        } else {
+            (crate::style::OVERRIDES.into_iter().enumerate())
+                .filter(|(_, key)| written(key.name()))
+                .map(|(k, key)| (k as u8, key.name(), key.kind()))
+                .collect()
+        };
+        for (k, name, takes) in settings {
+            if !component_type
+                .def()
+                .presentation
+                .iter()
+                .any(|p| p.eq_ignore_ascii_case(name))
+            {
+                continue;
+            }
+            let Some(a) = d.attr_peek(node, name) else {
+                continue;
+            };
+            if self.rd.attr_text(a).is_some() {
+                continue;
+            }
+            if of_scope {
+                // A `<text>` of literal text, which the load reads.
+                if !crate::style::is_live_setting(d, node, name) {
+                    continue;
+                }
+                let copied =
+                    self.clones.origin(t, e).is_some() && self.rd.own_row(t, e).copy.unlinked();
+                if copied || self.in_a_repeat(t, e) {
+                    let mut warning = crate::Diagnostic::warning(
+                        "cells-unsupported",
+                        Some(node),
+                        format!(
+                            "unsupported: `{name}` of a <{}> in a {} must be literal: every one has the same styles",
+                            component_type.tag(),
+                            if copied { "copy" } else { "repeat" }
+                        ),
+                    );
+                    warning.attribute = Some(d.attr_name(a).to_string());
+                    self.ar.report(warning);
+                    continue;
+                }
+            }
+            let kind = match takes {
+                Kind::Number => ValueKind::Number,
+                Kind::Boolean => ValueKind::Boolean,
+                Kind::Text => ValueKind::Text,
+            };
+            // One that names nothing, an error at the reference, gives no
+            // value: as if not written.
+            if let Some(m) = self.rd.single_macro(a) {
+                let p = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
+                if self.ar.refs[p.index()].names_nothing() {
+                    continue;
+                }
+            }
+            let source = match self.echo_reference(t, e, a, name, Some(kind)) {
+                // The definition's other values are the style's still.
+                Err(error) if of_scope => {
+                    let error = match error {
+                        Error::BadValue { .. } => Error::Unsupported(format!(
+                            "`{name}` of a <{}> must be literal or one reference",
+                            component_type.tag()
+                        )),
+                        error => error,
+                    };
+                    let mut said = crate::Diagnostic::error(Some(node), &error);
+                    said.attribute = Some(d.attr_name(a).to_string());
+                    self.ar.report(said);
+                    continue;
+                }
+                source => source?,
+            };
+            let from_input = kind != ValueKind::Boolean
+                && match self.rd.single_macro(a) {
+                    Some(m) => {
+                        let p = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
+                        self.rd.plan_elem_target(&self.ar, t, p).is_some()
+                            && self
+                                .rd
+                                .referent_type(
+                                    &self.ar,
+                                    self.boxes.visible(&self.tables),
+                                    &mut self.planned.reads,
+                                    t,
+                                    e,
+                                    p,
+                                )?
+                                .is_some_and(|ty| ty.response().is_some())
+                    }
+                    None => false,
+                };
+            if from_input {
+                let attr = d.attr_name(a).to_string();
+                let mut info = crate::Diagnostic::info(
+                    "cells-setting-default",
+                    Some(node),
+                    format!(
+                        "`{attr}` is read from what a reader enters: while it is no value `{attr}` takes, {} is used",
+                        match k {
+                            crate::style::PALETTE => "the default palette",
+                            _ => "the style's own",
+                        }
+                    ),
+                );
+                info.args =
+                    crate::diagnostics::texts(crate::diagnostics::setting_default(&attr, None));
+                info.attribute = Some(attr);
+                self.ar.report(info);
+            }
+            let ports = std::mem::take(&mut self.tables[t.index()].plans[e.index()].props);
+            let mut wiring = ElemWiring::resume(component_type, ports);
+            let port = wiring.hidden(source);
+            self.tables[t.index()].plans[e.index()].props = wiring.into_ports();
+            let ports = self.planned.style_overrides.entry(node).or_default();
+            // A copy's is planned as its source's.
+            ports.retain(|&(at, _)| at != k);
+            ports.push((k, port));
+        }
+        Ok(())
+    }
+
+    /// Whether element `e` is made once for each iteration of a repeat.
+    fn in_a_repeat(&self, mut t: TemplateId, mut e: ElemId) -> bool {
+        while let Some((at, ae, row)) = self.rd.enclosing_row(t, e) {
+            if at != t && matches!(row.component_type.tag(), "repeat" | "repeatForSequence") {
+                return true;
+            }
+            (t, e) = (at, ae);
+        }
+        false
+    }
+
+    /// `source` as an operator's argument: a constant, else a hidden port
+    /// of element `e` holding it.
+    fn style_arg(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        component_type: ComponentType,
+        source: Source,
+    ) -> Arg {
+        if let Source::Leaf(Leaf::Const(v)) = source {
+            return Arg::Const(v);
+        }
+        if let Source::Leaf(Leaf::Given(..)) = source {
+            return self.hidden_given_flag(t, e, "styleNumber", source);
+        }
+        let ports = std::mem::take(&mut self.tables[t.index()].plans[e.index()].props);
+        let mut wiring = ElemWiring::resume(component_type, ports);
+        let port = wiring.hidden(source);
+        self.tables[t.index()].plans[e.index()].props = wiring.into_ports();
+        Arg::Own(port)
+    }
+}
+
+/// The name element `n` writes, in lower case.
+fn name_of(dast: &Dast, n: NodeId) -> Option<String> {
+    let text = dast.attr_children(dast.attr_peek(n, "name")?).first()?;
+    Some(dast.str(*text).trim().to_ascii_lowercase())
+}
+
+/// The names, in lower case, of the components whose `prop`
+/// (`styleNumber`, a flag) a reference may name (`$c.styleNumber`), and of
+/// those they extend, whose own theirs is.
+pub(super) fn named_with(dast: &Dast, prop: &str) -> std::collections::HashSet<String> {
+    let mut named = std::collections::HashSet::new();
+    if !dast.mentions_part(prop) {
+        return named;
+    }
+    let nodes = || (0..dast.len() as u32).map(NodeId::new);
+    for n in nodes() {
+        if let [.., of, named_prop] = dast.macro_path(n)
+            && dast.strings.get(*named_prop).eq_ignore_ascii_case(prop)
+        {
+            named.insert(dast.strings.get(*of).to_ascii_lowercase());
+        }
+    }
+    let extends: Vec<(String, String)> = nodes()
+        .filter_map(|n| {
+            let name = name_of(dast, n)?;
+            let of = dast
+                .attr_children(dast.attr_peek(n, "extend")?)
+                .iter()
+                .find_map(|&m| dast.macro_path(m).last())?;
+            Some((name, dast.strings.get(*of).to_ascii_lowercase()))
+        })
+        .collect();
+    loop {
+        let n = named.len();
+        for (name, of) in &extends {
+            if named.contains(name) {
+                named.insert(of.clone());
+            }
+        }
+        if named.len() == n {
+            return named;
+        }
+    }
+}
+
+/// Whether `source` is absent: nothing planned it yet.
+fn is_absent(source: &Source) -> bool {
+    matches!(source, Source::Leaf(Leaf::Const(v)) if v.to_bits() == NO_VALUE.to_bits())
+}

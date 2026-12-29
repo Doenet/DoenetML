@@ -38,13 +38,9 @@ line-equation-invalid-format = चर { $variable1 } आरो { $variable2 }आ
 
 ray-overprescribed-through = किरणखौ through, endpoint आरो direction — मोनथामजों थि खालामबाय। होनाय through नायखानाय जाबाय।
 
-ray-dimension-mismatch = किरणआव numDimensions मिलिआखै।
-
 ## `<vector>`
 
 vector-overprescribed-head = सदिशखौ head, tail आरो displacement — मोनथामजों थि खालामबाय। होनाय head नायखानाय जाबाय।
-
-vector-dimension-mismatch = सदिशआव numDimensions मिलिआखै।
 
 ## Attracting and constraining
 
@@ -476,6 +472,10 @@ composite-circular-dependency =
 reference-no-referent = सोमोन्दोनि जेबो थांखि मोनाखै: `{ $reference }`
 
 reference-multiple-referents = सोमोन्दोनि गोबां थांखि मोनखांबाय: `{ $reference }`
+
+reference-names-nothing = सोमोन्दोनि जेबो थांखि मोनाखै: `{ $reference }`
+
+reference-names-several = सोमोन्दोनि गोबां थांखि मोनखांबाय: `{ $reference }`
 
 ## Children that do not match
 

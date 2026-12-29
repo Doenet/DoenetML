@@ -61,3 +61,63 @@ export function resolveHandleColor(darkMode: DarkMode): string {
 export function resolveCanvasColor(darkMode: DarkMode): string {
     return darkMode === "dark" ? "#121212" : "white";
 }
+
+/**
+ * The authored background color of a style definition, or `""` when none was
+ * authored. Callers treat the empty string as "no explicit color" and fall
+ * back to whatever surface they sit on — usually {@link resolveCanvasColor}.
+ */
+export function resolveBackgroundColor(
+    style: Pick<
+        ResolvedStyleDefinition,
+        "backgroundColor" | "backgroundColorDarkMode"
+    >,
+    darkMode: DarkMode,
+): string {
+    return darkMode === "dark"
+        ? style.backgroundColorDarkMode
+        : style.backgroundColor;
+}
+
+/**
+ * The border color for a panel drawn in the canvas color, which has no fill of
+ * its own to set it apart from the graph behind it. Mirrors the `--panelBorder`
+ * CSS variable, which meets WCAG's 3:1 non-text contrast against the canvas in
+ * both themes, and is resolved rather than passed through as `var(--panelBorder)`
+ * for the same reason as {@link resolveHandleColor}.
+ */
+export function resolvePanelBorderColor(darkMode: DarkMode): string {
+    return darkMode === "dark" ? "#6b6b6b" : "#949494";
+}
+
+/**
+ * The text color of a style definition, resolved for the current theme.
+ * Unlike the background, this always has a value: every style has a text
+ * color in both themes (style 0, the page's text, is black and white), so a
+ * component that has authored no text color of its own still reads against
+ * the canvas in both themes.
+ */
+export function resolveTextColor(
+    style: Pick<ResolvedStyleDefinition, "textColor" | "textColorDarkMode">,
+    darkMode: DarkMode,
+): string {
+    return darkMode === "dark" ? style.textColorDarkMode : style.textColor;
+}
+
+/**
+ * The color a graphical object's label is drawn in when it isn't drawn in the
+ * object's own line or marker color (`applyStyleToLabel`): its label's style's
+ * text color (`labelTextStyle`), which for a label on an unstyled object is
+ * style 1's. A renderer for a component with no `labelTextStyle` falls back to
+ * the page's text color.
+ */
+export function resolveLabelTextColor(
+    labelTextStyle:
+        | Pick<ResolvedStyleDefinition, "textColor" | "textColorDarkMode">
+        | undefined,
+    darkMode: DarkMode,
+): string {
+    return labelTextStyle
+        ? resolveTextColor(labelTextStyle, darkMode)
+        : "var(--canvasText)";
+}

@@ -1,30 +1,3 @@
-export type DoenetMLFlags = {
-    showCorrectness: boolean;
-    readOnly: boolean;
-    solutionDisplayMode:
-        "button" | "buttonRequirePermission" | "displayed" | "none";
-    showFeedback: boolean;
-    showHints: boolean;
-    allowLoadState: boolean;
-    allowSaveState: boolean;
-    saveRendererState: boolean;
-    allowLocalState: boolean;
-    allowSaveEvents: boolean;
-    messageParent: boolean;
-    autoSubmit: boolean;
-};
-
-export const defaultFlags: DoenetMLFlags = {
-    showCorrectness: true,
-    readOnly: false,
-    solutionDisplayMode: "button",
-    showFeedback: true,
-    showHints: true,
-    allowLoadState: true,
-    allowSaveState: true,
-    saveRendererState: false,
-    allowLocalState: false,
-    allowSaveEvents: true,
-    messageParent: false,
-    autoSubmit: false,
-};
+// The viewer's flags live in `@doenet/utils` (ADR 0120, migration step 1);
+// re-exported here so nothing that imports them from this file changes.
+export { type DoenetMLFlags, defaultFlags } from "@doenet/utils";

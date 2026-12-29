@@ -1,10 +1,98 @@
 import BaseComponent from "./BaseComponent";
 import me from "math-expressions";
-import { convertValueToMathExpression } from "@doenet/utils";
-import { breakEmbeddedStringsIntoParensPieces } from "../commonsugar/breakstrings";
-import { returnGroupIntoComponentTypeSeparatedBySpacesOutsideParens } from "../commonsugar/lists";
-import { textToAst } from "../../utils/math";
+import {
+    breakIntoBracketedListEntries,
+    listBracketsUnmatchedDiagnostic,
+    returnGroupIntoListEntriesOfComponentType,
+} from "../commonsugar/lists";
 import { codedDiagnostic } from "../../utils/diagnostics";
+import { convertValueToType } from "../../utils/selectableType";
+
+/**
+ * The `type` a child inherits from its parent, as the parent will actually use
+ * it.
+ *
+ * `parentAttributes.type` is the raw authored string: sugar runs before any
+ * state variable exists, so the validated value is not available here. When the
+ * parent declares `validValues` for its own `type` — `<substitute>` accepts
+ * only `math` and `text` — a value outside that set is one the parent will
+ * itself replace with its default, and inheriting the raw string instead makes
+ * the two disagree.
+ *
+ * That disagreement is what #1870 was: `<substitute type="banana" match="x"
+ * replacement="y">` had `stateValues.type` of `math`, reported as `doenet-i0048`,
+ * while `match` and `replacement` were built as `<number>` — the fallback here,
+ * reported as `doenet-w0016`. The `math` branch then called
+ * `subscripts_to_strings()` on a number and the document did not render. Two
+ * contradictory diagnostics and a blank page, for one misspelled attribute.
+ *
+ * Returning the parent's default rather than adding a third guard: the author
+ * is told once, by the parent's own validation, what the value was treated as.
+ */
+function inheritedType({
+    parentAttributes,
+    parentComponentType,
+    componentInfoObjects,
+}) {
+    const rawType = parentAttributes.type?.value;
+    // Only an absent attribute short-circuits. `type=""` is a value the parent
+    // *will* put through `validateAttributeValue` and replace with its default,
+    // so treating it as "nothing was written" is the same disagreement again:
+    // `<substitute type="" match="x" replacement="y">` gave the parent `math`
+    // and the children `number`.
+    if (rawType == null || !parentComponentType) {
+        return rawType;
+    }
+
+    const parentClass =
+        componentInfoObjects?.allComponentClasses?.[parentComponentType];
+    const parentTypeAttr = parentClass?.createAttributesObject?.()?.type;
+    const validValues = parentTypeAttr?.validValues;
+    if (!validValues) {
+        return rawType;
+    }
+
+    // `createAttributesObject()` is read raw here, but every other consumer
+    // reads it through `preprocessAttributesObject`, which under `toLowerCase`
+    // lower-cases `validValues[].value` and `defaultValue` before
+    // `validateAttributeValue` ever sees them. So both sides are lower-cased
+    // here too. Comparing a lower-cased authored value against an
+    // authored-case `validValues` would never match a valid value spelled with
+    // a capital -- `<answer type="videoWatched">` is the shape -- and would
+    // hand back the parent's default for a value the parent accepted.
+    //
+    // No parent that creates a `_componentWithSelectableType` today declares a
+    // mixed-case `type` value (the four classes that do -- `answer`,
+    // `extractMath`, `sampleRandomNumbers`, `selectRandomNumbers` -- create no
+    // such child), so this is fidelity to the rule rather than a live bug.
+    const lowerCase = parentTypeAttr.toLowerCase === true;
+    const allowed = validValues.map((v) => {
+        const value = v.value ?? v;
+        return lowerCase ? String(value).toLowerCase() : value;
+    });
+    const normalized = lowerCase
+        ? String(rawType).trim().toLowerCase()
+        : String(rawType).trim();
+    if (allowed.includes(normalized)) {
+        return normalized;
+    }
+
+    // What `validateAttributeValue` will fall back to for the parent, spelled
+    // the way it spells it: `defaultValue` wins whenever it is not `undefined`
+    // -- a `null` default means the attribute is *dropped*, not replaced, and
+    // must not fall through -- and `defaultPrimitiveValue` stands in only for
+    // an attribute that creates a primitive. `preprocessAttributesObject`
+    // lower-cases `defaultValue` under `toLowerCase` and leaves
+    // `defaultPrimitiveValue` alone, so match that too.
+    const { defaultValue, defaultPrimitiveValue, createPrimitiveOfType } =
+        parentTypeAttr;
+    if (defaultValue !== undefined) {
+        return lowerCase && typeof defaultValue === "string"
+            ? defaultValue.toLowerCase()
+            : defaultValue;
+    }
+    return createPrimitiveOfType ? defaultPrimitiveValue : undefined;
+}
 
 export class ComponentWithSelectableType extends BaseComponent {
     static componentType = "_componentWithSelectableType";
@@ -29,13 +117,19 @@ export class ComponentWithSelectableType extends BaseComponent {
             matchedChildren,
             componentAttributes,
             parentAttributes,
+            parentComponentType,
+            componentInfoObjects,
             nComponents,
             stateIdInfo,
         }) {
             let diagnostics = [];
             let type = componentAttributes.type?.value;
             if (!type) {
-                type = parentAttributes.type?.value;
+                type = inheritedType({
+                    parentAttributes,
+                    parentComponentType,
+                    componentInfoObjects,
+                });
             }
             if (!type) {
                 type = "number";
@@ -128,10 +222,14 @@ export class ComponentWithSelectableType extends BaseComponent {
                 ) {
                     diagnostics.push(
                         codedDiagnostic({
-                            // Info here, a warning at the other three call
-                            // sites. The code names the situation, not the
-                            // severity, so they share it.
-                            type: "info",
+                            // A warning, as at the other three call sites:
+                            // the type is a primitive, written in the
+                            // DoenetML, here or on the parent (DIAGNOSTICS-2.2). The
+                            // sugar above reports the same type first; this
+                            // catches a parent whose own `type` is not one,
+                            // which every current parent's `validValues`
+                            // rules out.
+                            type: "warning",
                             code: "doenet-w0016",
                             args: { type },
                         }),
@@ -147,9 +245,9 @@ export class ComponentWithSelectableType extends BaseComponent {
             description:
                 "The selected value, with type determined by the type attribute.",
             public: true,
-            shadowingInstructions: {
-                hasVariableComponentType: true,
-            },
+            // of its `type`, decided when the document loads (TYPES-2.1,
+            // `propertyTypesAtLoad.ts`)
+            shadowingInstructions: {},
             shadowVariable: true,
             returnDependencies: () => ({
                 type: {
@@ -188,10 +286,7 @@ export class ComponentWithSelectableType extends BaseComponent {
                     }
                 }
 
-                return {
-                    setValue: { value },
-                    setCreateComponentOfType: { value: dependencyValues.type },
-                };
+                return { setValue: { value } };
             },
             inverseDefinition({
                 desiredStateVariableValues,
@@ -243,7 +338,10 @@ export class ComponentListWithSelectableType extends ComponentWithSelectableType
                 matchedChildren,
                 componentAttributes,
                 parentAttributes,
+                parentComponentType,
+                componentInfoObjects,
                 nComponents,
+                stateIdInfo,
             }) {
                 let diagnostics = [];
 
@@ -270,16 +368,19 @@ export class ComponentListWithSelectableType extends ComponentWithSelectableType
 
                 let componentType = type === "letters" ? "text" : type;
 
-                let groupIntoComponentTypesSeparatedBySpaces =
-                    returnGroupIntoComponentTypeSeparatedBySpacesOutsideParens({
+                const groupIntoListEntries =
+                    returnGroupIntoListEntriesOfComponentType({
                         componentType,
                     });
 
-                let result = groupIntoComponentTypesSeparatedBySpaces({
+                const result = groupIntoListEntries({
                     matchedChildren,
+                    componentInfoObjects,
                     nComponents,
+                    stateIdInfo,
+                    parentComponentType,
                 });
-                result.diagnostics = diagnostics;
+                result.diagnostics = [...diagnostics, ...result.diagnostics];
                 return result;
             },
         });
@@ -323,14 +424,43 @@ export class ComponentListWithSelectableType extends ComponentWithSelectableType
             },
         };
 
+        // The component type each value came from, before it was converted
+        // to `type`: `text` for text written in the list, or the type of a
+        // component referenced on its own (`$c`). `<tally>` reads a category
+        // written as text as a math, but not a `<math>` it was given, whose
+        // own settings (`splitSymbols`) the text it converts to has lost.
+        stateVariableDefinitions.componentTypesOfValues = {
+            returnDependencies: () => ({
+                anythingForSelectedType: {
+                    dependencyType: "child",
+                    childGroups: ["anything"],
+                },
+                childForValue: {
+                    dependencyType: "stateVariable",
+                    variableName: "childForValue",
+                },
+            }),
+            definition({ dependencyValues }) {
+                const children = dependencyValues.anythingForSelectedType;
+                return {
+                    setValue: {
+                        componentTypesOfValues:
+                            dependencyValues.childForValue.map(
+                                ({ child }) => children[child]?.componentType,
+                            ),
+                    },
+                };
+            },
+        };
+
         stateVariableDefinitions.values = {
             description:
                 "The list of values, with type determined by the type attribute.",
             public: true,
             isArray: true,
-            shadowingInstructions: {
-                hasVariableComponentType: true,
-            },
+            // of its `type`, decided when the document loads (TYPES-2.1,
+            // `propertyTypesAtLoad.ts`)
+            shadowingInstructions: {},
             entryPrefixes: ["value"],
             stateVariablesDeterminingDependencies: ["childForValue"],
             returnArraySizeDependencies: () => ({
@@ -409,12 +539,7 @@ export class ComponentListWithSelectableType extends ComponentWithSelectableType
                     }
                 }
 
-                return {
-                    setValue: { values },
-                    setCreateComponentOfType: {
-                        values: globalDependencyValues.type,
-                    },
-                };
+                return { setValue: { values } };
             },
         };
 
@@ -447,14 +572,30 @@ export class ComponentListOfListsWithSelectableType extends ComponentWithSelecta
             parentAttributes,
             nComponents,
             stateIdInfo,
+            isAttributeComponent,
+            parentComponentType,
         }) {
-            let results = breakEmbeddedStringsIntoParensPieces({
+            let results = breakIntoBracketedListEntries({
                 componentList: matchedChildren,
-                removeParens: true,
+                removeBrackets: true,
             });
 
             if (results.success !== true) {
-                return { success: false };
+                // With its brackets ignored, the text is not a list of
+                // lists, which is reported as invalid; explain why.
+                return {
+                    success: false,
+                    diagnostics: results.unmatchedBrackets
+                        ? [
+                              listBracketsUnmatchedDiagnostic(
+                                  isAttributeComponent
+                                      ? parentComponentType
+                                      : "_componentListOfListsWithSelectableType",
+                                  componentAttributes.type?.value === "text",
+                              ),
+                          ]
+                        : [],
+                };
             }
 
             let diagnostics = [];
@@ -615,30 +756,5 @@ export class ComponentListOfListsWithSelectableType extends ComponentWithSelecta
         };
 
         return stateVariableDefinitions;
-    }
-}
-
-function convertValueToType(value, type) {
-    if (Array.isArray(value)) {
-        value = value[0];
-    }
-    if (type === "number") {
-        if (value instanceof me.class) {
-            let num = value.evaluate_to_constant();
-            return num;
-        }
-        return Number(value);
-    } else if (type === "math") {
-        if (typeof value === "string") {
-            try {
-                return me.fromAst(textToAst.convert(value));
-            } catch (e) {}
-        }
-        return convertValueToMathExpression(value);
-    } else if (type === "boolean") {
-        return Boolean(value);
-    } else {
-        // type is letters or text
-        return String(value);
     }
 }

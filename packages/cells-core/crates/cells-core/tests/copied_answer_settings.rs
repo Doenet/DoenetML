@@ -1,0 +1,252 @@
+//! What a container sets for the answers in it (`showCorrectness`,
+//! `maxNumAttempts`, `disableAfterCorrect`), for a copied answer: the
+//! container it sits in, not its original's (INHERITANCE-1.5,
+//! INHERITANCE-1.7).
+
+use cells_core::testing::test_utils::{load, load_unpruned};
+use cells_core::{CompIdx, Document};
+
+const ANSWER: &str = r#"<answer name="a"><mathInput/><award>1</award></answer>"#;
+
+fn shows(src: &str, paragraph: &str) {
+    for doc in [load(src).unwrap(), load_unpruned(src).unwrap()] {
+        let p = doc.resolve_path("shown").unwrap();
+        assert_eq!(doc.rendered_text(p), paragraph, "{src}");
+    }
+}
+
+#[test]
+fn a_copied_answer_takes_the_settings_of_where_it_sits() {
+    let settings = r#"showCorrectness="false" colorCorrectness="false" maxNumAttempts="1" disableAfterCorrect"#;
+    let props = |n: &str| {
+        [
+            "showCorrectness",
+            "colorCorrectness",
+            "maxNumAttempts",
+            "disableAfterCorrect",
+        ]
+        .map(|p| format!("${n}.{p}"))
+        .join(" ")
+    };
+    let (a, b) = (props("a"), props("b"));
+    shows(
+        &format!(
+            r#"{ANSWER}<section {settings}><answer copy="$a" name="b"/></section><p name="shown">{a} | {b}</p>"#
+        ),
+        "true true ∞ false | false false 1 true",
+    );
+    shows(
+        &format!(
+            r#"<section {settings}>{ANSWER}</section><answer copy="$a" name="b"/><p name="shown">{a} | {b}</p>"#
+        ),
+        "false false 1 true | true true ∞ false",
+    );
+    // Its own, and its original's own, come first.
+    shows(
+        r#"<answer name="a" showCorrectness maxNumAttempts="7"><mathInput/><award>1</award></answer>
+           <section showCorrectness="false" maxNumAttempts="1"><answer copy="$a" name="b"/></section>
+           <p name="shown">$b.showCorrectness $b.maxNumAttempts</p>"#,
+        "true 7",
+    );
+}
+
+// The attempts of a section checked as a whole are the copy's too, and a
+// limit given live is read from each iteration.
+#[test]
+fn a_copied_answer_shares_the_attempts_of_the_section_it_is_in() {
+    shows(
+        &format!(
+            r#"{ANSWER}<section sectionWideCheckWork maxNumAttempts="2"><answer copy="$a" name="b"/></section>
+               <p name="shown">$a.numAttemptsLeft $b.numAttemptsLeft</p>"#
+        ),
+        "∞ 2",
+    );
+    shows(
+        &format!(
+            r#"{ANSWER}<mathInput name="n" prefill="4"/><section maxNumAttempts="$n">
+                 <repeat name="r" for="1 2"><answer copy="$a" name="b"/></repeat></section>
+               <p name="shown">$a.maxNumAttempts $r[1].b.maxNumAttempts $r[2].b.maxNumAttempts</p>"#
+        ),
+        "∞ 4 4",
+    );
+}
+
+#[test]
+fn an_answer_in_a_copied_section_takes_what_the_section_writes() {
+    let copies = r#"<section copy="$s" name="t"/><section copy="$t" name="v"/><section extend="$s" name="u"/>"#;
+    for (section, value) in [
+        (
+            format!(r#"<section name="s" maxNumAttempts="3">{ANSWER}</section>"#),
+            "3 3 3 3",
+        ),
+        (
+            format!(
+                r#"<section name="s"><section maxNumAttempts="3">{ANSWER}</section></section>"#
+            ),
+            "3 3 3 3",
+        ),
+    ] {
+        shows(
+            &format!(
+                r#"{section}{copies}<p name="shown">$s.a.maxNumAttempts $t.a.maxNumAttempts $v.a.maxNumAttempts $u.a.maxNumAttempts</p>"#
+            ),
+            value,
+        );
+    }
+    shows(
+        &format!(
+            r#"<section name="s" disableAfterCorrect>{ANSWER}</section>{copies}
+               <p name="shown">$s.a.disableAfterCorrect $t.a.disableAfterCorrect $v.a.disableAfterCorrect $u.a.disableAfterCorrect</p>"#
+        ),
+        "true true true true",
+    );
+    // What a container around the section gives is where the copy sits.
+    shows(
+        &format!(
+            r#"<section maxNumAttempts="3"><section name="s">{ANSWER}</section></section>
+               <section maxNumAttempts="4"><section copy="$s" name="t"/></section>
+               <p name="shown">$s.a.maxNumAttempts $t.a.maxNumAttempts</p>"#
+        ),
+        "3 4",
+    );
+}
+
+// An extend is the same answer, shown where it sits: what its source
+// doesn't write is that place's (INHERITANCE-1.5).
+#[test]
+fn an_extended_answer_shows_correctness_as_where_it_sits() {
+    let props = |n: &str| {
+        ["showCorrectness", "colorCorrectness", "submitLabel"]
+            .map(|p| format!("${n}.{p}"))
+            .join(" ")
+    };
+    let (a, b, c) = (props("a"), props("b"), props("c"));
+    shows(
+        &format!(
+            r#"{ANSWER}<section showCorrectness="false"><answer extend="$a" name="b"/></section>
+               <section colorCorrectness="false"><answer extend="$a" name="c"/></section>
+               <p name="shown">{a} | {b} | {c}</p>"#
+        ),
+        "true true Check Work | false false Submit Response | true false Check Work",
+    );
+    shows(
+        &format!(
+            r#"<section showCorrectness="false">{ANSWER}</section><answer extend="$a" name="b"/><p name="shown">{a} | {b}</p>"#
+        ),
+        "false false Submit Response | true true Check Work",
+    );
+    // What its source writes comes first, and a hand-graded answer shows
+    // none anywhere.
+    shows(
+        r#"<answer name="a" showCorrectness><mathInput/><award>1</award></answer><answer name="h" handGraded><mathInput/></answer>
+           <section showCorrectness="false"><answer extend="$a" name="b"/></section><answer extend="$h" name="k"/>
+           <p name="shown">$b.showCorrectness $k.showCorrectness</p>"#,
+        "true false",
+    );
+    // So for a section shown again.
+    shows(
+        &format!(
+            r#"<section showCorrectness="false"><section name="s">{ANSWER}</section></section><section extend="$s" name="u"/>
+               <section showCorrectness="false"><section extend="$s" name="v"/><section extend="$s" name="w" showCorrectness/></section>
+               <p name="shown">$s.a.showCorrectness $u.a.showCorrectness $v.a.showCorrectness $w.a.showCorrectness</p>"#
+        ),
+        "false true false true",
+    );
+}
+
+fn told(doc: &mut Document) -> Vec<CompIdx> {
+    doc.take_submitters().iter().map(|s| s.comp).collect()
+}
+
+/// Of an answer and its extends, which count their submissions together,
+/// the one pressed is told, once, and none before a press or when the
+/// document takes none.
+#[test]
+fn a_submission_tells_which_of_an_answer_and_its_extends_was_pressed() {
+    let src = format!(
+        r#"{ANSWER}<section name="s"><answer extend="$a" name="c"/></section><answer extend="$a" name="e"/>"#
+    );
+    for mut doc in [load(&src).unwrap(), load_unpruned(&src).unwrap()] {
+        assert!(doc.take_submitters().is_empty());
+        for name in ["c", "a", "e", "c"] {
+            let pressed = doc.resolve_path(name).unwrap();
+            doc.submit(pressed);
+            assert_eq!(told(&mut doc), [pressed], "{name}");
+            assert!(doc.take_submitters().is_empty());
+        }
+        let pressed = doc.resolve_path("c").unwrap();
+        doc.set_read_only(true);
+        doc.submit(pressed);
+        assert!(doc.take_submitters().is_empty());
+    }
+}
+
+/// A check work is told with the answers it submits, itself first, while it
+/// has an attempt left.
+#[test]
+fn a_check_work_is_told_before_the_answers_it_submits() {
+    let src = r#"<section name="s" sectionWideCheckWork maxNumAttempts="1">
+        <answer name="a"><mathInput/><award>1</award></answer>
+        <section name="t"><answer name="b"><mathInput/><award>1</award></answer></section></section>"#;
+    for mut doc in [load(src).unwrap(), load_unpruned(src).unwrap()] {
+        let [s, a, b] = ["s", "a", "t.b"].map(|n| doc.resolve_path(n).unwrap());
+        doc.act(s, "submitAllAnswers", &[]);
+        assert_eq!(told(&mut doc), [s, a, b]);
+        doc.act(s, "submitAllAnswers", &[]);
+        assert!(doc.take_submitters().is_empty());
+        // What a host records of it.
+        for (prop, value) in [
+            ("creditAchieved", 0.0),
+            ("numSubmissions", 1.0),
+            ("maxNumAttempts", 1.0),
+            ("numAttemptsLeft", 0.0),
+        ] {
+            assert_eq!(doc.value("s", prop), Some(value), "{prop}");
+        }
+    }
+}
+
+/// An answer and its extends submitted by one check work are submitted in
+/// turn: each counts, and takes an attempt, while one is left.
+#[test]
+fn a_check_work_submits_an_answer_and_its_extends_in_turn() {
+    let of = |max: &str, wide: &str| {
+        format!(
+            r#"<document name="d"{wide}><answer name="a"{max}><mathInput/><award>1</award></answer>
+               <answer extend="$a" name="b"/><answer extend="$a" name="c"/></document>"#
+        )
+    };
+    let nan = f64::NAN;
+    for (max, wide, left, count) in [
+        (r#" maxNumAttempts="5""#, "", &[4.0, 3.0, 2.0][..], 3.0),
+        (r#" maxNumAttempts="2""#, "", &[1.0, 0.0], 2.0),
+        // The container's presses take its attempts.
+        (
+            "",
+            r#" sectionWideCheckWork maxNumAttempts="2""#,
+            &[nan, nan, nan],
+            3.0,
+        ),
+    ] {
+        let src = of(max, wide);
+        for mut doc in [load(&src).unwrap(), load_unpruned(&src).unwrap()] {
+            let root = doc.resolve_path("d").unwrap();
+            let [a, b, c] = ["a", "b", "c"].map(|n| doc.resolve_path(n).unwrap());
+            doc.act(root, "submitAllAnswers", &[]);
+            let told: Vec<_> = (doc.take_submitters().iter().skip(1))
+                .map(|s| (s.comp, s.number, s.left.to_string()))
+                .collect();
+            let expected: Vec<_> = (left.iter().zip([a, b, c]).zip([1.0, 2.0, 3.0]))
+                .map(|((left, comp), number)| (comp, number, left.to_string()))
+                .collect();
+            assert_eq!(told, expected, "{src}");
+            for n in ["a", "b", "c"] {
+                assert_eq!(doc.value(n, "numSubmissions"), Some(count), "{src}");
+            }
+            // Each is just submitted, so a second press submits none.
+            doc.act(root, "submitAllAnswers", &[]);
+            assert_eq!(doc.take_submitters().len(), 1, "{src}");
+            assert_eq!(doc.value("a", "numSubmissions"), Some(count), "{src}");
+        }
+    }
+}

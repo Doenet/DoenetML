@@ -1,5 +1,342 @@
 import { codedDiagnostic } from "./diagnostics";
-import { returnSubmitLabelStateVariableDefinitions } from "./answer";
+import { levelFromSource } from "./decidedByDoenetML";
+import {
+    attemptCountsForEvent,
+    authorMaxNumAttempts,
+    effectiveMaxNumAttempts,
+    invertMaxNumAttempts,
+    returnSubmitLabelStateVariableDefinitions,
+} from "./answer";
+
+/**
+ * Builds the `returnDependencies` of a state variable that aggregates one
+ * credit variable over a section's scored descendants.
+ *
+ * A section aggregates several credit variables — `creditAchieved`,
+ * `creditAchievedForProgress`, `creditAchievedIfSubmit` — that differ only in
+ * which variable is read off each descendant, so they all gather their
+ * dependencies here. Each descendant's value arrives as `<variableName><index>`
+ * alongside the `scoredDescendants` that give the indices their meaning; when
+ * the gate is off, nothing but the gate is depended on. The gate is
+ * `aggregateScores` for the credit that is reported and scored, and
+ * `tracksProgress` for the credit a `<cascade>` and a heading bar read, which
+ * a cascade's steps have without aggregating.
+ *
+ * `creditAchievedForCheckWork` is the one credit variable that does not come
+ * through here: it usually takes no dependencies at all, and reads two
+ * variables off a descendant when it does. See
+ * {@link returnCheckWorkCreditStateVariableDefinition}.
+ *
+ * Requires `stateVariablesDeterminingDependencies` of `[gate,
+ * "scoredDescendants"]` on the state variable using it.
+ *
+ * @param {string} variableName - the credit variable read off each scored descendant
+ * @param {string} [gate] - the boolean state variable that turns the
+ *   aggregation on, given to the definition under its own name
+ * @param {string} [descendantVariableName] - the variable read off each
+ *   descendant, when it is not `variableName`
+ * @returns {({ stateValues }: { stateValues: any }) => any} a `returnDependencies` function
+ */
+function returnAggregateCreditDependencies(
+    variableName,
+    gate = "aggregateScores",
+    descendantVariableName = variableName,
+) {
+    return function ({ stateValues }) {
+        const dependencies = {
+            [gate]: {
+                dependencyType: "stateVariable",
+                variableName: gate,
+            },
+        };
+
+        if (stateValues[gate]) {
+            dependencies.scoredDescendants = {
+                dependencyType: "stateVariable",
+                variableName: "scoredDescendants",
+            };
+            for (let [
+                ind,
+                descendant,
+            ] of stateValues.scoredDescendants.entries()) {
+                dependencies[variableName + ind] = {
+                    dependencyType: "stateVariable",
+                    componentIdx: descendant.componentIdx,
+                    variableName: descendantVariableName,
+                };
+            }
+        }
+
+        return dependencies;
+    };
+}
+
+/**
+ * Whether an aggregating descendant enters the `scoredDescendants` of the
+ * container above it.
+ *
+ * A container that aggregates scores but has nothing to weigh gets full
+ * credit, since nothing in it can be lost (see
+ * {@link aggregateCreditOverScoredDescendants}). That full credit is its own:
+ * it must never reach the container above as credit the reader did not earn.
+ * Its `weight` already sees to that, being 0 whenever it has nothing to weigh
+ * (see the `weight` state variable), so here only what it is listed as is
+ * decided:
+ *
+ * - no scored descendants at all (no answers anywhere inside): it is not a
+ *   scored part, and is left out, so it is not counted as one of the
+ *   document's items either;
+ * - otherwise: listed, with its `weight` — 0 when its answers all have
+ *   `weight="0"`, so a section-wide check work whose other parts weigh
+ *   nothing too can still ask it for its equal-weighted credit.
+ *
+ * Either way the container behaves exactly as though the author had written
+ * `weight="0"` on it: one with that attribute and nothing to weigh is left out
+ * the same way, and one listed with weight 0 is indistinguishable from it.
+ *
+ * @param {object} descendant - a descendant whose `aggregateScores` is true,
+ *   with `scoredDescendants` among its `stateValues`
+ * @returns {boolean} whether to list it
+ */
+function aggregatingDescendantIsScored(descendant) {
+    const ownScoredDescendants = descendant.stateValues.scoredDescendants;
+
+    // A container whose contents can't be inspected is listed as it is.
+    return (
+        ownScoredDescendants === undefined || ownScoredDescendants.length > 0
+    );
+}
+
+/**
+ * The weight-averaged credit over the scored descendants gathered by
+ * `returnAggregateCreditDependencies(variableName)`.
+ *
+ * A section whose total weight is not positive (it has no scored descendants,
+ * or they all have weight 0) has no average to take and gets full credit:
+ * nothing carries weight, so nothing can be lost. `creditAchieved`,
+ * `creditAchievedForProgress` and `creditAchievedIfSubmit` all come from here,
+ * so the credit a submission would record matches the `creditAchieved` it
+ * leads to. `creditAchievedForCheckWork`, which the section-wide button shows,
+ * has its own rule for this case; see {@link aggregateCreditForCheckWork}.
+ *
+ * @param {object} dependencyValues - the resolved dependencies
+ * @param {string} variableName - the same name passed to the dependency builder
+ * @returns {number} a credit between 0 and 1
+ */
+function aggregateCreditOverScoredDescendants(dependencyValues, variableName) {
+    let creditSum = 0;
+    let totalWeight = 0;
+
+    for (let [ind, component] of dependencyValues.scoredDescendants.entries()) {
+        const weight = component.stateValues.weight;
+        creditSum += dependencyValues[variableName + ind] * weight;
+        totalWeight += weight;
+    }
+
+    return totalWeight > 0 ? creditSum / totalWeight : 1;
+}
+
+/**
+ * The credit a section-wide check-work button reports, and the credit the
+ * answers under it are colored by.
+ *
+ * This is the weighted mean `creditAchieved` takes, except where a whole region
+ * under the button carries no weight at all: a container whose scored
+ * descendants all have `weight="0"`, whether that container is the section
+ * itself or a subsection of one whose other parts are weighted. There the two
+ * answer different questions. `creditAchieved` asks what the container is
+ * *worth* — nothing carries weight, so nothing can be lost, and the reader is
+ * credited in full, the same rule that credits a reader for a container holding
+ * no answers at all. The button asks whether there is work here still to get
+ * right, and an ungraded answer is still an answer, so with no weight to tell
+ * the descendants apart it weighs them equally. A zero-weight descendant among
+ * weighted ones still contributes nothing, exactly as it does to the score.
+ * That includes a subsection whose answers all have `weight="0"`, which is
+ * listed with weight 0 (see the `weight` state variable): it
+ * behaves exactly as though the author had written `weight="0"` on it, so
+ * wrapping zero-weight answers in a section never changes what the button
+ * reports.
+ *
+ * Each descendant's credit arrives as `creditForCheckWork<index>`, carrying its
+ * own `creditAchievedForCheckWork` when it has one — so a zero-weight
+ * subsection passes its equal-weighted credit up in place of the full marks its
+ * score claims — and its `creditAchieved` otherwise (an `<answer>`, or a
+ * container that took the `null` path).
+ *
+ * @param {object} dependencyValues - the resolved dependencies
+ * @returns {number} a credit between 0 and 1
+ */
+function aggregateCreditForCheckWork(dependencyValues) {
+    const descendants = dependencyValues.scoredDescendants;
+
+    const totalWeight = descendants.reduce(
+        (sum, descendant) => sum + descendant.stateValues.weight,
+        0,
+    );
+    // Negated so a `NaN` total takes the same branch a zero one does.
+    const useUnitWeights = !(totalWeight > 0);
+    // There is always at least one descendant to divide by: the caller only
+    // reaches this when `checkWorkCreditNeedsAggregating` said so, and that
+    // rules out an empty section.
+    const weightSum = useUnitWeights ? descendants.length : totalWeight;
+
+    let creditSum = 0;
+
+    for (const [ind, descendant] of descendants.entries()) {
+        const { stateValues } = dependencyValues["creditForCheckWork" + ind];
+        const credit =
+            stateValues.creditAchievedForCheckWork ??
+            stateValues.creditAchieved;
+
+        creditSum +=
+            credit * (useUnitWeights ? 1 : descendant.stateValues.weight);
+    }
+
+    return creditSum / weightSum;
+}
+
+/**
+ * Whether `creditAchievedForCheckWork` has to aggregate over the scored
+ * descendants at all, decided from values that are already resolved so that the
+ * usual case costs nothing.
+ *
+ * Outside the rare shape {@link aggregateCreditForCheckWork} describes, the
+ * value would be exactly `creditAchieved`. Rather than build a fourth
+ * aggregation graph beside the three that already fan out from every scored
+ * container (`creditAchieved`, `creditAchievedForProgress`,
+ * `creditAchievedIfSubmit`), and so add another staleness path to walk on every
+ * submission, those cases take no dependencies and resolve to `null`; the
+ * renderer and `Input.js` read `creditAchievedForCheckWork ?? creditAchieved`
+ * and land on the same number.
+ *
+ * Everything consulted here is already resolved for every scored container —
+ * `creditAchieved` is itself keyed on `aggregateScores` and `scoredDescendants`,
+ * and `showCheckWork` on `suppressAnswerSubmitButtons` — so reaching the `null`
+ * answer costs no more than the test. The one place the chain is entered
+ * despite ordinary weights is a section-wide check work holding an aggregating
+ * subsection, since only that subsection can say whether it is a zero-weight
+ * region; the recursion then stops at the first level that is not.
+ *
+ * @param {object} stateValues - `suppressAnswerSubmitButtons`,
+ *   `scoredDescendants`, and (unless `alwaysAggregate`) `aggregateScores`
+ * @param {boolean} alwaysAggregate - for the document, which has no
+ *   `aggregateScores` to consult
+ * @returns {boolean} whether the aggregating dependencies are needed
+ */
+function checkWorkCreditNeedsAggregating(stateValues, alwaysAggregate) {
+    // Outside a section-wide check work there is no section-wide button and no
+    // section-driven answer coloring, so nothing reads this.
+    if (!stateValues.suppressAnswerSubmitButtons) {
+        return false;
+    }
+
+    // A non-aggregating container nested inside one: `scoredDescendants`
+    // flattens it away in favor of its own scored descendants, so nothing reads
+    // this either.
+    if (!alwaysAggregate && !stateValues.aggregateScores) {
+        return false;
+    }
+
+    const descendants = stateValues.scoredDescendants;
+
+    // Nothing scored: `creditAchieved` already credits it in full, which is the
+    // answer here too.
+    if (descendants.length === 0) {
+        return false;
+    }
+
+    // Something carries weight, so the weighted mean applies — and with every
+    // descendant a leaf, that mean *is* `creditAchieved`. An aggregating
+    // descendant still has to be asked, because it may be a subsection whose own
+    // descendants all carry `weight="0"`.
+    const anyPositiveWeight = descendants.some(
+        (descendant) => descendant.stateValues.weight > 0,
+    );
+    const anyAggregatingDescendant = descendants.some(
+        // The same test `scoredDescendants` uses to tell a container it keeps
+        // from a leaf it cannot look inside.
+        (descendant) => descendant.stateValues.scoredDescendants !== undefined,
+    );
+
+    return !anyPositiveWeight || anyAggregatingDescendant;
+}
+
+/**
+ * The `creditAchievedForCheckWork` state variable: the credit a section-wide
+ * check-work button reports, which is `null` — meaning "read `creditAchieved`
+ * instead" — in every case but the one described on
+ * {@link aggregateCreditForCheckWork}.
+ *
+ * Shared so the document, which always aggregates and so cannot use the
+ * `aggregateScores` the shared set defines, gets the same rule rather than a
+ * second copy of it.
+ *
+ * @param {object} [options]
+ * @param {boolean} [options.alwaysAggregate] - skip the `aggregateScores` check
+ * @returns {object} a state variable definition
+ */
+export function returnCheckWorkCreditStateVariableDefinition({
+    alwaysAggregate = false,
+} = {}) {
+    const stateVariablesDeterminingDependencies = [
+        "suppressAnswerSubmitButtons",
+        "scoredDescendants",
+    ];
+    if (!alwaysAggregate) {
+        stateVariablesDeterminingDependencies.push("aggregateScores");
+    }
+
+    return {
+        forRenderer: true,
+        defaultValue: null,
+        stateVariablesDeterminingDependencies,
+        returnDependencies({ stateValues }) {
+            if (
+                !checkWorkCreditNeedsAggregating(stateValues, alwaysAggregate)
+            ) {
+                return {};
+            }
+
+            const dependencies = {
+                scoredDescendants: {
+                    dependencyType: "stateVariable",
+                    variableName: "scoredDescendants",
+                },
+            };
+
+            for (const [
+                ind,
+                descendant,
+            ] of stateValues.scoredDescendants.entries()) {
+                dependencies["creditForCheckWork" + ind] = {
+                    dependencyType: "multipleStateVariables",
+                    componentIdx: descendant.componentIdx,
+                    variableNames: [
+                        "creditAchievedForCheckWork",
+                        "creditAchieved",
+                    ],
+                    // An `<answer>` has only the latter, which is what its
+                    // check-work credit would be anyway.
+                    variablesOptional: true,
+                };
+            }
+
+            return dependencies;
+        },
+        definition({ dependencyValues }) {
+            if (dependencyValues.scoredDescendants === undefined) {
+                return { setValue: { creditAchievedForCheckWork: null } };
+            }
+
+            return {
+                setValue: {
+                    creditAchievedForCheckWork:
+                        aggregateCreditForCheckWork(dependencyValues),
+                },
+            };
+        },
+    };
+}
 
 /**
  * Attributes implementing a "scored section": score aggregation plus the
@@ -23,12 +360,13 @@ export function returnScoredSectionAttributes() {
         },
         weight: {
             createComponentOfType: "number",
-            createStateVariable: "weight",
+            // The public `weight` is the weight the section actually carries,
+            // which is this only when it aggregates and has something to weigh.
+            createStateVariable: "weightPreliminary",
             defaultValue: 1,
-            public: true,
             groupName: "scoring",
             description:
-                "Relative weight of this section when aggregated by an enclosing scored section.",
+                "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` does by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
         },
 
         sectionWideCheckWork: {
@@ -42,9 +380,9 @@ export function returnScoredSectionAttributes() {
         },
         maxNumAttempts: {
             createComponentOfType: "integer",
-            createStateVariable: "maxNumAttempts",
+            // No state variable of its own: the public `maxNumAttempts`
+            // combines this attribute with the host's flag of the same name.
             defaultValue: Infinity,
-            public: true,
             groupName: "scoring",
             description:
                 "Maximum number of times the section-wide check-work button can be submitted. Once reached, all enclosed answers are disabled.",
@@ -92,18 +430,8 @@ export function returnScoredSectionAttributes() {
             defaultValue: "Check Work",
             groupName: "scoring",
             description:
-                "Label for the section-wide submit button when correctness is shown.",
+                "Label for the section-wide submit button. Its default is “Check Work” when correctness is shown and “Submit Response” when it is not.",
         },
-        submitLabelNoCorrectness: {
-            createComponentOfType: "text",
-            createStateVariable: "submitLabelNoCorrectnessPreLocalize",
-            // See the note on `submitLabel`.
-            defaultValue: "Submit Response",
-            groupName: "scoring",
-            description:
-                "Label for the section-wide submit button when correctness is not shown.",
-        },
-
         displayDigitsForCreditAchieved: {
             createComponentOfType: "integer",
             createStateVariable: "displayDigitsForCreditAchieved",
@@ -128,14 +456,17 @@ export function returnScoredSectionAttributes() {
  * `numAttemptsLeft`) — which, when exhausted, disables the enclosed answers via
  * their own propagated `numAttemptsLeft`. The aggregation portion includes
  * `scoredDescendants`, `aggregateScores`, `creditAchieved`, and related
- * variables. The document reuses this set but deletes `aggregateScores` and
- * overrides `creditAchieved`; see `Document.js`.
+ * variables — including `creditAchievedForCheckWork`, the credit the
+ * section-wide button reports when weights alone would say the section is
+ * already worth full marks. The document reuses this set but deletes
+ * `aggregateScores` and overrides the credit variables that consult it; see
+ * `Document.js`.
  */
 export function returnScoredSectionStateVariableDefinition() {
     const stateVariableDefinitions = {};
 
-    // The section-wide button carries the same two labels an `<answer>` does,
-    // and resolves them the same way.
+    // The section-wide button carries the same label an `<answer>` does, and
+    // resolves it the same way.
     Object.assign(
         stateVariableDefinitions,
         returnSubmitLabelStateVariableDefinitions({
@@ -175,8 +506,11 @@ export function returnScoredSectionStateVariableDefinition() {
                 if (descendant.componentType === "setup") {
                     continue;
                 }
-                if (
-                    descendant.stateValues.aggregateScores ||
+                if (descendant.stateValues.aggregateScores) {
+                    if (aggregatingDescendantIsScored(descendant)) {
+                        scoredDescendants.push(descendant);
+                    }
+                } else if (
                     descendant.stateValues.scoredDescendants === undefined
                 ) {
                     scoredDescendants.push(descendant);
@@ -254,6 +588,56 @@ export function returnScoredSectionStateVariableDefinition() {
         }),
     };
 
+    stateVariableDefinitions.maxNumAttempts = {
+        description:
+            "Maximum number of times the section-wide check-work button can be submitted: the smaller of the `maxNumAttempts` attribute and any limit the hosting page sets. Once reached, all enclosed answers are disabled.",
+        public: true,
+        groupName: "scoring",
+        shadowingInstructions: {
+            createComponentOfType: "integer",
+        },
+        // Holds a limit set by changing `maxNumAttempts` when the author gave
+        // no attribute (see `invertMaxNumAttempts`).
+        hasEssential: true,
+        defaultValue: Infinity,
+        provideEssentialValuesInDefinition: true,
+        returnDependencies: () => ({
+            maxNumAttemptsAttr: {
+                dependencyType: "attributeComponent",
+                attributeName: "maxNumAttempts",
+                variableNames: ["value"],
+            },
+            // The host's cap on submissions. It caps the section-wide
+            // check-work button, which stands in for the per-answer buttons it
+            // suppresses.
+            flagMaxNumAttempts: {
+                dependencyType: "flag",
+                flagName: "maxNumAttempts",
+            },
+            sectionWideCheckWork: {
+                dependencyType: "stateVariable",
+                variableName: "sectionWideCheckWork",
+            },
+        }),
+        definition({ dependencyValues, essentialValues }) {
+            // The host's cap applies only where this container's own button
+            // replaces the answers' buttons, so a container without
+            // `sectionWideCheckWork` reports the author's value as before.
+            const authorValue = authorMaxNumAttempts(
+                dependencyValues,
+                essentialValues,
+            );
+            const maxNumAttempts = dependencyValues.sectionWideCheckWork
+                ? effectiveMaxNumAttempts(
+                      authorValue,
+                      dependencyValues.flagMaxNumAttempts,
+                  )
+                : authorValue;
+            return { setValue: { maxNumAttempts } };
+        },
+        inverseDefinition: invertMaxNumAttempts,
+    };
+
     stateVariableDefinitions.numAttemptsLeft = {
         description:
             "Remaining number of section-wide submissions before the maximum is reached.",
@@ -287,14 +671,15 @@ export function returnScoredSectionStateVariableDefinition() {
                     "numAttemptsLeft",
                 ],
             },
-            // Used to target the ignored-`maxNumAttempts` warning at the
+            // Whether the author set `maxNumAttempts`, for the
+            // ignored-`maxNumAttempts` warning, which it targets at the
             // attribute itself rather than the whole container.
             maxNumAttemptsAttr: {
                 dependencyType: "attributeComponent",
                 attributeName: "maxNumAttempts",
             },
         }),
-        definition({ dependencyValues, usedDefault }) {
+        definition({ dependencyValues }) {
             let sendDiagnostics = [];
 
             let insideSectionWideCheckWork =
@@ -302,7 +687,7 @@ export function returnScoredSectionStateVariableDefinition() {
                     ?.stateValues.suppressAnswerSubmitButtons;
 
             if (
-                !usedDefault.maxNumAttempts &&
+                dependencyValues.maxNumAttemptsAttr &&
                 dependencyValues.sectionWideCheckWork &&
                 insideSectionWideCheckWork
             ) {
@@ -425,6 +810,99 @@ export function returnScoredSectionStateVariableDefinition() {
         }),
     };
 
+    /**
+     * The weight this section carries in the score of the section or document
+     * around it: the authored `weight` when it aggregates its scores and has
+     * something to weigh, and 0 otherwise.
+     *
+     * - A section that does not aggregate is looked through: its answers count
+     *   individually, so it carries no weight of its own. An authored `weight`
+     *   there is ignored, which is worth telling the author, since nothing
+     *   else would.
+     * - A section that aggregates but has nothing to weigh (no answers, or
+     *   only `weight="0"` answers) behaves exactly as though it had
+     *   `weight="0"`, so its full credit of its own never reaches the
+     *   container above as unearned credit. No warning here: the answers that
+     *   would give it weight may simply not be shown yet, as in a
+     *   `<conditionalContent>` or an unopened `<solution>`.
+     *
+     * The weights summed are those of its own `scoredDescendants`, each of
+     * which is a `weight` like this one or an answer's, so a section holding
+     * only sections with nothing to weigh has nothing to weigh either.
+     */
+    stateVariableDefinitions.weight = {
+        description:
+            'The weight this section carries in the score of the section or document around it: its `weight` attribute (default 1) when it aggregates its scores and has something to weigh, and 0 when it does not aggregate (its answers then count individually) or holds no answers, or only answers with `weight="0"`.',
+        public: true,
+        shadowingInstructions: {
+            createComponentOfType: "number",
+        },
+        stateVariablesDeterminingDependencies: ["aggregateScores"],
+        returnDependencies({ stateValues }) {
+            const dependencies = {
+                weightPreliminary: {
+                    dependencyType: "stateVariable",
+                    variableName: "weightPreliminary",
+                },
+                aggregateScores: {
+                    dependencyType: "stateVariable",
+                    variableName: "aggregateScores",
+                },
+            };
+            if (stateValues.aggregateScores) {
+                dependencies.scoredDescendants = {
+                    dependencyType: "stateVariable",
+                    variableName: "scoredDescendants",
+                };
+            } else {
+                // Whether the section's not aggregating is written in the
+                // DoenetML, so an ignored `weight` is a warning, or comes
+                // from values that can change, so it is an info (DIAGNOSTICS-2.2).
+                dependencies.aggregateScoresDecidedByDoenetML = {
+                    dependencyType: "decidedByDoenetML",
+                    attributeNames: ["aggregateScores", "sectionWideCheckWork"],
+                };
+            }
+            return dependencies;
+        },
+        definition({ dependencyValues, usedDefault }) {
+            if (!dependencyValues.aggregateScores) {
+                return {
+                    setValue: { weight: 0 },
+                    // Replaced each time this runs, so it goes away if the
+                    // section comes to aggregate, as when `aggregateScores`
+                    // is bound to a value that changes.
+                    conditionDiagnostics: usedDefault.weightPreliminary
+                        ? []
+                        : [
+                              codedDiagnostic({
+                                  type: levelFromSource(
+                                      dependencyValues.aggregateScoresDecidedByDoenetML,
+                                  ),
+                                  code: "doenet-w0254",
+                              }),
+                          ],
+                };
+            }
+
+            const totalWeight = dependencyValues.scoredDescendants.reduce(
+                (sum, scored) => sum + scored.stateValues.weight,
+                0,
+            );
+
+            return {
+                setValue: {
+                    // Negated so a `NaN` total takes the same branch a zero
+                    // one does.
+                    weight: !(totalWeight > 0)
+                        ? 0
+                        : dependencyValues.weightPreliminary,
+                },
+                conditionDiagnostics: [],
+            };
+        },
+    };
+
     stateVariableDefinitions.aggregateScores = {
         description:
             "Whether scores of scored descendants are aggregated into this section's credit value.",
@@ -441,18 +919,43 @@ export function returnScoredSectionStateVariableDefinition() {
                 dependencyType: "stateVariable",
                 variableName: "sectionWideCheckWork",
             },
-            parentChildrenAggregateScores: {
-                dependencyType: "parentStateVariable",
-                variableName: "childrenAggregateScores",
-            },
         }),
         definition({ dependencyValues }) {
             return {
                 setValue: {
                     aggregateScores:
                         dependencyValues.aggregateScoresPreliminary ||
-                        dependencyValues.sectionWideCheckWork ||
-                        dependencyValues.parentChildrenAggregateScores,
+                        dependencyValues.sectionWideCheckWork,
+                },
+            };
+        },
+    };
+
+    // Whether this section keeps track of its own progress: the credit of
+    // what is inside it, which a `<cascade>` reads to decide whether this
+    // section, as one of its steps, is complete, and which a heading bar
+    // shows. A section that aggregates its scores has it anyway. A step of a
+    // cascade has it without aggregating (`childrenTrackProgress`), so a
+    // cascade can reveal its steps one at a time without changing how the
+    // document is scored: its steps' answers still count individually.
+    stateVariableDefinitions.tracksProgress = {
+        returnDependencies: () => ({
+            aggregateScores: {
+                dependencyType: "stateVariable",
+                variableName: "aggregateScores",
+            },
+            parentChildrenTrackProgress: {
+                dependencyType: "parentStateVariable",
+                variableName: "childrenTrackProgress",
+            },
+        }),
+        definition({ dependencyValues }) {
+            return {
+                setValue: {
+                    tracksProgress: Boolean(
+                        dependencyValues.aggregateScores ||
+                        dependencyValues.parentChildrenTrackProgress,
+                    ),
                 },
             };
         },
@@ -503,32 +1006,7 @@ export function returnScoredSectionStateVariableDefinition() {
             "aggregateScores",
             "scoredDescendants",
         ],
-        returnDependencies({ stateValues }) {
-            let dependencies = {
-                aggregateScores: {
-                    dependencyType: "stateVariable",
-                    variableName: "aggregateScores",
-                },
-            };
-            if (stateValues.aggregateScores) {
-                dependencies.scoredDescendants = {
-                    dependencyType: "stateVariable",
-                    variableName: "scoredDescendants",
-                };
-                for (let [
-                    ind,
-                    descendant,
-                ] of stateValues.scoredDescendants.entries()) {
-                    dependencies["creditAchieved" + ind] = {
-                        dependencyType: "stateVariable",
-                        componentIdx: descendant.componentIdx,
-                        variableName: "creditAchieved",
-                    };
-                }
-            }
-
-            return dependencies;
-        },
+        returnDependencies: returnAggregateCreditDependencies("creditAchieved"),
         definition({ dependencyValues }) {
             if (!dependencyValues.aggregateScores) {
                 return {
@@ -539,29 +1017,85 @@ export function returnScoredSectionStateVariableDefinition() {
                 };
             }
 
-            let creditSum = 0;
-            let totalWeight = 0;
+            const creditAchieved = aggregateCreditOverScoredDescendants(
+                dependencyValues,
+                "creditAchieved",
+            );
 
-            for (let [
-                ind,
-                component,
-            ] of dependencyValues.scoredDescendants.entries()) {
-                let weight = component.stateValues.weight;
-                creditSum += dependencyValues["creditAchieved" + ind] * weight;
-                totalWeight += weight;
-            }
-            let creditAchieved;
-            if (totalWeight > 0) {
-                creditAchieved = creditSum / totalWeight;
-            } else {
-                // give full credit if there are no scored items
-                creditAchieved = 1;
-            }
-            let percentCreditAchieved = creditAchieved * 100;
-
-            return { setValue: { creditAchieved, percentCreditAchieved } };
+            return {
+                setValue: {
+                    creditAchieved,
+                    percentCreditAchieved: creditAchieved * 100,
+                },
+            };
         },
     };
+
+    stateVariableDefinitions.creditAchievedForProgress = {
+        description:
+            "Aggregate credit achieved (between 0 and 1) for scored descendants of this section, used when deciding whether the section has been completed. 0 unless the section tracks its progress: it aggregates its scores, or it is a step of a `<cascade>`. Differs from the credit of those descendants (the section's `creditAchieved`, when it aggregates) only in that a hand-graded answer counts as fully correct once a non-blank response has been submitted.",
+        defaultValue: 0,
+        stateVariablesDeterminingDependencies: [
+            "tracksProgress",
+            "scoredDescendants",
+        ],
+        returnDependencies: returnAggregateCreditDependencies(
+            "creditAchievedForProgress",
+            "tracksProgress",
+        ),
+        definition({ dependencyValues }) {
+            if (!dependencyValues.tracksProgress) {
+                return { setValue: { creditAchievedForProgress: 0 } };
+            }
+
+            return {
+                setValue: {
+                    creditAchievedForProgress:
+                        aggregateCreditOverScoredDescendants(
+                            dependencyValues,
+                            "creditAchievedForProgress",
+                        ),
+                },
+            };
+        },
+    };
+
+    // The credit of what is inside a section that tracks its progress but
+    // does not aggregate, a step of a `<cascade>`, read only by a heading
+    // bar told to wait for real credit (`completedColorRequiresCredit`). A
+    // section that aggregates has it as `creditAchieved` instead. The public
+    // `creditAchieved` of such a step stays 0, as for any section that does
+    // not aggregate: its answers are scored individually.
+    stateVariableDefinitions.creditAchievedForTrackedProgress = {
+        defaultValue: 0,
+        stateVariablesDeterminingDependencies: [
+            "tracksProgress",
+            "scoredDescendants",
+        ],
+        returnDependencies: returnAggregateCreditDependencies(
+            "creditAchievedForTrackedProgress",
+            "tracksProgress",
+            "creditAchieved",
+        ),
+        definition({ dependencyValues }) {
+            if (!dependencyValues.tracksProgress) {
+                return { setValue: { creditAchievedForTrackedProgress: 0 } };
+            }
+
+            return {
+                setValue: {
+                    creditAchievedForTrackedProgress:
+                        aggregateCreditOverScoredDescendants(
+                            dependencyValues,
+                            "creditAchievedForTrackedProgress",
+                        ),
+                },
+            };
+        },
+    };
+
+    stateVariableDefinitions.creditAchievedForCheckWork =
+        returnCheckWorkCreditStateVariableDefinition();
 
     stateVariableDefinitions.creditAchievedIfSubmit = {
         defaultValue: 0,
@@ -569,32 +1103,9 @@ export function returnScoredSectionStateVariableDefinition() {
             "aggregateScores",
             "scoredDescendants",
         ],
-        returnDependencies({ stateValues }) {
-            let dependencies = {
-                aggregateScores: {
-                    dependencyType: "stateVariable",
-                    variableName: "aggregateScores",
-                },
-            };
-            if (stateValues.aggregateScores) {
-                dependencies.scoredDescendants = {
-                    dependencyType: "stateVariable",
-                    variableName: "scoredDescendants",
-                };
-                for (let [
-                    ind,
-                    descendant,
-                ] of stateValues.scoredDescendants.entries()) {
-                    dependencies["creditAchievedIfSubmit" + ind] = {
-                        dependencyType: "stateVariable",
-                        componentIdx: descendant.componentIdx,
-                        variableName: "creditAchievedIfSubmit",
-                    };
-                }
-            }
-
-            return dependencies;
-        },
+        returnDependencies: returnAggregateCreditDependencies(
+            "creditAchievedIfSubmit",
+        ),
         definition({ dependencyValues }) {
             if (!dependencyValues.aggregateScores) {
                 return {
@@ -604,21 +1115,15 @@ export function returnScoredSectionStateVariableDefinition() {
                 };
             }
 
-            let creditSum = 0;
-            let totalWeight = 0;
-
-            for (let [
-                ind,
-                component,
-            ] of dependencyValues.scoredDescendants.entries()) {
-                let weight = component.stateValues.weight;
-                creditSum +=
-                    dependencyValues["creditAchievedIfSubmit" + ind] * weight;
-                totalWeight += weight;
-            }
-            let creditAchievedIfSubmit = creditSum / totalWeight;
-
-            return { setValue: { creditAchievedIfSubmit } };
+            return {
+                setValue: {
+                    creditAchievedIfSubmit:
+                        aggregateCreditOverScoredDescendants(
+                            dependencyValues,
+                            "creditAchievedIfSubmit",
+                        ),
+                },
+            };
         },
     };
 
@@ -731,6 +1236,16 @@ export async function submitAllAnswers({
         return;
     }
 
+    // A container with its own section-wide check-work button counts this
+    // submission against its attempts, which are the attempts its answers
+    // report. A container nested inside a section-wide check work reports the
+    // enclosing container's attempts, which this submission does not use.
+    const createSubmitAllButton =
+        await component.stateValues.createSubmitAllButton;
+    const insideSectionWideCheckWork =
+        !createSubmitAllButton &&
+        (await component.stateValues.suppressAnswerSubmitButtons);
+
     component.coreFunctions.requestRecordEvent({
         verb: "submitted",
         object: {
@@ -739,6 +1254,13 @@ export async function submitAllAnswers({
         },
         result: {
             creditAchieved: await component.stateValues.creditAchievedIfSubmit,
+            ...attemptCountsForEvent({
+                numSubmissions:
+                    (await component.stateValues.numSubmissions) + 1,
+                maxNumAttempts: await component.stateValues.maxNumAttempts,
+                numAttemptsLeftBefore: numAttemptsLeft,
+                usesAttempt: !insideSectionWideCheckWork,
+            }),
         },
     });
 
@@ -763,6 +1285,7 @@ export async function submitAllAnswers({
                 // the rendered answer validation state and attempts message
                 // update together.
                 skipRendererUpdate: true,
+                usesContainerAttempt: createSubmitAllButton,
             },
         });
     }

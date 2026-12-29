@@ -75,10 +75,12 @@ export {
 // `lint:i18n` holds new codes to, not something anything at runtime should be
 // parsing a code with. The lint imports it from `./diagnostics` directly.
 export {
+    CORE_MESSAGE_ONLY_CODES,
     DIAGNOSTIC_CODES,
     createDiagnosticFormatter,
     formatEnglishDiagnostic,
     isDiagnosticCode,
+    missingDiagnosticArgs,
     type DiagnosticArgs,
     type DiagnosticArgValue,
     type DiagnosticCode,

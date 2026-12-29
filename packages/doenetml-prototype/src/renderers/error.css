@@ -1,0 +1,13 @@
+/* A warning's box, the prototype's own: a change the core refused, the
+   document as it was (#3042). Inline, so that it can stand in a paragraph
+   in place of what it is about. An error's box is `DoenetViewer`'s, styled
+   inline in error.tsx. */
+:where(.doenet-document) .dast-error.dast-warning {
+    display: inline-block;
+    padding: 0.1em 0.4em;
+    border: 1px solid #b26a00;
+    border-radius: 3px;
+    background: #fff4e5;
+    color: #663c00;
+    font-size: 0.9em;
+}

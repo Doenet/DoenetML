@@ -47,13 +47,9 @@ line-equation-invalid-format = متغيرن { $variable1 } ۽ { $variable2 } ۾ 
 
 ray-overprescribed-through = ڪرڻو through، endpoint ۽ direction سان مقرر ٿيل آهي۔ مقرر ڪيل through نظرانداز ڪيو پيو وڃي۔
 
-ray-dimension-mismatch = ڪرڻي ۾ numDimensions ٺهڪي نٿو اچي۔
-
 ## `<vector>`
 
 vector-overprescribed-head = ویڪٽر head، tail ۽ displacement سان مقرر ٿيل آهي۔ مقرر ڪيل head نظرانداز ڪيو پيو وڃي۔
-
-vector-dimension-mismatch = ویڪٽر ۾ numDimensions ٺهڪي نٿو اچي۔
 
 ## Attracting and constraining
 
@@ -468,6 +464,10 @@ composite-circular-dependency =
 reference-no-referent = حوالي لاءِ ڪو مرجع نه مليو: `{ $reference }`
 
 reference-multiple-referents = حوالي لاءِ هڪ کان وڌيڪ مرجع مليا: `{ $reference }`
+
+reference-names-nothing = حوالي لاءِ ڪو مرجع نه مليو: `{ $reference }`
+
+reference-names-several = حوالي لاءِ هڪ کان وڌيڪ مرجع مليا: `{ $reference }`
 
 ## Children that do not match
 

@@ -20,20 +20,56 @@
         }
     },
     "scripts": {
-        "dev": "vite",
+        "dev": "wireit",
         "build": "wireit",
+        "build:standalone": "wireit",
+        "check:size": "node scripts/check-standalone-size.mjs",
         "preview": "vite preview",
         "test:before": "npm run build:test2",
         "build:test1": "wireit",
         "build:test2": "wireit",
         "test": "npm run build:test1 && vitest",
+        "test:prop-audit": "PROP_AUDIT=1 vitest run --project prop-audit",
         "create-renderer-stub": "vite-node scripts/create-renderer-stub.ts"
     },
     "wireit": {
+        "build:standalone": {
+            "command": "vite build -c vite.standalone.config.ts",
+            "files": [
+                "src/**/*.ts",
+                "src/**/*.tsx",
+                "src/**/*.css",
+                "../doenetml/src/Viewer/renderers/**/*.css",
+                "standalone/**/*.ts",
+                "standalone/**/*.tsx",
+                "standalone/**/*.css",
+                "../standalone/src/resize-watcher.ts",
+                "postcss.config.js",
+                "tailwind.config.js",
+                "vite.standalone.config.ts"
+            ],
+            "output": [
+                "dist-standalone/**"
+            ],
+            "dependencies": [
+                "../doenetml-worker:build",
+                "../doenetml-to-pretext:build",
+                "../parser:build",
+                "../codemirror:build",
+                "../math:build",
+                "../ui-components:build",
+                "../doenetml:build",
+                "../lsp-tools:build",
+                "../utils:build",
+                "../virtual-keyboard:build",
+                "../i18n:build"
+            ]
+        },
         "build:test1": {
             "command": "cd test/utils && vite build -c vite.dast-to-flat-dast.config.ts",
             "files": [
                 "test/utils/dast-to-flat-dast.ts",
+                "test/utils/flat-dast-filter.ts",
                 "test/utils/vite.dast-to-flat-dast.config.ts"
             ],
             "output": [
@@ -65,6 +101,7 @@
                 "src/**/*.ts",
                 "src/**/*.tsx",
                 "src/**/*.css",
+                "../doenetml/src/Viewer/renderers/**/*.css",
                 "tsconfig.json",
                 "vite.config.ts"
             ],
@@ -79,7 +116,27 @@
                 "../doenetml-worker:build",
                 "../doenetml-to-pretext:build",
                 "../parser:build",
-                "../codemirror:build"
+                "../codemirror:build",
+                "../math:build",
+                "../ui-components:build",
+                "../doenetml:build",
+                "../virtual-keyboard:build",
+                "../i18n:build"
+            ]
+        },
+        "dev": {
+            "command": "vite",
+            "service": true,
+            "dependencies": [
+                "../doenetml-worker:build",
+                "../doenetml-to-pretext:build",
+                "../parser:build",
+                "../codemirror:build",
+                "../math:build",
+                "../ui-components:build",
+                "../doenetml:build",
+                "../virtual-keyboard:build",
+                "../i18n:build"
             ]
         }
     },
@@ -97,11 +154,16 @@
         "cypress-parallel": "^0.15.0",
         "cypress-plugin-tab": "^1.0.5",
         "cypress-wait-until": "^3.0.2",
+        "jsdom": "^30.1.2",
         "prettier": "^3.5.3",
         "rollup-plugin-polyfill-node": "^0.13.0",
         "vite": "^7.0.0"
     },
     "prettier": {
         "tabWidth": 4
+    },
+    "dependencies": {
+        "@doenet/doenetml": "*",
+        "math-expressions": "file:../math"
     }
 }

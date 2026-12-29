@@ -1,6 +1,10 @@
-import { normalizeIndex } from "../utils/table";
+import { normalizeIndex, placeColumns } from "../utils/table";
 import { textToAst } from "../utils/math";
 import BlockComponent from "./abstract/BlockComponent";
+import {
+    addChildrenToDynamicChild,
+    deleteChildrenFromDynamicChild,
+} from "../utils/dynamicChildren";
 import { vectorOperators } from "@doenet/utils";
 import me from "math-expressions";
 import { HyperFormula } from "hyperformula";
@@ -13,6 +17,8 @@ export default class Spreadsheet extends BlockComponent {
         Object.assign(this.actions, {
             onChange: this.onChange.bind(this),
             recordVisibilityChange: this.recordVisibilityChange.bind(this),
+            addChildren: this.addChildren.bind(this),
+            deleteChildren: this.deleteChildren.bind(this),
         });
     }
     static componentType = "spreadsheet";
@@ -20,6 +26,11 @@ export default class Spreadsheet extends BlockComponent {
     static componentDocs = {
         summary: "An interactive spreadsheet",
     };
+
+    // A spreadsheet is not a value with entries (NAMES-1.3): its cells are
+    // selected through `cells` (`$ss.cells[1][2]`), and an index on the
+    // spreadsheet itself (`$ss[1]`) is reported as such (`doenet-w0182`).
+    static indexThroughProperty = "cells";
     static createAttributesObject() {
         let attributes = super.createAttributesObject();
         attributes.width = {
@@ -173,6 +184,48 @@ export default class Spreadsheet extends BlockComponent {
             },
         };
 
+        // One entry per column, left to right, through the last column a
+        // `<column>` lands at: a `componentSize`, or `null` for a column with
+        // no width. A `<column>` lands at its `colNum`, or one past the
+        // previous `<column>` (`placeColumns`, matching
+        // `determineCellMapping`), so empty `<column />` placeholders reach
+        // column 3 just as `<column colNum="3" />` does. When two `<column>`s
+        // land at the same column, the later width wins. A `<column>` inside a
+        // `<cellBlock>` is not consulted.
+        // A width that is not positive counts as no width. Handsontable reads
+        // a zero width as "use the default" and draws a negative one at some
+        // other size, while stretching still sizes the other columns around
+        // the authored value, so either would scroll the table sideways.
+        stateVariableDefinitions.columnWidths = {
+            forRenderer: true,
+            returnDependencies: () => ({
+                columnChildren: {
+                    dependencyType: "child",
+                    childGroups: ["columns"],
+                    variableNames: ["colNum", "width"],
+                },
+            }),
+            definition({ dependencyValues }) {
+                const { columnChildren } = dependencyValues;
+                const colIndices = placeColumns(columnChildren);
+                const columnWidths = [];
+                for (const [i, column] of columnChildren.entries()) {
+                    const colIndex = colIndices[i];
+                    if (colIndex === null) {
+                        continue;
+                    }
+                    while (columnWidths.length <= colIndex) {
+                        columnWidths.push(null);
+                    }
+                    const width = column.stateValues.width;
+                    if (width != null && width.size > 0) {
+                        columnWidths[colIndex] = width;
+                    }
+                }
+                return { setValue: { columnWidths } };
+            },
+        };
+
         stateVariableDefinitions.numRows = {
             description: "The number of rows.",
             public: true,
@@ -242,12 +295,23 @@ export default class Spreadsheet extends BlockComponent {
                     childGroups: ["dataFrames"],
                     variableNames: ["numColumns"],
                 },
+                columnWidths: {
+                    dependencyType: "stateVariable",
+                    variableName: "columnWidths",
+                },
             }),
             definition({ dependencyValues }) {
                 let numColumns = dependencyValues.minNumColumns;
                 if (!Number.isFinite(numColumns)) {
                     numColumns = 4;
                 }
+                // Every column `columnWidths` reaches exists even if it is
+                // still empty, an empty `<column />` placeholder included, as
+                // a `<column>` makes a column of a `<tabular>`.
+                numColumns = Math.max(
+                    numColumns,
+                    dependencyValues.columnWidths.length,
+                );
                 for (let row of dependencyValues.cellIndicesByRowCol) {
                     if (row) {
                         numColumns = Math.max(numColumns, row.length);
@@ -284,7 +348,13 @@ export default class Spreadsheet extends BlockComponent {
                 },
             }),
             definition({ dependencyValues }) {
-                if (dependencyValues.heightAttr === null) {
+                // a size it can't read is `null`, and is read as if the
+                // attribute weren't written (`ComponentSize.js`)
+                if (
+                    dependencyValues.heightAttr === null ||
+                    dependencyValues.heightAttr.stateValues.componentSize ===
+                        null
+                ) {
                     // TODO: is this what we want for default height?
                     // Do we want to cap default at a maximum?
                     let height;
@@ -740,6 +810,97 @@ export default class Spreadsheet extends BlockComponent {
                     success: true,
                     instructions,
                 };
+            },
+        };
+
+        // Per-cell flags that the grid needs but that no cell component can
+        // deliver on its own: `<spreadsheet>` does not render its children, so
+        // a `<cell>`'s `fixed` and `inHeader` would otherwise stop at the
+        // worker and the grid would draw every cell alike. Laid out like
+        // `cells`, one entry per position, `false` wherever no `<cell>` backs
+        // the position (an empty cell, or one supplied by a `<dataFrame>`).
+        stateVariableDefinitions.cellsFixed = {
+            additionalStateVariablesDefined: [
+                {
+                    variableName: "cellsInHeader",
+                    forRenderer: true,
+                },
+            ],
+            forRenderer: true,
+            returnDependencies: () => ({
+                numRows: {
+                    dependencyType: "stateVariable",
+                    variableName: "numRows",
+                },
+                numColumns: {
+                    dependencyType: "stateVariable",
+                    variableName: "numColumns",
+                },
+                cellIdxToRowCol: {
+                    dependencyType: "stateVariable",
+                    variableName: "cellIdxToRowCol",
+                },
+                cellDescendants: {
+                    dependencyType: "descendant",
+                    componentTypes: ["cell"],
+                    variableNames: ["fixed", "inHeader"],
+                    // A `<cell>` accepts any content, including another
+                    // spreadsheet. Those cells belong to that spreadsheet's
+                    // map, not to this one.
+                    recurseToMatchedChildren: false,
+                },
+            }),
+            definition({ dependencyValues }) {
+                const { numRows, numColumns, cellIdxToRowCol } =
+                    dependencyValues;
+
+                const cellsFixed = [];
+                const cellsInHeader = [];
+                // Built by loop rather than `new Array(numRows)`: `minNumRows`
+                // and `minNumColumns` are `number`s, not integers, and
+                // `new Array(2.5)` throws. (A non-integer dimension draws
+                // nothing either way — `cells` comes back empty — but it must
+                // not take the document down with it.)
+                for (let rowInd = 0; rowInd < numRows; rowInd++) {
+                    const fixedRow = [];
+                    const inHeaderRow = [];
+                    for (let colInd = 0; colInd < numColumns; colInd++) {
+                        fixedRow.push(false);
+                        inHeaderRow.push(false);
+                    }
+                    cellsFixed.push(fixedRow);
+                    cellsInHeader.push(inHeaderRow);
+                }
+
+                for (const cell of dependencyValues.cellDescendants) {
+                    const rowCol = cellIdxToRowCol[cell.componentIdx];
+                    // `null` marks a cell that a later cell displaced from its
+                    // position; `undefined`, one this map never placed.
+                    if (!rowCol) {
+                        continue;
+                    }
+                    const [rowInd, colInd] = rowCol;
+                    // `rowNum` and `colNum` are free-form text, so a cell can
+                    // ask for a position that is not a grid position at all:
+                    // `rowNum="0"` maps to -1 and `rowNum="1.5"` to 0.5, and
+                    // neither names a row that was built above.
+                    if (
+                        !Number.isInteger(rowInd) ||
+                        !Number.isInteger(colInd) ||
+                        rowInd < 0 ||
+                        colInd < 0 ||
+                        rowInd >= numRows ||
+                        colInd >= numColumns
+                    ) {
+                        continue;
+                    }
+                    cellsFixed[rowInd][colInd] =
+                        cell.stateValues.fixed === true;
+                    cellsInHeader[rowInd][colInd] =
+                        cell.stateValues.inHeader === true;
+                }
+
+                return { setValue: { cellsFixed, cellsInHeader } };
             },
         };
 
@@ -1521,6 +1682,33 @@ export default class Spreadsheet extends BlockComponent {
                 },
             });
         }
+    }
+
+    // An extend of a spreadsheet is the same spreadsheet: it takes no
+    // children of its own (`doenet-e0057`) and its cells are the source's.
+    // So children added to, or deleted from, an extend are added to, or
+    // deleted from, its source, which may itself be an extend. (The extend's
+    // own `<_dynamicChildren>` is never shown.)
+    async addChildren(args) {
+        if (this.shadows) {
+            return await this.coreFunctions.performAction({
+                componentIdx: this.shadows.componentIdx,
+                actionName: "addChildren",
+                args,
+            });
+        }
+        return await addChildrenToDynamicChild(this, args);
+    }
+
+    async deleteChildren(args) {
+        if (this.shadows) {
+            return await this.coreFunctions.performAction({
+                componentIdx: this.shadows.componentIdx,
+                actionName: "deleteChildren",
+                args,
+            });
+        }
+        return await deleteChildrenFromDynamicChild(this, args);
     }
 
     recordVisibilityChange({ isVisible }) {

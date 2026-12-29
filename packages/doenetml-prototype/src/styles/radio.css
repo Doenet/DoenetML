@@ -5,7 +5,7 @@
             border-color 0.3s,
             box-shadow 0.2s;
         @apply cursor-pointer bg-transparent align-text-bottom;
-        @apply m-0 h-5 w-5 appearance-none outline-none rounded-full border-2;
+        @apply m-0 h-5 w-5 appearance-none outline-none rounded-full border-2 border-solid;
         @apply inline-flex justify-center items-center;
     }
 

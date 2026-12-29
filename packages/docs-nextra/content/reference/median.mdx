@@ -1,0 +1,83 @@
+import { DoenetViewer, DoenetEditor, DoenetExample } from "../../components"
+
+import { ComponentDisplay, AttrPropDisplay } from "../../components"
+
+# `<median>{:dn}`
+
+<ComponentDisplay name='median'/>
+
+`<median>{:dn}` is a [Math Operator](../concepts/essentialConcepts#component-types)
+component which renders the median of the enclosed values.
+
+
+<AttrPropDisplay name='median'/>
+
+## Examples
+
+### Example: `<median>{:dn}` of a nested list of numbers
+
+
+```doenet-editor-horiz
+<p><m>\mathbb{A} = \{1, 2, 3, -1\}</m></p>
+
+<p>The median of <m>\mathbb{A}= 
+  <median>1 2 3 -1</median></m>
+</p>
+```
+
+```yaml expect
+expect:
+    shows: '\mathbb{A} = \{1, 2, 3, -1\} The median of \mathbb{A}= 1.5'
+```
+
+
+
+Numbers are listed directly within opening and closing tags of 
+the `<median>{:dn}` component. The `<m>{:dn}` component is used for mathematical display.
+
+
+
+---
+
+### Example: `<median>{:dn}` of named `<mathInput/>{:dn}` components
+
+
+```doenet-editor-horiz
+<p>Choose three numbers: </p>
+<p><mathInput name="x"><label><m>x = </m></label></mathInput></p>
+<p><mathInput name="y"><label><m>y = </m></label></mathInput></p> 
+<p><mathInput name="z"><label><m>z = </m></label></mathInput></p>
+<p>  
+The median of your three numbers <m>\{$x, $y, $z\}</m> is:  
+  <m>
+    <number>
+      <median>$x $y $z</median>
+    </number>
+  </m>
+</p>
+```
+
+```yaml expect
+expect:
+    showsOf: [{ name: x, shows: "[]" }]
+steps:
+    - do: typeMath
+      name: x
+      value: "1"
+      expect: { showsOf: [{ name: x, shows: "[1]" }] }
+    - do: typeMath
+      name: y
+      value: "5"
+      expect: { showsOf: [{ name: y, shows: "[5]" }] }
+    - do: typeMath
+      name: z
+      value: "2"
+      expect:
+          shows: 'Choose three numbers: [1] [5] [2] The median of your three numbers \{ 1 , 5 , 2 \} is: 2'
+```
+
+
+
+In this example, three `<mathInput/>{:dn}` components are referenced using 
+the `$name` notation within the `<median>{:dn}` component.
+

@@ -1,0 +1,7 @@
+{
+    "reference/math.mdx#ff8fb21b36": {
+        "ref": "#3490",
+        "reason": "x+ typed into the input is read as one symbol, \\operatorname{x+}, not x + ＿",
+        "fails": ["after step 1 (typeMath): shows"]
+    }
+}

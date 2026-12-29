@@ -3,6 +3,7 @@ import {
     determineVariantsForSection,
     getVariantsForDescendantsForUniqueVariants,
     setUpVariantSeedAndRng,
+    variantDescendantComponentTypes,
 } from "../../utils/variants";
 import { returnStyleDefinitionStateVariables } from "@doenet/utils";
 import { returnFeedbackDefinitionStateVariables } from "../../utils/feedback";
@@ -20,10 +21,10 @@ import {
     CANVAS_LIGHT_MODE_COLOR,
     sectionTitleStateKeys,
     titleStateKeyFromCredit,
-    resolveSectionTitleLightColorSpec,
-    resolveSectionTitleDarkColorSpec,
     shouldEmitSectionTitleColorDiagnostic,
     addSectionTitleColorContrastDiagnostic,
+    returnSectionTitleStateColorAttributes,
+    returnSectionTitleStateColorStateVariableDefinitions,
 } from "../../utils/sectionTitleColors";
 import { codedDiagnostic } from "../../utils/diagnostics";
 import {
@@ -31,6 +32,16 @@ import {
     returnContentLocaleDependencies,
 } from "../../utils/contentLocale";
 import { composeTitlePrefix, sectionNameWord } from "../../utils/sectionWords";
+import { returnCascadeStepStateVariableDefinitions } from "../../utils/cascadeStep";
+import {
+    DIVISION_SEQUENCE,
+    LIST_CONTAINER_TYPES,
+    LIST_ITEM_SEQUENCE,
+    returnSequenceItemDefinitions,
+    returnSequenceStartDefinition,
+    sequenceNumberDependencies,
+    numberInSequence,
+} from "../../utils/sequenceNumbering";
 import {
     childRendersSomething,
     listItemChildVisibilityDependency,
@@ -149,6 +160,8 @@ export class SectioningComponent extends BlockComponent {
     }
 
     static componentType = "_sectioningComponent";
+    // Content, one type with all content (LISTS-2.5; `utils/componentKinds.ts`).
+    static isContent = true;
     static renderChildren = true;
 
     static canDisplayChildErrors = true;
@@ -156,6 +169,12 @@ export class SectioningComponent extends BlockComponent {
     static includeBlankStringChildren = true;
 
     static createsVariants = true;
+
+    // Whether the author may replace this block's auto-generated word with
+    // `renameTo`. A division that names itself from the catalog does not — see
+    // `SectioningComponentNumberWithSiblings` — while a container that groups
+    // divisions, such as `<problems>`, does.
+    static allowRenameTo = true;
 
     static createAttributesObject() {
         let attributes = super.createAttributesObject();
@@ -248,70 +267,15 @@ export class SectioningComponent extends BlockComponent {
                 "The heading level for this section (overrides the default level inferred from nesting).",
         };
 
-        attributes.renameTo = {
-            createComponentOfType: "text",
-            description:
-                'Override the auto-generated section name (e.g. rename "Section" to a custom label).',
-        };
+        if (this.allowRenameTo) {
+            attributes.renameTo = {
+                createComponentOfType: "text",
+                description:
+                    'Override the auto-generated section name (e.g. rename "Section" to a custom label).',
+            };
+        }
 
-        attributes.completedColor = {
-            createComponentOfType: "text",
-            createStateVariable: "completedColor",
-            defaultValue: "var(--lightGreen)",
-            description:
-                "Color used to indicate this section has been completed.",
-        };
-
-        attributes.inProgressColor = {
-            createComponentOfType: "text",
-            createStateVariable: "inProgressColor",
-            defaultValue: "var(--mainGray)",
-            description: "Color used to indicate this section is in progress.",
-        };
-
-        attributes.notStartedColor = {
-            createComponentOfType: "text",
-            createStateVariable: "notStartedColor",
-            defaultValue: "var(--mainGray)",
-            description:
-                "Color used to indicate this section has not been started.",
-        };
-
-        attributes.completedColorDarkMode = {
-            createComponentOfType: "text",
-            createStateVariable: "completedColorDarkMode",
-            // Dark green; white text contrast ≈ 7.9:1 (passes WCAG AA and AAA).
-            defaultValue: "#1a5e20",
-            description:
-                "Color used to indicate this section has been completed (dark mode). " +
-                "If omitted, the dark-mode color is derived from `completedColor` when " +
-                "that attribute is explicitly set; otherwise falls back to a dark green " +
-                "that meets WCAG AA contrast for white text.",
-        };
-
-        attributes.inProgressColorDarkMode = {
-            createComponentOfType: "text",
-            createStateVariable: "inProgressColorDarkMode",
-            // Dark gray; white text contrast ≈ 11.4:1 (passes WCAG AA and AAA).
-            defaultValue: "#3a3a3a",
-            description:
-                "Color used to indicate this section is in progress (dark mode). " +
-                "If omitted, the dark-mode color is derived from `inProgressColor` when " +
-                "that attribute is explicitly set; otherwise falls back to a dark gray " +
-                "that meets WCAG AA contrast for white text.",
-        };
-
-        attributes.notStartedColorDarkMode = {
-            createComponentOfType: "text",
-            createStateVariable: "notStartedColorDarkMode",
-            // Dark gray; white text contrast ≈ 11.4:1 (passes WCAG AA and AAA).
-            defaultValue: "#3a3a3a",
-            description:
-                "Color used to indicate this section has not been started (dark mode). " +
-                "If omitted, the dark-mode color is derived from `notStartedColor` when " +
-                "that attribute is explicitly set; otherwise falls back to a dark gray " +
-                "that meets WCAG AA contrast for white text.",
-        };
+        Object.assign(attributes, returnSectionTitleStateColorAttributes());
 
         return attributes;
     }
@@ -355,6 +319,9 @@ export class SectioningComponent extends BlockComponent {
 
     static returnStateVariableDefinitions() {
         let stateVariableDefinitions = super.returnStateVariableDefinitions();
+        // The tag of the class this is called for (a `<section>`, an
+        // `<example>`, …), which advances its counter in a sequence.
+        const componentType = this.componentType;
 
         let componentClass = this;
 
@@ -425,8 +392,38 @@ export class SectioningComponent extends BlockComponent {
             },
         };
 
+        // This section numbers the children that are its list items from 1,
+        // counting through any `<cascade>` or `<page>` among them. (It numbers
+        // the divisions among its children as every block does; see
+        // `BlockComponent` and `utils/sequenceNumbering.js`.)
+        stateVariableDefinitions.listItemOffset =
+            returnSequenceStartDefinition(LIST_ITEM_SEQUENCE);
+
+        // Every sectioning component is an item among the list items beside
+        // it, whether or not it is itself numbered as one.
+        Object.assign(
+            stateVariableDefinitions,
+            returnSequenceItemDefinitions(LIST_ITEM_SEQUENCE, componentType),
+        );
+
+        // The numbering of a container: a sectioning component that shows no
+        // number of its own, such as the wrapper a copy from an external URI
+        // arrives in. It takes none either, so it leaves no gap in
+        // the sequence that numbers figures and tables: a figure that is the
+        // first numbered thing in a document is Figure 1 however many wrappers
+        // enclose it. The enclosing section's enumeration passes through in
+        // place of a number of its own, so that a division written inside such
+        // a wrapper with `includeParentNumber` is prefixed with the number of
+        // the section its author sees around the wrapper. The divisions inside
+        // it are numbered among the divisions beside it (see
+        // `returnSequencePassThroughDefinitions`, which `<externalContent>` and
+        // `<standinForFutureLayoutTag>` add). The exception is a wrapper that a
+        // list-producing parent numbers as one of its items.
+        //
+        // A division that does carry a number overrides this:
+        // `SectioningComponentNumberWithSiblings` numbers among its sibling
+        // divisions, and `UnnumberedSectioningComponent` has no number at all.
         stateVariableDefinitions.enumeration = {
-            stateVariablesDeterminingDependencies: ["isListItem"],
             additionalStateVariablesDefined: [
                 {
                     variableName: "sectionNumber",
@@ -437,47 +434,57 @@ export class SectioningComponent extends BlockComponent {
                     },
                     forRenderer: true,
                 },
-            ],
-            mustEvaluate: true, // must evaluate to make sure all counters are accounted for
-            returnDependencies: ({ stateValues }) => {
-                let dependencies = {
-                    isListItem: {
-                        dependencyType: "stateVariable",
-                        variableName: "isListItem",
+                {
+                    variableName: "ownNumber",
+                    description:
+                        "This section's own position as a number: 3 for section 2.3, missing for an unnumbered section.",
+                    public: true,
+                    shadowingInstructions: {
+                        createComponentOfType: "number",
                     },
-                };
-
-                if (stateValues.isListItem) {
-                    dependencies.countAmongSiblings = {
-                        dependencyType: "countAmongSiblings",
-                        componentType: "_sectioningComponent",
-                        includeInheritedComponentTypes: true,
-                    };
-                } else {
-                    dependencies.sectioningCounter = {
-                        dependencyType: "counter",
-                        counterName: "sectioning",
-                    };
-                }
-
-                return dependencies;
-            },
-            definition({ dependencyValues }) {
+                },
+            ],
+            stateVariablesDeterminingDependencies: ["isListItem"],
+            returnDependencies: ({ stateValues }) => ({
+                isListItem: {
+                    dependencyType: "stateVariable",
+                    variableName: "isListItem",
+                },
+                ...(stateValues.isListItem
+                    ? sequenceNumberDependencies(LIST_ITEM_SEQUENCE)
+                    : {}),
+                sectionAncestor: {
+                    dependencyType: "ancestor",
+                    componentType: "_sectioningComponent",
+                    variableNames: ["enumeration"],
+                },
+            }),
+            definition({ dependencyValues, componentInfoObjects }) {
                 if (dependencyValues.isListItem) {
-                    let sectionNumber = dependencyValues.countAmongSiblings;
-                    let enumeration = [sectionNumber];
-                    return { setValue: { enumeration, sectionNumber } };
-                } else {
-                    let sectionNumber = String(
-                        dependencyValues.sectioningCounter,
-                    );
+                    const listItemNumber = numberInSequence({
+                        sequence: LIST_ITEM_SEQUENCE,
+                        dependencyValues,
+                        componentType,
+                        componentInfoObjects,
+                    });
                     return {
                         setValue: {
-                            enumeration: [sectionNumber],
-                            sectionNumber,
+                            enumeration: [listItemNumber],
+                            sectionNumber: String(listItemNumber),
+                            ownNumber: listItemNumber,
                         },
                     };
                 }
+
+                return {
+                    setValue: {
+                        enumeration:
+                            dependencyValues.sectionAncestor?.stateValues
+                                .enumeration ?? [],
+                        sectionNumber: null,
+                        ownNumber: null,
+                    },
+                };
             },
         };
 
@@ -535,32 +542,19 @@ export class SectioningComponent extends BlockComponent {
             },
         };
 
-        stateVariableDefinitions.hideChildren = {
-            returnDependencies: () => ({
-                parentChildrenToHideChildren: {
-                    dependencyType: "parentStateVariable",
-                    variableName: "childrenToHideChildren",
-                },
-            }),
-            definition({ dependencyValues, componentIdx }) {
-                let hideChildren = Boolean(
-                    dependencyValues.parentChildrenToHideChildren?.includes(
-                        componentIdx,
-                    ),
-                );
-
-                return { setValue: { hideChildren } };
-            },
-        };
+        Object.assign(
+            stateVariableDefinitions,
+            returnCascadeStepStateVariableDefinitions(),
+        );
 
         /**
          * Whether this section would show a `<cascadeMessage>` of its own if the
-         * `<cascade>` holding it back gave it the turn — which, for every section
-         * but a `<cascade>`, is simply whether it has one: a held-back section
-         * whose turn it is shows all of its message children. `Cascade.js`
-         * overrides this, because a cascade shows one message of its own at most
-         * and only in a gap between its steps, and so can have message children
-         * and still have nothing to say.
+         * `<cascade>` holding it back gave it the turn — which, for a section, is
+         * simply whether it has one: a held-back section whose turn it is shows
+         * all of its message children. A nested `<cascade>` answers the same
+         * question differently (`Cascade.js`), because a cascade shows one
+         * message of its own at most and only in a gap between its steps, and so
+         * can have message children and still have nothing to say.
          *
          * A `<cascade>` reads this off each of its steps to decide which single
          * message to show: a step's own message is more specific than one of the
@@ -586,34 +580,6 @@ export class SectioningComponent extends BlockComponent {
                     setValue: {
                         hasCascadeMessageToShow:
                             dependencyValues.cascadeMessageChildren.length > 0,
-                    },
-                };
-            },
-        };
-
-        /**
-         * Whether this section is the one step of its `<cascade>` that is
-         * currently showing its `<cascadeMessage>` children.
-         *
-         * At most one message is shown per cascade, and the cascade picks which
-         * (`sectionToShowCascadeMessage` in `Cascade.js`). A section whose parent
-         * is not a cascade gets `undefined` from the dependency — `parent`
-         * dependencies are always optional — and so shows no message, which is
-         * what a `<cascadeMessage>` outside a cascade should do.
-         */
-        stateVariableDefinitions.showCascadeMessage = {
-            returnDependencies: () => ({
-                parentSectionToShowCascadeMessage: {
-                    dependencyType: "parentStateVariable",
-                    variableName: "sectionToShowCascadeMessage",
-                },
-            }),
-            definition({ dependencyValues, componentIdx }) {
-                return {
-                    setValue: {
-                        showCascadeMessage:
-                            dependencyValues.parentSectionToShowCascadeMessage ===
-                            componentIdx,
                     },
                 };
             },
@@ -661,13 +627,19 @@ export class SectioningComponent extends BlockComponent {
                     }
 
                     const renderChild = dependencyValues.asList
-                        ? // if asList, then only include titleChild, sections, introduction, and conclusion
+                        ? // if asList, then only include titleChild, sections,
+                          // cascades, pages, introduction, and conclusion. A
+                          // cascade or a page is not a section, but the sections
+                          // it holds are this list's items all the same (it
+                          // passes `asList` down).
                           child.componentIdx ===
                               dependencyValues.titleChildName ||
-                          componentInfoObjects.isInheritedComponentType({
-                              inheritedComponentType: child.componentType,
-                              baseComponentType: "_sectioningComponent",
-                          }) ||
+                          LIST_CONTAINER_TYPES.some((baseComponentType) =>
+                              componentInfoObjects.isInheritedComponentType({
+                                  inheritedComponentType: child.componentType,
+                                  baseComponentType,
+                              }),
+                          ) ||
                           ["introduction", "conclusion"].includes(
                               child.componentType,
                           )
@@ -1154,130 +1126,10 @@ export class SectioningComponent extends BlockComponent {
             },
         };
 
-        stateVariableDefinitions.sectionTitleStateColors = {
-            additionalStateVariablesDefined: [
-                "sectionTitleStateColorsDarkMode",
-                "sectionTitleStateColorSources",
-                "sectionTitleStateColorSourcesDarkMode",
-            ],
-            returnDependencies: () => ({
-                completedColor: {
-                    dependencyType: "stateVariable",
-                    variableName: "completedColor",
-                },
-                inProgressColor: {
-                    dependencyType: "stateVariable",
-                    variableName: "inProgressColor",
-                },
-                notStartedColor: {
-                    dependencyType: "stateVariable",
-                    variableName: "notStartedColor",
-                },
-                completedColorDarkMode: {
-                    dependencyType: "stateVariable",
-                    variableName: "completedColorDarkMode",
-                },
-                inProgressColorDarkMode: {
-                    dependencyType: "stateVariable",
-                    variableName: "inProgressColorDarkMode",
-                },
-                notStartedColorDarkMode: {
-                    dependencyType: "stateVariable",
-                    variableName: "notStartedColorDarkMode",
-                },
-                parentSectionTitleStateColors: {
-                    dependencyType: "parentStateVariable",
-                    variableName: "sectionTitleStateColors",
-                },
-                parentSectionTitleStateColorsDarkMode: {
-                    dependencyType: "parentStateVariable",
-                    variableName: "sectionTitleStateColorsDarkMode",
-                },
-                parentSectionTitleStateColorSources: {
-                    dependencyType: "parentStateVariable",
-                    variableName: "sectionTitleStateColorSources",
-                },
-                parentSectionTitleStateColorSourcesDarkMode: {
-                    dependencyType: "parentStateVariable",
-                    variableName: "sectionTitleStateColorSourcesDarkMode",
-                },
-                parentBoxed: {
-                    dependencyType: "parentStateVariable",
-                    variableName: "boxed",
-                },
-                parentCollapsible: {
-                    dependencyType: "parentStateVariable",
-                    variableName: "collapsible",
-                },
-            }),
-            definition({ dependencyValues, usedDefault }) {
-                const sectionTitleStateColors = {};
-                const sectionTitleStateColorsDarkMode = {};
-                const sectionTitleStateColorSources = {};
-                const sectionTitleStateColorSourcesDarkMode = {};
-                const parentIsBoxedOrCollapsible = Boolean(
-                    dependencyValues.parentBoxed ||
-                    dependencyValues.parentCollapsible,
-                );
-
-                const colorNamesByState = {
-                    completed: {
-                        light: "completedColor",
-                        dark: "completedColorDarkMode",
-                    },
-                    inProgress: {
-                        light: "inProgressColor",
-                        dark: "inProgressColorDarkMode",
-                    },
-                    notStarted: {
-                        light: "notStartedColor",
-                        dark: "notStartedColorDarkMode",
-                    },
-                };
-
-                for (const stateKey of sectionTitleStateKeys) {
-                    const colorNames = colorNamesByState[stateKey];
-                    const lightSpec = resolveSectionTitleLightColorSpec({
-                        dependencyValues,
-                        usedDefault,
-                        ownColorName: colorNames.light,
-                        parentColors:
-                            dependencyValues.parentSectionTitleStateColors,
-                        parentSources:
-                            dependencyValues.parentSectionTitleStateColorSources,
-                        parentIsBoxedOrCollapsible,
-                        stateKey,
-                    });
-                    sectionTitleStateColors[stateKey] = lightSpec.value;
-                    sectionTitleStateColorSources[stateKey] = lightSpec.source;
-
-                    const darkSpec = resolveSectionTitleDarkColorSpec({
-                        dependencyValues,
-                        usedDefault,
-                        ownDarkColorName: colorNames.dark,
-                        ownLightColorName: colorNames.light,
-                        parentColorsDarkMode:
-                            dependencyValues.parentSectionTitleStateColorsDarkMode,
-                        parentSourcesDarkMode:
-                            dependencyValues.parentSectionTitleStateColorSourcesDarkMode,
-                        parentIsBoxedOrCollapsible,
-                        stateKey,
-                    });
-                    sectionTitleStateColorsDarkMode[stateKey] = darkSpec.value;
-                    sectionTitleStateColorSourcesDarkMode[stateKey] =
-                        darkSpec.source;
-                }
-
-                return {
-                    setValue: {
-                        sectionTitleStateColors,
-                        sectionTitleStateColorsDarkMode,
-                        sectionTitleStateColorSources,
-                        sectionTitleStateColorSourcesDarkMode,
-                    },
-                };
-            },
-        };
+        Object.assign(
+            stateVariableDefinitions,
+            returnSectionTitleStateColorStateVariableDefinitions(),
+        );
 
         stateVariableDefinitions.titleColor = {
             // Note: currently title color is used only when boxed or collapsible
@@ -1288,7 +1140,11 @@ export class SectioningComponent extends BlockComponent {
                 },
             ],
             forRenderer: true,
-            returnDependencies: () => ({
+            stateVariablesDeterminingDependencies: [
+                "completedColorRequiresCredit",
+                "aggregateScores",
+            ],
+            returnDependencies: ({ stateValues }) => ({
                 sectionTitleStateColors: {
                     dependencyType: "stateVariable",
                     variableName: "sectionTitleStateColors",
@@ -1305,9 +1161,24 @@ export class SectioningComponent extends BlockComponent {
                     dependencyType: "stateVariable",
                     variableName: "sectionTitleStateColorSourcesDarkMode",
                 },
-                creditAchieved: {
+                // The credit the bar shows. By default it is progress, which
+                // counts a `handGraded` answer once it is answered. With
+                // `completedColorRequiresCredit` it is the real credit: the
+                // section's `creditAchieved` if it aggregates, and otherwise,
+                // for a step of a `<cascade>`, which tracks its progress
+                // without aggregating, the same credit taken over what is
+                // inside it.
+                credit: {
                     dependencyType: "stateVariable",
-                    variableName: "creditAchieved",
+                    variableName: !stateValues.completedColorRequiresCredit
+                        ? "creditAchievedForProgress"
+                        : stateValues.aggregateScores
+                          ? "creditAchieved"
+                          : "creditAchievedForTrackedProgress",
+                },
+                completedColorRequiresCredit: {
+                    dependencyType: "stateVariable",
+                    variableName: "completedColorRequiresCredit",
                 },
                 boxed: {
                     dependencyType: "stateVariable",
@@ -1320,7 +1191,7 @@ export class SectioningComponent extends BlockComponent {
             }),
             definition({ dependencyValues }) {
                 const titleStateKey = titleStateKeyFromCredit(
-                    dependencyValues.creditAchieved,
+                    dependencyValues.credit,
                 );
                 const titleColor =
                     dependencyValues.sectionTitleStateColors[titleStateKey];
@@ -1435,9 +1306,8 @@ export class SectioningComponent extends BlockComponent {
                 },
                 variantDescendants: {
                     dependencyType: "descendant",
-                    componentTypes: Object.keys(
-                        componentInfoObjects.componentTypesCreatingVariants,
-                    ),
+                    componentTypes:
+                        variantDescendantComponentTypes(componentInfoObjects),
                     variableNames: [
                         "isVariantComponent",
                         "generatedVariantInfo",
@@ -1759,10 +1629,31 @@ export class SectioningComponent extends BlockComponent {
         // console.log("Selected seed: " + variantControlChild.stateValues.selectedSeed);
         // console.log("Variant name for " + this.componentType + ": " + sharedParameters.variantName);
 
+        // The variants of the descendants. A section with unique variants
+        // is handed them with its variant when what holds it has unique
+        // variants too. When not (a `<problem>` with a `<variantControl>` in
+        // a document with `uniqueVariants="false"`), they are worked out here
+        // from its variant, so that its variants are unique as its
+        // `<variantControl>` says (#2579 item 5).
+        let subvariants = desiredVariant?.subvariants;
+        if (
+            subvariants === undefined &&
+            serializedComponent.variants.uniqueVariants
+        ) {
+            const result = this.getUniqueVariant({
+                serializedComponent,
+                variantIndex,
+                componentInfoObjects: core.componentInfoObjects,
+            });
+            if (result.success) {
+                subvariants = result.desiredVariant.subvariants;
+            }
+        }
+
         // if subvariants were specified, add those the corresponding descendants
-        if (desiredVariant?.subvariants && descendantVariantComponents) {
-            for (let ind in desiredVariant.subvariants) {
-                let subvariant = desiredVariant.subvariants[ind];
+        if (subvariants && descendantVariantComponents) {
+            for (let ind in subvariants) {
+                let subvariant = subvariants[ind];
                 let variantComponent = descendantVariantComponents[ind];
                 if (variantComponent === undefined) {
                     break;
@@ -1841,10 +1732,12 @@ export class SectioningComponent extends BlockComponent {
 export class SectioningComponentNumberWithSiblings extends SectioningComponent {
     static componentType = "_sectioningComponentNumberWithSiblings";
 
+    // A division names itself from the catalog in the document's language, so
+    // its word is not the author's to replace.
+    static allowRenameTo = false;
+
     static createAttributesObject() {
         let attributes = super.createAttributesObject();
-
-        delete attributes.renameTo;
 
         attributes.includeParentNumber = {
             createComponentOfType: "boolean",
@@ -1860,6 +1753,17 @@ export class SectioningComponentNumberWithSiblings extends SectioningComponent {
 
     static returnStateVariableDefinitions() {
         let stateVariableDefinitions = super.returnStateVariableDefinitions();
+        // The tag of the class this is called for (a `<section>`, an
+        // `<example>`, …), which advances its counter in a sequence.
+        const componentType = this.componentType;
+
+        // A numbered division is an item among the divisions beside it: a
+        // section among the sections, a titled block among the blocks
+        // (`DIVISION_SEQUENCE.counterOf`).
+        Object.assign(
+            stateVariableDefinitions,
+            returnSequenceItemDefinitions(DIVISION_SEQUENCE, componentType),
+        );
 
         stateVariableDefinitions.enumeration = {
             additionalStateVariablesDefined: [
@@ -1872,13 +1776,18 @@ export class SectioningComponentNumberWithSiblings extends SectioningComponent {
                     },
                     forRenderer: true,
                 },
-            ],
-            returnDependencies: () => ({
-                countAmongSiblings: {
-                    dependencyType: "countAmongSiblings",
-                    componentType: "_sectioningComponentNumberWithSiblings",
-                    includeInheritedComponentTypes: true,
+                {
+                    variableName: "ownNumber",
+                    description:
+                        "This section's own position as a number: 3 for section 2.3, missing for an unnumbered section.",
+                    public: true,
+                    shadowingInstructions: {
+                        createComponentOfType: "number",
+                    },
                 },
+            ],
+            stateVariablesDeterminingDependencies: ["isListItem"],
+            returnDependencies: ({ stateValues }) => ({
                 sectionAncestor: {
                     dependencyType: "ancestor",
                     componentType: "_sectioningComponent",
@@ -1892,17 +1801,24 @@ export class SectioningComponentNumberWithSiblings extends SectioningComponent {
                     dependencyType: "stateVariable",
                     variableName: "isListItem",
                 },
-                countAmongSiblingsForListItem: {
-                    dependencyType: "countAmongSiblings",
-                    componentType: "_sectioningComponent",
-                    includeInheritedComponentTypes: true,
-                },
+                // A list item is numbered in the list and a division among
+                // the divisions, never both.
+                ...sequenceNumberDependencies(
+                    stateValues.isListItem
+                        ? LIST_ITEM_SEQUENCE
+                        : DIVISION_SEQUENCE,
+                ),
             }),
-            definition({ dependencyValues }) {
+            definition({ dependencyValues, componentInfoObjects }) {
                 let enumeration = [];
                 if (dependencyValues.isListItem) {
                     enumeration.push(
-                        dependencyValues.countAmongSiblingsForListItem,
+                        numberInSequence({
+                            sequence: LIST_ITEM_SEQUENCE,
+                            dependencyValues,
+                            componentType,
+                            componentInfoObjects,
+                        }),
                     );
                 } else {
                     if (
@@ -1914,13 +1830,22 @@ export class SectioningComponentNumberWithSiblings extends SectioningComponent {
                                 .enumeration,
                         );
                     }
-                    enumeration.push(dependencyValues.countAmongSiblings);
+                    enumeration.push(
+                        numberInSequence({
+                            sequence: DIVISION_SEQUENCE,
+                            dependencyValues,
+                            componentType,
+                            componentInfoObjects,
+                        }),
+                    );
                 }
 
                 return {
                     setValue: {
                         enumeration,
                         sectionNumber: enumeration.join("."),
+                        // its own number, without its parent's (PROPERTIES-1.4)
+                        ownNumber: enumeration[enumeration.length - 1],
                     },
                 };
             },
@@ -1933,14 +1858,30 @@ export class SectioningComponentNumberWithSiblings extends SectioningComponent {
 export class UnnumberedSectioningComponent extends SectioningComponent {
     static componentType = "_unnumberedSectioningComponent";
 
+    // An unnumbered section (`<proof>`) has no number to include, so it
+    // has no `includeAutoNumber` or `includeAutoNumberIfNoTitle`: written,
+    // either is an attribute it doesn't have, `doenet-e0004`, rather than
+    // one silently ignored (DIAGNOSTICS-2.8, #164).
     static createAttributesObject() {
         let attributes = super.createAttributesObject();
-        attributes.includeAutoNumberIfNoTitle.defaultValue = false;
+        delete attributes.includeAutoNumber;
+        delete attributes.includeAutoNumberIfNoTitle;
         return attributes;
     }
 
     static returnStateVariableDefinitions() {
         let stateVariableDefinitions = super.returnStateVariableDefinitions();
+
+        // read by the title, which never includes a number here
+        for (const variableName of [
+            "includeAutoNumber",
+            "includeAutoNumberIfNoTitle",
+        ]) {
+            stateVariableDefinitions[variableName] = {
+                returnDependencies: () => ({}),
+                definition: () => ({ setValue: { [variableName]: false } }),
+            };
+        }
 
         stateVariableDefinitions.enumeration = {
             additionalStateVariablesDefined: [
@@ -1954,10 +1895,25 @@ export class UnnumberedSectioningComponent extends SectioningComponent {
                     },
                     forRenderer: true,
                 },
+                {
+                    variableName: "ownNumber",
+                    description:
+                        "This section's own position as a number: 3 for section 2.3, missing for an unnumbered section.",
+                    public: true,
+                    shadowingInstructions: {
+                        createComponentOfType: "number",
+                    },
+                },
             ],
             returnDependencies: () => ({}),
             definition() {
-                return { setValue: { enumeration: [], sectionNumber: null } };
+                return {
+                    setValue: {
+                        enumeration: [],
+                        sectionNumber: null,
+                        ownNumber: null,
+                    },
+                };
             },
         };
 

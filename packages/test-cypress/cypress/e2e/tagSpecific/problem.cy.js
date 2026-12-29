@@ -1,6 +1,12 @@
 import { cesc } from "@doenet/utils";
-import { verifySideBySideColumnTopAlignment } from "./utils/listItemAlignment";
-import { verifyListItemNumbersAlign } from "./utils/listItemNumberAlignment";
+import {
+    computedAlignItems,
+    verifySideBySideColumnTopAlignment,
+} from "./utils/listItemAlignment";
+import {
+    verifyListItemNumbersAlign,
+    verifySectionNumberSharesRowWith,
+} from "./utils/listItemNumberAlignment";
 
 describe("Problem Tag Tests", { tags: ["@group5"] }, function () {
     beforeEach(() => {
@@ -925,9 +931,11 @@ describe("Problem Tag Tests", { tags: ["@group5"] }, function () {
                     .inputChildren[0].componentIdx;
             let mathInput4Anchor = cesc("#_id_" + mathInput4Idx) + " textarea";
 
+            // One `submitLabel`, used whether or not correctness is shown;
+            // `submitLabelNoCorrectness` is read as it (#349).
             cy.get("#prob1_button").should("contain.text", "Check Work");
             cy.get("#prob2_button").should("contain.text", "Hit it!");
-            cy.get("#prob3_button").should("contain.text", "Check Work");
+            cy.get("#prob3_button").should("contain.text", "Guess");
             cy.get("#prob4_button").should("contain.text", "Hit it!");
 
             cy.get(mathInput1Anchor).type("x{enter}", { force: true });
@@ -951,14 +959,14 @@ describe("Problem Tag Tests", { tags: ["@group5"] }, function () {
             cy.get("#testRunner_toggleControls").click();
 
             cy.get("#prob1_button").should("contain.text", "Submit Response");
-            cy.get("#prob2_button").should("contain.text", "Submit Response");
+            cy.get("#prob2_button").should("contain.text", "Hit it!");
             cy.get("#prob3_button").should("contain.text", "Guess");
-            cy.get("#prob4_button").should("contain.text", "Guess");
+            cy.get("#prob4_button").should("contain.text", "Hit it!");
 
             cy.get("#prob1_button").should("contain.text", "Submit Response");
-            cy.get("#prob2_button").should("contain.text", "Submit Response");
+            cy.get("#prob2_button").should("contain.text", "Hit it!");
             cy.get("#prob3_button").should("contain.text", "Guess");
-            cy.get("#prob4_button").should("contain.text", "Guess");
+            cy.get("#prob4_button").should("contain.text", "Hit it!");
 
             cy.get(mathInput1Anchor).type("x{enter}", { force: true });
             cy.get(mathInput2Anchor).type("x{enter}", { force: true });
@@ -1016,9 +1024,11 @@ describe("Problem Tag Tests", { tags: ["@group5"] }, function () {
             cy.wait(100);
             cy.get("#testRunner_toggleControls").click();
 
-            cy.get("#doc_button").should("contain.text", "Guess");
+            // `submitLabel` is written, so the retired
+            // `submitLabelNoCorrectness` is dropped (#349)
+            cy.get("#doc_button").should("contain.text", "Hit it!");
 
-            cy.get("#doc_button").should("contain.text", "Guess");
+            cy.get("#doc_button").should("contain.text", "Hit it!");
 
             cy.get(mathInput1Anchor).type("x{enter}", { force: true });
 
@@ -1571,9 +1581,7 @@ describe("Problem Tag Tests", { tags: ["@group5"] }, function () {
             const win = $el[0].ownerDocument.defaultView;
             const style = win.getComputedStyle($el[0]);
             expect(style.getPropertyValue("display")).to.equal("grid");
-            expect(style.getPropertyValue("align-items")).to.equal(
-                "flex-start",
-            );
+            expect(computedAlignItems(style)).to.equal("flex-start");
         });
         cy.get(`#${cesc("ci3")}`).should("have.css", "margin-top", "0px");
     });
@@ -1629,6 +1637,50 @@ describe("Problem Tag Tests", { tags: ["@group5"] }, function () {
         verifyBeforeContent("problem1", '"1."');
         verifyBeforeContent("problem2", '"2."');
         verifyBeforeContent("problem3", '"3."');
+    });
+
+    // The problems in a cascade and the ones around it are one list: the
+    // numbering continues through the cascade, and revealing a step moves no
+    // number.
+    it("problems number in one sequence through a cascade", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    doenetML: `
+        <problems name="problems">
+            <problem name="problem1">1+1=<answer name="ans1"><mathInput name="mi1" /><award>2</award></answer></problem>
+            <cascade name="cascade">
+                <problem name="problem2">2+1=<answer name="ans2"><mathInput name="mi2" /><award>3</award></answer></problem>
+                <cascade>
+                    <problem name="problem3">3+1=<answer name="ans3"><mathInput name="mi3" /><award>4</award></answer></problem>
+                </cascade>
+            </cascade>
+            <problem name="problem4">4+1=<answer name="ans4"><mathInput name="mi4" /><award>5</award></answer></problem>
+        </problems>
+        <p name="pNum">$problem4.sectionNumber</p>
+    `,
+                },
+                "*",
+            );
+        });
+
+        cy.get("#problem4").should("exist");
+
+        verifyBeforeContent("problem1", '"1."');
+        verifyBeforeContent("problem2", '"2."');
+        verifyBeforeContent("problem4", '"4."');
+        cy.get("#pNum").should("have.text", "4");
+
+        // The nested cascade is a step not yet reached, so nothing of it is
+        // drawn until the problem before it is answered.
+        cy.get("#problem3").should("not.exist");
+        cy.get("#mi2 textarea").type("3{enter}", { force: true });
+        cy.get("#mi3").should("exist");
+
+        verifyBeforeContent("problem1", '"1."');
+        verifyBeforeContent("problem2", '"2."');
+        verifyBeforeContent("problem3", '"3."');
+        verifyBeforeContent("problem4", '"4."');
     });
 
     // A list item lines its number up with its first child that renders
@@ -1884,5 +1936,31 @@ describe("Problem Tag Tests", { tags: ["@group5"] }, function () {
         verifyListItemNumbersAlign(["p1", "p2", "p3", "p4"], {
             label: "cascade single- vs multi-line at 500px",
         });
+    });
+
+    // The section-number counterpart of the `<li>` marker test in `list.cy.js`:
+    // the number lines up with its content's first baseline, which for a
+    // several-row display is the middle row unless the display is aligned on
+    // its first row.
+    it("a part's number sits beside the first row of a leading md", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    doenetML: `
+        <problem>
+            <part name="part1">
+                <md><mrow>a &= b</mrow><mrow>c &= d</mrow><mrow>e &= f</mrow></md>
+            </part>
+        </problem>
+    `,
+                },
+                "*",
+            );
+        });
+
+        verifySectionNumberSharesRowWith(
+            "part1",
+            `#${cesc("part1")} mjx-itable > :first-child`,
+        );
     });
 });

@@ -1,4 +1,5 @@
 import type Core from "../Core";
+import { newChangeRecord } from "./dependencies/Dependency";
 import type { ComponentInstance } from "../types/componentInstance";
 import { returnActiveChildrenIndicesToRender } from "./ChildMatcher";
 import {
@@ -197,10 +198,7 @@ export class StalenessPropagator {
     }) {
         // console.log(`mark state variable ${varName} of ${component.componentIdx} and updeps stale`)
 
-        if (
-            varName in
-            this.core.rendererVariablesByComponentType[component.componentType]
-        ) {
+        if (varName in this.core.rendererVariablesOf(component)) {
             this.core.updateInfo.componentsToUpdateRenderers.add(
                 component.componentIdx,
             );
@@ -423,7 +421,11 @@ export class StalenessPropagator {
                         continue;
                     }
 
-                    if (upDep.mappedDownstreamVariableNamesByComponent) {
+                    if (
+                        upDep.mappedDownstreamVariableNamesByComponent?.[
+                            componentInd
+                        ]?.length > 0
+                    ) {
                         // if have multiple components, there must be multiple variables
                         // ensure that varName is one of them
                         let varInd =
@@ -453,9 +455,7 @@ export class StalenessPropagator {
                             // shared frozen initial record — (re)create it
                             changeRecord = upDep.valuesChanged[componentInd][
                                 varName
-                            ] = changeRecord
-                                ? { changed: changeRecord.changed }
-                                : {};
+                            ] = newChangeRecord(changeRecord?.changed);
                         }
                         changeRecord.potentialChange = true;
 
@@ -475,7 +475,8 @@ export class StalenessPropagator {
 
                         if (!upDep.valuesChanged) {
                             upDep.valuesChanged = {
-                                [upDep.downstreamVariableNameIfNoVariables]: {},
+                                [upDep.downstreamVariableNameIfNoVariables]:
+                                    newChangeRecord(),
                             };
                         }
 
@@ -496,9 +497,7 @@ export class StalenessPropagator {
                     for (const upstreamVar of upDep.upstreamVariableNames) {
                         if (
                             upstreamVar in
-                            this.core.rendererVariablesByComponentType[
-                                upDepComponent.componentType
-                            ]
+                            this.core.rendererVariablesOf(upDepComponent)
                         ) {
                             this.core.updateInfo.componentsToUpdateRenderers.add(
                                 upDep.upstreamComponentIdx,
@@ -744,22 +743,19 @@ export class StalenessPropagator {
             }
 
             if (result.updateParentRenderedChildren) {
-                // find ancestor that isn't a composite and mark it to update children to render
-                for (const ancestorObj of component.ancestors) {
-                    if (
-                        !this.core.componentInfoObjects.allComponentClasses._composite.isPrototypeOf(
-                            ancestorObj.componentCase,
-                        )
-                    ) {
-                        // found non-composite ancestor
-                        if (ancestorObj.componentClass.renderChildren) {
-                            this.core.componentsWithChangedChildrenToRender.add(
-                                ancestorObj.componentIdx,
-                            );
-                        }
-                        break;
-                    }
-                }
+                this.core.rendererInstructionBuilder.markParentRenderedChildrenChanged(
+                    component,
+                );
+            }
+
+            if (result.checkDrawnMissing) {
+                // Whether it is drawn as a blank is checked once the update
+                // is done, against its value then, so its parent redraws its
+                // children only when that changes
+                // (`RendererInstructionBuilder.checkDrawnMissing`, #2516).
+                this.core.rendererInstructionBuilder.componentsToCheckDrawnMissing.add(
+                    component.componentIdx,
+                );
             }
 
             if (result.updateRenderedChildren) {

@@ -2,7 +2,7 @@
     "name": "@doenet/doenetml",
     "type": "module",
     "description": "Semantic markup for building interactive web activities",
-    "version": "0.7.25",
+    "version": "0.7.27",
     "license": "AGPL-3.0-or-later",
     "homepage": "https://github.com/Doenet/DoenetML#readme",
     "private": true,
@@ -81,7 +81,8 @@
                 "../virtual-keyboard:build",
                 "../parser:build",
                 "../prefigure:build",
-                "../lsp-tools:build"
+                "../lsp-tools:build",
+                "../math:build"
             ]
         }
     },
@@ -92,7 +93,8 @@
     "dependencies": {
         "@doenet/lsp-tools": "*",
         "@doenet/static-assets": "*",
-        "dompurify": "^3.4.11"
+        "dompurify": "^3.5.2",
+        "math-expressions": "file:../math"
     },
     "prettier": {
         "tabWidth": 4

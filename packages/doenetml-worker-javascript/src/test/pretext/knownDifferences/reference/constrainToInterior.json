@@ -1,0 +1,18 @@
+{
+    "reference/constrainToInterior.mdx#57d67731d1": {
+        "first": "<image>",
+        "cause": "PreFigure converter (oracle reference/constrainToInterior.mdx:58): xml: <polygon> missing"
+    },
+    "reference/constrainToInterior.mdx#8deb50a514": {
+        "first": "<image>",
+        "cause": "PreFigure converter (oracle reference/constrainToInterior.mdx:22): xml: <polygon> missing"
+    },
+    "reference/constrainToInterior.mdx#bf56b111b3": {
+        "first": "<image>",
+        "cause": "PreFigure converter (oracle reference/constrainToInterior.mdx:40): xml: <circle> missing"
+    },
+    "reference/constrainToInterior.mdx#d090953bcc": {
+        "first": "<image>",
+        "cause": "PreFigure converter (oracle reference/constrainToInterior.mdx:77): xml: <circle> missing"
+    }
+}

@@ -1,4 +1,11 @@
+import { arrayKeysInFirstWriteOrder } from "../utils/firstWriteOrder";
+import {
+    contentMissingDefinition,
+    contentNamesNothingDefinition,
+    holdsNaN,
+} from "../utils/missing";
 import InlineComponent from "./abstract/InlineComponent";
+import { codedDiagnostic } from "../utils/diagnostics";
 import me from "math-expressions";
 import {
     normalizeMathExpression,
@@ -15,24 +22,40 @@ import {
     returnAnchorStateVariableDefinition,
 } from "../utils/graphical";
 import {
-    buildNumberDisplayParameters,
     returnNumberDisplayAttributes,
     returnNumberDisplayStateVariableDefinitions,
     returnNumberDisplayAttributeComponentShadowing,
 } from "../utils/numberDisplay";
 import {
     textToMathFactory,
-    latexToMathFactory,
-    roundForDisplay,
-    mergeListsWithOtherContainers,
-    superSubscriptsToUnicode,
     unicodeToSuperSubscripts,
+    plainComplex,
     preprocessMathInverseDefinition,
+    withEmptyListsRestored,
 } from "../utils/math";
-import { createInputStringFromChildren } from "../utils/parseMath";
-import { returnMathVectorMatrixStateVariableDefinitions } from "../utils/mathVectorMatrixStateVariables";
-
-const vectorAndListOperators = ["list", ...vectorOperators];
+import { withBracketsSpelledOneWay } from "../utils/parseMath";
+import {
+    invertMathValue,
+    mathCodePre,
+    mathCodesAdjacentToStrings,
+    mathDisplayString,
+    mathExpressionWithCodes,
+    mathInverseAnalysis,
+    mathStringsFromExpressionWithCodes,
+    mathValueForDisplay,
+    mathValueFromCodes,
+    endpointsOfIntervalWritten,
+} from "../utils/valueFunctions/math";
+import {
+    returnMathVectorMatrixStateVariableDefinitions,
+    returnValueEntriesStateVariableDefinitions,
+    VALUE_ENTRIES,
+} from "../utils/mathVectorMatrixStateVariables";
+import {
+    falseWhileValueOnBlank,
+    valueOnBlankAttribute,
+    withValueOnBlank,
+} from "../utils/valueOnBlank";
 
 export default class MathComponent extends InlineComponent {
     constructor(args) {
@@ -45,6 +68,8 @@ export default class MathComponent extends InlineComponent {
         });
     }
     static componentType = "math";
+    // A value, of its value's type (LISTS-2.5; `utils/componentKinds.ts`).
+    static isValue = true;
 
     static componentDocs = {
         summary: "A math expression",
@@ -52,16 +77,32 @@ export default class MathComponent extends InlineComponent {
     // used when creating new component via adapter or copy prop
     static primaryStateVariableForDefinition = "unnormalizedValue";
 
-    // for copying a property with link="false"
+    // for a `copy` of a property,
     // make sure it doesn't use the essential state variable unnormalizedValue
     static primaryEssentialStateVariable = "value";
 
     static variableForImplicitProp = "value";
     static implicitPropReturnsSameType = true;
-    static variableForIndexAsProp = "vector";
+    // An index selects the entries of the value: a tuple's entries or a
+    // matrix's rows (NAMES-1.3).
+    static variableForIndexAsProp = VALUE_ENTRIES;
 
     static descendantCompositesMustHaveAReplacement = true;
     static descendantCompositesDefaultReplacementType = "math";
+
+    /**
+     * Whether the value is a location (`isLocation`), which `fixLocation`
+     * keeps from changing. A math's value is not: `fixLocation` keeps it
+     * where it is drawn (its `anchor`), not at its value. A `<coords>`'s
+     * value is the coordinates of the point it belongs to.
+     */
+    static valueIsLocation = false;
+
+    // a value instead of a blank (VALUES-2.5, `BaseComponent.takesValueOnBlank`),
+    // on `<math>`, not the tags built on it
+    static get takesValueOnBlank() {
+        return this.componentType === "math";
+    }
 
     static createAttributesObject() {
         let attributes = super.createAttributesObject();
@@ -263,6 +304,13 @@ export default class MathComponent extends InlineComponent {
 
         Object.assign(attributes, returnAnchorAttributes());
 
+        if (this.takesValueOnBlank) {
+            attributes.valueOnBlank = valueOnBlankAttribute(
+                "math",
+                "Value to use instead of a blank, when the math would be blank as a whole: an empty input, a response not yet given, a reference that names nothing, or math that doesn't parse. A math that holds a blank among other terms keeps it.",
+            );
+        }
+
         return attributes;
     }
 
@@ -305,6 +353,9 @@ export default class MathComponent extends InlineComponent {
             defaultValue: me.fromAst("\uff3f"), // long underscore
             hasEssential: true,
             essentialVarName: "value",
+            // a save holds a math-expression as its tree, so a restored value
+            // must be made a math-expression again
+            set: convertValueToMathExpression,
             returnDependencies: () => ({}),
             definition: () => ({
                 useEssentialOrDefaultValue: {
@@ -409,26 +460,141 @@ export default class MathComponent extends InlineComponent {
                 },
             }),
             definition({ dependencyValues }) {
-                let codePre = "math";
-
-                // make sure that codePre is not in any string piece
-                let foundInString = false;
-                do {
-                    foundInString = false;
-
-                    for (let child of dependencyValues.stringChildren) {
-                        if (child.includes(codePre) === true) {
-                            // found codePre in a string, so extend codePre and try again
-                            foundInString = true;
-                            codePre += "m";
-                            break;
-                        }
-                    }
-                } while (foundInString);
-
-                return { setValue: { codePre } };
+                return {
+                    setValue: {
+                        codePre: mathCodePre(dependencyValues.stringChildren),
+                    },
+                };
             },
         };
+
+        // Whether the math is one list and nothing else (`$l`,
+        // `<sequence/>`), and if so how many items it has, read from the
+        // children as the child dependency presents them (one child per
+        // entry of the list, or one blank child marked `emptyList` for a
+        // list with none), not from their values (NAMES-1.7). A list of
+        // coordinates (`coordinateChildren` in `AuthoredValueList`) takes
+        // the items of such a coordinate as coordinates (LISTS-2.9): `($l, 7)` is
+        // the point `(1, 2, 7)` for `l` of `1 2`. `null` for any other math.
+        // (Only for a class with the children it reads: not, for instance,
+        // a `<matrix>`.)
+        const childGroupNames = this.returnChildGroups().map(
+            (childGroup) => childGroup.group,
+        );
+        if (
+            childGroupNames.includes("strings") &&
+            childGroupNames.includes("maths")
+        ) {
+            // Only a math written as one component (white space aside) can
+            // be one list: its children are read only then, as reading them
+            // expands every reference among them, which a point's
+            // coordinates must not do for `($n, $n $Q.x)` where `Q` reads
+            // this point.
+            const childrenIfOneComponent = (variableNames) =>
+                function returnDependencies() {
+                    const definingChildren =
+                        this.svComponent?.definingChildren ?? [];
+                    const written = definingChildren.filter(
+                        (child) =>
+                            typeof child !== "string" || child.trim() !== "",
+                    );
+                    if (
+                        written.length !== 1 ||
+                        typeof written[0] === "string"
+                    ) {
+                        return {};
+                    }
+                    return {
+                        stringMathChildren: {
+                            dependencyType: "child",
+                            childGroups: ["strings", "maths"],
+                            ...(variableNames ? { variableNames } : {}),
+                        },
+                    };
+                };
+            stateVariableDefinitions.listContent = {
+                returnDependencies: childrenIfOneComponent(),
+                definition({ dependencyValues }) {
+                    const entries = entriesOfOneList(
+                        dependencyValues.stringMathChildren,
+                    );
+                    return {
+                        setValue: {
+                            listContent: entries && {
+                                numItems: entries.items.length,
+                                emptyLists: entries.emptyLists,
+                                listIdx: entries.listIdx,
+                            },
+                        },
+                    };
+                },
+            };
+            // A math that is one list (`listContent`) written as a whole, a
+            // list of values of another count included (ACTIONS-1.4): the list
+            // decides (`wholeListWrite`): any count when its entries are its
+            // own, the same count when they come from elsewhere, none for a
+            // fixed list or one that takes no whole write. Only written to,
+            // by a `<mathInput list>` bound to the math (`MathListInput`).
+            stateVariableDefinitions.oneListWrite = {
+                stateVariablesDeterminingDependencies: ["listContent"],
+                returnDependencies({ stateValues }) {
+                    const listIdx = stateValues.listContent?.listIdx;
+                    if (listIdx === undefined) {
+                        return {};
+                    }
+                    return {
+                        list: {
+                            dependencyType: "stateVariable",
+                            componentIdx: listIdx,
+                            variableName: "wholeListWrite",
+                            variablesOptional: true,
+                        },
+                    };
+                },
+                definition: () => ({ setValue: { oneListWrite: null } }),
+                inverseDefinition({
+                    desiredStateVariableValues,
+                    dependencyValues,
+                }) {
+                    // a list without `wholeListWrite` (a `<sequence>`,
+                    // `<repeat>` or chooser) reads as `null`: it takes no
+                    // write as a whole
+                    if (dependencyValues.list !== true) {
+                        return { success: false };
+                    }
+                    return {
+                        success: true,
+                        instructions: [
+                            {
+                                setDependency: "list",
+                                desiredValue:
+                                    desiredStateVariableValues.oneListWrite,
+                            },
+                        ],
+                    };
+                },
+            };
+            // The value of each item `listContent` counts, read only for an
+            // item placed by it (a coordinate), as a math's own value merges
+            // an item whose value is itself a list (`1, 2`) into the others.
+            stateVariableDefinitions.listItems = {
+                returnDependencies: childrenIfOneComponent(["value"]),
+                definition({ dependencyValues }) {
+                    const entries = entriesOfOneList(
+                        dependencyValues.stringMathChildren,
+                    );
+                    return {
+                        setValue: {
+                            listItems: entries
+                                ? entries.items.map(
+                                      (child) => child.stateValues.value,
+                                  )
+                                : null,
+                        },
+                    };
+                },
+            };
+        }
 
         stateVariableDefinitions.mathChildrenFunctionSymbols = {
             returnDependencies: () => ({
@@ -513,6 +679,14 @@ export default class MathComponent extends InlineComponent {
                     dependencyType: "stateVariable",
                     variableName: "parseScientificNotation",
                 },
+                // a copy, linked or not (`copy="$m"`), shows its source's
+                // content, which the source reports (DIAGNOSTICS-2.4)
+                shadowSource: {
+                    dependencyType: "shadowSource",
+                },
+                unlinkedCopySource: {
+                    dependencyType: "unlinkedCopySource",
+                },
             }),
             set: (x) => (x === null ? null : convertValueToMathExpression(x)),
             definition: calculateExpressionWithCodes,
@@ -539,75 +713,25 @@ export default class MathComponent extends InlineComponent {
                     return { success: false };
                 }
 
-                if (dependencyValues.mathChildren.length === 0) {
-                    // just string children.  Set first to value, the rest to empty strings
-                    let stringValue;
-                    if ((await stateValues.format) === "latex") {
-                        stringValue = newExpressionWithCodes.toLatex();
-                    } else {
-                        stringValue = newExpressionWithCodes.toString();
-                    }
+                const strings = mathStringsFromExpressionWithCodes({
+                    expressionWithCodes: newExpressionWithCodes,
+                    format: await stateValues.format,
+                    numStrings: nStringChildren,
+                    numMaths: dependencyValues.mathChildren.length,
+                    codesAdjacentToStrings:
+                        dependencyValues.mathChildren.length === 0
+                            ? []
+                            : await stateValues.codesAdjacentToStrings,
+                });
 
+                for (let [ind, desiredValue] of strings.entries()) {
                     instructions.push({
                         setDependency: "stringChildren",
-                        desiredValue: stringValue,
-                        childIndex: 0,
+                        desiredValue,
+                        childIndex: ind,
                         variableIndex: 0,
                         ignoreChildChangeForComponent: true,
                     });
-
-                    for (let ind = 1; ind < nStringChildren; ind++) {
-                        instructions.push({
-                            setDependency: "stringChildren",
-                            desiredValue: "",
-                            childIndex: ind,
-                            variableIndex: 0,
-                            ignoreChildChangeForComponent: true,
-                        });
-                    }
-                } else {
-                    // have math children
-
-                    let stringExpr;
-                    if ((await stateValues.format) === "latex") {
-                        stringExpr = newExpressionWithCodes.toLatex();
-                    } else {
-                        stringExpr = newExpressionWithCodes.toString();
-                    }
-
-                    for (let [ind, stringCodes] of (
-                        await stateValues.codesAdjacentToStrings
-                    ).entries()) {
-                        let thisString = stringExpr;
-                        if (Object.keys(stringCodes).length === 0) {
-                            // string was skipped, so set it to an empty string
-                            instructions.push({
-                                setDependency: "stringChildren",
-                                desiredValue: "",
-                                childIndex: ind,
-                                variableIndex: 0,
-                                ignoreChildChangeForComponent: true,
-                            });
-                        } else {
-                            if (stringCodes.prevCode) {
-                                thisString = thisString.split(
-                                    stringCodes.prevCode,
-                                )[1];
-                            }
-                            if (stringCodes.nextCode) {
-                                thisString = thisString.split(
-                                    stringCodes.nextCode,
-                                )[0];
-                            }
-                            instructions.push({
-                                setDependency: "stringChildren",
-                                desiredValue: thisString,
-                                childIndex: ind,
-                                variableIndex: 0,
-                                ignoreChildChangeForComponent: true,
-                            });
-                        }
-                    }
                 }
 
                 return {
@@ -634,12 +758,13 @@ export default class MathComponent extends InlineComponent {
         };
 
         stateVariableDefinitions.unnormalizedValue = {
-            isLocation: true,
+            isLocation: this.valueIsLocation,
             returnDependencies: () => ({
                 mathChildren: {
                     dependencyType: "child",
                     childGroups: ["maths"],
-                    variableNames: ["value"],
+                    variableNames: ["value", "valueMissing"],
+                    variablesOptional: true,
                 },
                 // Note: need stringChildren for inverse definition
                 // (even though not in definition)
@@ -664,24 +789,70 @@ export default class MathComponent extends InlineComponent {
             set: convertValueToMathExpression,
             hasEssential: true,
             defaultValue: me.fromAst("\uff3f"), // long underscore
-            definition: calculateMathValue,
+            // A missing child holding `NaN` takes part as a blank (VALUES-2.3,
+            // #2516): `<math><number>$nothing</number></math>` and
+            // `<math><math extend="$n"/></math>` of a missing `n` are `＿`,
+            // not the `NaN` the missing number holds. One holding a value
+            // keeps it: an input bound to nothing holds what was typed.
+            //
+            // A list with no entries, which stands here as one blank child
+            // (`emptyList`), gives no items (LISTS-2.9): its value is the empty
+            // list, which `mathValueFromCodes` takes out of the brackets
+            // around it, so `{$l}` is `{}` and `($l, 7)` is `7`.
+            definition(args) {
+                const mathChildren = args.dependencyValues.mathChildren;
+                const blankInstead = (child) =>
+                    child.stateValues.valueMissing &&
+                    holdsNaN(child.stateValues.value);
+                const valueInstead = (child) =>
+                    child.emptyList
+                        ? me.fromAst(["list"])
+                        : blankInstead(child)
+                          ? me.fromAst("\uff3f")
+                          : null;
+                if (!mathChildren.some(valueInstead)) {
+                    return calculateMathValue(args);
+                }
+                return calculateMathValue({
+                    ...args,
+                    dependencyValues: {
+                        ...args.dependencyValues,
+                        mathChildren: mathChildren.map((child) => {
+                            const value = valueInstead(child);
+                            return value
+                                ? {
+                                      ...child,
+                                      stateValues: {
+                                          ...child.stateValues,
+                                          value,
+                                      },
+                                  }
+                                : child;
+                        }),
+                    },
+                });
+            },
             inverseDefinition: invertMath,
         };
 
+        // Whether its content is only missing children (`<math>$nothing</math>`).
+        // It is not missing then, since a blank takes part in a math (VALUES-2.3),
+        // but a component made from it is: a `<function>` or a `<number>`
+        // whose children a sugar wrapped in a math (VALUES-2.3).
+        stateVariableDefinitions.contentMissing = contentMissingDefinition();
+        // Whether it holds only references that name nothing, which makes a
+        // shape whose point it gives missing (`center="$nothing"`, VALUES-2.3).
+        stateVariableDefinitions.contentNamesNothing =
+            contentNamesNothingDefinition();
+
         stateVariableDefinitions.value = {
             description: "The math expression value.",
-            isLocation: true,
+            isLocation: this.valueIsLocation,
             public: true,
             shadowingInstructions: {
                 createComponentOfType: this.componentType,
                 attributesToShadow: ["unordered", "simplify", "expand"],
-                // the reason we create a attribute component from the state variable fixed,
-                // rather than just shadowing the attribute,
-                // is that a sequence creates a math where it sets fixed directly in the state
                 addAttributeComponentsShadowingStateVariables: {
-                    fixed: {
-                        stateVariableToShadow: "fixed",
-                    },
                     ...returnNumberDisplayAttributeComponentShadowing(),
                 },
             },
@@ -746,6 +917,20 @@ export default class MathComponent extends InlineComponent {
             },
         };
 
+        if (this.takesValueOnBlank) {
+            // a value instead of a blank, when `valueOnBlank` is given (VALUES-2.5),
+            // and so content that is only missing children makes nothing
+            // made from it missing
+            stateVariableDefinitions.value = withValueOnBlank(
+                stateVariableDefinitions.value,
+                (value) => value?.tree === "\uff3f",
+            );
+            stateVariableDefinitions.contentMissing = falseWhileValueOnBlank(
+                stateVariableDefinitions.contentMissing,
+                "contentMissing",
+            );
+        }
+
         stateVariableDefinitions.number = {
             description:
                 "The numeric value of the expression (NaN if not a number).",
@@ -762,7 +947,17 @@ export default class MathComponent extends InlineComponent {
                 },
             }),
             definition: function ({ dependencyValues }) {
-                let number = dependencyValues.value.evaluate_to_constant();
+                // `plainComplex` because a math.js `Complex` does not survive
+                // the structured clone to the main thread with its prototype,
+                // and `?? NaN` as belt and braces: `plainComplex` passes
+                // anything that is not a `Complex` straight through, and this
+                // variable's own description promises NaN for anything that is
+                // not a number. `evaluate_to_constant()` reports `x+y` as
+                // `NaN` itself, so the `??` no longer has a case it must catch.
+                let number =
+                    plainComplex(
+                        dependencyValues.value.evaluate_to_constant(),
+                    ) ?? NaN;
                 return { setValue: { number } };
             },
             inverseDefinition: function ({ desiredStateVariableValues }) {
@@ -855,22 +1050,9 @@ export default class MathComponent extends InlineComponent {
                 },
             }),
             definition: function ({ dependencyValues }) {
-                let value = dependencyValues.value;
-
-                // for display via latex and text, round any decimal numbers to the significant digits
-                // determined by displayDigits, displayDecimals, and/or displaySmallAsZero
-                let rounded = roundForDisplay({
-                    value,
-                    dependencyValues,
-                });
-
                 return {
                     setValue: {
-                        valueForDisplay: normalizeMathExpression({
-                            value: rounded,
-                            simplify: dependencyValues.simplify,
-                            expand: dependencyValues.expand,
-                        }),
+                        valueForDisplay: mathValueForDisplay(dependencyValues),
                     },
                 };
             },
@@ -922,27 +1104,14 @@ export default class MathComponent extends InlineComponent {
                 },
             }),
             definition: function ({ dependencyValues }) {
-                let latex;
-                let params = buildNumberDisplayParameters({
-                    padZeros: dependencyValues.padZeros,
-                    displayDigits: dependencyValues.displayDigits,
-                    displayDecimals: dependencyValues.displayDecimals,
-                    avoidScientificNotation:
-                        dependencyValues.avoidScientificNotation,
-                });
-                if (!dependencyValues.displayBlanks) {
-                    params.showBlanks = false;
-                }
-                try {
-                    latex = dependencyValues.valueForDisplay.toLatex(params);
-                } catch (e) {
-                    if (dependencyValues.displayBlanks) {
-                        latex = "\uff3f";
-                    } else {
-                        latex = "";
-                    }
-                }
-                return { setValue: { latex } };
+                return {
+                    setValue: {
+                        latex: mathDisplayString({
+                            ...dependencyValues,
+                            format: "latex",
+                        }),
+                    },
+                };
             },
             inverseDefinition({ desiredStateVariableValues }) {
                 let value;
@@ -1001,29 +1170,12 @@ export default class MathComponent extends InlineComponent {
                 },
             }),
             definition: function ({ dependencyValues }) {
-                let text;
-                let params = buildNumberDisplayParameters({
-                    padZeros: dependencyValues.padZeros,
-                    displayDigits: dependencyValues.displayDigits,
-                    displayDecimals: dependencyValues.displayDecimals,
-                    avoidScientificNotation:
-                        dependencyValues.avoidScientificNotation,
-                });
-                if (!dependencyValues.displayBlanks) {
-                    params.showBlanks = false;
-                }
-                try {
-                    text = dependencyValues.valueForDisplay.toString(params);
-                } catch (e) {
-                    if (dependencyValues.displayBlanks) {
-                        text = "\uff3f";
-                    } else {
-                        text = "";
-                    }
-                }
                 return {
                     setValue: {
-                        text: superSubscriptsToUnicode(text),
+                        text: mathDisplayString({
+                            ...dependencyValues,
+                            format: "text",
+                        }),
                     },
                 };
             },
@@ -1076,9 +1228,18 @@ export default class MathComponent extends InlineComponent {
                     variableName: "format",
                 },
             }),
-            definition: calculateCodesAdjacentToStrings,
+            definition: ({ dependencyValues }) => ({
+                setValue: {
+                    codesAdjacentToStrings: mathCodesAdjacentToStrings({
+                        content: dependencyValues.stringMathChildren,
+                        codePre: dependencyValues.codePre,
+                        format: dependencyValues.format,
+                    }),
+                },
+            }),
         };
 
+        const valueIsLocation = this.valueIsLocation;
         stateVariableDefinitions.canBeModified = {
             additionalStateVariablesDefined: [
                 "constantChildIndices",
@@ -1097,24 +1258,37 @@ export default class MathComponent extends InlineComponent {
                     dependencyType: "stateVariable",
                     variableName: "expressionWithCodes",
                 },
-                modifyIndirectly: {
-                    dependencyType: "stateVariable",
-                    variableName: "modifyIndirectly",
-                },
                 fixed: {
                     dependencyType: "stateVariable",
                     variableName: "fixed",
                 },
-                fixLocation: {
-                    dependencyType: "stateVariable",
-                    variableName: "fixLocation",
-                },
+                // only a value that is a location stays put under
+                // `fixLocation`
+                ...(valueIsLocation
+                    ? {
+                          fixLocation: {
+                              dependencyType: "stateVariable",
+                              variableName: "fixLocation",
+                          },
+                      }
+                    : {}),
                 codePre: {
                     dependencyType: "stateVariable",
                     variableName: "codePre",
                 },
             }),
-            definition: determineCanBeModified,
+            definition: ({ dependencyValues }) => ({
+                setValue: mathInverseAnalysis({
+                    expressionWithCodes: dependencyValues.expressionWithCodes,
+                    codePre: dependencyValues.codePre,
+                    childCanBeModified:
+                        dependencyValues.mathChildrenModifiable.map(
+                            (child) => child.stateValues.canBeModified,
+                        ),
+                    fixed: dependencyValues.fixed,
+                    fixLocation: Boolean(dependencyValues.fixLocation),
+                }),
+            }),
         };
 
         stateVariableDefinitions.mathChildrenByVectorComponent = {
@@ -1188,6 +1362,7 @@ export default class MathComponent extends InlineComponent {
         Object.assign(
             stateVariableDefinitions,
             returnMathVectorMatrixStateVariableDefinitions(),
+            returnValueEntriesStateVariableDefinitions(),
         );
 
         return stateVariableDefinitions;
@@ -1235,6 +1410,7 @@ export default class MathComponent extends InlineComponent {
             sourceInformation,
             skipRendererUpdate,
             componentIdx: this.componentIdx,
+            component: this,
             componentType: this.componentType,
             coreFunctions: this.coreFunctions,
         });
@@ -1242,6 +1418,7 @@ export default class MathComponent extends InlineComponent {
 
     async mathClicked({
         actionId,
+        gestureId,
         componentIdx,
         sourceInformation = {},
         skipRendererUpdate = false,
@@ -1251,6 +1428,7 @@ export default class MathComponent extends InlineComponent {
                 triggeringAction: "click",
                 componentIdx, // use componentIdx rather than this.componentIdx to get original componentIdx if adapted
                 actionId,
+                gestureId,
                 sourceInformation,
                 skipRendererUpdate,
             });
@@ -1259,6 +1437,7 @@ export default class MathComponent extends InlineComponent {
 
     async mathFocused({
         actionId,
+        gestureId,
         componentIdx,
         sourceInformation = {},
         skipRendererUpdate = false,
@@ -1268,6 +1447,7 @@ export default class MathComponent extends InlineComponent {
                 triggeringAction: "focus",
                 componentIdx, // use componentIdx rather than this.componentIdx to get original componentIdx if adapted
                 actionId,
+                gestureId,
                 sourceInformation,
                 skipRendererUpdate,
             });
@@ -1289,71 +1469,187 @@ function calculateExpressionWithCodes({ dependencyValues, changes }) {
         // and format didn't change
         // then expressionWithCodes remains unchanged.
         // (We assume that the value of string children cannot change on their own.)
-        return { useEssentialOrDefaultValue: { expressionWithCodes: true } };
-        // return { noChanges: ["expressionWithCodes"] };
-    }
-
-    if (dependencyValues.stringMathChildren.length === 0) {
-        // if don't have any string or math children,
-        // set expressionWithCodes to be null,
-        // which will indicate that value should use valueShadow
         return {
-            setValue: { expressionWithCodes: null },
-            setEssentialValue: { expressionWithCodes: null },
+            useEssentialOrDefaultValue: { expressionWithCodes: true },
+            conditionDiagnostics: writtenContentDiagnostics(dependencyValues),
         };
     }
 
-    let functionSymbols = [...dependencyValues.functionSymbols];
-    functionSymbols.push(
-        ...dependencyValues.mathChildrenFunctionSymbols.map(
-            (x) => dependencyValues.codePre + x,
-        ),
-    );
-
-    let parser;
-
-    if (dependencyValues.format === "text") {
-        parser = textToMathFactory({
-            functionSymbols,
-            splitSymbols: dependencyValues.splitSymbols,
-            parseScientificNotation: dependencyValues.parseScientificNotation,
-        });
-    } else if (dependencyValues.format === "latex") {
-        parser = latexToMathFactory({
-            functionSymbols,
-            splitSymbols: dependencyValues.splitSymbols,
-            parseScientificNotation: dependencyValues.parseScientificNotation,
-        });
-    }
-
-    let stringResults = createInputStringFromChildren({
-        children: dependencyValues.stringMathChildren,
+    // `null` if there are no string or math children,
+    // which will indicate that value should use valueShadow
+    const expressionWithCodes = mathExpressionWithCodes({
+        content: dependencyValues.stringMathChildren,
         codePre: dependencyValues.codePre,
         format: dependencyValues.format,
-        parser,
+        functionSymbols: dependencyValues.functionSymbols,
+        functionSymbolChildIndices:
+            dependencyValues.mathChildrenFunctionSymbols,
+        splitSymbols: dependencyValues.splitSymbols,
+        parseScientificNotation: dependencyValues.parseScientificNotation,
     });
-
-    let inputString = stringResults.string;
-
-    let expressionWithCodes = null;
-
-    if (inputString === "") {
-        expressionWithCodes = me.fromAst("\uFF3F"); // long underscore
-    } else {
-        try {
-            expressionWithCodes = parser(inputString);
-        } catch (e) {
-            expressionWithCodes = me.fromAst("\uFF3F"); // long underscore
-            console.log(
-                `Invalid value for a math of ${dependencyValues.format} format: \`${inputString}\``,
-            );
-        }
-    }
 
     return {
         setValue: { expressionWithCodes },
         setEssentialValue: { expressionWithCodes },
+        conditionDiagnostics: writtenContentDiagnostics(dependencyValues),
     };
+}
+
+/**
+ * The diagnostics of the content as written: an info at each list with no
+ * items that brackets alone hold (`emptyListsInBracketsDiagnostics`), and a
+ * warning for an interval written with more than two endpoints, which is a
+ * blank (`[1, 2, 7)`, and `[$l, 7)` of a list of two; VALUES-1.2), which a copy
+ * leaves to its source.
+ */
+function writtenContentDiagnostics(dependencyValues) {
+    const content = dependencyValues.stringMathChildren;
+    const diagnostics = emptyListsInBracketsDiagnostics(
+        content,
+        dependencyValues.format,
+    );
+    if (dependencyValues.shadowSource || dependencyValues.unlinkedCopySource) {
+        return diagnostics;
+    }
+    const endpoints = endpointsOfIntervalWritten({
+        content,
+        codePre: dependencyValues.codePre,
+        format: dependencyValues.format,
+    });
+    if (endpoints !== null) {
+        diagnostics.push(
+            codedDiagnostic({
+                type: "warning",
+                code: "doenet-w0225",
+                args: { count: endpoints },
+            }),
+        );
+    }
+    return diagnostics;
+}
+
+/**
+ * An info at each list with no items that is all a pair of round, square or
+ * angle brackets holds, alone or with other empty lists: `($l)`, `[$l]`,
+ * `⟨$l⟩`, `($l, $m)`. A list in brackets is its items written there, and
+ * there is no empty tuple, array or vector, so they are a blank (LISTS-2.9,
+ * #2711). Brackets around one value only group it, as the parser reads
+ * them, so `(($l), 7)` is `($l, 7)`, which is `7`, and has no info, while
+ * `(($l))` is `($l)`. Braces make a set, which is empty (`{$l}`); in LaTeX
+ * only `\{` and `\}` do, and `{` and `}` group, as they do in `\frac{($l)}{2}`.
+ * Decided again whenever the children change (a child for a list that has
+ * items now is no longer marked `emptyList`), so it goes away once the list
+ * has items.
+ *
+ * Read from the children as written, since the parser takes away brackets
+ * around one value: `($l)` and `$l` parse alike.
+ */
+function emptyListsInBracketsDiagnostics(content, format) {
+    if (!content.some((child) => child?.emptyList)) {
+        return [];
+    }
+    // One piece per bracket, comma and empty list, and `"x"` for anything
+    // else (white space left out).
+    const pieces = [];
+    for (const child of content) {
+        if (typeof child === "string") {
+            // in LaTeX, `{` and `}` group: only `\{` and `\}` are braces
+            const text = withBracketsSpelledOneWay(
+                format === "latex" ? child.replace(/(?<!\\)[{}]/g, "x") : child,
+            );
+            for (const char of text) {
+                if (char.trim() === "") {
+                    continue;
+                }
+                if ("([{⟨)]}⟩,".includes(char)) {
+                    pieces.push(char);
+                } else {
+                    pieces.push("x");
+                }
+            }
+        } else {
+            pieces.push(child?.emptyList ? child : "x");
+        }
+    }
+
+    const diagnostics = [];
+    function report(emptyLists) {
+        for (const child of emptyLists) {
+            const { position, sourceDoc, reference } = child.emptyList;
+            diagnostics.push(
+                codedDiagnostic({
+                    type: "info",
+                    code: "doenet-i0064",
+                    args: reference
+                        ? { hasReference: "yes", reference }
+                        : { hasReference: "no" },
+                    ...(position ? { position, sourceDoc } : {}),
+                }),
+            );
+        }
+    }
+    // An item, between brackets and commas, is its pieces; a piece is a
+    // string, an empty list, or `{ group }`, the empty lists of brackets
+    // that held only one and so only group it. An item that is one empty
+    // list or one group gives no items. A group among other pieces is a
+    // blank there (`(($l) + 1, 7)`).
+    function closeItem(item) {
+        if (item.length > 1) {
+            for (const piece of item) {
+                if (piece.group) {
+                    report(piece.group);
+                }
+            }
+        }
+    }
+    const emptyListsOf = (piece) =>
+        piece.group ?? (piece.emptyList ? [piece] : null);
+    const frames = [{ open: null, items: [[]] }];
+    for (const piece of pieces) {
+        const frame = frames[frames.length - 1];
+        const item = frame.items[frame.items.length - 1];
+        if (typeof piece !== "string") {
+            item.push(piece);
+        } else if ("([{⟨".includes(piece)) {
+            frames.push({ open: piece, items: [[]] });
+        } else if (piece === ",") {
+            closeItem(item);
+            frame.items.push([]);
+        } else if (")]}⟩".includes(piece) && frames.length > 1) {
+            closeItem(item);
+            frames.pop();
+            const parentItems = frames[frames.length - 1].items;
+            const parentItem = parentItems[parentItems.length - 1];
+            const emptyLists = frame.items.every(
+                (item) => item.length === 1 && emptyListsOf(item[0]),
+            )
+                ? frame.items.flatMap((item) => emptyListsOf(item[0]))
+                : null;
+            if (emptyLists === null || frame.open === "{") {
+                // a value, or the empty set
+                parentItem.push("x");
+            } else if (frame.items.length === 1 && frames.length > 1) {
+                // only groups: what it is depends on the brackets around
+                parentItem.push({ group: emptyLists });
+            } else {
+                report(emptyLists);
+                parentItem.push("x");
+            }
+        } else {
+            item.push(piece);
+        }
+    }
+    // brackets left open, and the math's own content
+    for (const frame of frames) {
+        for (const item of frame.items) {
+            for (const piece of item) {
+                if (piece.group) {
+                    report(piece.group);
+                }
+            }
+        }
+    }
+    return diagnostics;
 }
 
 function calculateMathValue({ dependencyValues } = {}) {
@@ -1364,400 +1660,17 @@ function calculateMathValue({ dependencyValues } = {}) {
         };
     }
 
-    let subsMapping = {};
-    for (let [ind, child] of dependencyValues.mathChildren.entries()) {
-        subsMapping[dependencyValues.codePre + ind] = child.stateValues.value;
-    }
-
-    let value = dependencyValues.expressionWithCodes;
-    if (dependencyValues.mathChildren.length > 0) {
-        value = value.substitute(subsMapping);
-    }
-
-    value = me.fromAst(mergeListsWithOtherContainers(value.tree));
-
-    return {
-        setValue: { unnormalizedValue: value },
-    };
-}
-
-function calculateCodesAdjacentToStrings({ dependencyValues }) {
-    // create codesAdjacentToStrings object that gives substitution codes
-    // that are just before and after each string child
-    let codesAdjacentToStrings = [];
-    let mathInd;
-    for (let [ind, child] of dependencyValues.stringMathChildren.entries()) {
-        if (typeof child === "string") {
-            let nextChild = dependencyValues.stringMathChildren[ind + 1];
-            if (nextChild !== undefined && typeof nextChild === "string") {
-                // if following child is also a string, we'll skip the first string
-                // which means, when inverting, the first string will just be set to blank
-                continue;
-            }
-
-            let subCodes = {};
-            if (mathInd !== undefined) {
-                if (dependencyValues.format === "latex") {
-                    subCodes.prevCode =
-                        "\\operatorname{" +
-                        dependencyValues.codePre +
-                        mathInd +
-                        "}";
-                } else {
-                    subCodes.prevCode = dependencyValues.codePre + mathInd;
-                }
-            }
-
-            if (nextChild !== undefined) {
-                // next child is a math
-                let nextInd = 0;
-                if (mathInd !== undefined) {
-                    nextInd = mathInd + 1;
-                }
-
-                if (dependencyValues.format === "latex") {
-                    subCodes.nextCode =
-                        "\\operatorname{" +
-                        dependencyValues.codePre +
-                        nextInd +
-                        "}";
-                } else {
-                    subCodes.nextCode = dependencyValues.codePre + nextInd;
-                }
-            }
-
-            codesAdjacentToStrings.push(subCodes);
-        } else {
-            // have a mathChild, so increment mathInd
-            if (mathInd === undefined) {
-                mathInd = 0;
-            } else {
-                mathInd++;
-            }
-        }
-    }
-
-    return { setValue: { codesAdjacentToStrings } };
-}
-
-function determineCanBeModified({ dependencyValues }) {
-    if (
-        !dependencyValues.modifyIndirectly ||
-        dependencyValues.fixed ||
-        dependencyValues.fixLocation
-    ) {
-        return {
-            setValue: {
-                canBeModified: false,
-                constantChildIndices: null,
-                codeForExpression: null,
-                inverseMaps: null,
-                template: null,
-                mathChildrenMapped: null,
-            },
-        };
-    }
-
-    if (dependencyValues.mathChildrenModifiable.length === 0) {
-        // if have no math children, then can directly set value
-        // to any specified expression
-        return {
-            setValue: {
-                canBeModified: true,
-                constantChildIndices: null,
-                codeForExpression: null,
-                inverseMaps: null,
-                template: null,
-                mathChildrenMapped: null,
-            },
-        };
-    }
-
-    // determine if can calculate value of activeChildren from
-    // any specified value of expression
-
-    // categorize all math activeChildren as variables or constants
-    let variableInds = [];
-    let variables = [];
-    // let constantInds = [];
-    let constants = [];
-
-    let constantChildIndices = {};
-
-    for (let [
-        ind,
-        childModifiable,
-    ] of dependencyValues.mathChildrenModifiable.entries()) {
-        let substitutionCode = dependencyValues.codePre + ind;
-
-        if (childModifiable.stateValues.canBeModified === true) {
-            variableInds.push(ind);
-            variables.push(substitutionCode);
-        } else {
-            // constantInds.push(ind);
-            constants.push(substitutionCode);
-            constantChildIndices[substitutionCode] = ind;
-        }
-    }
-
-    // include codePre in code for whole expression, as we know codePre is not in math expression
-    let codeForExpression = dependencyValues.codePre + "expr";
-    let tree = me.utils.unflattenLeft(
-        dependencyValues.expressionWithCodes.tree,
-    );
-
-    let result = checkForLinearExpression(
-        tree,
-        variables,
-        codeForExpression,
-        constants,
-    );
-
-    if (result.foundLinear) {
-        let inverseMaps = {};
-        let template = result.template;
-        let mathChildrenMapped = new Set();
-
-        for (let key in result.mappings) {
-            inverseMaps[key] = result.mappings[key];
-
-            // if component was due to a math child, add Ind of the math child
-            let mathChildSub = inverseMaps[key].mathChildSub;
-            if (mathChildSub) {
-                let mathChildInd =
-                    variableInds[variables.indexOf(mathChildSub)];
-                inverseMaps[key].mathChildInd = mathChildInd;
-                mathChildrenMapped.add(Number(mathChildInd));
-            }
-        }
-
-        mathChildrenMapped.has =
-            mathChildrenMapped.has.bind(mathChildrenMapped);
-
-        // found an inverse
-        return {
-            setValue: {
-                canBeModified: true,
-                constantChildIndices,
-                codeForExpression,
-                inverseMaps,
-                template,
-                mathChildrenMapped,
-            },
-        };
-    }
-
-    // if not linear, can't find an inverse
     return {
         setValue: {
-            canBeModified: false,
-            constantChildIndices: null,
-            codeForExpression: null,
-            inverseMaps: null,
-            template: null,
-            mathChildrenMapped: null,
+            unnormalizedValue: mathValueFromCodes({
+                expressionWithCodes: dependencyValues.expressionWithCodes,
+                codePre: dependencyValues.codePre,
+                codeValues: dependencyValues.mathChildren.map(
+                    (child) => child.stateValues.value,
+                ),
+            }),
         },
     };
-}
-
-function checkForLinearExpression(
-    tree,
-    variables,
-    inverseTree,
-    constants = [],
-    components = [],
-) {
-    // Check if tree is a linear expression in variables.
-    // Each component of container must be a linear expression in just one variable.
-    // Haven't implemented inversion of a multivariable linear map
-
-    let tree_variables = me.variables(tree);
-    if (tree_variables.every((v) => !variables.includes(v))) {
-        if (tree_variables.every((v) => !constants.includes(v))) {
-            // if there are no variable or constant math activeChildren, then consider it linear
-            let mappings = {};
-            let key = "x" + components.join("_");
-            mappings[key] = {
-                result: me.fromAst(inverseTree).expand().simplify(),
-                components: components,
-            };
-            //let modifiableStrings = {[key]: components};
-            return { foundLinear: true, mappings: mappings, template: key };
-            //modifiableStrings: modifiableStrings };
-        }
-    }
-
-    // if not an array, check if is a variable
-    if (!Array.isArray(tree)) {
-        return checkForScalarLinearExpression(
-            tree,
-            variables,
-            inverseTree,
-            components,
-        );
-    }
-
-    let operator = tree[0];
-    let operands = tree.slice(1);
-
-    // for container, check if at least one component is a linear expression
-    if (vectorAndListOperators.includes(operator)) {
-        let result = { mappings: {}, template: [operator] }; //, modifiableStrings: {}};
-        let numLinear = 0;
-        for (let ind = 0; ind < operands.length; ind++) {
-            let new_components = [...components, ind];
-            let res = checkForLinearExpression(
-                operands[ind],
-                variables,
-                inverseTree,
-                constants,
-                new_components,
-            );
-            if (res.foundLinear) {
-                numLinear++;
-
-                // append mappings found for the component
-                result.mappings = Object.assign(result.mappings, res.mappings);
-
-                // // append modifiableStrings found for the component
-                // result.modifiableStrings = Object.assign(result.modifiableStrings, res.modifiableStrings);
-
-                // append template
-                result.template.push(res.template);
-            } else {
-                result.template.push("x" + new_components.join("_"));
-            }
-        }
-
-        // if no components are linear, view whole container as nonlinear
-        if (numLinear === 0) {
-            return { foundLinear: false };
-        }
-
-        // if at least one component is a linear functions, view as linear
-        result.foundLinear = true;
-        return result;
-    } else {
-        // if not a container, check if is a scalar linear function
-        return checkForScalarLinearExpression(
-            tree,
-            variables,
-            inverseTree,
-            components,
-        );
-    }
-}
-
-// check if tree is a scalar linear function in one of the variables
-function checkForScalarLinearExpression(
-    tree,
-    variables,
-    inverseTree,
-    components = [],
-) {
-    if (typeof tree === "string" && variables.includes(tree)) {
-        let mappings = {};
-        let template = "x" + components.join("_");
-        mappings[template] = {
-            result: me.fromAst(inverseTree).expand().simplify(),
-            components: components,
-            mathChildSub: tree,
-        };
-        return { foundLinear: true, mappings: mappings, template: template };
-    }
-
-    if (!Array.isArray(tree)) {
-        return { foundLinear: false };
-    }
-
-    let operator = tree[0];
-    let operands = tree.slice(1);
-
-    if (operator === "-") {
-        inverseTree = ["-", inverseTree];
-        return checkForScalarLinearExpression(
-            operands[0],
-            variables,
-            inverseTree,
-            components,
-        );
-    }
-    if (operator === "+") {
-        if (me.variables(operands[0]).every((v) => !variables.includes(v))) {
-            // if none of the variables appear in the first operand, subtract off operand from inverseTree
-            inverseTree = ["+", inverseTree, ["-", operands[0]]];
-            return checkForScalarLinearExpression(
-                operands[1],
-                variables,
-                inverseTree,
-                components,
-            );
-        } else if (
-            me.variables(operands[1]).every((v) => !variables.includes(v))
-        ) {
-            // if none of the variables appear in the second operand, subtract off operand from inverseTree
-            inverseTree = ["+", inverseTree, ["-", operands[1]]];
-            return checkForScalarLinearExpression(
-                operands[0],
-                variables,
-                inverseTree,
-                components,
-            );
-        } else {
-            // neither operand was a constant
-            return { foundLinear: false };
-        }
-    }
-    if (operator === "*") {
-        if (
-            me.variables(operands[0]).every((v) => !variables.includes(v)) &&
-            !exprContainsVector(operands[0])
-        ) {
-            // if none of the variables appear in the first operand and it doesn't contain a vector,
-            // divide inverseTree by operand
-            inverseTree = ["/", inverseTree, operands[0]];
-            return checkForScalarLinearExpression(
-                operands[1],
-                variables,
-                inverseTree,
-                components,
-            );
-        } else if (
-            me.variables(operands[1]).every((v) => !variables.includes(v)) &&
-            !exprContainsVector(operands[1])
-        ) {
-            // if none of the variables appear in the second operand and it doesn't contain a vector,
-            // divide inverseTree by operand
-            inverseTree = ["/", inverseTree, operands[1]];
-            return checkForScalarLinearExpression(
-                operands[0],
-                variables,
-                inverseTree,
-                components,
-            );
-        } else {
-            // neither operand was a constant
-            return { foundLinear: false };
-        }
-    }
-    if (operator === "/") {
-        if (me.variables(operands[1]).every((v) => !variables.includes(v))) {
-            // if none of the variables appear in the second operand, multiply inverseTree by operand
-            inverseTree = ["*", inverseTree, operands[1]];
-            return checkForScalarLinearExpression(
-                operands[0],
-                variables,
-                inverseTree,
-                components,
-            );
-        } else {
-            // second operand was not a constant
-            return { foundLinear: false };
-        }
-    }
-
-    // any other operator means not linear
-    return { foundLinear: false };
 }
 
 async function invertMath({
@@ -1803,43 +1716,29 @@ async function invertMath({
     let vectorComponentsNotAffected = result.vectorComponentsNotAffected;
     desiredExpression = result.desiredValue;
 
-    if (mathChildren.length === 0) {
-        let instructions = [];
-
-        if (nStringChildren > 0) {
-            instructions.push({
-                setDependency: "expressionWithCodes",
-                desiredValue: desiredExpression,
-            });
-        } else {
-            instructions.push({
-                setDependency: "valueShadow",
-                desiredValue: desiredExpression,
-            });
-        }
-
-        return {
-            success: true,
-            instructions,
-        };
-    }
-
-    // first calculate expression pieces to make sure really can update
-    let expressionPieces = await getExpressionPieces({
-        expression: desiredExpression,
-        stateValues,
-    });
-    if (!expressionPieces) {
-        return { success: false };
-    }
-
-    let instructions = [];
+    // Entries this write only carries, from the value before the update:
+    // the update's writes are compared without them (`EssentialValueWriter`,
+    // #2781 decision 5). They are found in what the math's whole value is
+    // written as; its children of those entries are not written, when it
+    // can tell which children they are (`mathChildrenByVectorComponent`).
+    let entriesCarried = result.entriesCarried?.length
+        ? {
+              entries: result.entriesCarried,
+              numEntries: desiredExpression.tree.length - 1,
+              ownVariables: ["expressionWithCodes", "valueShadow"],
+              childrenWrittenOnlyWithEntriesSet: mathChildren.length === 0,
+          }
+        : undefined;
 
     let childrenToSkip = [];
     if (
+        mathChildren.length > 0 &&
         vectorComponentsNotAffected &&
         (await stateValues.mathChildrenByVectorComponent)
     ) {
+        if (entriesCarried) {
+            entriesCarried.childrenWrittenOnlyWithEntriesSet = true;
+        }
         let mathChildrenByVectorComponent =
             await stateValues.mathChildrenByVectorComponent;
         for (let ind of vectorComponentsNotAffected) {
@@ -1849,169 +1748,139 @@ async function invertMath({
         }
     }
 
-    // update math children where have inversemap and canBeModified is true
-    let mathChildrenWithCanBeModified =
-        await stateValues.mathChildrenWithCanBeModified;
-    for (let [childInd, mathChild] of mathChildren.entries()) {
-        if (
-            stateValues.mathChildrenMapped.has(childInd) &&
-            mathChildrenWithCanBeModified[childInd].stateValues.canBeModified
-        ) {
-            if (!childrenToSkip.includes(childInd)) {
-                let childValue = expressionPieces[childInd];
-                let subsMap = {};
-                let foundConst = false;
-                let constantChildIndices =
-                    await stateValues.constantChildIndices;
-                for (let code in constantChildIndices) {
-                    let constInd = constantChildIndices[code];
-                    subsMap[code] = mathChildren[constInd].stateValues.value;
-                    foundConst = true;
-                }
-                if (foundConst) {
-                    // substitute values of any math children that are constant
-                    // (i.e., that are marked as not modifiable from above)
-                    childValue = childValue.substitute(subsMap);
-                }
-
-                childValue = childValue.expand().simplify();
-
-                instructions.push({
-                    setDependency: "mathChildren",
-                    desiredValue: childValue,
-                    childIndex: childInd,
-                    variableIndex: 0,
-                });
-            }
-
-            delete expressionPieces[childInd];
+    // A list with no entries is taken out of the brackets around it
+    // (`withoutEmptyLists`), so the value shown can have another shape than
+    // `expressionWithCodes`: `($l, x)` of an empty `l` is `x`. Put a blank
+    // back where each one stood, so the value shown can be typed over, as
+    // before (INTERACTION-1.1). The empty lists take nothing; the indices of the
+    // vector components not affected are of the shape shown, so are not used.
+    const emptyListInds = mathChildren.flatMap((child, ind) =>
+        child.emptyList ? [ind] : [],
+    );
+    if (
+        emptyListInds.length > 0 &&
+        dependencyValues.expressionWithCodes !== null
+    ) {
+        const codePre = dependencyValues.codePre;
+        const restored = withEmptyListsRestored(
+            dependencyValues.expressionWithCodes.tree,
+            new Set(emptyListInds.map((ind) => codePre + ind)),
+            desiredExpression.tree,
+        );
+        if (restored === null) {
+            return { success: false };
+        }
+        desiredExpression = me.fromAst(restored);
+        childrenToSkip = emptyListInds;
+        if (entriesCarried) {
+            // the entries are of the shape shown, not of what is written
+            entriesCarried.ownVariables = [];
+            entriesCarried.childrenWrittenOnlyWithEntriesSet = false;
         }
     }
 
-    // if there are any string children,
-    // need to update expressionWithCodes with new values
-
-    if (nStringChildren > 0) {
-        let newExpressionWithCodes = dependencyValues.expressionWithCodes;
-        let codePre = dependencyValues.codePre;
-        let nCP = codePre.length;
-
-        // Given that we have both string and math children,
-        // the only way that expressionWithCodes could change
-        // is if expression is a vector
-        // and there is a vector component that came entirely from a string child,
-        // i.e., that that vector component in expressionWithCodes
-        // does not have any Codes in it.
-
-        let mathComponentIsCode = (tree) =>
-            typeof tree === "string" && tree.substring(0, nCP) === codePre;
-
-        let mathComponentContainsCode = (tree) => {
-            if (Array.isArray(tree)) {
-                return flattenDeep(tree.slice(1)).some(mathComponentIsCode);
-            } else {
-                return mathComponentIsCode(tree);
-            }
+    let analysis = {};
+    let childCanBeModified = [];
+    if (mathChildren.length > 0) {
+        analysis = {
+            template: await stateValues.template,
+            inverseMaps: await stateValues.inverseMaps,
+            codeForExpression: await stateValues.codeForExpression,
+            constantChildIndices: await stateValues.constantChildIndices,
+            mathChildrenMapped: await stateValues.mathChildrenMapped,
         };
+        childCanBeModified = (
+            await stateValues.mathChildrenWithCanBeModified
+        ).map((child) => child.stateValues.canBeModified);
+    }
 
-        if (
-            vectorAndListOperators.includes(newExpressionWithCodes.tree[0]) &&
-            !newExpressionWithCodes.tree
-                .slice(1)
-                .every(mathComponentContainsCode)
-        ) {
-            let inverseMaps = await stateValues.inverseMaps;
-            for (let piece in expressionPieces) {
-                let inverseMap = inverseMaps[piece];
-                // skip math children
-                if (inverseMap.mathChildInd !== undefined) {
-                    continue;
-                }
-                let components = inverseMap.components;
-                newExpressionWithCodes =
-                    newExpressionWithCodes.substitute_component(
-                        components,
-                        expressionPieces[piece],
-                    );
-            }
+    const inverse = invertMathValue({
+        desiredValue: desiredExpression,
+        numStrings: nStringChildren,
+        codeValues: mathChildren.map((child) => child.stateValues.value),
+        childCanBeModified,
+        childrenToSkip,
+        analysis,
+        expressionWithCodes: dependencyValues.expressionWithCodes,
+        codePre: dependencyValues.codePre,
+        simplify: await stateValues.simplify,
+        expand: await stateValues.expand,
+        createVectors: await stateValues.createVectors,
+        createIntervals: await stateValues.createIntervals,
+    });
 
-            instructions.push({
-                setDependency: "expressionWithCodes",
-                desiredValue: newExpressionWithCodes,
-            });
-        }
+    if (!inverse.success) {
+        return { success: false };
+    }
+
+    let instructions = [];
+
+    // Two children reading one value, as `($x, $x+1)` does, each write it:
+    // the first child's write lands last and wins (INTERACTION-2.4).
+    // `childValues` is absent when the math has no math children.
+    for (const childInd of arrayKeysInFirstWriteOrder(
+        inverse.childValues ?? {},
+    )) {
+        instructions.push({
+            setDependency: "mathChildren",
+            desiredValue: inverse.childValues[childInd],
+            childIndex: Number(childInd),
+            variableIndex: 0,
+        });
+    }
+    if (inverse.expressionWithCodes) {
+        instructions.push({
+            setDependency: "expressionWithCodes",
+            desiredValue: inverse.expressionWithCodes,
+        });
+    }
+    if (inverse.valueShadow) {
+        instructions.push({
+            setDependency: "valueShadow",
+            desiredValue: inverse.valueShadow,
+        });
     }
 
     return {
         success: true,
         instructions,
+        entriesCarried,
     };
 }
 
-async function getExpressionPieces({ expression, stateValues }) {
-    let template = await stateValues.template;
-
-    let matching = me.utils.match(expression.tree, template);
-
-    // if doesn't match, trying matching, by converting vectors, intervals, or both
-    if (!matching) {
-        matching = me.utils.match(
-            expression.tuples_to_vectors().tree,
-            me.fromAst(template).tuples_to_vectors().tree,
-        );
-        if (!matching) {
-            matching = me.utils.match(
-                expression.to_intervals().tree,
-                me.fromAst(template).to_intervals().tree,
-            );
-            if (!matching) {
-                matching = me.utils.match(
-                    expression.tuples_to_vectors().to_intervals().tree,
-                    me.fromAst(template).tuples_to_vectors().to_intervals()
-                        .tree,
-                );
-                if (!matching) {
-                    return false;
-                }
+/**
+ * The entries of one list that are all of `children` (white space aside),
+ * as the child dependency presents them (one child per entry of the list, or
+ * one blank child marked `emptyList` for a list with none): the entries
+ * (`items`) and the empty lists' marks; `null` for any other children.
+ */
+function entriesOfOneList(children) {
+    if (!children) {
+        return null;
+    }
+    let listIdx;
+    const items = [];
+    const emptyLists = [];
+    for (const child of children) {
+        if (typeof child === "string") {
+            if (child.trim() === "") {
+                continue;
             }
+            return null;
+        }
+        if (
+            (child.listEntryIndex === undefined && !child.emptyList) ||
+            child.componentIdx === undefined ||
+            (listIdx !== undefined && listIdx !== child.componentIdx)
+        ) {
+            return null;
+        }
+        listIdx = child.componentIdx;
+        if (child.emptyList) {
+            emptyLists.push(child.emptyList);
+        } else {
+            items.push(child);
         }
     }
-
-    let pieces = {};
-    for (let x in matching) {
-        let subMap = {};
-        subMap[await stateValues.codeForExpression] = matching[x];
-        let inverseMap = (await stateValues.inverseMaps)[x];
-        if (inverseMap !== undefined) {
-            let id = x;
-            if (inverseMap.mathChildInd !== undefined) {
-                id = inverseMap.mathChildInd;
-            }
-            pieces[id] = inverseMap.result.substitute(subMap);
-
-            pieces[id] = normalizeMathExpression({
-                value: pieces[id],
-                simplify: await stateValues.simplify,
-                expand: await stateValues.expand,
-                createVectors: await stateValues.createVectors,
-                createIntervals: await stateValues.createIntervals,
-            });
-        }
-    }
-    return pieces;
-}
-
-function exprContainsVector(tree) {
-    if (!Array.isArray(tree)) {
-        return false;
-    }
-
-    let operator = tree[0];
-    let operands = tree.slice(1);
-
-    if (vectorOperators.includes(operator)) {
-        return true;
-    }
-
-    return operands.some(exprContainsVector);
+    return listIdx === undefined ? null : { items, emptyLists, listIdx };
 }

@@ -34,7 +34,11 @@ import { DraggableGraphicalSVs } from "./utils/graphicalSVs";
 import { usePointerDragState } from "./utils/pointerDragState";
 import { useBoardPointerTracking } from "./utils/useBoardPointerTracking";
 import { pointerEventToUserCoords } from "./utils/pointerToBoardCoords";
-import { resolveLineColor, resolveHandleColor } from "./utils/styleColors";
+import {
+    resolveLineColor,
+    resolveHandleColor,
+    resolveLabelTextColor,
+} from "./utils/styleColors";
 import { styleToDash } from "./utils/styleToDash";
 import { useDraggableRefs } from "./utils/useDraggableRefs";
 import { useJSXGraphCleanup } from "./utils/useJSXGraphCleanup";
@@ -165,6 +169,7 @@ export default React.memo(function Vector(props: UseDoenetRendererProps) {
             labelPosition: SVs.labelPosition,
             labelHasLatex: SVs.labelHasLatex,
             applyStyleToLabel: SVs.applyStyleToLabel,
+            labelTextColor: resolveLabelTextColor(SVs.labelTextStyle, darkMode),
             lineColor,
             layer: SVs.layer,
             maskLabel: SVs.maskLabel,
@@ -499,6 +504,7 @@ export default React.memo(function Vector(props: UseDoenetRendererProps) {
                     vectorJXG.current.label,
                     SVs.applyStyleToLabel,
                     lineColor,
+                    resolveLabelTextColor(SVs.labelTextStyle, darkMode),
                 );
                 syncLabelMaskCssStyle(vectorJXG.current.label, SVs.layer, {
                     maskLabel: SVs.maskLabel,
@@ -533,7 +539,11 @@ export default React.memo(function Vector(props: UseDoenetRendererProps) {
 
     const mathJaxify = "\\(" + SVs.latex + "\\)";
     const style = !choiceInputInlineContext.inOption
-        ? textRendererStyle(darkMode ?? "light", SVs.selectedStyle)
+        ? textRendererStyle(
+              darkMode ?? "light",
+              // In its container's text color, not its own (INHERITANCE-1.5).
+              SVs.textStyleWhereDrawn ?? SVs.selectedStyle,
+          )
         : undefined;
     return (
         <span style={style} id={id}>

@@ -70,6 +70,11 @@ export default class BooleanInput extends Input {
         Object.assign(attributes, returnAnchorAttributes());
 
         attributes.labelPosition.defaultValue = "end";
+        // a toggle button's label is in it (#4212)
+        attributes.labelPosition.appliesOnlyWhen = {
+            attribute: "asToggleButton",
+            values: ["false"],
+        };
 
         return attributes;
     }
@@ -329,6 +334,7 @@ export default class BooleanInput extends Input {
             sourceInformation,
             skipRendererUpdate,
             componentIdx: this.componentIdx,
+            component: this,
             componentType: this.componentType,
             coreFunctions: this.coreFunctions,
         });

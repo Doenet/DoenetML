@@ -40,20 +40,37 @@ type CoreRecord = {
 const coreRecords = new Map<string, CoreRecord>();
 
 /**
+ * The worker scripts a child may ask for: the JavaScript core's (the
+ * default, which older children imply by naming none) and the cells core's,
+ * whose worker hosts cores the same way (`createCore`). Anything else falls
+ * back to the default, so a child cannot point the pool at another script.
+ */
+const WORKER_FILES = new Set(["index.js", "cells-worker.js"]);
+
+function workerFileOf(requested: unknown): string {
+    return typeof requested === "string" && WORKER_FILES.has(requested)
+        ? requested
+        : "index.js";
+}
+
+/**
  * Resolve the worker URL for a standalone bundle URL: the worker directory is
- * co-served next to the bundle (`doenetml-worker/index.js`, both on npm/CDN
+ * co-served next to the bundle (`doenetml-worker/<file>`, both on npm/CDN
  * and in a dist deploy). For a blob/data `standaloneUrl` (no "next to the
- * bundle"), fall back to `<origin>/doenetml-worker/index.js` on this page —
+ * bundle"), fall back to `<origin>/doenetml-worker/<file>` on this page —
  * the same chain the standalone bundle itself uses.
  */
-function resolveWorkerUrl(standaloneUrl: string): string | null {
+function resolveWorkerUrl(
+    standaloneUrl: string,
+    workerFile: string,
+): string | null {
     try {
-        return new URL("./doenetml-worker/index.js", standaloneUrl).href;
+        return new URL(`./doenetml-worker/${workerFile}`, standaloneUrl).href;
     } catch {
         // opaque base (blob:/data:) — fall through
     }
     try {
-        return new URL("/doenetml-worker/index.js", document.baseURI).href;
+        return new URL(`/doenetml-worker/${workerFile}`, document.baseURI).href;
     } catch {
         return null;
     }
@@ -141,14 +158,18 @@ export function handleCreateSharedCore({
     viewerId,
     coreId,
     standaloneUrl,
+    workerFile,
     port,
 }: {
     viewerId: string;
     coreId: string;
     standaloneUrl: string;
+    /** The child's core's worker script (`WORKER_FILES`); none for the
+     * JavaScript core's. */
+    workerFile?: unknown;
     port: MessagePort;
 }) {
-    const workerUrl = resolveWorkerUrl(standaloneUrl);
+    const workerUrl = resolveWorkerUrl(standaloneUrl, workerFileOf(workerFile));
     if (workerUrl === null) {
         // Nothing we can do — the viewer's handshake watchdog will surface
         // the failure (and DocViewer will retry / error out).

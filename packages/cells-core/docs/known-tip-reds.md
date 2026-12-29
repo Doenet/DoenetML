@@ -1,0 +1,310 @@
+# Known reds on the tip of `claude/cells-exit`
+
+The integrator (stream 14) keeps this list. It has one line for each test or case that is red on
+the current tip, and one for each regression that a cells marker hides. The integrator updates it
+every hourly pass, and when a stream reports a fix. Before you push, check your red against this
+list. A red listed here is not yours to chase.
+
+**Status** is one of: _routed_ (sent to the owner, no reply yet), _owned_ (the owner has taken it),
+_fixing_ (a fix is in progress), _fixed in `sha`_ (fixed, to be confirmed on the next pass) or
+_decided_ (an accepted divergence, with its reference).
+
+**Owner** is a stream's number. Since 15:45 UTC on 2026-12-24 a number means the fresh stream of that
+number, not the retired session that had it.
+
+**Confirmed** is the time (UTC) and tip of the last integrator pass that saw the red.
+
+A red you see that isn't here may come from stale builds. For example, the select spec showing
+`doenet-w0145` where `doenet-e0099` is expected means a stale parser `dist`. Rebuild the wasm (pkg
+and pkg-test) and run `npm run test:before -w @doenet/doenetml-worker-javascript` first.
+
+## Red on the tip
+
+The integrator no longer re-records a regression to keep the tip clean. These cases fail until
+their owner fixes them, or re-records the marker if the change is intended.
+
+| Test or case | Since | Owner | Status | Confirmed |
+| --- | --- | --- | --- | --- |
+| cargo `tests/pruned_view.rs` "a_reader_sees_every_case_and_example_as_its_unpruned_load": `docs/tags/piecewiseFunction.md:111` (piecewiseFunction.domain, "drawn over its domain…", marked #5209). The view reads a curve's samples (`view/graph.rs:523`, `run`) that the pruned load doesn't keep, probably for `g`, the extend with its own domain, which has no pieces (#5209) | the case is new from main's #5213 (27fdd8000), merged as 771b37a5f; not a regression in the core | C12 (also #5209); pushed alone, first, as it blocks the checkpoint | owned | 2026-12-29 04:10, 10c0d38af |
+| nightly fuzz on main (352701a5e5, 12-28), the same lines on the tip: `load_and_tick` (#3775) and `load_binary` (#5127) panic at `plan/condition.rs` `let m = refs[k]` ("index out of bounds", the tip's :384, in the text condition's placeholders); `load_json` (#3776) at `ir/math.rs` "a plan per reference" (the tip's :163). The inputs are only in the run's artifacts, which a cloud session can't download (the proxy refuses the artifact host). The `math_text` timeout (#4213) doesn't reproduce natively on the tip (the whole regression replay, that input included, takes 1.5 s) | found 12-28; not bisected (no input) | C4 | owned: C4 says 6eb1fa038a (on the tip since 12-26, not in main) fixed the condition.rs panic; rechecking | 2026-12-29 04:10, 10c0d38af |
+
+**The viewer loads pruned, the spec runner unpruned.** Stream 19's comparison of the two on 39389c647, at the load and after each step and reload: 9 cases and docs examples differ. 6 are html id hashes, 1 is the comparison's own (it reads a value the pruned document leaves out), and 2 are a hand-graded answer whose button stayed submitted after an edit in the viewer, a real fault fixed in a53fa3e1b.
+
+**Checks added since pass 26,** each in every pass: a load of every case and docs example in a debug build; the cases on a wasm with debug asserts and overflow checks; `wasm-memory.mjs --session --check`; the everyday sweep (`tests/everyday.rs`); the events a host receives, compared with the JavaScript core's. Since pass 30 also `npm run doc` and `doc:public`, `check:test-inventory`, `check:size`, typecheck, every package suite and the wasm32 determinism test, as CI runs them.
+
+## Pass 38 (60ac294a4), late checks still running
+
+One red, above. 3,367 other native tests, clippy, fmt, determinism, inventory, doc and doc:public clean; all 5,483 cells cases as marked, with no drift; PreTeXt, docs examples and `src/test/principles` clean; the wasm 9,080.4 kB raw (99.0%) and 2,405.6 brotli (93.8%); no event differs.
+
+## Pass 37 (9c2382dd4)
+
+Six reds: lists.md's info for `splitSymbols="false"` (fixed in 589ee2c58), types.md's error at `$a` (1983e04d8), the prototype's vocabulary (4be94c0e2), `listDepth` in `bridgeAsView.test.ts` (b209c379c), `cargo fmt` in `cobweb_polyline.rs`, and the overflow in `case_lists.rs` (d96e75414, by its message). 3,277 native tests and the JavaScript worker's four groups (14,796 tests) pass; the everyday sweep loads 101,919 documents with no failure; debug loads of 7,567 documents, no panic; parity lock, 0 new differences; the docs site builds; the wasm 9,057.9 kB raw and 2,557.0 brotli; every timing within its limit against 511379c74 and against `main`.
+
+## Pass 36 (0cda39d77)
+
+Six reds: `tests/schema.rs` and the prototype's vocabulary (4be94c0e2), types.md's error at `$a`, a screening record for `cells/currentActions.test.ts` (4900b4ab9), an angle's 1.57 in `bridgeAsView.test.ts`, and the overflow in `case_lists.rs`. Loads were 1.22 times `main`'s for breadth (10ee12bf5), fixed in f58e07eda. Everything else was clean; the everyday sweep and the JavaScript worker's suites were not run.
+
+## Pass 35 (9cebb1b9a)
+
+Two reds: values.md's blank in a point's label (85ec9a32b, fixed in c96f81de2), and an index out of bounds in the everyday sweep, for a `<collect>` from an answer in an extended section of a `<select>` (gone on 75c29d1c4). Clippy, fmt, determinism, inventory, doc and doc:public clean; 3,145 native tests; cells cases 5478, one unmarked failure; docs examples 4966/4966; PreTeXt 1838/1838; `src/test/principles` 8863; every other package suite but the JavaScript worker's, not run; the wasm 8,824.3 kB raw and 2,557.7 brotli; memory 113 of 138 pages; debug loads of 7,563 documents, no panic; parity lock 62 documents, 0 new differences; the docs site builds; no event differs from the JavaScript core's; every timing against 511379c74 within its limit.
+
+## Pass 34 (62e34c946)
+
+The three reds were lists.md's sort of maths by number and `tests/choice.rs`'s lists of points (both f76c68bb1), and doenetml-core's emptied number input (b4bc6404f). All pass on 9cebb1b9a.
+
+
+Clippy, fmt, determinism, inventory, doc and doc:public clean; cells cases 5476, one unmarked failure; docs examples 4966/4966; PreTeXt 1838/1838; `src/test/principles` 8863; every other package suite; the wasm 8,742.8 kB raw and 2,535.3 brotli; memory 113 of 138 pages; debug loads of 7,563 documents, no panic; parity lock 62 documents, 0 new differences. For the first time no event differs from the JavaScript core's.
+
+## Pass 33 (f1b4322fe, checkpoint C)
+
+One red, the graph's width in `tests/graphical_echoes.rs`, fixed in bf15e3061. The late checks and the JavaScript worker's four groups (14,794 tests) were clean too, the docs site builds, and every timing against 511379c74 was within its limit. Clippy and fmt clean, 2,960 native tests pass; cells cases 5474 with no unmarked failure and 3 drifts, cleared in 2ebe97452; docs examples 4966/4966; PreTeXt 1838/1838; the whole of `src/test/principles` 8861; wasm determinism; every package suite; typecheck, inventory, doc and doc:public; the wasm 8,835.9 kB raw and 2,544.6 brotli; memory 113 of 138 pages. Every red of pass 32 is gone.
+
+Events a host receives: 4 of 29 documents differed, matching and card sort without `interacted`, fixed in 648583959.
+
+## Pass 32 (7ddce8b18)
+
+24 PreTeXt examples with a slider's label, three prototype tests, two of doenetml-core, the writable census, two doc links, the test inventory and the brotli size were red; all are fixed since. On the finished release wasm: cells cases 5473 with no unmarked failure and no drift, for the first time; docs examples 4971/4971; PreTeXt 1813/1838; the rest of `src/test/principles` 8859 passed; cargo 1 failure; fmt clean; the wasm32 determinism test passes; memory 113 of 138 pages, no leak. Typecheck, the i18n instances and catalogs, and the other size checks pass. Every package suite but doenetml-core, the prototype and doenetml-to-pretext passes.
+
+Events a host receives: no `submitted` event differs from the JavaScript core's in 29 documents. 20 differ in `answered`, `selected` and what is sent while the reader works. On main (7f1a486ff) a matching and a `selectMultiple` choice lose the response too; a lone list input keeps it.
+
+Perf counts, against 208d7d587's: besides refs, nothing grows for each element by more than a byte, except coords' `load_bytes` (21 bytes at 10,000 points). Settled today: `check_copies` and `plan_style_overrides` (aed723cad), the brackets of a math text (stream 12), and an `Error` 8 bytes longer, which cost refs 76 bytes of peak for each element (fee279fc4).
+
+## Pass 31 (8e0e24e29)
+
+Cargo and clippy clean; cells cases 5473 with no unmarked failure and 5 drifts, cleared since; docs examples 4984/4984; PreTeXt 1810/1838. 17 docs records and 2 PreTeXt ones cleared.
+
+## Pass 30 (4b5bc11eb)
+
+Cells cases 5473 on a wasm with debug asserts and overflow checks, with no drift and no stop; cargo and clippy clean; docs 4982/4984; debug loads of 7,560 documents, no panic; parity lock 62 documents, 0 new differences; pruned against unpruned, 22 of 24 parts: no difference a reader sees.
+
+## Pass 29 (05ad4781c)
+
+Cells cases 5473, 4 drifts, cleared since; docs 4980/4983; 14 PreTeXt records cleared; cargo 3 failures, all fixed since; doenetml-core 274; i18n 2471; debug loads and parity clean.
+
+## Pass 28 (39389c647)
+
+The reds are above. Cargo has 3 failures, all listed; fmt and clippy clean; cells cases 5473 with no unmarked failure and 5 drifts; docs examples 4983/4983 with 1 drift; PreTeXt 1838/1838; i18n 2471/2471; doenetml-core 274/274; the rest of `src/test/principles` passes; parity lock 62 documents, 0 new differences (2 "CI only" records don't show here, and stay). Debug loads: 7,560 documents, no panic. With debug asserts and overflow checks: 5473 passed, nothing stopped.
+
+Everyday sweep, seed 1225, 120 s: 206,207 documents, no panic, 88 refused whole (3 kinds) and 1,084 with a `cells-internal` (5 kinds). The three kinds of a copied container holding an answer's extend are with stream 17, the rest with stream 1.
+
+Events a host receives, 29 documents: 22 differ from the JavaScript core's. The scores agree. A matching, a `selectMultiple` choice and a lone list input lose the response; a slider, a matching, a card sort and a pretzel send nothing while the reader works. With stream 2b.
+
+## Pass 27 (efe0dc05e)
+
+Cargo 2580/0, fmt and clippy clean; cells cases 5473 and JS cases 5473, no drift; docs examples 4987/4987, 3 records cleared; PreTeXt 1838/1838; i18n 2470; doenetml-core 271; the rest of `src/test/principles` 8859 passed; parity lock 2 differences, both records removed in pass 26 by mistake and restored. Debug loads: 1 of 7,560 panicked, references.md:4428, fixed in d312115da. `tests/pruned_view.rs` now fails on a load that panics, where it was skipped.
+
+## Pass 26 (a24856576, the next checkpoint's cut)
+
+Cargo 2519/0 in the `wasm-release` profile, `tests/pruned_view.rs` included, fmt and clippy clean; cells cases 5473 with no unmarked failure and 2 drifts; docs examples 4990/4990 with 3 drifts; PreTeXt 1838/1838; i18n 2470/2470; doenetml-core 271/271; the rest of `src/test/principles` 8858 passed, 1 failed (above); parity lock 2 new differences (above) and 9 records gone: 2 "CI only" ones, kept, and a chart's 7, whose last 2 lines are removed. JS cases 5473/5473 on 51b0534ed, an ancestor by 8 commits. No known failure hides a stop of the core. The wasm is 8799 kB, 2457 kB at brotli 11.
+
+Drifts, all settled on the tip: a `<math>` made from an atom or an ion was an empty error box with no reason given, and since 120026f75 has its `doenet-e0065` (#4654, checked against its parent); a sort of a shuffle has the shuffle's error at its own tag; the docs examples of constrainTo, sign and p pass.
+
+Fixed since pass 25: the valueless test (updated); a chart's border (89d92a3fe); an edit replaced from elsewhere (#4434, 9780613e2 and 6b9ac88d4), checked on both cores with math and text inputs through reloads.
+
+## Pass 25 (a334e65c8)
+
+Cargo 2441/1 (above) in the `wasm-release` profile, fmt and clippy clean; cells cases 5473 with no unmarked failure and 5 drifts; JS cases 5473/5473; docs examples 5002/5002 with 7 drifts, cleared since; PreTeXt 1838/1838 once 2 records were removed; i18n 2470/2470; doenetml-core 270/271 (a triangle's new `vertexIndicesDraggable`, in the test since); parity lock 5 new differences (above) and the same 2 "CI only" records gone, kept. Perf gate: counts red (above), every time and budget within its limit. No known failure hides a stop of the core.
+
+This is the first pass to run every file in `src/test/principles`, not only `cases.test.ts`: 8856 passed, 2 failed, both in visibility.test.ts (#3307), whose rule f35b72692 changed since.
+
+Two drifts were regressions or a new form of a gap, fixed before the pass ended: `<isBlank>` of a boolean, true from 4feee043d (54499ef45), and an index into an iteration that holds a list from the branches, which passes on 76194e3a5. The other three were markers with failures that no longer happen, cleared.
+
+Fixed since pass 24: "a line in text" ×2 in doenetml-core (the test was updated); the symbolic and symrepeat growth of 4be12d429 (858b580ed); the panic at load of a boolean answer whose award reads another input, from 54701d908 (25d74fe9b); a drag of a copyWithState in an added iteration is kept at a reload (#3800, 4e0148fb9).
+
+## Pass 24 (01c91c9d2)
+
+The first pass on Rust 1.97.1 (aaf85a2ec), and the first whose native suite runs in the shipped wasm's profile (`wasm-release`, link-time optimization off). rustc 1.97.0 compiled a comparison of nested Options wrongly: see `rustc-1.97.0-miscompile.md`. Rebuild any wasm made with it.
+
+Cargo 2364/1 (the template graph's record, updated in ded08ecef; it passes on 9da0a79ba), fmt and clippy clean; cells cases 5473 with no unmarked failure and 5 drifts, all cleared or fixed; JS cases 5473/5473; docs examples 5008/5008 with 5 drifts, already cleared in 6dd377866; PreTeXt 1838/1838 once 8 records were removed; doenetml-core 269/271 (above); i18n 2470/2470; parity lock no new difference, and the same 2 "CI only" records gone, kept. Perf gate: counts red (above), every time and budget within its limit, over 4 of the 5 rounds. No known failure of a case or a docs example hides a stop of the core.
+
+Fixed since pass 23: the stop of the core for a `<list>` of a `<repeat>` over a collect of math inputs (cef78768); a number list of a `<repeat>`, NaN before (row 3), and a `<math>` holding one, now the blank with `doenet-w0203`; one allocation for each element from 6d7792856, three from f6a37a536, and 96 peak bytes from 91501c453; the period in the error box of `<copy>` (paginator); `<sort extend="$r"/>` with no error (fb3eca690, after this pass). Cleared: 3 markers of #3808 and 8 PreTeXt records; one marker of actions.md updated, where an extend of a list of maths takes a change now.
+
+## Pass 23 (0252ec6d9, then db2caa680)
+
+On db2caa680: cargo 2270/0, fmt and clippy clean; cells cases 5473 with no unmarked failure and 4 drifts, all explained below; docs examples 5012/5012; PreTeXt 1838/1838; doenetml-core 270/271; i18n 2465/2465 (one test passed its 5 s limit while the machine was loaded, and passes alone); parity lock 1 new difference (above) and 2 recorded ones gone, both "CI only" records, kept. JS cases 5473/5473 on 0252ec6d9.
+
+The save and reload at the end of every case and docs example gives the same document, with no marked exception. Reloads in the middle of a case still lose or change work in two marked cases (exit criterion 4): copies.md "a copyWithState in an iteration starts from the value when the iteration is made" (#3800, a drag is lost) and mathInput.md "an edit whose value changes from elsewhere is gone…" (#4434).
+
+Fixed since pass 22: the per-element allocation of 0ca15e0c7 (81b3fc330); false `doenet-i0064` on `<sampleRandomNumbers>` in brackets, from 9a9da7d1e (bbab62b73); the hidden rows of vector, polygon, lineSegment (55a0d5f01) and lists "a property after an index into a list operator's results…"; the matrix input read in a math, from be5a4d152 (d9263caea, after db2caa680: the doenetml-core failure above); `convertBoolean` of a relation or logic as an error, from 6d7792856 (1ec0aa058, after db2caa680: two of the drifts). The other two drifts, in lists.md: the select in a list's marker, updated in e1c8df1f7; and an info where a list may pass a point's coordinates, new in 6d7792856, to be marked or fixed by its author. Cleared: 1 docs known failure (subsetOfReals) and 4 stale lines of select.mdx#62d04124cb.
+
+## Pass 22 (f0130d572, then f990f6e0f)
+
+Cargo 2120/0, fmt and clippy clean, docs examples 5014/5014, cells cases with no unmarked failure and 2 drifts, all on f990f6e0f; doenetml-core 271/271, JS cases 5473/5473 and the parity lock on f0130d572 (1 new difference, the `doenet-e0101` row, recorded since in ee5def8f1). PreTeXt 1837/1838: `concepts/references.mdx#30d80f2a14` is the same now, its records removed in a28c0135d. Perf: the counts row above; no time limit was passed in both of two runs.
+
+Confirmed fixed since pass 21: interaction "an entry equal to the value…"; subsetOfRealsInput PreTeXt ×2 (68c3097db); feedback ×2 (4991520c6); the `doenet-e0095` cases and "$s makes 2 picks" (0ca15e0c7); the #3893 cases in references, inheritance and repeats; `( NaN, 9 )`, now a loud refusal (148d1f24b); docs `polygon.mdx#819587e7bd` (its record is gone); names `$vl[2].value[1]` (no `doenet-w0104`; the case still fails as its marker says). actions "a target that is a group of several…": the marker now names the coded box, no drift. Hidden rows cleared: conditionalContent "what is entered in an extend's case…" and lists "what is typed in an entry of a reference to a group…" pass; the two `cells-arity-mismatch` rows of 5477df1d0 no longer show that error (both cases still fail as marked).
+
+A debug wasm (pkg-test) stops on `seal/types.rs:320`, a `debug_assert`, in about 11 cases that load on the release wasm. Run the cases on `pkg`.
+
+## Pass 38 (8e1e481ed)
+
+On a fresh release wasm. After main's #5194 (47131fb85) moved most `#3949 (decided)` divergences to to-do, the marker baseline went from 552 (347 to do, 205 accepted) to 740 (714 to do, 26 accepted). The JavaScript core went from 1,529 to 1,869. Compare later counts with 740, not 552. On 10c0d38af: 742 of 6,864 (719 to do, 23 accepted); the JavaScript core 1,889.
+
+Principles: 24104 passed and 1 failed. The failure is the JavaScript core's drift on curve.md "a written range past the function's domain", a merge leftover of #5213 that 53ced3946 fixed. Cells: 6114 pass and 748 marked, with no drift and no unexpected pass. Docs 4950/4950; doenetml-core 289/289; events.test.ts 146/146; fmt; clippy clean (f6b54f02f fixed iterates_in_text, so that row is gone).
+
+Cargo: 3632 passed and 1 failed, `pruned_view` on the new piecewiseFunction case, the row above (still red on 10c0d38af).
+
+Checkpoint cf202c790 (`claude/cells-exit-ci`) is all green: 31 jobs succeeded and 1 was skipped. Its size is unchanged from e90dd1cc2, at 9,134.8 kB raw and 2,487.0 kB brotli. Under the raised ceilings that is 95.2% of each. Eager JavaScript is at 98.0% (4,819.2 kB raw, 1,116.8 brotli). marker-clusters.md has cluster 16 (#3798) assigned to C9, and new clusters 20 (#5180) and 21 (#5179).
+
+## Pass 37 (f8b4d26da)
+
+After the ADR 0120 rename (b007dabf3 is in f8b4d26da), on a fresh release wasm. Principles: 23693 passed and 0 failed, with no unexpected pass and no drift. Cells has 6169 pass and 563 marked. Docs 4950/4950; doenetml-core 288/288 (bridgeAsView's curve tests pass with 6a2d19ba8); events.test.ts 146/146; cargo 3590/0; fmt clean. Clippy is red on two new lints, both routed fix-first:
+- `iterates_in_text.rs:40` (b007dabf3), the row above.
+- `items_after_test_module` in `outline/copies.rs`, where `same_points` came after `mod tests` (c136d7f7c). Fixed in f2608ed70.
+
+Confirmed fixed on checkpoint e90dd1cc2's CI: the odesystem Cypress case (e2e-group3 is green with 030f5b10) and the parity lock (green with the CI-only record of `matrixinput.cy.js:10`), so both rows are gone. On that checkpoint, e2e-group1 failed only because answerTag.cy.js's knownFailure "integrated submit buttons" (#2991, row 41) now passes. 9cb362ec1 turned it into an `it` on the tip, so no row. Test Main's bridgeAsView failure there is fixed by 6a2d19ba8.
+
+## Pass 36 (a64db5b639)
+
+Before the ADR 0120 rename (a64db5b639 is the A16 proposal; the rename is not pushed yet), on a fresh release wasm: principles 23693/0 FAIL, no drift, and 3 unexpected passes, already cleared upstream. Cells has 6138 pass and 591 marked. docs 4950/4950; events.test.ts 146/146; cargo 3565/0; clippy; fmt. doenetml-core 282 passed and 6 failed: bridgeAsView's curve samples start a tenth past the graph. Bisected, with the test wasm rebuilt at each step, to b946e296fe ("a function's curve is sampled a tenth past each side of its graph", row 29), an intended change. 6a2d19ba8 updates the tests, so no row. Confirmed fixed: changed_documents (dd407587), the Parsons visibility test and events pretzel (92a54c5d), nan_and_blank fmt/clippy, and the cargo principles tally test. Checkpoint 6ca87755f (#5173) failed CI. Its perf gate failed on exact counts, every case about 96 to 128 bytes more, not re-recorded. Checkpoint 1d51bf69e passes Cells core (loads 0.96 to 1.02 times its merge base); its CI was cancelled.
+
+## Pass 35 (3d8663acd4)
+
+On a fresh release wasm: principles 23300 passed and 1 failed (the Parsons row above), with no unexpected pass and no drift. Cells has 5942 pass and 663 marked of 6605 cases, from 823 marked at pass 33. docs 4946/4946; doenetml-core 288; events.test.ts 145 passed and 1 failed (pretzel). fmt and clippy red on one test file, fixed since. cargo 3467 passed and 2 failed: `changed_documents` (a row above) and `principles` "a_tally_s_item_outside_its_categories_is_an_info", which passes on b47535ee, so no row. Confirmed fixed: bezier_controls; showReference (28285794fd); build and repeat; events choiceMath; C1's fixed="false" family (no drift left); the #4848 flake (8083db4544 gives each load a fixed seed, so runs are deterministic again). events.test.ts needs `@doenet/doenetml-worker-rust` built (`npm run build -w @doenet/doenetml-worker-rust`), which test:before doesn't build.
+
+## Pass 34 (a2ebd126c1)
+
+On a fresh release wasm: principles 23300 passed and 1 failed (showReference, a row above); cells 1 unexpected pass and 5 drifts. docs 4946/4946 with no stale record (6301b6b2's orbitalDiagramInput records are gone); doenetml-core 286; clippy; fmt; cargo 3428 passed and 4 failed (bezier_controls ×2, build, repeat). CI's runs on the tip were all cancelled by the next push, so there's no CI result for this tip. Bisected natively in a worktree with the parser linked: bezier_controls to e504f5018e; build's "a_copys_own_hide_wins_over_the_inherited_one" and repeat's "a_repeat_over_a_collect_of_circles_or_polygons_has_one_item_each" (binary DAST "a child is out of order") to d15b528c1e. Both pass again on 28285794, so no row. Confirmed fixed: the chart-series row (65cfd56cd9; chart_drawing passes), #5047 (ab6989ae8b; its case passes), plan_ctx (ff7aece9), and C1's two families of 12-26, "another dimension" ×5 and the e0064 (55ba5e39 and after). C1's fixed="false" family is still drifting. The unexpected pass (choices.md "without variantDeterminesSeed a fresh load…", since 7268f4aff0) and the vector.md e0064 drift were already cleared in 66f81dbf. The #4848 drift is chance (the row above), and its marker is kept. A bisect in a git worktree must reach `node_modules` (link the main tree's in): the cargo tests shell out to `scripts/parse-dast.mjs`, and without it every step reads as bad.
+
+## Pass 33 (d65aece56c)
+
+Green on a fresh release wasm (binaryen 117): principles 23301/0 FAIL (cells 5782 pass and 823 marked of 6605 cases; JavaScript 5157 and 1448), no unexpected pass, and only the 9 pass-22 drifts; docs 4952/4952 with no stale record; cargo 3395/0; clippy; fmt; doenetml-core 284. CI on this tip: the perf gate (loads 0.99 to 1.08 times the merge base, the exact counts equal), the parity lock, Viewer Perf and Checks green; Cypress e2e-group3 red only on the odesystem row. Confirmed fixed: the pruned_view GATE row (f5eb9ddcb6), its row removed. New: the nightly fuzzer's two panics, a row above. No marker or record changed. Since this tip, 65cfd56cd9 and ab6989ae8b fix the chart-series and #5047 rows, to confirm next pass. A cloud container's debug `target` fills the disk allowance (50 GB) in `cargo test --workspace`: run it with `CARGO_PROFILE_DEV_DEBUG=0`. wasm-pack's own download of binaryen fails behind the proxy; curl the same release and put its `bin` on PATH.
+
+## Pass 32 (5abdbd0664)
+
+Green: principles 23301/0 FAIL, docs 4952, PreTeXt 1835, perf, cargo 3395/0, clippy, fmt, doenetml-core 284, parity lock 0 new (cargo onward re-run after the first run hit a time limit); the verify re-run leaves only the 9 pass-22 drifts. This tip has main's #5123 (the maintainer's December 28 decisions), with stream 6's cells marker on the rewritten tally NaN case (#4342; this core still counts NaNs as one category). No harness change. 2 stale markers cleared in attributes.md (#5096: an expression and a comparison with no reference in a boolean attribute are computed here). Five cases #5123 added or rewrote are re-recorded for cells-exit: lists.md the NaN case (pt shows 2, not 0: a NaN still equals a NaN; #4342), lists.md "a sequence in a list of points…" (cells-unsupported at the three lists), names.md "$$ before what isn't a function…" (e0106 at `$$t`), placement.md "a declared number written with no value…" (the e0072 is a warning at `n`) and matrixInput.md "an updateValue … resizes it" (w0223 an info, after the click only).
+
+## Pass 31 (210b45a177)
+
+Green: principles 23218/0 FAIL, docs 4954, PreTeXt 1836, perf, cargo 3395/0, clippy, fmt, doenetml-core 284, parity lock 0 new. This tip has main's #5097 (variants: what the maintainer decided) and #5107, with stream 6's fix for DIAGNOSTICS-2.1 (a repeat of series in a chart was cells-list-of-lists, from ddfbbe1b5d, #4284); its series count is a new row above. No harness change. 5 stale markers cleared in diagnostics.md (an extend of a sequence that writes `to`, #4985; a point's coords and the removed `<constraints>`, #5077; the `$$f(2)` points). One case #5097 added is re-recorded for cells-exit (marker ref #5068): choices.md "the orders of a shuffle, of a pretzel's problems…", where step 2 (`<shuffle type="math">a b c</shuffle>`) has 100 variants, not 6 (main's record said 1).
+
+## Pass 30 (ad927d346f)
+
+Green: principles 22841/0 FAIL, docs 4954, PreTeXt 1836, perf, cargo 3395/0, clippy, fmt, doenetml-core 284, parity lock 0 new. This tip has main's #5063 (variants), with stream 6's fix for its include-exclude case. No harness change. 12 stale markers cleared. One case #5063 added is re-recorded for cells-exit (marker ref #5054): choices.md "a module attribute named in the variantControl of a problem in the module…", where after a load of variant 2 the document has 3 variants, not 1, with e0079 at `variantsToInclude="y"`. The wireit caches (22G) were cleared on 12-27 to free disk.
+
+## Pass 29 (2e2f5f656d)
+
+The tip was idle at f83be7f942 from 12:50 to about 18:30. Green: principles 22658/0 FAIL, docs 4950, PreTeXt 1835, perf, cargo 3395/0, clippy, fmt, doenetml-core 284, parity lock 0 new. This tip has main's #5052 (variants tests, part 1), which also changed the harness (runCase.ts, specCases.ts and their tests, visibility.test.ts; the prototype team's PR). 2 stale markers cleared. Two cases #5052 added are re-recorded for cells-exit: choices.md "a repeat over a conditional…" (cells-internal; row above) and choices.md "a selection with a numToSelect below 0 adds no variants" (an unexpected i0027 at `<selectFromSequence from="$n" to="5"/>`).
+
+## Pass 28 (a1b491539d)
+
+Green: principles 22398/0 FAIL, docs 4950, PreTeXt 1835, perf, cargo 3395/0 (pruned_view passes after stream 6's f5eb9ddcb6), clippy, fmt, doenetml-core 284, parity lock 0 new. This tip has main's #5042, which also brought the harness changes (screening.ts, shows.ts; the prototype team's own PR). 17 stale markers cleared, among them names.md "a math in a select's option extending the select…" (#5013), which now passes; the group sibling passes, and the repeat sibling still fails as marked. One case #5042 added is re-recorded for cells-exit. Its gap, unowned: copies.md, where `<group copy="$g"/>` of a group holding `<repeat for="$ti">` over a text input is cells-unsupported ("<repeat for> takes a list, a sequence…").
+
+## Pass 27 (f5b0167c00)
+
+Green apart from one cargo gate: principles 22114/0 FAIL, docs 4950, PreTeXt 1835, perf, clippy, fmt, doenetml-core 284, parity lock 0 new; cargo 3394 passed, 1 failed (the pruned_view panic in the table). This tip has main's #5022 and stream 6's fix 2b1467dce1 (for 8297f34603). 36 stale markers cleared. Two cases new to this branch are re-recorded for cells-exit. Their cells gaps, unowned: copies.md, where `<math copy="$ci"/>` of a choice input whose choices a repeat makes is cells-unsupported; references.md, where a math from a group holding an entry of a collect of groups gives a blank with w0073, not an error. No harness change.
+
+## Pass 26 (8875b9c6c1)
+
+Green: principles 21713/0 FAIL, docs 4950, PreTeXt 1835, perf, cargo 3395/0 (batched), clippy, fmt, doenetml-core 284, parity lock 0 new. This tip has main's #5007, with stream 6's fixes for the two regressions its cases exposed (9edeb977d1 for 9905df262c, fa5a51f470 for 19ae23c479). 35 stale markers cleared. Six cases #5007 added (copies ×2, inheritance, lists, references ×2) are re-recorded for cells-exit. What they record are cells gaps, unowned: w0073 at `componentType="annotation"`; e0065 at `<sequence extend="$rs[$n]"/>`; a copy's fixed after a setBoolean; cells-arity-mismatch and cells-no-entry for a point from a sort's entry; e0104 at a bare reference to an extended option. No net harness change.
+
+## Pass 25 (1f39d5bd44)
+
+Green: principles 21283/0 FAIL, docs 4950, PreTeXt 1835, perf, cargo 3395/0 (batched), clippy, fmt, doenetml-core 284, parity lock 0 new. This tip has main's #4963 (copies) and #4962 (chart specs), merged by stream 6. 25 stale markers cleared (most of #4963's copies drifts). Seven cases new to this branch (copies.md ×5 from #4963, chart.md ×2 from #4962) had markers written against main's core and are re-recorded for cells-exit. What they record are cells gaps on the new cases, unowned: a collect made by extending another (`<collect extend="$A.c"/>`) is cells-bad-collect; a module attribute on a copyWithState (`<module copyWithState="$c1" k="2"/>`) is e0070 and its names don't resolve; e0105 at `$n`; chart showLegend and axis labels. The harness change since pass 24 is stream 6's visibility fix (37061c2b7a).
+
+## Pass 24 (d55b0a1bbc)
+
+Green: principles 20889/0 FAIL, docs 4950, PreTeXt 1835, perf, cargo 3395/0 (batched), clippy, fmt, doenetml-core 284, parity lock 0 new. The 7 drifts of #4924's tag specs (matrixInput ×4, pluralize, setSmallToZero, split) were stale markers and are cleared, with 14 others (21 in all). Eight cases that main's #4921 added (diagnostics.md ×1, names.md ×6, references.md ×1) had markers written against main's core; as new spec cases their markers are re-recorded for cells-exit (doenet-i0054 on an index a reader enters, e0105 at `$a.h`, w0163 at a tag between index brackets, cells-unsupported for content in an extend of a conditional's graph). The pass 22 rows are unchanged. The copies.md visibility red on 402ed4d412 was the harness, which stream 6 fixed.
+
+## Pass 23 (547409dcab)
+
+No change from pass 22 apart from `diagnostics.md` "an array isn't coordinates…", which stream 6 closed as by design (ec08e952f5, ADR 0013). Green: principles 20226/0 FAIL, docs 4950, PreTeXt 1835, perf, parity lock 0 new, doenetml-core 284. Cargo ran in batches: the full build needs about 25G of disk.
+
+## Pass 22 (98494928bb)
+
+The passes lapsed from 12-24 15:20 to 12-26 20:20; this tip is 2,856 commits past pass 21, including a main merge. Green: build, principles 20226/0 FAIL, docs 4950/4950 (no drift), PreTeXt 1835/1835, perf within every limit, cargo 3395/0, clippy, fmt, doenetml-core 284/284, parity lock 0 new locally. Every pass 21 row is gone. Cleared 28 stale markers. Bisects were native, between de0519a1c and 98494928bb.
+
+## Pass 21 (55c972576)
+
+Confirmed fixed since pass 20: DIAGNOSTICS-2.7 and positions.rs (f803d82c3); the Unchecked repeat (83fb15cb0); the branch-interface refusals and e0071 (83fb15cb0, f56df583c); choices ×4 (intended, f56df583c); diagnostics `$l5` and repeats e0093 (7f3b1d71c); answer.rs ×2 (ee21d904f); the text isLatex spec (473803415); styleDefinition ×2 and graph grid (intended or fixed, stream 12); actions "what is chained" (589d9ea97); lists collect; names "input bound to an index that names nothing". Cleared 6 stale markers. Docs 5017/5017. Bisects were native, between 88b0c9f8b and 55c972576.
+
+## Pass 20 (88b0c9f8b)
+
+Confirmed fixed since pass 19: saving.md ×2 (d676c7607), template_graph (863aed328), lists_triage select of one (39537c1bc), the sampleMultivariate core bug (dfb89e93f), number.md (30c1f8d41), the one-pick cases of "$s makes 1 pick" (e74aa92f4), w0203 in brackets (intended, #4768), lists.md property after an index (intended, re-recorded by stream 1). Cleared 13 stale markers, 13 PreTeXt records, 1 docs known failure and 10 docs expectation records. Cargo 2040/1 (positions.rs, 635df9771). Bisects were native, between 311301d35 and 88b0c9f8b.
+
+## Pass 19 (311301d35)
+
+Confirmed fixed: the 35ac167b6 panic (036871419), LISTS-2.11 (dec8f0434), the sampler panic (65d88e1d7), atom/ion (f39d6f300), core_names_no_type (cf111689b), the list writes (d6f300c6a), values aspectRatio, attractTo in a case (e6699f987), the writable census. Cleared 24 stale markers and 1 PreTeXt record (list.mdx#97592105dc). Re-recorded the perf counts: refs load_allocs and load_bytes went down. Cargo 2006/1 (template_graph). Docs 5030/5030. Bisects were native (zz_multi probe) between 69036b141 and 311301d35.
+
+## Pass 18 (69036b141)
+
+Fixed since pass 17 and confirmed: types.md missing response (19594c74c), text_in_tick (2f4b47652), matrixInput PreTeXt ×5 (52a374154), endpoint (81b86276d), copies ×2 (2d2992ce9), lineSegment drag (36dfc5e8b), live census (0e8d4d399), text_pieces (fa0902779), view chart (53c25f74c), both bridgeAsView rows (doenetml-core 270/270), the PreFigure PreTeXt rows, and stream 7's item (d) cases. Cleared 15 stale markers, 9 PreTeXt records now the same (attractTo ×3 from 2988f48e9, derivative ×6 from 59ceb8c2b), and pruned schema-gaps.txt (attractTo attributes). Cargo 1968/1 before the prune, 0 after. Docs 5034/5034. Parity lock: 0 new, 0 gone. Perf within every limit.
+
+## Pass 17 (80b296f89)
+
+The main merge 6deb14b4e resolved `docs/principles/lists.md`, `tags/function.md` and `tags/wrapNumberPeriodic.md` by taking main's cells markers, which dropped this branch's marker updates (110 cases in lists.md). Restored them from 6deb14b4e^1 where the merge left main's marker, kept main's specs, and re-recorded only the 19 cases whose specs main changed. runCase polygon passes (ec0470c5e). Cargo 1926/1 (text_in_tick). Docs 5059/5059. Parity lock: answers.md:465's #3960 difference moved from dom:p to dom:document and dom:number (the core's diagnostics are unchanged natively), recorded; tally.mdx:160 gone.
+
+## Confirmed fixed in pass 16 (bab6e2d25)
+
+Cargo 1914 passed: the writable and live census pass (a98a330a1). Docs on cells 5060/5060, perf within every limit, doenetml-core vitest 270/270. Fixed: the input family on fixLocation (points), mathInput extend NaN (70a1f87fe), stream 11's 167269889 family (0ac4a1a8e), properties.md vector (bb7f50bcf), names.md `$nl`/`$s[4]`, visibility ×3 (7ee91f3e2, 8f986e93a). 8 stale markers and 3 PreTeXt differences removed.
+
+## Confirmed fixed in pass 15 (f643ab698)
+
+Docs examples on cells: 5062 passed, none failed, so the row-181 arity family and the "this `<p>`'s text is not known" warnings are gone (18d47e20a). Cargo `live.rs` `census`, `diagnostics.rs:145`, the `piecewise_function` snapshot and `attribute_expressions.rs` pass; perf is within every limit. `lists.md` LISTS-2.8 ×2 pass (cd8e497aa); `diagnostics.md` and `tags/collect.md`, branch-interface sections, pass (stream 21). 15 PreTeXt known differences now match and are removed.
+
+## Confirmed fixed in pass 14 (b122b5438, and a5d609688 after the merge)
+
+`choices.md` "a case or option that copies one it is in is a cycle…" loads (d5235e324), and
+`copies.md` "a copy of a name in a case is made again…" passes (24ee42182, stream 21).
+`inheritance.md` "a function drawn as text…" passes (b06394353, stream 13). 49ea8d781's typed-list count refusal in `lists.md` ×2 and `values.md` is fixed in 24fba700b (stream 11); the cases ran clean in my 22:30 run. The `schema.rs` tick-scale-factor gaps were pruned in 03612f0e8 (stream 19).
+
+
+These streams' reports pass on a fresh build of b122b5438: clippy (`-D warnings`); the sir.doenet
+census; `view.rs` (withheld content, image license); `schema.rs` gaps; `selection_reads.rs` and
+`tags/selectFromSequence.md` "fixed read from an input…"; `plan_ctx_grows_deliberately`; the
+`focused` reds in `live.rs`, `replay.rs` and `safe_edits.rs` (77350479d); `lists_triage.rs`;
+`principles/types.md` "a type in another case…" and the select w0145/e0099 (no drift); the
+`references.md` arity mismatch (a2fe4c631, stream 11); the 4 PreTeXt graph-description rows (they
+pass now). Not checked by the integrator: `doenetml-core`'s `bridgeAsView.test.ts` (stream 12's
+report).
+
+The integrator re-recorded these, as their authors meant: the `choices.md` cases whose
+`cells-banned` select extends and copies are now made (ADR 0139, 7d5efee22, at stream 9's
+request); `repeats.md` "a type written on a repeat…" and `values.md` "a boolean input compared with
+a negated comparison…", where one refusal replaced another; and the new `tags/graph.md` case.
+
+## Regressions a cells marker hides
+
+The integrator re-recorded these markers before this list existed. Each is a regression routed to
+its owner. When the fix lands, the marker shows an unexpected pass, or its lines drift, and the
+integrator clears them.
+
+| Case | Since | Owner | Status |
+| --- | --- | --- | --- |
+
+None at db2caa680.
+
+## Cleared in pass 13 (28cae2274)
+
+- `tags/conditionalContent.md`, the two "a condition … beside cases" cases: fixed in db7d188af
+  (stream 3).
+- `copies.md` "a copy made as its source's case changes…" (both): the `<p>` in a branch interface
+  is no longer refused (fe6d97f42); see the visibility row above.
+- `values.md` "a reference past a repeat's end among a list's items…": the lands-nowhere lines no
+  longer happen.
+- `tags/choiceInput.md` "with selectMultiple…": the lands-nowhere lines are dropped (ba5585c85);
+  #3695 remains.
+- `answers.md` q30 (bedb08078, stream 2) and `tags/repeat.md` "in an award, isResponse…"
+  (stream 2): fixed, with the markers re-recorded by stream 2.
+- `lists.md` "a point in a list of points keeps its properties" (styleNumber): passes on the tip,
+  likely fixed by 1d65cb7fb.
+- The cargo `the_core_names_no_type` (c5bc2891b), the two screening records and the editMath
+  self-test (6ac681605): pass on the tip.
+- The lib fold spec "no operands…" (reported by stream 3): passes on the tip (lib 496/496).
+
+- `properties.md` "a chain after a literal index past the end…": the three "no error at" lines
+  are the DIAGNOSTICS-2.7 gap the marker already names (#3075, #4587). Stream 12 recorded them in
+  1e34a6074.
+- The 582f4b846 styleNumber echo that merge 1da2a25e1 dropped: not needed. Since ADR 0126,
+  styleNumber is a prop of every type (streams 12 and 13).
+- The 86f2e4378 `types.export.rs` matrix entry that merge 6efcfe7c7 dropped: not needed. `<matrix>`
+  declares `splitSymbols` itself (stream 9).
+
+## Decided, not regressions
+
+- `tags/repeat.md` "a value from literal text takes a change": the `cells-request-lands-nowhere`
+  warning is deliberate until #3819 lands (stream 4).
+- `answers.md` "one value, a tuple, a set…": cells emits no run-time info for a list typed into a
+  non-list answer, because its diagnostics are compile-stage (stream 2).
+- `properties.md` "a property after an entry of a list or a collect…" and "a chain through an index
+  from an input…": since 2d1a5978b, the `doenet-i0054` infos at an index a reader enters are the
+  #3949 divergence (ADR 0013), recorded in their markers.

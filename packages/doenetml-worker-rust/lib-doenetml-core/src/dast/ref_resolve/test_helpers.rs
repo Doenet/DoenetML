@@ -5,10 +5,64 @@ use crate::{
             FlatAttribute, FlatFragment, FlatIndex, FlatNode, FlatPathPart, FlatRoot, Index,
             SourceDoc, UntaggedContent,
         },
-        ref_resolve::RefResolution,
+        ref_resolve::{ChildIndex, RefResolution, ResolutionError},
     },
     test_utils::*,
 };
+
+/// Assert that `resolution` stopped at the `<group>` `container_idx`, holding `count`
+/// components, on an index written with no position, which names nothing as it would select
+/// a child of the group (`child_idx`, if it has one there), with that index left unresolved.
+#[track_caller]
+pub fn assert_stops_at_child_index(
+    resolution: &Result<RefResolution, ResolutionError>,
+    container_idx: Index,
+    child_idx: Option<Index>,
+    count: usize,
+) {
+    let resolution = resolution
+        .as_ref()
+        .expect("the path should resolve to the group");
+    assert_eq!(resolution.node_idx, container_idx);
+    assert_eq!(
+        resolution.child_index,
+        Some(ChildIndex {
+            container_idx,
+            child_idx,
+            position: None,
+            count,
+        })
+    );
+    assert_eq!(
+        resolution.nodes_in_resolved_path.last(),
+        Some(&container_idx)
+    );
+    let unresolved_path = resolution
+        .unresolved_path
+        .as_ref()
+        .expect("the index should be left unresolved");
+    assert_eq!(unresolved_path[0].name, "");
+    assert!(!unresolved_path[0].index.is_empty());
+}
+
+/// Mark the `<setup>` elements of `flat_fragment` with indices in `setups` as the setup
+/// a repeat adds to an iteration, as the worker does with [`super::ITERATION_ALIASES_ATTRIBUTE`].
+pub fn mark_iteration_aliases(flat_fragment: &mut FlatFragment, setups: &[Index]) {
+    for node in flat_fragment.nodes.iter_mut() {
+        if let FlatNode::Element(element) = node
+            && element.name == "setup"
+            && setups.contains(&element.idx)
+        {
+            element.attributes.push(FlatAttribute {
+                name: super::ITERATION_ALIASES_ATTRIBUTE.into(),
+                parent: Some(element.idx),
+                children: vec![],
+                position: None,
+                source_doc: None,
+            });
+        }
+    }
+}
 
 pub struct TestPathPart {
     pub name: &'static str,

@@ -1,0 +1,114 @@
+import { DoenetViewer, DoenetEditor, DoenetExample } from "../../components"
+
+import { ComponentDisplay, AttrPropDisplay } from "../../components"
+
+
+# `<cellBlock>{:dn}`
+
+<ComponentDisplay name='cellBlock'/>
+
+`<cellBlock>{:dn}` is a container for grouping
+[`<cell>{:dn}`](cell), [`<row>{:dn}`](row_table), [`<column>{:dn}`](column_table),
+or other `<cellBlock>{:dn}` children inside a
+[`<spreadsheet>{:dn}`](spreadsheet), with an optional starting row and column.
+It lets you populate a rectangular block of cells without naming every cell's
+location individually — the cells inside the block fill in relative to the
+block's origin.
+
+
+<AttrPropDisplay name='cellBlock'/>
+
+
+## Examples
+
+### Example: A block of cells anchored at row 2, column B
+
+
+```doenet-editor-horiz
+<spreadsheet name="s" minNumRows="5" minNumColumns="5">
+  <cellBlock rowNum="2" colNum="B">
+    <row>
+      <cell>x</cell>
+      <cell>y</cell>
+    </row>
+    <row>
+      <cell>1</cell>
+      <cell>2</cell>
+    </row>
+    <row>
+      <cell>3</cell>
+      <cell>4</cell>
+    </row>
+  </cellBlock>
+</spreadsheet>
+```
+
+```yaml expect
+expect:
+    references:
+        - { ref: $s.cellB2.text, value: x }
+        - { ref: $s.cellC2.text, value: y }
+        - { ref: $s.cellB3.text, value: "1" }
+        - { ref: $s.cellC4.text, value: "4" }
+        - { ref: $s.cellA1.text, value: "" }
+```
+
+
+The block's `rowNum` and `colNum` attributes place the top-left corner of the
+block at row 2, column B. Cells inside fill the block relative to that
+starting point.
+
+
+
+---
+
+### Example: Multiple `<cellBlock>{:dn}`s in one spreadsheet
+
+
+```doenet-editor-horiz
+<spreadsheet name="s" minNumRows="6" minNumColumns="5">
+  <cellBlock rowNum="1" colNum="A">
+    <row>
+      <cell>Name</cell>
+      <cell>Score</cell>
+    </row>
+    <row>
+      <cell>Alice</cell>
+      <cell>85</cell>
+    </row>
+    <row>
+      <cell>Bob</cell>
+      <cell>92</cell>
+    </row>
+  </cellBlock>
+
+  <cellBlock rowNum="1" colNum="D">
+    <row>
+      <cell>Name</cell>
+      <cell>Score</cell>
+    </row>
+    <row>
+      <cell>Carol</cell>
+      <cell>78</cell>
+    </row>
+    <row>
+      <cell>Dave</cell>
+      <cell>88</cell>
+    </row>
+  </cellBlock>
+</spreadsheet>
+```
+
+```yaml expect
+expect:
+    references:
+        - { ref: $s.cellA1.text, value: Name }
+        - { ref: $s.cellB3.text, value: "92" }
+        - { ref: $s.cellD1.text, value: Name }
+        - { ref: $s.cellD2.text, value: Carol }
+        - { ref: $s.cellE3.text, value: "88" }
+```
+
+
+Two `<cellBlock>{:dn}` elements place data tables side-by-side in the same
+`<spreadsheet>{:dn}`. Each block sets its own starting row and column.

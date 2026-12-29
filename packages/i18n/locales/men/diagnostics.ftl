@@ -39,13 +39,9 @@ line-equation-invalid-format = Laing ikweshɔn mɔla ii tonya { $variable1 } kɛ
 
 ray-overprescribed-through = Ti re yɛlɛ a through, endpoint kɛ direction.  Ti through na ti yɛlɛ wumbu.
 
-ray-dimension-mismatch = numDimensions ii yɛlɛ kɛnɛi re hu.
-
 ## `<vector>`
 
 vector-overprescribed-head = Ti vɛkta yɛlɛ a head, tail kɛ displacement.  Ti head na ti yɛlɛ wumbu.
-
-vector-dimension-mismatch = numDimensions ii yɛlɛ kɛnɛi vɛkta hu.
 
 ## Attracting and constraining
 
@@ -477,6 +473,10 @@ composite-circular-dependency =
 reference-no-referent = Ti hinda gbi ii majɔɔ hɛnde va: `{ $reference }`
 
 reference-multiple-referents = Ti hindeisia gbotoma majɔɔ hɛnde va: `{ $reference }`
+
+reference-names-nothing = Ti hinda gbi ii majɔɔ hɛnde va: `{ $reference }`
+
+reference-names-several = Ti hindeisia gbotoma majɔɔ hɛnde va: `{ $reference }`
 
 ## Children that do not match
 

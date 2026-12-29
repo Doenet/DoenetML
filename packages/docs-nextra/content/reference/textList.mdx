@@ -1,0 +1,12 @@
+# `<textList>{:dn}`
+
+`<textList>{:dn}` is deprecated. Write [`<list type="text">{:dn}`](list.mdx)
+instead: it is the same list of texts, with the same attributes, and its
+number of entries is `numItems`.
+
+A `<textList>{:dn}` still works for now: it is read as
+`<list type="text">{:dn}`, with a warning. One that extends another list
+(`<textList extend="$l"/>{:dn}`) is read as `<list extend="$l"/>{:dn}`, with no
+`type`, since an extend takes its type from the list it extends.
+
+See [`<list>{:dn}`](list.mdx) for how a list is written and what it does.

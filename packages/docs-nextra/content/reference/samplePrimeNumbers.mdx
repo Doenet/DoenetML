@@ -1,0 +1,173 @@
+import { DoenetViewer, DoenetEditor, DoenetExample } from "../../components"
+
+import { ComponentDisplay, AttrPropDisplay } from "../../components"
+
+
+# `<samplePrimeNumbers/>{:dn}`
+
+<ComponentDisplay name='samplePrimeNumbers'/>
+
+`<samplePrimeNumbers/>{:dn}` is a [Math](../concepts/essentialConcepts#component-types)
+component that samples random prime numbers from a specified range of values.
+
+<AttrPropDisplay name='samplePrimeNumbers'/>
+
+## Examples
+
+### Example: Default `<samplePrimeNumbers{:dn}`
+
+
+```doenet-editor-horiz
+
+<samplePrimeNumbers name="sample" />
+
+<p>Prime selected = $sample</p>
+```
+
+```yaml expect
+expect: { shows: "«a» Prime selected = «a»" }
+variants: [1, 2]
+```
+
+
+
+Without any attributes specified, the default sampling range is $[2, 97]$. In this example, there are two ways to view different samples: selecting another variant, or refreshing the page.
+
+
+
+---
+
+### Example: Using a re-sampling button
+
+
+```doenet-editor-horiz
+<p><samplePrimeNumbers name="randomNumber"/></p>
+
+<callAction name="b"
+  actionName="resample" 
+  target="$randomNumber">
+    <label>Get a New Prime</label>
+</callAction>
+```
+
+```yaml expect
+expect: { shows: "«a» Get a New Prime" }
+steps:
+    - do: click
+      name: b
+      expect: { shows: "«b» Get a New Prime" }
+```
+
+
+
+Without any attributes specified, the default sampling range is $[2, 97]$. The `<callAction>{:dn}` 
+button can be used to resample the value.
+
+
+
+## Attribute Examples
+
+### Attribute Example: numSamples
+
+
+```doenet-example
+<p>
+  <samplePrimeNumbers numSamples="4" name="randomNumbers"/>
+</p>
+
+<callAction actionName="resample" target="$randomNumbers" >
+  <label>Get New Primes</label>
+</callAction>
+
+<p>The second prime selected 
+  <c>randomNumbers[2]</c> = $randomNumbers[2]
+</p>
+```
+
+```yaml expect
+expect: { shows: "«a», «b», «c», «d» Get New Primes The second prime selected randomNumbers[2] = «b»" }
+```
+
+
+
+The `<samplePrimeNumbers/>{:dn}` component is used with the `numSamples` attribute 
+to select multiple random values in the default interval $[2,97]$.
+
+With `numSamples` left out or written as `1`, the `<samplePrimeNumbers>{:dn}` is not a
+collection: `$s` is its one value, it has no `numItems`, and an index after it
+reaches into that value, where a number has nothing to index. Index it only
+when it picks several.
+
+
+---
+
+### Attribute Example: from, to
+
+
+```doenet-example
+<p>
+  <samplePrimeNumbers 
+    name="x" 
+    from="5" 
+    to="25" 
+    numSamples="5" 
+  />
+</p>
+
+<callAction actionName="resample" target="$x">
+  <label>Get New Primes</label>
+</callAction>
+
+<p>The second prime selected 
+  <c>x[2]</c> = $x[2]
+</p>
+```
+
+```yaml expect
+expect: { shows: "«a», «b», «c», «d», «e» Get New Primes The second prime selected x[2] = «b»" }
+```
+
+
+
+The `<samplePrimeNumbers/>{:dn}` component is used with the `from` and the `to` attributes 
+to modify the default selection interval. Note that the interval endpoints provided do not need to 
+be primes.
+
+
+
+---
+
+### Attribute Example: exclude
+
+
+```doenet-example
+<p>
+  <samplePrimeNumbers 
+    name="x" 
+    from="2" 
+    to="10" 
+    numSamples="10" 
+    exclude="3"
+  />
+</p>
+
+<callAction actionName="resample" target="$x">
+  <label>New Primes</label>
+</callAction>
+
+<p>The second prime selected 
+  <c>x[2]</c> = $x[2]
+</p>
+```
+
+```yaml expect
+expect: { shows: "«a», «b», «c», «d», «e», «f», «g», «h», «i», «j» New Primes The second prime selected x[2] = «b»" }
+```
+
+
+
+Values can be excluded from the sampled range using the `exclude` attribute.
+
+
+
+

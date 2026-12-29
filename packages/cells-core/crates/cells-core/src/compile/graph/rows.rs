@@ -1,0 +1,422 @@
+//! Rows, stamped as a build makes them (`build/expand/rows.rs`): each entry
+//! of a list whose entries are its own is a component of the entry's type,
+//! a child of the list, its ports aliasing the entry's (ADR 0041,
+//! decision 4); an entry that is the list's element child as it stands is
+//! that child.
+
+use super::walk::At;
+use super::*;
+use crate::order::InOrder;
+
+/// Stamping, rows: the entries of a list as components.
+impl<'c> Stamp<'c> {
+    /// Give every live list whose entries are its own its rows, as its
+    /// children.
+    pub(super) fn expand_rows(&mut self) {
+        for i in 0..self.instances.len() {
+            let (t, e) = self.instances[i];
+            self.hides_by_entry(t, e, false);
+            if self.component_type(Comp::Elem(t, e)).entry_row().is_none()
+                || (self.component_type(Comp::Elem(t, e)).holds_list_points()
+                    && self.c.plans.templates[t.index()]
+                        .plan(e)
+                        .points_from_elsewhere(self.c.plans.templates[t.index()].row(e).copy))
+                || self.c.plans.templates[t.index()].plan(e).keeps_children
+            {
+                continue;
+            }
+            self.context = self.c.plans.templates[t.index()].row(e).node;
+            let entries = &self.c.plans.templates[t.index()].plan(e).entry_elems;
+            let elems: Vec<(u32, Comp)> = entries
+                .iter()
+                .filter_map(|&(k, x)| match x {
+                    EntryOf::Elem(x) => Some((k, Comp::Elem(t, x))),
+                    EntryOf::StyleOf(_)
+                    | EntryOf::MayBeNone
+                    | EntryOf::HiddenWith(_)
+                    | EntryOf::Piece(_)
+                    | EntryOf::Operand(_) => None,
+                })
+                .collect();
+            let none: Vec<u32> = entries
+                .iter()
+                .filter(|(_, x)| *x == EntryOf::MayBeNone)
+                .map(|&(k, _)| k)
+                .collect();
+            let kids = self.rows_of(Comp::Elem(t, e), t, &elems, &none);
+            self.elem_children.insert((t, e), kids);
+            self.row_givers(t, e, false);
+        }
+    }
+
+    /// What gives the rows of the lists that name an item a collect gathers
+    /// (`<list>$c[1] 7</list>`), once the collects have gathered.
+    pub(super) fn gathered_row_givers(&mut self) {
+        for (t, e) in std::mem::take(&mut self.rows_waiting) {
+            self.context = self.c.plans.templates[t.index()].row(e).node;
+            self.row_givers(t, e, true);
+        }
+        for i in 0..self.instances.len() {
+            let (t, e) = self.instances[i];
+            self.hides_by_entry(t, e, true);
+        }
+    }
+
+    /// Element `e` of template `t` hides by the entry of a list it extends
+    /// or is a repeat's item for, if any: one of a list a collect gathers
+    /// (`gathered`), or of another.
+    fn hides_by_entry(&mut self, t: TemplateId, e: ElemId, gathered: bool) {
+        let c = self.c;
+        if let Some(p) = (c.plans.templates[t.index()].plan(e).settings()).map(|s| s.from)
+            && !c.plans.refs[p.index()].entries.is_empty()
+            && c.plans.refs[p.index()].names_gathered() == gathered
+            && let (At::Comp(list), Some(_), _) = self.resolve(p, t)
+        {
+            self.view_reads_hides(list);
+        }
+    }
+
+    /// The hides and the styles of the rows of list `e` of template `t`, by
+    /// the references its entries are: those naming what a collect gathers
+    /// (`gathered`), or the others, the list then kept where it has any of
+    /// those.
+    fn row_givers(&mut self, t: TemplateId, e: ElemId, gathered: bool) {
+        let c = self.c;
+        // Not where an operand is what a collect gathers, not read yet.
+        let mut operands = (c.plans.templates[t.index()].plan(e).entry_elems)
+            .iter()
+            .filter_map(|(_, x)| match x {
+                EntryOf::Operand(p) => Some(*p),
+                _ => None,
+            })
+            .peekable();
+        if !gathered
+            && operands.peek().is_some()
+            && operands.all(|p| !c.plans.refs[p.index()].names_gathered())
+        {
+            self.operand_flags(t, e);
+        }
+        let mut last = None;
+        for &(k, x) in &c.plans.templates[t.index()].plan(e).entry_elems {
+            let (EntryOf::StyleOf(p) | EntryOf::HiddenWith(p)) = x else {
+                continue;
+            };
+            if c.plans.refs[p.index()].names_gathered() != gathered {
+                if !gathered && self.rows_waiting.last() != Some(&(t, e)) {
+                    self.rows_waiting.push((t, e));
+                }
+                continue;
+            }
+            if let EntryOf::HiddenWith(_) = x {
+                if last.replace(p) != Some(p)
+                    && let (At::Comp(of), None, _) = self.resolve(p, t)
+                {
+                    self.view_reads_hides(of);
+                }
+                continue;
+            }
+            // A row a reference gives takes the style of what it names
+            // (`EntryOf::StyleOf`), as the build gives it.
+            let Some(&row) = self.elem_children[&(t, e)].get(k as usize) else {
+                continue;
+            };
+            let (At::Comp(of), None, _) = self.resolve(p, t) else {
+                continue;
+            };
+            let ty = self.component_type(row);
+            if self.component_type(of) != ty {
+                continue;
+            }
+            for pi in ty.row_settings() {
+                let (s, from) = (self.slot(row, pi), self.slot(of, pi));
+                self.set(s, Def::Alias(from));
+            }
+        }
+    }
+
+    /// The rows of list `e` of template `t` that orders its operands (a
+    /// `<sort>`): each made row's `fixed`, `fixLocation` and `draggable`
+    /// are the operand's its order puts there, as the build makes them
+    /// (`operand_flags` there).
+    fn operand_flags(&mut self, t: TemplateId, e: ElemId) {
+        let c = self.c;
+        let list = Comp::Elem(t, e);
+        let Some(rows) = self.elem_children.get(&(t, e)).cloned() else {
+            return;
+        };
+        let mut operands: Vec<(u32, RefId)> = (c.plans.templates[t.index()].plan(e).entry_elems)
+            .iter()
+            .filter_map(|&(k, x)| match x {
+                EntryOf::Operand(p) => Some((k, p)),
+                _ => None,
+            })
+            .collect();
+        operands.order_by_key(|&(k, _)| k);
+        let mut ops = Vec::with_capacity(operands.len());
+        for (_, p) in operands {
+            match self.resolve(p, t) {
+                (At::Comp(of), None, _) => ops.push(of),
+                (At::Comp(of), Some(rp), _) => {
+                    let plan = &c.plans.refs[p.index()];
+                    let j = match (&plan.entries[..], plan.then, rp.sel) {
+                        ([entry], None, PropSel::At(PropAt::List)) => entry.index.constant_value(),
+                        _ => None,
+                    };
+                    let Some(row) = j
+                        .and_then(|j| usize::try_from(j - 1).ok())
+                        .and_then(|j| self.children(of).get(j).copied())
+                    else {
+                        return;
+                    };
+                    ops.push(row);
+                }
+                _ => return,
+            }
+        }
+        let (shape, n) = (self.shape(list), self.n_public(list));
+        let Some(i) = shape.sequence_position("componentOrder") else {
+            return;
+        };
+        let order: Vec<usize> = shape.sequence_slots(n, i).collect();
+        if ops.is_empty() || rows.len() != order.len() || rows.len() != ops.len() {
+            return;
+        }
+        let ty = self.component_type(rows[0]);
+        // Made rows of one type alone, as the build's; an operand's flag by
+        // name.
+        if rows
+            .iter()
+            .any(|&r| self.component_type(r) != ty || matches!(r, Comp::Elem(..)))
+        {
+            return;
+        }
+        for name in ["fixed", "fixLocation", "draggable"] {
+            // Only where the source writes or names it, as a reference
+            // plans it (`Planning::flag_given`).
+            let given = self.c.dast.mentions_part(name) || self.c.dast.writes_attr(name);
+            let Some(pi) = ty.prop_index(name).filter(|_| given) else {
+                continue;
+            };
+            let Some(flags) = ops
+                .iter()
+                .map(|&of| {
+                    let pi = self.component_type(of).prop_index(name)?;
+                    self.has_port(of, pi).then(|| self.slot(of, pi))
+                })
+                .collect::<Option<Vec<GraphNode>>>()
+            else {
+                continue;
+            };
+            // Every operand's the same constant, the row's own too, as the
+            // build leaves it.
+            let constant = |g: &Self, s: GraphNode| match g.g.defs[s.index()] {
+                Def::Const(k) => Some(k),
+                _ => None,
+            };
+            let first = constant(self, flags[0]);
+            if first.is_some()
+                && flags.iter().all(|&f| constant(self, f) == first)
+                && rows
+                    .iter()
+                    .all(|&r| constant(self, self.slot(r, pi)) == first)
+            {
+                continue;
+            }
+            for (&row, &at) in rows.iter().zip(&order) {
+                let index = self.slot(list, at);
+                let chosen = self.choose_over(index, &[], &flags, &[], false, t);
+                let s = self.slot(row, pi);
+                self.set(s, Def::Alias(chosen));
+            }
+        }
+    }
+
+    /// The view reads the hides of list `c`'s entries where they show
+    /// elsewhere (`hidden_with`, `entry_of`): a capped list's hide
+    /// sequence and own-hide sequence, as the build keeps them live.
+    pub(super) fn view_reads_hides(&mut self, c: Comp) {
+        let (shape, n) = (self.shape(c), self.n_public(c));
+        for pi in shape.hide_slots(n).chain(shape.own_hide_slots(n)) {
+            let s = self.slot(c, pi);
+            self.g.view_reads.push(s);
+        }
+    }
+
+    /// The view reads the style overrides written as a reference
+    /// (`lineWidth="$w"`, `Document::selected_style`), of an element that
+    /// is not drawn too: a copy that is takes its source's.
+    pub(super) fn view_reads_style_overrides(&mut self) {
+        let plans = self.c.plans;
+        if plans.style_overrides.is_empty() {
+            return;
+        }
+        for i in 0..self.instances.len() {
+            let (t, e) = self.instances[i];
+            let node = plans.templates[t.index()].row(e).node;
+            for &(_, port) in plans.style_overrides.get(&node).into_iter().flatten() {
+                let read = self.g.port(t, e, port.index());
+                self.g.view_reads.push(read);
+            }
+        }
+    }
+
+    /// The view reads the hides of what gives a list of values its entries
+    /// (`EntryOf`): the component named or written there, what it holds and
+    /// extends, and the repeat or select it is an item of, as the build
+    /// keeps them live (`Components::givers`).
+    pub(super) fn view_reads_givers(&mut self) {
+        let mut givers = std::mem::take(&mut self.picked);
+        for i in 0..self.instances.len() {
+            let (t, e) = self.instances[i];
+            let plans = self.c.plans;
+            for &(_, x) in &plans.templates[t.index()].plan(e).entry_elems {
+                let (EntryOf::HiddenWith(p) | EntryOf::Piece(p) | EntryOf::Operand(p)) = x else {
+                    continue;
+                };
+                // What stands for a conditional written there, which hides it.
+                let named = &plans.refs[p.index()];
+                if let (EntryOf::Operand(_), Some(Step::Iface(cid, _))) = (x, named.steps.last())
+                    && !self.c.dast.is_macro(named.node)
+                {
+                    let (t, e) = plans.choices[cid.index()].at;
+                    givers.push(Comp::Elem(t, e));
+                }
+                match self.resolve(p, t).0 {
+                    At::Comp(of) => givers.push(of),
+                    At::Iter(of) => {
+                        givers.extend(self.root_children(of));
+                        let around = plans.templates[of.index()].parent;
+                        givers.extend(around.map(|(t, e)| Comp::Elem(t, e)));
+                    }
+                    At::Missing | At::Chosen { .. } => {}
+                }
+            }
+        }
+        let mut seen = HashSet::default();
+        while let Some(c) = givers.pop() {
+            if !seen.insert(c) {
+                continue;
+            }
+            // A stand-in has the ports read of it alone.
+            if let Some(pi) = self.component_type(c).prop_index("hide")
+                && self.has_port(c, pi)
+            {
+                let hide = self.slot(c, pi);
+                // A constant one is read from what is written.
+                if !matches!(self.g.defs[hide.index()], Def::Const(_)) {
+                    self.g.view_reads.push(hide);
+                }
+            }
+            // Whether a case is shown, so what it holds gives the entry.
+            if let Some(pi) = self.component_type(c).gate_prop()
+                && self.has_port(c, pi)
+            {
+                self.g.view_reads.push(self.slot(c, pi));
+            }
+            // How many items an input's list gives (`Document::input_items`).
+            let ty = self.component_type(c);
+            if ty.tag() == "mathInput"
+                && self.writes(c, "list")
+                && let Some(pi) = ty.prop_index("numItems")
+            {
+                self.g.view_reads.push(self.slot(c, pi));
+            }
+            givers.extend(self.children(c));
+            if let Comp::Elem(t, e) = c {
+                givers.extend(self.extends.get(&(t, e)).copied());
+            }
+        }
+        // A collect's hide is its copies' too.
+        for (t, e) in self.collects.clone() {
+            let c = Comp::Elem(t, e);
+            if self.children(c).iter().any(|k| seen.contains(k))
+                && let Some(pi) = self.component_type(c).prop_index("hide")
+            {
+                self.g.view_reads.push(self.slot(c, pi));
+            }
+        }
+    }
+
+    /// The rows of list `c` of template `t`: entry `k` (0-based) is the
+    /// component `elems` pairs with it, else a made row of the list's
+    /// entry type whose entry ports alias the entry's. The rows `none`
+    /// names (0-based) are points that may be none (`EntryOf::MayBeNone`).
+    pub(super) fn rows_of(
+        &mut self,
+        c: Comp,
+        t: TemplateId,
+        elems: &[(u32, Comp)],
+        none: &[u32],
+    ) -> Vec<Comp> {
+        let shape = self.shape(c);
+        let Some(row) = shape.entry_row() else {
+            return Vec::new();
+        };
+        // A number entry of a list of maths is a math row, as the build
+        // makes it (CORE-REQUESTS row 117).
+        let as_math = self.component_type(c).row_as_math(row);
+        let row = if as_math { Role::MathValue.ty() } else { row };
+        let n = self.n_public(c);
+        let ports = row.entry_ports();
+        let mut kids = Vec::with_capacity(shape.list_len(n));
+        for k in 1..=shape.list_len(n) {
+            if let Some(&(_, x)) = elems.iter().find(|(j, _)| *j as usize + 1 == k) {
+                kids.push(x);
+                continue;
+            }
+            let m = self.make(row, t, row.prop_defs().len(), MadeKind::Alias);
+            for (j, &pi) in ports.iter().enumerate() {
+                let entry = self.slot(c, shape.list_slot(n, k, j).expect("an entry's port"));
+
+                let s = self.slot(Comp::Made(m), pi);
+                if as_math {
+                    self.set(
+                        s,
+                        Def::op(
+                            GraphOp::Spec(OpSpec::Sym(SymKind::NumberAsMath {
+                                writes: false,
+                                symbolic: false,
+                            })),
+                            vec![entry],
+                        ),
+                    );
+                } else {
+                    self.set(s, Def::Alias(entry));
+                }
+            }
+            for pi in 0..row.prop_defs().len() {
+                if ports.contains(&pi) {
+                    continue;
+                }
+                let s = self.slot(Comp::Made(m), pi);
+                let def = if Some(pi) == row.prop_index("hide") {
+                    match shape.row_hide_slot(n, k) {
+                        Some(h) => Def::Alias(self.slot(c, h)),
+                        None => Def::Const(Known::of(0.0)),
+                    }
+                } else if Some(pi) == row.prop_index("numDimensions") {
+                    // A point of two coordinates (#2989), or none.
+                    if none.contains(&(k as u32 - 1))
+                        && let [x, y] = ports[..]
+                    {
+                        self.coord_count(
+                            self.slot(Comp::Made(m), x),
+                            self.slot(Comp::Made(m), y),
+                            t,
+                        )
+                    } else {
+                        Def::Const(Known::of(2.0))
+                    }
+                } else if let Some(v) = row.point_row_default(pi) {
+                    Def::Const(Known::of(v))
+                } else {
+                    Def::Alias(self.missing())
+                };
+                self.set(s, def);
+            }
+            self.row_of.insert(Comp::Made(m), (c, k));
+            kids.push(Comp::Made(m));
+        }
+        kids
+    }
+}

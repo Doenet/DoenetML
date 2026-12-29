@@ -1,0 +1,12 @@
+# `<mathList>{:dn}`
+
+`<mathList>{:dn}` is deprecated. Write [`<list type="math">{:dn}`](list.mdx)
+instead: it is the same list of maths, with the same attributes, and its
+number of entries is `numItems`.
+
+A `<mathList>{:dn}` still works for now: it is read as
+`<list type="math">{:dn}`, with a warning. One that extends another list
+(`<mathList extend="$l"/>{:dn}`) is read as `<list extend="$l"/>{:dn}`, with no
+`type`, since an extend takes its type from the list it extends.
+
+See [`<list>{:dn}`](list.mdx) for how a list is written and what it does.

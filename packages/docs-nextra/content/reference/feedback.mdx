@@ -1,0 +1,308 @@
+import { DoenetViewer, DoenetEditor, DoenetExample } from "../../components"
+
+import { ComponentDisplay, AttrPropDisplay } from "../../components"
+
+
+# `<feedback>{:dn}`
+
+<ComponentDisplay name='feedback'/>
+
+`<feedback>{:dn}` is an [Evaluation](../concepts/essentialConcepts#component-types) 
+component that renders a boxed section of content that can be triggered by predefined user interactions. 
+
+For short, reusable feedback messages keyed by a *code* rather than a
+condition, see [`<feedbackDefinition>{:dn}`](feedbackDefinition) — it pairs
+with the `feedbackCodes` attribute on [`<award>{:dn}`](award#attribute-example-feedbackcodes) and
+[`<choice>{:dn}`](choice) and includes four
+[built-in codes](feedbackDefinition#built-in-feedback-codes)
+(`goodJob`, `numericalError`, `oneSignError`, `twoSignErrors`).
+
+<AttrPropDisplay name='feedback'/>
+
+
+## Examples
+
+### Example: `<feedback>{:dn}` for any arbitrary incorrect answer
+
+
+```doenet-editor-horiz
+<p>
+  <answer name="ans" type="text">
+    <label>Enter <em>hello there</em></label>
+    hello there
+  </answer>
+</p>
+
+<feedback 
+  condition="$ans.creditAchieved != 1 and $ans.responseHasBeenSubmitted">
+    Your response <em>$ans.submittedResponse</em> is incorrect.
+</feedback>
+```
+
+```yaml expect
+expect: { shows: "[answer]" }
+steps:
+    - { do: typeText, name: ans, value: hi, expect: { shows: "[answer]" } }
+    - { do: submit, name: ans, expect: { shows: "[answer] Your response hi is incorrect." } }
+    - { do: typeText, name: ans, value: hello there, expect: {} }
+    - { do: submit, name: ans, expect: { shows: "[answer]" } }
+```
+
+
+
+
+The `condition` for triggering the `<feedback>{:dn}` consists of a boolean 
+that has two parts. The first part references the `creditAchieved` property of the 
+named `<answer>{:dn}`, and the second checks to see whether the user has yet submitted a response. 
+No feedback is provided if the user answers the question correctly.
+
+
+
+---
+
+### Example: `<feedback>{:dn}` based on `<choice>{:dn}` selected
+
+
+```doenet-editor-horiz
+<p>
+  <answer name="ans"> 
+    <label>Select animal</label>
+    <choice credit="0.8">cat</choice>
+    <choice credit="1">dog</choice>
+    <choice credit="0.5">cow</choice>
+  </answer>
+</p>
+
+<feedback 
+  condition="$ans.submittedResponse = cat">
+    Meow
+</feedback>
+<feedback 
+  condition="$ans.submittedResponse = dog">
+    Ruff
+</feedback>
+<feedback 
+  condition="$ans.submittedResponse = cow">
+    Moo
+</feedback>
+```
+
+```yaml expect
+expect: { shows: "[answer]" }
+steps:
+    - { do: choose, name: ans, text: dog, expect: { shows: "[answer]" } }
+    - { do: submit, name: ans, expect: { shows: "[answer] Ruff" } }
+    - { do: choose, name: ans, text: cat, expect: {} }
+    - { do: submit, name: ans, expect: { shows: "[answer] Meow" } }
+    - { do: choose, name: ans, text: cow, expect: {} }
+    - { do: submit, name: ans, expect: { shows: "[answer] Moo" } }
+```
+
+
+
+
+The `<feedback>{:dn}` provided to the user is tied to the `<choice>{:dn}` 
+selected within an `<answer>{:dn}`: it appears once that choice is submitted.
+
+
+
+---
+
+### Example: Feedback defined directly in choices
+
+
+```doenet-editor-horiz
+<p>
+  <answer name="ans">
+    <label>Select animal</label>
+    <choice credit="1" feedbackText="Meow">
+      cat
+    </choice>
+    <choice credit="0.8" feedbackText="Ruff">
+      dog
+    </choice>
+    <choice credit="0.2" feedbackText="Moo">
+      cow
+    </choice>
+  </answer>
+</p>
+
+$ans.feedbacks
+```
+
+```yaml expect
+expect: { shows: "[answer]" }
+steps:
+    - { do: choose, name: ans, text: cat, expect: { shows: "[answer]" } }
+    - { do: submit, name: ans, expect: { shows: "[answer] Meow" } }
+    - { do: choose, name: ans, text: cow, expect: {} }
+    - { do: submit, name: ans, expect: { shows: "[answer] Moo" } }
+```
+
+
+
+
+Feedback is defined within each `<choice>{:dn}` with the `feedbackText` attribute.  
+Below the `<answer>{:dn}` block, the feedback text is rendered to the viewer with the reference
+`$ans.feedbacks`.
+
+
+
+---
+
+### Example: `<feedback>{:dn}` tied to an `<award>{:dn}`
+
+
+```doenet-editor-horiz
+<p>
+    <answer name="ans">
+      <label>List all factors of 6, entering your numbers separated by commas</label>
+      <award name="fullCredit"
+        unorderedCompare>
+          <list>1,2,3,6</list>
+      </award>
+      <award name="missing1_6"
+        unorderedCompare credit="1/2">
+          <list>2,3</list>
+      </award>
+      <award name="missing2_3"
+        unorderedCompare credit="1/2">
+          <list>1,6</list>
+      </award>
+    </answer>
+</p>
+
+<feedback condition="$fullCredit">
+  <p>Nice work! That's all of the factors!</p>
+</feedback>
+<feedback condition="$missing1_6">
+  <p>Can 6 also be divided by 1?</p>
+</feedback>
+<feedback condition="$missing2_3">
+  <p>Can 6 also be divided by 2?</p>
+</feedback>
+```
+
+```yaml expect
+expect: { shows: "[answer]" }
+steps:
+    - { do: typeMath, name: ans, value: "2,3", expect: {} }
+    - { do: submit, name: ans, expect: { shows: "[answer] Can 6 also be divided by 1?" } }
+    - { do: typeMath, name: ans, value: "6,1", expect: {} }
+    - { do: submit, name: ans, expect: { shows: "[answer] Can 6 also be divided by 2?" } }
+    - { do: typeMath, name: ans, value: "6,3,2,1", expect: {} }
+    - { do: submit, name: ans, expect: { shows: "[answer] Nice work! That's all of the factors!" } }
+```
+
+
+
+
+Individualized feedback is provided to specific responses by referencing named awards in the `condition`.
+
+
+
+## Attribute Examples
+
+### Attribute Example: condition
+
+
+```doenet-example
+<p>
+  <answer name="ans"><label>Enter 2 (and get it wrong...)</label>2</answer></p>
+<feedback condition="$ans != 2 and $ans.responseHasBeenSubmitted">
+  This is not a 2
+</feedback>
+```
+
+```yaml expect
+expect: { shows: "[answer]" }
+steps:
+    - { do: typeMath, name: ans, value: "3", expect: { shows: "[answer]" } }
+    - { do: submit, name: ans, expect: { shows: "[answer] This is not a 2" } }
+    - { do: typeMath, name: ans, value: "2", expect: { shows: "[answer] This is not a 2" } }
+    - { do: submit, name: ans, expect: { shows: "[answer]" } }
+```
+
+
+
+
+The `condition` attribute specifies the boolean condition necessary for rendering the `<feedback>{:dn}`.
+
+
+
+---
+
+### Attribute Example: updateWith
+
+
+```doenet-editor-horiz
+<answer name="ans"><label>Enter <em>y</em>, then click the Check Work button</label>x</answer>
+
+<feedback updateWith="$ans">
+  You answered the question!
+</feedback> 
+
+<p>
+  <mathInput name="mi"><label>Enter <em>x</em>, then click outside the box</label></mathInput>
+</p>
+
+<feedback updateWith="$mi">
+  You typed something!
+</feedback> 
+
+```
+
+```yaml expect
+expect: { shows: "[answer] []" }
+steps:
+    - { do: typeMath, name: ans, value: y, expect: { shows: "[answer] []" } }
+    - { do: submit, name: ans, expect: { shows: "[answer] You answered the question! []" } }
+    - { do: editMath, name: mi, value: x, expect: { shows: "[answer] You answered the question! [x]" } }
+    - do: typeMath
+      name: mi
+      value: x
+      expect: { shows: "[answer] You answered the question! [x] You typed something!" }
+```
+
+
+
+
+When the `updateWith` attribute is specified, the condition for the `<feedback>{:dn}` is re-checked after 
+the specified action, and not in between. With no `condition`, as here,
+the feedback appears after the first one. An `<answer>{:dn}` action is completed when the user clicks the Check Work button.
+The action for a `<mathInput>{:dn}` is completed when the input box is no longer activated (i.e. the user
+navigates outside the box).
+
+Most often `updateWith` goes with a `condition`, to respond to a particular mistake only once the student submits it:
+
+```doenet-editor-horiz
+<p><answer name="ans">
+  <mathInput name="mi">
+    <label>Enter the expression two more than <m>x</m></label>
+  </mathInput>
+  <award>x+2</award>
+</answer></p>
+
+<feedback condition="$mi = x-2" updateWith="$ans">
+  That is two less than <m>x</m>.
+</feedback>
+```
+
+```yaml expect
+expect: { shows: "[answer]" }
+steps:
+    - { do: typeMath, name: mi, value: x-2, expect: { shows: "[answer]" } }
+    - do: submit
+      name: ans
+      expect: { shows: "[answer] That is two less than x." }
+    - do: typeMath
+      name: mi
+      value: x+2
+      expect: { shows: "[answer] That is two less than x." }
+    - { do: submit, name: ans, expect: { shows: "[answer]" } }
+```
+
+Without `updateWith`, the feedback would appear as soon as the student typed `x-2`, before submitting anything.
+The other way to wait for a submission is to name an [`<award>{:dn}`](award) and use it as the `condition`, as in
+[the example above](#example-feedbackdn-tied-to-an-awarddn): an award changes only when the answer is submitted.
+Naming a [`<when>{:dn}`](when) instead doesn't wait, as a `<when>{:dn}` tells whether its condition holds now.

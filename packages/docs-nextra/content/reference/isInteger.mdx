@@ -1,0 +1,40 @@
+import { DoenetViewer, DoenetEditor, DoenetExample } from "../../components"
+
+import { ComponentDisplay, AttrPropDisplay } from "../../components"
+
+
+# `<isInteger>{:dn}`
+
+<ComponentDisplay name='isInteger'/>
+
+`<isInteger>{:dn}` is a [Logic](../concepts/essentialConcepts#component-types) 
+component that returns the boolean value of `true` or `false` depending on whether the value enclosed is an integer.
+
+<AttrPropDisplay name='isInteger'/>
+
+## Examples
+
+### Example: Basic use
+
+
+```doenet-editor-horiz
+<p><mathInput name="mi" prefill="4/2"><label>Enter an integer (or not)</label></mathInput></p>
+<p>This value is an integer: </p>
+<isInteger name="int">$mi</isInteger>
+```
+
+```yaml expect
+expect:
+    showsOf: [{ name: int, shows: "true" }]
+steps:
+    - do: typeMath
+      name: mi
+      value: "2.5"
+      expect:
+          shows: "[2.5] This value is an integer: false"
+```
+
+
+
+The `<isInteger>{:dn}` component checks to see whether the enclosed value is an integer.
+

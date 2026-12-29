@@ -1,0 +1,26 @@
+{
+    "reference/mathInput.mdx#4efac63c51": {
+        "ref": "#4005",
+        "reason": "minWidth is an integer, not a size: it shows as 50, not 50px",
+        "fails": ["after the load: shows"]
+    },
+    "reference/mathInput.mdx#e81cce0330": {
+        "ref": "#4005",
+        "reason": "minWidth is an integer, not a size: its value is a number, not 50px",
+        "fails": [
+            "after the load: $mi1.minWidth is",
+            "after the load: $mi2.minWidth is",
+            "after the load: $mi3.minWidth is"
+        ]
+    },
+    "reference/mathInput.mdx#b3b9fdeb08": {
+        "ref": "#3949",
+        "reason": "no info at load at a value a reader enters",
+        "fails": ["no info at \"anchor=\\\"$userAnchor\\\"\""]
+    },
+    "reference/mathInput.mdx#d84fe8031c": {
+        "ref": "#3949",
+        "reason": "no info at load at an index past the entries a reader enters",
+        "fails": ["no info at \"$roots[1]\""]
+    }
+}

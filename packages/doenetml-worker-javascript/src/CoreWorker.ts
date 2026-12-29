@@ -15,18 +15,40 @@ import {
     RefResolution,
     IndexResolution,
     ContentVector,
-    RootNames,
+    RootNameChanges,
 } from "@doenet/doenetml-worker";
 import { normalizedDastToSerializedComponents } from "./utils/dast/convertNormalizedDast";
+import type { LoadCycle } from "./utils/dast/referenceCycles";
 import { reportTimerError, TimerLabels } from "./utils/timerErrors";
+import type { ErrorsAfterLoad } from "./core/DiagnosticsManager";
+import { CircularDependencyError } from "./core/dependencies/CircularDependencyError";
+import { blameLoadCycle, loadCycleBackstopOn } from "./utils/loadCycleBlame";
 
 // Type signatures for callbacks
+
+/**
+ * For a deferred batch, the viewer may return a promise that resolves once it
+ * has drawn the batch; core sends its next idle-lane chunk only after that,
+ * or after `RENDERER_ACK_TIMEOUT_MS` if it never resolves.
+ */
 export type UpdateRenderersCallback = (arg: {
     updateInstructions: Record<string, any>[];
     actionId?: string;
     diagnostics?: any[];
     init?: boolean;
-}) => void;
+    /**
+     * This batch is the deferred remainder of an earlier update, whose own
+     * batch already reported `actionId` as complete. The viewer applies the
+     * state but must not resolve the action a second time.
+     */
+    deferred?: boolean;
+    /**
+     * An update after load raised this circular dependency and the document
+     * has stopped: the core rejects every later request. The viewer shows the
+     * message in place of the document. Sent with no update instructions.
+     */
+    documentStopped?: string;
+}) => void | Promise<void>;
 export type ReportScoreAndStateCallback = (data: {
     score: number;
     state: unknown;
@@ -41,7 +63,7 @@ export type ReportScoreAndStateCallback = (data: {
     pending?: boolean;
 }) => void;
 export type RequestAnimationFrame = (args: {
-    action: { actionName: string; componentIdx?: string };
+    action: { actionName: string; componentIdx?: number };
     actionArgs: Record<string, any>;
     delay?: number;
     animationId: string;
@@ -55,6 +77,59 @@ export type SendEvent = (data: any) => void;
 export type RequestSolutionView = (componentIdx: number) => Promise<{
     allowView: boolean;
 }>;
+
+/**
+ * How many times a load that stops on a circular dependency is rebuilt, each
+ * time with one more node blamed, before the document stops (DIAGNOSTICS-2.5):
+ * enough for a few independent cycles, few enough that a pathological
+ * document can't take long.
+ */
+export const MAX_LOAD_CYCLE_REBUILDS = 5;
+
+/**
+ * Whether the component `componentIdx` in `document` is an `_error`: written
+ * anywhere, also in the index of a reference (`$s.sectionNumber` in
+ * `hide="$l[$s.sectionNumber]"`).
+ */
+function madeAnError(document: any, componentIdx: number): boolean {
+    const stack = [document];
+    while (stack.length > 0) {
+        const component = stack.pop();
+        if (typeof component !== "object" || component === null) {
+            continue;
+        }
+        if (component.componentIdx === componentIdx) {
+            return component.componentType === "_error";
+        }
+        for (const attribute of Object.values(
+            component.attributes ?? {},
+        ) as any[]) {
+            stack.push(
+                attribute?.component,
+                ...(attribute?.references ?? []),
+                ...(attribute?.children ?? []),
+            );
+        }
+        const extending = component.extending;
+        const reference =
+            extending?.Ref ??
+            extending?.ExtendAttribute ??
+            extending?.CopyAttribute ??
+            extending?.CopyWithStateAttribute;
+        for (const path of [
+            reference?.unresolvedPath,
+            reference?.originalPath,
+        ]) {
+            for (const part of path ?? []) {
+                for (const piece of part?.index ?? []) {
+                    stack.push(...(piece?.value ?? []));
+                }
+            }
+        }
+        stack.push(...(component.children ?? []));
+    }
+    return false;
+}
 
 /**
  * A wrapper around `Core` that contains the arguments for constructing
@@ -99,7 +174,18 @@ export class PublicDoenetMLCore {
         origin: number,
         skip_parent_search: boolean,
     ) => RefResolution;
-    calculateRootNames?: () => RootNames;
+    updateRootNames?: (reportAll: boolean) => RootNameChanges;
+    /**
+     * What a load that stops on a circular dependency is rebuilt from (DIAGNOSTICS-2.5,
+     * `rebuildAroundLoadCycle`): the resolver as it was before the document
+     * was converted (`saveResolver`, put back by `restoreResolver`), and the
+     * normalized DAST, converted again. Kept only while the document loads,
+     * and only when the host gives both callbacks.
+     */
+    saveResolver?: () => void;
+    restoreResolver?: () => boolean;
+    releaseSavedResolver?: () => void;
+    _normalizedRootForRebuild?: NormalizedRoot;
 
     setSource(doenetML: string) {
         this.doenetML = doenetML;
@@ -130,7 +216,10 @@ export class PublicDoenetMLCore {
         replaceIndexResolutionsInResolver,
         deleteNodesFromResolver,
         resolvePath,
-        calculateRootNames,
+        updateRootNames,
+        saveResolver,
+        restoreResolver,
+        releaseSavedResolver,
     }: {
         activityId: string;
         docId: string;
@@ -151,16 +240,40 @@ export class PublicDoenetMLCore {
             origin: number,
             skip_parent_search: boolean,
         ) => RefResolution;
-        calculateRootNames?: () => RootNames;
+        updateRootNames?: (reportAll: boolean) => RootNameChanges;
+        /**
+         * Save the resolver, before the document is converted, so that a load
+         * that stops on a circular dependency can be rebuilt from it (DIAGNOSTICS-2.5).
+         */
+        saveResolver?: () => void;
+        /** Put back the resolver `saveResolver` saved; whether there was one. */
+        restoreResolver?: () => boolean;
+        /**
+         * Drop the resolver `saveResolver` saved, once the load is over,
+         * whether the document loaded or stopped.
+         */
+        releaseSavedResolver?: () => void;
     }) {
         this.addNodesToResolver = addNodesToResolver;
         this.replaceIndexResolutionsInResolver =
             replaceIndexResolutionsInResolver;
         this.deleteNodesFromResolver = deleteNodesFromResolver;
         this.resolvePath = resolvePath;
-        this.calculateRootNames = calculateRootNames;
+        this.updateRootNames = updateRootNames;
+        this.saveResolver = saveResolver;
+        this.restoreResolver = restoreResolver;
+        this.releaseSavedResolver = releaseSavedResolver;
+        this._normalizedRootForRebuild = undefined;
 
         let componentInfoObjects = createComponentInfoObjects();
+
+        if (saveResolver && restoreResolver) {
+            // Before the conversion, which adds to the resolver and may
+            // change `normalizedRoot`: a rebuild starts from both as they are
+            // now (`rebuildAroundLoadCycle`).
+            saveResolver();
+            this._normalizedRootForRebuild = structuredClone(normalizedRoot);
+        }
 
         const {
             document: root,
@@ -171,6 +284,7 @@ export class PublicDoenetMLCore {
             normalizedRoot,
             componentInfoObjects,
             addNodesToResolver,
+            { resolvePath: resolvePath as any },
         );
 
         this.coreBaseArgs = {
@@ -236,6 +350,8 @@ export class PublicDoenetMLCore {
             requestedVariant?: Record<string, any>;
             stateVariableChanges?: string;
             initializeCounters: Record<string, number>;
+            /** What happens to an error reported after load (DIAGNOSTICS-1.1). */
+            errorsAfterLoad?: ErrorsAfterLoad;
         },
         updateRenderersCallback: UpdateRenderersCallback,
         reportScoreAndStateCallback: ReportScoreAndStateCallback,
@@ -260,7 +376,7 @@ export class PublicDoenetMLCore {
                 this.replaceIndexResolutionsInResolver,
             deleteNodesFromResolver: this.deleteNodesFromResolver,
             resolvePath: this.resolvePath,
-            calculateRootNames: this.calculateRootNames,
+            updateRootNames: this.updateRootNames,
             updateRenderersCallback,
             reportScoreAndStateCallback,
             requestAnimationFrame,
@@ -271,6 +387,9 @@ export class PublicDoenetMLCore {
         };
 
         if (this.initialized) {
+            // what the document was converted to, kept for blaming a cycle
+            // the load stops on (`rebuildAroundLoadCycle`)
+            const serializedDocument = coreArgs.serializedDocument;
             this.core = new Core(coreArgs);
             // The core now owns the only needed reference to the serialized
             // document (and releases it once consumed in `generateDast`);
@@ -278,7 +397,19 @@ export class PublicDoenetMLCore {
             // serialized copy of the document for the life of the session.
             this.coreBaseArgs!.serializedDocument = undefined;
             try {
-                const result = await this.core.generateDast();
+                let result;
+                try {
+                    result = await this.core.generateDast();
+                } catch (e) {
+                    if (!(e instanceof CircularDependencyError)) {
+                        throw e;
+                    }
+                    result = await this.rebuildAroundLoadCycle(
+                        e,
+                        serializedDocument,
+                        coreArgs,
+                    );
+                }
                 return { success: true as const, ...result };
             } catch (e) {
                 console.error(e);
@@ -293,6 +424,8 @@ export class PublicDoenetMLCore {
                             ? e.message
                             : "",
                 };
+            } finally {
+                this._releaseRebuildData();
             }
         } else {
             let errMsg =
@@ -304,6 +437,126 @@ export class PublicDoenetMLCore {
                 errMsg,
             };
         }
+    }
+
+    /**
+     * The load of the document stopped on the circular dependency `error`
+     * (DIAGNOSTICS-2.5, NAMES-1.7): a cycle the load-time checks didn't predict. Blame
+     * one authored node on it (`blameLoadCycle`), and build the document
+     * again, from the resolver and the normalized DAST as they were before
+     * the first conversion, with that node made `doenet-e0005` by the cycle
+     * check (`breakReferenceCycles`'s `loadCycles`). The rest renders.
+     *
+     * Repeated while the rebuilt document stops on another cycle (DIAGNOSTICS-2.5):
+     * each rebuild keeps the nodes already blamed and blames
+     * one more, so independent cycles are each `doenet-e0005`, up to
+     * `MAX_LOAD_CYCLE_REBUILDS` rebuilds. The error is thrown, and the
+     * document stops as before, past the cap, or if no node can be blamed,
+     * the cycle check made the error a node it made before (the rebuild
+     * would make no progress), the host gave no way to put the resolver
+     * back, the backstop is off (`setLoadCycleBackstop`), or the cycle check
+     * could not make a node blamed an error.
+     */
+    async rebuildAroundLoadCycle(
+        error: CircularDependencyError,
+        serializedDocument: any,
+        coreArgs: any,
+    ) {
+        const normalizedRoot = this._normalizedRootForRebuild;
+        if (
+            !loadCycleBackstopOn() ||
+            !normalizedRoot ||
+            !this.restoreResolver ||
+            !serializedDocument
+        ) {
+            throw error;
+        }
+        this._normalizedRootForRebuild = undefined;
+        const blames: LoadCycle[] = [];
+        let failedDocument = serializedDocument;
+        for (let rebuild = 1; rebuild <= MAX_LOAD_CYCLE_REBUILDS; rebuild++) {
+            const failedCore = this.core!;
+            const blame = blameLoadCycle({
+                componentIndices: error.componentIndices,
+                stateVariables: error.stateVariables,
+                components: failedCore._components,
+                document: failedDocument,
+                componentInfoObjects: coreArgs.componentInfoObjects,
+            });
+            if (blame === undefined) {
+                throw error;
+            }
+            blames.push(blame);
+            failedCore.abandonLoad();
+            this.core = null;
+
+            if (!this.restoreResolver()) {
+                throw error;
+            }
+            const { document, nComponents, diagnostics } =
+                await normalizedDastToSerializedComponents(
+                    // the conversion may change it, and a later rebuild
+                    // starts from it as it was
+                    rebuild < MAX_LOAD_CYCLE_REBUILDS
+                        ? structuredClone(normalizedRoot)
+                        : normalizedRoot,
+                    coreArgs.componentInfoObjects,
+                    this.addNodesToResolver!,
+                    {
+                        loadCycles: blames,
+                        resolvePath: this.resolvePath as any,
+                    },
+                );
+            if (
+                blames.some(
+                    (one) =>
+                        one.made === undefined ||
+                        !madeAnError(document, one.made),
+                )
+            ) {
+                // a node blamed wasn't one the cycle check could make an
+                // error
+                throw error;
+            }
+            if (new Set(blames.map((one) => one.made)).size < blames.length) {
+                // the node made the error is one made before: the document
+                // is the one that stopped, so the rebuild made no progress
+                throw error;
+            }
+            // the variant infos `initializeWorker` reported, now of this
+            // document
+            await returnAllPossibleVariants(
+                document,
+                coreArgs.componentInfoObjects,
+                diagnostics,
+            );
+            this.core = new Core({
+                ...coreArgs,
+                serializedDocument: document,
+                nComponentsInit: nComponents,
+                preliminaryDiagnostics: diagnostics,
+            });
+            try {
+                return await this.core.generateDast();
+            } catch (e) {
+                if (!(e instanceof CircularDependencyError)) {
+                    throw e;
+                }
+                // another cycle: blamed on the next round
+                error = e;
+                failedDocument = document;
+            }
+        }
+        throw error;
+    }
+
+    /**
+     * Drop what a rebuild of the load would need, once the load is over,
+     * whether the document loaded or stopped.
+     */
+    _releaseRebuildData() {
+        this._normalizedRootForRebuild = undefined;
+        this.releaseSavedResolver?.();
     }
 
     /**
@@ -325,15 +578,19 @@ export class PublicDoenetMLCore {
             return await this.core.requestAction(actionArgs);
         } catch (e) {
             console.error(e);
+            // The request queue rejects with the error's message rather than
+            // the error itself.
             return {
                 success: false,
                 errMsg:
-                    typeof e === "object" &&
-                    e &&
-                    "message" in e &&
-                    typeof e.message === "string"
-                        ? e.message
-                        : "",
+                    typeof e === "string"
+                        ? e
+                        : typeof e === "object" &&
+                            e &&
+                            "message" in e &&
+                            typeof e.message === "string"
+                          ? e.message
+                          : "",
                 actionId: actionArgs.args?.actionId,
             };
         }
@@ -356,6 +613,16 @@ export class PublicDoenetMLCore {
     ) {
         if (!this.core?.components) {
             return {};
+        }
+
+        // Evaluating every state variable of a document that a circular
+        // dependency has stopped would recurse into the cycle until the worker
+        // runs out of memory (#2137). This entry point is reached outside the
+        // request queue (`DocViewer` installs it as a `window` function), so
+        // it checks for the stop itself.
+        const stoppedByError = this.core.processQueue.stoppedByError;
+        if (stoppedByError !== null) {
+            throw Error(stoppedByError);
         }
 
         const componentsObj: Record<

@@ -1,0 +1,3 @@
+pieces of text are the displacements, each a vector from the origin: cells 37 · essential 4 · constant 33 · instrs 0 · components 5
+an authored vector is its own entry, with its tail: cells 38 · essential 10 · constant 26 · instrs 2 · components 6
+an array is no coordinates: a blank entry, with doenet-i0053: cells 23 · essential 0 · constant 23 · instrs 0 · components 4

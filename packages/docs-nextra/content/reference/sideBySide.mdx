@@ -1,0 +1,142 @@
+import { DoenetViewer, DoenetEditor, DoenetExample } from "../../components"
+
+import { ComponentDisplay, AttrPropDisplay } from "../../components"
+
+
+# `<sideBySide>{:dn}`
+
+
+<ComponentDisplay name='sideBySide'/>
+
+`<sideBySide>{:dn}` is a [Sectional](../concepts/essentialConcepts#component-types) 
+component that takes enclosed sectional components and renders them in a side-by-side horizontal format.
+
+Each block component inside it, such as a `<p>{:dn}`, a list, a `<graph>{:dn}` or a `<slider>{:dn}`,
+is a panel of its own. An `<answer>{:dn}`, an input, a `<math>{:dn}`, a displayed equation or plain
+text is not a panel by itself: put it in a [`<stack>{:dn}`](stack), which is one panel and can hold
+anything. Written directly in a `<sideBySide>{:dn}`, it gives a warning that says to use a
+`<stack>{:dn}`.
+
+<AttrPropDisplay name='sideBySide'/>
+
+
+## Examples
+
+### Example: Default `<sideBySide>{:dn}`
+
+
+```doenet-example
+<sideBySide> 
+  <ul>
+    <li>red</li>
+    <li>orange</li>
+    <li>yellow</li>
+  </ul>
+  <p><lorem generateWords="10"/></p>
+</sideBySide>
+<hr/>
+
+<sideBySide> 
+  <p><lorem generateWords="50"/></p>
+  <p><lorem generateWords="100"/></p>
+</sideBySide>
+<hr/>
+
+<sideBySide> 
+  <graph><shortDescription>example graph</shortDescription></graph>
+  <graph><shortDescription>example graph</shortDescription></graph>
+  <graph><shortDescription>example graph</shortDescription></graph>
+</sideBySide>
+```
+
+
+
+Three examples of different components placed in a `<sideBySide>{:dn}` are illustrated. By default, portions are assigned an equal percentage width, with no margin. These settings can be modified with the `widths` and `margins` attributes.
+
+
+---
+
+### Example: An answer in a `<stack>{:dn}`
+
+
+```doenet-example
+<sideBySide name="sbs">
+  <p>Expand <m>(x+1)^2</m>.</p>
+  <stack>
+    Write your answer in expanded form.
+    <answer><label>Expansion</label>x^2+2x+1</answer>
+  </stack>
+</sideBySide>
+```
+
+```yaml expect
+expect:
+    renders:
+        sbs: { widths: [50, 50] }
+```
+
+
+
+An `<answer>{:dn}` and plain text are not panels by themselves, so they go in a `<stack>{:dn}`. The paragraph and the stack are the two panels, each half the width.
+
+
+
+## Attribute Examples
+
+### Attribute Example: widths
+
+
+```doenet-example
+<sideBySide widths="20% 80%">
+  <graph><shortDescription>example graph</shortDescription></graph>
+  <graph><shortDescription>example graph</shortDescription></graph>
+</sideBySide>
+```
+
+
+
+The `widths` attribute assigns a width to each side-by-side portion by percent.
+
+
+
+---
+
+### Attribute Example: margins
+
+
+```doenet-example
+<sideBySide widths="20% 40% 40%" margins="2%">
+  <graph><shortDescription>example graph</shortDescription></graph>
+  <graph><shortDescription>example graph</shortDescription></graph>
+  <graph><shortDescription>example graph</shortDescription></graph>
+</sideBySide>      
+```
+
+
+
+The `margins` attribute assigns a margin between each side-by-side portion by 
+percent. When `widths` and `margins` attributes are both applied, margins are applied first.
+
+
+
+---
+
+### Attribute Example: vAlign, vAligns
+
+
+```doenet-example
+<sideBySide vAlign="middle">
+  <p><lorem generateWords="40"/></p>
+  <p>Centered beside the longer paragraph.</p>
+</sideBySide>
+<hr/>
+
+<sideBySide vAligns="top bottom">
+  <p><lorem generateWords="40"/></p>
+  <p>At the bottom.</p>
+</sideBySide>
+```
+
+
+
+The `vAlign` attribute sets the vertical alignment of every portion: `top` (the default), `middle` or `bottom`. The `vAligns` attribute sets it for each portion in turn, and a portion it doesn't reach is at the top. When both are written, `vAligns` is used and `vAlign` is ignored.

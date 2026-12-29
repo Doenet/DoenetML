@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useContext } from "react";
 import useDoenetRenderer, {
     UseDoenetRendererProps,
 } from "../useDoenetRenderer";
@@ -11,6 +11,8 @@ import {
 } from "./utils/checkWork";
 import { useSubmitActionWithDelay } from "./utils/useSubmitActionWithDelay";
 import { useContentT } from "../../utils/i18n";
+import { textRendererStyle } from "@doenet/utils";
+import { DocContext } from "../DocViewer";
 
 interface PSVs {
     [key: string]: any;
@@ -32,6 +34,12 @@ export type PProps = UseDoenetRendererProps & {
 export default React.memo(function P(props: PProps) {
     let { id, SVs, children, actions, callAction } =
         useDoenetRenderer<PSVs>(props);
+
+    // Its words in the style the core sends, where it sends one (#4227).
+    const { darkMode: textDarkMode } = useContext(DocContext) || {};
+    const textStyle = SVs.selectedStyle
+        ? textRendererStyle(textDarkMode ?? "light", SVs.selectedStyle)
+        : undefined;
 
     // The check-work button follows the document's language, not the
     // reader's — see `useContentT`.
@@ -98,7 +106,11 @@ export default React.memo(function P(props: PProps) {
             }
             // Keep paragraph spacing contract intact and only collapse the top
             // margin when this paragraph is first in a list-item container.
-            style={SVs.renderInlineForListItem ? { marginTop: 0 } : undefined}
+            style={
+                SVs.renderInlineForListItem
+                    ? { ...textStyle, marginTop: 0 }
+                    : textStyle
+            }
         >
             {children}
             {checkWorkComponent}

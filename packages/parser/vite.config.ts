@@ -6,11 +6,13 @@ import peg from "peggy";
 import * as esbuild from "esbuild";
 import { visualizer } from "rollup-plugin-visualizer";
 import arraybuffer from "vite-plugin-arraybuffer";
+import { ignoreWireitCachesPlugin } from "../../scripts/vite-plugins";
 
 // https://vitejs.dev/config/
 export default defineConfig({
     base: "./",
     plugins: [
+        ignoreWireitCachesPlugin(),
         arraybuffer(),
         dts(),
         //{ rollupTypes: true }
@@ -26,6 +28,16 @@ export default defineConfig({
                 index: "./src/index.ts",
                 "pretty-printer": "./src/pretty-printer/index.ts",
                 "index-v06": "./src/index-v06.ts",
+                // The rule for separating the entries of a list, on its own:
+                // the worker imports it, and the main entry would bring the
+                // whole parser and its entity map into the worker's bundle.
+                "list-separation": "./src/list-separation.ts",
+                // The rule for an attribute written in another case, which the
+                // core applies too (NAMES-1.1), without the parser around it.
+                "attribute-name-case": "./src/attribute-name-case.ts",
+                // The typed list tags, which the cells worker reads, without
+                // the parser around them.
+                "typed-list-tags": "./src/typed-list-tag-names.ts",
             },
             formats: ["es"],
         },
@@ -64,6 +76,18 @@ export function pegjsLoader(options = {}) {
                 format: "bare",
                 ...options,
             };
+            // The v0.7 macro grammar has a second entry point, `MacroTail`,
+            // which `gobblePropIndices` uses to carry a reference's path past an
+            // element index. Naming any start rules replaces the default, so
+            // `top` has to stay listed. The match is on the directory because
+            // the v0.6 grammar is also called `macros.peggy` and has no such
+            // rule — and it accepts either separator, because `path.relative`
+            // gives back backslashes on Windows, where a slash-only pattern
+            // would silently leave the grammar with only its default entry
+            // point and fail every tail parse.
+            if (filename.match(/macros[\\/]macros\.(pegjs|peggy)$/)) {
+                defaultOptions.allowedStartRules = ["top", "MacroTail"];
+            }
             if (filename.match(/latex\.(pegjs|peggy)$/)) {
                 defaultOptions.allowedStartRules = ["document", "math"];
             }

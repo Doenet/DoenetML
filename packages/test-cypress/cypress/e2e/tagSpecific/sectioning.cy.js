@@ -243,9 +243,7 @@ describe("Sectioning Tag Tests", { tags: ["@group4"] }, function () {
         cy.get("#p2").should("have.text", "Good day!");
     });
 
-    // TODO: reinstate this test
-    // Temporarily skipping due to stopgap solution of reverting new type of section
-    it.skip("Add auto name to aside", () => {
+    it("Add auto name to aside", () => {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
@@ -297,11 +295,14 @@ describe("Sectioning Tag Tests", { tags: ["@group4"] }, function () {
         cy.get("#aside31_title").should("contain.text", "Subpoint");
         cy.get("#aside31_title").should("not.contain.text", "1");
         cy.get("#aside31_title").should("not.contain.text", ":");
-        cy.get("#aside32_title").should("contain.text", "Aside 5 ");
+        // The asides inside an aside are numbered from 1 again, because a
+        // numbered division bounds the numbering of what it holds.
+        // PROPERTIES-2.2 doesn't speak to a block inside a block.
+        cy.get("#aside32_title").should("contain.text", "Aside 2");
         cy.get("#aside32_title").should("not.contain.text", ":");
 
         cy.get("#title31").should("have.text", "Subpoint");
-        cy.get("#title32").should("have.text", "Aside 5");
+        cy.get("#title32").should("have.text", "Aside 2");
     });
 
     it("Aside with postpone rendering opens before initializing", () => {
@@ -627,9 +628,7 @@ describe("Sectioning Tag Tests", { tags: ["@group4"] }, function () {
         cy.get("#proof2").should("contain.text", "The proof");
     });
 
-    // TODO: reinstate this test
-    // Temporarily skipping due to stopgap solution of reverting new type of section
-    it.skip("Sections number independently of other sectioning elements", () => {
+    it("Sections number independently of other sectioning elements", () => {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
@@ -658,7 +657,7 @@ describe("Sectioning Tag Tests", { tags: ["@group4"] }, function () {
   <activity name="act5">
     Final activity
   </activity>
-  <objectives renameTo="Outcomes" name="out6">
+  <objectives name="out6">
     <ul>
       <li>First</li>
       <li>Second</li>
@@ -685,24 +684,25 @@ describe("Sectioning Tag Tests", { tags: ["@group4"] }, function () {
             );
         });
 
-        // Note: not sure if this is how we want numbering to work long term,
-        // but this test at least documents how it is working now.
+        // Sections are numbered among themselves, and the titled blocks of a
+        // section share their own counter (PROPERTIES-2.2).
 
         cy.get("#sec1_title").should("have.text", "Section 1");
 
         cy.get("#obj1_title").should("have.text", "Objectives 1");
         cy.get("#exp2_title").should("have.text", "Definition 2");
         cy.get("#sec1-1_title").should("have.text", "Section 1.1");
-        cy.get("#act3_title").should("have.text", "Activity 3");
+        cy.get("#act3_title").should("have.text", "Activity 1");
         cy.get("#sec1-2_title").should("have.text", "Section 1.2");
-        cy.get("#aside4_title").should("contain.text", "Aside 4");
-        cy.get("#act5_title").should("have.text", "Activity 5");
-        cy.get("#out6_title").should("have.text", "Outcomes 6");
+        cy.get("#aside4_title").should("contain.text", "Aside 1");
+        cy.get("#act5_title").should("have.text", "Activity 3");
+        cy.get("#out6_title").should("have.text", "Objectives 4");
 
         cy.get("#sec2_title").should("have.text", "Section 2");
 
-        cy.get("#obj7_title").should("have.text", "Objectives 7");
+        cy.get("#obj7_title").should("have.text", "Objectives 1");
         cy.get("#sec2-1_title").should("have.text", "Section 2.1");
+        cy.get("#exp8_title").should("have.text", "Definition 1");
     });
 
     it("Problems tag causes child sections to be rendered as a list", () => {
@@ -841,5 +841,73 @@ describe("Sectioning Tag Tests", { tags: ["@group4"] }, function () {
             "list-style-type",
             "lower-alpha",
         );
+    });
+
+    // A `<cascade>` only reveals its children: it draws no heading and no box
+    // of its own, and a section inside it is drawn at the heading level of the
+    // sections beside it.
+    it("a cascade draws no heading and leaves its sections' levels alone", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    doenetML: `
+    <section name="top">
+      <title>Top</title>
+      <subsection name="beside"><title>Beside</title></subsection>
+      <cascade name="cascade">
+        <subsection name="first"><title>First</title><p name="p1">1+1=<answer name="ans">2</answer></p></subsection>
+        <subsection name="second"><title>Second</title><p name="p2">Revealed</p></subsection>
+      </cascade>
+    </section>
+    `,
+                },
+                "*",
+            );
+        });
+
+        cy.get("#first_title").should("exist");
+
+        cy.get("#cascade").should("match", "div");
+        cy.get("#cascade").children("h1,h2,h3,h4,h5,h6").should("not.exist");
+
+        cy.get("#beside_title").should("match", "h3");
+        cy.get("#first_title").should("match", "h3");
+        cy.get("#second_title").should("match", "h3");
+
+        // The step not yet reached keeps its heading and hides the rest.
+        cy.get("#p1").should("be.visible");
+        cy.get("#p2").should("not.exist");
+    });
+
+    // A container that shows no number of its own passes the numbering of the
+    // divisions around it through, and so does the heading drawn from it.
+    it("headings number the divisions in a div or cascade among the ones beside it", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    doenetML: `
+    <section name="s1" />
+    <section name="s2">
+      <subsection name="a" />
+      <div><subsection name="b" /></div>
+      <cascade><subsection name="c" /></cascade>
+      <subsection name="d" />
+    </section>
+    <div><section name="s3" /></div>
+    <p name="pref"><ref name="r" to="$c" /></p>
+    `,
+                },
+                "*",
+            );
+        });
+
+        cy.get("#s1_title").should("have.text", "Section 1");
+        cy.get("#s2_title").should("have.text", "Section 2");
+        cy.get("#a_title").should("have.text", "Section 2.1");
+        cy.get("#b_title").should("have.text", "Section 2.2");
+        cy.get("#c_title").should("have.text", "Section 2.3");
+        cy.get("#d_title").should("have.text", "Section 2.4");
+        cy.get("#s3_title").should("have.text", "Section 3");
+        cy.get("#pref").should("have.text", "Section 2.3");
     });
 });

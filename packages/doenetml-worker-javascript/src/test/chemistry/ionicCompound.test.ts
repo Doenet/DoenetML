@@ -8,9 +8,12 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 describe("Ionic Compounds tests @group3", async () => {
-    it("answer compounds from atom and ions", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "answer compounds from atom and ions",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <p>What is the ionic compound from <atom name="Li" symbol="Li" /> and <atom name="O" symbol="O" />?
     <answer name="ansLiO" splitSymbols="false"><ionicCompound name="LiO">$Li$O</ionicCompound></answer>
   </p>
@@ -28,95 +31,96 @@ describe("Ionic Compounds tests @group3", async () => {
   </p>
 
   `,
-        });
+            });
 
-        async function test_ionic_compound({
-            name,
-            responseCredits,
-            text,
-            latex,
-            math,
-        }: {
-            name: string;
-            responseCredits: Record<string, number>;
-            text: string;
-            latex: string;
-            math: any;
-        }) {
-            let stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            let mi =
-                stateVariables[await resolvePathToNodeIdx(`ans${name}`)]
-                    .stateValues.inputChildren[0].componentIdx;
-
-            expect(
-                stateVariables[await resolvePathToNodeIdx(`${name}`)]
-                    .stateValues.latex,
-            ).eq(latex);
-            expect(
-                stateVariables[await resolvePathToNodeIdx(`${name}`)]
-                    .stateValues.text,
-            ).eq(text);
-            expect(
-                stateVariables[await resolvePathToNodeIdx(`${name}`)]
-                    .stateValues.math.tree,
-            ).eqls(math);
-
-            for (let resp in responseCredits) {
-                await updateMathInputValue({
-                    componentIdx: mi,
-                    latex: resp,
-                    core,
-                });
-                await submitAnswer({
-                    componentIdx: await resolvePathToNodeIdx(`ans${name}`),
-                    core,
-                });
-                stateVariables = await core.returnAllStateVariables(
+            async function test_ionic_compound({
+                name,
+                responseCredits,
+                text,
+                latex,
+                math,
+            }: {
+                name: string;
+                responseCredits: Record<string, number>;
+                text: string;
+                latex: string;
+                math: any;
+            }) {
+                let stateVariables = await core.returnAllStateVariables(
                     false,
                     true,
                 );
-                expect(
+                let mi =
                     stateVariables[await resolvePathToNodeIdx(`ans${name}`)]
-                        .stateValues.creditAchieved,
-                ).eq(responseCredits[resp]);
+                        .stateValues.inputChildren[0].componentIdx;
+
+                expect(
+                    stateVariables[await resolvePathToNodeIdx(`${name}`)]
+                        .stateValues.latex,
+                ).eq(latex);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx(`${name}`)]
+                        .stateValues.text,
+                ).eq(text);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx(`${name}`)]
+                        .stateValues.math.tree,
+                ).eqls(math);
+
+                for (let resp in responseCredits) {
+                    await updateMathInputValue({
+                        componentIdx: mi,
+                        latex: resp,
+                        core,
+                    });
+                    await submitAnswer({
+                        componentIdx: await resolvePathToNodeIdx(`ans${name}`),
+                        core,
+                    });
+                    stateVariables = await core.returnAllStateVariables(
+                        false,
+                        true,
+                    );
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx(`ans${name}`)]
+                            .stateValues.creditAchieved,
+                    ).eq(responseCredits[resp]);
+                }
             }
-        }
 
-        await test_ionic_compound({
-            name: "LiO",
-            responseCredits: { LiO: 0, "Li O": 0, Li_2O: 1 },
-            latex: "\\text{Li}_{2} \\text{O}",
-            text: "Li_2 O",
-            math: ["*", ["_", "Li", 2], "O"],
-        });
+            await test_ionic_compound({
+                name: "LiO",
+                responseCredits: { LiO: 0, "Li O": 0, Li_2O: 1 },
+                latex: "\\text{Li}_{2} \\text{O}",
+                text: "Li_2 O",
+                math: ["*", ["_", "Li", 2], "O"],
+            });
 
-        await test_ionic_compound({
-            name: "CaP",
-            responseCredits: { CaP: 0, Ca_3P: 0, Ca_3P_2: 1 },
-            latex: "\\text{Ca}_{3} \\text{P}_{2}",
-            text: "Ca_3 P_2",
-            math: ["*", ["_", "Ca", 3], ["_", "P", 2]],
-        });
+            await test_ionic_compound({
+                name: "CaP",
+                responseCredits: { CaP: 0, Ca_3P: 0, Ca_3P_2: 1 },
+                latex: "\\text{Ca}_{3} \\text{P}_{2}",
+                text: "Ca_3 P_2",
+                math: ["*", ["_", "Ca", 3], ["_", "P", 2]],
+            });
 
-        await test_ionic_compound({
-            name: "MgS",
-            responseCredits: { MgS: 0, "Mg S": 1 },
-            latex: "\\text{Mg} \\text{S}",
-            text: "Mg S",
-            math: ["*", "Mg", "S"],
-        });
+            await test_ionic_compound({
+                name: "MgS",
+                responseCredits: { MgS: 0, "Mg S": 1 },
+                latex: "\\text{Mg} \\text{S}",
+                text: "Mg S",
+                math: ["*", "Mg", "S"],
+            });
 
-        await test_ionic_compound({
-            name: "SrI",
-            responseCredits: { SrI: 0, SrI_2: 0, "Sr I_2": 1 },
-            latex: "\\text{Sr} \\text{I}_{2}",
-            text: "Sr I_2",
-            math: ["*", "Sr", ["_", "I", 2]],
-        });
-    });
+            await test_ionic_compound({
+                name: "SrI",
+                responseCredits: { SrI: 0, SrI_2: 0, "Sr I_2": 1 },
+                latex: "\\text{Sr} \\text{I}_{2}",
+                text: "Sr I_2",
+                math: ["*", "Sr", ["_", "I", 2]],
+            });
+        },
+    );
 
     it("warnings", async () => {
         const { core } = await createTestCore({

@@ -22,9 +22,20 @@ interface ErrorSVs {
     args?: DiagnosticArgs | null;
 }
 
-export default React.memo(function Error(props: UseDoenetRendererProps) {
-    let { id, SVs, children } = useDoenetRenderer<ErrorSVs>(props);
+/** What an error box shows: an `_error`'s state, or an error a `<graph>` left out. */
+export interface ErrorMessage {
+    rangeMessage?: string | null;
+    rangeArgs?: ErrorSVs["rangeArgs"];
+    message: string;
+    code?: DiagnosticCode | null;
+    args?: DiagnosticArgs | null;
+}
 
+/**
+ * The box an error is shown in. A `<graph>` shows the errors its points and
+ * the graphs in it left out (DIAGNOSTICS-2.5) in the same box, below its board.
+ */
+export function ErrorMessageBox({ error }: { error: ErrorMessage }) {
     const t = useT();
     const uiLocale = useUiLocale();
     // The box is addressed to whoever is looking at the screen (#1570), so it
@@ -37,56 +48,56 @@ export default React.memo(function Error(props: UseDoenetRendererProps) {
     // reader's language.
     const formatDiagnostic = useDiagnosticFormatter(t, uiLocale);
 
-    let displayedMessage = null;
-
-    if (SVs.showMessage) {
-        let errorStyle: React.CSSProperties = {
-            backgroundColor: "var(--lightRed)",
-            color: "var(--canvasText)",
-            textAlign: "center",
-            borderWidth: 3,
-            borderStyle: "solid",
-            borderColor: "var(--mainRed)",
-        };
-        // An error with no code — anything not yet migrated (#1518) — has
-        // nothing to render from, and the formatter hands `message` straight
-        // back. So does one whose code the negotiated catalogs don't answer
-        // for: the English travels on the record as the fallback.
-        const message = formatDiagnostic({
-            message: SVs.message,
-            code: SVs.code,
-            args: SVs.args,
-        });
-        // Named apart from `SVs.rangeMessage`, which is the English sentence
-        // this falls back to.
-        let locationLine = null;
-        if (SVs.rangeMessage) {
-            locationLine = (
-                <>
-                    <br />
-                    <em>
-                        {SVs.rangeArgs
-                            ? t(
-                                  "error-found-at",
-                                  SVs.rangeArgs,
-                                  SVs.rangeMessage,
-                              )
-                            : SVs.rangeMessage}
-                    </em>
-                </>
-            );
-        }
-        displayedMessage = (
-            <div style={errorStyle} {...chromeLangDir}>
-                <b>{t("error-heading", undefined, "Error")}</b>: {message}
-                {locationLine}
-            </div>
+    let errorStyle: React.CSSProperties = {
+        backgroundColor: "var(--lightRed)",
+        color: "var(--canvasText)",
+        textAlign: "center",
+        borderWidth: 3,
+        borderStyle: "solid",
+        borderColor: "var(--mainRed)",
+    };
+    // An error with no code — anything not yet migrated (#1518) — has
+    // nothing to render from, and the formatter hands `message` straight
+    // back. So does one whose code the negotiated catalogs don't answer
+    // for: the English travels on the record as the fallback.
+    const message = formatDiagnostic({
+        message: error.message,
+        code: error.code,
+        args: error.args,
+    });
+    // Named apart from `error.rangeMessage`, which is the English sentence
+    // this falls back to.
+    let locationLine = null;
+    if (error.rangeMessage) {
+        locationLine = (
+            <>
+                <br />
+                <em>
+                    {error.rangeArgs
+                        ? t(
+                              "error-found-at",
+                              error.rangeArgs,
+                              error.rangeMessage,
+                          )
+                        : error.rangeMessage}
+                </em>
+            </>
         );
     }
+    return (
+        <div style={errorStyle} {...chromeLangDir}>
+            <b>{t("error-heading", undefined, "Error")}</b>: {message}
+            {locationLine}
+        </div>
+    );
+}
+
+export default React.memo(function Error(props: UseDoenetRendererProps) {
+    let { id, SVs, children } = useDoenetRenderer<ErrorSVs>(props);
 
     return (
         <div id={id}>
-            {displayedMessage}
+            {SVs.showMessage ? <ErrorMessageBox error={SVs} /> : null}
             {children}
         </div>
     );

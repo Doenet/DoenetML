@@ -1,0 +1,642 @@
+import { DoenetViewer, DoenetEditor, DoenetExample } from "../../components"
+
+import { ComponentDisplay, AttrPropDisplay } from "../../components"
+
+
+# `<odeSystem>{:dn}`
+
+<ComponentDisplay name='odeSystem'/>
+
+`<odeSystem>{:dn}` computes a numerical solution to a system of ordinary differential equations. The opening `<odeSystem>{:dn}` tag defines a block in which to enter one or more `<rightHandSide>{:dn}` children, representing the successive RHS's of the equations defining the system.
+
+<AttrPropDisplay name='odeSystem'/>
+
+## Examples
+
+### Example: Single ODE system with user-input
+
+
+```doenet-editor-horiz
+<p><mathInput name="ivar" prefill="t"><label>Enter independent variable</label></mathInput></p>
+<p><mathInput name="dvar" prefill="x"><label>Enter dependent variable</label></mathInput></p>
+<p><mathInput name="ic" prefill="1"><label>Enter initial condition, <m>$dvar(0) = </m></label></mathInput></p>
+<p><mathInput name="rhs" prefill="$dvar"><label>Enter the equation's right-hand side, <m>\frac{d $dvar}{d $ivar} = </m></label></mathInput></p>
+<odeSystem name="ode" initialConditions="$ic" independentVariable="$ivar" variables="$dvar">
+  <rightHandSide>$rhs</rightHandSide>
+</odeSystem>
+<number name="zeroFixed" fixed hide>0</number>
+<number name="xPointNonNeg" hide><max>0 $zeroFixed</max></number>
+<graph>
+  <shortDescription>A graph of the numerical solution to the ODE</shortDescription>
+  <function extend="$ode.numericalSolution" name="f" />
+  <point name="p" styleNumber="2" showCoordsWhenDragging="false">($xPointNonNeg, $$f($xPointNonNeg))
+    <label><m>($ivar, $dvar($ivar)) = $p.coords</m></label>
+  </point>
+</graph>
+```
+
+
+
+The attributes and the `<rightHandSide>{:dn}` child of the `<odeSystem>{:dn}` component for a single differential equation are retrieved from user input. A `<function>{:dn}` is then defined by accessing the `numericalSolution` property of the named `<odeSystem>{:dn}` component. The solution can be graphed and evaluated in this manner using typical function evaluation techniques (i.e. by using either the `$$functionName(input)` evaluation reference or the `<evaluate>{:dn}` component.) 
+
+
+
+---
+
+### Example: A spring-mass ODE system problem with validation
+
+
+```doenet-editor-horiz
+<p>A ball weighing <mathInput name="wt" prefill="128"><shortDescription>ball weight in pounds</shortDescription></mathInput> pounds is suspended from a spring. The spring, with constant <m>k = </m><mathInput name="k" prefill="64"><shortDescription>spring constant</shortDescription></mathInput> <m>\frac{\text{lb}}{\text{ft}}</m> stretches <mathInput name="s1" prefill="2"><shortDescription>initial stretch in feet</shortDescription></mathInput> feet from its initial, unweighted length. The ball is then placed in motion by compressing the spring <mathInput name="s2" prefill="-0.5"><shortDescription>compression in feet</shortDescription></mathInput> feet <em>upwards</em> from equilibrium, and then released.</p>
+<p>Find the vertical position of the ball at time <m>t = </m> <mathInput name="t" prefill="pi/12"><shortDescription>time in seconds</shortDescription></mathInput> seconds.<footnote>Adapted from: Bronson, R. (1988). Chapter 11. In 2500 solved problems in differential equations (p. 255). McGraw-Hill. </footnote></p>
+
+<setup>
+  <math name="m">$wt/32</math>
+  <math name="kOverM" simplify>$k/$m</math>
+</setup>
+
+<odeSystem name="springMass" hideInitialCondition variables="x v" initialConditions="$s2 0">
+  <rightHandSide>v</rightHandSide>
+  <rightHandSide>-$kOverM x</rightHandSide>
+</odeSystem>
+<p><answer name="position" allowedErrorInNumbers="0.001"><label><m>x($t) = </m></label>$$springMass.numericalSolutions[1]($t)</answer></p>
+<solution>$$springMass.numericalSolutions[1]($t) <m>\text{ft}</m></solution>
+```
+
+```yaml expect
+expect: {}
+steps:
+    - { do: typeMath, name: position, value: "-0.25", expect: {} }
+    - { do: submit, name: position, expect: { references: [{ ref: $position.creditAchieved, value: 1 }] } }
+    - { do: typeMath, name: position, value: "-0.3", expect: {} }
+    - { do: submit, name: position, expect: { references: [{ ref: $position.creditAchieved, value: 0 }] } }
+```
+
+
+
+A linear spring-mass system is modeled as a `<odeSystem>{:dn}` with two `<rightHandSide>{:dn}` children. 
+The problem is customizable via math inputs embedded in the problem statement. Note that, given the numerical 
+nature of the solution process for the `<odeSystem>{:dn}` component, an error allowance must be provided 
+in the `<answer>{:dn}` component using the `allowedErrorInNumbers` attribute. Without it, an exact answer may 
+not match the computed one.
+
+
+
+---
+
+### Example: A simple pendulum ODE System
+
+
+```doenet-editor-horiz
+<p>Let <m>\frac{g}{l} = 20</m> for a given pendulum. Then,
+<odeSystem name="pendulum" hideInitialCondition variables="theta omega" initialConditions="1 1" maxIterations="10000"> 
+  <rightHandSide>omega</rightHandSide>
+  <rightHandSide>-20 sin(theta)</rightHandSide> 
+</odeSystem></p>
+
+  <function extend="$pendulum.numericalSolutions[1]" name="thetaFn" />
+  <function extend="$pendulum.numericalSolutions[2]" name="omegaFn" />
+
+<p>Explore the state of the pendulum</p>
+<slider name="t" from="0" to="10" step="0.1"><label>t</label></slider>
+<p><m>\theta($t) = 
+<wrapNumberPeriodic name="theta" lowerValue="-pi" upperValue="pi">
+  $$thetaFn($t)
+</wrapNumberPeriodic>
+</m></p>
+<p><m>\omega($t) = <math name="omega">$$omegaFn($t)</math></m></p>
+```
+
+
+
+This example illustrates the use of `<odeSystem>{:dn}` for a second-order nonlinear differential equation arising 
+from the motion of a simple pendulum without damping 
+$$
+\frac{d^2 \theta}{d t^2} + \frac{g}{l} \sin(\theta) = 0
+$$
+where $\theta$ is the angle of the pendulum, $g$ is the acceleration due to gravity, and $l$ is the length of the pendulum.
+
+
+Making the substitution $\frac{d^2 \theta}{d t^2} = \frac{d \omega}{d t}$ results in a first-order system of two equations,
+```math
+\begin{align*}
+  \frac{d \theta}{d t} &= \omega\\
+  \frac{d \omega}{d t}  &= - \frac{g}{l} \sin(\theta).
+\end{align*}
+```
+
+
+
+The right-hand side of these two equations are entered into the `<odeSystem>{:dn}` component as `<rightHandSide>{:dn}` children. 
+The order of the children should match the order of the dependent variables listed in the `variables` attribute 
+of the `<odeSystem>{:dn}` component definition. In this example, we have `variables="theta omega"`, so the right-hand 
+side equation for $\frac{d \theta}{d t}$ is listed as the first child, and the right-hand side for $\frac{d \omega}{d t}$ is 
+listed as the second child.
+
+
+
+---
+
+### Example: Animated simple pendulum - simulation
+
+
+```doenet-editor-horiz
+<odeSystem name="pendulum" hideInitialCondition variables="theta omega" initialConditions="1 1" maxIterations="10000">
+  <rightHandSide>omega</rightHandSide>
+  <rightHandSide>-20 sin(theta)</rightHandSide>
+</odeSystem>
+
+<setup>
+  <function extend="$pendulum.numericalSolutions[1]" name="thetaFn" />
+  <function extend="$pendulum.numericalSolutions[2]" name="omegaFn" />
+</setup>
+
+<p>State of the pendulum</p>
+<p>t = <number name="t">0</number></p>
+<p><m>\theta($t) = 
+<wrapNumberPeriodic name="theta" lowerValue="-pi" upperValue="pi">
+  $$thetaFn($t)
+</wrapNumberPeriodic>
+</m></p>
+<p><m>\omega($t) = <math name="omega">$$omegaFn($t)</math></m></p>
+<p>Scroll down to view the animated simulation.</p>
+<animateFromSequence hide target="$t" from="0" step="0.1" to="10" animationInterval="100" name="animate" />
+<callAction actionName="startAnimation" target="$animate"><label>Start animation</label></callAction>
+<callAction actionName="stopAnimation" target="$animate"><label>Stop animation</label></callAction>
+<p>Simulation</p>
+  <graph displayXAxis="false" displayYAxis="false" xMin="-1" xMax="1" yMin="-1" yMax="1" fixAxes>
+    <shortDescription>An animated pendulum simulation</shortDescription>
+    <point name="mid" fixed styleNumber="4">(0,0)</point>
+    <point name="end" fixed x="0.5 sin($theta)" y="-0.5 cos($theta)" hide />
+    <lineSegment endpoints="$mid $end" fixed styleNumber="4" />
+    <circle radius="0.08" center="$end" filled styleNumber="4" />
+    <angle radius="0.25" through="$end $mid (0,-1)">
+      <label><m>\theta=$theta</m></label>
+    </angle>  
+</graph>
+```
+
+
+
+Refer to the previous example for the setup of the `<odeSystem>{:dn}` component for this problem. In this example, the time parameter defined by the `<number>{:dn}` `t` is animated with the `<animateFromSequence/>{:dn}` component, which in turn animates $\theta(t)$. The simulated pendulum illustrates the angle.
+
+
+
+---
+
+### Example: Animated simple pendulum - phase plane
+
+
+```doenet-editor-horiz
+<odeSystem name="pendulum" hideInitialCondition variables="theta omega" initialConditions="$IC.x $IC.y" maxIterations="10000">
+  <rightHandSide>omega</rightHandSide>
+  <rightHandSide>-20 sin(theta)</rightHandSide>
+</odeSystem>
+
+<setup>
+  <function extend="$pendulum.numericalSolutions[1]" name="thetaFn" />
+  <function extend="$pendulum.numericalSolutions[2]" name="omegaFn" />
+</setup>
+
+<p>State of the pendulum</p>
+<p>t = <number name="t">0</number></p>
+<p><m>\theta($t) = 
+<wrapNumberPeriodic name="theta" lowerValue="-pi" upperValue="pi">
+  $$thetaFn($t)
+</wrapNumberPeriodic>
+</m></p>
+<p><m>\omega($t) = <math name="omega">$$omegaFn($t)</math></m></p>
+<p>Scroll down to view the animated phase plane.</p>
+<animateFromSequence hide target="$t" from="0" step="0.1" to="10" animationInterval="100" name="animate" />
+<callAction actionName="startAnimation" target="$animate"><label>Start animation</label></callAction>
+<callAction actionName="stopAnimation" target="$animate"><label>Stop animation</label></callAction>
+<p>Phase plane</p>
+<graph xMax="pi" xMin="-pi" fixAxes>
+  <shortDescription>Phase plane of the pendulum's angle and angular velocity</shortDescription>
+  <xLabel><m>\theta</m></xLabel>
+  <yLabel><m>\omega</m></yLabel>
+  <point name="IC" layer="1" coords="(1,1)" labelPosition="top" styleNumber="3" showCoordsWhenDragging="false">
+    <label><m>(\theta(0),\omega(0))</m></label>
+    <constrainToGraph buffer="0" />
+  </point>
+  <curve parMax="10">
+    <wrapFunctionPeriodic lowerValue="-pi" upperValue="pi">
+      $thetaFn
+    </wrapFunctionPeriodic>
+    $omegaFn
+  </curve>
+  <point x="$theta" y="$$omegaFn($t)" styleNumber="2" draggable="false" labelPosition="top">
+    <label><m>(\theta($t), \omega($t))</m></label>
+  </point>
+</graph>
+```
+
+
+
+Refer to the example titled "A simple pendulum ODE system" for the setup of the `<odeSystem>{:dn}` component for this problem. In this example, the time parameter defined by the `<number>{:dn}` `t` is animated with the `<animateFromSequence/>{:dn}` component, which in turn animates $\theta(t)$ and $\omega(t)$. The trajectory in the phase plane is then graphed as a parametric `<curve>{:dn}` with the horizontal coordinate given by the numerical solution for $\theta(t)$ and the vertical coordinate given by the numerical solution for $\omega(t)$.
+
+
+
+---
+
+### Example: Animated simple pendulum - angle v. time
+
+
+```doenet-editor-horiz
+<odeSystem name="pendulum" hideInitialCondition variables="theta omega" initialConditions="$ic_t_theta.y 1" maxIterations="10000">
+  <rightHandSide>omega</rightHandSide>
+  <rightHandSide>-20 sin(theta)</rightHandSide>
+</odeSystem>
+
+<setup>
+  <function extend="$pendulum.numericalSolutions[1]" name="thetaFn" />
+  <function extend="$pendulum.numericalSolutions[2]" name="omegaFn" />
+</setup>
+
+<p>State of the pendulum</p>
+<p>t = <number name="t">0</number></p>
+<p><m>\theta($t) = 
+<wrapNumberPeriodic name="theta" lowerValue="-pi" upperValue="pi">
+  $$thetaFn($t)
+</wrapNumberPeriodic>
+</m></p>
+<p><m>\omega($t) = <math name="omega">$$omegaFn($t)</math></m></p>
+<p>Scroll down to view the animated <m>\theta\; v.\;t</m> graph.</p>
+<animateFromSequence hide target="$t" from="0" step="0.1" to="10" animationInterval="100" name="animate" />
+<callAction actionName="startAnimation" target="$animate"><label>Start animation</label></callAction>
+<callAction actionName="stopAnimation" target="$animate"><label>Stop animation</label></callAction>
+
+<setup>
+  <number name="zeroFixed" fixed>0</number>
+  <number name="dv" fixed>1</number>
+</setup>
+
+<p>Angle versus time</p>
+<graph xMin="-1.1" xMax="10" yMin="-pi" yMax="pi" fixAxes>
+  <shortDescription>Pendulum's angle as a function of time</shortDescription>
+  <xLabel><m>t</m></xLabel>
+  <yLabel><m>\theta</m></yLabel>
+  <curve>
+    <wrapFunctionPeriodic lowerValue="-pi" upperValue="pi">
+      $thetaFn
+    </wrapFunctionPeriodic>
+  </curve>
+  <point name="ic_t_theta" layer="1" x="$zeroFixed" y="1" styleNumber="6" labelPosition="upperleft">
+    <label><m>\theta(0)</m></label>
+  </point>
+  <point x="$t" y="$theta" styleNumber="2" layer="2" labelPosition="upperLeft">
+    <label><m>\theta($t)</m></label>
+    <constrainTo>
+      <regionHalfPlane />
+    </constrainTo>
+  </point>
+</graph>
+```
+
+
+
+A point moving along the $\theta \;v.\; t$ function corresponding to the pendulum's motion from the previous example is rendered on a `<graph>{:dn}` by animating the time parameter defined by the `<number>{:dn}` `t`.
+
+
+
+---
+
+### Example: independentVariable
+
+
+```doenet-editor-horiz
+<odeSystem name="ode" independentVariable="x" variables="y" initialConditions="0">
+  <rightHandSide>
+    x^2 - (1/6)x^3
+  </rightHandSide>
+</odeSystem>
+```
+
+
+
+The default independent variable is $t$. To employ a different independent variable, use the `independentVariable` attribute.
+
+
+
+---
+
+### Example: initialIndependentVariableValue
+
+
+```doenet-editor-horiz
+<p><mathInput name="t0" prefill="0"><label><m>t_0 = </m></label></mathInput></p>
+<p><mathInput name="tf" prefill="10"><label><m>t_f = </m></label></mathInput></p>
+<odeSystem name="ode" initialConditions="1" initialIndependentVariableValue="$t0" variables="x">
+  <rightHandSide>2t+3</rightHandSide>
+</odeSystem>
+<p>We started with 
+<m>x($ode.initialIndependentVariableValue) = 1</m></p>
+<p>We end with
+<m>x($tf) = $$(ode.numericalSolution)($tf)</m></p>     
+```
+
+
+
+The default initial value for the independent variable is $0$. To employ a different initial value, use the `initialIndependentVariableValue` attribute.
+
+
+
+---
+
+### Example: chunkSize
+
+
+```doenet-editor-horiz
+<p>To successfully integrate to <m>t=20</m> with a tolerance of 0.000001, you must either decrease <attr>chunkSize</attr> or increase <attr>maxIterations</attr>.</p>
+<p><mathInput name="t" prefill="10"><label>t</label></mathInput></p>
+<p>
+  <mathInput name="tol" parseScientificNotation prefill="1E-6"><label>tolerance</label></mathInput>
+  <em>(default = <m>0.000001</m>)</em>
+</p>
+<p><mathInput name="maxIter" prefill="1000"><label>maxIterations</label></mathInput>
+  <em>(default = <m>1000</m>)</em>
+</p>
+<slider name="chunkSize" initialValue="10" from="1" to="100"><label>chunkSize</label></slider>
+<p><em>(default <c>chunkSize</c> = <m>10</m>)</em></p>
+<odeSystem name="ode" initialConditions="1" maxIterations="$maxIter" tolerance="$tol" chunkSize="$chunkSize">
+  <rightHandSide>x</rightHandSide>
+</odeSystem>
+<function name="f" extend="$ode.numericalSolutions[1]" displayDecimals="8" hide />
+<p><m>f($t) = <number name="apxNum">$$f($t)</number></m></p>
+<p>Exact answer: <m>e^{$t} = <number name="exactNum" displayDecimals="8" styleNumber="2">e^($t)</number></m></p>
+<p>Absolute tolerance <m> = \pm <number displayDecimals="8">$tol $exactNum</number></m></p>
+<p>Error <m> = <number displayDecimals="8">$exactNum - $apxNum</number></m></p>
+<p>
+  <answer allowedErrorInNumbers="$tol">
+    <label>Check if tolerance achieved</label>
+    <when>$apxNum = $exactNum</when>
+  </answer>
+</p>
+```
+
+
+
+The solution to an ODE is calculated numerically in batches of the size given by the `chunkSize` attribute, which defaults to $10$.  Each chunk is an interval where the independent variable changes by `chunkSize`.  For each chunk, the numerical algorithm will use as many iterations as needed (up to the maximum number of iterations determined by the `maxIterations` attribute) to a achieve an error tolerance determined by the `tolerance` attribute.  If this tolerance is not achieved, the evaluation of numerical solutions returns `NaN`.  The algorithm may be able to integrate to larger values of the independent variable by increasing `maxIterations` or decreasing `chunkSize` (or by increasing `tolerance`).
+
+
+
+---
+
+### Example: tolerance
+
+
+```doenet-editor-horiz
+<p>To successfully integrate to <m>t=20</m>, you must increase the tolerance above 0.000001 (alternatively, decrease <attr>chunkSize</attr> or increase <attr>maxIterations</attr>).</p>
+<p><mathInput name="t" prefill="10"><label>t</label></mathInput></p>
+<p>
+  <mathInput name="tol" parseScientificNotation prefill="1E-6"><label>tolerance</label></mathInput>
+  <em>(default = <m>0.000001</m>)</em>
+</p>
+<p><mathInput name="maxIter" prefill="1000"><label>maxIterations</label></mathInput>
+  <em>(default = <m>1000</m>)</em>
+</p>
+<p><mathInput name="chunkSize" prefill="10"><label>chunkSize</label></mathInput>
+  <em>(default = <m>10</m>)</em>
+</p>
+<odeSystem name="ode" initialConditions="1" maxIterations="$maxIter" tolerance="$tol" chunkSize="$chunkSize">
+  <rightHandSide>x</rightHandSide>
+</odeSystem>
+<function name="f" extend="$ode.numericalSolutions[1]" displayDecimals="8" hide />
+<p><m>f($t) = <number name="apxNum" renderAsMath>$$f($t)</number></m></p>
+<p>Exact answer: <m>e^{$t} = <number name="exactNum" displayDecimals="8" renderAsMath styleNumber="2">e^($t)</number></m></p>
+<p>Absolute tolerance <m> = \pm <number displayDecimals="8">$tol $exactNum</number></m></p>
+<p>Error <m> = <number displayDecimals="8">$exactNum - $apxNum</number></m></p>
+<p>
+  <answer allowedErrorInNumbers="$tol">
+    <label>Check if tolerance achieved</label>
+    <when>$apxNum = e^($t)</when>
+  </answer>
+</p>
+```
+
+
+
+The `tolerance` attribute may be adjusted to obtain convergence of solutions if the default tolerance of $10^{-6}$ is inadequate. (For example, try evaluating $f(20)$ in the example above.) The tolerance is the acceptable relative local error for the solution.
+
+
+If solutions do not converge for the specified combination of solution parameters, including the `tolerance` attribute, the evaluation of numerical solutions returns `NaN`.
+
+
+
+---
+
+### Example: maxIterations
+
+
+```doenet-editor-horiz
+<p>To successfully integrate to <m>t=20</m> with a tolerance of 0.000001, you must either decrease <attr>chunkSize</attr> or increase <attr>maxIterations</attr>.</p>
+<p><mathInput name="t" prefill="10"><label>t</label></mathInput></p>
+<p>
+  <mathInput name="tol" parseScientificNotation prefill="1E-6"><label>tolerance</label></mathInput>
+  <em>(default = <m>0.000001</m>)</em>
+</p>
+<p><mathInput name="maxIter" prefill="1000"><label>maxIterations</label></mathInput>
+  <em>(default = <m>1000</m>)</em>
+</p>
+<p><mathInput name="chunkSize" prefill="10"><label>chunkSize</label></mathInput>
+  <em>(default = <m>10</m>)</em>
+</p>
+<odeSystem name="ode" initialConditions="1" maxIterations="$maxIter" tolerance="$tol" chunkSize="$chunkSize">
+  <rightHandSide>x</rightHandSide>
+</odeSystem>
+<function name="f" extend="$ode.numericalSolutions[1]" displayDecimals="8" hide />
+<p><m>f($t) = <number name="apxNum" renderAsMath>$$f($t)</number></m></p>
+<p>Exact answer: <m>e^{$t} = <number name="exactNum" displayDecimals="8" renderAsMath styleNumber="2">e^($t)</number></m></p>
+<p>Absolute tolerance <m> = \pm <number displayDecimals="8">$tol $exactNum</number></m></p>
+<p>Error <m> = <number displayDecimals="8">$exactNum - $apxNum</number></m></p>
+<p>
+  <answer allowedErrorInNumbers="$tol">
+    <label>Check if tolerance achieved</label>
+    <when>$apxNum = e^($t)</when>
+  </answer>
+</p>
+```
+
+
+
+The `maxIterations` attribute may be adjusted to obtain convergence of solutions if the default number of iterations ($1000$) is inadequate for the desired tolerance. (For example, try evaluating $f(20)$ in the example above.) 
+
+
+If solutions do not converge for the specified combination of solution parameters, including the `maxIterations` attribute, the evaluation of numerical solutions returns `NaN`.
+
+
+The `maxIterations` attribute is the maximum number of iterations the solution algorithm will attempt to achieve the prescribed `tolerance` for each batch of the size given by `chunkSize`.  For this reason, one can also decrease `chunkSize` to help achieve the required `tolerance`.
+
+
+
+---
+
+### Example: hideInitialCondition
+
+
+```doenet-editor-horiz
+<odeSystem name="ode" initialConditions="1"  hideInitialCondition="$hic" initialIndependentVariableValue="0" variables="x">
+  <rightHandSide>2t+3</rightHandSide>
+</odeSystem>
+<p>Given <m>x(10) = $$ode.numericalSolutions[1](10)</m>,</p>
+<p>
+  <answer><label><m>x(0) = </m></label>$ode.initialConditions</answer>
+</p>
+<booleanInput name="hic" prefill="true"><label>Hide initial condition</label></booleanInput>
+```
+
+
+
+Use the `hideInitialCondition` attribute to suppress rendering of the initial conditions below the differential equations.
+
+
+
+---
+
+### Example: initialConditions
+
+
+```doenet-editor-horiz
+<p>Enter initial conditions:</p>
+<p><mathInput name="ic1" prefill="0"><label><m>x(0) = </m></label></mathInput></p>
+<p><mathInput name="ic2" prefill="1"><label><m>y(0) = </m></label></mathInput></p>
+<odeSystem name="ode" initialConditions="$ic1 $ic2"  variables="x y">
+  <rightHandSide>2x - 5y - sin(2t)</rightHandSide>
+  <rightHandSide>x - 2y + t</rightHandSide>
+</odeSystem>   
+<p><mathInput name="t"><label><m>t = </m></label></mathInput></p>
+<p><m>x($t) = $$ode.numericalSolutions[1]($t)</m></p>
+<p><m>y($t) = $$ode.numericalSolutions[2]($t)</m></p>
+```
+
+
+
+The `initialConditions` attribute gives the initial value of each dependent variable, $0$ where none is written. Initial conditions should be listed in the attribute in the same order that the associated equations appear as `<rightHandSide>{:dn}` children in the `<odeSystem>{:dn}` block.
+
+
+
+---
+
+### Example: variables
+
+
+```doenet-editor-horiz
+<number name="g" hide>9.8</number>
+<odeSystem name="ode" variables="x v" initialConditions="0 0">
+  <rightHandSide>v</rightHandSide>
+  <rightHandSide>$g/5 (x/2 + 1)</rightHandSide>
+</odeSystem>
+<p><mathInput name="t"><label><m>t = </m></label></mathInput></p>
+<p><m>x($t) = $$ode.numericalSolutions[1]($t)</m></p>
+<p><m>v($t) = $$ode.numericalSolutions[2]($t)</m></p>
+```
+
+
+
+The `variables` attribute names the dependent variables. Without it they are $x$, $y$ and $z$ for up to three equations, and $x_1$, $x_2$ and so on for more. Each dependent variable should be listed in the `variables` attribute in the same order that the associated equations appear as `<rightHandSide>{:dn}` children in the `<odeSystem>{:dn}` block.
+
+
+
+---
+
+### Example: Attributes as properties
+
+
+```doenet-editor-horiz
+<odeSystem name="pendulum" hideInitialCondition variables="theta omega" initialConditions="1 1" maxIterations="10000"> 
+  <rightHandSide>omega</rightHandSide>
+  <rightHandSide>-20 sin(theta)</rightHandSide> 
+</odeSystem>
+<p><c>independentVariable</c> = $pendulum.independentVariable</p>
+<p><c>initialIndependentVariableValue</c> = $pendulum.initialIndependentVariableValue</p>
+<p><c>chunkSize</c> = $pendulum.chunkSize</p>
+<p><c>tolerance</c> = $pendulum.tolerance</p>
+<p><c>maxIterations</c> = $pendulum.maxIterations</p>
+<p><c>hideInitialCondition</c> = $pendulum.hideInitialCondition</p>
+<p><c>initialConditions</c> = $pendulum.initialConditions</p>
+<p><c>variables</c> = $pendulum.variables</p>
+```
+
+
+
+The attributes listed in the example above are also available as properties.
+
+
+
+---
+
+### Example: rhss
+
+
+```doenet-editor-horiz
+<number name="g" hide>9.8</number>
+<odeSystem name="ode" variables="x v" initialConditions="0 0" hideInitialCondition>
+  <rightHandSide>v</rightHandSide>
+  <rightHandSide>$g/5 (x/2 + 1)</rightHandSide>
+</odeSystem>
+<p><c>rhss</c> = 
+  $ode.rhss</p>
+<p><c>rhss[1]</c> = $ode.rhss[1]</p>
+<p><c>rhss[2]</c> = $ode.rhss[2]</p>      
+```
+
+
+
+The `rhss` property stores/renders the right-hand side children of the `<odeSystem>{:dn}` in an array.
+
+
+
+---
+
+### Example: latex
+
+
+```doenet-editor-horiz
+<number name="g" hide>9.8</number>
+<odeSystem name="ode" variables="x v" initialConditions="0 0">
+  <rightHandSide>v</rightHandSide>
+  <rightHandSide>$g/5 (x/2 + 1)</rightHandSide>
+</odeSystem>
+<p><c>latex</c> = $ode.latex</p>
+```
+
+
+
+The `latex` property stores/renders the LaTeX of the `<odeSystem>{:dn}`.
+
+
+
+---
+
+### Example: numericalSolutions
+
+
+```doenet-editor-horiz
+<number name="g" hide>9.8</number>
+<odeSystem name="ode" variables="x v" initialConditions="0 0">
+  <rightHandSide>v</rightHandSide>
+  <rightHandSide>$g/5 (x/2 + 1)</rightHandSide>
+</odeSystem>
+<p><mathInput name="t"><label><m>t = </m></label></mathInput></p>
+<p>Accessing numerical solutions, method 1:</p>
+<p><m>x($t) = $$ode.numericalSolutions[1]($t)</m></p>
+<p><m>v($t) = $$ode.numericalSolutions[2]($t)</m></p>
+<p>Accessing numerical solutions, method 2:</p>
+
+  <function name="position" extend="$ode.numericalSolutions[1]" />
+  <function name="velocity" extend="$ode.numericalSolutions[2]" />
+
+<p><m>x($t) = $$position($t)</m></p>
+<p><m>v($t) = $$velocity($t)</m></p>
+<p>An alternative way to evaluate:</p>
+<p><m>x($t) = <evaluate function="$position" input="$t" /></m></p>
+<p><m>v($t) = <evaluate function="$velocity" input="$t" /></m></p>
+```
+
+
+
+The `numericalSolutions` property is an array of functions corresponding 
+to numerical solutions for each dependent variable in the system. To access the 
+computed solutions of the system, use function evaluation with `$odeSystemName.numericalSolutions[i]` for 
+the $i^{th}$ function, or define new functions referencing the `numericalSolutions[i]` property with the `extend` attribute.
+

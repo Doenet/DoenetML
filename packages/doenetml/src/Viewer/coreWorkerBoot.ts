@@ -185,6 +185,103 @@ export const CORE_START_FAILED_BUSY_MESSAGE =
     "may help once the other documents have finished.";
 
 /**
+ * English fallback for `core-start-failed-retry` — what the first failure
+ * says, beside the button that starts the document over (#1712). It drops the
+ * advice to reload that {@link CORE_START_FAILED_MESSAGE} carries: reloading
+ * restarts every other document on the page, which on a busy page is what
+ * produced the failure, and the button costs a core rather than a bundle.
+ */
+export const CORE_START_FAILED_RETRY_MESSAGE =
+    "This document could not be started.";
+
+/**
+ * English fallback for `core-start-failed-busy-retry` — the contended variant
+ * of {@link CORE_START_FAILED_RETRY_MESSAGE}, naming the contention for the
+ * same reason {@link CORE_START_FAILED_BUSY_MESSAGE} does.
+ */
+export const CORE_START_FAILED_BUSY_RETRY_MESSAGE =
+    "This document could not be started. Several documents were starting " +
+    "at once, which can take longer on a slower device.";
+
+/**
+ * The `name` the worker gives an error that came from building the document.
+ * Kept in step with `DOCUMENT_BUILD_ERROR_NAME` in `@doenet/doenetml-worker`;
+ * duplicated as a literal rather than imported so this module, which the
+ * viewer's boot path loads eagerly, does not pull in the worker bundle.
+ */
+const DOCUMENT_BUILD_ERROR_NAME = "DoenetDocumentBuildError";
+
+/**
+ * Did this failure come from building the document, rather than from the worker
+ * being unwell?
+ *
+ * It decides whether to retry at all. A worker that died mid-handshake deserves
+ * another attempt with a fresh one; a document that cannot be built fails
+ * identically every time, so the attempts -- and the reader's "Try again" after
+ * them -- are spent on something that cannot succeed. Worse, the reader is then
+ * told to reload, which does the same thing more slowly (#1920).
+ */
+export function isDocumentBuildFailure(err: unknown): boolean {
+    return (
+        typeof err === "object" &&
+        err !== null &&
+        (err as { name?: unknown }).name === DOCUMENT_BUILD_ERROR_NAME
+    );
+}
+
+/**
+ * English fallback for `core-start-failed-document` -- shown when the document
+ * itself could not be built. It offers no retry and advises no reload, because
+ * neither can work: the same source through the same code fails the same way.
+ *
+ * What it does instead is say so, and leave room for the cause, which
+ * `DocViewer` appends. Until now that cause reached `console.error` and nowhere
+ * else, and an author writing DoenetML does not open the console -- so the one
+ * piece of information that would let them fix it was the one piece that never
+ * arrived.
+ */
+export const CORE_START_FAILED_DOCUMENT_MESSAGE =
+    "This document could not be built. There is a problem in the document itself, " +
+    "so reloading will not help.";
+
+/**
+ * English fallback for `document-stopped` -- shown in place of a document that
+ * was working until an update created a circular dependency in it, which stops
+ * the document (the core's `documentStopped` notice). `DocViewer` appends the
+ * cause, as it does for `core-start-failed-document`.
+ */
+export const DOCUMENT_STOPPED_MESSAGE =
+    "This document stopped working because of a problem in the document itself.";
+
+/** English fallback for `core-start-retry` — the retry button's label. */
+export const CORE_START_RETRY_MESSAGE = "Try again";
+
+/**
+ * English fallback for `saved-state-unavailable` — the lead-in of the notice
+ * shown beside a working document whose saved work the host could not
+ * produce (#1741). The host's own wording follows it, so this says only what
+ * was lost; grouped with the messages above because `DocViewer` renders all
+ * of them and translates each before showing it.
+ */
+export const SAVED_STATE_UNAVAILABLE_MESSAGE =
+    "Your saved work could not be loaded.";
+
+/** Untranslated fallback for `saved-state-from-older-version`. */
+export const STATE_FROM_OLDER_VERSION_FALLBACK =
+    "It was saved by an earlier version of Doenet, so this activity has started fresh.";
+
+/**
+ * English fallback for `saved-state-held` — said beside the notice above while
+ * the viewer is holding back its state reports so as not to overwrite saved
+ * work it could not load (#2759).
+ */
+export const SAVED_STATE_HELD_MESSAGE =
+    "Your saved work is being kept, so nothing you do here is saved unless you replace it.";
+
+/** English fallback for `saved-state-replace` — the button that ends the hold. */
+export const SAVED_STATE_REPLACE_MESSAGE = "Replace saved work with this";
+
+/**
  * Resolve/reject with `task()`, but reject with a timeout error if it does
  * not settle within `ms`. The underlying promise is left to settle on its
  * own — we attach a (post-timeout no-op) handler so a late rejection is never
@@ -201,16 +298,32 @@ export const CORE_START_FAILED_BUSY_MESSAGE =
  * (or a rejection) leaves the original deadline alone. Widening only ever
  * grants more time, so a task can never be cut short by an answer that arrives
  * late.
+ *
+ * `restartAt` is for a task that spends its first stretch waiting its turn
+ * (#1533): a boot restarted mid-handshake queues behind the initialization
+ * already in flight on its worker, and that wait is not the work the budget
+ * was sized for. When it resolves, the budget in force is counted from that
+ * moment. The wait itself stays bounded — until the turn comes, the deadline
+ * is the one the task started with — so a task whose turn never comes still
+ * times out.
  */
 export function withTimeout<T>(
     task: () => Promise<T>,
     ms: number,
     label: string,
-    widenedMs?: Promise<number> | null,
+    {
+        widenedMs,
+        restartAt,
+    }: {
+        widenedMs?: Promise<number> | null;
+        restartAt?: Promise<void> | null;
+    } = {},
 ): Promise<T> {
     return new Promise<T>((resolve, reject) => {
         let settled = false;
-        const startedAt = Date.now();
+        // When the budget in force started counting: at the call, until
+        // `restartAt` moves it.
+        let startedAt = Date.now();
         // The budget currently in force — reported in the timeout message, so
         // a reader sees the deadline that actually expired rather than the one
         // the attempt started with.
@@ -233,10 +346,10 @@ export function withTimeout<T>(
                 }
                 budgetMs = wider;
                 clearTimeout(timer);
-                // Measured from the original start, not from now: the wider
-                // budget is what this attempt should have had all along, and
-                // restarting the clock would hand it the time already spent
-                // twice over.
+                // Measured from the start of the clock in force, not from
+                // now: the wider budget is what this attempt should have had
+                // all along, and restarting the clock would hand it the time
+                // already spent twice over.
                 timer = setTimeout(
                     expire,
                     Math.max(0, startedAt + wider - Date.now()),
@@ -246,6 +359,22 @@ export function withTimeout<T>(
                 // A budget that never arrives just leaves the deadline as it
                 // was; the handler only satisfies "no fire-and-forget
                 // promises".
+            });
+        restartAt
+            ?.then(() => {
+                if (settled) {
+                    return;
+                }
+                // The budget in force, counted from now. The wait is over,
+                // and the deadline was bounding it until this moment; a
+                // widening that lands later measures from here.
+                startedAt = Date.now();
+                clearTimeout(timer);
+                timer = setTimeout(expire, budgetMs);
+            })
+            .catch(() => {
+                // A turn that never comes leaves the deadline as it was; the
+                // handler only satisfies "no fire-and-forget promises".
             });
         task().then(
             (value) => {

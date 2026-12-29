@@ -1652,10 +1652,10 @@ describe("MathInput tag tests @group3", async () => {
         expect(
             stateVariables[await resolvePathToNodeIdx("pMatrix")].stateValues
                 .text,
-        ).eq("Matrix: [ [ a, b ], [ c, d ] ]");
+        ).eq("Matrix: [[a, b], [c, d]]");
         expect(
             stateVariables[await resolvePathToNodeIdx("pRow")].stateValues.text,
-        ).eq("Row: ");
+        ).eq("Row: ＿");
         expect(
             stateVariables[await resolvePathToNodeIdx("pEntry")].stateValues
                 .text,
@@ -1670,7 +1670,7 @@ describe("MathInput tag tests @group3", async () => {
         stateVariables = await core.returnAllStateVariables(false, true);
         expect(
             stateVariables[await resolvePathToNodeIdx("pRow")].stateValues.text,
-        ).eq("Row: [ [ c, d ] ]");
+        ).eq("Row: [[c, d]]");
         expect(
             stateVariables[await resolvePathToNodeIdx("pEntry")].stateValues
                 .text,
@@ -1698,10 +1698,10 @@ describe("MathInput tag tests @group3", async () => {
         expect(
             stateVariables[await resolvePathToNodeIdx("pMatrix")].stateValues
                 .text,
-        ).eq("Matrix: [ [ a, b ], [ x, d ] ]");
+        ).eq("Matrix: [[a, b], [x, d]]");
         expect(
             stateVariables[await resolvePathToNodeIdx("pRow")].stateValues.text,
-        ).eq("Row: [ [ x, d ] ]");
+        ).eq("Row: [[x, d]]");
         expect(
             stateVariables[await resolvePathToNodeIdx("pEntry")].stateValues
                 .text,
@@ -1716,7 +1716,7 @@ describe("MathInput tag tests @group3", async () => {
         stateVariables = await core.returnAllStateVariables(false, true);
         expect(
             stateVariables[await resolvePathToNodeIdx("pRow")].stateValues.text,
-        ).eq("Row: [ [ a, b ] ]");
+        ).eq("Row: [[a, b]]");
         expect(
             stateVariables[await resolvePathToNodeIdx("pEntry")].stateValues
                 .text,
@@ -1735,10 +1735,10 @@ describe("MathInput tag tests @group3", async () => {
         expect(
             stateVariables[await resolvePathToNodeIdx("pMatrix")].stateValues
                 .text,
-        ).eq("Matrix: [ [ y, b ], [ x, d ] ]");
+        ).eq("Matrix: [[y, b], [x, d]]");
         expect(
             stateVariables[await resolvePathToNodeIdx("pRow")].stateValues.text,
-        ).eq("Row: [ [ y, b ] ]");
+        ).eq("Row: [[y, b]]");
         expect(
             stateVariables[await resolvePathToNodeIdx("pEntry")].stateValues
                 .text,
@@ -1766,17 +1766,17 @@ describe("MathInput tag tests @group3", async () => {
         expect(
             stateVariables[await resolvePathToNodeIdx("pMatrix")].stateValues
                 .text,
-        ).eq("Matrix: [ [ y, z ], [ x, d ] ]");
+        ).eq("Matrix: [[y, z], [x, d]]");
         expect(
             stateVariables[await resolvePathToNodeIdx("pRow")].stateValues.text,
-        ).eq("Row: [ [ y, z ] ]");
+        ).eq("Row: [[y, z]]");
         expect(
             stateVariables[await resolvePathToNodeIdx("pEntry")].stateValues
                 .text,
         ).eq("Entry: z");
     });
 
-    it("parse scientific notation", async () => {
+    it("parse scientific notation", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <p><matrixInput name="mi1" prefill="5E+1" /> <math name="m1" extend="$mi1" /></p>
@@ -1795,20 +1795,20 @@ describe("MathInput tag tests @group3", async () => {
 
         expect(
             stateVariables[await resolvePathToNodeIdx("mi1")].stateValues.text,
-        ).eq("[ [ 5 E + 1 ] ]");
+        ).eq("[[5 E + 1]]");
         expect(
             stateVariables[await resolvePathToNodeIdx("m1")].stateValues.text,
-        ).eq("[ [ 5 E + 1 ] ]");
+        ).eq("[[5 E + 1]]");
         expect(stateVariables[entryName1].stateValues.rawRendererValue).eq(
             "5 E + 1",
         );
         expect(stateVariables[entryName1].stateValues.text).eq("5 E + 1");
         expect(
             stateVariables[await resolvePathToNodeIdx("mi2")].stateValues.text,
-        ).eq("[ [ 50 ] ]");
+        ).eq("[[50]]");
         expect(
             stateVariables[await resolvePathToNodeIdx("m2")].stateValues.text,
-        ).eq("[ [ 50 ] ]");
+        ).eq("[[50]]");
         expect(stateVariables[entryName2].stateValues.rawRendererValue).eq(
             "50",
         );
@@ -1826,10 +1826,10 @@ describe("MathInput tag tests @group3", async () => {
 
         expect(
             stateVariables[await resolvePathToNodeIdx("mi1")].stateValues.text,
-        ).eq("[ [ 2 x - 3 E + 2 ] ]");
+        ).eq("[[2 x - 3 E + 2]]");
         expect(
             stateVariables[await resolvePathToNodeIdx("m1")].stateValues.text,
-        ).eq("[ [ 2 x - 3 E + 2 ] ]");
+        ).eq("[[2 x - 3 E + 2]]");
         expect(stateVariables[entryName1].stateValues.rawRendererValue).eq(
             "2x-3E+2",
         );
@@ -1847,17 +1847,17 @@ describe("MathInput tag tests @group3", async () => {
 
         expect(
             stateVariables[await resolvePathToNodeIdx("mi2")].stateValues.text,
-        ).eq("[ [ 2 x - 300 ] ]");
+        ).eq("[[2 x - 300]]");
         expect(
             stateVariables[await resolvePathToNodeIdx("m2")].stateValues.text,
-        ).eq("[ [ 2 x - 300 ] ]");
+        ).eq("[[2 x - 300]]");
         expect(stateVariables[entryName2].stateValues.rawRendererValue).eq(
             "2x-3E+2",
         );
         expect(stateVariables[entryName2].stateValues.text).eq("2 x - 300");
     });
 
-    it("minComponentWidth attribute", async () => {
+    it("minComponentWidth attribute", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
       <p>Specify min component width: <mathInput name="mcw" prefill="0" /></p>
@@ -2101,14 +2101,14 @@ describe("MathInput tag tests @group3", async () => {
 
         let { core, resolvePathToNodeIdx } = await createTestCore({ doenetML });
 
-        let mi1 = "[ [ \uff3f ] ]",
-            mi2 = "[ [ x ], [ y ] ]",
-            mi3 = "[ [ \uff3f ] ]",
-            mi4 = "[ [ x ], [ y ] ]";
-        let mi1iv = "[ [ \uff3f ] ]",
-            mi2iv = "[ [ x ], [ y ] ]",
-            mi3iv = "[ [ \uff3f ] ]",
-            mi4iv = "[ [ x ], [ y ] ]";
+        let mi1 = "[[\uff3f]]",
+            mi2 = "[[x], [y]]",
+            mi3 = "[[\uff3f]]",
+            mi4 = "[[x], [y]]";
+        let mi1iv = "[[\uff3f]]",
+            mi2iv = "[[x], [y]]",
+            mi3iv = "[[\uff3f]]",
+            mi4iv = "[[x], [y]]";
         let mi1changed = false,
             mi2changed = false,
             mi3changed = false,
@@ -2127,7 +2127,7 @@ describe("MathInput tag tests @group3", async () => {
 
         // type in first marks only first immediate value as changed
 
-        mi1iv = "[ [ z ] ]";
+        mi1iv = "[[z]]";
         mi1ivchanged = true;
         await updateMatrixInputImmediateValue({
             latex: "z",
@@ -2162,7 +2162,7 @@ describe("MathInput tag tests @group3", async () => {
 
         // type in second marks only second immediate value as changed
 
-        mi4 = mi4iv = mi2iv = "[ [ a ], [ y ] ]";
+        mi4 = mi4iv = mi2iv = "[[a], [y]]";
         mi2ivchanged = true;
         await updateMatrixInputImmediateValue({
             latex: "a",
@@ -2197,7 +2197,7 @@ describe("MathInput tag tests @group3", async () => {
         );
 
         // type in third marks third immediate value as changed
-        mi3iv = "[ [ b ] ]";
+        mi3iv = "[[b]]";
         mi3ivchanged = true;
         await updateMatrixInputImmediateValue({
             latex: "b",
@@ -2233,7 +2233,7 @@ describe("MathInput tag tests @group3", async () => {
 
         // type in fourth marks fourth immediate value as changed
 
-        mi4iv = "[ [ a ], [ c ] ]";
+        mi4iv = "[[a], [c]]";
         mi4ivchanged = true;
         await updateMatrixInputImmediateValue({
             latex: "c",
@@ -2271,14 +2271,14 @@ describe("MathInput tag tests @group3", async () => {
 
         ({ core, resolvePathToNodeIdx } = await createTestCore({ doenetML }));
 
-        mi1 = "[ [ \uff3f ] ]";
-        mi2 = "[ [ x ], [ y ] ]";
-        mi3 = "[ [ \uff3f ] ]";
-        mi4 = "[ [ x ], [ y ] ]";
-        mi1iv = "[ [ \uff3f ] ]";
-        mi2iv = "[ [ x ], [ y ] ]";
-        mi3iv = "[ [ \uff3f ] ]";
-        mi4iv = "[ [ x ], [ y ] ]";
+        mi1 = "[[\uff3f]]";
+        mi2 = "[[x], [y]]";
+        mi3 = "[[\uff3f]]";
+        mi4 = "[[x], [y]]";
+        mi1iv = "[[\uff3f]]";
+        mi2iv = "[[x], [y]]";
+        mi3iv = "[[\uff3f]]";
+        mi4iv = "[[x], [y]]";
         mi1changed = false;
         mi2changed = false;
         mi3changed = false;
@@ -2296,7 +2296,7 @@ describe("MathInput tag tests @group3", async () => {
         );
 
         // type in third marks only third immediate value as changed
-        mi3iv = "[ [ z ] ]";
+        mi3iv = "[[z]]";
         mi3ivchanged = true;
 
         await updateMatrixInputImmediateValue({
@@ -2334,7 +2334,7 @@ describe("MathInput tag tests @group3", async () => {
 
         // type in fourth marks only fourth immediate value as changed
 
-        mi4iv = "[ [ a ], [ y ] ]";
+        mi4iv = "[[a], [y]]";
         mi4ivchanged = true;
 
         await updateMatrixInputImmediateValue({
@@ -2372,14 +2372,14 @@ describe("MathInput tag tests @group3", async () => {
         // reload
 
         ({ core, resolvePathToNodeIdx } = await createTestCore({ doenetML }));
-        mi1 = "[ [ \uff3f ] ]";
-        mi2 = "[ [ x ], [ y ] ]";
-        mi3 = "[ [ \uff3f ] ]";
-        mi4 = "[ [ x ], [ y ] ]";
-        mi1iv = "[ [ \uff3f ] ]";
-        mi2iv = "[ [ x ], [ y ] ]";
-        mi3iv = "[ [ \uff3f ] ]";
-        mi4iv = "[ [ x ], [ y ] ]";
+        mi1 = "[[\uff3f]]";
+        mi2 = "[[x], [y]]";
+        mi3 = "[[\uff3f]]";
+        mi4 = "[[x], [y]]";
+        mi1iv = "[[\uff3f]]";
+        mi2iv = "[[x], [y]]";
+        mi3iv = "[[\uff3f]]";
+        mi4iv = "[[x], [y]]";
         mi1changed = false;
         mi2changed = false;
         mi3changed = false;
@@ -2398,7 +2398,7 @@ describe("MathInput tag tests @group3", async () => {
 
         // adding row to first marks first value/immediateValue as changed
 
-        mi1 = mi3 = mi3iv = mi1iv = "[ [ \uff3f ], [ \uff3f ] ]";
+        mi1 = mi3 = mi3iv = mi1iv = "[[\uff3f], [\uff3f]]";
         mi1changed = mi1ivchanged = true;
         await updateMatrixInputNumRows({
             numRows: 2,
@@ -2414,7 +2414,7 @@ describe("MathInput tag tests @group3", async () => {
 
         // adding column to second marks second value/immediateValue as changed
 
-        mi2 = mi4 = mi4iv = mi2iv = "[ [ x, \uff3f ], [ y, \uff3f ] ]";
+        mi2 = mi4 = mi4iv = mi2iv = "[[x, \uff3f], [y, \uff3f]]";
         mi2changed = mi2ivchanged = true;
         await updateMatrixInputNumColumns({
             numColumns: 2,
@@ -2431,14 +2431,14 @@ describe("MathInput tag tests @group3", async () => {
         // reload
 
         ({ core, resolvePathToNodeIdx } = await createTestCore({ doenetML }));
-        mi1 = "[ [ \uff3f ] ]";
-        mi2 = "[ [ x ], [ y ] ]";
-        mi3 = "[ [ \uff3f ] ]";
-        mi4 = "[ [ x ], [ y ] ]";
-        mi1iv = "[ [ \uff3f ] ]";
-        mi2iv = "[ [ x ], [ y ] ]";
-        mi3iv = "[ [ \uff3f ] ]";
-        mi4iv = "[ [ x ], [ y ] ]";
+        mi1 = "[[\uff3f]]";
+        mi2 = "[[x], [y]]";
+        mi3 = "[[\uff3f]]";
+        mi4 = "[[x], [y]]";
+        mi1iv = "[[\uff3f]]";
+        mi2iv = "[[x], [y]]";
+        mi3iv = "[[\uff3f]]";
+        mi4iv = "[[x], [y]]";
         mi1changed = false;
         mi2changed = false;
         mi3changed = false;
@@ -2456,7 +2456,7 @@ describe("MathInput tag tests @group3", async () => {
         );
 
         // adding column to third marks first and third value/immediateValue as changed
-        mi1 = mi3 = mi3iv = mi1iv = "[ [ \uff3f ], [ \uff3f ] ]";
+        mi1 = mi3 = mi3iv = mi1iv = "[[\uff3f], [\uff3f]]";
         mi3changed = mi3ivchanged = mi1changed = mi1ivchanged = true;
         await updateMatrixInputNumRows({
             numRows: 2,
@@ -2471,7 +2471,7 @@ describe("MathInput tag tests @group3", async () => {
         );
 
         // subtracting row from fourth marks second and fourth value/immediateValue as changed
-        mi2 = mi4 = mi4iv = mi2iv = "[ [ x ] ]";
+        mi2 = mi4 = mi4iv = mi2iv = "[[x]]";
         mi4changed = mi4ivchanged = mi2changed = mi2ivchanged = true;
         await updateMatrixInputNumRows({
             numRows: 1,
@@ -2521,7 +2521,7 @@ describe("MathInput tag tests @group3", async () => {
         expect(diagnosticsByType.accessibility[1].position.end.line).eq(6);
     });
 
-    it("focused state variable", async () => {
+    it("focused state variable", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <matrixInput name="mi" numRows="1" numColumns="2">
@@ -2575,61 +2575,72 @@ describe("MathInput tag tests @group3", async () => {
         ).eq(false);
     });
 
-    it("focused state variable still updates when readOnly", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "focused state variable still updates when readOnly",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <matrixInput name="mi" numRows="1" numColumns="2">
       <label>hello</label>
     </matrixInput>
     <boolean extend="$mi.focused" name="f" />
     `,
-            flags: { readOnly: true },
-        });
+                flags: { readOnly: true },
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues
-                .focused,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f")].stateValues.value,
-        ).eq(false);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .focused,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f")].stateValues
+                    .value,
+            ).eq(false);
 
-        // MatrixInput sugars in MatrixComponentInput children.
-        const miStateVars = stateVariables[await resolvePathToNodeIdx("mi")];
-        expect(miStateVars.activeChildren[0].componentType).eq(
-            "_matrixComponentInput",
-        );
-        const cellIdx = miStateVars.activeChildren[0].componentIdx;
+            // MatrixInput sugars in MatrixComponentInput children.
+            const miStateVars =
+                stateVariables[await resolvePathToNodeIdx("mi")];
+            expect(miStateVars.activeChildren[0].componentType).eq(
+                "_matrixComponentInput",
+            );
+            const cellIdx = miStateVars.activeChildren[0].componentIdx;
 
-        // Focus the first cell
-        await focusChanged({
-            focused: true,
-            componentIdx: cellIdx,
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues
-                .focused,
-        ).eq(true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f")].stateValues.value,
-        ).eq(true);
+            // Focus the first cell
+            await focusChanged({
+                focused: true,
+                componentIdx: cellIdx,
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .focused,
+            ).eq(true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f")].stateValues
+                    .value,
+            ).eq(true);
 
-        // Blur the first cell
-        await focusChanged({
-            focused: false,
-            componentIdx: cellIdx,
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues
-                .focused,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f")].stateValues.value,
-        ).eq(false);
-    });
+            // Blur the first cell
+            await focusChanged({
+                focused: false,
+                componentIdx: cellIdx,
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .focused,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f")].stateValues
+                    .value,
+            ).eq(false);
+        },
+    );
 });

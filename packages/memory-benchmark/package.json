@@ -1,24 +1,15 @@
 {
     "name": "@doenet/memory-benchmark",
     "type": "module",
-    "description": "Headless-browser memory benchmark for embedded DoenetML (standalone bundle, direct and iframe embedding)",
+    "description": "Headless-browser memory benchmark for the prototype viewer on the cells core, one viewer per iframe",
     "version": "*",
     "license": "AGPL-3.0-or-later",
     "homepage": "https://github.com/Doenet/DoenetML#readme",
     "private": true,
     "repository": "github:Doenet/DoenetML",
     "scripts": {
-        "benchmark": "wireit",
+        "benchmark": "node src/measure.mjs",
         "test": "echo \"No tests\""
-    },
-    "wireit": {
-        "benchmark": {
-            "command": "node src/measure.mjs",
-            "dependencies": [
-                "../standalone:build",
-                "../doenetml-iframe:build"
-            ]
-        }
     },
     "devDependencies": {
         "playwright": "^1.61.1"

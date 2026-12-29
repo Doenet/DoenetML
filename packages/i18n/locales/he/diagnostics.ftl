@@ -48,13 +48,9 @@ line-equation-invalid-format = תבנית לא תקינה למשוואת ישר 
 
 ray-overprescribed-through = הקרן מוגדרת באמצעות through, endpoint ו־direction. הערך של through לא ילקח בחשבון.
 
-ray-dimension-mismatch = אי־התאמה ב־numDimensions בקרן.
-
 ## `<vector>`
 
 vector-overprescribed-head = הווקטור מוגדר באמצעות head, tail ו־displacement. הערך של head לא ילקח בחשבון.
-
-vector-dimension-mismatch = אי־התאמה ב־numDimensions בווקטור.
 
 ## Attracting and constraining
 
@@ -491,6 +487,10 @@ composite-circular-dependency =
 reference-no-referent = לא נמצא מפנה עבור ההפניה: `{ $reference }`
 
 reference-multiple-referents = נמצאו כמה מפנים עבור ההפניה: `{ $reference }`
+
+reference-names-nothing = לא נמצא מפנה עבור ההפניה: `{ $reference }`
+
+reference-names-several = נמצאו כמה מפנים עבור ההפניה: `{ $reference }`
 
 ## Children that do not match
 

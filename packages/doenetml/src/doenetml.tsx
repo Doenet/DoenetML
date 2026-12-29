@@ -34,6 +34,8 @@ import type {
     ViewerLocation,
 } from "./EditorViewer/EditorViewer";
 import type { DiagnosticsTabId } from "./EditorViewer/DiagnosticsResponseTabs";
+import type { EditorEmbeddedViewerProps } from "./EditorViewer/embeddedViewer";
+export type { EditorEmbeddedViewerProps } from "./EditorViewer/embeddedViewer";
 export type {
     DoenetEditorHandle,
     ViewerLocation,
@@ -115,6 +117,16 @@ export type LegacyKeyboardTrayState = {
 export const LegacyKeyboardTrayContext = React.createContext<
     React.RefObject<LegacyKeyboardTrayState>
 >({ current: { announced: false, release: null } });
+
+/**
+ * Whether this viewer has a Doenet virtual keyboard to type math with, either
+ * its own or one provided by the page embedding it.
+ *
+ * A math input on a touch device keeps the device's own on-screen keyboard
+ * down so that it does not compete with the Doenet keyboard. Without a Doenet
+ * keyboard, doing so would leave the reader with no keyboard at all.
+ */
+export const VirtualKeyboardAvailableContext = React.createContext(false);
 
 /**
  * this is a hack for react-mathqill
@@ -581,6 +593,10 @@ type DoenetEditorProps = {
     initialErrors?: ErrorRecord[];
     initialWarnings?: WarningRecord[];
     fetchExternalDoenetML?: (arg: string) => Promise<string>;
+    /**
+     * Base URL for the documentation links in context help and diagnostics.
+     * Defaults to this line's docs, `https://docs.doenet.org/0.8`.
+     */
     docsURL?: string;
     /**
      * URL of the MathJax script to load when the page does not already provide
@@ -605,6 +621,17 @@ type DoenetEditorProps = {
      * (`openDiagnosticsTab` / `closeDiagnosticsPanel`) for runtime control.
      */
     initialOpenTab?: DiagnosticsTabId | null;
+    /**
+     * The viewer the editor renders the document with, beside the code. Leave
+     * it out and the editor uses its own viewer, `DocViewer`, as it always
+     * has. Pass a component to run another viewer inside the editor — the
+     * prototype's `DoenetML` on the cells core, adapted to these props — with
+     * the editor's code pane, diagnostics, responses and variant picker
+     * around it. It receives `EditorEmbeddedViewerProps`, which documents what
+     * each prop is for. Read at every render, so pass a stable component (one
+     * defined at module level): a new one each render remounts the viewer.
+     */
+    viewerComponent?: React.ComponentType<EditorEmbeddedViewerProps>;
 };
 
 export const DoenetEditor = React.forwardRef<
@@ -652,6 +679,7 @@ export const DoenetEditor = React.forwardRef<
         initialOpenTab,
         mathjaxUrl,
         useExistingMathjax = false,
+        viewerComponent,
     },
     ref,
 ) {
@@ -742,6 +770,7 @@ export const DoenetEditor = React.forwardRef<
             fetchExternalDoenetML={fetchExternalDoenetML}
             docsURL={docsURL}
             initialOpenTab={initialOpenTab}
+            viewerComponent={viewerComponent}
         />
     );
 
@@ -859,12 +888,14 @@ function WrapWithKeyboard({
     ) : null;
 
     return (
-        <FocusedMathInputContext.Provider value={focusedMathInput}>
-            <LegacyKeyboardTrayContext.Provider value={legacyKeyboardTray}>
-                {children}
-                <div className="before-keyboard" />
-                {keyboard}
-            </LegacyKeyboardTrayContext.Provider>
-        </FocusedMathInputContext.Provider>
+        <VirtualKeyboardAvailableContext.Provider value={addVirtualKeyboard}>
+            <FocusedMathInputContext.Provider value={focusedMathInput}>
+                <LegacyKeyboardTrayContext.Provider value={legacyKeyboardTray}>
+                    {children}
+                    <div className="before-keyboard" />
+                    {keyboard}
+                </LegacyKeyboardTrayContext.Provider>
+            </FocusedMathInputContext.Provider>
+        </VirtualKeyboardAvailableContext.Provider>
     );
 }

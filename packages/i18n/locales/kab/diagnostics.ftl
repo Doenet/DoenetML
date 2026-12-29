@@ -38,13 +38,9 @@ line-equation-invalid-format = Amasal arameɣtu n tegda n yizirig deg yimutiyen 
 
 ray-overprescribed-through = Azrar yettwasbadu s through, endpoint d direction.  through i yettwafernen yettwazgel.
 
-ray-dimension-mismatch = numDimensions ur temṣada ara deg uzrar.
-
 ## `<vector>`
 
 vector-overprescribed-head = Avektur yettwasbadu s head, tail d displacement.  head i yettwafernen yettwazgel.
-
-vector-dimension-mismatch = numDimensions ur temṣada ara deg uvektur.
 
 ## Attracting and constraining
 
@@ -476,6 +472,10 @@ composite-circular-dependency =
 reference-no-referent = Ulac acemma yettwafen i tmeɣṛit: `{ $reference }`
 
 reference-multiple-referents = Ttwafen waṭas n tɣawsiwin i tmeɣṛit: `{ $reference }`
+
+reference-names-nothing = Ulac acemma yettwafen i tmeɣṛit: `{ $reference }`
+
+reference-names-several = Ttwafen waṭas n tɣawsiwin i tmeɣṛit: `{ $reference }`
 
 ## Children that do not match
 

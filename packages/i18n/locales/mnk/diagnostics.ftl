@@ -38,13 +38,9 @@ line-equation-invalid-format = Laayin kaañaŋo daajikoo maŋ beŋ faliŋ feŋol
 
 ray-overprescribed-through = Reyoo landita niŋ through, endpoint aniŋ direction la.  Ntolu buka through landiriŋo muta.
 
-ray-dimension-mismatch = numDimensions maŋ beŋ reyoo kono.
-
 ## `<vector>`
 
 vector-overprescribed-head = Wektaroo landita niŋ head, tail aniŋ displacement la.  Ntolu buka head landiriŋo muta.
-
-vector-dimension-mismatch = numDimensions maŋ beŋ wektaroo kono.
 
 ## Attracting and constraining
 
@@ -476,6 +472,10 @@ composite-circular-dependency =
 reference-no-referent = Feŋ maŋ je yitandiroo la: `{ $reference }`
 
 reference-multiple-referents = Feŋ jamaa jeta yitandiroo la: `{ $reference }`
+
+reference-names-nothing = Feŋ maŋ je yitandiroo la: `{ $reference }`
+
+reference-names-several = Feŋ jamaa jeta yitandiroo la: `{ $reference }`
 
 ## Children that do not match
 

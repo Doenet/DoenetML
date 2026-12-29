@@ -2,7 +2,7 @@ import { ElementRefAnnotation, FlatDastElement } from "@doenet/doenetml-worker";
 import { AncestorChain } from "./utils";
 
 export type BasicComponentProps<Data = {}> = {
-    // XXX: flatDastFromJS.ts declares an `interface ElementData` which gets merged with this type definition.
+    // XXX: the worker's elementDataProps.ts declares an `interface ElementData` which gets merged with this type definition.
     // We want to use strict types only, so we omit it here. When flatDastFromJS.ts is no longer needed, this type narrowing
     // can be removed.
     node: Omit<FlatDastElement, "data"> & {

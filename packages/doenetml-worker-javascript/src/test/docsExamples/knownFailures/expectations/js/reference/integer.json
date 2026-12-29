@@ -1,0 +1,12 @@
+{
+    "reference/integer.mdx#4ba5ea0a23": {
+        "ref": "#3210",
+        "reason": "an integer computed from the empty input is NaN, not a blank",
+        "fails": ["after the load: shows"]
+    },
+    "reference/integer.mdx#a3e07053c6": {
+        "ref": "#3210",
+        "reason": "an integer computed from the empty input is NaN, not a blank",
+        "fails": ["after the load: shows"]
+    }
+}

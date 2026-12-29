@@ -41,13 +41,9 @@ line-equation-invalid-format = Ungültiges Format für die Gleichung einer Gerad
 
 ray-overprescribed-through = Der Strahl ist durch through, endpoint und direction festgelegt. Das angegebene through wird ignoriert.
 
-ray-dimension-mismatch = numDimensions stimmt im Strahl nicht überein.
-
 ## `<vector>`
 
 vector-overprescribed-head = Der Vektor ist durch head, tail und displacement festgelegt. Das angegebene head wird ignoriert.
-
-vector-dimension-mismatch = numDimensions stimmt im Vektor nicht überein.
 
 ## Attracting and constraining
 
@@ -479,6 +475,10 @@ composite-circular-dependency =
 reference-no-referent = Kein Bezug für die Referenz gefunden: `{ $reference }`
 
 reference-multiple-referents = Mehrere Bezüge für die Referenz gefunden: `{ $reference }`
+
+reference-names-nothing = Kein Bezug für die Referenz gefunden: `{ $reference }`
+
+reference-names-several = Mehrere Bezüge für die Referenz gefunden: `{ $reference }`
 
 ## Children that do not match
 

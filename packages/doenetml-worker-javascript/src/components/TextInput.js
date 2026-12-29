@@ -27,11 +27,19 @@ export default class Textinput extends Input {
         defineSubmitAnswerExternalAction(this);
     }
     static componentType = "textInput";
+    // An edit not yet entered (`immediateValue`) is committed when the input
+    // is made, or shown again, unless it is the input the reader is editing
+    // (`Core.commitUnenteredEdits`, SAVING-2.4).
+    static holdsUnenteredEdit = true;
 
     static componentDocs = {
         summary: "An interactive text input",
     };
     static variableForImplicitProp = "value";
+
+    // Width comes from the `width` attribute, not from what has been typed, so
+    // the box an embedded field needs is known before the math is typeset.
+    static canBeEmbeddedInMath = true;
 
     static processWhenJustUpdatedForNewComponent = true;
 
@@ -60,13 +68,29 @@ export default class Textinput extends Input {
         };
         attributes.width = {
             createComponentOfType: "componentSize",
-            description: "Display width of the input.",
+            // The default is conditional, so it cannot be declared here for
+            // the schema to pick up; saying it in the description is what puts
+            // it in front of an author, in the reference table and the
+            // context-sensitive help alike.
+            description:
+                "Display width of the input. Defaults to 100% when expanded, and to 100px otherwise.",
+            // a one-line input's line closes around it: a share of it is
+            // nothing (`doenet-w0269`)
+            percentageReadOnlyWhen: { attribute: "expanded", values: ["true"] },
         };
         attributes.height = {
-            description: "Display height of the input.",
+            description:
+                "Display height of the input. Applies only to an expanded input.",
             createComponentOfType: "componentSize",
             createStateVariable: "height",
             defaultValue: { size: 120, isAbsolute: true },
+            // an expanded input grows to fit what it holds: a share of its
+            // page is nothing (`doenet-w0269`); a one-line input ignores its
+            // height anyway
+            percentageReadOnlyWhen: {
+                attribute: "expanded",
+                values: ["false"],
+            },
             forRenderer: true,
             public: true,
         };
@@ -138,7 +162,11 @@ export default class Textinput extends Input {
         Object.assign(stateVariableDefinitions, anchorDefinition);
 
         stateVariableDefinitions.width = {
-            description: "Display width of the input.",
+            // Matches the `width` attribute's description: the attribute and
+            // the property are listed side by side in the reference tables and
+            // in the help panel, so they say the same thing about the default.
+            description:
+                "Display width of the input. Defaults to 100% when expanded, and to 100px otherwise.",
             forRenderer: true,
             hasEssential: true,
             public: true,
@@ -157,7 +185,13 @@ export default class Textinput extends Input {
                 },
             }),
             definition({ dependencyValues }) {
-                if (dependencyValues.widthAttr) {
+                // a size it can't read is `null`, and is read as if the
+                // attribute weren't written (`ComponentSize.js`)
+                if (
+                    dependencyValues.widthAttr &&
+                    dependencyValues.widthAttr.stateValues.componentSize !==
+                        null
+                ) {
                     return {
                         setValue: {
                             width: dependencyValues.widthAttr.stateValues
@@ -165,13 +199,18 @@ export default class Textinput extends Input {
                         },
                     };
                 } else {
+                    // An expanded input is a block of writing space, so it
+                    // fills the column it sits in and stays in proportion when
+                    // the reader's window is narrow. A word-sized input keeps
+                    // an absolute width instead: it flows inline with the
+                    // sentence around it, where a share of the column would
+                    // mean nothing.
                     return {
                         useEssentialOrDefaultValue: {
                             width: {
-                                defaultValue: {
-                                    size: dependencyValues.expanded ? 600 : 100,
-                                    isAbsolute: true,
-                                },
+                                defaultValue: dependencyValues.expanded
+                                    ? { size: 100, isAbsolute: false }
+                                    : { size: 100, isAbsolute: true },
                             },
                         },
                     };
@@ -181,7 +220,11 @@ export default class Textinput extends Input {
                 desiredStateVariableValues,
                 dependencyValues,
             }) {
-                if (dependencyValues.widthAttr) {
+                if (
+                    dependencyValues.widthAttr &&
+                    dependencyValues.widthAttr.stateValues.componentSize !==
+                        null
+                ) {
                     return {
                         success: true,
                         instructions: [
@@ -268,6 +311,14 @@ export default class Textinput extends Input {
                 desiredStateVariableValues,
                 dependencyValues,
             }) {
+                // A text input holds text. A value of another type, such as
+                // the math an `<updateValue>` without `type="text"` sends,
+                // is refused rather than stored, where reading it as text
+                // would throw (DIAGNOSTICS-2.5, #2607).
+                if (typeof desiredStateVariableValues.value !== "string") {
+                    return { success: false };
+                }
+
                 let instructions = [
                     {
                         setDependency: "valueChanged",
@@ -359,6 +410,7 @@ export default class Textinput extends Input {
             sourceInformation,
             skipRendererUpdate,
             componentIdx: this.componentIdx,
+            component: this,
             componentType: this.componentType,
             coreFunctions: this.coreFunctions,
         });

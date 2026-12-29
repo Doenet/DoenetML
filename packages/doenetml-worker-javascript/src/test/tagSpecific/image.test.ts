@@ -325,7 +325,7 @@ describe("Image tag tests @group3", async () => {
         expect(diagnosticsByType.accessibility[0].position.end.column).eq(7);
     });
 
-    it("with description", async () => {
+    it("with description", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p><image name="image">
@@ -582,9 +582,12 @@ describe("Image tag tests @group3", async () => {
         ).eqls(["https://example.com/license"]);
     });
 
-    it("imageId is derived from a doenet: source", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "imageId is derived from a doenet: source",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <image name="withId" source="doenet:abcDEF123" />
     <image name="upperPrefix" source="DOENET:xyz789" />
     <image name="emptyId" source="doenet:" />
@@ -592,45 +595,49 @@ describe("Image tag tests @group3", async () => {
     <image name="external" source="./some_image.png" />
     <image name="noSource" />
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        // a doenet: source exposes the trailing identifier as imageId
-        expect(
-            stateVariables[await resolvePathToNodeIdx("withId")].stateValues
-                .imageId,
-        ).eq("abcDEF123");
+            // a doenet: source exposes the trailing identifier as imageId
+            expect(
+                stateVariables[await resolvePathToNodeIdx("withId")].stateValues
+                    .imageId,
+            ).eq("abcDEF123");
 
-        // the doenet: prefix is matched case-insensitively
-        expect(
-            stateVariables[await resolvePathToNodeIdx("upperPrefix")]
-                .stateValues.imageId,
-        ).eq("xyz789");
+            // the doenet: prefix is matched case-insensitively
+            expect(
+                stateVariables[await resolvePathToNodeIdx("upperPrefix")]
+                    .stateValues.imageId,
+            ).eq("xyz789");
 
-        // a doenet: prefix with no id is not treated as a media reference
-        expect(
-            stateVariables[await resolvePathToNodeIdx("emptyId")].stateValues
-                .imageId,
-        ).eq(null);
+            // a doenet: prefix with no id is not treated as a media reference
+            expect(
+                stateVariables[await resolvePathToNodeIdx("emptyId")]
+                    .stateValues.imageId,
+            ).eq(null);
 
-        // an unsupported doenet: form (e.g. a legacy cid reference) is not
-        // partially matched into an imageId
-        expect(
-            stateVariables[await resolvePathToNodeIdx("legacyCid")].stateValues
-                .imageId,
-        ).eq(null);
+            // an unsupported doenet: form (e.g. a legacy cid reference) is not
+            // partially matched into an imageId
+            expect(
+                stateVariables[await resolvePathToNodeIdx("legacyCid")]
+                    .stateValues.imageId,
+            ).eq(null);
 
-        // an ordinary URL source has no imageId
-        expect(
-            stateVariables[await resolvePathToNodeIdx("external")].stateValues
-                .imageId,
-        ).eq(null);
+            // an ordinary URL source has no imageId
+            expect(
+                stateVariables[await resolvePathToNodeIdx("external")]
+                    .stateValues.imageId,
+            ).eq(null);
 
-        // a missing source has no imageId
-        expect(
-            stateVariables[await resolvePathToNodeIdx("noSource")].stateValues
-                .imageId,
-        ).eq(null);
-    });
+            // a missing source has no imageId
+            expect(
+                stateVariables[await resolvePathToNodeIdx("noSource")]
+                    .stateValues.imageId,
+            ).eq(null);
+        },
+    );
 });

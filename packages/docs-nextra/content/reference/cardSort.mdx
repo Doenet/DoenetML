@@ -1,0 +1,131 @@
+import { DoenetViewer, DoenetEditor, DoenetExample } from "../../components";
+
+import { ComponentDisplay, AttrPropDisplay } from "../../components";
+
+# `<cardSort>{:dn}`
+
+<ComponentDisplay name="cardSort" />
+
+`<cardSort>{:dn}` poses an _open card sort_: the reader gets one shuffled pool of `<card>{:dn}`s and makes their own piles, so that the cards in each pile belong together. The piles have no labels. The reader decides how many there are and which cards go in each.
+
+In a _closed_ sort the groups are given and labeled, and the reader puts each item in one of them. That is [`<matching>{:dn}`](/reference/matching). Use `<cardSort>{:dn}` when seeing the groups is part of the task, such as "group the expressions that are equal."
+
+A PreTeXt or Runestone "cardsort" has labeled buckets, so it is a closed sort and corresponds to `<matching>{:dn}`, not to `<cardSort>{:dn}`. A converter from PreTeXt should map it to `<matching>{:dn}`.
+
+## Writing the correct sorting
+
+Write the intended piles as `<pile>{:dn}`s, each holding the `<card>{:dn}`s that belong together. A `<card>{:dn}` outside any `<pile>{:dn}` belongs alone: the correct answer puts it in a pile by itself. That makes a loose card the odd one out.
+
+The reader never sees your `<pile>{:dn}`s. They are only the answer key.
+
+There is exactly one correct sorting, so the instructions must make the grouping clear. A reader cannot tell "group by factored form" from "group by value" unless the label says so.
+
+Make each card distinct. If two cards have the same text but belong in different piles, a reader cannot tell them apart and may lose credit for putting them the other way round. Doenet warns about such cards, but grades them as different cards.
+
+Cards are shuffled per variant unless `shuffleOrder="false"`. With `shuffleOrder="false"` the cards appear in the order written, grouped by pile, which shows the answer. Use it only while writing a problem.
+
+The markup of the page does not reveal which cards were written together: it knows each card only by its displayed position, and an unnamed card, and anything unnamed inside it, gets a random id. A card's `name` becomes its id on the page, so names that group (`a1`, `a2`) give the answer away; leave cards unnamed, or use neutral names.
+
+A `<cardSort>{:dn}` must be named for a screen reader with a `<label>{:dn}` or a `<shortDescription>{:dn}`; one with neither is reported as an accessibility violation.
+
+## Using it
+
+The cards not yet in a pile are in the left column (its heading is `poolLabel`, "Cards" by default), and the reader's piles in the right one (`pilesLabel`, "Piles"). A card in a pile leaves the pool and shows in its pile.
+
+The reader moves a card by dragging it onto a pile, onto another card (which puts it in that card's pile, or, if that card is in the pool, starts a new pile of the two), or onto the **New pile** zone, which is always last among the piles. A card dragged from a pile onto the pool goes back there. While a card is dragged, whatever it would land on gets a thick outline and the words "Drop here". On a touch screen a drag starts from the grip at the card's left edge. A pile with no cards disappears; the other piles keep their numbers, and a new pile takes the smallest number not in use.
+
+Every move can also be made without dragging: each card has a list of where it can go (the pool, as "Cards (no pile)", each of the reader's piles, and "New pile") and a **Move** button. Nothing moves until **Move** is pressed, so a reader can move through the list with the arrow keys and read each choice. A card in a pile also has a button that puts it back in the pool. After a move from the pool, focus goes to the next card in the pool; after any other move, focus follows the card.
+
+Piles are named by their number and first card, such as "Pile 2: 2x+6 and 2 more" (the first card's text is cut at 40 characters), so a screen reader user does not have to remember which pile is which. A card with no text, such as a graph, is named by the number shown on it, as in "card 3". Every change is announced, such as "2x+6 put in a new pile, Pile 4." or "x^2+1 put in Pile 1: (x+1)^2 and 2 more. Pile 3 is empty and was removed." **Reset** returns all the cards to the pool. When every card is in a pile, the pool says "All cards are in piles."
+
+With `showNumPiles`, a line under the instructions says how many piles the correct sorting has ("Number of piles to make: 3.").
+
+Cards left in the pool earn no credit. If **Check Work** is pressed with cards in the pool, the reader is told how many are not in a pile ("Cards not in a pile: 2."), shown above the pool and announced, without any hint about the answer. The notice goes away with the next move.
+
+## How it is graded
+
+The credit is the share of cards that would not have to move to make the sorting correct. The reader's piles are matched with the correct ones in the way that leaves the most cards in place, and it does not matter which pile has which number or which order the piles are in.
+
+- A card alone in a pile earns credit only when the key says it belongs alone. A reader who splits a pile into singletons earns nothing for those cards.
+- Cards still in the pool earn nothing.
+- Credit is all-or-nothing by default: 1 when the reader's piles are exactly the correct ones, otherwise 0. Random piles of the right sizes would otherwise earn half credit or more on average, so partial credit is something to turn on with `matchPartial`, not the default. With `matchPartial="true"`, one card in the wrong pile among twelve earns 11/12 (about 0.92).
+
+For example, with piles of `{a, b, c}`, `{d, e, f}` and a loose card `g`, a reader who puts `g` in the first pile earns 6/7 (about 0.86) with `matchPartial="true"`, and 0 by default.
+
+Partial credit is most generous where one pile is much larger than the rest. With an odd-one-out key, five cards that belong together and one that does not, a reader who puts all six cards in one pile earns 5/6 (about 0.83) with `matchPartial="true"`. Keep partial credit off for such problems, or give the key more than one large pile.
+
+Hidden cards take no part: they are not shown, cannot be moved, and are left out of the key and the credit. A hidden card keeps its pile, and returns to it when shown again.
+
+## Marking cards that need another look
+
+With `showItemFeedback`, after **Check Work** each card in a pile that would have to move gets a "Check this card" mark: an icon and the words, inside the card, and part of the name of the card's controls ("Move 2x+6 (Check this card)"). Cards left in the pool are never marked. The mark never says where the card goes, and cards in the right place get no mark. The marks show only until the reader moves anything; any move clears all of them. A screen reader announces how many cards are marked ("Cards marked Check this card: 3.").
+
+Because repeated checks let a reader find the misplaced cards one at a time, item feedback suits practice better than graded work. Marks appear only when `showCorrectness` is true and `handGraded` is false.
+
+## State
+
+Public state includes `numPilesMade`, the number of piles the reader has made, and `currentResponses`, which gives for each card, in the order written, the number of the pile it is in. A card in the pool has pile number 0, and so does a hidden card, both in `currentResponses` and in the recorded `submittedResponses`; to regrade a submission, the set of hidden cards is needed as well as the key. Pile numbers are stable: a pile keeps its number while it has cards, and a new pile takes the smallest unused number. The number of piles in the correct sorting is shown to the reader only with `showNumPiles`.
+
+<AttrPropDisplay name="cardSort" />
+
+## Attributes
+
+In addition to the attributes below, `<cardSort>{:dn}` accepts `disabled`, `fixed`, weights and the other attributes that most answerable components share.
+
+| Attribute           | Default | Meaning                                                                                                                                                                  |
+| ------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `shuffleOrder`      | `true`  | Display the cards in an order that is randomized per variant. `false` shows them as written, grouped by pile, so it shows the answer.                                    |
+| `matchPartial`      | `false` | Give partial credit, the share of cards that would not have to move. Off by default, unlike `<matching>{:dn}`, because random piles of the right sizes score half or more on average. |
+| `showItemFeedback`  | `false` | After **Check Work**, mark the cards that need another look.                                                                                                             |
+| `showNumPiles`      | `false` | Tell the reader how many piles the correct sorting has.                                                                                                                  |
+| `poolLabel`         | "Cards" | Heading of the cards not yet in a pile.                                                                                                                                  |
+| `pilesLabel`        | "Piles" | Heading of the reader's piles.                                                                                                                                           |
+| `disabled`, `fixed` | `false` | Stop the reader from moving cards.                                                                                                                                       |
+| `suppressCheckWork` | `false` | Hide the **Check Work** button.                                                                                                                                          |
+| `showCorrectness`   | `true`  | Show whether the response is correct.                                                                                                                                    |
+| `handGraded`        | `false` | The response is graded by hand.                                                                                                                                          |
+
+`<cardSort>{:dn}` has no `allowMultipleMatches`, `premisesLabel`, `responsesLabel` or `<response>{:dn}` children; those belong to `<matching>{:dn}`.
+
+## Examples
+
+### Example: Equal expressions
+
+```doenet-editor-horiz
+<cardSort>
+  <label>Put together the expressions that are equal. Every card must go in a pile. A card that goes with no other gets a pile of its own.</label>
+  <pile>
+    <card><m>2(x+3)</m></card>
+    <card><m>2x+6</m></card>
+  </pile>
+  <pile>
+    <card><m>(x+1)^2</m></card>
+    <card><m>x^2+2x+1</m></card>
+    <card><m>(x+1)(x+1)</m></card>
+  </pile>
+  <card><m>x^2+1</m></card>
+</cardSort>
+```
+
+`x^2+1` is outside any pile, so it belongs alone, and it is the odd one out.
+
+### Example: Partial credit and card feedback
+
+```doenet-editor-horiz
+<cardSort matchPartial showItemFeedback showNumPiles>
+  <label>Sort these shapes into piles by number of sides.</label>
+  <pile>
+    <card>Triangle</card>
+    <card>Right triangle</card>
+  </pile>
+  <pile>
+    <card>Square</card>
+    <card>Rectangle</card>
+    <card>Rhombus</card>
+  </pile>
+  <pile>
+    <card>Pentagon</card>
+    <card>Regular pentagon</card>
+  </pile>
+</cardSort>
+```

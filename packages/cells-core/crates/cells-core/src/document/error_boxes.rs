@@ -1,0 +1,556 @@
+//! Where each error shows as a box in the rendered document (DIAGNOSTICS-1.2):
+//! every error does, so an author can't miss it. An element that could
+//! not be built already stands as an `_error` component where it was
+//! written; this places the box of every other error, decided from the
+//! source and the components the load made.
+
+use crate::fx::HashMap;
+
+use serde::Serialize;
+
+use super::*;
+use crate::components::{Role, TablePart};
+use crate::dast::{Dast, NodeKind};
+use crate::diagnostics::Kind;
+
+/// Where an error's box goes: in place of a component, before it or
+/// after it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum BoxPlace {
+    /// Instead of the component: a reference that names nothing, in
+    /// prose (DIAGNOSTICS-2.7, DIAGNOSTICS-2.5).
+    Instead,
+    /// Before the component, which is shown as it is: content that isn't
+    /// shown now (a `<setup>`, a hidden component, a case not chosen),
+    /// whose place the box marks.
+    Before,
+    /// After the component: the tag with an attribute in error (DIAGNOSTICS-2.8),
+    /// or one that can't show a box inside it (a `<math>`, a graph).
+    After,
+}
+
+/// What an error is about, which decides where its box goes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Cause {
+    /// A reference: its box in its place when it names nothing.
+    Reference,
+    /// An `<award>` or a `<choice>` made with `extend` or `copyWithState`
+    /// (ANSWERS-2.2): its box before the answer or choice input holding
+    /// it, which draws none among its own.
+    MadeChild,
+    /// Anything else.
+    Other,
+}
+
+/// One error's box: the diagnostic it shows, by its index in
+/// [`Document::diagnostics`], and where it goes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct ErrorBox {
+    /// The error, by its index in the document's diagnostics.
+    pub diagnostic: usize,
+    /// The component the box goes in place of or after.
+    pub at: CompIdx,
+    /// In place of `at`, or after it.
+    pub place: BoxPlace,
+}
+
+/// Where a refused rebuild's error box goes (#3042): at the input whose
+/// change was refused, in the build the document kept. Unlike an
+/// [`ErrorBox`] it shows no diagnostic of [`Document::diagnostics`]: its
+/// diagnostic is the tick's `rebuild_failure`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct RebuildBox {
+    /// The component the error box goes before or after.
+    pub at: CompIdx,
+    /// Before `at` (an input not shown now), or after it.
+    pub place: BoxPlace,
+}
+
+impl Document {
+    /// Where the box of every error that no shown `_error` component
+    /// already stands for goes (DIAGNOSTICS-1.2), in the diagnostics' order: at the
+    /// nearest component the load made for its cause or an element around
+    /// it, moved out to the nearest place the document shows. An error
+    /// about the whole document (no node) has no box.
+    pub fn error_boxes(&self) -> Vec<ErrorBox> {
+        let chains = &self.loaded.error_chains;
+        if chains.is_empty() {
+            return Vec::new();
+        }
+        let n = self.n_components();
+        // Every component made from a node: one per iteration of a repeat
+        // around it, each of which shows the error (DIAGNOSTICS-1.2).
+        let mut by_node: HashMap<NodeId, Vec<CompIdx>> = HashMap::default();
+        for c in CompIdx::below(n) {
+            let node = self.components.dast_node[c.index()];
+            if node != NodeId::NONE {
+                by_node.entry(node).or_default().push(c);
+            }
+        }
+        let rendered = self.shown_components();
+        let shown_box = |node: NodeId| {
+            CompIdx::below(n).any(|c| {
+                self.components.dast_node[c.index()] == node
+                    && self.component_type(c).plays(Role::Refused)
+                    && rendered[c.index()]
+                    && !self.made_blank(c)
+            })
+        };
+        // A box drawn with no node of its own (a reference on a cycle boxed
+        // where it is copied, NAMES-1.7), not yet standing for an error.
+        let mut orphans: Vec<CompIdx> = CompIdx::below(n)
+            .filter(|&c| {
+                self.components.dast_node[c.index()] == NodeId::NONE
+                    && self.component_type(c).plays(Role::Refused)
+                    && rendered[c.index()]
+            })
+            .collect();
+        let within = |c: CompIdx, outer: CompIdx| {
+            let mut at = Some(c);
+            while let Some(k) = at {
+                if k == outer {
+                    return true;
+                }
+                at = self.parent(k);
+            }
+            false
+        };
+        // Whether a component is in the document's tree, under its root.
+        let attached = |c: CompIdx| {
+            let mut at = c;
+            while let Some(p) = self.parent(at) {
+                at = p;
+            }
+            self.component_type(at).plays(Role::Root)
+        };
+        // Whether `x` is `of`, or refers to it through references.
+        let refers_to = |x: CompIdx, of: CompIdx| {
+            let mut at = x;
+            for _ in 0..n {
+                if at == of {
+                    return true;
+                }
+                let r = self.components.referent[at.index()];
+                if r == CompIdx::NONE {
+                    return false;
+                }
+                at = r;
+            }
+            false
+        };
+        let mut out = Vec::new();
+        for (i, chain, cause) in chains.iter() {
+            if chain.is_empty() {
+                continue;
+            }
+            // An error inside an element shown as a box (a reference on a
+            // cycle the element's box stands for, NAMES-1.7) is shown by
+            // that box; an award or a choice made by reference is boxed
+            // before its owner instead.
+            if *cause != Cause::MadeChild && chain.iter().any(|&a| shown_box(a)) {
+                continue;
+            }
+            // The component made for the cause, else for the nearest
+            // element around it (an attribute's tag, a case not made).
+            // One the document holds: an argument of `$$f(...)` is made
+            // as an input of the function's evaluate and placed nowhere,
+            // so its box goes with the evaluate's, around it (#5081).
+            let Some((k, cs)) = chain
+                .iter()
+                .enumerate()
+                .find_map(|(k, a)| {
+                    by_node
+                        .get(a)
+                        .filter(|cs| cs.iter().any(|&c| attached(c)))
+                        .map(|cs| (k, cs))
+                })
+                .or_else(|| {
+                    chain
+                        .iter()
+                        .enumerate()
+                        .find_map(|(k, a)| by_node.get(a).map(|cs| (k, cs)))
+                })
+            else {
+                continue;
+            };
+            // A reference whose component is not made, inside one that
+            // draws a box of no node of its own (a reference on a cycle):
+            // that box shows the error, one error for each box.
+            if *cause == Cause::Reference
+                && k > 0
+                && let Some(at) = orphans
+                    .iter()
+                    .position(|&o| cs.iter().any(|&c| within(o, c)))
+            {
+                orphans.swap_remove(at);
+                continue;
+            }
+            // One error is one box (DIAGNOSTICS-1.2): where the document
+            // shows a component made for the cause, there, and not again
+            // for its clones not shown (in an award's copy, say); else at
+            // each, moved out to where it would be.
+            let shown: Vec<CompIdx> = cs.iter().copied().filter(|c| rendered[c.index()]).collect();
+            let mut cs: Vec<CompIdx> = if shown.is_empty() { cs.clone() } else { shown };
+            // None shown: not again at a clone, one inside a copy of an
+            // element around another of them (a conditional's case naming
+            // a second one whose case not shown holds the cause, #5013).
+            if !(cs.iter()).any(|c| rendered[c.index()]) && cs.len() > 1 {
+                let around = |c: CompIdx| {
+                    let mut out = Vec::new();
+                    let mut at = self.parent(c);
+                    while let Some(k) = at {
+                        out.push(k);
+                        at = self.parent(k);
+                    }
+                    out
+                };
+                let clone_of = |x: CompIdx, c: CompIdx| {
+                    let of = around(c);
+                    around(x).into_iter().any(|ax| {
+                        !of.contains(&ax) && of.iter().any(|&ac| ax != ac && refers_to(ax, ac))
+                    })
+                };
+                let originals: Vec<CompIdx> = (cs.iter().copied())
+                    .filter(|&x| !cs.iter().any(|&c| c != x && clone_of(x, c)))
+                    .collect();
+                if !originals.is_empty() {
+                    cs = originals;
+                }
+            }
+            // An extend or a copy of an element around the cause shows its
+            // box again, at the clone of the cause it holds; a reference
+            // to the cause alone shows none (#5081).
+            let clones: Vec<CompIdx> = CompIdx::below(n)
+                .filter(|&x| rendered[x.index()] && !cs.contains(&x))
+                .filter(|&x| {
+                    cs.iter().any(|&c| {
+                        x != c
+                            && refers_to(x, c)
+                            && matches!(
+                                (self.parent(x), self.parent(c)),
+                                (Some(px), Some(pc)) if px != pc && refers_to(px, pc)
+                            )
+                    })
+                })
+                .collect();
+            cs.extend(clones);
+            let place = match cause {
+                Cause::Reference if k == 0 => BoxPlace::Instead,
+                Cause::MadeChild => BoxPlace::Before,
+                _ => BoxPlace::After,
+            };
+            for &c in &cs {
+                // Before the answer or the choice input holding it.
+                let c = match cause {
+                    Cause::MadeChild if k == 0 => self.parent(c).unwrap_or(c),
+                    _ => c,
+                };
+                let (at, place) = self.move_out(c, place, &rendered);
+                let error_box = ErrorBox {
+                    diagnostic: *i,
+                    at,
+                    place,
+                };
+                // Iterations a box moves out of to one place share it.
+                if !out.contains(&error_box) {
+                    out.push(error_box);
+                }
+            }
+        }
+        out
+    }
+
+    /// Whether component `c` is a box made for a tag made from a reference
+    /// in error, which shows the blank (DIAGNOSTICS-2.7, #4900).
+    pub(crate) fn made_blank(&self, c: CompIdx) -> bool {
+        self.component_type(c).plays(Role::Refused)
+            && (self.loaded.made_from_error)
+                .binary_search(&self.components.dast_node[c.index()])
+                .is_ok()
+    }
+
+    /// Where the error box of a rebuild refused at `input`, the input whose
+    /// change asked for it, goes (#3042): after the input, by the rules
+    /// [`Document::error_boxes`] places an error's box by (DIAGNOSTICS-1.2).
+    /// An input not shown now marks its place, and one in a graph is
+    /// followed by the outermost graph's error box. `input` is the
+    /// instance that was changed, so a repeat's error box follows the
+    /// iteration whose input it was.
+    pub(crate) fn rebuild_box(&self, input: CompIdx) -> RebuildBox {
+        let rendered = self.shown_components();
+        let (at, place) = self.move_out(input, BoxPlace::After, &rendered);
+        RebuildBox { at, place }
+    }
+
+    /// Whether each component is shown now: rendered, not hidden, and not
+    /// in a case not chosen.
+    fn shown_components(&self) -> Vec<bool> {
+        let n = self.n_components();
+        let placed = self.rendered_components();
+        let value_of = |c: CompIdx, prop: &str| {
+            self.prop_cells(c, prop)
+                .and_then(|v| v.first().map(|&cell| self.cells[cell.index()]))
+        };
+        CompIdx::below(n)
+            .map(|c| {
+                let mut at = Some(c);
+                while let Some(k) = at {
+                    let hidden = value_of(k, "hide").is_some_and(|h| h != 0.0 && !h.is_nan());
+                    let inactive = self.component_type(k).plays(Role::Case)
+                        && value_of(k, "active").is_some_and(|a| a != 1.0);
+                    if !placed[k.index()] || hidden || inactive {
+                        return false;
+                    }
+                    at = self.parent(k);
+                }
+                true
+            })
+            .collect()
+    }
+
+    /// An error box at `c`, `place`, moved out to where the document shows
+    /// one: after a list of values around an item it doesn't draw; before
+    /// the outermost component not shown around a component not shown;
+    /// after the tabular around a row, a cell or a column; and after the
+    /// outermost graph around one in a graph, which shows no error box
+    /// among its objects.
+    fn move_out(
+        &self,
+        mut c: CompIdx,
+        mut place: BoxPlace,
+        rendered: &[bool],
+    ) -> (CompIdx, BoxPlace) {
+        // An item of a list of values, which draws its entries and not its
+        // children: after the list (LISTS-2.11).
+        if !rendered[c.index()]
+            && let Some(p) = self.parent(c)
+            && rendered[p.index()]
+            && self.component_type(p).list_entry().is_some()
+        {
+            c = p;
+            place = BoxPlace::After;
+        }
+        if !rendered[c.index()] {
+            while let Some(p) = self.parent(c) {
+                if rendered[p.index()] {
+                    break;
+                }
+                c = p;
+            }
+            place = BoxPlace::Before;
+            // A list of values shows its entries, not the children they
+            // are read from: the box of an error at an item follows the
+            // list (DIAGNOSTICS-2.5, LISTS-2.11).
+            if let Some(p) = self.parent(c)
+                && rendered[p.index()]
+                && self.component_type(p).list_entry().is_some()
+            {
+                c = p;
+                place = BoxPlace::After;
+            }
+        }
+        // A row, a cell or a column of a tabular, or what is in one, draws
+        // no box among the table's rows and cells: after the tabular
+        // (`tabular.md`'s DIAGNOSTICS-1.2 and DIAGNOSTICS-2.8 cases, #5088).
+        let in_table = |k: CompIdx| {
+            (self.component_type(k).table_part()).is_some_and(|part| part != TablePart::Tabular)
+        };
+        let mut up = Some(c);
+        let mut table_part = false;
+        while let Some(k) = up {
+            if in_table(k) {
+                table_part = true;
+                break;
+            }
+            up = self.parent(k);
+        }
+        if table_part {
+            let mut up = self.parent(c);
+            while let Some(t) = up {
+                if self.component_type(t).table_part() == Some(TablePart::Tabular) {
+                    c = t;
+                    place = BoxPlace::After;
+                    break;
+                }
+                up = self.parent(t);
+            }
+        }
+        // A feedback is a box of its own, and a list of values draws its
+        // entries: neither shows a box inside it, so the box follows it,
+        // the outermost (DIAGNOSTICS-1.2, #5081, #5088). A feedback not
+        // shown now has its box at its place.
+        let mut up = self.parent(c);
+        while let Some(p) = up {
+            if self.written_tag(p) == Some("feedback") {
+                c = p;
+                let choice = self
+                    .prop_cells(p, "choice")
+                    .and_then(|v| v.first().copied());
+                let shown = choice.is_some_and(|cell| self.cells[cell.index()] != 0.0);
+                place = if shown && rendered[p.index()] {
+                    BoxPlace::After
+                } else {
+                    BoxPlace::Before
+                };
+            } else if rendered[p.index()] && self.component_type(p).plays(Role::ItemList) {
+                c = p;
+                place = BoxPlace::After;
+            }
+            up = self.parent(p);
+        }
+        let mut up = self.parent(c);
+        while let Some(g) = up {
+            if self.component_type(g).graph_bounds().is_some() {
+                c = g;
+                place = BoxPlace::After;
+            }
+            up = self.parent(g);
+        }
+        (c, place)
+    }
+}
+
+/// For each error diagnostic about a node, by its index in `diagnostics`,
+/// the nodes from that node up to the root, and what it is about
+/// ([`Cause`]): what [`Document::error_boxes`] places boxes by.
+pub(crate) fn error_chains(
+    dast: &Dast,
+    diagnostics: &[crate::Diagnostic],
+) -> Vec<(usize, Vec<NodeId>, Cause)> {
+    if !diagnostics.iter().any(|d| d.kind == Kind::Error) {
+        return Vec::new();
+    }
+    let parents = node_parents(dast);
+    diagnostics
+        .iter()
+        .enumerate()
+        .filter(|(_, d)| d.kind == Kind::Error)
+        // An answer's `type` that disagrees with its input is ignored, and
+        // the answer built as its input decides (ANSWERS-1.3): no box.
+        .filter(|(_, d)| {
+            !(d.attribute.as_deref() == Some("type")
+                && d.node
+                    .is_some_and(|n| dast.kind(n) == NodeKind::Element && dast.str(n) == "answer"))
+        })
+        // A styleNumber of 0 on a graphical object is read as not written,
+        // and the object is drawn in style 1; a style definition of style 0
+        // or below changes no style (INHERITANCE-1.5): no box.
+        .filter(|(_, d)| !matches!(d.code, "doenet-e0108" | "doenet-e0107"))
+        // A size of an input that can't be read is read as not written,
+        // and the input drawn at its default (#2995): no box. A graph's is
+        // boxed (DIAGNOSTICS-2.8).
+        .filter(|(_, d)| {
+            !(d.code == "cells-bad-size"
+                && d.node.is_some_and(|n| {
+                    dast.kind(n) == NodeKind::Element
+                        && matches!(dast.str(n), "mathInput" | "textInput")
+                }))
+        })
+        .filter_map(|(i, d)| {
+            let node = d.node?;
+            let mut chain = vec![node];
+            let mut at = node;
+            while let Some(&p) = parents.get(at.index()) {
+                if p == NodeId::NONE {
+                    break;
+                }
+                chain.push(p);
+                at = p;
+            }
+            // The function of `$$f(x)`: its box stands for the whole.
+            if dast.is_function_macro(node) {
+                chain.remove(0);
+            }
+            let cause = if dast.kind(node) == NodeKind::Macro {
+                Cause::Reference
+            } else if dast.kind(node) == NodeKind::Element
+                && crate::components::ComponentType::from_tag(dast.str(node))
+                    .is_some_and(|ty| ty.plays(Role::Award) || ty.plays(Role::Choice))
+                && dast.attrs(node).any(|a| {
+                    let name = dast.attr_name(a);
+                    name.eq_ignore_ascii_case("extend")
+                        || name.eq_ignore_ascii_case("copyWithState")
+                })
+            {
+                Cause::MadeChild
+            } else {
+                Cause::Other
+            };
+            Some((i, chain, cause))
+        })
+        .collect()
+}
+
+/// The element nodes made blank for a reference that names nothing
+/// (`doenet-e0104` to `e0106`): a container whose `extend` or `copy` is
+/// such a reference, with content of its own, which planning boxes
+/// without an error of its own (DIAGNOSTICS-2.7, #4900), in node order
+/// ([`Loaded::made_from_error`]).
+pub(crate) fn made_from_error(
+    dast: &Dast,
+    diagnostics: &[crate::Diagnostic],
+) -> std::sync::Arc<[NodeId]> {
+    const NAMES_NOTHING: [&str; 3] = ["doenet-e0104", "doenet-e0105", "doenet-e0106"];
+    let naming_nothing: crate::fx::HashSet<NodeId> = diagnostics
+        .iter()
+        .filter(|d| d.kind == Kind::Error && NAMES_NOTHING.contains(&d.code))
+        .filter_map(|d| d.node)
+        .collect();
+    if naming_nothing.is_empty() {
+        return std::sync::Arc::default();
+    }
+    let writes_content = |n: NodeId| {
+        dast.children(n).iter().any(|&c| match dast.kind(c) {
+            NodeKind::Element => true,
+            NodeKind::Text => !dast.str(c).trim().is_empty(),
+            _ => false,
+        })
+    };
+    NodeId::below(dast.len())
+        .filter(|&n| {
+            dast.kind(n) == NodeKind::Element
+                && crate::components::ComponentType::from_tag(dast.str(n))
+                    .is_some_and(|ty| ty.container())
+                && writes_content(n)
+                && dast.attrs(n).any(|a| {
+                    crate::dast::is_extend_attr(dast.attr_name(a))
+                        && (dast.attr_children(a).iter()).any(|m| naming_nothing.contains(m))
+                })
+        })
+        .collect()
+}
+
+/// Every node's parent in `dast`: an element's children and the value
+/// nodes of its attributes, and a macro's index nodes; `NONE` for the
+/// root.
+fn node_parents(dast: &Dast) -> Vec<NodeId> {
+    let mut parents = vec![NodeId::NONE; dast.len()];
+    let mut stack = vec![Dast::ROOT];
+    while let Some(n) = stack.pop() {
+        let mut add = |k: NodeId, stack: &mut Vec<NodeId>| {
+            if k.index() < parents.len() && parents[k.index()] == NodeId::NONE && k != Dast::ROOT {
+                parents[k.index()] = n;
+                stack.push(k);
+            }
+        };
+        for &k in dast.children(n) {
+            add(k, &mut stack);
+        }
+        for a in dast.attrs(n) {
+            for &k in dast.attr_children(a) {
+                add(k, &mut stack);
+            }
+        }
+        if dast.kind(n) == NodeKind::Macro {
+            for part in dast.macro_parts(n) {
+                for index in dast.part_indices(part) {
+                    for &k in index {
+                        add(k, &mut stack);
+                    }
+                }
+            }
+        }
+    }
+    parents
+}

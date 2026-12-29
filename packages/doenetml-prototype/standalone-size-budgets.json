@@ -1,0 +1,46 @@
+{
+    "comment": [
+        "What the prototype's standalone bundle (dist-standalone/) makes a page",
+        "fetch before it draws, enforced by `npm run check:size -w",
+        "packages/doenetml-prototype` (scripts/check-standalone-size.mjs), which",
+        "CI runs after its build.",
+        "",
+        "`eager JavaScript` is doenet-standalone.js and every chunk it imports",
+        "statically; `maxBytes` is raw, `maxBrotliBytes` at brotli quality 11,",
+        "what a host serves. A ceiling sits 3% above its observation, the size",
+        "when it was chosen (documentation only): small, as the eager chunk is",
+        "what every document waits for (packages/benchmark/METHOD.md, TTI).",
+        "Load new code lazily where a document may not need it",
+        "(src/renderers/doenet/README.md); raise a ceiling, with its",
+        "observation, only in the commit that causes the growth.",
+        "",
+        "`eagerDynamicImports`: modules imported with import() that are in the",
+        "eager chunk on purpose, with why. `packageMarkers`: for a package",
+        "loaded with import(), the fragment of its sources' paths in a source",
+        "map, by which the check finds it in the eager chunk."
+    ],
+    "budgets": {
+        "eager JavaScript": {
+            "maxBytes": 4916000,
+            "observedBytes": 4772771,
+            "maxBrotliBytes": 1139500,
+            "observedBrotliBytes": 1106246,
+            "note": "The viewer with React, the renderers most documents draw, MathJax's loader (not MathJax), and the cells core's bridge. Out of it: the editor, the input renderers (MathQuill, react-select), the graph and prefigure renderers, the rare renderers, the pretty-printer."
+        },
+        "style.css": {
+            "maxBytes": 633600,
+            "observedBytes": 615110,
+            "maxBrotliBytes": 186600,
+            "observedBrotliBytes": 181146,
+            "note": "The viewer's and the lazy renderers' styles, scoped to the bundle's containers; fonts in WOFF2 only (standalone/modern-fonts.ts)."
+        }
+    },
+    "eagerDynamicImports": {
+        "src/DoenetML.tsx": "The viewer itself, which a code editor's results draw: imported lazily only to break the import cycle with it."
+    },
+    "packageMarkers": {
+        "@doenet/codemirror": "/codemirror/",
+        "@doenet/parser/pretty-printer": "pretty-printer",
+        "@doenet/doenetml-to-pretext/pretext-xml": "doenetml-to-pretext"
+    }
+}

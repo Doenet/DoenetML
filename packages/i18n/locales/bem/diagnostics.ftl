@@ -38,13 +38,9 @@ line-equation-invalid-format = Imipangile yabipa iya cilingano ca mutalale mu fy
 
 ray-overprescribed-through = Umushinshi wasalwa na through, endpoint na direction.  Kuleesuula through iyasalwa.
 
-ray-dimension-mismatch = numDimensions taililingana mu mushinshi.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vekita yasalwa na head, tail na displacement.  Kuleesuula head iyasalwa.
-
-vector-dimension-mismatch = numDimensions taililingana mu vekita.
 
 ## Attracting and constraining
 
@@ -476,6 +472,10 @@ composite-circular-dependency =
 reference-no-referent = Takwasangilwe cintu pa cilangilila: `{ $reference }`
 
 reference-multiple-referents = Kwasangwa ifintu ifingi pa cilangilila: `{ $reference }`
+
+reference-names-nothing = Takwasangilwe cintu pa cilangilila: `{ $reference }`
+
+reference-names-several = Kwasangwa ifintu ifingi pa cilangilila: `{ $reference }`
 
 ## Children that do not match
 

@@ -36,13 +36,9 @@ line-equation-invalid-format = ទម្រង់សមីការបន្ទ�
 
 ray-overprescribed-through = កាំរស្មីត្រូវបានកំណត់ដោយ through, endpoint និង direction ព្រមគ្នា។ នឹងមិនអើពើ through ដែលបានកំណត់។
 
-ray-dimension-mismatch = numDimensions មិនត្រូវគ្នាក្នុងកាំរស្មី។
-
 ## `<vector>`
 
 vector-overprescribed-head = វ៉ិចទ័រត្រូវបានកំណត់ដោយ head, tail និង displacement ព្រមគ្នា។ នឹងមិនអើពើ head ដែលបានកំណត់។
-
-vector-dimension-mismatch = numDimensions មិនត្រូវគ្នាក្នុងវ៉ិចទ័រ។
 
 ## Attracting and constraining
 
@@ -442,6 +438,10 @@ composite-circular-dependency =
 reference-no-referent = រកមិនឃើញអ្វីដែលការយោងសំដៅទៅ៖ `{ $reference }`
 
 reference-multiple-referents = រកឃើញអ្វីច្រើនដែលការយោងសំដៅទៅ៖ `{ $reference }`
+
+reference-names-nothing = រកមិនឃើញអ្វីដែលការយោងសំដៅទៅ៖ `{ $reference }`
+
+reference-names-several = រកឃើញអ្វីច្រើនដែលការយោងសំដៅទៅ៖ `{ $reference }`
 
 ## Children that do not match
 

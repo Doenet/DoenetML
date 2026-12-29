@@ -36,13 +36,9 @@ line-equation-invalid-format = 変数 { $variable1 } と { $variable2 } によ�
 
 ray-overprescribed-through = 半直線が through、endpoint、direction によって同時に指定されています。指定された through を無視します。
 
-ray-dimension-mismatch = 半直線の numDimensions が一致しません。
-
 ## `<vector>`
 
 vector-overprescribed-head = ベクトルが head、tail、displacement によって同時に指定されています。指定された head を無視します。
-
-vector-dimension-mismatch = ベクトルの numDimensions が一致しません。
 
 ## Attracting and constraining
 
@@ -442,6 +438,10 @@ composite-circular-dependency =
 reference-no-referent = 参照先が見つかりません: `{ $reference }`
 
 reference-multiple-referents = 参照先が複数見つかりました: `{ $reference }`
+
+reference-names-nothing = 参照先が見つかりません: `{ $reference }`
+
+reference-names-several = 参照先が複数見つかりました: `{ $reference }`
 
 ## Children that do not match
 

@@ -42,13 +42,9 @@ line-equation-invalid-format = Furmatu non vàlidu pi l'equazzioni di na retta n
 
 ray-overprescribed-through = A simiretta è determinata di through, endpoint e direction. U through spicificatu veni ignoratu.
 
-ray-dimension-mismatch = numDimensions nun currispunni ntô ray.
-
 ## `<vector>`
 
 vector-overprescribed-head = U vitturi è determinatu di head, tail e displacement. U head spicificatu veni ignoratu.
-
-vector-dimension-mismatch = numDimensions nun currispunni ntô vector.
 
 ## Attracting and constraining
 
@@ -480,6 +476,10 @@ composite-circular-dependency =
 reference-no-referent = Nun fu truvatu nuddu rifirenti pû rifirimentu: `{ $reference }`
 
 reference-multiple-referents = Foru truvati chiù rifirenti pû rifirimentu: `{ $reference }`
+
+reference-names-nothing = Nun fu truvatu nuddu rifirenti pû rifirimentu: `{ $reference }`
+
+reference-names-several = Foru truvati chiù rifirenti pû rifirimentu: `{ $reference }`
 
 ## Children that do not match
 

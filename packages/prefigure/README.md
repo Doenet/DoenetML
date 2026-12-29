@@ -29,7 +29,7 @@ Or load from CDN:
 
 ```html
 <script type="module">
-  import * as prefigure from 'https://cdn.jsdelivr.net/npm/@doenet/prefigure@0.6.7/prefigure.js';
+  import * as prefigure from 'https://cdn.jsdelivr.net/npm/@doenet/prefigure@0.7.6/prefigure.js';
   await prefigure.initPrefigure();
   const result = await prefigure.compilePrefigure(diagramXml, { mode: 'svg' });
 </script>
@@ -102,7 +102,7 @@ Before publishing or bumping the runtime, keep these in sync:
 - `packages/prefigure/package.json` version for the published `@doenet/prefigure` tag
 - `src/worker/compiler-metadata.ts` `PREFIG_VERSION` / `PREFIG_WHEEL_FILENAME`
 - `pyodide_packages/prefig-<version>-py3-none-any.whl` via `npm run setup -w @doenet/prefigure`
-- `packages/doenetml/src/Viewer/renderers/utils/prefigureConfig.ts` default CDN URLs for `@doenet/prefigure` and `diagcess`
+- `packages/utils/src/prefigure/runtime/prefigureConfig.ts` default CDN URLs for `@doenet/prefigure` and `diagcess`
 
 At runtime, `initPrefigure()` defaults to loading wheel assets from an `assets/`
 directory relative to the loaded `prefigure.js` module URL. Pass `indexURL` to
@@ -156,7 +156,7 @@ see which upstream version they are running. Follow these steps when bumping:
 
 1. Update `version` in `packages/prefigure/package.json` to match the new wheel version.
 2. Update `PREFIG_VERSION` in `src/worker/compiler-metadata.ts`.
-3. Update the default CDN module URL in `packages/doenetml/src/Viewer/renderers/utils/prefigureConfig.ts`.
+3. Update the default CDN module URL in `packages/utils/src/prefigure/runtime/prefigureConfig.ts`.
 4. If the bundled accessibility runtime changed, update the default diagcess CDN URL there as well.
 5. Update `prefigure.doenet.org` outside this repository so the fallback build-service path matches the new runtime behavior before local WASM compilation warms up.
 6. Update the hardcoded wheel path in `packages/doenetml-print/src/ptx-compiler.ts` — the Vite `?uint8array&base64` asset import must be a static literal string, so it cannot reference `PREFIG_WHEEL_FILENAME` directly. Search for the old version string and replace it.
@@ -168,6 +168,24 @@ see which upstream version they are running. Follow these steps when bumping:
 npm run build -w @doenet/prefigure
 npm run browser-runtime -w @doenet/prefigure
 ```
+
+10. **Approve the publish.** Merging is not enough on its own. `publish-prefigure.yml`
+    triggers automatically once CI succeeds on `main` and works out that
+    `packages/prefigure/package.json` carries a version npm does not have — but its
+    publishing job declares `environment: production`, so it stops at `status=waiting`
+    until a reviewer for that environment approves it. Until then the version is
+    absent from npm and the CDN URL bumped in step 3 returns 404, so
+    `prefigure.tsx` logs `warmup failed … Failed to fetch dynamically imported
+    module` and every diagram falls back to the build service. Find the waiting run
+    under [Actions → Publish Prefigure](https://github.com/Doenet/DoenetML/actions/workflows/publish-prefigure.yml)
+    and approve it; check what it is waiting on with:
+
+    ```bash
+    gh api repos/Doenet/DoenetML/actions/runs/<run_id>/pending_deployments
+    ```
+
+    Publishing then purges the jsDelivr cache, which takes minutes rather than
+    seconds — the URL can 404 for a short while after approval.
 
 ### Upgrade Pyodide runtime packages
 

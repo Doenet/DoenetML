@@ -2,6 +2,10 @@ import BlockComponent from "./abstract/BlockComponent";
 import BaseComponent from "./abstract/BaseComponent";
 import { textFromChildren } from "../utils/text";
 import {
+    DIVISION_SEQUENCE,
+    returnSequenceStartDefinition,
+} from "../utils/sequenceNumbering";
+import {
     returnScoredSectionAttributes,
     returnScoredSectionStateVariableDefinition,
     submitAllAnswers,
@@ -53,6 +57,8 @@ export class Ol extends BlockComponent {
         });
     }
     static componentType = "ol";
+    // Content, one type with all content (LISTS-2.5; `utils/componentKinds.ts`).
+    static isContent = true;
 
     static componentDocs = {
         summary: "An ordered list",
@@ -266,6 +272,8 @@ export class Li extends BaseComponent {
         });
     }
     static componentType = "li";
+    // Content, one type with all content (LISTS-2.5; `utils/componentKinds.ts`).
+    static isContent = true;
 
     static componentDocs = {
         summary: "A list item within `<ol>` / `<ul>`",
@@ -302,6 +310,12 @@ export class Li extends BaseComponent {
             stateVariableDefinitions,
             returnScoredSectionStateVariableDefinition(),
         );
+
+        // A list item numbers the divisions among its children from 1,
+        // counting through any `<div>` or `<cascade>` among them. See
+        // `utils/sequenceNumbering.js`.
+        stateVariableDefinitions.divisionOffset =
+            returnSequenceStartDefinition(DIVISION_SEQUENCE);
 
         stateVariableDefinitions.item = {
             forRenderer: true,
@@ -412,7 +426,7 @@ export class Li extends BaseComponent {
                 children: {
                     dependencyType: "child",
                     childGroups: ["anything"],
-                    variableNames: ["text", "hidden"],
+                    variableNames: ["text", "hidden", "valueMissing"],
                     variablesOptional: true,
                 },
             }),

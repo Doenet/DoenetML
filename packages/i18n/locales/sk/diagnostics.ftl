@@ -41,13 +41,9 @@ line-equation-invalid-format = Neplatný formát rovnice priamky v premenných {
 
 ray-overprescribed-through = Polpriamka je zadaná pomocou through, endpoint aj direction.  Zadané through sa ignoruje.
 
-ray-dimension-mismatch = Nesúlad numDimensions v polpriamke.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektor je zadaný pomocou head, tail aj displacement.  Zadané head sa ignoruje.
-
-vector-dimension-mismatch = Nesúlad numDimensions vo vektore.
 
 ## Attracting and constraining
 
@@ -493,6 +489,10 @@ composite-circular-dependency =
 reference-no-referent = Pre odkaz sa nenašiel žiadny cieľ: `{ $reference }`
 
 reference-multiple-referents = Pre odkaz sa našlo viac cieľov: `{ $reference }`
+
+reference-names-nothing = Pre odkaz sa nenašiel žiadny cieľ: `{ $reference }`
+
+reference-names-several = Pre odkaz sa našlo viac cieľov: `{ $reference }`
 
 ## Children that do not match
 

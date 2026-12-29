@@ -1,0 +1,2 @@
+<!-- from parity: an input's label span is the label's in both viewers -->
+<p><textInput><label>Text</label></textInput></p>

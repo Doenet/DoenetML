@@ -41,13 +41,9 @@ line-equation-invalid-format = Μη έγκυρη μορφή εξίσωσης ε�
 
 ray-overprescribed-through = Η ημιευθεία ορίζεται από through, endpoint και direction.  Το καθορισμένο through αγνοείται.
 
-ray-dimension-mismatch = Ασυμφωνία numDimensions στην ημιευθεία.
-
 ## `<vector>`
 
 vector-overprescribed-head = Το διάνυσμα ορίζεται από head, tail και displacement.  Το καθορισμένο head αγνοείται.
-
-vector-dimension-mismatch = Ασυμφωνία numDimensions στο διάνυσμα.
 
 ## Attracting and constraining
 
@@ -479,6 +475,10 @@ composite-circular-dependency =
 reference-no-referent = Δεν βρέθηκε αντικείμενο για την αναφορά: `{ $reference }`
 
 reference-multiple-referents = Βρέθηκαν πολλά αντικείμενα για την αναφορά: `{ $reference }`
+
+reference-names-nothing = Δεν βρέθηκε αντικείμενο για την αναφορά: `{ $reference }`
+
+reference-names-several = Βρέθηκαν πολλά αντικείμενα για την αναφορά: `{ $reference }`
 
 ## Children that do not match
 

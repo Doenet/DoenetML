@@ -49,13 +49,9 @@ line-equation-invalid-format = Ahmo cualli in tlaneneuhcāyōtl in tlīlli ipan 
 
 ray-overprescribed-through = In meyalli motlālia īca through, endpoint īhuān direction.  Ahmo mocui in through ōmotlālih.
 
-ray-dimension-mismatch = numDimensions ahmo neneuhqui ipan in meyalli.
-
 ## `<vector>`
 
 vector-overprescribed-head = In bector motlālia īca head, tail īhuān displacement.  Ahmo mocui in head ōmotlālih.
-
-vector-dimension-mismatch = numDimensions ahmo neneuhqui ipan in bector.
 
 ## Attracting and constraining
 
@@ -462,6 +458,10 @@ composite-circular-dependency =
 reference-no-referent = Ahtlein ōmottac inic inin tlanōtzalli: `{ $reference }`
 
 reference-multiple-referents = Miec ōmottac inic inin tlanōtzalli: `{ $reference }`
+
+reference-names-nothing = Ahtlein ōmottac inic inin tlanōtzalli: `{ $reference }`
+
+reference-names-several = Miec ōmottac inic inin tlanōtzalli: `{ $reference }`
 
 ## Children that do not match
 

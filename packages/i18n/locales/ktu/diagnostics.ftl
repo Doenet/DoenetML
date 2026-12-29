@@ -38,13 +38,9 @@ line-equation-invalid-format = Mutindu ya mbi ya kiteso ya linya na bima ya ke s
 
 ray-overprescribed-through = Leyo me tulama na through, endpoint ti direction.  Beto ke tadila ve through ya me tulama.
 
-ray-dimension-mismatch = numDimensions ke wakana ve na leyo.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vekitere me tulama na head, tail ti displacement.  Beto ke tadila ve head ya me tulama.
-
-vector-dimension-mismatch = numDimensions ke wakana ve na vekitere.
 
 ## Attracting and constraining
 
@@ -476,6 +472,10 @@ composite-circular-dependency =
 reference-no-referent = Ata kima me monana ve sambu na kisonga: `{ $reference }`
 
 reference-multiple-referents = Bima mingi me monana sambu na kisonga: `{ $reference }`
+
+reference-names-nothing = Ata kima me monana ve sambu na kisonga: `{ $reference }`
+
+reference-names-several = Bima mingi me monana sambu na kisonga: `{ $reference }`
 
 ## Children that do not match
 

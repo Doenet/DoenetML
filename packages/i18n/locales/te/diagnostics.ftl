@@ -41,13 +41,9 @@ line-equation-invalid-format = { $variable1 }, { $variable2 } చరరాశు
 
 ray-overprescribed-through = కిరణం through, endpoint, direction అన్నిటి చేత నిర్దేశించబడింది. పేర్కొన్న through పట్టించుకోబడలేదు.
 
-ray-dimension-mismatch = కిరణంలో numDimensions సరిపోలలేదు.
-
 ## `<vector>`
 
 vector-overprescribed-head = సదిశ head, tail, displacement అన్నిటి చేత నిర్దేశించబడింది. పేర్కొన్న head పట్టించుకోబడలేదు.
-
-vector-dimension-mismatch = సదిశలో numDimensions సరిపోలలేదు.
 
 ## Attracting and constraining
 
@@ -479,6 +475,10 @@ composite-circular-dependency =
 reference-no-referent = ఈ నిర్దేశానికి ఏదీ కనిపించలేదు: `{ $reference }`
 
 reference-multiple-referents = ఈ నిర్దేశానికి పలు లక్ష్యాలు కనిపించాయి: `{ $reference }`
+
+reference-names-nothing = ఈ నిర్దేశానికి ఏదీ కనిపించలేదు: `{ $reference }`
+
+reference-names-several = ఈ నిర్దేశానికి పలు లక్ష్యాలు కనిపించాయి: `{ $reference }`
 
 ## Children that do not match
 

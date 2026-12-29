@@ -432,6 +432,26 @@ export async function clickPoint({
     });
 }
 
+/**
+ * Click a component that has a `*Clicked` action, such as a `<text>`
+ * (`textClicked`) or an `<image>` (`imageClicked`).
+ */
+export async function clickComponent({
+    componentIdx,
+    actionName,
+    core,
+}: {
+    componentIdx: number;
+    actionName: string;
+    core: PublicDoenetMLCore;
+}) {
+    await core.requestAction({
+        componentIdx,
+        actionName,
+        args: { componentIdx },
+    });
+}
+
 export async function movePoint({
     componentIdx,
     x,
@@ -731,6 +751,53 @@ export async function updateSelectedIndices({
         componentIdx,
         actionName: "updateSelectedIndices",
         args: { selectedIndices },
+    });
+}
+
+/**
+ * Match (or unmatch) the premise and response written `premise`-th and
+ * `response`-th. The action knows items only by display slot, so this
+ * translates through the matching's `premiseOrder` and `responseOrder`, as
+ * the renderer's slots do.
+ */
+export async function setMatch({
+    componentIdx,
+    premise,
+    response,
+    matched = true,
+    core,
+}: {
+    componentIdx: number;
+    premise: number;
+    response: number;
+    matched?: boolean;
+    core: PublicDoenetMLCore;
+}) {
+    const { premiseOrder, responseOrder } = (
+        await core.returnAllStateVariables(false, true)
+    )[componentIdx].stateValues;
+    await core.requestAction({
+        componentIdx,
+        actionName: "setMatch",
+        args: {
+            premiseSlot: premiseOrder.indexOf(premise) + 1,
+            responseSlot: responseOrder.indexOf(response) + 1,
+            matched,
+        },
+    });
+}
+
+export async function clearMatches({
+    componentIdx,
+    core,
+}: {
+    componentIdx: number;
+    core: PublicDoenetMLCore;
+}) {
+    await core.requestAction({
+        componentIdx,
+        actionName: "clearMatches",
+        args: {},
     });
 }
 

@@ -42,7 +42,8 @@
             "dependencies": [
                 "../lsp-tools:build",
                 "../parser:build",
-                "../doenetml-worker:build"
+                "../doenetml-worker:build",
+                "../cells-core:build:rust"
             ]
         }
     }

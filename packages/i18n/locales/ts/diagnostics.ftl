@@ -38,13 +38,9 @@ line-equation-invalid-format = Xivumbeko lexi hoxeke xa nkanelo wa ntila eka swi
 
 ray-overprescribed-through = Reyi yi bohiwe hi through, endpoint na direction.  Ku honisiwa through leyi bohiweke.
 
-ray-dimension-mismatch = numDimensions a yi fambelani eka reyi.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vhekitha yi bohiwe hi head, tail na displacement.  Ku honisiwa head leyi bohiweke.
-
-vector-dimension-mismatch = numDimensions a yi fambelani eka vhekitha.
 
 ## Attracting and constraining
 
@@ -476,6 +472,10 @@ composite-circular-dependency =
 reference-no-referent = A ku kumekanga nchumu eka nkombo: `{ $reference }`
 
 reference-multiple-referents = Ku kumeke swilo swo tala eka nkombo: `{ $reference }`
+
+reference-names-nothing = A ku kumekanga nchumu eka nkombo: `{ $reference }`
+
+reference-names-several = Ku kumeke swilo swo tala eka nkombo: `{ $reference }`
 
 ## Children that do not match
 

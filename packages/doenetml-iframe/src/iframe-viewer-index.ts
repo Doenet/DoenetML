@@ -5,6 +5,7 @@
 // script, never supplied as a free binding by the srcdoc. See the equivalent
 // import in iframe-editor-index.ts for the cold-boot hang that motivated it.
 import * as Comlink from "comlink";
+import { STANDALONE_LOAD_FAILED_FLAG } from "./standalone-load-failure";
 
 declare const viewerId: string;
 declare const doenetViewerProps: Record<string, any>;
@@ -31,6 +32,12 @@ declare global {
          * simply reports no palettes.
          */
         getDoenetStylePalettes?: () => unknown[];
+        /**
+         * The keyboard keys protocol the bundle speaks
+         * (`KEYBOARD_KEYS_PROTOCOL` of `@doenet/virtual-keyboard`), defined
+         * by bundles that speak one. Feature-detected like the palettes.
+         */
+        doenetKeyboardKeys?: unknown;
     }
 }
 
@@ -190,7 +197,8 @@ function resolveDoenetMLSource(root: Element): string {
 
 // Wait for the @doenet/standalone bundle to finish evaluating and
 // define `window.renderDoenetViewerToContainer`. Returns true on
-// success, false if the function never appears within `timeoutMs`.
+// success, false if the bundle's `<script>` fails to load or the function
+// never appears within `timeoutMs`.
 //
 // See the equivalent in iframe-editor-index.ts for the full motivation.
 // The short version: the standalone bundle and this inline module load
@@ -226,8 +234,23 @@ async function waitForStandaloneBundle(timeoutMs: number): Promise<boolean> {
         if (bundleReady()) {
             return true;
         }
+        // The bundle's `<script>` failed to load (e.g. a 404 for an
+        // unpublished version): it will never define the function, so stop
+        // waiting and let the caller report the failure to the parent now.
+        if (bundleLoadFailed()) {
+            return false;
+        }
     }
     return false;
+}
+
+/** Whether the srcdoc's standalone `<script>` reported a load error. */
+function bundleLoadFailed(): boolean {
+    return Boolean(
+        (window as unknown as Record<string, unknown>)[
+            STANDALONE_LOAD_FAILED_FLAG
+        ],
+    );
 }
 
 Comlink.expose(
@@ -360,13 +383,32 @@ function renderWithLastAugmentedProps() {
  * `window.doenetGlobalConfig` exists (the bundle creates or adopts it) —
  * and before anything renders a viewer.
  */
+/**
+ * The worker script the parent's pool should host this core on: the cells
+ * core's for a viewer that asks for it (the prototype viewer passes
+ * `{ core: "cells" }`), and otherwise none, which the pool reads as the
+ * JavaScript core's `index.js`.
+ */
+function sharedCoreWorkerFile(options?: { core?: string }) {
+    return options?.core === "cells" ? "cells-worker.js" : undefined;
+}
+
 function installSharedCorePortProvider() {
     let coreCounter = 0;
-    window.doenetGlobalConfig.createExternalCoreWorkerPort = () => {
+    window.doenetGlobalConfig.createExternalCoreWorkerPort = (options?: {
+        core?: string;
+    }) => {
         const coreId = `${viewerId}-core-${++coreCounter}`;
         const channel = new MessageChannel();
         window.parent.postMessage(
-            { origin: viewerId, data: { type: "createSharedCore", coreId } },
+            {
+                origin: viewerId,
+                data: {
+                    type: "createSharedCore",
+                    coreId,
+                    workerFile: sharedCoreWorkerFile(options),
+                },
+            },
             window.parent.origin,
             [channel.port2],
         );
@@ -402,6 +444,7 @@ function installSharedCorePortProvider() {
         messageParentFromViewer({
             iframeReady: true,
             stylePalettes: readStylePalettesFromBundle(),
+            keyboardKeys: readKeyboardKeysFromBundle(),
         });
     } else {
         messageParentFromViewer({
@@ -438,6 +481,12 @@ function readStylePalettesFromBundle(): unknown[] | null {
         );
         return null;
     }
+}
+
+/** The keyboard keys protocol the bundle speaks, or 0 for none. */
+function readKeyboardKeysFromBundle(): number {
+    const version = window.doenetKeyboardKeys;
+    return typeof version === "number" ? version : 0;
 }
 
 /**

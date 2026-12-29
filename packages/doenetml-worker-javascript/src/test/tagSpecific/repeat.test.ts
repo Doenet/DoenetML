@@ -7,13 +7,18 @@ import {
     updateMathInputValue,
     updateValue,
 } from "../utils/actions";
+import {
+    getDiagnosticsByType,
+    withoutTypedListTagDeprecations,
+} from "../utils/diagnostics";
+import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 describe("Repeat tag tests @group1", async () => {
-    it("single repeat of maths", async () => {
+    it("single repeat of maths", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <setup>
@@ -27,32 +32,21 @@ describe("Repeat tag tests @group1", async () => {
 
         let stateVariables = await core.returnAllStateVariables(false, true);
 
-        let replacements =
-            stateVariables[await resolvePathToNodeIdx("repeat1")].replacements!;
-        let mathr1Name =
-            stateVariables[replacements[0].componentIdx].replacements![0]
-                .componentIdx;
-        let mathr2Name =
-            stateVariables[replacements[1].componentIdx].replacements![0]
-                .componentIdx;
+        // A repeat whose template is one math is a list of its values
+        // (`RepeatValueList.js`).
+        let maths =
+            stateVariables[await resolvePathToNodeIdx("repeat1")].stateValues
+                .maths;
 
         expect(
             stateVariables[await resolvePathToNodeIdx("p")].stateValues.text,
         ).eq("sin(2 x) + 1, sin(2 y) + 2");
 
-        expect(stateVariables[mathr1Name].stateValues.value.tree).eqls([
-            "+",
-            ["apply", "sin", ["*", 2, "x"]],
-            1,
-        ]);
-        expect(stateVariables[mathr2Name].stateValues.value.tree).eqls([
-            "+",
-            ["apply", "sin", ["*", 2, "y"]],
-            2,
-        ]);
+        expect(maths[0].tree).eqls(["+", ["apply", "sin", ["*", 2, "x"]], 1]);
+        expect(maths[1].tree).eqls(["+", ["apply", "sin", ["*", 2, "y"]], 2]);
     });
 
-    it("single repeat of texts", async () => {
+    it("single repeat of texts", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <setup>
@@ -88,7 +82,7 @@ describe("Repeat tag tests @group1", async () => {
         );
     });
 
-    it("single repeat of sequence", async () => {
+    it("single repeat of sequence", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <setup>
@@ -101,26 +95,25 @@ describe("Repeat tag tests @group1", async () => {
         });
 
         let stateVariables = await core.returnAllStateVariables(false, true);
-        let replacements =
-            stateVariables[await resolvePathToNodeIdx("repeat1")].replacements!;
-        let mathrNames = replacements.map(
-            (x) => stateVariables[x.componentIdx].replacements![0].componentIdx,
-        );
+        // A repeat whose template is one math is a list of its values
+        // (`RepeatValueList.js`).
+        let maths =
+            stateVariables[await resolvePathToNodeIdx("repeat1")].stateValues
+                .maths;
 
         expect(
             stateVariables[await resolvePathToNodeIdx("p")].stateValues.text,
         ).eq("1, 4, 9, 16, 25");
-        expect(stateVariables[mathrNames[0]].stateValues.value.tree).eq(1);
-        expect(stateVariables[mathrNames[1]].stateValues.value.tree).eq(4);
-        expect(stateVariables[mathrNames[2]].stateValues.value.tree).eq(9);
-        expect(stateVariables[mathrNames[3]].stateValues.value.tree).eq(16);
-        expect(stateVariables[mathrNames[4]].stateValues.value.tree).eq(25);
+        expect(maths.map((math) => math.tree)).eqls([1, 4, 9, 16, 25]);
     });
 
-    it("triple parallel repeat", async () => {
-        // Mimicked behavior of the old parallel map with a repeat
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "triple parallel repeat",
+        { tags: principle("REPEATS-1.1") },
+        async () => {
+            // Mimicked behavior of the old parallel map with a repeat
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <setup>
         <sequence name="s1" from="1" to="5"/>   
         <sequence name="s2" from="21" to="23"/>
@@ -130,36 +123,41 @@ describe("Repeat tag tests @group1", async () => {
       <math>($s1[$i], $s2[$i], $s3[$i])</math>: <math>($i, $i, $i)</math>
     </repeat></p>
     `,
-        });
+            });
 
-        let options1 = [1, 2, 3, 4, 5];
-        let options2 = [21, 22, 23];
-        let options3 = [-5, -8, -11, -14, -17, -20];
+            let options1 = [1, 2, 3, 4, 5];
+            let options2 = [21, 22, 23];
+            let options3 = [-5, -8, -11, -14, -17, -20];
 
-        let nValues = Math.min(
-            options1.length,
-            options2.length,
-            options3.length,
-        );
+            let nValues = Math.min(
+                options1.length,
+                options2.length,
+                options3.length,
+            );
 
-        let values: number[][] = [];
-        let indices: number[][] = [];
+            let values: number[][] = [];
+            let indices: number[][] = [];
 
-        for (let i = 0; i < nValues; i++) {
-            values.push([options1[i], options2[i], options3[i]]);
-            indices.push([i + 1, i + 1, i + 1]);
-        }
+            for (let i = 0; i < nValues; i++) {
+                values.push([options1[i], options2[i], options3[i]]);
+                indices.push([i + 1, i + 1, i + 1]);
+            }
 
-        let pText = values
-            .map((v, i) => `( ${v.join(", ")} ): ( ${indices[i].join(", ")} )`)
-            .join(", ");
+            let pText = values
+                .map((v, i) => `(${v.join(", ")}): (${indices[i].join(", ")})`)
+                .join(", ");
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p")].stateValues.text,
-        ).eq(pText);
-    });
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                    .text,
+            ).eq(pText);
+        },
+    );
 
     it("triple combination repeat", async () => {
         // Mimicked the combination behavior of a map with nested repeats
@@ -196,7 +194,7 @@ describe("Repeat tag tests @group1", async () => {
         }
 
         let pText = values
-            .map((v, i) => `( ${v.join(", ")} ): ( ${indices[i].join(", ")} )`)
+            .map((v, i) => `(${v.join(", ")}): (${indices[i].join(", ")})`)
             .join(", ");
 
         let stateVariables = await core.returnAllStateVariables(false, true);
@@ -206,11 +204,11 @@ describe("Repeat tag tests @group1", async () => {
         ).eq(pText);
     });
 
-    it("two nested repeats", async () => {
+    it("two nested repeats", { tags: principle("REPEATS-1.1") }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <setup>
-        <group name="s1"><number>-10</number><number>5</number></group>
+        <numberList name="s1">-10 5</numberList>
         <sequence name="s2" from="1" to="2"/>
     </setup>
     <p name="p"><repeat for="$s1" valueName="n" indexName="j">
@@ -243,9 +241,12 @@ describe("Repeat tag tests @group1", async () => {
         ).eq(pText);
     });
 
-    it("three nested repeats with graphs and copied", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "three nested repeats with graphs and copied",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <setup>
        <sequence name="s1" from="-10" to="5" step="15"/>
        <sequence name="s2" from="-5" to="5" step="10"/>
@@ -262,85 +263,95 @@ describe("Repeat tag tests @group1", async () => {
     </repeat>
     <repeat extend="$repeat1" name="repeatCopy" />
     `,
-        });
+            });
 
-        let options1 = [1, 2];
-        let options2 = [-5, 5];
-        let options3 = [-10, 5];
+            let options1 = [1, 2];
+            let options2 = [-5, 5];
+            let options3 = [-10, 5];
 
-        let point1sByGraph: number[][][] = [];
-        let point2sByGraph: number[][][] = [];
+            let point1sByGraph: number[][][] = [];
+            let point2sByGraph: number[][][] = [];
 
-        for (let [k, n] of options3.entries()) {
-            point1sByGraph.push([]);
-            point2sByGraph.push([]);
-            for (let [j, m] of options2.entries()) {
-                for (let [i, l] of options1.entries()) {
-                    point1sByGraph[k].push([l + n, m]);
-                    point2sByGraph[k].push([i + 1 + 2 * (k + 1), j + 1]);
-                }
-            }
-        }
-
-        let stateVariables = await core.returnAllStateVariables(false, true);
-
-        async function checkRepeat(repeatName: string) {
-            let graphIndices = stateVariables[
-                await resolvePathToNodeIdx(repeatName)
-            ].replacements!.map(
-                (x) =>
-                    stateVariables[x.componentIdx].replacements![0]
-                        .componentIdx,
-            );
-
-            expect(graphIndices.length).eq(2);
-
-            for (let [graphNum, graphIdx] of graphIndices.entries()) {
-                let point1IndicesForGraph: string[] = [];
-                let point2IndicesForGraph: string[] = [];
-
-                let allPointIndices = stateVariables[
-                    graphIdx
-                ].activeChildren.map((x) => x.componentIdx);
-
-                expect(allPointIndices.length).eq(8);
-
-                for (let [pointInd, pointIdx] of allPointIndices.entries()) {
-                    if (pointInd % 2 === 0) {
-                        point1IndicesForGraph.push(pointIdx);
-                    } else {
-                        point2IndicesForGraph.push(pointIdx);
+            for (let [k, n] of options3.entries()) {
+                point1sByGraph.push([]);
+                point2sByGraph.push([]);
+                for (let [j, m] of options2.entries()) {
+                    for (let [i, l] of options1.entries()) {
+                        point1sByGraph[k].push([l + n, m]);
+                        point2sByGraph[k].push([i + 1 + 2 * (k + 1), j + 1]);
                     }
                 }
+            }
 
-                for (let [ind, val] of point1sByGraph[graphNum].entries()) {
-                    let componentIdx = point1IndicesForGraph[ind];
-                    expect(
-                        stateVariables[componentIdx].stateValues.xs.map(
-                            (x) => x.tree,
-                        ),
-                    ).eqls(val);
-                }
-                for (let [ind, val] of point2sByGraph[graphNum].entries()) {
-                    let componentIdx = point2IndicesForGraph[ind];
-                    expect(
-                        stateVariables[componentIdx].stateValues.xs.map(
-                            (x) => x.tree,
-                        ),
-                    ).eqls(val);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+
+            async function checkRepeat(repeatName: string) {
+                let graphIndices = stateVariables[
+                    await resolvePathToNodeIdx(repeatName)
+                ].replacements!.map(
+                    (x) =>
+                        stateVariables[x.componentIdx].replacements![0]
+                            .componentIdx,
+                );
+
+                expect(graphIndices.length).eq(2);
+
+                for (let [graphNum, graphIdx] of graphIndices.entries()) {
+                    let point1IndicesForGraph: string[] = [];
+                    let point2IndicesForGraph: string[] = [];
+
+                    let allPointIndices = stateVariables[
+                        graphIdx
+                    ].activeChildren.map((x) => x.componentIdx);
+
+                    expect(allPointIndices.length).eq(8);
+
+                    for (let [
+                        pointInd,
+                        pointIdx,
+                    ] of allPointIndices.entries()) {
+                        if (pointInd % 2 === 0) {
+                            point1IndicesForGraph.push(pointIdx);
+                        } else {
+                            point2IndicesForGraph.push(pointIdx);
+                        }
+                    }
+
+                    for (let [ind, val] of point1sByGraph[graphNum].entries()) {
+                        let componentIdx = point1IndicesForGraph[ind];
+                        expect(
+                            stateVariables[componentIdx].stateValues.xs.map(
+                                (x) => x.tree,
+                            ),
+                        ).eqls(val);
+                    }
+                    for (let [ind, val] of point2sByGraph[graphNum].entries()) {
+                        let componentIdx = point2IndicesForGraph[ind];
+                        expect(
+                            stateVariables[componentIdx].stateValues.xs.map(
+                                (x) => x.tree,
+                            ),
+                        ).eqls(val);
+                    }
                 }
             }
-        }
 
-        await checkRepeat("repeat1");
-        await checkRepeat("repeatCopy");
-    });
+            await checkRepeat("repeat1");
+            await checkRepeat("repeatCopy");
+        },
+    );
 
     // XXX: this test exposes a new flaw, where one gets errors of the form:
     // Attempting to set value of stateVariable extendedComponent of [n] while it is still unresolved!
-    it.skip("three nested repeats with graphs and referenced coords", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it.skip(
+        "three nested repeats with graphs and referenced coords",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <setup>
         <sequence name="s1" from="-10" to="5" step="15"/>
         <sequence name="s2" from="-5" to="5" step="10"/>
@@ -364,67 +375,70 @@ describe("Repeat tag tests @group1", async () => {
     <coords name="c7" extend="$r1[2].r2[2].r3[1].A" />
     <coords name="c8" extend="$r1[2].r2[2].r3[2].A" />
     `,
-        });
+            });
 
-        let options1 = [-10, 5];
-        let options2 = [-5, 5];
-        let options3 = [1, 2];
+            let options1 = [-10, 5];
+            let options2 = [-5, 5];
+            let options3 = [1, 2];
 
-        let pointsByRepeat: number[][][][] = [];
+            let pointsByRepeat: number[][][][] = [];
 
-        for (let [k, n] of options1.entries()) {
-            pointsByRepeat.push([]);
-            for (let [j, m] of options2.entries()) {
-                pointsByRepeat[k].push([]);
-                for (let [i, l] of options3.entries()) {
-                    pointsByRepeat[k][j].push([l + n, m]);
+            for (let [k, n] of options1.entries()) {
+                pointsByRepeat.push([]);
+                for (let [j, m] of options2.entries()) {
+                    pointsByRepeat[k].push([]);
+                    for (let [i, l] of options3.entries()) {
+                        pointsByRepeat[k][j].push([l + n, m]);
+                    }
                 }
             }
-        }
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        const r1 = await resolvePathToNodeIdx("r1");
+            const r1 = await resolvePathToNodeIdx("r1");
 
-        const group1 = stateVariables[r1].replacements![0].componentIdx;
-        const group2 = stateVariables[r1].replacements![1].componentIdx;
+            const group1 = stateVariables[r1].replacements![0].componentIdx;
+            const group2 = stateVariables[r1].replacements![1].componentIdx;
 
-        const graph1 = stateVariables[group1].replacements![0].componentIdx;
-        const graph2 = stateVariables[group2].replacements![0].componentIdx;
+            const graph1 = stateVariables[group1].replacements![0].componentIdx;
+            const graph2 = stateVariables[group2].replacements![0].componentIdx;
 
-        expect(
-            stateVariables[graph1].stateValues.graphicalDescendants.length,
-        ).eq(4);
-        expect(
-            stateVariables[graph2].stateValues.graphicalDescendants.length,
-        ).eq(4);
+            expect(
+                stateVariables[graph1].stateValues.graphicalDescendants.length,
+            ).eq(4);
+            expect(
+                stateVariables[graph2].stateValues.graphicalDescendants.length,
+            ).eq(4);
 
-        // let cName = ["c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8", "c9"]
-        let cNames = ["c8", "c7", "c6", "c5", "c4", "c3", "c2", "c1"];
+            // let cName = ["c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8", "c9"]
+            let cNames = ["c8", "c7", "c6", "c5", "c4", "c3", "c2", "c1"];
 
-        for (let i1 = 0; i1 < 2; i1++) {
-            for (let i2 = 0; i2 < 2; i2++) {
-                for (let i3 = 0; i3 < 2; i3++) {
-                    const pointIdx = await resolvePathToNodeIdx(
-                        `r1[${i1 + 1}].r2[${i2 + 1}].r3[${i3 + 1}].A`,
-                    );
+            for (let i1 = 0; i1 < 2; i1++) {
+                for (let i2 = 0; i2 < 2; i2++) {
+                    for (let i3 = 0; i3 < 2; i3++) {
+                        const pointIdx = await resolvePathToNodeIdx(
+                            `r1[${i1 + 1}].r2[${i2 + 1}].r3[${i3 + 1}].A`,
+                        );
 
-                    expect(
-                        stateVariables[pointIdx].stateValues.xs.map(
-                            (x) => x.tree,
-                        ),
-                    ).eqls(pointsByRepeat[i1][i2][i3]);
+                        expect(
+                            stateVariables[pointIdx].stateValues.xs.map(
+                                (x) => x.tree,
+                            ),
+                        ).eqls(pointsByRepeat[i1][i2][i3]);
 
-                    let cIdx = await resolvePathToNodeIdx(cNames.pop()!);
+                        let cIdx = await resolvePathToNodeIdx(cNames.pop()!);
 
-                    expect(stateVariables[cIdx!].stateValues.value.tree).eqls([
-                        "vector",
-                        ...pointsByRepeat[i1][i2][i3],
-                    ]);
+                        expect(
+                            stateVariables[cIdx!].stateValues.value.tree,
+                        ).eqls(["vector", ...pointsByRepeat[i1][i2][i3]]);
+                    }
                 }
             }
-        }
-    });
+        },
+    );
 
     it("repeat with copies", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -614,7 +628,7 @@ describe("Repeat tag tests @group1", async () => {
 
         let e_n2 = 6;
 
-        let maths1 = [1, 2, 3].map((n) => `( ${n}, ${e_n2} )`);
+        let maths1 = [1, 2, 3].map((n) => `(${n}, ${e_n2})`);
         let maths2 = [4, 5, 6].map((n) => `sin(${n})`);
         let names1 = ["r1[1].math", "r1[2].math", "r1[3].math"];
         let names2 = ["r2[1].math", "r2[2].math", "r2[3].math"];
@@ -632,6 +646,25 @@ describe("Repeat tag tests @group1", async () => {
                     .stateValues.text,
             ).eq(maths2[i]);
         }
+    });
+
+    it("children written inside a copy of a repeat are added to each iteration", async () => {
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <repeat for="a b" type="text" valueName="w" name="r"><text>$w</text></repeat>
+    <p name="p1"><repeat copy="$r"><text>y</text></repeat></p>
+    <p name="p2"><repeat copy="$r" /></p>
+    `,
+        });
+
+        const stateVariables = await core.returnAllStateVariables(false, true);
+
+        expect(
+            stateVariables[await resolvePathToNodeIdx("p1")].stateValues.text,
+        ).eq("ay, by");
+        expect(
+            stateVariables[await resolvePathToNodeIdx("p2")].stateValues.text,
+        ).eq("a, b");
     });
 
     it("repeat length depending on other repeat", async () => {
@@ -654,7 +687,7 @@ describe("Repeat tag tests @group1", async () => {
 
         for (let b of [1, 2, 3]) {
             for (let a of [...Array(b).keys()].map((v) => v + 1)) {
-                texts.push(`( ${a}, ${b} )`);
+                texts.push(`(${a}, ${b})`);
             }
         }
 
@@ -955,9 +988,12 @@ describe("Repeat tag tests @group1", async () => {
         await check_items(q, r);
     });
 
-    it("two repeats with mutual copies, begin zero length, copied multiple times", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "two repeats with mutual copies, begin zero length, copied multiple times",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <setup>
         <sequence name="s" from="$sequenceFrom" to="$sequenceTo" length="$sequenceCount" />
     </setup>
@@ -989,142 +1025,144 @@ describe("Repeat tag tests @group1", async () => {
     
     <graph name="g4" extend="$g1" />
     `,
-        });
+            });
 
-        const g1 = await resolvePathToNodeIdx("g1");
-        const g2 = await resolvePathToNodeIdx("g2");
-        const g3 = await resolvePathToNodeIdx("g3");
-        const g4 = await resolvePathToNodeIdx("g4");
-        const gs = [g1, g2, g3, g4];
+            const g1 = await resolvePathToNodeIdx("g1");
+            const g2 = await resolvePathToNodeIdx("g2");
+            const g3 = await resolvePathToNodeIdx("g3");
+            const g4 = await resolvePathToNodeIdx("g4");
+            const gs = [g1, g2, g3, g4];
 
-        async function check_items(from: number, to: number, count: number) {
-            let a_Px = -from;
-            let q_Px = from;
+            async function check_items(
+                from: number,
+                to: number,
+                count: number,
+            ) {
+                let a_Px = -from;
+                let q_Px = from;
 
-            let step = (to - from) / (count - 1);
+                let step = (to - from) / (count - 1);
 
-            let points1: number[][] = [];
-            let points2: number[][] = [];
-            for (let i = 0; i < count; i++) {
-                let n = from + (i ? i * step : 0);
-                points1.push([-n, n * q_Px]);
-                points2.push([n, n * a_Px]);
-            }
+                let points1: number[][] = [];
+                let points2: number[][] = [];
+                for (let i = 0; i < count; i++) {
+                    let n = from + (i ? i * step : 0);
+                    points1.push([-n, n * q_Px]);
+                    points2.push([n, n * a_Px]);
+                }
 
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
 
-            expect(
-                stateVariables[g1].stateValues.graphicalDescendants.length,
-            ).eq(2 * count);
-            expect(
-                stateVariables[g2].stateValues.graphicalDescendants.length,
-            ).eq(2 * count);
-            expect(
-                stateVariables[g3].stateValues.graphicalDescendants.length,
-            ).eq(2 * count);
-            expect(
-                stateVariables[g4].stateValues.graphicalDescendants.length,
-            ).eq(2 * count);
+                expect(
+                    stateVariables[g1].stateValues.graphicalDescendants.length,
+                ).eq(2 * count);
+                expect(
+                    stateVariables[g2].stateValues.graphicalDescendants.length,
+                ).eq(2 * count);
+                expect(
+                    stateVariables[g3].stateValues.graphicalDescendants.length,
+                ).eq(2 * count);
+                expect(
+                    stateVariables[g4].stateValues.graphicalDescendants.length,
+                ).eq(2 * count);
 
-            for (let i = 0; i < count; i++) {
-                for (let g of gs) {
-                    const childA =
-                        stateVariables[g].activeChildren[i].componentIdx;
-                    expect(
-                        stateVariables[childA].stateValues.xs.map(
-                            (x) => x.tree,
-                        ),
-                    ).eqls(points1[i]);
+                for (let i = 0; i < count; i++) {
+                    for (let g of gs) {
+                        const childA =
+                            stateVariables[g].activeChildren[i].componentIdx;
+                        expect(
+                            stateVariables[childA].stateValues.xs.map(
+                                (x) => x.tree,
+                            ),
+                        ).eqls(points1[i]);
 
-                    const childB =
-                        stateVariables[g].activeChildren[i + count]
-                            .componentIdx;
+                        const childB =
+                            stateVariables[g].activeChildren[i + count]
+                                .componentIdx;
 
-                    expect(
-                        stateVariables[childB].stateValues.xs.map(
-                            (x) => x.tree,
-                        ),
-                    ).eqls(points2[i]);
+                        expect(
+                            stateVariables[childB].stateValues.xs.map(
+                                (x) => x.tree,
+                            ),
+                        ).eqls(points2[i]);
+                    }
                 }
             }
-        }
 
-        // At beginning, nothing shown
-        let from = 1,
-            to = 2,
+            // At beginning, nothing shown
+            let from = 1,
+                to = 2,
+                count = 0;
+            await check_items(from, to, count);
+
+            // make sequence length 1
+            count = 1;
+            await updateMathInputValue({
+                latex: count.toString(),
+                componentIdx: await resolvePathToNodeIdx("sequenceCount"),
+                core,
+            });
+            await check_items(from, to, count);
+
+            // make sequence length 0 again
             count = 0;
-        await check_items(from, to, count);
+            await updateMathInputValue({
+                latex: count.toString(),
+                componentIdx: await resolvePathToNodeIdx("sequenceCount"),
+                core,
+            });
+            await check_items(from, to, count);
 
-        // make sequence length 1
-        count = 1;
-        await updateMathInputValue({
-            latex: count.toString(),
-            componentIdx: await resolvePathToNodeIdx("sequenceCount"),
-            core,
-        });
-        await check_items(from, to, count);
+            // make sequence length 2
+            count = 2;
+            await updateMathInputValue({
+                latex: count.toString(),
+                componentIdx: await resolvePathToNodeIdx("sequenceCount"),
+                core,
+            });
+            await check_items(from, to, count);
 
-        // make sequence length 0 again
-        count = 0;
-        await updateMathInputValue({
-            latex: count.toString(),
-            componentIdx: await resolvePathToNodeIdx("sequenceCount"),
-            core,
-        });
-        await check_items(from, to, count);
+            // change limits
+            from = 3;
+            to = 5;
+            await updateMathInputValue({
+                latex: from.toString(),
+                componentIdx: await resolvePathToNodeIdx("sequenceFrom"),
+                core,
+            });
+            await updateMathInputValue({
+                latex: to.toString(),
+                componentIdx: await resolvePathToNodeIdx("sequenceTo"),
+                core,
+            });
+            await check_items(from, to, count);
 
-        // make sequence length 2
-        count = 2;
-        await updateMathInputValue({
-            latex: count.toString(),
-            componentIdx: await resolvePathToNodeIdx("sequenceCount"),
-            core,
-        });
-        await check_items(from, to, count);
+            // make sequence length 0 again
+            count = 0;
+            await updateMathInputValue({
+                latex: count.toString(),
+                componentIdx: await resolvePathToNodeIdx("sequenceCount"),
+                core,
+            });
+            await check_items(from, to, count);
 
-        // change limits
-        from = 3;
-        to = 5;
-        await updateMathInputValue({
-            latex: from.toString(),
-            componentIdx: await resolvePathToNodeIdx("sequenceFrom"),
-            core,
-        });
-        await updateMathInputValue({
-            latex: to.toString(),
-            componentIdx: await resolvePathToNodeIdx("sequenceTo"),
-            core,
-        });
-        await check_items(from, to, count);
-
-        // make sequence length 0 again
-        count = 0;
-        await updateMathInputValue({
-            latex: count.toString(),
-            componentIdx: await resolvePathToNodeIdx("sequenceCount"),
-            core,
-        });
-        await check_items(from, to, count);
-
-        // make sequence length 3
-        count = 3;
-        await updateMathInputValue({
-            latex: count.toString(),
-            componentIdx: await resolvePathToNodeIdx("sequenceCount"),
-            core,
-        });
-        await check_items(from, to, count);
-    });
+            // make sequence length 3
+            count = 3;
+            await updateMathInputValue({
+                latex: count.toString(),
+                componentIdx: await resolvePathToNodeIdx("sequenceCount"),
+                core,
+            });
+            await check_items(from, to, count);
+        },
+    );
 
     it("repeat points to adapt to math", async () => {
-        // Note: math1 ends up getting math children from the repeat.
-        // We aren't worrying about the interpretation of
-        // the juxtaposition of vectors that the children represent.
-        // We're just checking that the points from the repeat
-        // are adapted into maths due to their math parent.
+        // Note: the points of the repeat are read by math1 as maths, one
+        // vector for each.
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p>Number of points: <mathInput name="number"/></p>
@@ -1133,11 +1171,11 @@ describe("Repeat tag tests @group1", async () => {
     <setup>
         <sequence name="s" from="2" length="$number" step="$step" />
     </setup>
-    <math name="math1">
+    <math name="math1">(
       <repeat for="$s" valueName="n">
         <point>($n, sin($n))</point>
       </repeat>
-    </math>
+    )</math>
     `,
         });
 
@@ -1152,29 +1190,30 @@ describe("Repeat tag tests @group1", async () => {
                 false,
                 true,
             );
-            expect(
-                stateVariables[await resolvePathToNodeIdx("math1")]
-                    .activeChildren.length,
-            ).eq(numPoints);
+            // The repeat is a list of its points (`RepeatPointList.js`),
+            // which the math reads in brackets as a tuple of
+            // vectors (LISTS-2.9); outside brackets it would be a mismatch
+            // (LISTS-1.7).
+            const value =
+                stateVariables[await resolvePathToNodeIdx("math1")].stateValues
+                    .value.tree;
+            const items =
+                numPoints === 0
+                    ? []
+                    : numPoints === 1
+                      ? [value]
+                      : value.slice(1);
+            if (numPoints > 1) {
+                expect(value[0]).eq("tuple");
+            }
+            expect(items.length).eq(numPoints);
 
             for (let i = 0; i < numPoints; i++) {
                 let n = from + i * step;
-                let child =
-                    stateVariables[
-                        stateVariables[await resolvePathToNodeIdx("math1")]
-                            .activeChildren[i].componentIdx
-                    ];
-                // Note: coords is a type of math
-                expect(child.componentType).eq("coords");
-
                 if (Number.isInteger(n)) {
-                    expect(child.stateValues.value.tree).eqls([
-                        "vector",
-                        n,
-                        ["apply", "sin", n],
-                    ]);
+                    expect(items[i]).eqls(["vector", n, ["apply", "sin", n]]);
                 } else {
-                    let val = child.stateValues.value.tree;
+                    let val = items[i];
                     expect(val[0]).eq("vector");
                     expect(val[1]).eq(n);
                     expect(val[2]).closeTo(Math.sin(n), 1e14);
@@ -1293,8 +1332,8 @@ describe("Repeat tag tests @group1", async () => {
             let points1 = sources1.map((n) => [n, 2 * n]);
             let points2 = points1.map((p) => [p[0] ** 2, p[1] ** 2]);
 
-            let point1Texts = points1.map((p) => `( ${p[0]}, ${p[1]} )`);
-            let point2Texts = points2.map((p) => `( ${p[0]}, ${p[1]} )`);
+            let point1Texts = points1.map((p) => `(${p[0]}, ${p[1]})`);
+            let point2Texts = points2.map((p) => `(${p[0]}, ${p[1]})`);
 
             let pNames1 = [
                 ["p1a", "p1b"],
@@ -1317,12 +1356,12 @@ describe("Repeat tag tests @group1", async () => {
                         stateVariables[
                             await resolvePathToNodeIdx(pNames1[n][i])
                         ].stateValues.text,
-                    ).eq(point1Texts[n] || "");
+                    ).eq(point1Texts[n] || "＿");
                     expect(
                         stateVariables[
                             await resolvePathToNodeIdx(pNames2[n][i])
                         ].stateValues.text,
-                    ).eq(point2Texts[n] || "");
+                    ).eq(point2Texts[n] || "＿");
                 }
             }
         }
@@ -1747,10 +1786,10 @@ describe("Repeat tag tests @group1", async () => {
         const stateVariables = await core.returnAllStateVariables(false, true);
         expect(
             stateVariables[await resolvePathToNodeIdx("p1")].stateValues.text,
-        ).eq("( 1, 1 ), ( 2, 4 ), ( 3, 9 )");
+        ).eq("(1, 1), (2, 4), (3, 9)");
         expect(
             stateVariables[await resolvePathToNodeIdx("p2")].stateValues.text,
-        ).eq("( 1, 1 ), ( 2, 4 ), ( 3, 9 )");
+        ).eq("(1, 1), (2, 4), (3, 9)");
         expect(
             stateVariables[await resolvePathToNodeIdx("p3")].stateValues.text,
         ).eq("y = 1, y = 2, y = 3");
@@ -1759,9 +1798,12 @@ describe("Repeat tag tests @group1", async () => {
         ).eq("2, 4, 6");
     });
 
-    it("repeat remaps extend indices of all attributes", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "repeat remaps extend indices of all attributes",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <module name="mod">
     <moduleAttributes>
         <number name="num">1</number>
@@ -1773,19 +1815,23 @@ describe("Repeat tag tests @group1", async () => {
     <module copy="$mod" num="$v" name="mod2" />
     <ref to="$v" name="ref">hmm</ref>
 </repeat>`,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx(`r[1].mod2.num2`)]
-                .stateValues.value,
-        ).eq(5);
-        expect(
-            stateVariables[await resolvePathToNodeIdx(`r[1].ref`)].stateValues
-                .targetComponent.componentType,
-        ).eq("number");
-    });
+            expect(
+                stateVariables[await resolvePathToNodeIdx(`r[1].mod2.num2`)]
+                    .stateValues.value,
+            ).eq(5);
+            expect(
+                stateVariables[await resolvePathToNodeIdx(`r[1].ref`)]
+                    .stateValues.targetComponent.componentType,
+            ).eq("number");
+        },
+    );
 
     it("isResponse", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -1837,7 +1883,7 @@ describe("Repeat tag tests @group1", async () => {
         ).eq(false);
     });
 
-    it("repeat iterates over lists", async () => {
+    it("repeat iterates over lists", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <mathList name="ml">x y</mathList>
@@ -1862,22 +1908,19 @@ describe("Repeat tag tests @group1", async () => {
 
         const stateVariables = await core.returnAllStateVariables(false, true);
 
+        // A repeat whose template is one math or number is a list of its
+        // values (`RepeatValueList.js`).
         expect(
-            stateVariables[await resolvePathToNodeIdx("m[1].math")].stateValues
-                .value.tree,
-        ).eqls(["*", 2, "x"]);
+            stateVariables[
+                await resolvePathToNodeIdx("m")
+            ].stateValues.maths.map((math) => math.tree),
+        ).eqls([
+            ["*", 2, "x"],
+            ["*", 2, "y"],
+        ]);
         expect(
-            stateVariables[await resolvePathToNodeIdx("m[2].math")].stateValues
-                .value.tree,
-        ).eqls(["*", 2, "y"]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("n[1].number")]
-                .stateValues.value,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("n[2].number")]
-                .stateValues.value,
-        ).eq(4);
+            stateVariables[await resolvePathToNodeIdx("n")].stateValues.numbers,
+        ).eqls([2, 4]);
         expect(
             stateVariables[await resolvePathToNodeIdx("t[1].text")].stateValues
                 .value,
@@ -1896,15 +1939,22 @@ describe("Repeat tag tests @group1", async () => {
         ).eq(true);
     });
 
-    it("repeat iterates over combination of list, group, sequence, components, and string", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "repeat iterates over combination of list, group, sequence, components, and string",
+        { tags: principle("REPEATS-2.1") },
+        async () => {
+            // A group of one component stands for it; a group of several is one
+            // item, which is content, so beside numbers it is an error at load
+            // (REPEATS-2.1, #2567).
+            for (const [group, ok] of [
+                ["<numberList>3 4</numberList>", true],
+                ["<number>3</number><number>4</number>", false],
+            ] as const) {
+                let { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
     <setup>
         <mathList name="ml">1 2</mathList>
-        <group name="g">
-            <number>3</number>
-            <number>4</number>
-        </group>
+        <group name="g">${group}</group>
         <sequence name="s" from="5" to="6" />
         <number name="n7">7</number>
         <math name="m8">8</math>
@@ -1913,19 +1963,214 @@ describe("Repeat tag tests @group1", async () => {
         <number name="number">$n^2</number>
     </repeat>
     `,
-        });
+                });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
 
-        for (let i = 1; i <= 9; i++) {
+                if (!ok) {
+                    expect(
+                        getDiagnosticsByType(core).errors.map((e) => e.code),
+                    ).eqls(["doenet-e0081"]);
+                    continue;
+                }
+                for (let i = 1; i <= 9; i++) {
+                    expect(
+                        stateVariables[
+                            await resolvePathToNodeIdx(`r[${i}].number`)
+                        ].stateValues.value,
+                    ).eq(i ** 2);
+                }
+            }
+        },
+    );
+
+    it("repeat over a for that mixes components and list references", async () => {
+        // The items of `for` are numbered the way they are shown. (A group
+        // holding several is one item, REPEATS-2.1, so they are written in `for`
+        // itself.)
+        const cases = [
+            { for: "$m7 $m8", values: ["7", "8"] },
+            { for: "$l", values: ["1", "2", "3"] },
+            { for: "$m7 $m8 $l", values: ["7", "8", "1", "2", "3"] },
+            { for: "$l $m7", values: ["1", "2", "3", "7"] },
+            { for: "$m7 $l", values: ["7", "1", "2", "3"] },
+            {
+                for: "$l $m8 $m7 $l",
+                values: ["1", "2", "3", "8", "7", "1", "2", "3"],
+            },
+        ];
+
+        for (const { for: forAttr, values } of cases) {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
+    <mathList name="l">1 2 3</mathList><math name="m7">7</math><math name="m8">8</math>
+    <p name="p"><repeat for="${forAttr}" valueName="v" indexName="i"><math>($i, $v)</math></repeat></p>
+    `,
+            });
+
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
             expect(
-                stateVariables[await resolvePathToNodeIdx(`r[${i}].number`)]
-                    .stateValues.value,
-            ).eq(i ** 2);
+                stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                    .text,
+                forAttr,
+            ).eq(values.map((v, i) => `(${i + 1}, ${v})`).join(", "));
         }
     });
 
-    it("type attribute wraps string", async () => {
+    it("repeat over a group holding composites written inside it", async () => {
+        // A group holding one composite stands for it; one holding several
+        // is one item (REPEATS-2.1), so those are written in a `<sort>`, whose
+        // items, already in order, are flattened.
+        const cases = [
+            {
+                children: `<group name="g"><mathList extend="$l" /></group>`,
+                values: ["1", "2", "3"],
+            },
+            {
+                children:
+                    '<sort name="g"><mathList>4 5</mathList><math>6</math></sort>',
+                values: ["4", "5", "6"],
+            },
+            {
+                children: `<group name="g"><numberList>4 5</numberList></group>`,
+                values: ["4", "5"],
+            },
+            {
+                children: `<sort name="g"><math>0</math><sequence length="3" /></sort>`,
+                values: ["0", "1", "2", "3"],
+            },
+            {
+                children: `<group name="g"><group><numberList>4 5</numberList></group></group>`,
+                values: ["4", "5"],
+            },
+            {
+                children: `<group name="g"><repeat for="4 5" valueName="x"><math>$x</math></repeat></group>`,
+                values: ["4", "5"],
+            },
+        ];
+
+        for (const { children, values } of cases) {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
+    <mathList name="l">1 2 3</mathList>
+    <setup>${children}</setup>
+    <p name="p"><repeat for="$g" valueName="v" indexName="i"><math>($i, $v)</math></repeat></p>
+    `,
+            });
+
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                    .text,
+                children,
+            ).eq(values.map((v, i) => `(${i + 1}, ${v})`).join(", "));
+        }
+    });
+
+    it("repeat over a list or sort whose items contain references", async () => {
+        const cases = [
+            {
+                setup: `<mathList name="c">$a $b 5</mathList>`,
+                values: ["3", "1", "5"],
+            },
+            {
+                setup: `<sort name="c"><math>$a</math><math>$b</math><math>5</math></sort>`,
+                values: ["1", "3", "5"],
+            },
+        ];
+
+        for (const { setup, values } of cases) {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
+    <math name="a">3</math><math name="b">1</math>
+    <setup>${setup}</setup>
+    <p name="p"><repeat for="$c" valueName="v" indexName="i"><math>($i, $v)</math></repeat></p>
+    `,
+            });
+
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                    .text,
+                setup,
+            ).eq(values.map((v, i) => `(${i + 1}, ${v})`).join(", "));
+            expect(
+                withoutTypedListTagDeprecations(
+                    getDiagnosticsByType(core).warnings,
+                ),
+                setup,
+            ).toHaveLength(0);
+        }
+    });
+
+    it("repeat over a changing mixed for keeps each value with its item", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <mathInput name="n" prefill="2" />
+    <mathInput name="m" prefill="0" />
+    <setup>
+        <sequence name="s" length="$n" />
+        <sequence name="s10" length="$m" from="10" />
+    </setup>
+    <p name="p"><repeat for="0 $s $s10" valueName="v" indexName="i"><math>($i, $v)</math></repeat></p>
+    `,
+        });
+
+        async function check(values: number[]) {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                    .text,
+            ).eq(values.map((v, i) => `(${i + 1}, ${v})`).join(", "));
+        }
+
+        async function set(name: string, value: number) {
+            await updateMathInputValue({
+                latex: `${value}`,
+                componentIdx: await resolvePathToNodeIdx(name),
+                core,
+            });
+        }
+
+        await check([0, 1, 2]);
+
+        await set("n", 3);
+        await check([0, 1, 2, 3]);
+
+        // Hiding the sequence's items hides the iterations that showed them.
+        await set("n", 0);
+        await check([0]);
+
+        // The hidden iterations come back with the other sequence's items.
+        await set("m", 2);
+        await check([0, 10, 11]);
+
+        await set("n", 1);
+        await check([0, 1, 10, 11]);
+
+        await set("m", 0);
+        await check([0, 1]);
+
+        await set("n", 3);
+        await check([0, 1, 2, 3]);
+    });
+
+    it("type attribute wraps string", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <repeat for="x^2 y^2" valueName="x" name="rDefault">
@@ -1965,7 +2210,7 @@ describe("Repeat tag tests @group1", async () => {
         expect(await unwrap(`rText[2]`)).eq("there");
     });
 
-    it("restore state with answers", async () => {
+    it("restore state with answers", { tags: ["internal"] }, async () => {
         const doenetML = `
         <p>n: <mathInput name="n" prefill="0" /></p>
         <setup>
@@ -2077,8 +2322,11 @@ describe("Repeat tag tests @group1", async () => {
         await check_items(2, [2, 4]);
     });
 
-    it("restore state with answers, copied", async () => {
-        const doenetML = `
+    it(
+        "restore state with answers, copied",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <section name="sec1">
     <p>n: <mathInput name="n" prefill="0" /></p>
     <setup>
@@ -2095,146 +2343,373 @@ describe("Repeat tag tests @group1", async () => {
     <section name="sec4" copy="$sec2" />
     `;
 
-        async function check_items(count: number, answers: number[][]) {
+            async function check_items(count: number, answers: number[][]) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("n")].stateValues
+                        .value.tree,
+                ).eq(count);
+
+                for (let i = 0; i < count; i++) {
+                    for (let j = 1; j <= 4; j++) {
+                        const pIdx = await resolvePathToNodeIdx(
+                            `sec${j}.r[${i + 1}].p`,
+                        );
+                        const ansIdx = await resolvePathToNodeIdx(
+                            `sec${j}.r[${i + 1}].ans`,
+                        );
+                        const mathInputIdx =
+                            stateVariables[ansIdx].activeChildren[0]
+                                .componentIdx;
+
+                        expect(stateVariables[pIdx].stateValues.text.trim()).eq(
+                            `${i + 1} + ${i + 1} =`,
+                        );
+
+                        expect(
+                            stateVariables[mathInputIdx].stateValues.value.tree,
+                        ).eq(answers[j - 1][i]);
+
+                        expect(
+                            stateVariables[ansIdx].stateValues.creditAchieved,
+                        ).eq(j == 1 ? 1 : 0);
+                        expect(
+                            stateVariables[ansIdx].stateValues.justSubmitted,
+                        ).eq(true);
+                        expect(
+                            stateVariables[ansIdx].stateValues.showCorrectness,
+                        ).eq(true);
+                    }
+                }
+            }
+
+            let { core, resolvePathToNodeIdx, scoreState } =
+                await createTestCore({
+                    doenetML,
+                });
+
+            await check_items(0, []);
+
+            // set to length 1 and submit answers
+            let count = 1;
+            await updateMathInputValue({
+                latex: count.toString(),
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
+            await updateMathInputValue({
+                latex: count.toString(),
+                componentIdx: await resolvePathToNodeIdx("sec3.n"),
+                core,
+            });
+
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+
+            const ansIdx1s: number[] = [];
+            for (let j = 1; j <= 4; j++) {
+                ansIdx1s.push(await resolvePathToNodeIdx(`sec${j}.r[1].ans`));
+            }
+
+            const mathInputIdx1s = ansIdx1s.map(
+                (ansIdx1) =>
+                    stateVariables[ansIdx1].activeChildren[0].componentIdx,
+            );
+
+            const answers: number[][] = [[], [], [], []];
+
+            for (let j = 0; j < 4; j++) {
+                answers[j].push(2 + 10 * j);
+
+                await updateMathInputValue({
+                    latex: answers[j][0].toString(),
+                    componentIdx: mathInputIdx1s[j],
+                    core,
+                });
+                await submitAnswer({
+                    componentIdx: ansIdx1s[j],
+                    core,
+                });
+            }
+
+            await check_items(1, answers);
+
+            // set to length 2 and submit correct answers
+            count = 2;
+            await updateMathInputValue({
+                latex: count.toString(),
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
+
+            await updateMathInputValue({
+                latex: count.toString(),
+                componentIdx: await resolvePathToNodeIdx("sec3.n"),
+                core,
+            });
+
+            stateVariables = await core.returnAllStateVariables(false, true);
+
+            const ansIdx2s: number[] = [];
+            for (let j = 1; j <= 4; j++) {
+                ansIdx2s.push(await resolvePathToNodeIdx(`sec${j}.r[2].ans`));
+            }
+
+            const mathInputIdx2s = ansIdx2s.map(
+                (ansIdx2) =>
+                    stateVariables[ansIdx2].activeChildren[0].componentIdx,
+            );
+
+            for (let j = 0; j < 4; j++) {
+                answers[j].push(4 + 10 * j);
+
+                await updateMathInputValue({
+                    latex: answers[j][1].toString(),
+                    componentIdx: mathInputIdx2s[j],
+                    core,
+                });
+                await submitAnswer({
+                    componentIdx: ansIdx2s[j],
+                    core,
+                });
+            }
+
+            await check_items(2, answers);
+
+            const endingState = scoreState.state;
+
+            // reload with saved state
+            ({ core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+                initialState: endingState,
+            }));
+
+            await check_items(2, answers);
+        },
+    );
+
+    it(
+        "valueName matching a name inside an index of the items does not capture it",
+        { tags: principle("REPEATS-1.1") },
+        async () => {
+            // The repeat names each item after its `valueName`, and the items here are copies
+            // of iterations that carry a `$i` of their own inside the index of `$m[$i]`. That
+            // copied `$i` still means the iteration's `i`, not the item the repeat just named
+            // `i` — which is the item the index sits inside, so reading it that way is circular
+            // and puts an `_error` where the index belongs, taking the whole document down.
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
+    <mathList name="m">11 22 33 44</mathList>
+    <repeatForSequence from="2" to="3" valueName="i" name="rounded">
+      <round>$m[$i]</round>
+    </repeatForSequence>
+
+    <p name="p"><repeat for="$rounded" valueName="i">$i</repeat></p>
+    `,
+            });
+
             const stateVariables = await core.returnAllStateVariables(
                 false,
                 true,
             );
 
             expect(
-                stateVariables[await resolvePathToNodeIdx("n")].stateValues
-                    .value.tree,
-            ).eq(count);
+                stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                    .text,
+            ).eq("22, 33");
+        },
+    );
 
-            for (let i = 0; i < count; i++) {
-                for (let j = 1; j <= 4; j++) {
-                    const pIdx = await resolvePathToNodeIdx(
-                        `sec${j}.r[${i + 1}].p`,
-                    );
-                    const ansIdx = await resolvePathToNodeIdx(
-                        `sec${j}.r[${i + 1}].ans`,
-                    );
-                    const mathInputIdx =
-                        stateVariables[ansIdx].activeChildren[0].componentIdx;
+    it(
+        "an index inside an attribute of the items survives being copied",
+        { tags: principle("REPEATS-1.1") },
+        async () => {
+            // Each button's target names the entry of `m` that its iteration's `i` picks out.
+            // The copies the repeat makes carry that `$i` along with the button, so each copy
+            // must still change the same entry the button it copied changes.
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
+    <numberList name="m">11 22 33 44</numberList>
+    <repeatForSequence from="2" to="3" valueName="i" name="items">
+      <updateValue target="$m[$i]" newValue="99" type="number" name="uv" />
+    </repeatForSequence>
 
-                    expect(stateVariables[pIdx].stateValues.text.trim()).eq(
-                        `${i + 1} + ${i + 1} =`,
-                    );
+    <p name="p">$m</p>
+    <repeat for="$items" valueName="v" name="r">$v</repeat>
+    `,
+            });
 
-                    expect(
-                        stateVariables[mathInputIdx].stateValues.value.tree,
-                    ).eq(answers[j - 1][i]);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                    .text,
+            ).eq("11, 22, 33, 44");
 
-                    expect(
-                        stateVariables[ansIdx].stateValues.creditAchieved,
-                    ).eq(j == 1 ? 1 : 0);
-                    expect(stateVariables[ansIdx].stateValues.justSubmitted).eq(
-                        true,
-                    );
-                    expect(
-                        stateVariables[ansIdx].stateValues.showCorrectness,
-                    ).eq(true);
-                }
-            }
+            // press only the copies, not the buttons they were copied from
+            await updateValue({
+                componentIdx: await resolvePathToNodeIdx("r[1].v"),
+                core,
+            });
+            await updateValue({
+                componentIdx: await resolvePathToNodeIdx("r[2].v"),
+                core,
+            });
+
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                    .text,
+            ).eq("11, 99, 99, 44");
+        },
+    );
+
+    it(
+        "valueName matching a name inside an index of an attribute of the items does not capture it",
+        { tags: principle("REPEATS-1.1") },
+        async () => {
+            // As above, but the repeat names each item `i` as well, so a copied `$i` that were
+            // read as the item it sits inside would be circular.
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
+    <numberList name="m">11 22 33 44</numberList>
+    <repeatForSequence from="2" to="3" valueName="i" name="items">
+      <updateValue target="$m[$i]" newValue="99" type="number" name="uv" />
+    </repeatForSequence>
+
+    <p name="p">$m</p>
+    <repeat for="$items" valueName="i" name="r">$i</repeat>
+    `,
+            });
+
+            await updateValue({
+                componentIdx: await resolvePathToNodeIdx("r[1].i"),
+                core,
+            });
+            await updateValue({
+                componentIdx: await resolvePathToNodeIdx("r[2].i"),
+                core,
+            });
+
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                    .text,
+            ).eq("11, 99, 99, 44");
+        },
+    );
+    // A `<repeat>` over a repeat whose body holds a `<setup>` blanked the whole
+    // document with "Cannot read properties of undefined (reading
+    // 'source:sequence')" (#1950). The iteration's replacements are then not
+    // the single replacement that took the reference's component index -- the
+    // `<setup>` contributes one of its own, and the whitespace between the
+    // elements survives as a string replacement -- and `addReplacementsToResolver`
+    // read `.attributes` off whatever happened to be first.
+    //
+    // What these pin is that the document builds and the rest of it renders.
+    // The inner repeat still yields nothing, which is the other half of #1950
+    // and a question about what a reference to a multi-replacement iteration
+    // should mean; that half is deliberately not asserted here either way.
+    describe("a repeat over a repeat whose body is not a single element", () => {
+        const wrappers = [
+            ["bare", "$v"],
+            ["in a paragraph", "<p>$v</p>"],
+            ["in a numberList", "<numberList>$v</numberList>"],
+            ["in a mathList", "<mathList>$v</mathList>"],
+        ] as const;
+
+        for (const [description, body] of wrappers) {
+            it(`builds with a setup in the body, ${description}`, async () => {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
+    <repeatForSequence from="1" to="3" indexName="i" name="Ps">
+      <setup><number name="n">$i</number></setup>
+      <point name="P">($n,0)</point>
+    </repeatForSequence>
+    <repeat for="$Ps" valueName="v">${body}</repeat>
+    <p name="after">after</p>
+    <count name="c">$Ps</count>
+    `,
+                });
+
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("after")]
+                        .stateValues.text,
+                ).eq("after");
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("c")].stateValues
+                        .value.tree,
+                ).eq(3);
+            });
         }
 
-        let { core, resolvePathToNodeIdx, scoreState } = await createTestCore({
-            doenetML,
+        // This shape did not blank -- an iteration of two elements and no
+        // `<setup>` leaves no string first -- so it is here as the neighbour
+        // of the four above rather than as a regression test.
+        it("builds with two elements in the body and no setup", async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
+    <repeatForSequence from="1" to="3" valueName="v" name="Ps">
+      <number name="n">$v</number>
+      <point name="P">($v,0)</point>
+    </repeatForSequence>
+    <numberList name="values"><repeat for="$Ps" valueName="w">$w.x</repeat></numberList>
+    <p name="after">after</p>
+    `,
+            });
+
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+
+            expect(
+                stateVariables[await resolvePathToNodeIdx("after")].stateValues
+                    .text,
+            ).eq("after");
         });
 
-        await check_items(0, []);
+        // The control, and the shape that always worked: one element in the
+        // body, so the iteration has the single replacement the reference
+        // expects. This is what says the tests above are about the extra
+        // replacements and not about repeating over a repeat at all.
+        it(
+            "control: one element in the body",
+            { tags: ["internal"] },
+            async () => {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
+    <repeatForSequence from="1" to="3" valueName="v" name="Ps"><point name="P">($v,0)</point></repeatForSequence>
+    <numberList name="values"><repeat for="$Ps" valueName="w">$w.x</repeat></numberList>
+    `,
+                });
 
-        // set to length 1 and submit answers
-        let count = 1;
-        await updateMathInputValue({
-            latex: count.toString(),
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
-        await updateMathInputValue({
-            latex: count.toString(),
-            componentIdx: await resolvePathToNodeIdx("sec3.n"),
-            core,
-        });
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-
-        const ansIdx1s: number[] = [];
-        for (let j = 1; j <= 4; j++) {
-            ansIdx1s.push(await resolvePathToNodeIdx(`sec${j}.r[1].ans`));
-        }
-
-        const mathInputIdx1s = ansIdx1s.map(
-            (ansIdx1) => stateVariables[ansIdx1].activeChildren[0].componentIdx,
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("values")]
+                        .stateValues.numbers,
+                ).eqls([1, 2, 3]);
+            },
         );
-
-        const answers: number[][] = [[], [], [], []];
-
-        for (let j = 0; j < 4; j++) {
-            answers[j].push(2 + 10 * j);
-
-            await updateMathInputValue({
-                latex: answers[j][0].toString(),
-                componentIdx: mathInputIdx1s[j],
-                core,
-            });
-            await submitAnswer({
-                componentIdx: ansIdx1s[j],
-                core,
-            });
-        }
-
-        await check_items(1, answers);
-
-        // set to length 2 and submit correct answers
-        count = 2;
-        await updateMathInputValue({
-            latex: count.toString(),
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
-
-        await updateMathInputValue({
-            latex: count.toString(),
-            componentIdx: await resolvePathToNodeIdx("sec3.n"),
-            core,
-        });
-
-        stateVariables = await core.returnAllStateVariables(false, true);
-
-        const ansIdx2s: number[] = [];
-        for (let j = 1; j <= 4; j++) {
-            ansIdx2s.push(await resolvePathToNodeIdx(`sec${j}.r[2].ans`));
-        }
-
-        const mathInputIdx2s = ansIdx2s.map(
-            (ansIdx2) => stateVariables[ansIdx2].activeChildren[0].componentIdx,
-        );
-
-        for (let j = 0; j < 4; j++) {
-            answers[j].push(4 + 10 * j);
-
-            await updateMathInputValue({
-                latex: answers[j][1].toString(),
-                componentIdx: mathInputIdx2s[j],
-                core,
-            });
-            await submitAnswer({
-                componentIdx: ansIdx2s[j],
-                core,
-            });
-        }
-
-        await check_items(2, answers);
-
-        const endingState = scoreState.state;
-
-        // reload with saved state
-        ({ core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML,
-            initialState: endingState,
-        }));
-
-        await check_items(2, answers);
     });
 });

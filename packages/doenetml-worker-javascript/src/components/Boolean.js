@@ -1,10 +1,10 @@
 import InlineComponent from "./abstract/InlineComponent";
 import {
-    evaluateLogic,
     buildParsedExpression,
     returnChildrenByCodeStateVariableDefinitions,
 } from "../utils/booleanLogic";
 import { returnSimplifyExpandOnCompareWarning } from "../utils/answer";
+import { booleanValueFromCodes } from "../utils/valueFunctions/boolean";
 import { booleanFromWord, booleanWord } from "../utils/booleanWords";
 import {
     contentTranslator,
@@ -13,6 +13,14 @@ import {
 
 export default class BooleanComponent extends InlineComponent {
     static componentType = "boolean";
+    // A value, of its value's type (LISTS-2.5; `utils/componentKinds.ts`).
+    static isValue = true;
+
+    // never blank: true or false, whatever it is computed from (VALUES-1.3,
+    // `BaseComponent.neverBlank`), here and in every tag that extends this
+    // one. A blank operand of its logic is not true (`not ＿` is `true`), and
+    // a comparison with one is `false` (`evaluateLogic`).
+    static neverBlank = true;
 
     static componentDocs = {
         summary: "A boolean value",
@@ -236,7 +244,6 @@ export default class BooleanComponent extends InlineComponent {
             public: true,
             shadowingInstructions: {
                 createComponentOfType: this.componentType,
-                attributesToShadow: ["fixed"],
             },
             forRenderer: true,
             hasEssential: true,
@@ -334,27 +341,17 @@ export default class BooleanComponent extends InlineComponent {
                             value: true,
                         },
                     };
-                } else if (dependencyValues.parsedExpression === null) {
-                    // if don't have parsed expression
-                    // (which could occur if have invalid form)
-                    // return false
-                    return {
-                        setValue: { value: false },
-                    };
                 }
 
-                // evaluate logic in parsedExpression
-
-                let canOverrideUnorderedCompare = usedDefault.unorderedCompare;
-
-                let fractionSatisfied = evaluateLogic({
-                    logicTree: dependencyValues.parsedExpression.tree,
-                    canOverrideUnorderedCompare,
-                    dependencyValues,
-                });
-
                 return {
-                    setValue: { value: fractionSatisfied === 1 },
+                    setValue: {
+                        value: booleanValueFromCodes({
+                            parsedExpression: dependencyValues.parsedExpression,
+                            childrenAndSettings: dependencyValues,
+                            canOverrideUnorderedCompare:
+                                usedDefault.unorderedCompare,
+                        }),
+                    },
                 };
             },
             inverseDefinition: function ({

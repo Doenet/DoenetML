@@ -1,6 +1,10 @@
 import BaseComponent from "./abstract/BaseComponent";
 import me from "math-expressions";
-import { preprocessMathInverseDefinition, textToAst } from "../utils/math";
+import {
+    evaluateToNumber,
+    preprocessMathInverseDefinition,
+    textToAst,
+} from "../utils/math";
 import { textFromChildren } from "../utils/text";
 import {
     BORDER_VALUES,
@@ -8,10 +12,13 @@ import {
     readVocabularyValue,
     returnBorderValidValues,
     returnHalignValidValues,
+    effectiveColSpan,
 } from "../utils/tabularAttributes";
 
 export default class Cell extends BaseComponent {
     static componentType = "cell";
+    // Content, one type with all content (LISTS-2.5; `utils/componentKinds.ts`).
+    static isContent = true;
 
     static componentDocs = {
         summary: "A single cell within a tabular layout or spreadsheet",
@@ -47,7 +54,7 @@ export default class Cell extends BaseComponent {
             forRenderer: true,
             description: "Number of columns this cell spans.",
         };
-        attributes.halign = {
+        attributes.hAlign = {
             createComponentOfType: "text",
             toLowerCase: true,
             validValues: returnHalignValidValues(),
@@ -93,7 +100,46 @@ export default class Cell extends BaseComponent {
     static returnStateVariableDefinitions() {
         let stateVariableDefinitions = super.returnStateVariableDefinitions();
 
-        stateVariableDefinitions.halign = {
+        // Which column of a `<tabular>` this cell sits in, zero-based, so that
+        // it can find the `<column>` that applies to it. The row does the
+        // counting, because a preceding cell with `colSpan="2"` pushes this
+        // one along by two columns and only the row sees the cells in order.
+        //
+        // Deliberately not `public`. It counts a cell's position among its
+        // siblings, which is the column only in a `<tabular>`: inside a
+        // `<spreadsheet>` a `<cell colNum="3">` is the third column but still
+        // the first among its siblings, so as an author-facing property it
+        // would contradict the `colNum` a `<cell>` already publishes.
+        stateVariableDefinitions.columnIndex = {
+            forRenderer: true,
+            returnDependencies: () => ({
+                positionAmongCells: {
+                    dependencyType: "countAmongSiblings",
+                    componentType: "cell",
+                },
+                cellColumnIndices: {
+                    dependencyType: "parentStateVariable",
+                    parentComponentType: "row",
+                    variableName: "cellColumnIndices",
+                },
+            }),
+            definition({ dependencyValues }) {
+                const { cellColumnIndices, positionAmongCells } =
+                    dependencyValues;
+                if (!Array.isArray(cellColumnIndices)) {
+                    // Not inside a `<row>` — a cell of a `<column>` or a
+                    // `<cellBlock>` in a spreadsheet, where columns are
+                    // addressed by `colNum` instead.
+                    return { setValue: { columnIndex: null } };
+                }
+                // `countAmongSiblings` is 1-based.
+                const columnIndex =
+                    cellColumnIndices[positionAmongCells - 1] ?? null;
+                return { setValue: { columnIndex } };
+            },
+        };
+
+        stateVariableDefinitions.hAlign = {
             description:
                 "Horizontal alignment of the cell's content (start, center, end, or justify).",
             public: true,
@@ -103,51 +149,79 @@ export default class Cell extends BaseComponent {
             forRenderer: true,
             hasEssential: true,
             defaultValue: "start",
+            // PreTeXt resolves a cell's alignment in the order cell, row,
+            // column, tabular, and so does this chain. The row contributes
+            // `authoredHalign` rather than `hAlign`, because `hAlign` has
+            // already inherited the tabular's value and would otherwise hide
+            // the `<column>` behind a `<tabular hAlign>` the author set.
             returnDependencies: () => ({
                 halignAttr: {
                     dependencyType: "attributeComponent",
-                    attributeName: "halign",
+                    attributeName: "hAlign",
                     variableNames: ["value"],
                 },
-                parentHalign: {
+                parentAuthoredHalign: {
                     dependencyType: "parentStateVariable",
-                    variableName: "halign",
+                    parentComponentType: "row",
+                    variableName: "authoredHalign",
                 },
-                // TODO: get halign for corresponding col
+                columnIndex: {
+                    dependencyType: "stateVariable",
+                    variableName: "columnIndex",
+                },
+                tabularColumnAttributes: {
+                    dependencyType: "ancestor",
+                    componentType: "tabular",
+                    variableNames: ["columnAttributes"],
+                },
                 tabularHalign: {
                     dependencyType: "ancestor",
                     componentType: "tabular",
-                    variableNames: ["halign"],
+                    variableNames: ["hAlign"],
                 },
             }),
             definition({ dependencyValues, usedDefault }) {
                 if (dependencyValues.halignAttr !== null) {
-                    const halign = readVocabularyValue(
+                    const hAlign = readVocabularyValue(
                         dependencyValues.halignAttr.stateValues.value,
                         HALIGN_VALUES,
                         "start",
                     );
-                    return { setValue: { halign } };
-                } else if (
-                    !usedDefault.parentHalign &&
-                    dependencyValues.parentHalign
-                ) {
+                    return { setValue: { hAlign } };
+                }
+
+                if (dependencyValues.parentAuthoredHalign) {
                     return {
-                        setValue: { halign: dependencyValues.parentHalign },
+                        setValue: {
+                            hAlign: dependencyValues.parentAuthoredHalign,
+                        },
                     };
-                } else if (
+                }
+
+                // A cell that spans columns takes its alignment from the
+                // first column it covers, the one its content starts in.
+                const columnHalign = columnSettingForCell({
+                    dependencyValues,
+                    setting: "hAlign",
+                    columnIndex: dependencyValues.columnIndex,
+                });
+                if (columnHalign) {
+                    return { setValue: { hAlign: columnHalign } };
+                }
+
+                if (
                     !usedDefault.tabularHalign &&
                     dependencyValues.tabularHalign
                 ) {
                     return {
                         setValue: {
-                            halign: dependencyValues.tabularHalign.stateValues
-                                .halign,
+                            hAlign: dependencyValues.tabularHalign.stateValues
+                                .hAlign,
                         },
                     };
-                } else {
-                    return { useEssentialOrDefaultValue: { halign: true } };
                 }
+
+                return { useEssentialOrDefaultValue: { hAlign: true } };
             },
         };
 
@@ -222,13 +296,32 @@ export default class Cell extends BaseComponent {
             forRenderer: true,
             hasEssential: true,
             defaultValue: "none",
+            // A `<row>` has no trailing-edge border of its own, so the chain
+            // is cell, column, tabular. Inheriting the column's border down into
+            // the cells — rather than drawing it once on the `<colgroup>` —
+            // is what lets a single `<cell endBorder="none">` punch a hole in
+            // the column's rule, the way PreTeXt's "lower level wins" reading
+            // implies. The column consulted is the *last* one the cell spans,
+            // because that is where the cell's trailing edge falls.
             returnDependencies: () => ({
                 endBorderAttr: {
                     dependencyType: "attributeComponent",
                     attributeName: "endBorder",
                     variableNames: ["value"],
                 },
-                // TODO: get endBorder for corresponding col
+                columnIndex: {
+                    dependencyType: "stateVariable",
+                    variableName: "columnIndex",
+                },
+                colSpan: {
+                    dependencyType: "stateVariable",
+                    variableName: "colSpan",
+                },
+                tabularColumnAttributes: {
+                    dependencyType: "ancestor",
+                    componentType: "tabular",
+                    variableNames: ["columnAttributes"],
+                },
                 tabularEndBorder: {
                     dependencyType: "ancestor",
                     componentType: "tabular",
@@ -243,7 +336,18 @@ export default class Cell extends BaseComponent {
                         "none",
                     );
                     return { setValue: { endBorder } };
-                } else if (
+                }
+
+                const columnEndBorder = columnSettingForCell({
+                    dependencyValues,
+                    setting: "endBorder",
+                    columnIndex: lastColumnIndexOfCell(dependencyValues),
+                });
+                if (columnEndBorder) {
+                    return { setValue: { endBorder: columnEndBorder } };
+                }
+
+                if (
                     !usedDefault.tabularEndBorder &&
                     dependencyValues.tabularEndBorder
                 ) {
@@ -254,9 +358,9 @@ export default class Cell extends BaseComponent {
                                     .endBorder,
                         },
                     };
-                } else {
-                    return { useEssentialOrDefaultValue: { endBorder: true } };
                 }
+
+                return { useEssentialOrDefaultValue: { endBorder: true } };
             },
         };
 
@@ -320,7 +424,7 @@ export default class Cell extends BaseComponent {
                 children: {
                     dependencyType: "child",
                     childGroups: ["maths", "anything"],
-                    variableNames: ["text", "hidden"],
+                    variableNames: ["text", "hidden", "valueMissing"],
                     variablesOptional: true,
                 },
                 prefill: {
@@ -486,7 +590,14 @@ export default class Cell extends BaseComponent {
                 },
             }),
             definition({ dependencyValues }) {
-                let number = dependencyValues.math.evaluate_to_constant();
+                // A cell holding text the parser cannot evaluate has no
+                // numeric value. This is a public state variable of type
+                // `number`, which has exactly one spelling for that, and it is
+                // `NaN` — the engine's own answer now, and what
+                // `evaluateToNumber` also maps the `Complex` arm to. The
+                // engine used to say `null` here, which every consumer that
+                // does arithmetic on it would have read as `0`.
+                let number = evaluateToNumber(dependencyValues.math);
                 return { setValue: { number } };
             },
             inverseDefinition({ desiredStateVariableValues }) {
@@ -508,4 +619,38 @@ export default class Cell extends BaseComponent {
     }
 
     static adapters = ["text", "math", "number"];
+}
+
+/**
+ * The value the `<column>` at `columnIndex` contributes for `setting`, or
+ * `null` when there is no column to consult (the cell is outside a `<row>`, or
+ * no `<column>` lands at its column) or the column left that attribute off.
+ *
+ * Expects `tabularColumnAttributes` among `dependencyValues`.
+ */
+function columnSettingForCell({ dependencyValues, setting, columnIndex }) {
+    const { tabularColumnAttributes } = dependencyValues;
+    if (columnIndex === null || !tabularColumnAttributes) {
+        return null;
+    }
+    const columnAttributes =
+        tabularColumnAttributes.stateValues.columnAttributes;
+    return columnAttributes?.[columnIndex]?.[setting] ?? null;
+}
+
+/**
+ * The last column a cell covers: its own column plus one less than its
+ * `colSpan`. A cell's trailing edge sits at the right of the *last* column it
+ * spans, so that is the `<column>` whose `endBorder` belongs there; the rules of
+ * the columns it swallows fall inside the cell, where neither a browser nor
+ * PreTeXt draws them. A `colSpan` that is not a whole number greater than one
+ * spans a single column, matching what HTML does with the same value, and a
+ * runaway one covers `MAX_COLSPAN` columns — the same number `<row>` advanced
+ * its column cursor by, so the column named here is one the row counted.
+ */
+function lastColumnIndexOfCell({ columnIndex, colSpan }) {
+    if (columnIndex === null) {
+        return null;
+    }
+    return columnIndex + effectiveColSpan(colSpan) - 1;
 }

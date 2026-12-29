@@ -1,0 +1,360 @@
+//! PreFigure's warnings, raised by the core at compile from what a graph
+//! written `renderer="prefigure"` holds (CORE-REQUESTS row 187).
+
+use cells_core::testing::test_utils::load;
+
+/// Each diagnostic's code, with the attribute it marks.
+fn coded(src: &str) -> Vec<(String, Option<String>, String)> {
+    load(src)
+        .unwrap()
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code.starts_with("doenet-w"))
+        .map(|d| (d.code.to_string(), d.attribute.clone(), d.message.clone()))
+        .collect()
+}
+
+/// An axis label PreFigure can't place, a width or an aspect ratio that is
+/// no positive number: a warning at each attribute, only where PreFigure
+/// draws the graph.
+#[test]
+fn a_graph_setting_prefigure_cannot_follow_is_a_warning_at_it() {
+    let src = |renderer: &str| {
+        format!(
+            r#"<graph renderer="{renderer}" xLabelPosition="left" yLabelPosition="bottom" width="0px" aspectRatio="-1" decorative/>"#
+        )
+    };
+    let got = coded(&src("prefigure"));
+    let at: Vec<_> = got
+        .iter()
+        .map(|(c, a, _)| (c.as_str(), a.as_deref()))
+        .collect();
+    for want in [
+        ("doenet-w0060", Some("xLabelPosition")),
+        ("doenet-w0061", Some("yLabelPosition")),
+        ("doenet-w0063", Some("width")),
+        ("doenet-w0064", Some("aspectRatio")),
+    ] {
+        assert!(at.contains(&want), "{want:?} in {got:?}");
+    }
+    let doenet: Vec<_> = coded(&src("doenet"))
+        .into_iter()
+        .filter(|(c, ..)| {
+            [
+                "doenet-w0060",
+                "doenet-w0061",
+                "doenet-w0063",
+                "doenet-w0064",
+            ]
+            .contains(&c.as_str())
+        })
+        .collect();
+    assert!(doenet.is_empty(), "{doenet:?}");
+}
+
+/// A descendant PreFigure doesn't draw is a warning at it, named as the
+/// current core names it; one it draws, none.
+#[test]
+fn a_descendant_prefigure_does_not_draw_is_a_warning_at_it() {
+    let got = coded(
+        r#"<graph renderer="prefigure" decorative><point>(1,2)</point><group><regularPolygon name="rp" center="(0,0)"/></group><parabola/></graph>"#,
+    );
+    let undrawn: Vec<_> = got
+        .iter()
+        .filter(|(c, ..)| c == "doenet-w0084")
+        .map(|(_, _, m)| m.as_str())
+        .collect();
+    assert_eq!(
+        undrawn,
+        [
+            "<regularPolygon> (rp): unsupported in graph prefigure renderer; descendant skipped.",
+            "<parabola>: unsupported in graph prefigure renderer; descendant skipped.",
+        ],
+        "{got:?}"
+    );
+    let drawn = coded(r#"<graph decorative><parabola/></graph>"#);
+    assert!(drawn.iter().all(|(c, ..)| c != "doenet-w0084"), "{drawn:?}");
+}
+
+/// A curve's label PreFigure omits, a region it can't draw flipped or
+/// between functions given by points: a warning at each; none when hidden.
+#[test]
+fn a_curve_label_or_a_region_prefigure_cannot_draw_is_a_warning_at_it() {
+    let got = coded(
+        r#"<graph renderer="prefigure" decorative>
+  <curve name="c" label="C"><function>x^2</function></curve>
+  <curve hide label="H"><function>x</function></curve>
+  <regionBetweenCurves name="r" flipFunctions boundaryValues="0 1"><function>x</function><function>x^2</function></regionBetweenCurves>
+  <regionBetweenCurves boundaryValues="0 1"><function through="(0,0) (1,1)"/><function>x^2</function></regionBetweenCurves>
+</graph>"#,
+    );
+    let codes: Vec<_> = got
+        .iter()
+        .map(|(c, _, m)| (c.as_str(), m.as_str()))
+        .collect();
+    assert_eq!(
+        codes,
+        [
+            (
+                "doenet-w0086",
+                "<curve> (c): labels are not supported on converted curve elements; label omitted."
+            ),
+            (
+                "doenet-w0088",
+                "<regionBetweenCurves> (r): unsupported flipFunctions attribute on regionBetweenCurves; descendant skipped."
+            ),
+            (
+                "doenet-w0089",
+                "<regionBetweenCurves>: only formula-typed child functions are supported on regionBetweenCurves; descendant skipped."
+            ),
+        ],
+        "{got:?}"
+    );
+}
+
+/// A point PreFigure draws with a triangle marker, its own or its style's,
+/// is drawn as a diamond: a warning at it; none for a hidden one, or where
+/// the style number is given by reference.
+#[test]
+fn a_triangle_marker_prefigure_draws_as_a_diamond_is_a_warning_at_it() {
+    let got = coded(
+        r#"<setup><styleDefinition styleNumber="2" markerStyle="triangleDown"/></setup>
+<number name="sn">2</number>
+<graph renderer="prefigure" decorative>
+  <point name="A" markerStyle="triangleUp">(1,2)</point>
+  <point styleNumber="2">(0,0)</point>
+  <point hide markerStyle="triangle">(1,1)</point>
+  <point styleNumber="$sn">(2,2)</point>
+  <point>(3,3)</point>
+</graph>
+<graph decorative><point markerStyle="triangle">(1,1)</point></graph>"#,
+    );
+    let markers: Vec<_> = got
+        .iter()
+        .filter(|(c, ..)| c == "doenet-w0093")
+        .map(|(_, _, m)| m.as_str())
+        .collect();
+    assert_eq!(
+        markers,
+        [
+            "<point> (A): marker style 'triangleUp' mapped to PreFigure style 'diamond'.",
+            "<point>: marker style 'triangledown' mapped to PreFigure style 'diamond'.",
+        ],
+        "{got:?}"
+    );
+}
+
+/// An annotation whose `ref` names several components, one outside the
+/// graph or one PreFigure doesn't draw, and one with no text: a warning at
+/// each, in the graph's last `<annotations>` alone.
+#[test]
+fn an_annotation_prefigure_cannot_follow_is_a_warning_at_it() {
+    let got = coded(
+        r#"<point name="out">(5,5)</point>
+<graph renderer="prefigure" decorative name="g">
+  <point name="P">(1,2)</point><point name="Q">(0,0)</point><parabola name="pb"/>
+  <annotations><annotation ref="$P" text="ignored, not the last"/></annotations>
+  <annotations>
+    <annotation ref="$g" text="the figure">
+      <annotation ref="$P $Q" text="two"/>
+      <annotation ref="$out" text="outside"/>
+      <annotation ref="$pb" text="a parabola"/>
+      <annotation ref="$P"/>
+      <annotation ref="$Q" text="fine"/>
+    </annotation>
+  </annotations>
+</graph>"#,
+    );
+    let codes: Vec<_> = got
+        .iter()
+        .filter(|(c, ..)| {
+            [
+                "doenet-w0096",
+                "doenet-w0097",
+                "doenet-w0098",
+                "doenet-w0099",
+            ]
+            .contains(&c.as_str())
+        })
+        .map(|(c, ..)| c.as_str())
+        .collect();
+    assert_eq!(
+        codes,
+        [
+            "doenet-w0096",
+            "doenet-w0097",
+            "doenet-w0098",
+            "doenet-w0099"
+        ],
+        "{got:?}"
+    );
+}
+
+/// A field PreFigure can't draw from its function, a slope field's mark
+/// length it ignores and a field's dashed line it draws solid: a warning
+/// at each field.
+#[test]
+fn a_field_prefigure_cannot_follow_is_a_warning_at_it() {
+    let got = coded(
+        r#"<graph renderer="prefigure" decorative>
+  <slopeField name="s"><function through="(0,0) (1,1)"/></slopeField>
+  <slopeField name="m" markLength="5">x y</slopeField>
+  <slopeField markLength="20">x y</slopeField>
+  <vectorField name="v" lineStyle="dashed">(y, -x)</vectorField>
+</graph>"#,
+    );
+    let codes: Vec<_> = got
+        .iter()
+        .map(|(c, _, m)| (c.as_str(), m.as_str()))
+        .collect();
+    assert_eq!(
+        codes,
+        [
+            (
+                "doenet-w0171",
+                "<slopeField> (s): PreFigure can draw a field only from a function given by a formula, not one of type 'interpolated'; descendant skipped."
+            ),
+            (
+                "doenet-w0173",
+                "<slopeField> (m): PreFigure sizes each slope mark from the lattice spacing, so `markLength` is ignored."
+            ),
+            (
+                "doenet-w0175",
+                "<vectorField> (v): PreFigure draws a field's marks as solid lines; `lineStyle` 'dashed' is ignored."
+            ),
+        ],
+        "{got:?}"
+    );
+}
+
+/// What a chart writes that PreFigure, which draws every chart, doesn't
+/// use: a warning at each attribute, or at the chart for a pie's axis name.
+#[test]
+fn a_chart_setting_prefigure_does_not_use_is_a_warning_at_it() {
+    let at = |src: &str| -> Vec<(String, Option<String>)> {
+        coded(src)
+            .into_iter()
+            .filter(|(c, ..)| c.as_str() >= "doenet-w0153" && c.as_str() <= "doenet-w0161")
+            .map(|(c, a, _)| (c, a))
+            .collect()
+    };
+    let own = |c: &str, a: Option<&str>| (c.to_string(), a.map(str::to_string));
+    assert_eq!(
+        at(r#"<chart type="box" categories="a b" decorative>1 2 3</chart>"#),
+        [own("doenet-w0155", Some("categories"))]
+    );
+    assert_eq!(
+        at(
+            r#"<chart type="histogram" categories="a" barWidth="0.5" bins="2.5" decorative>1 2 3</chart>"#
+        ),
+        [
+            own("doenet-w0158", Some("bins")),
+            own("doenet-w0160", Some("categories")),
+            own("doenet-w0161", Some("barWidth")),
+        ]
+    );
+    assert_eq!(
+        at(r#"<chart type="histogram" bins="0 2 1" decorative>1 2 3</chart>"#),
+        [own("doenet-w0159", Some("bins"))]
+    );
+    assert!(at(r#"<chart type="histogram" bins="0 1 2" decorative>1 2 3</chart>"#).is_empty());
+    assert!(
+        at(r#"<chart type="bar" categories="a b c" barWidth="0.5" decorative>1 2 3</chart>"#)
+            .is_empty()
+    );
+}
+
+/// A chart's values written as text that PreFigure can't draw: a warning
+/// at the chart; none for values a reference gives, or numbers written as
+/// math (`pi`).
+#[test]
+fn a_chart_value_prefigure_cannot_draw_is_a_warning_at_it() {
+    let codes = |src: &str| -> Vec<String> {
+        coded(src)
+            .into_iter()
+            .map(|(c, ..)| c)
+            .filter(|c| {
+                [
+                    "doenet-w0144",
+                    "doenet-w0148",
+                    "doenet-w0149",
+                    "doenet-w0150",
+                    "doenet-w0151",
+                    "doenet-w0154",
+                    "doenet-w0156",
+                ]
+                .contains(&c.as_str())
+            })
+            .collect()
+    };
+    assert_eq!(
+        codes(r#"<chart type="bar" decorative>1 x 3</chart>"#),
+        ["doenet-w0144"]
+    );
+    assert_eq!(
+        codes(r#"<chart type="pie" decorative>1 -2 y</chart>"#),
+        ["doenet-w0149", "doenet-w0150"]
+    );
+    assert_eq!(
+        codes(r#"<chart type="pie" decorative>0 0</chart>"#),
+        ["doenet-w0151"]
+    );
+    assert_eq!(
+        codes(r#"<chart type="box" decorative>1, z, 3</chart>"#),
+        ["doenet-w0154"]
+    );
+    assert_eq!(
+        codes(r#"<chart type="histogram" decorative>1 @ 3</chart>"#),
+        ["doenet-w0156"]
+    );
+    assert_eq!(
+        codes(r#"<chart type="line" decorative>1 q</chart>"#),
+        ["doenet-w0148"]
+    );
+    assert!(codes(r#"<chart type="bar" decorative>1 pi 2/3</chart>"#).is_empty());
+    assert!(
+        codes(r#"<number name="n">-1</number><chart type="pie" decorative>1 $n</chart>"#)
+            .is_empty()
+    );
+    // A pie and a histogram draw one series.
+    let series = |t: &str| {
+        coded(&format!(
+            r#"<chart type="{t}" decorative><series>1 2</series><series>3 4</series></chart>"#
+        ))
+        .into_iter()
+        .map(|(c, ..)| c)
+        .filter(|c| c == "doenet-w0152" || c == "doenet-w0157")
+        .collect::<Vec<_>>()
+    };
+    assert_eq!(series("pie"), ["doenet-w0152"]);
+    assert_eq!(series("histogram"), ["doenet-w0157"]);
+    assert!(series("bar").is_empty());
+}
+
+/// A formula PreFigure can't evaluate, written as text, is a warning at
+/// what draws it, naming what it can't (`doenet-w0170`): a function on its
+/// own, a curve's, a region's or a field's; a formula it can, or one in a
+/// graph it doesn't draw, none.
+#[test]
+fn a_formula_prefigure_cannot_evaluate_is_a_warning_at_what_draws_it() {
+    let w0170 = |src: &str| -> Vec<String> {
+        coded(src)
+            .into_iter()
+            .filter(|(c, ..)| c == "doenet-w0170")
+            .map(|(_, _, m)| m)
+            .collect()
+    };
+    let got = w0170(
+        r#"<graph renderer="prefigure" decorative><function name="f">x^2 + a</function><curve name="c"><function>gcd(x, 2)</function></curve><regionBetweenCurves name="r"><function>x</function><function>x + b</function></regionBetweenCurves><slopeField name="s"><function variables="x y">x*y + c</function></slopeField><function name="g">sin(x)^2 + arcsec(x) + log(x, 2)</function></graph>"#,
+    );
+    assert_eq!(
+        got,
+        [
+            "<function> (f): the PreFigure renderer cannot evaluate 'a' in this formula; formula not drawn.",
+            "<curve> (c): the PreFigure renderer cannot evaluate 'gcd' in this formula; formula not drawn.",
+            "<regionBetweenCurves> (r): the PreFigure renderer cannot evaluate 'b' in this formula; formula not drawn.",
+            "<slopeField> (s): the PreFigure renderer cannot evaluate 'c' in this formula; formula not drawn.",
+        ]
+    );
+    assert!(w0170(r#"<graph decorative><function>x^2 + a</function></graph>"#).is_empty());
+}

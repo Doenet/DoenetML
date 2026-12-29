@@ -1,0 +1,288 @@
+import { DoenetViewer, DoenetEditor, DoenetExample } from "../../components"
+
+import { ComponentDisplay, AttrPropDisplay } from "../../components"
+
+
+# `<selectPrimeNumbers/>{:dn}`
+
+
+<ComponentDisplay name='selectPrimeNumbers'/>
+
+`<selectPrimeNumbers/>{:dn}` is a [Math](../concepts/essentialConcepts#component-types) 
+component that selects prime numbers at random from a specified range. Selections generate variants of the document.
+
+<AttrPropDisplay name='selectPrimeNumbers'/>
+
+## Examples
+
+### Example: Default `<selectPrimeNumbers/>{:dn}`
+
+
+```doenet-editor-horiz
+<selectPrimeNumbers/>
+<selectPrimeNumbers/>
+<selectPrimeNumbers/>
+```
+
+```yaml expect
+expect: { shows: "«a» «b» «c»" }
+variants: [1, 2]
+```
+
+
+
+The default `<selectPrimeNumbers/>{:dn}` has a sequence range from $2$ to $97$.
+
+Select a new page variant from the pulldown menu at the top of the 
+editor to see different variants of the document.
+
+---
+
+### Example: Generate multiple selections
+
+
+```doenet-editor-horiz
+<selectPrimeNumbers 
+  name="x"
+  from="2" 
+  to="50" 
+  numToSelect="3"
+/>
+
+<me>x_1 = $x[1]</me>
+<me>x_2 = $x[2]</me>
+<me>x_3 = $x[3]</me>  
+```
+
+```yaml expect
+expect: { shows: "«a», «b», «c» x_1=«a» x_2=«b» x_3=«c»" }
+variants: [1, 2]
+```
+
+
+
+Three numbers that are selected between $2$ and $50$. Individual
+selections can be accessed using array notation.
+
+
+
+---
+
+### Example: Assigning descriptive names to multiple selections
+
+
+```doenet-editor-horiz
+<setup>
+  <selectPrimeNumbers 
+    name="s" 
+    from="4" 
+    to="50" 
+    numToSelect="4"
+  />
+  <number name="a" extend="$s[1]"/>
+  <number name="b" extend="$s[2]"/>
+  <number name="c" extend="$s[3]"/>
+  <number name="d" extend="$s[4]"/>
+</setup>
+
+<me><math>$a/$b + $c/$d</math></me>
+```
+
+
+
+The `numToSelect` attribute allows for selection of multiple values within the range of a single `<selectPrimeNumbers/>{:dn}` 
+component. Multiple selections are made without replacement. Selections can be assigned more descriptive names by defining individual components
+which reference the selected values.
+
+With `numToSelect` left out or written as `1`, the `<selectPrimeNumbers>{:dn}` is not a
+collection: `$s` is its one value, it has no `numItems`, and an index after it
+reaches into that value, where a number has nothing to index. Index it only
+when it picks several.
+
+`numToSelect`, `from`, `to`, `exclude` and the other attributes that decide
+what is chosen may reference another random choice or content that can't
+change, but not an input, a sampler, or anything else a reader can change: that
+is an error when the document loads, in every variant.
+
+The choice must be possible for every value such a reference can take, in
+every variant and every iteration of a repeat. This is checked when the
+document loads, never by trying variants: `to="$a" numToSelect="3"` with `a` chosen from 2 to 20 is an error, since `a` can be 2, which leaves one prime. A reference may be combined
+with numbers and other references by `+`, `-`, `*`, `/`, `min`, `max`, `abs`,
+`floor`, `ceil` and `round`, written in the attribute or in a `<number>{:dn}`,
+`<integer>{:dn}` or `<math>{:dn}` it references. Anything else, such as a
+function evaluated or a property such as `$p.x`, is an error, since the check
+can't tell whether the choice can always be made. `withReplacement` may read another random choice only as one reference alone,
+and a `<number>{:dn}` or `<math>{:dn}` an attribute reads may have no attribute
+that changes its value, such as `valueOnNaN` or `simplify`.
+
+A selection that can't be made as written is always an error, never a selection
+of nothing: so is a `numToSelect` that isn't a number, such as `numToSelect="x"`
+or `numToSelect=""`. A `numToSelect` of `0` asks for nothing, and selects
+nothing with no error.
+
+Select a new page variant from the pulldown menu at the top of the 
+editor to see different variants of the document.
+
+
+
+## Attribute Examples
+
+### Attribute Example: sort
+
+
+```doenet-editor-horiz
+<selectPrimeNumbers 
+  name="s" 
+  sort="increasing" 
+  from="2" 
+  to="50" 
+  numToSelect="5"
+/>
+
+<p>The first selection is <c>s[1]</c> = $s[1]</p>
+<p>The second selection is <c>s[2]</c> = $s[2]</p>
+<p>The third selection is <c>s[3]</c> = $s[3]</p>
+<p>The fourth selection is <c>s[4]</c> = $s[4]</p>
+<p>The fifth selection is <c>s[5]</c> = $s[5]</p>
+```
+
+```yaml expect
+expect:
+    shows: "«a», «b», «c», «d», «e» The first selection is s[1] = «a» The second selection is s[2] = «b» The third selection is s[3] = «c» The fourth selection is s[4] = «d» The fifth selection is s[5] = «e»"
+variants: [1, 2]
+```
+
+
+
+The `sort` attribute determines how selected results are sorted. It accepts three values:
+- `"unsorted"` (default) - results are in the order they were selected
+- `"increasing"` - results are sorted in increasing order
+- `"decreasing"` - results are sorted in decreasing order
+
+Alternatively, `sort` and `sort="true"` are equivalent to `sort="increasing"`, and `sort="false"` is equivalent to `sort="unsorted"`.
+
+Select a new page variant from the pulldown menu at the top of the 
+editor to see different variants of the document.
+
+---
+
+### Attribute Example: from, to
+
+
+```doenet-editor-horiz
+<selectPrimeNumbers
+  name="s" 
+  from="10" 
+  to="30" 
+  numToSelect="4"
+/>
+
+<p>The third selection is <c>s[3]</c> = $s[3]</p>
+```
+
+```yaml expect
+expect: { shows: "«a», «b», «c», «d» The third selection is s[3] = «c»" }
+variants: [1, 2]
+```
+
+
+
+The `from` and `to` attributes specify the endpoints of the selection interval. These endpoints are not required to be prime numbers.
+
+Select a new page variant from the pulldown menu at the top of the 
+editor to see different variants of the document.
+
+---
+
+### Attribute Example: exclude
+
+
+```doenet-editor-horiz
+<selectPrimeNumbers 
+  name="s" 
+  from="2" 
+  to="10" 
+  exclude="3"
+  numToSelect="5"
+  withReplacement
+/>
+
+<p>The third selection is <c>s[3]</c> = $s[3]</p>
+```
+
+```yaml expect
+expect: { shows: "«a», «b», «c», «d», «e» The third selection is s[3] = «c»" }
+variants: [1, 2]
+```
+
+
+
+The `exclude` attribute specifies values to exclude in the selection. 
+Doenet will throw an error if sufficient primes are not available in the selection interval without 
+replacement. If repetitions are allowed, the `withReplacement` attribute can be used.
+
+Select a new page variant from the pulldown menu at the top of the 
+editor to see different variants of the document.
+
+
+---
+
+### Attribute Example: withReplacement
+
+
+```doenet-editor-horiz
+<selectPrimeNumbers
+  name="s" 
+  from="2" 
+  to="13" 
+  withReplacement
+  numToSelect="10"
+/>
+
+<p>The third selection is <c>s[3]</c> = $s[3]</p>
+```
+
+```yaml expect
+expect: { shows: "«a», «b», «c», «d», «e», «f», «g», «h», «i», «j» The third selection is s[3] = «c»" }
+variants: [1, 2]
+```
+
+If selection with replacement is the desired behavior, use the `withReplacement` attribute.
+
+Select a new page variant from the pulldown menu at the top of the 
+editor to see different variants of the document.
+
+
+---
+
+### Attribute Example: excludeCombinations
+
+
+```doenet-editor-horiz
+<selectPrimeNumbers 
+  name="s" 
+  numToSelect="2"  
+  from="3" 
+  to="7"
+  excludeCombinations="(3 7) (7 3)" 
+/>
+
+<p>The second selection is <c>s[2]</c> = $s[2]</p>  
+```
+
+```yaml expect
+expect:
+    shows: "«a», «b» The second selection is s[2] = «b»"
+    diagnostics:
+        - level: info
+          marks: "<selectPrimeNumbers \n  name=\"s\" \n  numToSelect=\"2\"  \n  from=\"3\" \n  to=\"7\"\n  excludeCombinations=\"(3 7) (7 3)\" \n/>"
+variants: [1, 2]
+```
+
+
+
+The `excludeCombinations` attribute can be used to exclude undesired combinations of prime numbers. 
+
+Select a new page variant from the pulldown menu at the top of the 
+editor to see different variants of the document.
+

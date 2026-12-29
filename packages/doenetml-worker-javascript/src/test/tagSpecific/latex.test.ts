@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
+import { updateTextInputValue } from "../utils/actions";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -7,7 +8,7 @@ vi.mock("hyperformula");
 
 describe("Latex tag tests @group2", async () => {
     // Regression test for the worker crash described at
-    // packages/docs-nextra/pages/reference/latex.mdx — using a property
+    // packages/docs-nextra/content/reference/latex.mdx — using a property
     // reference such as `$math.latex` as the child of a `<latex>` element
     // previously triggered "Unknown state variable latex of <idx>" because
     // the `<latex>` value-dependency required `latex` on every textLike
@@ -63,7 +64,7 @@ describe("Latex tag tests @group2", async () => {
 
     it("full docs example renders without a worker error", async () => {
         // Reproduces the example at
-        // packages/docs-nextra/pages/reference/latex.mdx
+        // packages/docs-nextra/content/reference/latex.mdx
         // "Compare a <mathInput> value against an expected expression".
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
@@ -93,5 +94,65 @@ describe("Latex tag tests @group2", async () => {
             stateVariables[await resolvePathToNodeIdx("latex2")].stateValues
                 .value,
         ).eq("x^{2} + 2 x + 1");
+    });
+
+    it("takes a value written into it to its one child", async () => {
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+<text name="t">hi</text>
+<latex name="l1">$t</latex>
+<latex name="l2">\\alpha</latex>
+<latex name="l3"><math>x</math></latex>
+<latex name="l4" />
+<textInput name="ti1" bindValueTo="$l1" />
+<textInput name="ti2" bindValueTo="$l2" />
+<textInput name="ti3" bindValueTo="$l3" />
+<textInput name="ti4" bindValueTo="$l4" />
+            `,
+        });
+
+        async function values() {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const result: Record<string, string> = {};
+            for (const name of ["t", "l1", "l2", "l3", "l4"]) {
+                result[name] =
+                    stateVariables[
+                        await resolvePathToNodeIdx(name)
+                    ].stateValues.value;
+            }
+            return result;
+        }
+
+        expect(await values()).eqls({
+            t: "hi",
+            l1: "hi",
+            l2: "\\alpha",
+            l3: "x",
+            l4: "",
+        });
+
+        for (const [name, text] of [
+            ["ti1", "bye"],
+            ["ti2", "\\beta"],
+            ["ti3", "y"],
+            ["ti4", "z"],
+        ]) {
+            await updateTextInputValue({
+                text,
+                componentIdx: await resolvePathToNodeIdx(name),
+                core,
+            });
+        }
+
+        expect(await values()).eqls({
+            t: "bye",
+            l1: "bye",
+            l2: "\\beta",
+            l3: "y",
+            l4: "z",
+        });
     });
 });

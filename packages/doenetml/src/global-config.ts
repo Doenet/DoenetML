@@ -36,7 +36,11 @@ export const doenetGlobalConfig: {
      * the core, forwarding wedge suspicion (see `CoreWorkerHandle.kill`).
      * Returning `null` falls back to this realm's own workers.
      */
-    createExternalCoreWorkerPort?: () => {
+    createExternalCoreWorkerPort?: (options?: {
+        /** The core the port is for: `"cells"` for the cells core, whose
+         * worker the pool must start instead; none for this package's. */
+        core?: "cells";
+    }) => {
         port: MessagePort;
         destroy: (suspectWedge?: boolean) => void;
     } | null;

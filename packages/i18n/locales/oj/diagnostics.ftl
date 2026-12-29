@@ -52,13 +52,9 @@ line-equation-invalid-format = Gaawiin gwayak izhinaagoziwin jiigaatig-naasaabiw
 
 ray-overprescribed-through = Waaseyaasing gii-asigaade through, endpoint gaye direction onji.  through gii-asigaadeg gaawiin odaapinigaadesinoon.
 
-ray-dimension-mismatch = numDimensions gaawiin naasaabisinoon waaseyaasing biinji.
-
 ## `<vector>`
 
 vector-overprescribed-head = Bekitoor gii-asigaade head, tail gaye displacement onji.  head gii-asigaadeg gaawiin odaapinigaadesinoon.
-
-vector-dimension-mismatch = numDimensions gaawiin naasaabisinoon bekitoor biinji.
 
 ## Attracting and constraining
 
@@ -490,6 +486,10 @@ composite-circular-dependency =
 reference-no-referent = Gaawiin gegoo gii-mikigaadesinoon o'ow izhi-wiindamaagewin onji: `{ $reference }`
 
 reference-multiple-referents = Niibiwa gii-mikigaadewan o'ow izhi-wiindamaagewin onji: `{ $reference }`
+
+reference-names-nothing = Gaawiin gegoo gii-mikigaadesinoon o'ow izhi-wiindamaagewin onji: `{ $reference }`
+
+reference-names-several = Niibiwa gii-mikigaadewan o'ow izhi-wiindamaagewin onji: `{ $reference }`
 
 ## Children that do not match
 

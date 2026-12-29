@@ -37,10 +37,7 @@ describe("matching patterns answer tests @group2", async () => {
     </answer>
     </p>
 
-    <p name="p_sub">Submitted answer: <mathList extend="$ans.submittedResponse" name="sub" /></p>
-    <p name="p_quad">Quadratic coeff: <mathList extend="$ans.submittedResponse2" name="quad" /></p>
-    <p name="p_lin">Linear coeff: <mathList extend="$ans.submittedResponse3" name="lin" /></p>
-    <p name="p_const">Constant term: <mathList extend="$ans.submittedResponse4" name="const" /></p>
+    <p name="p_sub">Submitted answer: <math extend="$ans.submittedResponses.resp" name="sub" /></p>
     
 
     `,
@@ -194,71 +191,49 @@ describe("matching patterns answer tests @group2", async () => {
                         stateVariables[await resolvePathToNodeIdx("ans")]
                             .stateValues.creditAchieved,
                     ).eq(1);
+                    // the response of the named input, by name (ANSWERS-1.2); the
+                    // matches the `<considerAsResponses>` adds have no name
+                    // to be reached by, and are read here by place
                     expect(
-                        stateVariables[await resolvePathToNodeIdx("sub[1]")]
+                        stateVariables[await resolvePathToNodeIdx("sub")]
                             .stateValues.value.tree,
                     ).eqls(res.response);
                     expect(
-                        stateVariables[await resolvePathToNodeIdx("quad[1]")]
-                            .stateValues.value.tree,
-                    ).eqls(res.matches[0]);
-                    expect(
-                        stateVariables[await resolvePathToNodeIdx("lin[1]")]
-                            .stateValues.value.tree,
-                    ).eqls(res.matches[1]);
-                    expect(
-                        stateVariables[await resolvePathToNodeIdx("const[1]")]
-                            .stateValues.value.tree,
-                    ).eqls(res.matches[2]);
-                    expect(
                         stateVariables[await resolvePathToNodeIdx("ans")]
-                            .stateValues.submittedResponse1.tree,
+                            .stateValues.submittedResponses[0].tree,
                     ).eqls(res.response);
                     expect(
                         stateVariables[await resolvePathToNodeIdx("ans")]
-                            .stateValues.submittedResponse2.tree,
+                            .stateValues.submittedResponses[1].tree,
                     ).eqls(res.matches[0]);
                     expect(
                         stateVariables[await resolvePathToNodeIdx("ans")]
-                            .stateValues.submittedResponse3.tree,
+                            .stateValues.submittedResponses[2].tree,
                     ).eqls(res.matches[1]);
                     expect(
                         stateVariables[await resolvePathToNodeIdx("ans")]
-                            .stateValues.submittedResponse4.tree,
+                            .stateValues.submittedResponses[3].tree,
                     ).eqls(res.matches[2]);
                 } else {
                     expect(
                         stateVariables[await resolvePathToNodeIdx("ans")]
                             .stateValues.creditAchieved,
                     ).eq(0);
+                    // the response of the named input, by name (ANSWERS-1.2); the
+                    // matches the `<considerAsResponses>` adds have no name
+                    // to be reached by, and are read here by place
                     expect(
-                        stateVariables[await resolvePathToNodeIdx("sub[1]")]
+                        stateVariables[await resolvePathToNodeIdx("sub")]
                             .stateValues.value.tree,
                     ).eqls(res.response);
                     expect(
-                        stateVariables[await resolvePathToNodeIdx("quad[1]")],
-                    ).be.undefined;
-                    expect(stateVariables[await resolvePathToNodeIdx("lin[1]")])
-                        .be.undefined;
-                    expect(
-                        stateVariables[await resolvePathToNodeIdx("const[1]")],
-                    ).be.undefined;
-                    expect(
                         stateVariables[await resolvePathToNodeIdx("ans")]
-                            .stateValues.submittedResponse1.tree,
+                            .stateValues.submittedResponses[0].tree,
                     ).eqls(res.response);
                     expect(
                         stateVariables[await resolvePathToNodeIdx("ans")]
-                            .stateValues.submittedResponse2,
-                    ).be.undefined;
-                    expect(
-                        stateVariables[await resolvePathToNodeIdx("ans")]
-                            .stateValues.submittedResponse3,
-                    ).be.undefined;
-                    expect(
-                        stateVariables[await resolvePathToNodeIdx("ans")]
-                            .stateValues.submittedResponse4,
-                    ).be.undefined;
+                            .stateValues.submittedResponses.length,
+                    ).eq(1);
                 }
             }
         }

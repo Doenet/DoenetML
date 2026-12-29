@@ -7,6 +7,11 @@
  */
 
 import { codedDiagnostic } from "./diagnostics";
+import { levelFromSource } from "./decidedByDoenetML";
+
+// The default `markLength` of a `<slopeField>`: in `@doenet/utils`, beside the
+// field's lattice, since the PreFigure conversion there reads it too.
+export { SLOPE_FIELD_DEFAULT_MARK_LENGTH } from "@doenet/utils";
 
 /**
  * The child group both field components take their function from.
@@ -51,7 +56,7 @@ export function returnFieldVariablesAttribute() {
 /**
  * The lattice attributes both field components take.
  *
- * `dx`, `dy`, `xoffset` and `yoffset` deliberately match `<pegboard>`, which
+ * `dx`, `dy`, `xOffset` and `yOffset` deliberately match `<pegboard>`, which
  * describes the same lattice.
  *
  * @param {string} markNoun plural noun for the marks ("marks", "arrows"), used
@@ -82,17 +87,17 @@ export function returnFieldLatticeAttributes({
             forRenderer: true,
             description: `Vertical spacing between ${markNoun}.`,
         },
-        xoffset: {
+        xOffset: {
             createComponentOfType: "number",
-            createStateVariable: "xoffset",
+            createStateVariable: "xOffset",
             defaultValue: 0,
             public: true,
             forRenderer: true,
             description: "Horizontal offset of the lattice origin.",
         },
-        yoffset: {
+        yOffset: {
             createComponentOfType: "number",
-            createStateVariable: "yoffset",
+            createStateVariable: "yOffset",
             defaultValue: 0,
             public: true,
             forRenderer: true,
@@ -160,6 +165,14 @@ export function returnFieldFunctionStateVariableDefinitions({ numOutputs }) {
                     childGroups: ["functions"],
                     variableNames: ["numOutputs", "fDefinitions"],
                 },
+                // whether the function is written in the DoenetML, so one
+                // with the wrong number of outputs is a warning, or comes
+                // from values that can change, so it is an info (DIAGNOSTICS-2.2);
+                // a label is not the function
+                functionDecidedByDoenetML: {
+                    dependencyType: "decidedByDoenetML",
+                    childGroups: ["functions"],
+                },
             }),
             definition({ dependencyValues }) {
                 // A second <function> child is not a second field; the first
@@ -171,7 +184,7 @@ export function returnFieldFunctionStateVariableDefinitions({ numOutputs }) {
                     functionChild === null ||
                     functionChild.stateValues.numOutputs !== numOutputs
                 ) {
-                    const sendDiagnostics = [];
+                    const conditionDiagnostics = [];
 
                     // A field with no function at all is visibly unfinished —
                     // it is what the editor's completions leave behind, and a
@@ -181,9 +194,11 @@ export function returnFieldFunctionStateVariableDefinitions({ numOutputs }) {
                     // that one is worth saying out loud.
                     if (functionChild !== null) {
                         const found = functionChild.stateValues.numOutputs;
-                        sendDiagnostics.push(
+                        conditionDiagnostics.push(
                             codedDiagnostic({
-                                type: "warning",
+                                type: levelFromSource(
+                                    dependencyValues.functionDecidedByDoenetML,
+                                ),
                                 code: "doenet-w0122",
                                 args: {
                                     component: componentType,
@@ -212,7 +227,9 @@ export function returnFieldFunctionStateVariableDefinitions({ numOutputs }) {
                                 () => ({}),
                             ),
                         },
-                        sendDiagnostics,
+                        // reported while the function has the wrong number
+                        // of outputs (B33)
+                        conditionDiagnostics,
                     };
                 }
 

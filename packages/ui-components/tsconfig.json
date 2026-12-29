@@ -4,7 +4,7 @@
         "outDir": "./dist/",
         "rootDir": "./src"
     },
-    "include": ["./**/*.ts", "./**/*.tsx", "./**/*.jsx"],
+    "include": ["./**/*.ts", "./**/*.tsx", "./**/*.js", "./**/*.jsx"],
     "exclude": [
         "./**/*.test.ts",
         "./**/*.stub.ts",

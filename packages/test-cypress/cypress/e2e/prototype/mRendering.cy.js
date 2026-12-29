@@ -1,17 +1,17 @@
 /**
- * Regression coverage for `<m>` rendered by the JavaScript core in the
- * prototype. The JS core (like production `@doenet/doenetml`) carries `<m>`'s
- * content in a `latex` prop with no children; the prototype `M` renderer was
- * originally written for the rust core's child-`<text>` representation and
- * rendered its (empty) children, so `<m>$ti</m>` showed nothing under the JS
- * core. The renderer now prefers the `latex` prop.
+ * Regression coverage for `<m>` in the prototype: the cells core carries
+ * `<m>`'s content in a `latex` prop with no children, and the `M` renderer
+ * typesets it. It once rendered only its (empty) children, so `<m>$ti</m>`
+ * showed nothing.
  *
  * MathJax renders letters as math-italic codepoints with invisible-times
  * separators; `normalizeMath` folds those back to plain ASCII so the assertions
  * are stable.
  */
 
-const inputSelector = ".doenet-document .text-input input";
+import { loadPrototype } from "./prototype";
+
+const inputSelector = ".doenet-document input.text-input";
 const mSelector = ".doenet-document .para";
 
 function normalizeMath(text) {
@@ -25,15 +25,6 @@ function normalizeMath(text) {
     );
 }
 
-function loadPrototype(doenetML, coreType) {
-    cy.window().then((win) => {
-        win.postMessage(
-            { doenetML, usePrototype: true, prototypeCoreType: coreType },
-            "*",
-        );
-    });
-}
-
 describe("Prototype <m> rendering Tests", { tags: ["@group1"] }, function () {
     beforeEach(() => {
         cy.clearIndexedDB();
@@ -45,11 +36,10 @@ describe("Prototype <m> rendering Tests", { tags: ["@group1"] }, function () {
         });
     });
 
-    it("renders and updates `<m>$ti</m>` content with the javascript core", () => {
+    it(`renders and updates \`<m>$ti</m>\` content`, () => {
         loadPrototype(
             `<textInput name="ti" prefill="abc" />
 <p>m: <m>$ti</m></p>`,
-            "javascript",
         );
 
         // Initial render shows the prefill value (was empty before the fix).

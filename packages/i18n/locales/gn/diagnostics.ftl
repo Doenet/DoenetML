@@ -44,13 +44,9 @@ line-equation-invalid-format = Tairũ ha'ãnga naiporãiva { $variable1 } ha { $
 
 ray-overprescribed-through = Tairũ apy'ỹ oñemoĩ through, endpoint ha direction ndive.  through oñemoĩva ojehejarei.
 
-ray-dimension-mismatch = numDimensions ndojojái tairũ apy'ỹme.
-
 ## `<vector>`
 
 vector-overprescribed-head = Bektor oñemoĩ head, tail ha displacement ndive.  head oñemoĩva ojehejarei.
-
-vector-dimension-mismatch = numDimensions ndojojái bektórpe.
 
 ## Attracting and constraining
 
@@ -460,6 +456,10 @@ composite-circular-dependency =
 reference-no-referent = Ndojejuhúi mba'eve ko jehechauka peguarã: `{ $reference }`
 
 reference-multiple-referents = Ojejuhu heta ko jehechauka peguarã: `{ $reference }`
+
+reference-names-nothing = Ndojejuhúi mba'eve ko jehechauka peguarã: `{ $reference }`
+
+reference-names-several = Ojejuhu heta ko jehechauka peguarã: `{ $reference }`
 
 ## Children that do not match
 

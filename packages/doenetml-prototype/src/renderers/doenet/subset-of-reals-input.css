@@ -1,0 +1,10 @@
+/* The current viewer's `subsetOfRealsInput.css`, under the prototype's
+ * document class. */
+.doenet-document text.text-no-select {
+    fill: var(--canvasText);
+    -webkit-user-select: none;
+    -moz-user-select: none;
+    -ms-user-select: none;
+    user-select: none;
+    -webkit-tap-highlight-color: rgba(255, 255, 255, 0);
+}

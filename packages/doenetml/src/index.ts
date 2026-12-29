@@ -1,5 +1,9 @@
 export { DoenetViewer, DoenetEditor } from "./doenetml";
-export type { DiagnosticsTabId, DoenetEditorHandle } from "./doenetml";
+export type {
+    DiagnosticsTabId,
+    DoenetEditorHandle,
+    EditorEmbeddedViewerProps,
+} from "./doenetml";
 
 export {
     getStylePalettes,

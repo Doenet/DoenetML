@@ -290,7 +290,12 @@ export function createYAxis({
     if (SVs.yTickScaleFactor !== null) {
         const yTickScaleFactor = me.fromAst(SVs.yTickScaleFactor);
         const scale = yTickScaleFactor.evaluate_to_constant();
-        if (scale !== null && scale > 0) {
+        // `typeof` rather than a null/NaN test: `evaluate_to_constant`
+        // answers with a math.js `Complex` for a non-real constant, which is
+        // not orderable. (`Complex > 0` was already `false` at runtime; this
+        // is the check saying so.) The `> 0` covers the `NaN` it answers when
+        // there is no value at all.
+        if (typeof scale === "number" && scale > 0) {
             const scaleSymbol = yTickScaleFactor.toString();
             yaxisOptions.ticks.scale = scale;
             yaxisOptions.ticks.scaleSymbol = scaleSymbol;
@@ -398,7 +403,12 @@ export function createXAxis({
     if (SVs.xTickScaleFactor !== null) {
         const xTickScaleFactor = me.fromAst(SVs.xTickScaleFactor);
         const scale = xTickScaleFactor.evaluate_to_constant();
-        if (scale !== null && scale > 0) {
+        // `typeof` rather than a null/NaN test: `evaluate_to_constant`
+        // answers with a math.js `Complex` for a non-real constant, which is
+        // not orderable. (`Complex > 0` was already `false` at runtime; this
+        // is the check saying so.) The `> 0` covers the `NaN` it answers when
+        // there is no value at all.
+        if (typeof scale === "number" && scale > 0) {
             const scaleSymbol = xTickScaleFactor.toString();
             xaxisOptions.ticks.scale = scale;
             xaxisOptions.ticks.scaleSymbol = scaleSymbol;
@@ -709,6 +719,7 @@ export function buildLineFamilyLabelAttributes({
     labelHasLatex,
     applyStyleToLabel,
     lineColor,
+    labelTextColor = "var(--canvasText)",
     layer,
     maskLabel = true,
 }: {
@@ -717,6 +728,8 @@ export function buildLineFamilyLabelAttributes({
     labelHasLatex: boolean;
     applyStyleToLabel: boolean;
     lineColor: string;
+    /** The label's style's text color (`resolveLabelTextColor`). */
+    labelTextColor?: string;
     layer: number;
     maskLabel?: boolean;
 }): Record<string, any> {
@@ -735,7 +748,7 @@ export function buildLineFamilyLabelAttributes({
             anchorx,
             anchory,
             highlight: false,
-            strokeColor: applyStyleToLabel ? lineColor : "var(--canvasText)",
+            strokeColor: applyStyleToLabel ? lineColor : labelTextColor,
             cssStyle,
             highlightCssStyle,
             highlightStrokeOpacity: 1,
@@ -1048,16 +1061,17 @@ export function syncWithLabelToggle(
 
 /**
  * Set a label's stroke color: either inherit the line color
- * (`applyStyleToLabel`) or fall back to `var(--canvasText)`.
+ * (`applyStyleToLabel`) or take the label's style's text color
+ * (`resolveLabelTextColor`), which for a label on an unstyled object is
+ * style 1's (#2695).
  */
 export function syncLabelStrokeColor(
     label: { visProp: Record<string, any> },
     applyStyleToLabel: boolean,
     lineColor: string,
+    labelTextColor: string = "var(--canvasText)",
 ): void {
-    label.visProp.strokecolor = applyStyleToLabel
-        ? lineColor
-        : "var(--canvasText)";
+    label.visProp.strokecolor = applyStyleToLabel ? lineColor : labelTextColor;
 }
 
 /**

@@ -44,13 +44,9 @@ line-equation-invalid-format = Ógildugt snið á javning fyri linju í variablu
 
 ray-overprescribed-through = Geislin er ásettur við through, endpoint og direction.  Hunsar tilskilaða through.
 
-ray-dimension-mismatch = Ósamsvar í numDimensions í geisla.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektorurin er ásettur við head, tail og displacement.  Hunsar tilskilaða head.
-
-vector-dimension-mismatch = Ósamsvar í numDimensions í vektori.
 
 ## Attracting and constraining
 
@@ -482,6 +478,10 @@ composite-circular-dependency =
 reference-no-referent = Einki mál varð funnið fyri tilvísingina: `{ $reference }`
 
 reference-multiple-referents = Fleiri mál vórðu funnin fyri tilvísingina: `{ $reference }`
+
+reference-names-nothing = Einki mál varð funnið fyri tilvísingina: `{ $reference }`
+
+reference-names-several = Fleiri mál vórðu funnin fyri tilvísingina: `{ $reference }`
 
 ## Children that do not match
 

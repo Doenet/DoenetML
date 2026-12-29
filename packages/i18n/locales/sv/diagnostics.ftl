@@ -35,13 +35,9 @@ line-equation-invalid-format = Ogiltigt format för linjens ekvation i variabler
 
 ray-overprescribed-through = Strålen är bestämd av through, endpoint och direction.  Angivet through ignoreras.
 
-ray-dimension-mismatch = numDimensions stämmer inte i strålen.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektorn är bestämd av head, tail och displacement.  Angivet head ignoreras.
-
-vector-dimension-mismatch = numDimensions stämmer inte i vektorn.
 
 ## Attracting and constraining
 
@@ -457,6 +453,10 @@ composite-circular-dependency =
 reference-no-referent = Ingen referent hittades för referensen: `{ $reference }`
 
 reference-multiple-referents = Flera referenter hittades för referensen: `{ $reference }`
+
+reference-names-nothing = Ingen referent hittades för referensen: `{ $reference }`
+
+reference-names-several = Flera referenter hittades för referensen: `{ $reference }`
 
 ## Children that do not match
 

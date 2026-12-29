@@ -42,13 +42,9 @@ line-equation-invalid-format = { $variable1 } hinaspa { $variable2 } tikraqkunap
 
 ray-overprescribed-through = Wach'iqa through, endpoint hinaspa direction-wan churasqa.  Churasqa through-ta mana hap'isqachu.
 
-ray-dimension-mismatch = Wach'ipi numDimensions mana tupanchu.
-
 ## `<vector>`
 
 vector-overprescribed-head = Bektorqa head, tail hinaspa displacement-wan churasqa.  Churasqa head-ta mana hap'isqachu.
-
-vector-dimension-mismatch = Bektorpi numDimensions mana tupanchu.
 
 ## Attracting and constraining
 
@@ -460,6 +456,10 @@ composite-circular-dependency =
 reference-no-referent = Kay tupachiypaq mana ima tarikunchu: `{ $reference }`
 
 reference-multiple-referents = Kay tupachiypaq achka tarikun: `{ $reference }`
+
+reference-names-nothing = Kay tupachiypaq mana ima tarikunchu: `{ $reference }`
+
+reference-names-several = Kay tupachiypaq achka tarikun: `{ $reference }`
 
 ## Children that do not match
 

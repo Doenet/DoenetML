@@ -38,13 +38,9 @@ line-equation-invalid-format = Ieren i ikwasion i layin i doo ga ken akaa a a ge
 
 ray-overprescribed-through = I wa rei la a through, endpoint man direction.  Se vende through u i wa la.
 
-ray-dimension-mismatch = numDimensions zough ga ken rei.
-
 ## `<vector>`
 
 vector-overprescribed-head = I wa vekto la a head, tail man displacement.  Se vende head u i wa la.
-
-vector-dimension-mismatch = numDimensions zough ga ken vekto.
 
 ## Attracting and constraining
 
@@ -476,6 +472,10 @@ composite-circular-dependency =
 reference-no-referent = Se zua a ma kwagh sha mtesen ga: `{ $reference }`
 
 reference-multiple-referents = Se zua a akaa kpishi sha mtesen: `{ $reference }`
+
+reference-names-nothing = Se zua a ma kwagh sha mtesen ga: `{ $reference }`
+
+reference-names-several = Se zua a akaa kpishi sha mtesen: `{ $reference }`
 
 ## Children that do not match
 

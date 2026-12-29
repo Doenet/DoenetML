@@ -38,13 +38,9 @@ line-equation-invalid-format = Sebopego se se fošagetšego sa tekanyo ya mothal
 
 ray-overprescribed-through = Lehlasedi le laeditšwe ka through, endpoint le direction.  Go hlokomologa through yeo e laeditšwego.
 
-ray-dimension-mismatch = numDimensions ga e sepelelane lehlaseding.
-
 ## `<vector>`
 
 vector-overprescribed-head = Bektara e laeditšwe ka head, tail le displacement.  Go hlokomologa head yeo e laeditšwego.
-
-vector-dimension-mismatch = numDimensions ga e sepelelane bektareng.
 
 ## Attracting and constraining
 
@@ -476,6 +472,10 @@ composite-circular-dependency =
 reference-no-referent = Ga go seo se hweditšwego bakeng sa setšhupetšo: `{ $reference }`
 
 reference-multiple-referents = Go hweditšwe dilo tše dintši bakeng sa setšhupetšo: `{ $reference }`
+
+reference-names-nothing = Ga go seo se hweditšwego bakeng sa setšhupetšo: `{ $reference }`
+
+reference-names-several = Go hweditšwe dilo tše dintši bakeng sa setšhupetšo: `{ $reference }`
 
 ## Children that do not match
 

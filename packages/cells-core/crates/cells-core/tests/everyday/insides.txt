@@ -1,0 +1,89 @@
+ansRef	<answer name="a{i}">{R}</answer>
+ansRefShown	<answer name="a{i}">{R}</answer><p>$a{i}.submittedResponse; $a{i}.creditAchieved; $a{i}.numSubmissions; $a{i}.currentResponse</p>
+ansRefInP	<p>What is it? <answer name="a{i}">{R}</answer></p>
+ansMath	<answer name="a{i}"><math>{R}</math></answer>
+ansExpr	<answer name="a{i}">{R}+1</answer>
+ansSimp	<answer name="a{i}" simplifyOnCompare><math>{R}+{R}</math></answer>
+ansTextType	<answer name="a{i}" type="text">{R}</answer>
+ansText	<answer name="a{i}"><text>{R}</text></answer>
+ansTextLit	<answer name="a{i}" type="text">cat</answer>
+ansBoolType	<answer name="a{i}" type="boolean">true</answer>
+ansBoolIn	<answer name="a{i}"><booleanInput name="bi{i}"><label>yes</label></booleanInput><award><when>$bi{i}</when></award></answer>
+ansWhen	<p><mathInput name="mi{i}"/></p><answer name="a{i}"><award><when>$mi{i} = {R}</when></award></answer>
+ansWhenIn	<answer name="a{i}"><mathInput name="mi{i}"/><award><when>$mi{i} = {R}</when></award></answer>
+ansTwoAwards	<answer name="a{i}"><award><math>{R}</math></award><award credit="0.5"><math>{R}+1</math></award></answer>
+ansFeedback	<answer name="a{i}"><award name="w{i}"><math>{R}</math></award><award name="hf{i}" credit="0.5"><math>2{R}</math></award></answer><feedback condition="$w{i}.awarded"><p>Good, {R}.</p></feedback><feedback condition="$hf{i}.awarded"><p>Half of {R}.</p></feedback>
+ansFeedbackA	<answer name="a{i}">{R}</answer><feedback condition="$a{i}.creditAchieved = 1">yes</feedback><feedback condition="$a{i}.creditAchieved < 1 and $a{i}.responseHasBeenSubmitted">no</feedback>
+ansChoice	<answer name="a{i}"><choice credit="1">{R}</choice><choice>other</choice></answer>
+ansChoiceInline	<p><answer name="a{i}" inline><choice credit="1">{R}</choice><choice>other</choice></answer></p>
+ansChoiceMulti	<answer name="a{i}" selectMultiple matchPartial><choice credit="1">{R}</choice><choice credit="1">two</choice><choice>three</choice></answer>
+ansChoiceFb	<answer name="a{i}"><choice credit="1">{R}<feedback>right</feedback></choice><choice credit="0.5">half<feedback>close</feedback></choice><choice>c</choice></answer>
+ansChoiceIn	<answer name="a{i}"><choiceInput name="ci{i}"><choice>{R}</choice><choice>b</choice></choiceInput><award><when>$ci{i}.selectedIndex = 1</when></award></answer><p>$ci{i}.selectedValue</p>
+ansPartialTuple	<answer name="a{i}" matchPartial>({R}, 2)</answer>
+ansPartialList	<answer name="a{i}" matchPartial unorderedCompare><mathList>{R} 2</mathList></answer>
+ansTwoInputs	<answer name="a{i}"><mathInput name="x{i}"/><mathInput name="y{i}"/><award><when matchPartial>$x{i} = {R} and $y{i} = 2</when></award></answer>
+ansCredited	<answer name="a{i}" numAwardsCredited="2"><mathInput name="x{i}"/><mathInput name="y{i}"/><award credit="0.5" referencesAreResponses="$x{i}"><when>$x{i} = {R}</when></award><award credit="0.5" referencesAreResponses="$y{i}"><when>$y{i} = 2</when></award></answer>
+ansHint	<hint><p>Think of {R}.</p></hint><answer name="a{i}">{R}</answer><solution><p>It is {R}.</p></solution>
+ansAttempts	<answer name="a{i}" maxNumAttempts="2">{R}</answer><p>$a{i}.numAttemptsLeft</p>
+ansWeight	<answer name="a{i}" weight="2">{R}</answer><answer name="ab{i}">1</answer>
+ansList	<answer name="a{i}"><mathInput name="ml{i}" list/><award><mathList>{R} 2</mathList></award></answer>
+ansPoint	<graph><point name="P{i}">(1,2)</point></graph><answer name="a{i}"><award><when>$P{i}.x > 2</when></award></answer><p>$P{i}</p>
+ansFor	<mathInput name="mi{i}" forAnswer="$a{i}"/><answer name="a{i}"><award>{R}</award></answer>
+ansFn	<function name="h{i}">{R} x</function><answer name="a{i}">$$h{i}(2)</answer>
+ansResp	<answer name="a{i}">{R}</answer><p><collect componentType="mathInput" from="$a{i}"/> $a{i}.submittedResponses</p>
+mathIn	<p><mathInput name="mi{i}" prefill="{R}"/> $mi{i} <math>$mi{i}+{R}</math></p>
+mathInBind	<number name="k{i}">1</number><mathInput name="mi{i}" bindValueTo="$k{i}"/><p>$k{i}, $mi{i}</p>
+mathInBindR	<mathInput name="mi{i}" bindValueTo="{R}"/><p>{R}, $mi{i}</p>
+textIn	<textInput name="ti{i}" prefill="{R}"/><p>$ti{i}, $ti{i}.immediateValue</p>
+boolIn	<booleanInput name="bi{i}"/><p>$bi{i} <boolean>not $bi{i}</boolean></p><p hide="$bi{i}">shown {R}</p>
+choiceIn	<choiceInput name="ci{i}" inline><choice>{R}</choice><choice>b</choice></choiceInput><p>$ci{i}, $ci{i}.selectedIndex</p>
+choiceInPre	<choiceInput name="ci{i}" preselectChoice="2"><choice>{R}</choice><choice>b</choice></choiceInput><p>$ci{i}</p>
+choiceSeq	<choiceInput name="ci{i}"><repeatForSequence from="1" to="3" valueName="q{i}"><choice>$q{i} {R}</choice></repeatForSequence></choiceInput><p>$ci{i}</p>
+slider	<slider name="sl{i}" from="0" to="10" initialValue="3"/><p>$sl{i} <number>$sl{i}+{R}</number></p>
+updVal	<number name="k{i}">1</number><updateValue name="u{i}" target="$k{i}" newValue="$k{i}+{R}"><label>add {R}</label></updateValue><p>$k{i}</p>
+updMath	<math name="k{i}">x</math><updateValue name="u{i}" target="$k{i}" newValue="$k{i}+{R}" type="math"><label>add</label></updateValue><p>$k{i}</p>
+updBool	<boolean name="k{i}">false</boolean><updateValue name="u{i}" target="$k{i}" newValue="not $k{i}" type="boolean"><label>flip</label></updateValue><p hide="$k{i}">see {R}</p>
+trigSet	<number name="k{i}">1</number><triggerSet name="u{i}"><label>both</label><updateValue target="$k{i}" newValue="$k{i}+1"/><updateValue target="$k{i}" newValue="2$k{i}"/></triggerSet><p>$k{i}</p>
+graphPt	<graph><point name="P{i}">({R},1)</point></graph><p>$P{i} $P{i}.x</p>
+graphPtDrag	<graph><point name="P{i}">(3,1)</point><point>($P{i}.x, {R})</point></graph><p>$P{i}</p>
+graphPtCons	<graph><point name="P{i}">(3,1)<constrainToGrid dx="2" dy="2"/></point></graph><p>$P{i}</p>
+graphLine	<graph><point name="A{i}">(1,1)</point><point name="B{i}">(3,2)</point><line through="$A{i} $B{i}" name="l{i}"/></graph><p>$l{i}.slope $l{i}.equation</p>
+graphFn	<graph><function name="f{i}">{R} x^2</function><point name="P{i}">(1,1)<constrainTo>$f{i}</constrainTo></point></graph><p>$P{i} $$f{i}(2)</p>
+graphPoly	<graph><polygon name="p{i}" vertices="(0,0) (2,0) (0,{R})"/></graph><p>$p{i}.area $p{i}.vertices</p>
+graphVec	<graph><vector name="vec{i}">(1,2)</vector><circle name="cir{i}" radius="2"/></graph><p>$vec{i} $cir{i}.area</p>
+graphLabel	<graph><point name="P{i}">(1,2)<label>P is {R}</label></point><text anchor="(3,3)">{R}</text></graph>
+mathList	<p><mathList name="l{i}">{R} 2 x</mathList>; $l{i}[1]; $l{i}.numItems</p>
+numList	<p><numberList name="l{i}">3 1 2</numberList>; <sort>$l{i}</sort>; <sum>$l{i}</sum>; <max>$l{i}</max></p>
+ansWhenRef	<answer name="a{i}"><mathInput name="mi{i}"/><award><when>$mi{i} = {R}+1</when></award><award credit="0.3"><when>$mi{i} > 0</when></award></answer>
+ansSubmitCount	<answer name="a{i}">{R}</answer><conditionalContent condition="$a{i}.numSubmissions > 1"><p>twice {R}</p></conditionalContent>
+ansCopied	<answer name="a{i}">{R}</answer><answer extend="$a{i}" name="aa{i}"/>
+ansOtherVal	<mathInput name="mi{i}" prefill="4"/><answer name="a{i}">$mi{i}+{R}</answer>
+ansList2	<answer name="a{i}">{R}, 2</answer>
+ansBtn	<answer name="a{i}">{R}</answer><callAction name="ca{i}" target="$a{i}" actionName="submitAnswer"><label>go</label></callAction>
+updTrig	<number name="k{i}">1</number><mathInput name="mi{i}"/><updateValue name="u{i}" target="$k{i}" newValue="$k{i}+{R}" triggerWhen="$mi{i} > 1"/><p>$k{i}</p>
+updAns	<number name="k{i}">1</number><answer name="a{i}">{R}</answer><updateValue name="u{i}" target="$k{i}" newValue="$k{i}+1" triggerWith="$a{i}"/><p>$k{i}</p>
+inPoint	<mathInput name="mi{i}" prefill="1"/><graph><point name="P{i}">($mi{i},{R})</point></graph><p>$P{i}</p>
+bindPt	<graph><point name="P{i}">(1,2)</point></graph><mathInput name="mi{i}" bindValueTo="$P{i}.x"/><p>$P{i} $mi{i}</p>
+seqAns	<p><repeatForSequence from="1" to="2" valueName="q{i}"><answer name="a{i}">$q{i} {R}</answer></repeatForSequence></p>
+boolExp	<mathInput name="mi{i}"/><boolean name="bb{i}">$mi{i} > {R} and $mi{i} < 9</boolean><p hide="not $bb{i}">in range</p>
+listMix	<p><list>{R} 5</list></p><ol><li>one {R}</li><li>two</li></ol>
+textList	<p><textList name="l{i}">cat dog</textList> $l{i}[2]</p>
+seq	<p><sequence from="1" to="4" name="s{i}"/>; <sequence type="letters" from="a" to="c"/>; $s{i}[2]</p>
+innerRep	<repeat for="7 8" valueName="q{i}" name="z{i}"><p>$q{i} and {R}</p></repeat>$z{i}[2]
+innerRepAns	<repeat for="7 8" valueName="q{i}" name="z{i}"><p>$q{i}+{R}= <answer name="a{i}">$q{i}+{R}</answer></p></repeat><p>$z{i}[1].a{i}.creditAchieved</p>
+table	<table><title>T {R}</title><tabular><row header><cell>a</cell><cell>b</cell></row><row><cell>{R}</cell><cell><mathInput name="mi{i}"/></cell></row></tabular></table><p>$mi{i}</p>
+tableAns	<tabular><row><cell>{R}</cell><cell><answer name="a{i}">{R}</answer></cell></row></tabular>
+section	<section name="sec{i}"><title>About {R}</title><p>text {R}</p></section><p>$sec{i}.title</p>
+problem	<problem name="pr{i}"><title>P {R}</title><p><answer name="a{i}">{R}</answer></p><p>$pr{i}.creditAchieved</p></problem>
+problemAll	<problem name="pr{i}" sectionWideCheckWork><p><answer name="a{i}">{R}</answer><answer name="ab{i}">2</answer></p></problem>
+exercise	<exercise name="ex{i}"><statement><p>Find {R}. <answer name="a{i}">{R}</answer></p></statement><hint><p>h</p></hint><solution><p>s</p></solution></exercise>
+exMath	<p><m>{R} x+1</m> <me>{R} x</me> <math name="t{i}" simplify>{R}+{R}</math> <number>{R}+1</number></p><md><mrow>a &amp;= {R}</mrow><mrow>b &amp;= 2</mrow></md>
+text	<p name="t{i}">Hello <text>{R}</text> <em>w</em> $tt{i}<text name="tt{i}">z</text></p>
+cond	<p><conditionalContent condition="{R} = 2">two</conditionalContent><conditionalContent><case condition="{R} = 1">one</case><else>many</else></conditionalContent></p>
+condAns	<conditionalContent name="cc{i}"><case condition="{R} = 1"><answer name="a{i}">1</answer></case><else><answer name="a{i}">2</answer></else></conditionalContent>
+fnEval	<function name="f{i}">{R} x+1</function><p>$$f{i}(3) <evaluate function="$f{i}" input="2"/></p>
+matrixIn	<matrixInput name="m{i}" numRows="1" numColumns="2"/><p>$m{i}</p>
+summary	<p><mean><numberList>{R} 5 6</numberList></mean> <round numDecimals="1">{R}/3</round></p>
+collect	<group name="gr{i}"><math>x{R}</math><math>y</math></group><p><collect componentType="math" from="$gr{i}" name="co{i}"/>; $co{i}[1]</p>
+cascade	<cascade name="cas{i}"><section><p><answer name="a{i}">{R}</answer></p></section><section><p>next</p></section></cascade>
+spread	<spreadsheet name="sp{i}" minNumRows="2" minNumColumns="2"><cell>{R}</cell></spreadsheet><p>$sp{i}.cells</p>

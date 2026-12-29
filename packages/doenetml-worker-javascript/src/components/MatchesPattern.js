@@ -1,10 +1,9 @@
 import BooleanComponent from "./Boolean";
 import { numberToLetters } from "@doenet/utils";
 import { codedDiagnostic } from "../utils/diagnostics";
-import { isValidVariable } from "../utils/math";
+import { levelFromSource } from "../utils/decidedByDoenetML";
+import { isValidVariable, treeContainsBlank, BLANK } from "../utils/math";
 import me from "math-expressions";
-
-const BLANK = "\uff3f";
 
 /**
  * A string key for `tree` when `tree` names a variable, and `undefined` when it
@@ -55,6 +54,12 @@ function replacePlaceholders(tree, placeholderFor) {
 
 export default class MatchesPattern extends BooleanComponent {
     static componentType = "matchesPattern";
+
+    /**
+     * It tests its first `<math>` child, so of one written on its copy and
+     * the source's, the last written wins (REFERENCES-1.7, #2486).
+     */
+    static childGroupsReadOnce = ["maths"];
 
     static componentDocs = {
         summary:
@@ -209,6 +214,13 @@ export default class MatchesPattern extends BooleanComponent {
                     attributeName: "parameters",
                     variableNames: ["variables"],
                 },
+                // whether the pattern and parameters are written in the
+                // DoenetML, so a parameter the pattern lacks is a warning, or
+                // come from values that can change, so it is an info (DIAGNOSTICS-2.2)
+                patternDecidedByDoenetML: {
+                    dependencyType: "decidedByDoenetML",
+                    attributeNames: ["pattern", "parameters"],
+                },
             }),
             definition({ dependencyValues }) {
                 let patternVariables = [];
@@ -263,7 +275,7 @@ export default class MatchesPattern extends BooleanComponent {
                 // placeholders at all.
                 let position =
                     dependencyValues.parametersAttr.position || undefined;
-                let sendDiagnostics = [];
+                let conditionDiagnostics = [];
 
                 let substitutions = new Map(); // parameter key -> placeholder
                 let parametersByPlaceholder = new Map(); // placeholder -> text
@@ -306,9 +318,11 @@ export default class MatchesPattern extends BooleanComponent {
                     .map(([_, text]) => text);
 
                 if (absent.length > 0) {
-                    sendDiagnostics.push(
+                    conditionDiagnostics.push(
                         codedDiagnostic({
-                            type: "warning",
+                            type: levelFromSource(
+                                dependencyValues.patternDecidedByDoenetML,
+                            ),
                             code: "doenet-w0117",
                             args: { parameters: absent },
                             position,
@@ -316,9 +330,10 @@ export default class MatchesPattern extends BooleanComponent {
                     );
                 }
 
+                // reported while a parameter is absent (B33)
                 return {
                     setValue: { pattern, patternVariables },
-                    sendDiagnostics,
+                    conditionDiagnostics,
                 };
             },
         };
@@ -386,7 +401,7 @@ export default class MatchesPattern extends BooleanComponent {
                     dependencyValues.mathChildren[0].stateValues.value;
 
                 if (
-                    mathValue.variables().includes(BLANK) &&
+                    treeContainsBlank(mathValue.tree) &&
                     !dependencyValues.matchExpressionWithBlanks
                 ) {
                     // don't match a math value with a blank
@@ -395,23 +410,31 @@ export default class MatchesPattern extends BooleanComponent {
                     };
                 }
 
-                let variables = {};
+                // The kind each parameter is allowed to bind. These used to be
+                // JS predicates; the engine rejects one outright now
+                // ("Arbitrary per-parameter conditions are deprecated … declare
+                // a kind instead"), so passing one is a throw rather than the
+                // silent drop it was when this was written. "number" and
+                // "variable" are the same two tests, declared.
+                //
+                // The named constants are the boundary worth knowing, and the
+                // declared kinds put them where the predicates did: `pi`, `e`
+                // and `i` are all strings in the AST, so all three still bind
+                // under "variable", and `pi`/`e` bind under "number" because
+                // they evaluate to one. `i` is the single difference — it does
+                // not, so "number" rejects it where `!Number.isNaN(...)` over
+                // this engine's `evaluate_to_constant` would have taken it.
+                // Pinned in `matchespattern.test.ts`.
+                let kind = "any";
                 if (dependencyValues.requireNumericMatches) {
-                    let isNumeric = (m) =>
-                        !Number.isNaN(me.fromAst(m).evaluate_to_constant());
-                    dependencyValues.patternVariables.forEach(
-                        (v) => (variables[v] = isNumeric),
-                    );
+                    kind = "number";
                 } else if (dependencyValues.requireVariableMatches) {
-                    let isString = (m) => typeof m === "string";
-                    dependencyValues.patternVariables.forEach(
-                        (v) => (variables[v] = isString),
-                    );
-                } else {
-                    dependencyValues.patternVariables.forEach(
-                        (v) => (variables[v] = true),
-                    );
+                    kind = "variable";
                 }
+                let variables = {};
+                dependencyValues.patternVariables.forEach(
+                    (v) => (variables[v] = kind),
+                );
 
                 let params = {
                     variables,

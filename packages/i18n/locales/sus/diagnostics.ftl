@@ -38,13 +38,9 @@ line-equation-invalid-format = Sira lanma-lanma mu tonyi ra mafalinxi fɛn { $va
 
 ray-overprescribed-through = Rayi landi through, endpoint nun direction ra. Mu suxu xa through landixi.
 
-ray-dimension-mismatch = numDimensions mu tonyi ra rayi ra.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektɔri landi head, tail nun displacement ra. Mu suxu xa head landixi.
-
-vector-dimension-mismatch = numDimensions mu tonyi ra vektɔri ra.
 
 ## Attracting and constraining
 
@@ -476,6 +472,10 @@ composite-circular-dependency =
 reference-no-referent = Fɛn mu tofa yitandiyi ra: `{ $reference }`
 
 reference-multiple-referents = Fɛn wuyaxi tofaxi yitandiyi ra: `{ $reference }`
+
+reference-names-nothing = Fɛn mu tofa yitandiyi ra: `{ $reference }`
+
+reference-names-several = Fɛn wuyaxi tofaxi yitandiyi ra: `{ $reference }`
 
 ## Children that do not match
 

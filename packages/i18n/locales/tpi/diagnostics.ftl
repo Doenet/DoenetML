@@ -42,13 +42,9 @@ line-equation-invalid-format = Fomat bilong ikuesen bilong lain i no stret long 
 
 ray-overprescribed-through = Ret i kam long through, endpoint na direction.  I no bihainim through ol i makim.
 
-ray-dimension-mismatch = numDimensions i no wankain insait long ret.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vekta i kam long head, tail na displacement.  I no bihainim head ol i makim.
-
-vector-dimension-mismatch = numDimensions i no wankain insait long vekta.
 
 ## Attracting and constraining
 
@@ -455,6 +451,10 @@ composite-circular-dependency =
 reference-no-referent = I no gat samting ol i painim we refrens i makim: `{ $reference }`
 
 reference-multiple-referents = Planti samting ol i painim we refrens i makim: `{ $reference }`
+
+reference-names-nothing = I no gat samting ol i painim we refrens i makim: `{ $reference }`
+
+reference-names-several = Planti samting ol i painim we refrens i makim: `{ $reference }`
 
 ## Children that do not match
 

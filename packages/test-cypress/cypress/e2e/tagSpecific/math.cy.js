@@ -239,8 +239,8 @@ describe("Math Tag Tests", { tags: ["@group5"] }, function () {
     <p>Style number: <mathInput prefill="1" name="sn" /></p>
 
     <p><math name="no_style">x^2</math> is <text name="tsd_no_style">$no_style.textStyleDescription</text>, i.e., the text color is <text name="tc_no_style">$no_style.textColor</text> and the background color is <text name="bc_no_style">$no_style.backgroundColor</text>.</p>
-    <p><math name="fixed_style" stylenumber="2">x^3</math> is <text name="tsd_fixed_style">$fixed_style.textStyleDescription</text>, i.e., the text color is <text name="tc_fixed_style">$fixed_style.textColor</text> and the background color is <text name="bc_fixed_style">$fixed_style.backgroundColor</text>.</p>
-    <p><math name="variable_style" stylenumber="$sn">x^4</math> is <text name="tsd_variable_style">$variable_style.textStyleDescription</text>, i.e., the text color is <text name="tc_variable_style">$variable_style.textColor</text> and the background color is <text name="bc_variable_style">$variable_style.backgroundColor</text>.</p>
+    <p><math name="fixed_style" styleNumber="2">x^3</math> is <text name="tsd_fixed_style">$fixed_style.textStyleDescription</text>, i.e., the text color is <text name="tc_fixed_style">$fixed_style.textColor</text> and the background color is <text name="bc_fixed_style">$fixed_style.backgroundColor</text>.</p>
+    <p><math name="variable_style" styleNumber="$sn">x^4</math> is <text name="tsd_variable_style">$variable_style.textStyleDescription</text>, i.e., the text color is <text name="tc_variable_style">$variable_style.textColor</text> and the background color is <text name="bc_variable_style">$variable_style.backgroundColor</text>.</p>
 
     <graph>
       <math extend="$no_style" anchor="(1,2)"/>
@@ -262,8 +262,8 @@ describe("Math Tag Tests", { tags: ["@group5"] }, function () {
         cy.get("#tc_fixed_style").should("have.text", "green");
         cy.get("#bc_fixed_style").should("have.text", "none");
 
-        cy.get("#tsd_variable_style").should("have.text", "black");
-        cy.get("#tc_variable_style").should("have.text", "black");
+        cy.get("#tsd_variable_style").should("have.text", "blue");
+        cy.get("#tc_variable_style").should("have.text", "blue");
         cy.get("#bc_variable_style").should("have.text", "none");
 
         cy.get("#no_style").should("have.css", "color", "rgb(0, 0, 0)");
@@ -280,7 +280,11 @@ describe("Math Tag Tests", { tags: ["@group5"] }, function () {
             "rgba(0, 0, 0, 0)",
         );
 
-        cy.get("#variable_style").should("have.css", "color", "rgb(0, 0, 0)");
+        cy.get("#variable_style").should(
+            "have.css",
+            "color",
+            "rgb(41, 99, 255)",
+        );
         cy.get("#variable_style").should(
             "have.css",
             "background-color",
@@ -460,12 +464,30 @@ describe("Math Tag Tests", { tags: ["@group5"] }, function () {
             cy.get(m2cAnchor).should("have.css", "color", "rgb(255, 0, 0)");
             cy.get(m2dAnchor).should("have.css", "color", "rgb(0, 0, 0)");
 
-            cy.get("#m1coords").eq(0).should("have.text", "(0,0)");
-            cy.get("#m2coords").eq(0).should("have.text", "(3,4)");
-            cy.get("#m1acoords").eq(0).should("have.text", "(0,0)");
-            cy.get("#m2acoords").eq(0).should("have.text", "(3,4)");
-            cy.get("#m1bcoords").eq(0).should("have.text", "(0,0)");
-            cy.get("#m2bcoords").eq(0).should("have.text", "(0,0)");
+            cy.get("#m1coords")
+                .eq(0)
+                .scrollIntoView()
+                .should("have.text", "(0,0)");
+            cy.get("#m2coords")
+                .eq(0)
+                .scrollIntoView()
+                .should("have.text", "(3,4)");
+            cy.get("#m1acoords")
+                .eq(0)
+                .scrollIntoView()
+                .should("have.text", "(0,0)");
+            cy.get("#m2acoords")
+                .eq(0)
+                .scrollIntoView()
+                .should("have.text", "(3,4)");
+            cy.get("#m1bcoords")
+                .eq(0)
+                .scrollIntoView()
+                .should("have.text", "(0,0)");
+            cy.get("#m2bcoords")
+                .eq(0)
+                .scrollIntoView()
+                .should("have.text", "(0,0)");
 
             cy.log("move first maths");
             cy.window().then(async (win) => {
@@ -481,14 +503,34 @@ describe("Math Tag Tests", { tags: ["@group5"] }, function () {
                 });
             });
 
-            cy.get("#m2coords").should("contain.text", "(4,−5)");
+            cy.get("#m2coords")
+                .scrollIntoView()
+                .should("contain.text", "(4,−5)");
 
-            cy.get("#m1coords").eq(0).should("have.text", "(−2,3)");
-            cy.get("#m2coords").eq(0).should("have.text", "(4,−5)");
-            cy.get("#m1acoords").eq(0).should("have.text", "(−2,3)");
-            cy.get("#m2acoords").eq(0).should("have.text", "(4,−5)");
-            cy.get("#m1bcoords").eq(0).should("have.text", "(0,0)");
-            cy.get("#m2bcoords").eq(0).should("have.text", "(0,0)");
+            cy.get("#m1coords")
+                .eq(0)
+                .scrollIntoView()
+                .should("have.text", "(−2,3)");
+            cy.get("#m2coords")
+                .eq(0)
+                .scrollIntoView()
+                .should("have.text", "(4,−5)");
+            cy.get("#m1acoords")
+                .eq(0)
+                .scrollIntoView()
+                .should("have.text", "(−2,3)");
+            cy.get("#m2acoords")
+                .eq(0)
+                .scrollIntoView()
+                .should("have.text", "(4,−5)");
+            cy.get("#m1bcoords")
+                .eq(0)
+                .scrollIntoView()
+                .should("have.text", "(0,0)");
+            cy.get("#m2bcoords")
+                .eq(0)
+                .scrollIntoView()
+                .should("have.text", "(0,0)");
 
             cy.log("move second maths");
             cy.window().then(async (win) => {
@@ -504,14 +546,34 @@ describe("Math Tag Tests", { tags: ["@group5"] }, function () {
                 });
             });
 
-            cy.get("#m2coords").should("contain.text", "(−8,2)");
+            cy.get("#m2coords")
+                .scrollIntoView()
+                .should("contain.text", "(−8,2)");
 
-            cy.get("#m1coords").eq(0).should("have.text", "(7,1)");
-            cy.get("#m2coords").eq(0).should("have.text", "(−8,2)");
-            cy.get("#m1acoords").eq(0).should("have.text", "(7,1)");
-            cy.get("#m2acoords").eq(0).should("have.text", "(−8,2)");
-            cy.get("#m1bcoords").eq(0).should("have.text", "(0,0)");
-            cy.get("#m2bcoords").eq(0).should("have.text", "(0,0)");
+            cy.get("#m1coords")
+                .eq(0)
+                .scrollIntoView()
+                .should("have.text", "(7,1)");
+            cy.get("#m2coords")
+                .eq(0)
+                .scrollIntoView()
+                .should("have.text", "(−8,2)");
+            cy.get("#m1acoords")
+                .eq(0)
+                .scrollIntoView()
+                .should("have.text", "(7,1)");
+            cy.get("#m2acoords")
+                .eq(0)
+                .scrollIntoView()
+                .should("have.text", "(−8,2)");
+            cy.get("#m1bcoords")
+                .eq(0)
+                .scrollIntoView()
+                .should("have.text", "(0,0)");
+            cy.get("#m2bcoords")
+                .eq(0)
+                .scrollIntoView()
+                .should("have.text", "(0,0)");
 
             cy.log("move third maths");
             cy.window().then(async (win) => {
@@ -527,14 +589,34 @@ describe("Math Tag Tests", { tags: ["@group5"] }, function () {
                 });
             });
 
-            cy.get("#m2bcoords").should("contain.text", "(−5,−4)");
+            cy.get("#m2bcoords")
+                .scrollIntoView()
+                .should("contain.text", "(−5,−4)");
 
-            cy.get("#m1coords").eq(0).should("have.text", "(7,1)");
-            cy.get("#m2coords").eq(0).should("have.text", "(−8,2)");
-            cy.get("#m1acoords").eq(0).should("have.text", "(7,1)");
-            cy.get("#m2acoords").eq(0).should("have.text", "(−8,2)");
-            cy.get("#m1bcoords").eq(0).should("have.text", "(−6,3)");
-            cy.get("#m2bcoords").eq(0).should("have.text", "(−5,−4)");
+            cy.get("#m1coords")
+                .eq(0)
+                .scrollIntoView()
+                .should("have.text", "(7,1)");
+            cy.get("#m2coords")
+                .eq(0)
+                .scrollIntoView()
+                .should("have.text", "(−8,2)");
+            cy.get("#m1acoords")
+                .eq(0)
+                .scrollIntoView()
+                .should("have.text", "(7,1)");
+            cy.get("#m2acoords")
+                .eq(0)
+                .scrollIntoView()
+                .should("have.text", "(−8,2)");
+            cy.get("#m1bcoords")
+                .eq(0)
+                .scrollIntoView()
+                .should("have.text", "(−6,3)");
+            cy.get("#m2bcoords")
+                .eq(0)
+                .scrollIntoView()
+                .should("have.text", "(−5,−4)");
         });
     });
 });

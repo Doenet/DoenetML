@@ -44,13 +44,9 @@ line-equation-invalid-format = Format i pavlefshëm i ekuacionit të drejtëzës
 
 ray-overprescribed-through = Gjysmëdrejtëza jepet me through, endpoint dhe direction. Through-i i dhënë shpërfillet.
 
-ray-dimension-mismatch = Mospërputhje e numDimensions te gjysmëdrejtëza.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektori jepet me head, tail dhe displacement. Head-i i dhënë shpërfillet.
-
-vector-dimension-mismatch = Mospërputhje e numDimensions te vektori.
 
 ## Attracting and constraining
 
@@ -482,6 +478,10 @@ composite-circular-dependency =
 reference-no-referent = Nuk u gjet objekt për referencën: `{ $reference }`
 
 reference-multiple-referents = U gjetën disa objekte për referencën: `{ $reference }`
+
+reference-names-nothing = Nuk u gjet objekt për referencën: `{ $reference }`
+
+reference-names-several = U gjetën disa objekte për referencën: `{ $reference }`
 
 ## Children that do not match
 

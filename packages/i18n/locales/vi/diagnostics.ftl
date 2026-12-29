@@ -36,13 +36,9 @@ line-equation-invalid-format = Định dạng phương trình đường thẳng 
 
 ray-overprescribed-through = Tia được xác định đồng thời bởi through, endpoint và direction. Bỏ qua through đã chỉ định.
 
-ray-dimension-mismatch = numDimensions trong tia không khớp nhau.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vectơ được xác định đồng thời bởi head, tail và displacement. Bỏ qua head đã chỉ định.
-
-vector-dimension-mismatch = numDimensions trong vectơ không khớp nhau.
 
 ## Attracting and constraining
 
@@ -442,6 +438,10 @@ composite-circular-dependency =
 reference-no-referent = Không tìm thấy đối tượng cho tham chiếu: `{ $reference }`
 
 reference-multiple-referents = Tìm thấy nhiều đối tượng cho tham chiếu: `{ $reference }`
+
+reference-names-nothing = Không tìm thấy đối tượng cho tham chiếu: `{ $reference }`
+
+reference-names-several = Tìm thấy nhiều đối tượng cho tham chiếu: `{ $reference }`
 
 ## Children that do not match
 

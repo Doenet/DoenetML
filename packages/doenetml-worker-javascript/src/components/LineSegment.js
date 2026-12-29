@@ -9,7 +9,10 @@ import {
     returnNumberDisplayAttributes,
     returnNumberDisplayStateVariableDefinitions,
 } from "../utils/numberDisplay";
-import { returnGraphControlOrderAttribute } from "../utils/graphical";
+import {
+    allFinite,
+    returnGraphControlOrderAttribute,
+} from "../utils/graphical";
 import { returnLineFamilyLabelPositionAttribute } from "../utils/graphicalLabels";
 import { returnStickyGroupDefinitions } from "../utils/constraints";
 import { codedDiagnostic } from "../utils/diagnostics";
@@ -23,8 +26,11 @@ import {
     getNumericEndpointPair,
     mergePointCoords,
 } from "../utils/lineSegment";
+import { evaluateToNumber, isNumericConstant } from "../utils/math";
+import { arrayKeysInFirstWriteOrder } from "../utils/firstWriteOrder";
 
 export default class LineSegment extends GraphicalComponent {
+    static missingWhenEntriesMissing = ["endpoints"];
     constructor(args) {
         super(args);
 
@@ -936,7 +942,11 @@ export default class LineSegment extends GraphicalComponent {
                 // update each desired endpoint from attr or essential independently.
                 if (!globalDependencyValues?.basedOnSlopeOrMidpoint) {
                     let instructions = [];
-                    for (let arrayKey in desiredStateVariableValues.unconstrainedEndpoints) {
+                    // the first coordinate (of the first point) lands last, and wins
+                    // when two reach one value (INTERACTION-2.4)
+                    for (let arrayKey of arrayKeysInFirstWriteOrder(
+                        desiredStateVariableValues.unconstrainedEndpoints,
+                    )) {
                         let [pointInd, dim] = arrayKey.split(",");
                         let varEnding =
                             Number(pointInd) + 1 + "_" + (Number(dim) + 1);
@@ -1530,7 +1540,11 @@ export default class LineSegment extends GraphicalComponent {
                     // for non-constrained case, we just move the unconstrained endpoints
                     // according to how the endpoints were moved
 
-                    for (let arrayKey in desiredStateVariableValues.endpoints) {
+                    // the first coordinate (of the first point) lands last, and wins
+                    // when two reach one value (INTERACTION-2.4)
+                    for (let arrayKey of arrayKeysInFirstWriteOrder(
+                        desiredStateVariableValues.endpoints,
+                    )) {
                         instructions.push({
                             setDependency:
                                 dependencyNamesByKey[arrayKey]
@@ -1785,8 +1799,14 @@ export default class LineSegment extends GraphicalComponent {
                         ind < globalDependencyValues.numDimensions;
                         ind++
                     ) {
-                        let val = endpoint[ind].evaluate_to_constant();
-                        numericalP.push(val);
+                        // This array goes straight to the renderer, where
+                        // `Number(null)` is `0` — so while `evaluate_to_constant`
+                        // reported "no numeric value" as `null`, an undefined
+                        // endpoint was drawn at the origin rather than not
+                        // drawn. Map it to `NaN` explicitly, as `Point.js`'s
+                        // `numericalXs` does; that also folds the `Complex`
+                        // arm, which the renderer cannot hold either.
+                        numericalP.push(evaluateToNumber(endpoint[ind]));
                     }
                     numericalEndpoints[arrayKey] = numericalP;
                 }
@@ -1963,10 +1983,24 @@ export default class LineSegment extends GraphicalComponent {
                 }
 
                 let ep = dependencyValues.endpoints;
-                let A1 = ep[0][0].evaluate_to_constant();
-                let A2 = ep[0][1].evaluate_to_constant();
-                let B1 = ep[1][0].evaluate_to_constant();
-                let B2 = ep[1][1].evaluate_to_constant();
+                // `evaluateToNumber`, not a bare `evaluate_to_constant()`:
+                // while a blank or symbolic endpoint gave `null`, `null`
+                // subtracted as `0` and a segment with no slope reported one —
+                // `(3,4)` against a blank first endpoint answered `1`, and
+                // `slope` is public and reaches `<answer>` through `<when>`.
+                // The engine answers `NaN` there now, so this reading is
+                // the convention rather than the only thing holding the slope
+                // together: a `Complex` endpoint subtracts to `NaN` too
+                // (measured at the twenty-fourth pass — an earlier wording of
+                // this comment said it "subtracts without complaint", which is
+                // what `+` does, not `-`).
+                // Every other reader of these endpoints in this file already
+                // takes a number or refuses (`numericalEndpoints` above, the
+                // inverse definition below).
+                let A1 = evaluateToNumber(ep[0][0]);
+                let A2 = evaluateToNumber(ep[0][1]);
+                let B1 = evaluateToNumber(ep[1][0]);
+                let B2 = evaluateToNumber(ep[1][1]);
                 let slope = (B2 - A2) / (B1 - A1);
 
                 return { setValue: { slope } };
@@ -2005,7 +2039,7 @@ export default class LineSegment extends GraphicalComponent {
                 if (m instanceof me.class) {
                     m = m.evaluate_to_constant();
                 }
-                if (Number.isNaN(m)) {
+                if (!isNumericConstant(m)) {
                     return { success: false };
                 }
 
@@ -2296,6 +2330,10 @@ export default class LineSegment extends GraphicalComponent {
             if (!(await this.stateValues.draggable)) {
                 return;
             }
+            // one with a point that isn't a number doesn't move (`allFinite`)
+            if (!allFinite(await this.stateValues.numericalEndpoints)) {
+                return;
+            }
         }
 
         const numDimensions = await this.stateValues.numDimensions;
@@ -2467,6 +2505,9 @@ export default class LineSegment extends GraphicalComponent {
                     actionId,
                     sourceInformation,
                     skipRendererUpdate,
+                    // a follow-up whose writes disagree can't make the move rigid,
+                    // so the object keeps what the drag's writes gave (#2781 decision 5)
+                    cancelIfWritesDisagree: true,
                 });
             }
         }
@@ -2482,6 +2523,7 @@ export default class LineSegment extends GraphicalComponent {
 
     async lineSegmentClicked({
         actionId,
+        gestureId,
         componentIdx,
         sourceInformation = {},
         skipRendererUpdate = false,
@@ -2491,6 +2533,7 @@ export default class LineSegment extends GraphicalComponent {
                 triggeringAction: "click",
                 componentIdx, // use componentIdx rather than this.componentIdx to get original componentIdx if adapted
                 actionId,
+                gestureId,
                 sourceInformation,
                 skipRendererUpdate,
             });
@@ -2499,6 +2542,7 @@ export default class LineSegment extends GraphicalComponent {
 
     async lineSegmentFocused({
         actionId,
+        gestureId,
         componentIdx,
         sourceInformation = {},
         skipRendererUpdate = false,
@@ -2508,6 +2552,7 @@ export default class LineSegment extends GraphicalComponent {
                 triggeringAction: "focus",
                 componentIdx, // use componentIdx rather than this.componentIdx to get original componentIdx if adapted
                 actionId,
+                gestureId,
                 sourceInformation,
                 skipRendererUpdate,
             });

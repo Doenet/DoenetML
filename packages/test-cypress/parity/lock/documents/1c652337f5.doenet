@@ -1,0 +1,2 @@
+<!-- from principles/types.md:730 -->
+<group name="g"><math>x</math></group><text name="t">math</text><collect componentType="$t" from="$g"/>

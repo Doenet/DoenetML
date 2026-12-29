@@ -1,0 +1,12 @@
+{
+    "reference/textInput.mdx#08213df71f": {
+        "ref": "#4006",
+        "reason": "a size property is a <componentSize>, which shows nothing and has no text value",
+        "fails": ["after the load: $ti.width is"]
+    },
+    "reference/textInput.mdx#089a6f3eb8": {
+        "ref": "#3949",
+        "reason": "no info at load at a value a reader enters",
+        "fails": ["no info at \"anchor=\\\"$userAnchor\\\"\""]
+    }
+}

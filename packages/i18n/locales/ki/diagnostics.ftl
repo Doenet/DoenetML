@@ -38,13 +38,9 @@ line-equation-invalid-format = Mũthiĩre ũtarĩ mwega wa iganu rĩa mũhari ha
 
 ray-overprescribed-through = Reyi nĩyathuurwo na through, endpoint na direction.  Nĩgũgũtiganĩrio through ĩrĩa yathuurwo.
 
-ray-dimension-mismatch = numDimensions ndĩraiganana harĩ reyi.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vekita nĩyathuurwo na head, tail na displacement.  Nĩgũgũtiganĩrio head ĩrĩa yathuurwo.
-
-vector-dimension-mismatch = numDimensions ndĩraiganana harĩ vekita.
 
 ## Attracting and constraining
 
@@ -476,6 +472,10 @@ composite-circular-dependency =
 reference-no-referent = Gũtirĩ kĩrĩa kĩoneka harĩ rũgamĩrĩri: `{ $reference }`
 
 reference-multiple-referents = Nĩ kwoneka indo nyingĩ harĩ rũgamĩrĩri: `{ $reference }`
+
+reference-names-nothing = Gũtirĩ kĩrĩa kĩoneka harĩ rũgamĩrĩri: `{ $reference }`
+
+reference-names-several = Nĩ kwoneka indo nyingĩ harĩ rũgamĩrĩri: `{ $reference }`
 
 ## Children that do not match
 

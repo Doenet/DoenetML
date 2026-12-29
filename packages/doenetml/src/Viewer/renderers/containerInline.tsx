@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useContext } from "react";
 import useDoenetRenderer, {
     UseDoenetRendererProps,
 } from "../useDoenetRenderer";
@@ -9,6 +9,8 @@ import {
 } from "./utils/checkWork";
 import { useSubmitActionWithDelay } from "./utils/useSubmitActionWithDelay";
 import { useContentT } from "../../utils/i18n";
+import { textRendererStyle } from "@doenet/utils";
+import { DocContext } from "../DocViewer";
 
 interface ContainerInlineSVs {
     [key: string]: any;
@@ -22,6 +24,12 @@ export default React.memo(function ContainerInline(
 ) {
     let { id, SVs, children, actions, callAction } =
         useDoenetRenderer<ContainerInlineSVs>(props);
+
+    // Its words in the style the core sends, where it sends one (#4227).
+    const { darkMode: textDarkMode } = useContext(DocContext) || {};
+    const textStyle = SVs.selectedStyle
+        ? textRendererStyle(textDarkMode ?? "light", SVs.selectedStyle)
+        : undefined;
 
     // The check-work button follows the document's language, not the
     // reader's — see `useContentT`.
@@ -64,7 +72,7 @@ export default React.memo(function ContainerInline(
     }
 
     return (
-        <span id={id}>
+        <span id={id} style={textStyle}>
             {children}
             {checkWorkComponent}
         </span>

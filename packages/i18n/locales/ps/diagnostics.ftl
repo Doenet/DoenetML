@@ -47,13 +47,9 @@ line-equation-invalid-format = د { $variable1 } او { $variable2 } متغیر�
 
 ray-overprescribed-through = وړانګه د through، endpoint او direction له لارې ټاکل شوې۔ ټاکل شوی through نظر نه کیږي۔
 
-ray-dimension-mismatch = په وړانګه کې د numDimensions ناسمښت۔
-
 ## `<vector>`
 
 vector-overprescribed-head = ویکتور د head، tail او displacement له لارې ټاکل شوی۔ ټاکل شوی head نظر نه کیږي۔
-
-vector-dimension-mismatch = په ویکتور کې د numDimensions ناسمښت۔
 
 ## Attracting and constraining
 
@@ -468,6 +464,10 @@ composite-circular-dependency =
 reference-no-referent = د حوالې لپاره هېڅ مرجع ونه موندل شوه: `{ $reference }`
 
 reference-multiple-referents = د حوالې لپاره له یوې څخه زیاتې مرجع ګانې وموندل شوې: `{ $reference }`
+
+reference-names-nothing = د حوالې لپاره هېڅ مرجع ونه موندل شوه: `{ $reference }`
+
+reference-names-several = د حوالې لپاره له یوې څخه زیاتې مرجع ګانې وموندل شوې: `{ $reference }`
 
 ## Children that do not match
 

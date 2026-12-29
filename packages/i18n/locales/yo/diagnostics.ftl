@@ -36,13 +36,9 @@ line-equation-invalid-format = Ìlànà tí kò tọ́ fún ìdọ́gba ìlà n�
 
 ray-overprescribed-through = A ti sọ ìtànṣán pẹ̀lú through, endpoint àti direction papọ̀. A kò ka through tí a sọ sí.
 
-ray-dimension-mismatch = numDimensions kò bá ara mu nínú ìtànṣán.
-
 ## `<vector>`
 
 vector-overprescribed-head = A ti sọ fẹ́ktọ̀ pẹ̀lú head, tail àti displacement papọ̀. A kò ka head tí a sọ sí.
-
-vector-dimension-mismatch = numDimensions kò bá ara mu nínú fẹ́ktọ̀.
 
 ## Attracting and constraining
 
@@ -442,6 +438,10 @@ composite-circular-dependency =
 reference-no-referent = A kò rí ohun tí a tọ́ka sí fún ìtọ́kasí: `{ $reference }`
 
 reference-multiple-referents = A rí ohun púpọ̀ tí a tọ́ka sí fún ìtọ́kasí: `{ $reference }`
+
+reference-names-nothing = A kò rí ohun tí a tọ́ka sí fún ìtọ́kasí: `{ $reference }`
+
+reference-names-several = A rí ohun púpọ̀ tí a tọ́ka sí fún ìtọ́kasí: `{ $reference }`
 
 ## Children that do not match
 

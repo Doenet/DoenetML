@@ -70,12 +70,12 @@ describe("PeriodicSet tag tests @group3", async () => {
     it("match given periodic set", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-    <p>Offsets: <mathInput name="o"/></p>
+    <p>Offsets: <mathInput list name="o"/></p>
     <p>Period: <mathInput name="p" /></p>
     <answer name="ans">
       <award>
         <when>
-          <periodicSet name="s1"  offsets="$o" period="$p" />
+          <periodicSet name="s1"  offsets="$o.list" period="$p" />
           =
           <periodicSet name="s2"  offsets="pi/4 3pi/4" period="pi" />
         </when>
@@ -294,14 +294,14 @@ describe("PeriodicSet tag tests @group3", async () => {
     it("match copied periodic sets", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-    <p>Offsets: <mathInput name="offsets" /></p>
+    <p>Offsets: <mathInput list name="offsets" /></p>
     <p>Period: <mathInput name="period" /></p>
     
-    <p>Offsets 2: <mathInput name="offsets2" /></p>
+    <p>Offsets 2: <mathInput list name="offsets2" /></p>
     <p>Period 2: <mathInput name="period2" /></p>
     
-    <periodicSet name="a"  offsets="$offsets" period="$period" />
-    <periodicSet name="b"  offsets="$offsets2" period="$period2" />
+    <periodicSet name="a"  offsets="$offsets.list" period="$period" />
+    <periodicSet name="b"  offsets="$offsets2.list" period="$period2" />
     
     <answer name="ans">
       <award>
@@ -633,7 +633,7 @@ describe("PeriodicSet tag tests @group3", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <setup>
-      <mathList name="correct_offsets" mergeMathLists="true">30,150</mathList>
+      <mathList name="correct_offsets">30,150</mathList>
       <number name="n_correct_offsets">2</number>
       <math name="correct_period">180</math>
       <periodicSet name="correct"  offsets="$correct_offsets" period="$correct_period" />
@@ -661,7 +661,7 @@ describe("PeriodicSet tag tests @group3", async () => {
     <p name="offset_p">Enter the offsets:
       <setup><sequence name="seq" length="$number_offsets" /></setup>
       <repeat name="mis" for="$seq">
-        <mathInput />
+        <mathInput name="mi" />
       </repeat>
     </p>
 
@@ -739,22 +739,22 @@ describe("PeriodicSet tag tests @group3", async () => {
 
         await updateMathInputValue({
             latex: "30",
-            componentIdx: await resolvePathToNodeIdx("mis[1][1]"),
+            componentIdx: await resolvePathToNodeIdx("mis[1].mi"),
             core,
         });
         await updateMathInputValue({
             latex: "150",
-            componentIdx: await resolvePathToNodeIdx("mis[2][1]"),
+            componentIdx: await resolvePathToNodeIdx("mis[2].mi"),
             core,
         });
         await updateMathInputValue({
             latex: "210",
-            componentIdx: await resolvePathToNodeIdx("mis[3][1]"),
+            componentIdx: await resolvePathToNodeIdx("mis[3].mi"),
             core,
         });
         await updateMathInputValue({
             latex: "211",
-            componentIdx: await resolvePathToNodeIdx("mis[4][1]"),
+            componentIdx: await resolvePathToNodeIdx("mis[4].mi"),
             core,
         });
         await submitAnswer({
@@ -779,7 +779,7 @@ describe("PeriodicSet tag tests @group3", async () => {
         // correct answer
         await updateMathInputValue({
             latex: "-30",
-            componentIdx: await resolvePathToNodeIdx("mis[4][1]"),
+            componentIdx: await resolvePathToNodeIdx("mis[4].mi"),
             core,
         });
         await submitAnswer({
@@ -839,7 +839,7 @@ describe("PeriodicSet tag tests @group3", async () => {
         // add in a duplicate
         await updateMathInputValue({
             latex: "330",
-            componentIdx: await resolvePathToNodeIdx("mis[5][1]"),
+            componentIdx: await resolvePathToNodeIdx("mis[5].mi"),
             core,
         });
         await submitAnswer({
@@ -864,27 +864,27 @@ describe("PeriodicSet tag tests @group3", async () => {
         // fill in with duplicates
         await updateMathInputValue({
             latex: "330",
-            componentIdx: await resolvePathToNodeIdx("mis[6][1]"),
+            componentIdx: await resolvePathToNodeIdx("mis[6].mi"),
             core,
         });
         await updateMathInputValue({
             latex: "330",
-            componentIdx: await resolvePathToNodeIdx("mis[7][1]"),
+            componentIdx: await resolvePathToNodeIdx("mis[7].mi"),
             core,
         });
         await updateMathInputValue({
             latex: "330",
-            componentIdx: await resolvePathToNodeIdx("mis[8][1]"),
+            componentIdx: await resolvePathToNodeIdx("mis[8].mi"),
             core,
         });
         await updateMathInputValue({
             latex: "330",
-            componentIdx: await resolvePathToNodeIdx("mis[9][1]"),
+            componentIdx: await resolvePathToNodeIdx("mis[9].mi"),
             core,
         });
         await updateMathInputValue({
             latex: "330",
-            componentIdx: await resolvePathToNodeIdx("mis[10][1]"),
+            componentIdx: await resolvePathToNodeIdx("mis[10].mi"),
             core,
         });
         await submitAnswer({
@@ -943,7 +943,7 @@ describe("PeriodicSet tag tests @group3", async () => {
 
         await updateMathInputValue({
             latex: "100",
-            componentIdx: await resolvePathToNodeIdx("mis[3][1]"),
+            componentIdx: await resolvePathToNodeIdx("mis[3].mi"),
             core,
         });
         await submitAnswer({
@@ -983,7 +983,7 @@ describe("PeriodicSet tag tests @group3", async () => {
 
         await updateMathInputValue({
             latex: "100",
-            componentIdx: await resolvePathToNodeIdx("mis[3][1]"),
+            componentIdx: await resolvePathToNodeIdx("mis[3].mi"),
             core,
         });
         await submitAnswer({
@@ -1087,7 +1087,7 @@ describe("PeriodicSet tag tests @group3", async () => {
 
         await updateMathInputValue({
             latex: "330",
-            componentIdx: await resolvePathToNodeIdx("mis[3][1]"),
+            componentIdx: await resolvePathToNodeIdx("mis[3].mi"),
             core,
         });
         await submitAnswer({
@@ -1156,7 +1156,7 @@ describe("PeriodicSet tag tests @group3", async () => {
 
         await updateMathInputValue({
             latex: "100",
-            componentIdx: await resolvePathToNodeIdx("mis[3][1]"),
+            componentIdx: await resolvePathToNodeIdx("mis[3].mi"),
             core,
         });
         await submitAnswer({
@@ -1180,7 +1180,7 @@ describe("PeriodicSet tag tests @group3", async () => {
 
         await updateMathInputValue({
             latex: "150",
-            componentIdx: await resolvePathToNodeIdx("mis[3][1]"),
+            componentIdx: await resolvePathToNodeIdx("mis[3].mi"),
             core,
         });
         await submitAnswer({
@@ -1207,15 +1207,15 @@ describe("PeriodicSet tag tests @group3", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p>Period: <mathInput name="period" /></p>
-    <p>Offsets: <mathInput name="offsets" /></p>
+    <p>Offsets: <mathInput list name="offsets" /></p>
 
-    <periodicSet period="$period" offsets="$offsets" name="pset" />
+    <periodicSet period="$period" offsets="$offsets.list" name="pset" />
   
     <p name="pL1">As list: $pset.asList</p>
 
     <p>Min index: <mathInput name="minIndex" />, <mathInput name="maxIndex" /></p>
 
-    <periodicSet period="$period" offsets="$offsets" name="pset2" minIndexAsList="$minIndex" maxIndexAsList="$maxIndex" />
+    <periodicSet period="$period" offsets="$offsets.list" name="pset2" minIndexAsList="$minIndex" maxIndexAsList="$maxIndex" />
 
     <p name="pL2">As list with specified min/max: $pset2.asList</p>
 

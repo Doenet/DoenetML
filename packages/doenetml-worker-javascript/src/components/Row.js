@@ -7,10 +7,13 @@ import {
     returnBorderValidValues,
     returnHalignValidValues,
     returnValignValidValues,
+    effectiveColSpan,
 } from "../utils/tabularAttributes";
 
 export default class Row extends BaseComponent {
     static componentType = "row";
+    // Content, one type with all content (LISTS-2.5; `utils/componentKinds.ts`).
+    static isContent = true;
 
     // `<row>` is also accepted inside `<matrix>`, where it sugars into
     // `<matrixRow>`. Both entries appear in the docs index disambiguated by
@@ -44,13 +47,13 @@ export default class Row extends BaseComponent {
             public: true,
             forRenderer: true,
         };
-        attributes.halign = {
+        attributes.hAlign = {
             createComponentOfType: "text",
             toLowerCase: true,
             validValues: returnHalignValidValues(),
             description: "Default horizontal alignment for cells in this row.",
         };
-        attributes.valign = {
+        attributes.vAlign = {
             createComponentOfType: "text",
             toLowerCase: true,
             validValues: returnValignValidValues(),
@@ -70,39 +73,6 @@ export default class Row extends BaseComponent {
             description: "Border style for the bottom edge of this row.",
         };
 
-        // Workaround for <row> in matrix, which is sugared into <matrixRow>.
-        // The runtime validates attributes in `convertNormalizedDast.ts`
-        // before sugar fires, so removing these here would make
-        // `<row functionSymbols="h">` inside `<matrix>` throw `Invalid
-        // attribute` (see matrix.test.ts:513 "functionSymbols"). #1174
-        // resolved the editor-side concern (the LSP now routes `<row>`
-        // inside `<matrix>` through the `matrixRow` alias for completion
-        // and validation), but the canonical schema still leaks these
-        // four attributes onto the tabular `<row>` entry. The remaining
-        // work — tracked in #1186 — is to move the matrix sugar to the
-        // parser's `pluginComponentSugar` so the rename happens before
-        // attribute validation; then these declarations can be removed
-        // here (they're already on `MatrixRow` via `MathList`
-        // inheritance).
-        attributes.functionSymbols = {
-            createComponentOfType: "textList",
-            description: "Symbols treated as function names when parsing.",
-        };
-        attributes.referencesAreFunctionSymbols = {
-            createReferences: true,
-            description:
-                "References whose names should be treated as function symbols when parsing.",
-        };
-        attributes.splitSymbols = {
-            createComponentOfType: "boolean",
-            description:
-                "Whether multi-character symbols are split into a product of variables.",
-        };
-        attributes.parseScientificNotation = {
-            createComponentOfType: "boolean",
-            description:
-                "Whether to parse expressions like 1e3 as scientific notation.",
-        };
         return attributes;
     }
 
@@ -118,47 +88,48 @@ export default class Row extends BaseComponent {
     static returnStateVariableDefinitions() {
         let stateVariableDefinitions = super.returnStateVariableDefinitions();
 
-        stateVariableDefinitions.halign = {
+        stateVariableDefinitions.hAlign = {
             description: "Default horizontal alignment for cells in this row.",
             public: true,
             shadowingInstructions: {
                 createComponentOfType: "text",
             },
+            forRenderer: true,
             defaultValue: "start",
             hasEssential: true,
             returnDependencies: () => ({
                 halignAttr: {
                     dependencyType: "attributeComponent",
-                    attributeName: "halign",
+                    attributeName: "hAlign",
                     variableNames: ["value"],
                 },
                 parentHalign: {
                     dependencyType: "parentStateVariable",
-                    variableName: "halign",
+                    variableName: "hAlign",
                 },
             }),
             definition({ dependencyValues, usedDefault }) {
                 if (dependencyValues.halignAttr !== null) {
-                    const halign = readVocabularyValue(
+                    const hAlign = readVocabularyValue(
                         dependencyValues.halignAttr.stateValues.value,
                         HALIGN_VALUES,
                         "start",
                     );
-                    return { setValue: { halign } };
+                    return { setValue: { hAlign } };
                 } else if (
                     dependencyValues.parentHalign !== null &&
                     !usedDefault.parentHalign
                 ) {
                     return {
-                        setValue: { halign: dependencyValues.parentHalign },
+                        setValue: { hAlign: dependencyValues.parentHalign },
                     };
                 } else {
-                    return { useEssentialOrDefaultValue: { halign: true } };
+                    return { useEssentialOrDefaultValue: { hAlign: true } };
                 }
             },
         };
 
-        stateVariableDefinitions.valign = {
+        stateVariableDefinitions.vAlign = {
             description: "Default vertical alignment for cells in this row.",
             public: true,
             shadowingInstructions: {
@@ -170,31 +141,31 @@ export default class Row extends BaseComponent {
             returnDependencies: () => ({
                 valignAttr: {
                     dependencyType: "attributeComponent",
-                    attributeName: "valign",
+                    attributeName: "vAlign",
                     variableNames: ["value"],
                 },
                 parentValign: {
                     dependencyType: "parentStateVariable",
-                    variableName: "valign",
+                    variableName: "vAlign",
                 },
             }),
             definition({ dependencyValues, usedDefault }) {
                 if (dependencyValues.valignAttr !== null) {
-                    const valign = readVocabularyValue(
+                    const vAlign = readVocabularyValue(
                         dependencyValues.valignAttr.stateValues.value,
                         VALIGN_VALUES,
                         "middle",
                     );
-                    return { setValue: { valign } };
+                    return { setValue: { vAlign } };
                 } else if (
                     dependencyValues.parentValign !== null &&
                     !usedDefault.parentValign
                 ) {
                     return {
-                        setValue: { valign: dependencyValues.parentValign },
+                        setValue: { vAlign: dependencyValues.parentValign },
                     };
                 } else {
-                    return { useEssentialOrDefaultValue: { valign: true } };
+                    return { useEssentialOrDefaultValue: { vAlign: true } };
                 }
             },
         };
@@ -251,6 +222,7 @@ export default class Row extends BaseComponent {
             shadowingInstructions: {
                 createComponentOfType: "text",
             },
+            forRenderer: true,
             defaultValue: "none",
             hasEssential: true,
             returnDependencies: () => ({
@@ -286,6 +258,73 @@ export default class Row extends BaseComponent {
                         useEssentialOrDefaultValue: { bottomBorder: true },
                     };
                 }
+            },
+        };
+
+        // The row's *own* `hAlign`, with no inheritance applied: `null` unless
+        // the author wrote `hAlign` on this `<row>`. `hAlign` above cannot
+        // answer this, because it has already folded in the `<tabular>`'s
+        // value, and a cell has to tell the two apart — PreTeXt resolves a
+        // cell's alignment as cell, then row, then column, then tabular, so a
+        // `<column hAlign>` outranks a `<tabular hAlign>` but not a `<row
+        // hAlign>`.
+        stateVariableDefinitions.authoredHalign = {
+            returnDependencies: () => ({
+                halignAttr: {
+                    dependencyType: "attributeComponent",
+                    attributeName: "hAlign",
+                    variableNames: ["value"],
+                },
+            }),
+            definition({ dependencyValues }) {
+                if (dependencyValues.halignAttr === null) {
+                    return { setValue: { authoredHalign: null } };
+                }
+                return {
+                    setValue: {
+                        authoredHalign: readVocabularyValue(
+                            dependencyValues.halignAttr.stateValues.value,
+                            HALIGN_VALUES,
+                            "start",
+                        ),
+                    },
+                };
+            },
+        };
+
+        // Where each cell of the row starts, counting the `colSpan` of the
+        // cells before it, and how far the row reaches in total. A `<cell>`
+        // reads its own entry out of this to find the `<column>` that applies to
+        // it; the `<tabular>` takes the maximum of `numColumns` over its rows
+        // to know how many columns the table has.
+        stateVariableDefinitions.cellColumnIndices = {
+            additionalStateVariablesDefined: ["numColumns"],
+            returnDependencies: () => ({
+                cellChildren: {
+                    dependencyType: "child",
+                    childGroups: ["cells"],
+                    variableNames: ["colSpan"],
+                },
+            }),
+            definition({ dependencyValues }) {
+                const cellColumnIndices = [];
+                let nextColumn = 0;
+                for (const cell of dependencyValues.cellChildren) {
+                    cellColumnIndices.push(nextColumn);
+                    const colSpan = cell.stateValues?.colSpan;
+                    // A cell whose `colSpan` is missing or nonsensical (null
+                    // from unparseable content, or zero or negative) still
+                    // occupies one column, which keeps the cells after it from
+                    // all collapsing onto the same index. A runaway one is
+                    // clamped to `MAX_COLSPAN`, so that a stray
+                    // `colSpan="2000000"` cannot make the table claim two
+                    // million columns for `columnSpecs` — and so the
+                    // `<colgroup>` — to be padded out to.
+                    nextColumn += effectiveColSpan(colSpan);
+                }
+                return {
+                    setValue: { cellColumnIndices, numColumns: nextColumn },
+                };
             },
         };
 

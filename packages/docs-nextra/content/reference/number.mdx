@@ -1,0 +1,422 @@
+import { DoenetViewer, DoenetEditor, DoenetExample } from "../../components"
+
+import { ComponentDisplay, AttrPropDisplay } from "../../components"
+
+
+# `<number>{:dn}`
+
+<ComponentDisplay name='number'/>
+
+`<number>{:dn}` is a [Math](../concepts/essentialConcepts#component-types)
+component that calculates a numerical (floating point) value from its contents
+and displays the result as text.
+
+The default precision for display is either: (1) rounded to three significant digits or (2) rounded 
+two decimal places, whichever has more digits.
+
+A `<number>{:dn}` is one number, so a comma outside brackets in one, such as `<number>1, 2</number>{:dn}`, is an error. Several numbers are a [`<list>{:dn}`](list.mdx), written in place of the `<number>{:dn}`: `<list>1, 2</list>{:dn}`, or `<list type="number">1, 2</list>{:dn}` for a list of numbers. Write a number without a thousands separator: `<number>1000</number>{:dn}`, not `<number>1,000</number>{:dn}`.
+
+<AttrPropDisplay name='number'/>
+
+## Examples
+
+### Example: Display numerical approximation
+
+
+```doenet-editor-horiz
+<p><number>pi</number></p>
+<p><number>1/sqrt(2)</number></p>
+```
+
+```yaml expect
+expect:
+    shows: "3.14 0.707"
+```
+
+
+
+The default precision for display is either (1)rounded to three significant digits or (2) rounded two decimal places, whichever has more digits. 
+
+
+
+## Attribute Examples
+
+### Attribute Example: renderAsMath
+
+
+```doenet-editor-horiz
+<p><math>pi</math></p>
+<p><number>pi</number></p>
+
+<p><number renderAsMath>pi</number></p>
+
+<p>An easy alternative to using this attribute:
+  <m><number>pi</number></m>
+</p>
+```
+
+
+
+The `renderAsMath` attribute adjusts the default font for a `<number>{:dn}` in order 
+for it to appear the same as that of a `<math>{:dn}`.
+The same effect can be achieved by placing the `<number>{:dn}` inside a `<m>{:dn}` component, 
+as shown in the last paragraph of the example above.
+
+
+
+---
+
+### Attribute Example: convertBoolean
+
+
+```doenet-editor-horiz
+<p><number convertBoolean>2 = 1 + 1</number></p>
+<p><number convertBoolean>1 + 1 = 1</number></p>
+<p><boolean name="b">true</boolean></p>
+<p><number convertBoolean>$b</number></p>
+<p><number convertBoolean>$b + 1</number></p>
+```
+
+```yaml expect
+expect:
+    shows: "1 0 true 1 2"
+```
+
+
+
+The `convertBoolean` attribute counts every boolean in the content, such as a comparison or a boolean, as 1 when it is `true` and 0 when it is `false`. When the whole content is a boolean, the number is 1 or 0; a boolean in arithmetic counts the same way, so `<number convertBoolean>$b + 1</number>{:dn}` is 2 when `b` is `true`.
+
+It is the one place a boolean counts as a number. Without it, a boolean where a number or a math is wanted, such as `<number>$b</number>{:dn}` or `<math>$b + 1</math>{:dn}`, is a blank, with a warning that suggests `convertBoolean`.
+
+A number whose only child is one boolean, read this way, can be changed, such as through a `<mathInput>{:dn}` bound to it: `1` sets the boolean to `true` and `0` sets it to `false`. Any other value is refused.
+
+```doenet-editor-horiz
+<p><boolean name="b">true</boolean></p>
+<p><number convertBoolean name="n">$b</number></p>
+<p><mathInput name="mi"><label>Enter 1 or 0</label>$n</mathInput></p>
+```
+
+```yaml expect
+expect:
+    shows: "true 1 [1]"
+steps:
+    - do: typeMath
+      name: mi
+      value: "0"
+      expect:
+          shows: "false 0 [0]"
+    - do: typeMath
+      name: mi
+      value: "5"
+      expect:
+          shows: "false 0 [0]"
+    - do: typeMath
+      name: mi
+      value: "1"
+      expect:
+          shows: "true 1 [1]"
+```
+
+
+
+---
+
+### Attribute Example: valueOnNaN, valueOnBlank
+
+
+```doenet-editor-horiz
+<p><mathInput name="userN"><label>Enter a number other than 0</label></mathInput></p>
+<p>Plain: <number>$userN</number></p>
+<p>valueOnNaN: <number valueOnNaN="0" name="numN">$userN</number></p>
+<p hide="$numN = 0">You've entered a number</p>
+
+<p>valueOnBlank: <number valueOnBlank="0">$userN</number></p>
+<p>Both: <number valueOnBlank="0" valueOnNaN="-1">$userN/$userN</number></p>
+```
+
+```yaml expect
+expect:
+    shows: "[] Plain: ＿ valueOnNaN: 0 valueOnBlank: 0 Both: 0"
+steps:
+    - do: typeMath
+      name: userN
+      value: "0/0"
+      expect:
+          shows: "[0/0] Plain: NaN valueOnNaN: 0 valueOnBlank: NaN Both: -1"
+    - do: typeMath
+      name: userN
+      value: "0"
+      expect:
+          shows: "[0] Plain: 0 valueOnNaN: 0 valueOnBlank: 0 Both: -1"
+    - do: typeMath
+      name: userN
+      value: "2"
+      expect:
+          shows: "[2] Plain: 2 valueOnNaN: 2 You've entered a number valueOnBlank: 2 Both: 1"
+```
+
+While the input is empty, a plain `<number>{:dn}` computed from it is blank,
+`＿`. Typing `0/0`, or anything else with no numerical value, gives `NaN`.
+
+- `valueOnNaN` replaces any value that is not a number, a blank included. Here
+  `numN` is `0` while the input is empty and while it holds no number, so it
+  can be used in a condition.
+- `valueOnBlank` replaces only a blank: the number is `0` while the input is
+  empty, but `NaN` from a computation stays `NaN`.
+- With both, a blank takes `valueOnBlank` and a `NaN` from a computation takes
+  `valueOnNaN`. In the last line, an empty input gives `0`, and `0` entered
+  gives `0/0`, which is `-1`.
+
+A number showing its `valueOnBlank` is an ordinary number: it is shown and
+compared, and [`<isBlank>{:dn}`](isBlank) of it is `false`. An input bound to
+it still changes what the number is computed from.
+
+
+
+---
+
+### Attribute Example: anchor
+
+
+```doenet-editor-horiz
+<graph size="small">
+  <shortDescription>A graph displaying a number at (5,5)</shortDescription>
+  <number name="n1" anchor="(5,5)">5/3</number>
+</graph>    
+
+<p><c>anchor</c> = $n1.anchor</p>
+```
+
+```yaml expect
+expect:
+    shows: "[graph: number] anchor = (5,5)"
+```
+
+
+
+The `anchor` attribute sets the location of a `<number>{:dn}` placed within a `<graph>{:dn}`.
+
+
+
+---
+
+### Attribute Example: draggable
+
+
+```doenet-editor-horiz
+<p>Try dragging each number.</p>
+<graph size="small">
+  <shortDescription>A graph displaying two numbers, one draggable and one not</shortDescription>
+  <number name="n1" anchor="(5,5)">53</number>
+  <number name="n2" draggable="false" anchor="(-5,-5)">21</number>
+</graph>     
+
+<p>53 is <c>draggable</c> = $n1.draggable</p>
+<p>21 is <c>draggable</c> = $n2.draggable</p>     
+```
+
+```yaml expect
+expect:
+    shows: "Try dragging each number. [graph: number, number] 53 is draggable = true 21 is draggable = false"
+```
+
+
+
+The `draggable` attribute determines whether the `<number>{:dn}` can be 
+dragged around the `<graph>{:dn}`. All graphical objects are draggable by default.
+
+
+
+---
+
+### Attribute Example: displayDigits/displayDecimals
+
+
+```doenet-editor-horiz
+<p>By default, display three digits or two decimals places, whichever is greater.</p>
+<p><m>\frac{\pi}{2} \approx 
+  <number>3.14159/2</number></m>
+</p> 
+<p><m>\frac{\sqrt{2}}{2} \approx 
+  <number>1.41421/2</number></m>
+</p>
+
+<p>User specifies number of digits to display; default number of decimal places is ignored</p>
+<p><m>\frac{\pi}{2} \approx 
+  <number 
+    displayDigits="2">
+      3.14159/2
+  </number>
+</m></p> 
+
+<p>User specifies number of digits to display; default number of decimal places is ignored</p>        
+<p><m>\frac{\sqrt{2}}{2} \approx 
+  <number 
+    displayDigits="2">
+      1.41421/2
+  </number>
+</m></p>
+```
+
+```yaml expect
+expect:
+    shows: 'By default, display three digits or two decimals places, whichever is greater. \frac{\pi}{2} \approx 1.57 \frac{\sqrt{2}}{2} \approx 0.707 User specifies number of digits to display; default number of decimal places is ignored \frac{\pi}{2} \approx 1.6 User specifies number of digits to display; default number of decimal places is ignored \frac{\sqrt{2}}{2} \approx 0.71'
+```
+
+
+
+By default, numbers will be displayed as rounded to three digits or to two 
+decimal places, whichever includes more digits.  The `displayDigits` attribute will 
+change the number of digits, and the `displayDecimals` attribute will 
+change the number of decimal places.
+
+
+Note: these display rounding settings do not affect the actual value of the 
+numbers in the expression.  All available digits will be used if the expression 
+is used in another calculation unless one uses the `<round>{:dn}` component to explicitly round numbers.
+
+
+
+---
+
+### Attribute Example: displaySmallAsZero
+
+
+```doenet-editor-horiz
+<p>The exact number is: <m>10.1^{-21}</m></p>
+
+<p>By default, small numbers (with absolute value 
+smaller than <m>10^{-14}</m>) 
+are displayed as zero.</p>
+  <number>10.1^(-21)</number>
+
+<p>Don't display small numbers as zero.</p>
+  <number 
+    displaySmallAsZero="false">
+      10.1^(-21)
+  </number>
+
+<p>Display numbers smaller than <m>10^{-20}</m> 
+in absolute value as zero.</p>
+<p>
+  <number 
+    displaySmallAsZero="10^(-20)" >
+      10.1^(-19)
+  </number>
+</p>
+
+<p>
+  <number 
+    displaySmallAsZero="10.1^(-20)">
+      10.1^(-21)
+  </number>
+</p>
+```
+
+```yaml expect
+expect:
+    shows: "The exact number is: 10.1^{-21} By default, small numbers (with absolute value smaller than 10^{-14}) are displayed as zero. 0 Don't display small numbers as zero. 8.11 * 10^(-22) Display numbers smaller than 10^{-20} in absolute value as zero. 8.28 * 10^(-20) 0"
+```
+
+
+
+The default value of the `displaySmallAsZero` attribute is $10^{-14}$, which means that 
+numerical values smaller than that value will appear as zero.  This behavior can be 
+altered by changing the value of `displaySmallAsZero` to a different number, or even setting it to "false".
+
+
+
+---
+
+### Attribute Example: padZeros
+
+
+```doenet-editor-horiz
+<p>
+  <number displayDecimals="2">
+    1/10
+  </number>
+</p>
+
+<p>
+  <number displayDecimals="2" padZeros>
+    1/10
+  </number>
+</p>
+```
+
+```yaml expect
+expect:
+    shows: "0.1 0.10"
+```
+
+
+
+If the `padZeros` is set, then numbers will be displayed padded with zeros so 
+that all the digits from the combination of `displayDigits` and `displayDecimals` will be shown.
+
+
+
+## Property Examples
+
+### Property Example: value
+
+
+```doenet-editor-horiz
+<number name="n1">pi/3</number>
+
+<p><c>value</c> = $n1.value</p>
+```
+
+```yaml expect
+expect:
+    shows: "1.05 value = 1.05"
+```
+
+
+
+The `value` property renders the value stored in the `<number>{:dn}`.
+
+
+
+---
+
+### Property Example: text
+
+
+```doenet-editor-horiz
+<number name="n1">pi/3</number>
+
+<p><c>text</c> = $n1.text</p>
+```
+
+```yaml expect
+expect:
+    shows: "1.05 text = 1.05"
+```
+
+
+
+The `text` property renders the text value stored in the `<number>{:dn}`.
+
+
+
+---
+
+### Property Example: latex
+
+
+```doenet-editor-horiz
+<number name="n1">pi/3</number>
+<p><c>latex</c> = $n1.latex</p>
+```
+
+```yaml expect
+expect:
+    shows: "1.05 latex = 1.05"
+```
+
+
+
+The `latex` property renders the latex code for rendering the `<number>{:dn}`.
+

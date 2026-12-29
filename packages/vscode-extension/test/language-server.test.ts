@@ -219,6 +219,33 @@ describe("Doenet vscode extension", () => {
         expect(revokeObjectURL).toHaveBeenCalledWith("blob:doenet-worker");
     });
 
+    it("hands the language server the cells core's WebAssembly as a data: URL", async () => {
+        const wasm = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]);
+        hoisted.readFile.mockImplementation(async (uri: { path: string }) =>
+            uri.path.endsWith("cells_wasm_bg.wasm")
+                ? wasm
+                : makeSubarrayBytes('console.log("worker");'),
+        );
+        stubUrlStatics(() => "blob:doenet-worker", vi.fn());
+
+        const { activate } = await import("../src/extension/index");
+        await activate(createContext() as any);
+
+        expect(hoisted.readFile).toHaveBeenCalledWith(
+            expect.objectContaining({
+                path: expect.stringContaining(
+                    "build/doenetml-worker/cells_wasm_bg.wasm",
+                ),
+            }),
+        );
+        expect(hoisted.languageClientCalls[0]?.options).toMatchObject({
+            initializationOptions: {
+                doenetWorkerUrl: "blob:doenet-worker",
+                cellsWasmUrl: "data:application/wasm;base64,AGFzbQEAAAA=",
+            },
+        });
+    });
+
     it("waits for the language client to finish starting before activate resolves", async () => {
         stubBundledWorker();
 

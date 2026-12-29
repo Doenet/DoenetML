@@ -194,6 +194,8 @@ describe("AutoCompleter", () => {
               "code": "doenet-w0112",
               "data": {
                 "args": {
+                  "hasSuggestion": "false",
+                  "suggestion": "",
                   "tag": "e",
                 },
               },
@@ -214,74 +216,132 @@ describe("AutoCompleter", () => {
         `);
     });
 
-    it("Can detect schema violations for elements with differently capitalized names", async () => {
-        let source: string;
-        let autoCompleter: AutoCompleter;
+    it("Reports a tag in another case as no element, suggesting the right spelling", async () => {
+        // Tag names are matched exactly (NAMES-1.1), as the core matches
+        // them (`<A>` is `doenet-e0002` there, suggesting `<a>`). So each tag
+        // below is no element, and its attributes and children are not
+        // checked against the element it differs from only in case.
+        const messagesOf = async (source: string) =>
+            (
+                await new AutoCompleter(
+                    source,
+                    schema.elements,
+                ).getSchemaViolations()
+            ).map((d) => [d.code, d.message]);
 
-        source = `<A>
+        expect(
+            await messagesOf(`<A>
             <B  foo="true">
             </B>
             <C>hi</C>
-        </A>`;
-        autoCompleter = new AutoCompleter(source, schema.elements);
-        expect(await autoCompleter.getSchemaViolations()).toHaveLength(0);
+        </A>`),
+        ).toEqual([
+            [
+                "doenet-w0112",
+                "Element `<A>` is not a recognized Doenet element. Did you mean `<a>`?",
+            ],
+            [
+                "doenet-w0112",
+                "Element `<B>` is not a recognized Doenet element. Did you mean `<b>`?",
+            ],
+            [
+                "doenet-w0112",
+                "Element `<C>` is not a recognized Doenet element. Did you mean `<c>`?",
+            ],
+        ]);
 
-        source = `<C></C>`;
-        autoCompleter = new AutoCompleter(source, schema.elements);
-        expect(await autoCompleter.getSchemaViolations())
-            .toMatchInlineSnapshot(`
-          [
-            {
-              "code": "doenet-w0113",
-              "data": {
-                "args": {
-                  "tag": "c",
-                },
-              },
-              "message": "Element \`<c>\` is not allowed at the root of the document.",
-              "range": {
-                "end": {
-                  "character": 7,
-                  "line": 0,
-                },
-                "start": {
-                  "character": 0,
-                  "line": 0,
-                },
-              },
-              "severity": 2,
-            },
-          ]
-        `);
+        // No "not allowed at the root" for `<C>`, and no check of `<c>`
+        // inside `<B>`: neither is the element it would be in its own case.
+        expect(await messagesOf(`<C></C>`)).toEqual([
+            [
+                "doenet-w0112",
+                "Element `<C>` is not a recognized Doenet element. Did you mean `<c>`?",
+            ],
+        ]);
+        expect(await messagesOf(`<B><c></c></B>`)).toEqual([
+            [
+                "doenet-w0112",
+                "Element `<B>` is not a recognized Doenet element. Did you mean `<b>`?",
+            ],
+        ]);
 
-        source = `<B><C></C></B>`;
-        autoCompleter = new AutoCompleter(source, schema.elements);
-        expect(await autoCompleter.getSchemaViolations())
-            .toMatchInlineSnapshot(`
-          [
-            {
-              "code": "doenet-w0114",
-              "data": {
-                "args": {
-                  "parent": "b",
-                  "tag": "c",
-                },
-              },
-              "message": "Element \`<c>\` is not allowed inside of \`<b>\`.",
-              "range": {
-                "end": {
-                  "character": 10,
-                  "line": 0,
-                },
-                "start": {
-                  "character": 3,
-                  "line": 0,
-                },
-              },
-              "severity": 2,
+        const [diagnostic] = await new AutoCompleter(
+            `<C></C>`,
+            schema.elements,
+        ).getSchemaViolations();
+        expect(diagnostic.data).toEqual({
+            args: { tag: "C", suggestion: "c", hasSuggestion: "true" },
+        });
+    });
+
+    it("Suggests no spelling when a tag matches several in another case", async () => {
+        const ac = new AutoCompleter(`<ab />`, [
+            { ...schema.elements[0], name: "aB" },
+            { ...schema.elements[0], name: "Ab" },
+        ]);
+        expect((await ac.getSchemaViolations()).map((d) => d.message)).toEqual([
+            "Element `<ab>` is not a recognized Doenet element.",
+        ]);
+    });
+
+    it("Applies an attribute in another case, for now, with the parser's warning", async () => {
+        // Attribute names are matched exactly, but for one release one
+        // written in another case is still applied, under the element's
+        // spelling, with `doenet-w0197` (`dast-normalize/attribute-name-case.ts`
+        // in the parser, which the LSP's unnormalized DAST has not run). So
+        // the LSP reports that warning, not an unknown attribute, and checks
+        // the value under the element's spelling.
+        const violations = async (source: string) =>
+            new AutoCompleter(source, schema.elements).getSchemaViolations();
+
+        const [caseWarning, ...rest] = await violations(`<a X="1" />`);
+        expect(rest).toEqual([]);
+        expect(caseWarning).toMatchObject({
+            code: "doenet-w0197",
+            message:
+                "Attribute names are case-sensitive: write `x`, not `X`, on a `<a>`. It is applied for now, but will be an error in a later release.",
+            data: {
+                args: { attribute: "X", suggestion: "x", componentType: "a" },
             },
-          ]
-        `);
+            severity: 2,
+            range: {
+                start: { line: 0, character: 3 },
+                end: { line: 0, character: 8 },
+            },
+        });
+
+        // Checked under the element's spelling: an allowed value passes, and
+        // one that isn't is reported with the attribute as the element
+        // spells it.
+        expect((await violations(`<a XYX="B" />`)).map((d) => d.code)).toEqual([
+            "doenet-w0197",
+        ]);
+        expect(
+            (await violations(`<a XYX="c" />`)).map((d) => [d.code, d.message]),
+        ).toEqual([
+            ["doenet-w0197", expect.stringContaining("write `xyx`, not `XYX`")],
+            [
+                "doenet-w0116",
+                'Attribute `xyx` of element `<a>` must be one of: "a", "B"',
+            ],
+        ]);
+
+        // Left as written, an unknown attribute, when the element's own
+        // spelling is written too, as the parser leaves it.
+        expect(
+            (await violations(`<a x="1" X="2" />`)).map((d) => [
+                d.code,
+                d.message,
+            ]),
+        ).toEqual([
+            [
+                "doenet-w0115",
+                "Element `<a>` doesn't have an attribute called `X`.",
+            ],
+        ]);
+
+        // An attribute exact as written is no matter of case.
+        expect(await violations(`<a x="1" />`)).toEqual([]);
     });
 
     it("Can detect schema violations for attributes", async () => {
@@ -506,6 +566,13 @@ describe("AutoCompleter", () => {
             "[]",
         );
 
+        // Separated by commas, as any list can be (Doenet/DoenetML#2492).
+        source = `<a aligns="top, middle, bottom" />`;
+        autoCompleter = new AutoCompleter(source, schema.elements);
+        expect(await autoCompleter.getSchemaViolations()).toMatchInlineSnapshot(
+            "[]",
+        );
+
         // A single allowed item is fine too.
         source = `<a aligns="middle" />`;
         autoCompleter = new AutoCompleter(source, schema.elements);
@@ -610,6 +677,161 @@ describe("AutoCompleter", () => {
 
         const diagnostics = await autoCompleter.getSchemaViolations();
         expect(diagnostics).toMatchInlineSnapshot("[]");
+    });
+
+    it("reports a value naming a tag in another case as the core's w0197, and names a type as the core reads it (#2731 item 24)", async () => {
+        const violations = async (source: string) =>
+            (
+                await new AutoCompleter(
+                    source,
+                    doenetSchema.elements,
+                ).getSchemaViolations()
+            ).map((d) => [d.code, d.message]);
+        const caseWarning = (
+            attribute: string,
+            value: string,
+            suggestion: string,
+            tag: string,
+        ) => [
+            "doenet-w0197",
+            `Names are case-sensitive: write \`${attribute}="${suggestion}"\`, not \`${attribute}="${value}"\`, on a \`<${tag}>\`. It is applied for now, but will be an error in a later release.`,
+        ];
+        // as the core's `correctValueNameCase`, for any attribute naming a
+        // tag (`valueNamesComponentType`)
+        expect(await violations(`<list type="Math">1 2</list>`)).toEqual([
+            caseWarning("type", "Math", "math", "list"),
+        ]);
+        expect(
+            await violations(
+                `<point name="P"/><collect componentType="Point" from="$P"/>`,
+            ),
+        ).toEqual([caseWarning("componentType", "Point", "point", "collect")]);
+        // a content tag in another case: the warning, then the error for
+        // the tag it is read as
+        const p = await violations(`<list type="P"><p/></list>`);
+        expect(p.map(([code]) => code)).toEqual([
+            "doenet-w0197",
+            "doenet-e0099",
+        ]);
+        expect(p[1][1]).toContain('`type="p"` names no type of list');
+        // the type as the core names it, entities decoded
+        const [[code, message]] = await violations(
+            `<list type="&amp;">1</list>`,
+        );
+        expect(code).toEqual("doenet-e0099");
+        expect(message).toContain('`type="&"` names no type of list');
+    });
+
+    it("reports a `<list>` type naming no type of list as the core's error, not a warning", async () => {
+        const violations = async (source: string) =>
+            (
+                await new AutoCompleter(
+                    source,
+                    doenetSchema.elements,
+                ).getSchemaViolations()
+            ).map((d) => [d.code, d.severity, d.message, d.range]);
+        const allowed = '"math", "number", "text", "boolean", "content"';
+        // as the core's `doenet-e0099`, at the attribute, with its args
+        expect(await violations(`<list type="banana">1 2</list>`)).toEqual([
+            [
+                "doenet-e0099",
+                1,
+                `\`type="banana"\` names no type of list: a \`<list>\`'s \`type\` is one of ${allowed}, or the tag of an object, such as \`point\` or \`atom\`. It is ignored, and the list's type is decided from what it holds.`,
+                {
+                    start: { line: 0, character: 6 },
+                    end: { line: 0, character: 19 },
+                },
+            ],
+        ]);
+        const [diagnostic] = await new AutoCompleter(
+            `<list type="banana">1 2</list>`,
+            doenetSchema.elements,
+        ).getSchemaViolations();
+        expect(diagnostic.data).toEqual({
+            args: { type: "banana", allowed, suggestion: "none" },
+        });
+        // `integer` suggests `number`, a content tag `content` (LISTS-2.8)
+        expect(await violations(`<list type="integer">1</list>`)).toEqual([
+            [
+                "doenet-e0099",
+                1,
+                `\`type="integer"\` names no type of list: a \`<list>\`'s \`type\` is one of ${allowed}, or the tag of an object, such as \`point\` or \`atom\`. Write \`type="number"\`: integers, numbers and maths are one type. It is ignored, and the list's type is decided from what it holds.`,
+                {
+                    start: { line: 0, character: 6 },
+                    end: { line: 0, character: 20 },
+                },
+            ],
+        ]);
+        for (const tag of ["p", "section", "P"]) {
+            const found = await violations(`<list type="${tag}"><p/></list>`);
+            // `P` is first the core's `doenet-w0197`, then read as `p`
+            const [code, , message] = found[found.length - 1];
+            expect(found.map(([code]) => code)).toEqual(
+                tag === "P"
+                    ? ["doenet-w0197", "doenet-e0099"]
+                    : ["doenet-e0099"],
+            );
+            expect(code).toEqual("doenet-e0099");
+            expect(message).toContain(
+                'Write `type="content"`: all content is one type.',
+            );
+        }
+        // a tag that is neither a value type, an object nor content, with no
+        // suggestion
+        for (const tag of ["group", "mathInput", "repeat", "sum", "textList"]) {
+            const found = await violations(`<list type="${tag}">1</list>`);
+            expect(
+                found.map(([code]) => code),
+                tag,
+            ).toEqual(["doenet-e0099"]);
+            expect(found[0][2], tag).not.toContain("Write `type=");
+        }
+        // a name matched exactly: spaces around it, or an empty value, name
+        // no type, as in the core
+        for (const value of [" math ", "math ", " ", ""]) {
+            expect(
+                (await violations(`<list type="${value}">1</list>`)).map(
+                    ([code]) => code,
+                ),
+            ).toEqual(["doenet-e0099"]);
+        }
+        // each type a list may be, with none
+        for (const type of [
+            "math",
+            "number",
+            "text",
+            "boolean",
+            "content",
+            "point",
+            "vector",
+            "interval",
+            "polygon",
+            "triangle",
+            "atom",
+            "line",
+        ]) {
+            expect(await violations(`<list type="${type}">1</list>`)).toEqual(
+                [],
+            );
+        }
+        // a value in another case is the core's `doenet-w0197`, not this
+        // error (#2731 item 24); a reference (`doenet-e0090`) and no value
+        // (`doenet-e0072`) are the core's other diagnostics, not reported
+        // here
+        for (const type of ["Math", "MATH", "Atom"]) {
+            expect(
+                (await violations(`<list type="${type}">1</list>`)).map(
+                    ([code]) => code,
+                ),
+                type,
+            ).toEqual(["doenet-w0197"]);
+        }
+        expect(await violations(`<list type="$t">1</list>`)).toEqual([]);
+        expect(await violations(`<list type>1</list>`)).toEqual([]);
+        // another tag's enumerated attribute is still `doenet-w0116`
+        expect(
+            (await violations(`<p hide="maybe">hi</p>`)).map(([code]) => code),
+        ).toEqual(["doenet-w0116"]);
     });
 
     describe("childContextHelp alias-aware validation (#1174, #1092)", () => {
@@ -1053,5 +1275,217 @@ describe("AutoCompleter", () => {
             );
             expect(messages.filter((m) => m.includes("lang"))).toEqual([]);
         });
+    });
+});
+
+describe("Content-transparent composites in typed containers", () => {
+    // A composite whose replacements are copies of whatever the author put
+    // inside it can legitimately appear wherever its content can. Marking
+    // those `allowInSchemaAnywhere` is what stops the LSP warning about
+    // authoring that core accepts — `<math>1 + <group>2 3</group></math>`
+    // evaluates to `1 + 2 * 3`, and `<numberList><sort>3 1 2</sort></numberList>`
+    // to `1,2,3`. `<setup>` carries the same mark for the opposite reason: it
+    // produces no replacements, so it is legal wherever anything is.
+    const transparentComposites = [
+        ["group", `<math><group><math>1</math></group></math>`],
+        ["repeat", `<math><repeat for="1 2" valueName="v">$v</repeat></math>`],
+        [
+            "repeatForSequence",
+            `<math><repeatForSequence to="2" valueName="v">$v</repeatForSequence></math>`,
+        ],
+        [
+            "select",
+            `<math><select><option><math>1</math></option></select></math>`,
+        ],
+        ["module", `<math><module><math>1</math></module></math>`],
+        ["collect", `<math><collect from="$g" componentType="point" /></math>`],
+        ["shuffle", `<numberList><shuffle>1 2 3</shuffle></numberList>`],
+        ["sort", `<numberList><sort>3 1 2</sort></numberList>`],
+        ["setup", `<math>1+<setup><number name="n">5</number></setup>2</math>`],
+    ] as const;
+
+    for (const [name, source] of transparentComposites) {
+        it(`Accepts <${name}> inside a container that takes one concrete type`, async () => {
+            const ac = new AutoCompleter(source, doenetSchema.elements);
+            const messages = (await ac.getSchemaViolations()).map(
+                (d) => d.message,
+            );
+            expect(
+                messages.filter((m) => m.includes("not allowed inside")),
+            ).toEqual([]);
+        });
+    }
+
+    it("Still rejects a composite with a fixed replacement type in the wrong container", async () => {
+        // `<intersection>` expands to `point`, which `<text>` doesn't take.
+        // Widening the transparent composites must leave these checks intact.
+        // (No composite of a fixed replacement type is refused in a `<math>`
+        // now that a `<booleanList>` is a `<list>`, which a `<math>` takes.)
+        const source = `<text><intersection><line through="(0,0) (1,1)"/><line through="(0,1) (1,0)"/></intersection></text>`;
+        const ac = new AutoCompleter(source, doenetSchema.elements);
+        const messages = (await ac.getSchemaViolations()).map((d) => d.message);
+        expect(messages).toContain(
+            "Element `<intersection>` is not allowed inside of `<text>`.",
+        );
+    });
+
+    it("Rejects <split> in a graphical container now that it expands to `text`", async () => {
+        // `<split>` produces `text` replacements, so the old
+        // `_inline`/`_block`/`_graphical` mark let it into containers that
+        // take only graphical objects. `["text"]` takes it back out.
+        const source = `<graph><point name="P">(1,2)<constrainTo><split>a b</split></constrainTo></point></graph>`;
+        const ac = new AutoCompleter(source, doenetSchema.elements);
+        const messages = (await ac.getSchemaViolations()).map((d) => d.message);
+        expect(messages).toEqual([
+            "Element `<split>` is not allowed inside of `<constrainTo>`.",
+        ]);
+    });
+
+    it("Doesn't let <sortIndices> inherit <sort>'s anywhere mark", async () => {
+        // `<sortIndices>` extends `<sort>` and would pick up its
+        // `allowInSchemaAnywhere` static by inheritance, but it expands to
+        // `number` rather than to copies of its children, so it belongs only
+        // where a number belongs.
+        const inImage = new AutoCompleter(
+            `<image source="doenet:x"><sortIndices>3 1 2</sortIndices></image>`,
+            doenetSchema.elements,
+        );
+        expect(
+            (await inImage.getSchemaViolations()).map((d) => d.message),
+        ).toEqual([
+            "Element `<sortIndices>` is not allowed inside of `<image>`.",
+        ]);
+
+        // `<sort>` itself, being content-transparent, is fine there.
+        const sortInImage = new AutoCompleter(
+            `<image source="doenet:x"><sort>3 1 2</sort></image>`,
+            doenetSchema.elements,
+        );
+        expect(
+            (await sortInImage.getSchemaViolations()).map((d) => d.message),
+        ).toEqual([]);
+
+        const inNumberList = new AutoCompleter(
+            `<numberList><sortIndices>3 1 2</sortIndices></numberList>`,
+            doenetSchema.elements,
+        );
+        expect(
+            (await inNumberList.getSchemaViolations()).map((d) => d.message),
+        ).toEqual([
+            '[deprecation] `<numberList>` is deprecated; use `<list type="number">` instead.',
+        ]);
+    });
+
+    it("Doesn't offer a composite as a child of a childless element", async () => {
+        // `allowInSchemaAnywhere` only expands declared child groups, so
+        // `<br>` and friends stay empty.
+        const br = doenetSchema.elements.find((e) => e.name === "br");
+        expect(br?.children).toEqual([]);
+    });
+
+    it("Accepts a narrowed child inside a transparent composite", async () => {
+        // The other direction of the same argument. A component narrowed by
+        // `inSchemaOnlyInheritAs` — `<series>`, `<shortDescription>` — no
+        // longer reaches the `_base` that a composite's child groups are
+        // written in terms of, so without the matching widening it is reported
+        // in the wrong place merely for being wrapped. Building one series per
+        // group of the data is exactly what a `<repeat>` is for.
+        const inRepeat = new AutoCompleter(
+            `<chart type="bar"><repeat for="1 2" valueName="v"><series>$v</series></repeat></chart>`,
+            doenetSchema.elements,
+        );
+        expect(
+            (await inRepeat.getSchemaViolations()).map((d) => d.message),
+        ).toEqual([]);
+
+        const descriptionInGroup = new AutoCompleter(
+            `<chart type="bar"><group><shortDescription>counts</shortDescription></group>4 9</chart>`,
+            doenetSchema.elements,
+        );
+        expect(
+            (await descriptionInGroup.getSchemaViolations()).map(
+                (d) => d.message,
+            ),
+        ).toEqual([]);
+    });
+
+    it("Does not see a chart-only child hidden inside a wrapper", async () => {
+        // The limit of a context-free schema plus an immediate-parent check.
+        // `<section>` accepts `<group>`, `<group>` accepts anything its
+        // container would have, and the violation checker compares a node only
+        // with its own parent — so a `<series>` one level down is invisible,
+        // even though the same tag written directly under `<section>` is
+        // caught.
+        //
+        // Pinned rather than fixed: closing it means resolving a node through
+        // the content-transparent composites to the first container that
+        // really constrains it, which needs the schema to say which composites
+        // those are. Tracked in #1886. Asserted here so that it is a known
+        // gap with a shape, and so that a future fix has something to flip.
+        const wrapped = new AutoCompleter(
+            `<section><group><series>4</series></group></section>`,
+            doenetSchema.elements,
+        );
+        expect(
+            (await wrapped.getSchemaViolations()).map((d) => d.message),
+        ).toEqual([]);
+
+        // Directly under the same parent, it is caught.
+        const direct = new AutoCompleter(
+            `<section><series>4</series></section>`,
+            doenetSchema.elements,
+        );
+        expect(
+            (await direct.getSchemaViolations()).map((d) => d.message),
+        ).toContain("Element `<series>` is not allowed inside of `<section>`.");
+    });
+
+    it("Reports a chart-only child written outside a chart", async () => {
+        // What the narrowing buys: `<series>` means nothing outside a
+        // `<chart>`, and a chart is the only element whose child groups name
+        // it. Without `inSchemaOnlyInheritAs` it would inherit from `_base`
+        // and so be accepted at the root of a document, in a `<section>` and
+        // in every other container that takes arbitrary content — where it
+        // would be built, drawn by nothing, and never mentioned.
+        const atRoot = new AutoCompleter(
+            `<series>4 9</series>`,
+            doenetSchema.elements,
+        );
+        expect(
+            (await atRoot.getSchemaViolations()).map((d) => d.message),
+        ).toContain(
+            "Element `<series>` is not allowed at the root of the document.",
+        );
+
+        const inSection = new AutoCompleter(
+            `<section><series>4 9</series></section>`,
+            doenetSchema.elements,
+        );
+        expect(
+            (await inSection.getSchemaViolations()).map((d) => d.message),
+        ).toContain("Element `<series>` is not allowed inside of `<section>`.");
+    });
+
+    it("Doesn't widen a composite that takes named children", async () => {
+        // `allowInSchemaAnywhere` describes where a composite may be written,
+        // not what may be written inside it. `<select>` takes only `<option>`
+        // and `<collect>` takes no children at all, and core rejects anything
+        // else as an invalid child — so the widening above must not reach
+        // them, or the editor would accept what core then refuses.
+        const inSelect = new AutoCompleter(
+            `<select numToSelect="1"><p>a</p></select>`,
+            doenetSchema.elements,
+        );
+        expect(
+            (await inSelect.getSchemaViolations()).map((d) => d.message),
+        ).toEqual(["Element `<p>` is not allowed inside of `<select>`."]);
+
+        const inCollect = new AutoCompleter(
+            `<graph name="g" /><collect from="$g" componentType="point"><p>a</p></collect>`,
+            doenetSchema.elements,
+        );
+        expect(
+            (await inCollect.getSchemaViolations()).map((d) => d.message),
+        ).toEqual(["Element `<p>` is not allowed inside of `<collect>`."]);
     });
 });

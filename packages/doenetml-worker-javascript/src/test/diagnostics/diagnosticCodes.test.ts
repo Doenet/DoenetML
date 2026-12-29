@@ -6,7 +6,7 @@ import {
 } from "@doenet/i18n";
 import { createTestCore } from "../utils/test-core";
 import { getDiagnosticsByType } from "../utils/diagnostics";
-import { callAction } from "../utils/actions";
+import { callAction, updateValue } from "../utils/actions";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -38,7 +38,7 @@ describe("coded diagnostics reach the record @group4", () => {
         expect(warnings.length).eq(1);
         expect(warnings[0].code).eq("doenet-w0005");
         expect(warnings[0].message).eq(
-            "Ray is prescribed by through, endpoint, and direction.  Ignoring specified through.",
+            "The `through` attribute is ignored: a `<ray>` written with `endpoint` and `direction` goes in that direction.",
         );
         expect(warnings[0].args).eq(undefined);
     });
@@ -159,12 +159,19 @@ describe("coded diagnostics reach the record @group4", () => {
     });
 
     it("gives every warning either a registered code or an English message", async () => {
+        // The warning has to come from something that will keep warning. This
+        // used to be `<sort name="s">a b c</sort>`, which warned only because
+        // bare strings needed a `type`; once they were read by their content
+        // the document became correct and the test had no warning left to
+        // check. An index that cannot be applied is a mistake in the markup
+        // itself, so it stays one — and the code it emits is pinned
+        // independently, by the `doenet-w0100` test below.
         const { core } = await createTestCore({
             doenetML: `
 <graph>
   <point name="p" />
 </graph>
-<sort name="s">a b c</sort>
+<text extend="$p.styleDescription[1]" />
 `,
         });
 
@@ -249,6 +256,133 @@ describe("coded diagnostics reach the record @group4", () => {
         );
     });
 
+    // The same index written where a component takes its reference in an
+    // attribute rather than in `extend`. The `<updateValue>` is not itself a
+    // reference and so has no resolution to read the `$…` off, so the path
+    // the author wrote reaches the check by travelling with the
+    // `<updateValue>`'s own dependency instead.
+    it("names the reference an index cannot be applied to in a target attribute", async () => {
+        const doenetML = `<point name="p" />
+<updateValue name="uv" target="$p.styleDescription[1]" newValue="x" />`;
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML,
+        });
+
+        // Nothing asks `<updateValue>` for its target until the button is
+        // pressed, which is when the index is applied and when it fails.
+        expect(getDiagnosticsByType(core).warnings.length).eq(0);
+
+        await updateValue({
+            componentIdx: await resolvePathToNodeIdx("uv"),
+            core,
+        });
+
+        // The index names nothing, so the action has no target, which it
+        // reports itself (`doenet-w0044`) after the index warning. It used to
+        // fall back to the whole variable and change it (#2407).
+        const { warnings } = getDiagnosticsByType(core);
+        expect(warnings.map((w) => w.code)).eqls([
+            "doenet-w0100",
+            "doenet-w0044",
+        ]);
+        expect(warnings[0].args).eqls({
+            reference: "$p.styleDescription[1]",
+        });
+        expect(warnings[0].message).eq(
+            "Cannot reference index `$p.styleDescription[1]`",
+        );
+        // the index as written, not a literal `[idx]` (#2614 item 9)
+        expect(warnings[1].args?.property).eq("styleDescription[1]");
+        const { start, end } = warnings[0].position!;
+        expect(doenetML.substring(start.offset, end.offset)).eq(
+            `<updateValue name="uv" target="$p.styleDescription[1]" newValue="x" />`,
+        );
+    });
+
+    // An index read from a reference is written as its value, each index
+    // after the property (#2614 item 9).
+    it("writes each index of a property no target has", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `<point name="p" /><number name="n">2</number>
+<updateValue name="uv" target="$p.foo[$n][3]" newValue="x" />`,
+        });
+
+        await updateValue({
+            componentIdx: await resolvePathToNodeIdx("uv"),
+            core,
+        });
+
+        const w0044 = getDiagnosticsByType(core).warnings.filter(
+            (w) => w.code === "doenet-w0044",
+        );
+        expect(w0044.length).eq(1);
+        expect(w0044[0].args).eqls({
+            source: "updateValue",
+            property: "foo[2][3]",
+            component: "point",
+            suggestion: "",
+            hasSuggestion: "false",
+        });
+        expect(w0044[0].message).eq(
+            'Invalid target for `<updateValue>`: cannot find a state variable named "foo[2][3]" on a `<point>`.',
+        );
+    });
+
+    // `<animateFromSequence>` reads its target as soon as the animation is
+    // on, so there the same warning arrives while the document is built.
+    it("names the reference an index cannot be applied to in an animation target", async () => {
+        const { core } = await createTestCore({
+            doenetML: `<point name="p" />
+<animateFromSequence name="a" target="$p.styleDescription[1]" from="1" to="3" animationOn />`,
+        });
+
+        // The index names nothing, so the action has no target, which it
+        // reports itself (`doenet-w0044`) after the index warning. It used to
+        // fall back to the whole variable and change it (#2407).
+        const { warnings } = getDiagnosticsByType(core);
+        expect(warnings.map((w) => w.code)).eqls([
+            "doenet-w0100",
+            "doenet-w0044",
+        ]);
+        expect(warnings[0].args).eqls({
+            reference: "$p.styleDescription[1]",
+        });
+        expect(warnings[1].args?.property).eq("styleDescription[1]");
+    });
+
+    // A copy of an `<updateValue>` is a replacement, and is no more a
+    // reference than the original was — the copy was silent for the same
+    // reason. Carrying the path on the dependency reaches both, so the copy
+    // quotes the `$p.styleDescription[1]` the author wrote rather than the
+    // `$uv` that produced it, and marks the copy's own element.
+    it("names the reference in the target of a copied updateValue", async () => {
+        const doenetML = `<point name="p" />
+<updateValue name="uv" target="$p.styleDescription[1]" newValue="x" />
+<updateValue extend="$uv" name="uv2" />`;
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML,
+        });
+
+        await updateValue({
+            componentIdx: await resolvePathToNodeIdx("uv2"),
+            core,
+        });
+
+        // As above, the action also reports that it has no target.
+        const { warnings } = getDiagnosticsByType(core);
+        expect(warnings.map((w) => w.code)).eqls([
+            "doenet-w0100",
+            "doenet-w0044",
+        ]);
+        expect(warnings[0].args).eqls({
+            reference: "$p.styleDescription[1]",
+        });
+        const { start, end } = warnings[0].position!;
+        expect(doenetML.substring(start.offset, end.offset)).eq(
+            `<updateValue extend="$uv" name="uv2" />`,
+        );
+    });
+
     it("names the target a missing action was asked of", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `<point name="p" />
@@ -282,10 +416,12 @@ describe("coded diagnostics reach the record @group4", () => {
     // the record is made, which is where a code is easiest to drop.
     it("codes a circular dependency a composite reports", async () => {
         const { core } = await createTestCore({
+            // A reference holding itself only for the value of an index, which
+            // the check at load leaves to the composite (#2473); a point whose
+            // label holds it as content is an error at load (#2515).
             doenetML: `
-<point name="a">(2,3)
-  <label><answer>$a</answer></label>
-</point>
+<mathInput name="n" prefill="2"/>
+<repeatForSequence name="r" length="2" valueName="v"><conditionalContent><case condition="$v=1"><text>one</text></case><else><p>hi [$r[$n]]</p></else></conditionalContent></repeatForSequence>
 `,
         });
 
@@ -317,30 +453,43 @@ describe("coded diagnostics reach the record @group4", () => {
 
     it("codes a reference resolved too late for the first pass", async () => {
         // Extending with an index defers resolution until core knows the
-        // group's replacements, so this warning is the worker's own rather
-        // than the one the Rust resolver raises for a plainly absent name.
+        // composite's replacements, so this warning is the worker's own
+        // rather than the one the Rust resolver raises for a plainly absent
+        // name. The resolver hands back `c` with the index still unresolved,
+        // so this is `RefResolutionDependency`'s *later* warning — the one for
+        // an expanded composite with no replacement at that index — and not
+        // the one the test below reaches. The composite is a
+        // `<conditionalContent>` showing no case: an index after a `<group>`
+        // is `doenet-w0188` instead (NAMES-1.3). The reference is bare: written as
+        // a tag, `<text extend="$c[1]"/>`, it is `<text/>` with an info
+        // instead (`doenet-i0054`, REFERENCES-2.2).
         const { core } = await createTestCore({
             doenetML: `
-<group name="g"></group>
-<text extend="$g[1]" />
+<conditionalContent name="c" condition="false"><p>a</p></conditionalContent>
+<p>$c[1]</p>
 `,
         });
 
         const { warnings } = getDiagnosticsByType(core);
         expect(warnings.length).eq(1);
         expect(warnings[0].code).eq("doenet-w0104");
-        expect(warnings[0].args).eqls({ reference: "$g[1]" });
+        expect(warnings[0].args).eqls({ reference: "$c[1]" });
         expect(warnings[0].message).eq(
-            "No referent found for reference: `$g[1]`",
+            "No referent found for reference: `$c[1]`",
         );
     });
 
-    // The other branch of the same `catch`. Both codes have to sit next to
-    // `code:` as literals for `lint:i18n` to see them raised, which is why
-    // that site spreads a ternary of objects rather than choosing the value —
-    // and a workaround that only one branch exercises is a workaround nobody
-    // would notice breaking.
-    it("codes the other resolution failure the same catch reports", async () => {
+    // A different site: the warning `RefResolutionDependency` raises once no
+    // candidate origin resolves the reference. It reports `doenet-w0105` here
+    // and `doenet-w0104` when the failure is a missing rather than an ambiguous
+    // referent, and both codes have to sit next to `code:` as literals for
+    // `lint:i18n` to see them raised — which is why that site spreads a ternary
+    // of objects rather than choosing the value. This pins the ambiguous branch;
+    // the missing one is pinned by "reference to an iteration still warns when
+    // the nested reference resolves nowhere" in `repeatForSequence.test.ts`, and
+    // a workaround that only one branch exercises is a workaround nobody would
+    // notice breaking.
+    it("codes the resolution failure raised after every candidate origin fails", async () => {
         const { core } = await createTestCore({
             doenetML: `
 <repeat name="r" for="1 2" valueName="v">
@@ -378,6 +527,28 @@ describe("coded diagnostics reach the record @group4", () => {
         });
         expect(infos[0].message).eq(
             "Invalid value `new1` for attribute `format`, using value `text`",
+        );
+    });
+
+    // The other half of `validateAttributeValue`'s rejection: an attribute
+    // whose default is `null` has nothing to fall back to, so it is dropped
+    // rather than replaced and gets a message with no `default` in it. The
+    // component then says for itself what it did without the attribute —
+    // here, `<chart>`'s "no chart type was named".
+    it("codes an attribute value that was dropped for want of a default", async () => {
+        const { core } = await createTestCore({
+            doenetML: `<chart name="c" type="donut"><number>4</number></chart>`,
+        });
+
+        const { infos } = getDiagnosticsByType(core);
+        expect(infos.length).eq(1);
+        expect(infos[0].code).eq("doenet-i0051");
+        expect(infos[0].args).eqls({
+            value: "donut",
+            attribute: "type",
+        });
+        expect(infos[0].message).eq(
+            "Invalid value `donut` for attribute `type`, ignoring it",
         );
     });
 

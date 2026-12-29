@@ -94,7 +94,7 @@ export function returnValignValidValues(): ValueEntry[] {
  * declarations ask for before matching. The `<row>` and `<cell>` versions have
  * no `createStateVariable` and reach their state variables as a raw text
  * component, so they normalize here instead and all three components accept
- * `halign="Center"` and `halign="center"` alike.
+ * `hAlign="Center"` and `hAlign="center"` alike.
  */
 export function readVocabularyValue(
     value: unknown,
@@ -104,4 +104,21 @@ export function readVocabularyValue(
     const normalized =
         typeof value === "string" ? value.trim().toLowerCase() : "";
     return vocabulary.includes(normalized) ? normalized : fallback;
+}
+
+/**
+ * The largest `colSpan` a `<cell>` is treated as having, matching the limit
+ * HTML itself imposes on `colspan` (a browser clamps `colspan="2000000"` to
+ * 1000). Everything that asks how many columns a cell covers has to agree:
+ * `<row>` uses it to advance the column cursor, so a runaway value cannot
+ * make the table claim two million columns, and `<cell>` uses it to find the
+ * last column it covers, which has to be a column the row actually counted.
+ */
+export const MAX_COLSPAN = 1000;
+
+/** A `colSpan` as a number of columns: a whole number from 1 to `MAX_COLSPAN`. */
+export function effectiveColSpan(colSpan: unknown): number {
+    return Number.isInteger(colSpan) && (colSpan as number) > 0
+        ? Math.min(colSpan as number, MAX_COLSPAN)
+        : 1;
 }

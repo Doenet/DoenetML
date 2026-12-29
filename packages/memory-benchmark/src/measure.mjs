@@ -1,13 +1,12 @@
 /**
  * Memory benchmark for embedded DoenetML.
  *
- * Serves the built `@doenet/standalone` bundle locally, loads it in headless
- * Chromium under several embedding scenarios, and reports memory per scenario:
+ * Serves the prototype viewer's page on the cells core locally, loads it in
+ * headless Chromium under several embedding scenarios, and reports memory per
+ * scenario:
  *
  *   - blank      baseline browser with no DoenetML
- *   - direct-N   N viewers sharing one realm (renderDoenetViewerToContainer)
- *   - iframe-N   N viewers in one iframe each (as @doenet/doenetml-iframe
- *                and PreTeXt embed them)
+ *   - iframe-N   N viewers in one same-origin iframe each
  *
  * Primary metric (Linux only): PSS summed over the whole browser process
  * tree, read from /proc/<pid>/smaps_rollup. PSS divides shared pages among
@@ -15,8 +14,12 @@
  * memory the way summed RSS would be. On other platforms only the
  * renderer-reported JS heap is available.
  *
- * The baseline numbers in https://github.com/Doenet/DoenetML/issues/1441
- * were produced with this harness.
+ * Beside it, `totalPssAllGcMB`: the same total read again after a forced GC
+ * in every worker as well as the page. The primary figure forces it in the
+ * page only, so it also counts what idle workers have not collected (MathJax's
+ * speech worker leaves most of its start-up as garbage); the second figure is
+ * what the viewers hold once that is gone. Both are reported; the budget is
+ * read against the primary one.
  *
  * Document-scaling scenarios (`repeat-S`) render one viewer with a generated
  * document containing S `<repeatForSequence>` iterations (~5 components plus
@@ -25,7 +28,8 @@
  * Usage:
  *   npm run benchmark -w @doenet/memory-benchmark
  *   node src/measure.mjs [--counts 1,4] [--sizes 25,250]
- *                        [--doenetml path/to/doc.doenetml]
+ *                        [--doenetml path/to/doc.doenetml] [--only regex]
+ *                        [--shared-core]
  */
 import fs from "node:fs";
 import http from "node:http";
@@ -37,39 +41,23 @@ import { chromium } from "playwright";
 
 const HERE = import.meta.dirname;
 const require = createRequire(import.meta.url);
-const STANDALONE_DIST = path.resolve(HERE, "../../standalone/dist");
+// The prototype viewer's page (packages/benchmark's, at ?core=cells); it
+// loads the core workers from /doenetml-worker/.
+const VIEWER_DIST = path.resolve(
+    HERE,
+    "../../benchmark/browser/rust-viewer/dist",
+);
 const PAGES = path.resolve(HERE, "../pages");
-// The core worker bundle, served same-origin for the workers-* scenarios so
-// they can boot raw workers without going through a viewer.
+// The core worker bundle, served at /doenetml-worker/ for what the cells
+// worker's folder lacks.
 const WORKER_DIST = path.dirname(
     require.resolve("@doenet/doenetml-worker/index.js"),
 );
-// Comlink (the worker's RPC layer), served to the workers-* page.
-const COMLINK_ESM = require.resolve("comlink/dist/esm/comlink.mjs");
-
-/**
- * Bundle the windowed-mounting page (pages-src/windowed.jsx) with esbuild
- * (hoisted at the repo root as a vite dependency) and return its source.
- * Unlike the other scenario pages, this one uses the REAL
- * `@doenet/doenetml-iframe` component — the parking logic under measurement
- * lives in that wrapper, so a hand-rolled mimic would measure the browser,
- * not the feature. Resolves to the package's built `dist/` via its exports
- * map (the wireit dependency builds it first).
- */
-async function buildWindowedPageScript() {
-    const esbuild = require("esbuild");
-    const result = await esbuild.build({
-        entryPoints: [path.resolve(HERE, "../pages-src/windowed.jsx")],
-        bundle: true,
-        write: false,
-        format: "esm",
-        target: "es2022",
-        define: { "process.env.NODE_ENV": '"production"' },
-        logLevel: "silent",
-    });
-    return result.outputFiles[0].text;
-}
-
+// The cells core's worker, built apart from the others and served beside
+// them at /doenetml-worker/.
+const CELLS_WORKER_DIST = path.dirname(
+    require.resolve("@doenet/doenetml-worker/dist-cells/cells-worker.js"),
+);
 const DEFAULT_DOENETML = `
 <p>What is <m>1+1</m>? <answer name="ans"><mathInput/>2</answer></p>
 <graph size="small"><point name="P">(1,2)</point></graph>
@@ -108,6 +96,8 @@ function parseArgs() {
         sizes: [25, 250],
         doenetML: DEFAULT_DOENETML,
         only: null,
+        sharedCore: false,
+        sharedSpeech: false,
     };
     for (let i = 0; i < args.length; i++) {
         if (args[i] === "--counts") {
@@ -116,6 +106,13 @@ function parseArgs() {
             opts.sizes = args[++i].split(",").filter(Boolean).map(Number);
         } else if (args[i] === "--doenetml") {
             opts.doenetML = fs.readFileSync(args[++i], "utf8");
+        } else if (args[i] === "--shared-core") {
+            // Also run `shared-core-N`: the iframes' cores on one worker.
+            opts.sharedCore = true;
+        } else if (args[i] === "--shared-speech") {
+            // Also run `shared-speech-N`: the iframes' MathJax speech
+            // workers as one, each viewer keeping its own core worker.
+            opts.sharedSpeech = true;
         } else if (args[i] === "--only") {
             // Regex over scenario names; non-matching scenarios are skipped.
             opts.only = new RegExp(args[++i]);
@@ -127,16 +124,8 @@ function parseArgs() {
     return opts;
 }
 
-/**
- * Serve the standalone dist and the scenario pages on an ephemeral port.
- *
- * `cors: true` adds `Access-Control-Allow-Origin: *` so this server can stand in
- * for the jsdelivr CDN in the cross-origin scenario (jsdelivr serves package
- * files with CORS). A second instance with `cors` set serves `/standalone/*` to
- * an iframe whose realm origin is the *main* server — modelling how PreTeXt and
- * doenet.org load `@doenet/standalone` cross-origin from a CDN.
- */
-function startServer(docs, { cors = false, json = {}, extra = {} } = {}) {
+/** Serve the viewer page, the core workers and the scenario pages on an ephemeral port. */
+function startServer(docs) {
     const MIME = {
         ".js": "text/javascript",
         ".mjs": "text/javascript",
@@ -148,23 +137,6 @@ function startServer(docs, { cors = false, json = {}, extra = {} } = {}) {
     };
     const server = http.createServer((req, res) => {
         const url = new URL(req.url, "http://localhost");
-        const corsHeaders = cors ? { "access-control-allow-origin": "*" } : {};
-        if (url.pathname in json) {
-            res.writeHead(200, {
-                "content-type": "application/json",
-                ...corsHeaders,
-            });
-            res.end(JSON.stringify(json[url.pathname]));
-            return;
-        }
-        if (url.pathname in extra) {
-            // In-memory generated assets (e.g. the esbuild-built windowed
-            // page script).
-            const { content, type } = extra[url.pathname];
-            res.writeHead(200, { "content-type": type, ...corsHeaders });
-            res.end(content);
-            return;
-        }
         if (url.pathname === "/doenetml-source") {
             // Scenario pages fetch their document source from here; ?doc=
             // selects among the default and generated repeat documents.
@@ -174,23 +146,21 @@ function startServer(docs, { cors = false, json = {}, extra = {} } = {}) {
                 res.end("unknown doc: " + doc);
                 return;
             }
-            res.writeHead(200, {
-                "content-type": "text/plain",
-                ...corsHeaders,
-            });
+            res.writeHead(200, { "content-type": "text/plain" });
             res.end(docs[doc]);
             return;
         }
         let root, rel;
-        if (url.pathname.startsWith("/standalone/")) {
-            root = STANDALONE_DIST;
-            rel = url.pathname.slice("/standalone/".length);
-        } else if (url.pathname.startsWith("/worker/")) {
-            root = WORKER_DIST;
-            rel = url.pathname.slice("/worker/".length);
-        } else if (url.pathname === "/comlink.mjs") {
-            root = path.dirname(COMLINK_ESM);
-            rel = path.basename(COMLINK_ESM);
+        if (url.pathname.startsWith("/doenetml-worker/")) {
+            // Where the prototype's page loads the core workers from.
+            rel = url.pathname.slice("/doenetml-worker/".length);
+            root = fs.existsSync(path.join(CELLS_WORKER_DIST, rel))
+                ? CELLS_WORKER_DIST
+                : WORKER_DIST;
+        } else if (url.pathname.startsWith("/rust/")) {
+            // The page's path in packages/benchmark's build.
+            root = VIEWER_DIST;
+            rel = url.pathname.slice("/rust/".length) || "index.html";
         } else {
             root = PAGES;
             rel = url.pathname.replace(/^\//, "");
@@ -209,7 +179,6 @@ function startServer(docs, { cors = false, json = {}, extra = {} } = {}) {
             "content-type":
                 MIME[path.extname(filePath)] ?? "application/octet-stream",
             "cache-control": "no-store",
-            ...corsHeaders,
         });
         fs.createReadStream(filePath).pipe(res);
     });
@@ -218,6 +187,51 @@ function startServer(docs, { cors = false, json = {}, extra = {} } = {}) {
             resolve({ server, port: server.address().port });
         });
     });
+}
+
+/**
+ * Force a GC in every worker the page's frames started (the core's and
+ * MathJax's speech workers), through the page target's children; resolves
+ * once each has answered or a few seconds have passed.
+ */
+async function collectGarbageInWorkers(client, page) {
+    const attached = [];
+    client.on("Target.attachedToTarget", (e) => attached.push(e));
+    const pending = new Map();
+    client.on("Target.receivedMessageFromTarget", (m) => {
+        const msg = JSON.parse(m.message);
+        pending.get(msg.id)?.();
+        pending.delete(msg.id);
+    });
+    await client.send("Target.setAutoAttach", {
+        autoAttach: true,
+        waitForDebuggerOnStart: false,
+        flatten: false,
+    });
+    await page.waitForTimeout(1_000);
+    let id = 0;
+    await Promise.all(
+        attached
+            .filter((e) => e.targetInfo.type === "worker")
+            .map(
+                (e) =>
+                    new Promise((done) => {
+                        const msgId = ++id;
+                        pending.set(msgId, done);
+                        setTimeout(done, 5_000);
+                        client
+                            .send("Target.sendMessageToTarget", {
+                                sessionId: e.sessionId,
+                                message: JSON.stringify({
+                                    id: msgId,
+                                    method: "HeapProfiler.collectGarbage",
+                                }),
+                            })
+                            .catch(done);
+                    }),
+            ),
+    );
+    return attached.filter((e) => e.targetInfo.type === "worker").length;
 }
 
 /** All pids in the process tree rooted at the given pids. */
@@ -288,6 +302,43 @@ function pssByProcessType(pids) {
     return { totalPssMB: Math.round(total), byType };
 }
 
+/**
+ * `BENCH_NPM_MIRROR=<dir>`, as packages/benchmark's browser harness reads
+ * it: requests to jsDelivr's npm CDN (`https://cdn.jsdelivr.net/npm/<package>@<version>/<file>`,
+ * MathJax and its font) are answered from `<dir>/<package>@<version>/<file>`,
+ * each package's npm tarball unpacked there, for a machine whose network
+ * does not reach the CDN. Without it there, the viewers would run without
+ * MathJax and measure less than a reader's browser holds. A file the
+ * mirror lacks fails as the CDN would.
+ */
+const NPM_MIRROR = process.env.BENCH_NPM_MIRROR;
+const MIRROR_TYPES = {
+    js: "text/javascript",
+    json: "application/json",
+    css: "text/css",
+    woff: "font/woff",
+    woff2: "font/woff2",
+};
+async function mirrorNpm(context) {
+    if (!NPM_MIRROR) return;
+    const root = path.resolve(NPM_MIRROR);
+    await context.route("https://cdn.jsdelivr.net/npm/**", (route) => {
+        const rel = new URL(route.request().url()).pathname.slice(
+            "/npm/".length,
+        );
+        const file = path.resolve(root, decodeURIComponent(rel));
+        if (!file.startsWith(root) || !fs.existsSync(file)) {
+            return route.fulfill({ status: 404 });
+        }
+        return route.fulfill({
+            body: fs.readFileSync(file),
+            contentType:
+                MIRROR_TYPES[file.split(".").pop() ?? ""] ??
+                "application/octet-stream",
+        });
+    });
+}
+
 async function runScenario({ name, url, expectInitialized }, idx) {
     const userDataDir = path.join(
         os.tmpdir(),
@@ -297,7 +348,14 @@ async function runScenario({ name, url, expectInitialized }, idx) {
     const context = await chromium.launchPersistentContext(userDataDir, {
         headless: true,
         args: ["--no-sandbox", "--disable-dev-shm-usage"],
+        // The workspace's Playwright may be newer than the browsers on this
+        // machine; BENCH_CHROMIUM points it at one that is installed (the
+        // same variable packages/benchmark's browser harness reads).
+        ...(process.env.BENCH_CHROMIUM
+            ? { executablePath: process.env.BENCH_CHROMIUM }
+            : {}),
     });
+    await mirrorNpm(context);
     try {
         const page = context.pages()[0] ?? (await context.newPage());
         await page.goto(url, { waitUntil: "load", timeout: 60_000 });
@@ -306,11 +364,18 @@ async function runScenario({ name, url, expectInitialized }, idx) {
         await page.waitForFunction(() => window.__done === true, null, {
             timeout: 120_000,
         });
+        // A page reports a document its core could not load through
+        // window.__loadError instead of counting it initialized.
         await page.waitForFunction(
-            (expected) => window.__initializedCount >= expected,
+            (expected) =>
+                window.__initializedCount >= expected || window.__loadError,
             expectInitialized ?? 0,
             { timeout: 300_000 },
         );
+        const loadError = await page.evaluate(() => window.__loadError);
+        if (loadError) {
+            throw new Error(`document did not load: ${loadError}`);
+        }
         await page.waitForTimeout(SETTLE_MS);
 
         // Force a GC in the main realm so we measure retained, not garbage.
@@ -323,9 +388,24 @@ async function runScenario({ name, url, expectInitialized }, idx) {
         }
         await page.waitForTimeout(POST_GC_MS);
 
+        // What each worker is: MathJax starts a speech worker (from a blob
+        // URL, with the speech rule engine's `SRE` global) per document it
+        // typesets, one per iframe; its cost per worker is in the README.
+        const workerKinds = {};
+        for (const w of page.workers()) {
+            const speech = await w
+                .evaluate(() => typeof self.SRE !== "undefined")
+                .catch(() => false);
+            const kind = speech
+                ? "speech"
+                : new URL(w.url()).pathname.split("/").pop() || w.url();
+            workerKinds[kind] = (workerKinds[kind] ?? 0) + 1;
+        }
         const result = {
             name,
             workers: page.workers().length,
+            speechWorkers: workerKinds.speech ?? 0,
+            workerKinds,
             frames: page.frames().length,
             mainRealmJsHeapMB: await page.evaluate(() =>
                 performance.memory
@@ -336,6 +416,11 @@ async function runScenario({ name, url, expectInitialized }, idx) {
         if (process.platform === "linux") {
             const pids = descendants(findPidsByMarker(userDataDir));
             Object.assign(result, pssByProcessType(pids));
+            // The second figure, read after the primary one so it cannot
+            // change it: the same total once every worker has collected too.
+            result.gcWorkers = await collectGarbageInWorkers(client, page);
+            await page.waitForTimeout(POST_GC_MS);
+            result.totalPssAllGcMB = pssByProcessType(pids).totalPssMB;
         }
         return result;
     } finally {
@@ -346,10 +431,10 @@ async function runScenario({ name, url, expectInitialized }, idx) {
 
 const opts = parseArgs();
 
-if (!fs.existsSync(path.join(STANDALONE_DIST, "doenet-standalone.js"))) {
+if (!fs.existsSync(path.join(VIEWER_DIST, "index.html"))) {
     console.error(
-        `Built standalone bundle not found at ${STANDALONE_DIST}.\n` +
-            "Run: npm run build -w @doenet/standalone",
+        `Built prototype viewer page not found at ${VIEWER_DIST}.\n` +
+            "Run: npm run build:rust-viewer -w @doenet/benchmark",
     );
     process.exit(1);
 }
@@ -366,100 +451,30 @@ for (const size of opts.sizes) {
     docs[`repeat-${size}`] = makeRepeatDoc(size);
 }
 
-// Normalized DAST of the empty document, for the workers-* scenarios' minimal
-// (document-independent) core handshake.
-const parser = await import("@doenet/parser");
-const emptyDast = parser.normalizeDocumentDast(parser.lezerToDast(""), true);
-
-const { server, port } = await startServer(docs, {
-    json: { "/empty-dast.json": emptyDast },
-    extra: {
-        "/windowed.js": {
-            content: await buildWindowedPageScript(),
-            type: "text/javascript",
-        },
-    },
-});
+const { server, port } = await startServer(docs);
 const base = `http://127.0.0.1:${port}`;
-// Second, CORS-enabled server on a different port = a different origin. It
-// stands in for the jsdelivr CDN: the `iframe-xorigin-*` scenarios load
-// `@doenet/standalone` from here into an iframe whose realm origin is `base`,
-// so the worker (co-located with the bundle) is cross-origin to the realm —
-// the situation PreTeXt and doenet.org are actually in.
-const { server: cdnServer, port: cdnPort } = await startServer(docs, {
-    cors: true,
-});
-const cdnBase = `http://127.0.0.1:${cdnPort}`;
+// The prototype viewer has no embed API, so each viewer is a same-origin
+// iframe of its page.
 const scenarios = [
     { name: "blank", url: `${base}/blank.html`, expectInitialized: 0 },
-    ...opts.counts.flatMap((n) => [
-        {
-            name: `direct-${n}`,
-            url: `${base}/direct.html?n=${n}`,
-            expectInitialized: n,
-        },
-        {
-            name: `iframe-${n}`,
-            url: `${base}/iframes.html?n=${n}`,
-            expectInitialized: n,
-        },
-        {
-            // Same as iframe-N, but the bundle (and its co-located worker) is
-            // served cross-origin from the CDN server.
-            name: `iframe-xorigin-${n}`,
-            url: `${base}/iframes.html?n=${n}&cdn=${encodeURIComponent(cdnBase)}`,
-            expectInitialized: n,
-        },
-        {
-            // Same as direct-N, but with the shared core-worker host (#1466)
-            // opted in: cores multiplex onto shared workers instead of one
-            // dedicated worker per viewer.
-            name: `shared-${n}`,
-            url: `${base}/direct.html?n=${n}&shared=1`,
-            expectInitialized: n,
-        },
-        {
-            // The full deployment model (#1466 milestone 3): cross-origin CDN
-            // bundle AND the parent-owned shared host worker, so the iframes'
-            // cores multiplex onto one worker (as doenetml-iframe's
-            // useSharedCoreWorker arranges).
-            name: `iframe-shared-${n}`,
-            url: `${base}/iframes.html?n=${n}&cdn=${encodeURIComponent(cdnBase)}&shared=1`,
-            expectInitialized: n,
-        },
-    ]),
-    // Per-worker fixed floor: N raw core workers, no viewers/documents.
-    // `parse` = worker script evaluated only; `init` = + WASM compile and the
-    // document-independent JS-core handshake on an empty document (no
-    // generateDast). The marginal cost per `init` worker is the per-instance
-    // share a multiplexed/shared worker (#1441 stream E) would eliminate.
-    ...opts.counts.flatMap((n) => [
-        {
-            name: `workers-parse-${n}`,
-            url: `${base}/workers.html?n=${n}&stage=parse`,
-            expectInitialized: n,
-        },
-        {
-            name: `workers-init-${n}`,
-            url: `${base}/workers.html?n=${n}&stage=init`,
-            expectInitialized: n,
-        },
-    ]),
-    // Windowed mounting (#1441 stream B): N real `@doenet/doenetml-iframe`
-    // viewers with mountPolicy {mode:"windowed", maxLiveViewers:3}; the page
-    // settles at ~3 live realms with the rest parked (state flushed, iframe
-    // replaced by a placeholder). Fixed counts rather than opts.counts: the
-    // headline is the marginal cost per additional PARKED instance
-    // ((windowed-16-3 − windowed-8-3)/8), which should be ≈ 0 MB.
-    ...[8, 16].map((count) => ({
-        name: `windowed-${count}-3`,
-        url: `${base}/windowed.html?n=${count}&keep=3`,
-        expectInitialized: 1,
+    ...opts.counts.map((n) => ({
+        name: `iframe-${n}`,
+        url: `${base}/cells-iframes.html?n=${n}`,
+        expectInitialized: n,
     })),
-    // Document-scaling: one viewer, generated large document.
+    ...(opts.sharedCore ? opts.counts : []).map((n) => ({
+        name: `shared-core-${n}`,
+        url: `${base}/cells-iframes.html?n=${n}&sharedCore=parent`,
+        expectInitialized: n,
+    })),
+    ...(opts.sharedSpeech ? opts.counts : []).map((n) => ({
+        name: `shared-speech-${n}`,
+        url: `${base}/cells-iframes.html?n=${n}&sharedSpeech=parent`,
+        expectInitialized: n,
+    })),
     ...opts.sizes.map((size) => ({
         name: `repeat-${size}`,
-        url: `${base}/direct.html?n=1&doc=repeat-${size}`,
+        url: `${base}/cells-iframes.html?n=1&doc=repeat-${size}`,
         expectInitialized: 1,
     })),
 ].filter((s) => !opts.only || opts.only.test(s.name));
@@ -469,61 +484,55 @@ for (let i = 0; i < scenarios.length; i++) {
     const s = scenarios[i];
     process.stderr.write(`Running ${s.name} ...\n`);
     try {
-        results.push(await runScenario(s, i));
+        results.push({ core: "cells", ...(await runScenario(s, i)) });
     } catch (e) {
-        results.push({ name: s.name, error: String(e).slice(0, 300) });
+        results.push({
+            core: "cells",
+            name: s.name,
+            error: String(e).slice(0, 300),
+        });
     }
 }
 server.close();
-cdnServer.close();
 
 console.log(JSON.stringify(results, null, 2));
 
-// Human-readable summary with per-instance marginal costs.
+// Human-readable summary with per-viewer marginal costs.
 const byName = Object.fromEntries(results.map((r) => [r.name, r]));
-console.error("\nscenario     totalPSS(MB)  jsHeap(MB)  workers  frames");
+console.error(
+    "\nscenario     totalPSS(MB)  all-GC(MB)  jsHeap(MB)  workers  speech  frames",
+);
 for (const r of results) {
     console.error(
         `${r.name.padEnd(12)} ${String(r.totalPssMB ?? "-").padStart(10)}  ${String(
-            r.mainRealmJsHeapMB ?? "-",
-        ).padStart(10)}  ${String(r.workers ?? "-").padStart(7)}  ${String(
-            r.frames ?? "-",
-        ).padStart(6)}`,
+            r.totalPssAllGcMB ?? "-",
+        ).padStart(10)}  ${String(r.mainRealmJsHeapMB ?? "-").padStart(
+            10,
+        )}  ${String(r.workers ?? "-").padStart(7)}  ${String(
+            r.speechWorkers ?? "-",
+        ).padStart(6)}  ${String(r.frames ?? "-").padStart(6)}`,
     );
 }
 const [lo, hi] = opts.counts;
 if (hi > lo) {
-    for (const kind of [
-        "direct",
-        "iframe",
-        "iframe-xorigin",
-        "shared",
-        "iframe-shared",
-        "workers-parse",
-        "workers-init",
-    ]) {
-        const a = byName[`${kind}-${lo}`];
-        const b = byName[`${kind}-${hi}`];
-        if (a?.totalPssMB != null && b?.totalPssMB != null) {
-            const marginal = Math.round(
-                (b.totalPssMB - a.totalPssMB) / (hi - lo),
-            );
-            console.error(
-                `marginal cost per additional ${kind} instance: ~${marginal} MB`,
-            );
-        }
+    const a = byName[`iframe-${lo}`];
+    const b = byName[`iframe-${hi}`];
+    if (a?.totalPssMB != null && b?.totalPssMB != null) {
+        const marginal = Math.round((b.totalPssMB - a.totalPssMB) / (hi - lo));
+        console.error(
+            `marginal cost per additional viewer: ~${marginal} MB (budget 20 MB)`,
+        );
+    }
+    if (a?.totalPssAllGcMB != null && b?.totalPssAllGcMB != null) {
+        const marginal = Math.round(
+            (b.totalPssAllGcMB - a.totalPssAllGcMB) / (hi - lo),
+        );
+        console.error(
+            `  with GC in every worker too: ~${marginal} MB per additional viewer`,
+        );
     }
 }
-const windowedLo = byName["windowed-8-3"];
-const windowedHi = byName["windowed-16-3"];
-if (windowedLo?.totalPssMB != null && windowedHi?.totalPssMB != null) {
-    console.error(
-        `marginal cost per additional PARKED instance (windowed@3): ~${Math.round(
-            (windowedHi.totalPssMB - windowedLo.totalPssMB) / 8,
-        )} MB`,
-    );
-}
-const small = byName["direct-1"];
+const small = byName["iframe-1"];
 for (const size of opts.sizes) {
     const big = byName[`repeat-${size}`];
     if (small?.totalPssMB != null && big?.totalPssMB != null) {

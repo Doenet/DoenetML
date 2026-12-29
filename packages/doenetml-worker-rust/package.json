@@ -31,8 +31,7 @@
         "build:rust": "wireit",
         "build:rust-wasm-test": "wireit",
         "build:js": "wireit",
-        "build": "wireit",
-        "bench": "cargo bench -p doenetml-core"
+        "build": "wireit"
     },
     "wireit": {
         "build": {
@@ -41,7 +40,8 @@
             "output": [],
             "dependencies": [
                 "build:rust",
-                "build:js"
+                "build:js",
+                "../math:build"
             ]
         },
         "test:rust:before": {
@@ -86,6 +86,7 @@
             "files": [
                 "lib-*/**/*.rs",
                 "lib-js-wasm-binding/**/*.ts",
+                "!lib-js-wasm-binding/pkg/**",
                 "**/*/Cargo.toml"
             ],
             "output": [
@@ -100,6 +101,7 @@
             "files": [
                 "lib-*/**/*.rs",
                 "lib-js-wasm-test/**/*.ts",
+                "!lib-js-wasm-test/pkg/**",
                 "**/*/Cargo.toml"
             ],
             "output": [
@@ -110,5 +112,8 @@
             ]
         }
     },
-    "devDependencies": {}
+    "devDependencies": {},
+    "dependencies": {
+        "math-expressions": "file:../math"
+    }
 }

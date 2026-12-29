@@ -45,13 +45,9 @@ line-equation-invalid-format = { $variable1 } биле { $variable2 } өскер
 
 ray-overprescribed-through = Лучту through, endpoint база direction дамчыштыр берген. Берген through санашпас.
 
-ray-dimension-mismatch = лучта numDimensions дүүшпес.
-
 ## `<vector>`
 
 vector-overprescribed-head = Векторну head, tail база displacement дамчыштыр берген. Берген head санашпас.
-
-vector-dimension-mismatch = векторда numDimensions дүүшпес.
 
 ## Attracting and constraining
 
@@ -483,6 +479,10 @@ composite-circular-dependency =
 reference-no-referent = Шилчилгеге объект тывылбаан: `{ $reference }`
 
 reference-multiple-referents = Шилчилгеге хөй объект тывылган: `{ $reference }`
+
+reference-names-nothing = Шилчилгеге объект тывылбаан: `{ $reference }`
+
+reference-names-several = Шилчилгеге хөй объект тывылган: `{ $reference }`
 
 ## Children that do not match
 

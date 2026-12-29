@@ -72,6 +72,10 @@ reference-no-referent = pagh 'oS `{ $reference }`.
 
 reference-multiple-referents = Dochmey law' 'oS `{ $reference }`.
 
+reference-names-nothing = pagh 'oS `{ $reference }`.
+
+reference-names-several = Dochmey law' 'oS `{ $reference }`.
+
 # «Hal» is «source».
 collect-no-source = Hal tu'lu'be'.
 

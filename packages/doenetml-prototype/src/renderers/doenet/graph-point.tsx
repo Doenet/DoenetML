@@ -1,172 +1,150 @@
 import React from "react";
+import type * as JSG from "jsxgraph";
+import { PointPropsInGraph } from "@doenet/doenetml-worker";
 import { BasicComponent } from "../types";
-import { GraphContext, LAYER_OFFSETS } from "./graph";
-import * as JSG from "jsxgraph";
-import {
-    attachStandardGraphListeners,
-    GraphListenerActions,
-    GraphListeners,
-    removeStandardGraphListeners,
-} from "./jsxgraph/listeners";
-import { Action, PointPropsInGraph } from "@doenet/doenetml-worker";
-import { useAppDispatch } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
+import { GraphContext } from "./graph";
 import { numberFromSerializedAst } from "../../utils/math/math-expression-utils";
+import {
+    finite,
+    onClick,
+    setCoords,
+    setFixed,
+    useGraphObjects,
+    sendClicked,
+} from "./jsxgraph/use-graph-objects";
+import { look, POINT_COLOR } from "./jsxgraph/look";
+import type { GraphLabelProps } from "./jsxgraph/label";
+import type { StyleProps } from "./jsxgraph/style";
+import {
+    clampToBoard,
+    isOff,
+    placeOnBoard,
+    type Sides,
+    useRedrawOnBoxChange,
+} from "./jsxgraph/off-graph";
+import { useCoreAction } from "./_core-action";
 
-type PointData = { props: PointPropsInGraph };
+type PointData = {
+    props: GraphLabelProps &
+        StyleProps &
+        PointPropsInGraph & {
+            /** Drawn hollow (an open endpoint, an unstable equilibrium). */
+            open?: boolean;
+            /** Whether a click switches `open` (`switchPoint`). */
+            switchable?: boolean;
+            /** False when a drag may not move it (ADR 0070). */
+            draggable?: boolean;
+            /** Off the board, drawn nowhere rather than at its edge. */
+            hideOffGraphIndicator?: boolean;
+        };
+};
 
+/** A point. Dragging it moves it, kept just inside the board; clicking a
+ * `switchable` one switches whether it is `open`, which is drawn hollow.
+ * Off the board it is drawn at the edge as a triangle pointing the way it
+ * went (#2921), as in `DoenetViewer`. */
 export const PointInGraph: BasicComponent<PointData> = ({ node }) => {
     const board = React.useContext(GraphContext);
-    const pointRef = React.useRef<JSG.Point | null>(null);
-    const pointListenersActions = React.useRef<GraphListenerActions>({});
-    const pointListenersAttached = React.useRef<GraphListeners>({});
-    const hadNonNumericCoords = React.useRef(false);
+    const send = useCoreAction("point", node.data.id);
     const id = node.data.id;
+    // Read when the point is clicked, after the props it was made with.
+    const latest = React.useRef(node.data.props);
+    latest.current = node.data.props;
+    // The edges of the board the point was last drawn off.
+    const drawnSides = React.useRef<Sides>([0, 0]);
+    // Drawn again when a pan or zoom moves the board's edges past it.
+    useRedrawOnBoxChange(board, (board) => {
+        const { sides } = place(latest.current, board);
+        return isOff(sides) || isOff(drawnSides.current);
+    });
 
-    const dispatch = useAppDispatch();
-
-    const x: number = numberFromSerializedAst(node.data.props.x.math_object);
-    const y: number = numberFromSerializedAst(node.data.props.y.math_object);
-
-    React.useEffect(() => {
-        if (!board) {
-            pointRef.current = null;
-            return;
-        }
-        if (pointRef.current) {
-            return;
-        }
-        const point = createPoint(board, {
-            coords: [x, y],
-            labelForGraph: "test",
-            lineColor: "var(--mainPurple)",
-            hidden: false,
-            fixed: false,
-            draggable: true,
-            fixLocation: false,
-            layer: 0,
-            selectedStyle: { lineStyle: "solid", lineOpacity: 1, lineWidth: 2 },
-            dashed: false,
-        });
-        pointRef.current = point;
-        if (!point) {
-            return;
-        }
-
-        // TODO: call actions when point moves
-
-        pointListenersActions.current.drag = function (e, interactionState) {
-            let action: Action = {
-                component: "point",
-                actionName: "move",
-                componentIdx: id,
-                args: { x: pointRef.current!.X(), y: pointRef.current!.Y() },
+    useGraphObjects(board, node.data.props, {
+        source: node,
+        ready: ({ x, y }) => x != null && y != null,
+        create: (board, _props, resync) => {
+            const point: JSG.Point = board.create(
+                "point",
+                [0, 0],
+                look.point(),
+            );
+            point.on("drag", () => {
+                const [x, y] = clampToBoard(point.X(), point.Y(), board);
+                if (x !== point.X() || y !== point.Y()) setCoords(point, x, y);
+                send("move", { x, y });
+            });
+            point.on("up", resync);
+            onClick(point, () => {
+                if (!latest.current.switchable) {
+                    return;
+                }
+                send("switchPoint");
+            });
+            sendClicked(point, send, "pointClicked");
+            return {
+                objects: [point],
+                point,
+                wasOffGraph: false,
+                sides: [0, 0] as Sides,
+                open: false,
+                filled: {
+                    fillColor: point.getAttribute("fillColor"),
+                    highlightFillColor:
+                        point.getAttribute("highlightFillColor"),
+                },
             };
-            dispatch(coreActions.dispatchAction(action));
-        };
-
-        pointListenersAttached.current = attachStandardGraphListeners(
-            point,
-            pointListenersActions.current,
-        );
-
-        return () => {
-            removeStandardGraphListeners(point, pointListenersAttached.current);
-            board.removeObject(point);
-        };
-    }, [board, pointRef]);
-
-    if (!board || !pointRef.current) {
-        return null;
-    }
-
-    // We have a pre-existing point. Update the rendered point so that it matches values from the props.
-
-    if (pointRef.current.hasLabel) {
-        // the the point has a label, need to update it so that it moves if the point moves
-        pointRef.current.label!.needsUpdate = true;
-        pointRef.current.label!.update();
-    }
-
-    // move the point to the current location determined by the props
-    pointRef.current.coords.setCoordinates(JXG.COORDS_BY_USER, [1, x, y]);
-
-    // update the point and the board so the point actually moves to the specified location
-    pointRef.current.needsUpdate = true;
-    // if the point previous had non-numeric coordinates,
-    // it appears that the point requires a fullUpdate to get it to reappear.
-    if (hadNonNumericCoords.current) {
-        //@ts-ignore
-        pointRef.current.fullUpdate();
-    } else {
-        pointRef.current.update();
-    }
-
-    // record for next time whether or not we have non-numeric coordinates
-    hadNonNumericCoords.current = !Number.isFinite(x) || !Number.isFinite(y);
-
-    board.updateRenderer();
-
+        },
+        update: (made, props) => {
+            const { point } = made;
+            setFixed(point, props.draggable === false);
+            // A point a core sends a style for is drawn open or filled by
+            // its style (`style` below).
+            const open = props.open === true && !props.selectedStyle;
+            if (open !== made.open) {
+                point.setAttribute(open ? look.hollow() : made.filled);
+                made.open = open;
+            }
+            const placed = place(props, point.board);
+            const { x, y } = placed;
+            made.sides = placed.sides;
+            drawnSides.current = placed.sides;
+            if (point.hasLabel) {
+                // Move the label with the point
+                point.label!.needsUpdate = true;
+                point.label!.update();
+            }
+            setCoords(point, x, y);
+            // A point back from non-numeric coordinates reappears only with
+            // a full update.
+            if (made.wasOffGraph) {
+                (point as any).fullUpdate();
+            }
+            made.wasOffGraph = !finite(x, y);
+        },
+        style: ({ point, sides }, props) => ({
+            marker: point,
+            open: props.selectedStyle ? props.open : undefined,
+            offSides: sides,
+            drag: [point],
+        }),
+        label: { of: (made) => made.point, kind: "point", color: POINT_COLOR },
+    });
     return null;
 };
 
-function createPoint(
-    board: JSG.Board,
-    props: {
-        coords: [number, number];
-        labelForGraph: string;
-        lineColor: string;
-        hidden: boolean;
-        fixed: boolean;
-        draggable: boolean;
-        fixLocation: boolean;
-        layer: number;
-        selectedStyle: {
-            lineStyle: string;
-            lineOpacity: number;
-            lineWidth: number;
-        };
-        dashed: boolean;
-    },
-) {
-    const lineColor = props.lineColor;
-
-    // Things to be passed to JSXGraph as attributes
-    const jsxPointAttributes: JSG.PointAttributes = {
-        name: props.labelForGraph,
-        visible: !props.hidden,
-        fixed: props.fixed,
-        layer: 10 * props.layer + LAYER_OFFSETS.line,
-        strokeColor: lineColor,
-        strokeOpacity: props.selectedStyle.lineOpacity,
-        highlightStrokeColor: lineColor,
-        highlightStrokeOpacity: props.selectedStyle.lineOpacity * 0.5,
-        strokeWidth: props.selectedStyle.lineWidth,
-        highlightStrokeWidth: props.selectedStyle.lineWidth,
-        dash: styleToDash(props.selectedStyle.lineStyle, props.dashed),
-        highlight: !props.fixLocation,
-    };
-
-    const point: JSG.Point = board.create(
-        "point",
-        props.coords,
-        jsxPointAttributes,
-    );
-
-    return point;
+/** The point's coordinates, as numbers (NaN where one is not). */
+function coordsOf(props: PointData["props"]): [number, number] {
+    return [
+        numberFromSerializedAst(props.x.math_object),
+        numberFromSerializedAst(props.y.math_object),
+    ];
 }
 
-/**
- * Return the the dash length for a given style.
- */
-function styleToDash(style: string, dash: boolean) {
-    if (style === "dashed" || dash) {
-        return 2;
-    } else if (style === "solid") {
-        return 0;
-    } else if (style === "dotted") {
-        return 1;
-    } else {
-        return 0;
+/** Where the point is drawn: at its coordinates, or, off the board, at its
+ * edge unless `hideOffGraphIndicator`. */
+function place(props: PointData["props"], board: JSG.Board) {
+    const [x, y] = coordsOf(props);
+    if (props.hideOffGraphIndicator) {
+        return { x, y, sides: [0, 0] as Sides };
     }
+    return placeOnBoard(x, y, board);
 }

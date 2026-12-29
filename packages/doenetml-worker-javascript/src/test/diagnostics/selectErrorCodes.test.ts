@@ -157,17 +157,21 @@ describe("the select family's error boxes carry their codes @group4", () => {
         ).eq("Cannot select 1,500 components from only 1.");
     });
 
-    it("writes that English onto the state variable beside the code", () => {
-        // `errorMessage` is what the box falls back to and what the existing
-        // suites assert on, so it has to be the catalog's English rather than
-        // a second copy of it kept by hand.
-        for (const [diagnostic, english] of ENGLISH) {
-            expect(selectError(diagnostic)).eqls({
-                errorMessage: english,
-                errorDiagnostic: diagnostic,
-            });
-        }
-    });
+    it(
+        "writes that English onto the state variable beside the code",
+        { tags: ["internal"] },
+        () => {
+            // `errorMessage` is what the box falls back to and what the existing
+            // suites assert on, so it has to be the catalog's English rather than
+            // a second copy of it kept by hand.
+            for (const [diagnostic, english] of ENGLISH) {
+                expect(selectError(diagnostic)).eqls({
+                    errorMessage: english,
+                    errorDiagnostic: diagnostic,
+                });
+            }
+        },
+    );
 
     it("has nothing to carry when nothing went wrong", () => {
         expect(NO_SELECT_ERROR).eqls({
@@ -186,59 +190,76 @@ describe("the select family's error boxes carry their codes @group4", () => {
         return errors[0].stateValues;
     }
 
-    it("reaches the box a `<select>` becomes", async () => {
-        expect(
-            await errorComponent(
-                `<select name="s" numToSelect="3"><option><p>a</p></option><option><p>b</p></option></select>`,
-            ),
-        ).toMatchObject({
-            code: "doenet-e0035",
-            args: { numToSelect: 3, numOptions: 2 },
-            message: "Cannot select 3 components from only 2.",
-        });
-    });
+    it(
+        "reaches the box a `<select>` becomes",
+        { tags: ["internal"] },
+        async () => {
+            expect(
+                await errorComponent(
+                    `<select name="s" numToSelect="3"><option><p>a</p></option><option><p>b</p></option></select>`,
+                ),
+            ).toMatchObject({
+                code: "doenet-e0035",
+                args: { numToSelect: 3, numOptions: 2 },
+                message: "Cannot select 3 components from only 2.",
+            });
+        },
+    );
 
-    it("reaches the box a `<selectFromSequence>` becomes", async () => {
-        expect(
-            await errorComponent(
-                `<selectFromSequence name="s" numToSelect="3" from="1" to="1" />`,
-            ),
-        ).toMatchObject({
-            code: "doenet-e0036",
-            args: { numToSelect: 3, length: 1 },
-            message: "Cannot select 3 values from a sequence of length 1.",
-        });
-    });
+    it(
+        "reaches the box a `<selectFromSequence>` becomes",
+        { tags: ["internal"] },
+        async () => {
+            expect(
+                await errorComponent(
+                    `<selectFromSequence name="s" numToSelect="3" from="1" to="1" />`,
+                ),
+            ).toMatchObject({
+                code: "doenet-e0036",
+                args: { numToSelect: 3, length: 1 },
+                message: "Cannot select 3 values from a sequence of length 1.",
+            });
+        },
+    );
 
-    it("reaches the box a `<selectPrimeNumbers>` becomes", async () => {
-        expect(
-            await errorComponent(
-                `<selectPrimeNumbers name="s" numToSelect="5" minValue="2" maxValue="5" />`,
-            ),
-        ).toMatchObject({
-            code: "doenet-e0047",
-            args: { numToSelect: 5, numValues: 3 },
-            message: "Cannot select 5 values from a list of primes of length 3",
-        });
-    });
+    it(
+        "reaches the box a `<selectPrimeNumbers>` becomes",
+        { tags: ["internal"] },
+        async () => {
+            expect(
+                await errorComponent(
+                    `<selectPrimeNumbers name="s" numToSelect="5" minValue="2" maxValue="5" />`,
+                ),
+            ).toMatchObject({
+                code: "doenet-e0047",
+                args: { numToSelect: 5, numValues: 3 },
+                message:
+                    "Cannot select 5 values from a list of primes of length 3",
+            });
+        },
+    );
 
-    it("keeps the coprime pair as two situations rather than one", async () => {
-        // The two coprime failures differ only in their opening verb, which
-        // made them look like one message worded twice. They are not: the
-        // first is decided from the sequence's own arithmetic before anything
-        // is drawn, the second is what is left after two hundred draws found
-        // nothing. Separate codes, so a host filtering on one does not catch
-        // the other.
-        expect(
-            await errorComponent(
-                `<selectFromSequence name="s" numToSelect="2" from="2" step="4" coprime />`,
-            ),
-        ).toMatchObject({ code: "doenet-e0042" });
+    it(
+        "keeps the coprime pair as two situations rather than one",
+        { tags: ["internal"] },
+        async () => {
+            // The two coprime failures differ only in their opening verb, which
+            // made them look like one message worded twice. They are not: the
+            // first is decided from the sequence's own arithmetic before anything
+            // is drawn, the second is what is left after two hundred draws found
+            // nothing. Separate codes, so a host filtering on one does not catch
+            // the other.
+            expect(
+                await errorComponent(
+                    `<selectFromSequence name="s" numToSelect="2" from="2" step="4" coprime />`,
+                ),
+            ).toMatchObject({ code: "doenet-e0042" });
 
-        expect(
-            await errorComponent(
-                `<selectFromSequence name="s" numToSelect="2" from="2" to="4" exclude="3" coprime />`,
-            ),
-        ).toMatchObject({ code: "doenet-e0045" });
-    });
+            expect(
+                await errorComponent(
+                    `<selectFromSequence name="s" numToSelect="2" from="2" to="4" exclude="3" coprime />`,
+                ),
+            ).toMatchObject({ code: "doenet-e0045" });
+        },
+    );
 });

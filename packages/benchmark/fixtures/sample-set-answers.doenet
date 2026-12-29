@@ -1,0 +1,12 @@
+<answer name="a"><mathInput prefill="{TH,HT}"/>{HT, TH}</answer>
+<answer name="b"><mathInput prefill="{HT,TH,TH}"/>{HT, TH}</answer>
+<answer name="c"><mathInput prefill="{HT}"/>{HT, TH}</answer>
+<answer name="d"><mathInput prefill="{2,1,1,2}"/>{1, 2, 2}</answer>
+<answer name="e"><mathInput prefill="{1}"/>{1, 2, 2}</answer>
+<answer name="f" symbolicEquality><mathInput prefill="{TH,HT}"/>{HT, TH}</answer>
+<answer name="g" symbolicEquality><mathInput prefill="{HT,TH,TH}"/>{HT, TH}</answer>
+<answer name="h" symbolicEquality><mathInput prefill="{HT,HT}"/>{HT, TH}</answer>
+<answer name="i" symbolicEquality><mathInput prefill="{2,2,1}"/>{1, 2, 2}</answer>
+<answer name="j" symbolicEquality><mathInput prefill="{1,2}"/>{1, 2, 2}</answer>
+<answer name="k" symbolicEquality><mathInput prefill="{1,2,2,2}"/>{1, 2, 2}</answer>
+<p>$a.creditAchieved $b.creditAchieved $c.creditAchieved $d.creditAchieved $e.creditAchieved|$f.creditAchieved $g.creditAchieved $h.creditAchieved $i.creditAchieved $j.creditAchieved $k.creditAchieved</p>

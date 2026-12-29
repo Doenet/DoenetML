@@ -12,6 +12,9 @@ import type Core from "../Core";
  *  - `originsOfActionsChangedToActions`: bookkeeping that lets us find
  *    and unregister chained actions when their declaring state variable
  *    re-resolves to a different target list
+ *  - `gestureId` / `actionsRunForGesture`: the most recent pointer gesture
+ *    and the chained actions it has already run, so that one click landing
+ *    on several of an action's objects runs that action once
  *
  * Holds a back-reference to Core to read `_components` and `updateInfo`
  * and to dispatch via `performAction` and `updateAllChangedRenderers`.
@@ -24,12 +27,22 @@ export class ActionTriggerScheduler {
     >;
     actionsChangedToActions: Record<string, any[]>;
     originsOfActionsChangedToActions: Record<number, Record<string, any[]>>;
+    gestureId: string | null;
+    actionsRunForGesture: Set<string>;
+    /**
+     * How many actions this scheduler has set off are running: above zero
+     * while an action triggered by a change, or chained to another action,
+     * runs inside the action that set it off.
+     */
+    triggeredActionDepth = 0;
 
     constructor({ core }: { core: Core }) {
         this.core = core;
         this.stateVariableChangeTriggers = {};
         this.actionsChangedToActions = {};
         this.originsOfActionsChangedToActions = {};
+        this.gestureId = null;
+        this.actionsRunForGesture = new Set();
     }
 
     /**
@@ -40,6 +53,8 @@ export class ActionTriggerScheduler {
         this.stateVariableChangeTriggers = {};
         this.actionsChangedToActions = {};
         this.originsOfActionsChangedToActions = {};
+        this.gestureId = null;
+        this.actionsRunForGesture = new Set();
     }
 
     /**
@@ -77,7 +92,7 @@ export class ActionTriggerScheduler {
                     triggerInstructions.previousValue = value;
                     let action = component.actions[triggerInstructions.action];
                     if (action) {
-                        await this.core.performAction({
+                        await this.performTriggeredAction({
                             componentIdx,
                             actionName: triggerInstructions.action,
                             args: {
@@ -96,6 +111,19 @@ export class ActionTriggerScheduler {
 
         if (triggeredAction && updateRenderersIfTriggered) {
             await this.core.updateAllChangedRenderers();
+        }
+    }
+
+    /**
+     * Perform an action this scheduler set off, counted in
+     * `triggeredActionDepth` while it runs.
+     */
+    async performTriggeredAction(args: any): Promise<void> {
+        this.triggeredActionDepth++;
+        try {
+            await this.core.performAction(args);
+        } finally {
+            this.triggeredActionDepth--;
         }
     }
 
@@ -244,17 +272,41 @@ export class ActionTriggerScheduler {
      * don't propagate authored intent). Re-syncs the chain graph first
      * so `componentsToUpdateActionChaining` doesn't miss any pending
      * registration changes.
+     *
+     * For an action on entry `listEntryIndex` of the list component
+     * `componentIdx` (or on the renderer index of an entry, which stands for
+     * the list and the entry), the actions chained to the entry fire
+     * (`$pl[2]`, keyed by the entry's renderer index, `listEntryTargets.ts`),
+     * then those chained to the list (`$pl`), which an action on any of its
+     * entries fires; along the shadows, those chained to the same entry of
+     * the list a reference to the whole list shadows. An action chained to
+     * more than one of these fires once.
+     *
+     * A renderer passes a `gestureId` with a click or focus from a pointer.
+     * JSXGraph hands one pointer event to every object under the pointer, so
+     * a click on a label lying over a polygon arrives as `textClicked` and
+     * then `polygonClicked`, with the same `gestureId`. An action chained to
+     * a click (or focus) of both runs for the first and not again for that
+     * gesture. Gestures arrive one after another, so only the latest one is
+     * remembered.
+     *
+     * An action chained by a component that is gone or withheld from what a
+     * composite shows does not fire (#2120).
      */
     async triggerChainedActions({
         componentIdx,
+        listEntryIndex,
         triggeringAction,
         actionId,
+        gestureId,
         sourceInformation = {},
         skipRendererUpdate = false,
     }: {
         componentIdx: number;
+        listEntryIndex?: number;
         triggeringAction?: string;
         actionId?: string;
+        gestureId?: string;
         sourceInformation?: any;
         skipRendererUpdate?: boolean;
     }): Promise<void> {
@@ -271,26 +323,63 @@ export class ActionTriggerScheduler {
 
         this.core.updateInfo.componentsToUpdateActionChaining = {};
 
-        let actionsToChain: any[] = [];
+        let actionsRunForGesture: Set<string> | null = null;
+        if (gestureId !== undefined) {
+            if (gestureId !== this.gestureId) {
+                this.gestureId = gestureId;
+                this.actionsRunForGesture = new Set();
+            }
+            actionsRunForGesture = this.actionsRunForGesture;
+        }
 
+        let actionsToChain: any[] = [];
+        const chainedKeys = new Set<string>();
+        const actionsChangedToActions = this.actionsChangedToActions;
+        function addActionsChangedTo(idx: number | undefined) {
+            if (idx === undefined) {
+                return;
+            }
+            const id = triggeringAction ? `${idx}|${triggeringAction}` : idx;
+            for (const chained of actionsChangedToActions[id] ?? []) {
+                const key = `${chained.componentIdx}|${chained.actionName}`;
+                if (chainedKeys.has(key)) {
+                    continue;
+                }
+                chainedKeys.add(key);
+                if (actionsRunForGesture) {
+                    const gestureKey = `${key}|${triggeringAction}`;
+                    if (actionsRunForGesture.has(gestureKey)) {
+                        continue;
+                    }
+                    actionsRunForGesture.add(gestureKey);
+                }
+                actionsToChain.push(chained);
+            }
+        }
+
+        const builder = this.core.rendererInstructionBuilder;
         let cIdx = componentIdx;
+        let entryIndex = listEntryIndex;
+        const entryOfRenderer = builder.listEntryOfRendererIdx.get(cIdx);
+        if (entryOfRenderer && !this.core._components[cIdx]) {
+            cIdx = entryOfRenderer.listIdx;
+            entryIndex = entryOfRenderer.entryIndex;
+        }
 
         while (true) {
             let comp = this.core._components[cIdx];
-            let id: string | number = cIdx;
 
-            if (triggeringAction) {
-                id = id + "|" + triggeringAction;
+            if (entryIndex !== undefined) {
+                addActionsChangedTo(
+                    builder.listEntryRendererIndices.get(cIdx)?.get(entryIndex),
+                );
             }
-
-            if (this.actionsChangedToActions[id]) {
-                actionsToChain.push(...this.actionsChangedToActions[id]);
-            }
+            addActionsChangedTo(cIdx);
 
             if (comp?.shadows) {
                 let composite =
                     this.core._components[comp.shadows.compositeIdx];
-                if (composite.attributes.createComponentOfType != null) {
+                if (composite.attributes._createComponentOfType != null) {
                     break;
                 }
 
@@ -306,12 +395,31 @@ export class ActionTriggerScheduler {
                 // where we want the button to be.
 
                 cIdx = comp.shadows.componentIdx;
+
+                // A list made from a property (`$P.xs`) has entries of its
+                // own, which are not the entries of the component it shadows.
+                if (comp.shadows.propVariable !== undefined) {
+                    entryIndex = undefined;
+                }
             } else {
                 break;
             }
         }
 
         for (let chainedActionInstructions of actionsToChain) {
+            // A component that is gone, or withheld from what a composite
+            // shows (the case of a `<conditionalContent>` that is no longer
+            // true), does not act: its chains stay registered so that it
+            // acts again once it is shown (#2120).
+            const chainedComponent =
+                this.core._components[chainedActionInstructions.componentIdx];
+            if (
+                !chainedComponent ||
+                (await chainedComponent.stateValues
+                    .isInactiveCompositeReplacement)
+            ) {
+                continue;
+            }
             chainedActionInstructions = { ...chainedActionInstructions };
             if (chainedActionInstructions.args) {
                 chainedActionInstructions.args = {
@@ -321,7 +429,7 @@ export class ActionTriggerScheduler {
                 chainedActionInstructions.args = {};
             }
             chainedActionInstructions.args.skipRendererUpdate = true;
-            await this.core.performAction(chainedActionInstructions);
+            await this.performTriggeredAction(chainedActionInstructions);
         }
 
         if (!skipRendererUpdate) {

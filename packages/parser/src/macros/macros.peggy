@@ -7,6 +7,30 @@
 
 top = (Macro / FunctionMacro / Text)*
 
+// A second entry point, used by `gobblePropIndices` to carry on parsing a
+// reference's path after an element index has been re-associated with it.
+//
+// An element between the brackets splits the text the macro parser is given, so
+// `$a[<n/>].x` reaches this grammar as `$a`, then `[`, the element, `]`, and a
+// separate `.x`. The post-pass attaches the index and then hands the text that
+// follows the `]` to this rule, which parses as much of it as a path could have
+// claimed and gives back what is left.
+//
+// `SimplePathPart`, not `PathPart`: only a simple path can still be open to an
+// index, since `$(…)` and `$$(…)` have already closed theirs, and `Ident` would
+// admit a part that `$a.3-b` cannot write.
+//
+// Every part is optional and `remainder` takes whatever is left, so this rule
+// cannot fail. Nothing wraps the parser in a try/catch — which is safe today only
+// because `top` cannot fail either — so a rule that could throw would be a new
+// way for the whole document to stop parsing.
+MacroTail
+    = index:PropIndex*
+      parts:("." @SimplePathPart)*
+      remainder:$(.*) {
+            return { type: "macroTail", index, parts, remainder };
+        }
+
 // Identifiers. Scoped identifiers can only be used inside of `$(..)` notation.
 SimpleIdent = $([a-zA-Z_] [a-zA-Z0-9_]*)
 
@@ -23,7 +47,7 @@ PathPart
             return withPosition({ type: "pathPart", name, index });
         }
 
-// A full path looks like `foo.bar[1][3].baz`. Attributes are not allowed to be assigned to a FullPath
+// A full path looks like `foo.bar[1][3].baz`.
 SimplePath
     = start:SimplePathPart rest:("." @SimplePathPart)* {
             return [start, ...rest];
@@ -41,22 +65,27 @@ Macro
     = "$" "(" macro:FullAddressMacro ")" { return withPosition(macro) }
     / "$" macro:SimpleAddressMacro { return withPosition(macro) }
 
-
-// A macro where the path can have slashes and `..` in it.
+// A reference takes no `{…}` block. v0.6 wrote attributes there (`$x{link="false"}`);
+// v0.7 gave them no meaning, and since #2725 the grammar does not read them
+// either, so `$x{z}` is the reference `$x` followed by the text `{z}`. The v0.6
+// grammar in `macros-v6/` keeps the rule, for the upgrade tool.
+//
+// `attributes` stays on the node, always empty: it is part of the DAST shape the
+// Rust core deserializes (`DastRef`), and the v0.6 upgrade uses the same node type.
 SimpleAddressMacro
-    = path:SimplePath attrs:PropAttrs? {
+    = path:SimplePath {
             return withPosition({
                 type: "macro",
                 path,
-                attributes: attrs || {},
+                attributes: {},
             });
         }
 FullAddressMacro
-    = path:Path attrs:PropAttrs? {
+    = path:Path {
             return withPosition({
                 type: "macro",
                 path,
-                attributes: attrs || {},
+                attributes: {},
             });
         }
 
@@ -64,8 +93,7 @@ FullAddressMacro
 // Functions
 //
 
-// Functions are very similar to macros except they cannot have attrs or accessedProps
-// but they do take comma-separated arguments.
+// Functions are very similar to macros, but they take comma-separated arguments.
 FunctionMacro
     = "$$" "(" path:Path ")" input:FunctionInput? {
             return withPosition({
@@ -115,34 +143,10 @@ BalancedParenText
     )* { return x.flat(); }
     / x:EmptyString { return [x]; }
 
-PropAttrs
-	= "{" _? attrs:(@Attr _?)* "}" {
-            return Object.fromEntries(attrs.map((a) => [a.name, a]));
-        }
-
 PropIndex
     = "[" _? value:(@(FunctionMacro / Macro / TextWithoutClosingSquareBrace) _?)* "]" {
             return withPosition({ type: "index", value });
         }
-
-// Attribute stuff
-Attr
-    = name:AttrName _? "=" _? children:AttrValue {
-            return withPosition({ type: "attribute", name, children });
-        }
-    / name:AttrName {
-            return withPosition({
-                type: "attribute",
-                name,
-                children: [],
-            });
-        }
-
-AttrName = $[a-zA-Z0-9_:-]+
-
-AttrValue
-    = "\"" @(Macro / FunctionMacro / TextWithoutDoubleQuote)* "\""
-    / "'" @(Macro / FunctionMacro / TextWithoutQuote)* "'"
 
 // Different types of text with various restrictions
 Text = value:($[^$]+ / .) { return withPosition({ type: "text", value }); }
@@ -167,14 +171,8 @@ TextWithoutParenOrComma
 TextWithoutParen
     = value:($[^()$]+ / [^()]) { return withPosition({ type: "text", value }); }
 
-TextWithoutQuote
-    = value:$([^'$]+ / [^']) { return withPosition({ type: "text", value }); }
-
 TextWithoutClosingSquareBrace
     = value:$([^\]$]+ / [^\]]) { return withPosition({ type: "text", value }); }
-
-TextWithoutDoubleQuote
-    = value:($[^"$]+ / [^"]) { return withPosition({ type: "text", value }); }
 
 _ = $[ \t\r\n]+
 

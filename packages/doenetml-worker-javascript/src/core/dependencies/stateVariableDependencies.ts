@@ -7,6 +7,17 @@
  */
 
 import { Dependency, cloneChangeMetadataIfNeeded } from "./Dependency";
+import {
+    listEntryOfValueReference,
+    listEntryPropertyPath,
+} from "../../utils/listEntryReference";
+import { ensureListEntryPropertyArray } from "../listEntryPropertyArrays";
+import { ensurePropertyCountVariable } from "../propertyCountVariables";
+import {
+    isIndexIntoValue,
+    isValueEntriesVariable,
+} from "../../utils/mathVectorMatrixStateVariables";
+import { isWrapperOfSeveral, ownSettingOfWrapper } from "../../utils/wrappers";
 
 export class StateVariableDependency extends Dependency {
     static dependencyType = "stateVariable";
@@ -35,6 +46,15 @@ export class StateVariableDependency extends Dependency {
             this.onlyToSetInInverseDefinition = true;
         }
 
+        // Bookkeeping a definition reads that is not part of what the
+        // component's value depends on, so it is left out of
+        // `recursiveDependencyValues` (an answer's hash of its responses).
+        if (this.definition.notInRecursiveDependencyValues) {
+            this.notInRecursiveDependencyValues = true;
+        }
+
+        this.withheldValuesNotRead = this.definition.withheldValuesNotRead;
+
         if (this.definition.returnAsComponentObject) {
             this.returnSingleComponent = true;
         } else {
@@ -46,7 +66,9 @@ export class StateVariableDependency extends Dependency {
         let component = this.dependencyHandler._components[this.componentIdx];
 
         if (!component) {
-            this.addBlockerUpdateTriggerForMissingComponent(this.componentIdx);
+            await this.addBlockerUpdateTriggerForMissingComponent(
+                this.componentIdx,
+            );
 
             return {
                 success: false,
@@ -58,7 +80,11 @@ export class StateVariableDependency extends Dependency {
         return {
             success: true,
             downstreamComponentIndices: [this.componentIdx],
-            downstreamComponentTypes: [component.componentType],
+            // A value reference (`_ref`) reads as the type it stands in for,
+            // as it does to a child dependency.
+            downstreamComponentTypes: [
+                component.presentedComponentType ?? component.componentType,
+            ],
         };
     }
 
@@ -103,6 +129,8 @@ export class StateVariableFromUnresolvedPathDependency extends Dependency {
 
         this.originalDownstreamVariableNames = [];
 
+        this.withheldValuesNotRead = this.definition.withheldValuesNotRead;
+
         if (this.definition.returnAsComponentObject) {
             this.returnSingleComponent = true;
         } else {
@@ -114,7 +142,9 @@ export class StateVariableFromUnresolvedPathDependency extends Dependency {
         const component = this.dependencyHandler._components[this.componentIdx];
 
         if (!component) {
-            this.addBlockerUpdateTriggerForMissingComponent(this.componentIdx);
+            await this.addBlockerUpdateTriggerForMissingComponent(
+                this.componentIdx,
+            );
 
             return {
                 success: false,
@@ -123,12 +153,81 @@ export class StateVariableFromUnresolvedPathDependency extends Dependency {
             };
         }
 
-        let unresolvedPath = [...this.definition.unresolvedPath];
+        // A value reference that stands for an entry of a list component
+        // (`listEntryOfValueReference`) has no properties of its own: the
+        // path is read on the list as one on the entry, so `$s[1].hide`,
+        // where entry 1 of a composite `<sort>` is the reference made for
+        // `$l[2]`, reads `$l[2].hide` (#2480). A property the entry does not
+        // have (`$s[1].bogus`) is looked up on the reference, as before, so
+        // that it is reported as one its referent does not have.
+        const listEntry = listEntryOfValueReference(
+            component,
+            this.dependencyHandler._components,
+            this.dependencyHandler.componentInfoObjects,
+        );
+        if (listEntry) {
+            const variableNamesBefore = this.originalDownstreamVariableNames;
+            const onEntry = await this._downstreamOfPath(listEntry.list, [
+                {
+                    name: "",
+                    index: [{ value: [String(listEntry.position)] }],
+                },
+                ...this.definition.unresolvedPath,
+            ]);
+            if (onEntry.downstreamComponentIndices.length > 0) {
+                return onEntry;
+            }
+            this.originalDownstreamVariableNames = variableNamesBefore;
+        }
+
+        return this._downstreamOfPath(
+            component,
+            this.definition.unresolvedPath,
+        );
+    }
+
+    /**
+     * The downstream component of the path `definitionPath` read on
+     * `component`: `component` itself, with the variable and `propIndex`
+     * set, or none when `component` has nothing at that path.
+     */
+    async _downstreamOfPath(component: any, definitionPath: any[]) {
+        // A property of a list component's entries (`$l[2].text`,
+        // `$l.text`) is read from an array of the list, whose name is
+        // resolved here, so it is not matched again against the list's
+        // public variables.
+        const listEntryPath = listEntryPropertyPath({
+            listClass: component.constructor,
+            unresolvedPath: definitionPath,
+            componentInfoObjects: this.dependencyHandler.componentInfoObjects,
+        });
+        if (listEntryPath) {
+            ensureListEntryPropertyArray({
+                core: this.dependencyHandler.core,
+                component,
+                arrayName: listEntryPath.path[0].name,
+            });
+        }
+        this.publicStateVariablesOnly =
+            Boolean(this.definition.publicStateVariablesOnly) && !listEntryPath;
+
+        let unresolvedPath = [...(listEntryPath?.path ?? definitionPath)];
         let nextPart = unresolvedPath.shift();
 
         let variableName = nextPart.name;
+        if (
+            isIndexIntoValue(
+                variableName,
+                nextPart.index,
+                component.constructor,
+                listEntryPath !== undefined,
+            )
+        ) {
+            variableName = "";
+        }
+        const indexAsProp = variableName === "";
 
-        if (variableName === "") {
+        if (indexAsProp) {
             variableName = component.constructor.variableForIndexAsProp;
             if (!variableName) {
                 // if refer to index on a component that doesn't have variableForIndexAsProp,
@@ -143,6 +242,30 @@ export class StateVariableFromUnresolvedPathDependency extends Dependency {
 
         this.originalDownstreamVariableNames = [variableName];
 
+        // The entries of a math value are read by an index although they
+        // are not public (`isValueEntriesVariable`), but not by name
+        // (`$m.__valueEntries`).
+        if (indexAsProp && isValueEntriesVariable(variableName)) {
+            this.publicStateVariablesOnly = false;
+        }
+
+        // A wrapper holding several components keeps as its own the
+        // settings a composite keeps private (`$g.fixed` of a `<group>` of
+        // two is the group's), for a property is not passed into it (LISTS-2.4, `stopAtWrappersOfSeveral`).
+        const ownSetting = this.definition.ownSettingsOfWrappersOfSeveral
+            ? ownSettingOfWrapper(variableName)
+            : undefined;
+        if (
+            ownSetting !== undefined &&
+            nextPart.index.length === 0 &&
+            unresolvedPath.length === 0 &&
+            isWrapperOfSeveral(component)
+        ) {
+            variableName = ownSetting;
+            this.originalDownstreamVariableNames = [variableName];
+            this.publicStateVariablesOnly = false;
+        }
+
         let propIndex = [];
         let foundBadIndex = false;
         if (nextPart.index.length > 0) {
@@ -155,6 +278,46 @@ export class StateVariableFromUnresolvedPathDependency extends Dependency {
         }
 
         nextPart = unresolvedPath.shift();
+
+        // `numItems` after a property holding several values (`$P.xs`,
+        // `$poly.vertices`), which is a list (LISTS-1.8, LISTS-2.3):
+        // the count of its items, read from a variable made for it.
+        if (
+            nextPart?.name === "numItems" &&
+            nextPart.index.length === 0 &&
+            unresolvedPath.length === 0 &&
+            propIndex.length === 0 &&
+            !indexAsProp &&
+            !listEntryPath
+        ) {
+            const description =
+                this.dependencyHandler.componentInfoObjects
+                    .publicStateVariableInfo[component.componentType]
+                    ?.stateVariableDescriptions[variableName];
+            const [arrayName] = description
+                ? this.dependencyHandler.core.substituteAliases({
+                      stateVariables: [variableName],
+                      componentClass: component.constructor,
+                  })
+                : [];
+            const countVariable =
+                arrayName === undefined
+                    ? undefined
+                    : ensurePropertyCountVariable({
+                          core: this.dependencyHandler.core,
+                          component,
+                          arrayName,
+                      });
+            if (countVariable !== undefined) {
+                this.originalDownstreamVariableNames = [countVariable];
+                this.publicStateVariablesOnly = false;
+                return {
+                    success: true,
+                    downstreamComponentIndices: [component.componentIdx],
+                    downstreamComponentTypes: [component.componentType],
+                };
+            }
+        }
 
         if (
             foundBadIndex ||
@@ -250,7 +413,7 @@ export class StateVariableFromUnresolvedPathDependency extends Dependency {
 
         return {
             success: true,
-            downstreamComponentIndices: [this.componentIdx],
+            downstreamComponentIndices: [component.componentIdx],
             downstreamComponentTypes: [component.componentType],
         };
     }
@@ -335,7 +498,11 @@ export class MultipleStateVariablesDependency extends Dependency {
         return {
             success: true,
             downstreamComponentIndices: [this.componentIdx],
-            downstreamComponentTypes: [component.componentType],
+            // A value reference (`_ref`) reads as the type it stands in for,
+            // as it does to a child dependency.
+            downstreamComponentTypes: [
+                component.presentedComponentType ?? component.componentType,
+            ],
         };
     }
 
@@ -356,169 +523,34 @@ export class MultipleStateVariablesDependency extends Dependency {
     }
 }
 
-export class StateVariableComponentTypeDependency extends StateVariableDependency {
-    static dependencyType = "stateVariableComponentType";
-
-    async getValue({ verbose = false, consumeChanges = true }: any = {}) {
-        let value: any = [];
-        let changes: any = {};
-
-        if (this.staticValue) {
-            value = [this.staticValue];
-        } else {
-            if (this.componentIdentitiesChanged) {
-                changes.componentIdentitiesChanged = true;
-                if (consumeChanges) {
-                    this.componentIdentitiesChanged = false;
-                }
-            }
-
-            if (this.downstreamComponentIndices.length === 1) {
-                let componentIdx = this.downstreamComponentIndices[0];
-                let depComponent =
-                    this.dependencyHandler.components[componentIdx];
-
-                let componentObj: any = {
-                    componentIdx: depComponent.componentIdx,
-                    componentType: depComponent.componentType,
-                };
-
-                componentObj.stateValues = {};
-
-                let originalVarName = this.originalDownstreamVariableNames[0];
-                let mappedVarName =
-                    this.mappedDownstreamVariableNamesByComponent[0][0];
-
-                let nameForOutput = this.useMappedVariableNames
-                    ? mappedVarName
-                    : originalVarName;
-
-                if (
-                    !this.variablesOptional ||
-                    mappedVarName in depComponent.state
-                ) {
-                    if (!depComponent.state[mappedVarName].deferred) {
-                        let stateVarObj = depComponent.state[mappedVarName];
-                        // call getter to make sure component type is set
-                        await stateVarObj.value;
-                        componentObj.stateValues[nameForOutput] =
-                            stateVarObj.componentType;
-
-                        if (stateVarObj.isArray) {
-                            // If array, use componentType from wrapping components, if exist.
-                            // See description of returnWrappingComponents in Core.js.
-                            if (stateVarObj.wrappingComponents?.length > 0) {
-                                let wrapCT =
-                                    stateVarObj.wrappingComponents[
-                                        stateVarObj.wrappingComponents.length -
-                                            1
-                                    ][0];
-                                if (typeof wrapCT === "object") {
-                                    wrapCT = wrapCT.componentType;
-                                }
-                                componentObj.stateValues[nameForOutput] =
-                                    wrapCT;
-                            }
-                        }
-
-                        // absent when already consumed and not marked
-                        // changed since
-                        let valueChanged0 =
-                            this.valuesChanged[0][mappedVarName];
-                        if (valueChanged0?.changed) {
-                            if (!changes.valuesChanged) {
-                                changes.valuesChanged = {};
-                            }
-                            if (!changes.valuesChanged[0]) {
-                                changes.valuesChanged[0] = {};
-                            }
-                            changes.valuesChanged[0][nameForOutput] =
-                                cloneChangeMetadataIfNeeded({
-                                    changeMetadata: valueChanged0,
-                                    consumeChanges,
-                                });
-                        }
-                        if (consumeChanges) {
-                            this.consumeChangeRecord(0, mappedVarName);
-                        }
-
-                        let hasVariableComponentType =
-                            stateVarObj.shadowingInstructions
-                                ?.hasVariableComponentType;
-                        if (
-                            !hasVariableComponentType &&
-                            stateVarObj.isArrayEntry
-                        ) {
-                            let arrayStateVarObj =
-                                depComponent.state[
-                                    stateVarObj.arrayStateVariable
-                                ];
-                            hasVariableComponentType =
-                                arrayStateVarObj.shadowingInstructions
-                                    ?.hasVariableComponentType;
-                        }
-                        if (!hasVariableComponentType) {
-                            // since this value won't change,
-                            // remove the downstream dependency
-                            // and create static value
-                            this.staticValue = componentObj;
-                            await this.removeDownstreamComponent({
-                                indexToRemove: 0,
-                                recordChange: false,
-                            });
-                        }
-                    }
-                }
-
-                value = [componentObj];
-            }
-        }
-
-        if (!verbose) {
-            if (this.returnSingleVariableValue) {
-                if (value.length === 1) {
-                    value = value[0];
-                    let stateVariables = Object.keys(value.stateValues);
-                    if (
-                        changes.valuesChanged &&
-                        changes.valuesChanged[0] &&
-                        changes.valuesChanged[0][0]
-                    ) {
-                        changes.valuesChanged = changes.valuesChanged[0][0];
-                    }
-
-                    if (stateVariables.length === 1) {
-                        value = value.stateValues[stateVariables[0]];
-                    } else {
-                        value = null;
-                    }
-                } else {
-                    value = null;
-                }
-            } else if (this.returnSingleComponent) {
-                if (value.length === 1) {
-                    value = value[0];
-                    if (changes.valuesChanged && changes.valuesChanged[0]) {
-                        changes.valuesChanged = changes.valuesChanged[0];
-                    }
-                } else {
-                    value = null;
-                }
-            }
-        }
-
-        // if (!this.doNotProxy && value !== null && typeof value === 'object') {
-        //   value = new Proxy(value, readOnlyProxyHandler)
-        // }
-
-        return { value, changes, usedDefault: false };
-    }
-}
-
 export class StateVariableArraySizeDependency extends StateVariableDependency {
     static dependencyType = "stateVariableArraySize";
 
     static convertToArraySize = true;
+}
+
+/**
+ * Whether `varName` of `component`, or the array it is an entry of, is a
+ * boundary for `recursiveDependencyValues` (`recursiveDependencyBoundary`):
+ * it stands for values that components held as their own essential values,
+ * as the values of a list component (`ValueListComponent`) stand for those
+ * of the components a composite created, one per entry. It is collected as
+ * an essential value is, and what it is computed from is not followed, so
+ * that a change elsewhere in the list (its number of entries) is not a
+ * change to an entry that did not change.
+ */
+function isRecursiveDependencyBoundary(component: any, varName: string) {
+    const stateVarObj = component.state[varName];
+    if (!stateVarObj) {
+        return false;
+    }
+    if (stateVarObj.isArrayEntry) {
+        return Boolean(
+            component.state[stateVarObj.arrayStateVariable]
+                ?.recursiveDependencyBoundary,
+        );
+    }
+    return Boolean(stateVarObj.recursiveDependencyBoundary);
 }
 
 export class RecursiveDependencyValuesDependency extends Dependency {
@@ -548,6 +580,7 @@ export class RecursiveDependencyValuesDependency extends Dependency {
             this.definition.includeRawValueWithImmediateValue;
         this.includeOnlyEssentialValues =
             this.definition.includeOnlyEssentialValues;
+        this.includeStateIds = this.definition.includeStateIds;
 
         this.variablesOptional = true;
     }
@@ -583,7 +616,10 @@ export class RecursiveDependencyValuesDependency extends Dependency {
                     this.dependencyHandler._components[componentIdx];
                 for (let vName of result.components[componentIdx]
                     .variableNames) {
-                    if (component.state[vName]?.hasEssential) {
+                    if (
+                        component.state[vName]?.hasEssential ||
+                        isRecursiveDependencyBoundary(component, vName)
+                    ) {
                         essentialVarNames.push(vName);
                     } else if (component.state[vName]?.isArrayEntry) {
                         if (
@@ -762,14 +798,23 @@ export class RecursiveDependencyValuesDependency extends Dependency {
                         }
                     }
 
-                    let downDeps =
-                        this.dependencyHandler.downstreamDependencies[
-                            component.componentIdx
-                        ][varName];
+                    // A boundary is read as an essential value is, and
+                    // what it is computed from is not followed.
+                    let downDeps = isRecursiveDependencyBoundary(
+                        component,
+                        varName,
+                    )
+                        ? {}
+                        : this.dependencyHandler.downstreamDependencies[
+                              component.componentIdx
+                          ][varName];
 
                     for (let dependencyName in downDeps) {
                         let dep = downDeps[dependencyName];
-                        if (dep.onlyToSetInInverseDefinition) {
+                        if (
+                            dep.onlyToSetInInverseDefinition ||
+                            dep.notInRecursiveDependencyValues
+                        ) {
                             continue;
                         }
                         for (let [

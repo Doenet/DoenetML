@@ -39,13 +39,9 @@ line-equation-invalid-format = Format persamaan garis ing variabel { $variable1 
 
 ray-overprescribed-through = Sinar ditemtokaké déning through, endpoint lan direction. through sing ditemtokaké ora digatèkaké.
 
-ray-dimension-mismatch = numDimensions ing sinar ora cocog.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vèktor ditemtokaké déning head, tail lan displacement. head sing ditemtokaké ora digatèkaké.
-
-vector-dimension-mismatch = numDimensions ing vèktor ora cocog.
 
 ## Attracting and constraining
 
@@ -445,6 +441,10 @@ composite-circular-dependency =
 reference-no-referent = Ora ketemu sing dirujuk déning rujukan: `{ $reference }`
 
 reference-multiple-referents = Ketemu luwih saka siji sing dirujuk déning rujukan: `{ $reference }`
+
+reference-names-nothing = Ora ketemu sing dirujuk déning rujukan: `{ $reference }`
+
+reference-names-several = Ketemu luwih saka siji sing dirujuk déning rujukan: `{ $reference }`
 
 ## Children that do not match
 

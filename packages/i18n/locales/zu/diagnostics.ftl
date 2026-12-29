@@ -42,13 +42,9 @@ line-equation-invalid-format = Ifomethi engavumelekile yesibalo somugqa kokuguqu
 
 ray-overprescribed-through = Umsebe uchazwe ngo-through, endpoint no-direction kanyekanye. U-through ocacisiwe uyaziywa.
 
-ray-dimension-mismatch = numDimensions ayihambisani emsebeni.
-
 ## `<vector>`
 
 vector-overprescribed-head = Ivektha ichazwe ngo-head, tail no-displacement kanyekanye. U-head ocacisiwe uyaziywa.
-
-vector-dimension-mismatch = numDimensions ayihambisani kuvektha.
 
 ## Attracting and constraining
 
@@ -448,6 +444,10 @@ composite-circular-dependency =
 reference-no-referent = Ayikho into ekhonjiwe etholakele kule nkomba: `{ $reference }`
 
 reference-multiple-referents = Kutholakale izinto eziningi ezikhonjiwe kule nkomba: `{ $reference }`
+
+reference-names-nothing = Ayikho into ekhonjiwe etholakele kule nkomba: `{ $reference }`
+
+reference-names-several = Kutholakale izinto eziningi ezikhonjiwe kule nkomba: `{ $reference }`
 
 ## Children that do not match
 

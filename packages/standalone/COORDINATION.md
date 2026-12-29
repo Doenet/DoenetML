@@ -30,7 +30,11 @@ the activity already loads detects that token and cooperates.
   iframe (`about:blank`) — the element, and therefore the page layout,
   stays. Scrolling back restores the activity; the rebooting viewer asks
   for its state (`SPLICE.getState`) and the coordinator answers from the
-  warehouse, so **the reader's work survives** with no interaction.
+  warehouse, so **the reader's work survives** with no interaction. (Not
+  while an activity is holding its saves because its saved work could not
+  be restored: it reports nothing, so the warehouse has nothing new, and
+  the work done during the hold is gone after a park. See the standalone
+  README's "A failed restore holds saving".)
 - **Shared core workers** (opt-in, `data-shared-core-workers="true"`):
   activities obtain their document cores from a coordinator-owned worker
   pool instead of each booting a dedicated worker — the dominant per-
@@ -81,13 +85,14 @@ yourself (same option names, camelCase).
   the normal `SPLICE.reportScoreAndState` channel such a backend already
   consumes.
 - On such a page the warehouse and the backend both answer a restoring
-  activity's `SPLICE.getState`. The **first answer carrying state wins**:
+  activity's `SPLICE.getState`. The **first answer carrying state this viewer can restore from wins**:
   the warehouse answers at once and holds the reader's most recent work, so
   the backend's later answer — a round trip to storage, and possibly behind
   what the reader has just done — is ignored. On a fresh page load the
   warehouse is empty and stays silent, leaving the backend's answer the
-  only one, and it restores as usual. An answer with no state does not
-  count as the winner, so a backend with nothing saved cannot shut out an
+  only one, and it restores as usual. An answer with no state — or with
+  state written in a saved-state format this version cannot read — does not
+  count as the winner, so a backend with nothing usable cannot shut out an
   answer still in flight. The rule is purely about order, so a backend
   that answered **synchronously** out of an in-memory cache would win
   instead — return the reader's saved state from storage rather than from

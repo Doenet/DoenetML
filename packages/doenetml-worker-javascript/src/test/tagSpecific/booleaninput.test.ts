@@ -891,7 +891,7 @@ describe("BooleanInput tag tests @group1", async () => {
         expect(diagnosticsByType.accessibility[1].position.end.line).eq(6);
     });
 
-    it("with description", async () => {
+    it("with description", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p><booleanInput name="bi">
@@ -909,7 +909,7 @@ describe("BooleanInput tag tests @group1", async () => {
         expect(
             stateVariables[await resolvePathToNodeIdx("bi")].stateValues
                 .childIndicesToRender,
-        ).eqls([1]);
+        ).eqls([1, 0]);
         expect(
             stateVariables[await resolvePathToNodeIdx("bi")].activeChildren
                 .length,

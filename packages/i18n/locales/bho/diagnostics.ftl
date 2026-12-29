@@ -38,13 +38,9 @@ line-equation-invalid-format = चर { $variable1 } आ { $variable2 } मे�
 
 ray-overprescribed-through = किरण through, endpoint आ direction — तीनो से तय बा। देहल गइल through के उपेक्षा।
 
-ray-dimension-mismatch = किरण में numDimensions ना मिले।
-
 ## `<vector>`
 
 vector-overprescribed-head = सदिश head, tail आ displacement — तीनो से तय बा। देहल गइल head के उपेक्षा।
-
-vector-dimension-mismatch = सदिश में numDimensions ना मिले।
 
 ## Attracting and constraining
 
@@ -476,6 +472,10 @@ composite-circular-dependency =
 reference-no-referent = संदर्भ खातिर कवनो लक्ष्य ना मिलल: `{ $reference }`
 
 reference-multiple-referents = संदर्भ खातिर कई गो लक्ष्य मिलल: `{ $reference }`
+
+reference-names-nothing = संदर्भ खातिर कवनो लक्ष्य ना मिलल: `{ $reference }`
+
+reference-names-several = संदर्भ खातिर कई गो लक्ष्य मिलल: `{ $reference }`
 
 ## Children that do not match
 

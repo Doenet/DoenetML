@@ -11,7 +11,11 @@ import { DraggableGraphicalSVs } from "./utils/graphicalSVs";
 import { usePointerDragState } from "./utils/pointerDragState";
 import { useBoardPointerTracking } from "./utils/useBoardPointerTracking";
 import { pointerEventToUserCoords } from "./utils/pointerToBoardCoords";
-import { resolveLineColor, resolveHandleColor } from "./utils/styleColors";
+import {
+    resolveLineColor,
+    resolveHandleColor,
+    resolveLabelTextColor,
+} from "./utils/styleColors";
 import { styleToDash } from "./utils/styleToDash";
 import { useDraggableRefs } from "./utils/useDraggableRefs";
 import { useJSXGraphCleanup } from "./utils/useJSXGraphCleanup";
@@ -149,7 +153,10 @@ export default React.memo(function Polyline(props: UseDoenetRendererProps) {
         if (SVs.applyStyleToLabel) {
             jsxPolylineAttributes.label.strokeColor = lineColor;
         } else {
-            jsxPolylineAttributes.label.strokeColor = "var(--canvasText)";
+            jsxPolylineAttributes.label.strokeColor = resolveLabelTextColor(
+                SVs.labelTextStyle,
+                darkMode,
+            );
         }
 
         // create invisible points at endpoints
@@ -549,7 +556,12 @@ export default React.memo(function Polyline(props: UseDoenetRendererProps) {
 
             if (polylineJXG.current.hasLabel && polylineJXG.current.label) {
                 const label = polylineJXG.current.label;
-                syncLabelStrokeColor(label, SVs.applyStyleToLabel, lineColor);
+                syncLabelStrokeColor(
+                    label,
+                    SVs.applyStyleToLabel,
+                    lineColor,
+                    resolveLabelTextColor(SVs.labelTextStyle, darkMode),
+                );
                 syncLabelMaskCssStyle(label, SVs.layer, {
                     maskLabel: SVs.maskLabel,
                 });

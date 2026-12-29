@@ -5,8 +5,9 @@ import { viteStaticCopy } from "vite-plugin-static-copy";
 import dsv from "@rollup/plugin-dsv";
 import * as compressJson from "compress-json";
 import * as path from "node:path";
+import { fileURLToPath } from "node:url";
 import { suppressLogPlugin } from "../../scripts/vite-plugins";
-const __dirname = path.dirname(new URL(import.meta.url).pathname);
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 // https://vitejs.dev/config/
 export default defineConfig({
@@ -42,6 +43,8 @@ export default defineConfig({
                 "math-assets": "./src/math-assets.ts",
                 "relaxng-schema": "./src/relaxng-schema.ts",
                 schema: "./src/schema.ts",
+                "attribute-names": "./src/attribute-names.ts",
+                "component-properties": "./src/component-properties.ts",
             },
             formats: ["es"],
         },

@@ -46,13 +46,9 @@ line-equation-invalid-format = Ongëltegt Format fir d'Gleichung vun enger Linn 
 
 ray-overprescribed-through = De Strahl ass duerch through, endpoint an direction festgeluecht. Dat uginnent through gëtt ignoréiert.
 
-ray-dimension-mismatch = numDimensions passt net am ray.
-
 ## `<vector>`
 
 vector-overprescribed-head = De Vektor ass duerch head, tail an displacement festgeluecht. Dat uginnent head gëtt ignoréiert.
-
-vector-dimension-mismatch = numDimensions passt net am vector.
 
 ## Attracting and constraining
 
@@ -484,6 +480,10 @@ composite-circular-dependency =
 reference-no-referent = Keen Objet fir d'Referenz fonnt: `{ $reference }`
 
 reference-multiple-referents = Méi wéi een Objet fir d'Referenz fonnt: `{ $reference }`
+
+reference-names-nothing = Keen Objet fir d'Referenz fonnt: `{ $reference }`
+
+reference-names-several = Méi wéi een Objet fir d'Referenz fonnt: `{ $reference }`
 
 ## Children that do not match
 

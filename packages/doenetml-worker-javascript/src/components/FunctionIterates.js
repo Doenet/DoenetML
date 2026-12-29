@@ -1,22 +1,27 @@
-import InlineComponent from "./abstract/InlineComponent";
+import ValueListComponent from "./abstract/ValueListComponent";
 import me from "math-expressions";
 import { vectorOperators } from "@doenet/utils";
-import {
-    returnNumberDisplayAttributeComponentShadowing,
-    returnNumberDisplayAttributes,
-    returnNumberDisplayStateVariableDefinitions,
-} from "../utils/numberDisplay";
+import { returnNumberDisplayAttributeComponentShadowing } from "../utils/numberDisplay";
 import { codedDiagnostic } from "../utils/diagnostics";
+import { levelFromSource } from "../utils/decidedByDoenetML";
+import { evaluateToNumber, isNumericConstant } from "../utils/math";
 
-export default class FunctionIterates extends InlineComponent {
+/**
+ * The iterates of a function: a collection (LISTS-1.3), so a
+ * list component (`ValueListComponent`) of maths, shown as its iterates
+ * separated by commas. `$fi[2]` is the second iterate, a property after it
+ * applies to each iterate, and `numItems` is the number of iterates.
+ */
+export default class FunctionIterates extends ValueListComponent {
     static componentType = "functionIterates";
 
     static componentDocs = {
         summary: "List of values produced by iterating a function",
     };
-    static rendererType = undefined;
 
-    static variableForIndexAsProp = "iterates";
+    static listEntryComponentType = "math";
+
+    static listEntryValuesVariable = "allIterates";
 
     static createAttributesObject() {
         let attributes = super.createAttributesObject();
@@ -53,18 +58,11 @@ export default class FunctionIterates extends InlineComponent {
             description: "The function to iterate.",
         };
 
-        Object.assign(attributes, returnNumberDisplayAttributes());
-
         return attributes;
     }
 
     static returnStateVariableDefinitions() {
         let stateVariableDefinitions = super.returnStateVariableDefinitions();
-
-        Object.assign(
-            stateVariableDefinitions,
-            returnNumberDisplayStateVariableDefinitions(),
-        );
 
         stateVariableDefinitions.numDimensions = {
             description: "Number of dimensions of each iterate.",
@@ -77,6 +75,13 @@ export default class FunctionIterates extends InlineComponent {
                     dependencyType: "attributeComponent",
                     attributeName: "function",
                     variableNames: ["numInputs", "numOutputs"],
+                },
+                // whether the function is written in the DoenetML, so one
+                // whose inputs and outputs don't match is a warning, or comes
+                // from values that can change, so it is an info (DIAGNOSTICS-2.2)
+                functionDecidedByDoenetML: {
+                    dependencyType: "decidedByDoenetML",
+                    attributeNames: ["function"],
                 },
             }),
             definition({ dependencyValues }) {
@@ -91,7 +96,9 @@ export default class FunctionIterates extends InlineComponent {
                     let numOutputs =
                         dependencyValues.functionAttr.stateValues.numOutputs;
                     let warning = codedDiagnostic({
-                        type: "warning",
+                        type: levelFromSource(
+                            dependencyValues.functionDecidedByDoenetML,
+                        ),
                         code: "doenet-w0056",
                         args: { inputs: numInputs, outputs: numOutputs },
                         position:
@@ -99,7 +106,7 @@ export default class FunctionIterates extends InlineComponent {
                     });
                     return {
                         setValue: { numDimensions: 0 },
-                        sendDiagnostics: [warning],
+                        conditionDiagnostics: [warning],
                     };
                 } else {
                     return {
@@ -206,7 +213,7 @@ export default class FunctionIterates extends InlineComponent {
                         let numericalf =
                             functionComp.stateValues.numericalfs[0];
                         let value = initialValue.evaluate_to_constant();
-                        if (Number.isNaN(value)) {
+                        if (!isNumericConstant(value)) {
                             allIterates = Array(numIterates).fill(
                                 me.fromAst("\uff3f"),
                             );
@@ -220,7 +227,15 @@ export default class FunctionIterates extends InlineComponent {
                         let numericalfs = functionComp.stateValues.numericalfs;
                         let value = initialValue.tree
                             .slice(1)
-                            .map((x) => me.fromAst(x).evaluate_to_constant());
+                            // `evaluateToNumber`, not the bare call: a
+                            // component with no numeric value has to reach the
+                            // numerical function as `NaN` and come back out as
+                            // `NaN`, rather than as the orbit of some other
+                            // point. The iterates then read `(NaN,NaN)`, which
+                            // is this branch's spelling of "no value" — the
+                            // one-dimensional branch above spells it `＿`
+                            // instead, and the suite pins both.
+                            .map((x) => evaluateToNumber(me.fromAst(x)));
                         for (let ind = 0; ind < numIterates; ind++) {
                             let iterComps = [];
                             for (

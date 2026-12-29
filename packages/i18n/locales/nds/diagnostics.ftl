@@ -41,13 +41,9 @@ line-equation-invalid-format = Ungülltig Form för de Gliekung vun en Lien in d
 
 ray-overprescribed-through = De Straal is dör through, endpoint un direction fastleggt. Dat angevene through warrt övergahn.
 
-ray-dimension-mismatch = numDimensions passt nich in ray.
-
 ## `<vector>`
 
 vector-overprescribed-head = De Vekter is dör head, tail un displacement fastleggt. Dat angevene head warrt övergahn.
-
-vector-dimension-mismatch = numDimensions passt nich in vector.
 
 ## Attracting and constraining
 
@@ -479,6 +475,10 @@ composite-circular-dependency =
 reference-no-referent = Keen Objekt för de Verwiesen funnen: `{ $reference }`
 
 reference-multiple-referents = Mehr as een Objekt för de Verwiesen funnen: `{ $reference }`
+
+reference-names-nothing = Keen Objekt för de Verwiesen funnen: `{ $reference }`
+
+reference-names-several = Mehr as een Objekt för de Verwiesen funnen: `{ $reference }`
 
 ## Children that do not match
 

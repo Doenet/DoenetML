@@ -1,0 +1,6 @@
+<!-- from docs/reference/equilibriumCurve.mdx:23 -->
+<graph xMin="-6" xMax="6" yMin="-6" yMax="6">
+  <shortDescription>A solid spline of stable equilibria on the right and a dashed spline of unstable equilibria on the left</shortDescription>
+  <equilibriumCurve through="(1, 2) (3, 4) (2, 6)"><label>stable</label></equilibriumCurve>
+  <equilibriumCurve stable="false" through="(-1, 2) (-3, 4) (-2, 6)"><label>unstable</label></equilibriumCurve>
+</graph>

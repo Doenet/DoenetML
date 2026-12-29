@@ -1,0 +1,333 @@
+import { Callout } from 'nextra/components'
+import { DoenetViewer, DoenetEditor, DoenetExample } from "../../components"
+import { AttrDisplay, PropDisplay } from "../../components"
+
+# How DoenetML works
+
+## Definitions: Components, Attributes, and Properties
+DoenetML is a **markup language** much like HTML. When creating content in DoenetML, you are essentially working with 3 types of data objects:
+
+* **Components** - also called "tags" informally, describe the type of content that is being defined or rendered. Typically, a component will consist of an opening tag `<componentName>` and a closing tag `</componentName>`, with content, content specifications, or other components occuring between these two tags. Some components, if they do not require additional information, may be self-closing, `<componentName/>`.
+
+* **Attributes** - provide information necessary to define the component's desired behavior within the opening tag. The syntax for specifying an attribute is: `<componentName attr="value">`. An attribute written with no value, as in `<math simplify>{:dn}`, turns on an attribute that is true or false, or that gives `true` a meaning of its own (`simplify` is `simplify="full"`). On any other attribute, such as `displayDigits` or `prefill`, it is an error. An attribute written empty, `displayDigits=""`, is read as not written, with a warning.
+
+* **Properties (or Props)** - props are stored information relating to a component that may be accessed by referencing the component by name, followed by the name of the property. 
+
+### Example: Illustration of components, attributes and properties
+```doenet-editor
+<p>This is a graphical component: 
+    <point name="p1">(1,2)</point>
+</p>
+
+<p>"draggable" is an attribute of the point component: 
+    <point name="p2" draggable="false">(-1,-2)</point>
+</p>
+
+<p>"x" is a property of the point component:</p>
+<p>p1.x = $p1.x</p>
+<p>p2.x = $p2.x</p>
+
+<p>Now, observe the points on a graph, and drag them to see their properties change.</p>
+<graph><shortDescription>A graph of two points</shortDescription>$p1 $p2</graph>
+```
+
+The available attributes and properties vary by component. See the [Component Examples](../reference/componentIndex) section for a full listing for each.
+
+<a id="componentTypes"></a>
+## Component Types
+The components in DoeneML can be categorized into several functional types that characterize their most common use-case and functionality. The system presented here is not a formal, programmatic characterization; it is intended to mainly help authors of DoenetML find and select useful components when building activities, and to make learning components easier. 
+
+To see a list of components organized by type, see the [Index by Component Type](../reference/componentTypes.mdx) page.
+
+The different types are:
+
+| Type of Component    | Description                                                                              |
+| -------------------- | ---------------------------------------------------------------------------------------- |
+| [**Paragraph Markup**](../reference/componentTypes.mdx) | used within a paragraph, or `<p>` tag to change the way text is rendered                 |
+| [**Sectional**](../reference/componentTypes#sectionalComponents)        | used to structure content on the page; may have auto-numbering                           |
+| [**Input**](../reference/componentTypes#inputComponents)            | used to gather user-input, such as text-boxes, multiple-choice selections, or checkboxes |
+| [**Graphical**](../reference/componentTypes#graphicalComponents)        | used to render interactive elements on a graph                                           |
+| [**Display Math**](../reference/componentTypes#displayMathComponents)     | used to render LaTeX; does not invoke the CAS                                            |
+| [**Math**](../reference/componentTypes#mathComponents)             | used to define mathematical content; can be symbolic or numerical                        |
+| [**Math Operator**](../reference/componentTypes#mathOperatorComponents)    | used to perform mathematical operations                                                  |
+| [**General Operator**](../reference/componentTypes#generalOperatorComponents) | used to perform operations on math and non-math components                               |
+| [**Logic**](../reference/componentTypes#logicComponents)           | used to define boolean conditions                                                        |
+| [**Evaluation**](../reference/componentTypes#evaluationComponents)       | used with answer validation and awarding of credit                                       |
+| [**Text**](../reference/componentTypes#textComponents)             | any component that uses text strings outside the context of a paragraph                  |
+| [**Subject-specific**](../reference/componentTypes#subjectSpecificComponents) | components that are unique to a specific STEM field, such as chemistry or physics      |
+
+Some components may belong to more than one functional type, such as a `<sequence>`, which can generate either a numerical or a text sequence, or a `<mathInput>` which collects student's mathematical responses and also stores the value as a Math Component for use in computations by the CAS.
+
+## The Computer Algebra System (CAS)
+DoenetML is linked to a CAS which performs the basic computations necessary for the behavior of mathematical and graphical components, as well as answer-checking.
+
+All Math Components and Graphical Components have access to the CAS, which can be used when evaluating or responding to user interactions with these components. For example, when a user drags a `<line>`, dilates a `<circle>`, or updates the coefficient in an equation via a `<mathInput>`, the CAS instantaneously updates all of the stored property data relating to that component.
+
+Mathematical Display components, by contrast, do not access the CAS. 
+
+## Basic Language syntax
+Components can communicate information between one another by means of references. To create a reference, attach a `name` attribute to a defined component following the DoenetML naming convention.
+
+<a id="namingConventions"></a>
+### Naming conventions
+<Callout type="info">
+**DoenetML naming convention:**
+* Can only contain numbers, letters, and underscores
+* Cannot start with an underscore or a number
+* Is case-sensitive
+</Callout>
+
+When you need to access the value of the named component or one of its stored properties, use the notation `$componentName` to create a reference to the component itself, and use the notation `$componentName.propertyName` to create a reference to one of its properties. 
+
+### Example: Referencing the stored value of a named component
+```doenet-editor
+<line name="line1" through="(1,2) (-7,5)"/>
+
+<p>Referencing the line component on a graph:</p>
+<graph><shortDescription>A graph of a line</shortDescription>$line1</graph>
+
+<p>Accessing data from the line component:</p>
+<p>line1.yIntercept = $line1.yIntercept</p>
+```
+
+
+<a id="lists"></a>
+## Writing a list
+
+Many components take a list written as text: a `<list>{:dn}`, the options of a `<select>{:dn}`,
+the values a `<repeat>{:dn}` repeats `for`, the numbers a `<sum>{:dn}` or
+`<sort>{:dn}` works on, and attributes such as `vertices` or `variables`. All
+of them separate the entries by the same rule:
+
+* **Commas if there is one, spaces otherwise.** If the text has a comma
+  outside brackets, the entries are separated by commas, and the spaces around
+  each entry are ignored. Otherwise they are separated by spaces.
+  `x + 1, y` is the two entries `x + 1` and `y`, while `x y z` is three.
+* **Brackets keep their contents together.** No comma or space inside
+  parentheses, square brackets, braces or the angle brackets of a vector
+  (`⟨1, 2⟩`) separates entries, so `f(x, y) z`, `(1, 2), (3, 4)` and
+  `⟨5, 6⟩ (1, 2)` are two entries each. Any closing bracket closes any opening
+  one, so the half-open interval `(1, 2]` is one entry. If the brackets don't
+  balance, they are ignored for the whole list, and Doenet explains this with
+  a warning (an error where the list is an attribute), or, in a list of texts, where such a bracket is valid text, an
+  info.
+  Less-than and greater-than signs `<` `>` and bars `|` are not brackets.
+* **Every comma separates two entries.** A trailing comma (`a, b,`) or two
+  commas in a row (`a,,b`) give an empty entry.
+* **Only the text you write decides.** A reference such as `$a` is part of
+  the entry it is written in (`2$a + 1, 3`), and a comma in its value does not
+  make the list use commas. In `<sum>{:dn}` and the other math and boolean
+  operators, though, each reference is an entry of its own.
+* **A space beside a reference counts.** Outside those operators, in a list
+  separated by spaces, a reference written with no space beside text or
+  another reference is part of the same entry:
+  `<list>2$a</list>{:dn}` is one entry, 2 times the value of `$a`,
+  while `<list>2 $a</list>{:dn}` is two. In a `<list>{:dn}`, the editor points out such an entry with a hint.
+
+Adding one comma changes how the rest of the list is read: `x y, z` is the
+two entries `xy` (the product) and `z`. In a list written between tags,
+anything the rule can't express can be written as children, one per entry.
+
+In an attribute that takes a list, every entry has to be one the attribute takes: one entry
+that isn't, such as the `2` in `parameters="2 y"` of a `<matchesPattern>{:dn}`, is an error at
+the attribute, however many of the others are good.
+
+```doenet-editor
+<p>Spaces: <list name="spaces">x y z</list></p>
+<p>Commas: <list name="commas">x + 1, y, f(x, y)</list></p>
+<p>Intervals: <list type="interval">(1, 2], [3, 4)</list></p>
+<p>The second entry with commas is $commas[2].</p>
+```
+
+<a id="sizes"></a>
+## Sizes: `width` and `height`
+
+Several components let you set their rendered size with a `width` attribute and,
+where a component has a height of its own to set, a `height` attribute:
+`<textInput/>{:dn}`, `<codeEditor/>{:dn}`, `<spreadsheet/>{:dn}`,
+`<tabular/>{:dn}`, `<slider/>{:dn}`, `<sideBySide/>{:dn}`, `<sbsGroup/>{:dn}`,
+`<graph/>{:dn}`, `<image/>{:dn}`, and `<video/>{:dn}`. They all read the value
+the same way, with two exceptions noted at the end of this section.
+
+**A bare number means pixels.** `width="600"` and `width="600px"` are the same
+size. You can also write the size in physical units:
+
+| Value | Meaning |
+| ----- | ------- |
+| `600` | 600 pixels |
+| `600px` | 600 pixels; the unit may also be spelled `pixel` or `pixels`, with or without a space before it |
+| `6in` | 6 inches, or 576 pixels; also spelled `inch` or `inches` |
+| `450pt` | 450 points, or 600 pixels |
+| `15cm` | 15 centimeters, or about 567 pixels; also spelled `centimeter` or `centimeters` |
+| `150mm` | 150 millimeters, the same size; also spelled `millimeter` or `millimeters` |
+| `20em` | 20 times the font size, as in CSS |
+
+A unit may be written in any case: `6IN` is `6in`. The number may be written in
+scientific notation, as in CSS: `1e2px` is 100 pixels. A `height` takes one of
+these sizes. A `width` takes them too, and may instead be written as a percentage.
+
+```doenet-example
+<p>
+  <textInput name="a" width="600"/> <textInput name="b" width="600 pixels"/>
+  <textInput name="c" width="6IN"/> <textInput name="d" width="450pt"/>
+  <textInput name="e" width="1e2px"/>
+</p>
+```
+
+```yaml expect
+expect:
+    shows: "[] [] [] [] []"
+    renders:
+        a: { width: "600px" }
+        b: { width: "600px" }
+        c: { width: "576px" }
+        d: { width: "600px" }
+        e: { width: "100px" }
+```
+
+### Relative sizes
+
+A percentage is measured against the width available to the component — the
+width of the page column it sits in, or of whatever encloses it. It is the one
+form that keeps a component in proportion when the reader's window is narrow,
+so reach for it when a fixed number of pixels would be too wide on a phone:
+
+```doenet-example
+<codeEditor width="50%" height="150px">
+  <p>Half the width of the column, whatever that column turns out to be.</p>
+</codeEditor>
+```
+
+An expanded `<textInput/>{:dn}` takes a percentage the same way, and is 100%
+wide unless you say otherwise. A word-sized input is the exception: it keeps
+whatever width it is given, and the line it sits in closes around it, so a
+percentage there would be a share of a box whose own width depends on the input.
+Give a word-sized input an absolute width.
+
+A percentage is a share of the space there is, so one past `100%` is an error, and
+is read as if it weren't written: the input here is 100% wide. (An entry of `widths` or `margins` is read as written.)
+
+```doenet-example expect-error
+<p><textInput name="wide" expanded width="150%"/></p>
+```
+
+```yaml expect
+expect:
+    renders:
+        wide: { width: "100%" }
+    diagnostics:
+        - { level: error, marks: width="150%" }
+```
+
+A size in `em` is a multiple of the font size, as in CSS, so it grows with the
+text: `width="20em"` is twenty times the font size, whatever the column.
+
+```doenet-example
+<p><textInput name="essay" expanded width="20em" height="6em"/></p>
+```
+
+```yaml expect
+expect:
+    shows: "[]"
+    renders:
+        essay: { width: "20em", height: "6em" }
+```
+
+<Callout type="info">
+A size DoenetML can't use is an error at the attribute, and the component is
+made as if the attribute weren't written, so it keeps its default size: a unit
+it does not recognize (`width="300 furlongs"`), a value that does not begin with
+a number (`width="wide"`), a negative size, and a percentage past `100%`. On a component written with
+`copy`, `copyWithState` or `extend`, such a size is read as if it weren't
+written, so the component keeps the size of what it is made from. A size that
+comes from a reference (`width="$w px"`, or `width="$m"` of a `<math>{:dn}`
+holding `150%`) is read as its value written there, as its value changes too:
+one that can't be used is read as if it weren't written. Each is a warning, not an error: an error comes only from what is
+written, never from a value. Where the value is one that can change, such as
+what is typed in an input, each is an info instead.
+</Callout>
+
+```doenet-example expect-error
+<p>
+  <textInput name="far" width="300 furlongs"/> <textInput name="word" width="wide"/>
+  <textInput name="neg" width="-50px"/>
+</p>
+<p>
+  <textInput name="src" width="250px"/> <textInput name="cp" extend="$src" width="huge"/>
+</p>
+<p>
+  <math name="m">150%</math> <text name="s">wide</text>
+  <textInput name="q" expanded width="$m"/> <textInput name="t" width="$s"/>
+</p>
+<p>
+  <mathInput name="w" prefill="300"/> <textInput name="r" width="$w px"/>
+</p>
+```
+
+```yaml expect
+expect:
+    renders:
+        far: { width: "100px" }
+        word: { width: "100px" }
+        neg: { width: "100px" }
+        cp: { width: "250px" }
+        q: { width: "100%" }
+        t: { width: "100px" }
+        r: { width: "300px" }
+    diagnostics:
+        - { level: error, marks: width="300 furlongs" }
+        - { level: error, marks: width="wide" }
+        - { level: error, marks: width="-50px" }
+        - { level: error, marks: width="huge" }
+        - { level: warning, marks: width="$m" }
+        - { level: warning, marks: width="$s" }
+        - { level: info, marks: width="$w px" }
+steps:
+    - do: typeMath
+      name: w
+      value: "abc"
+      expect:
+          renders:
+              r: { width: "100px" }
+    - do: typeMath
+      name: w
+      value: "200"
+      expect:
+          renders:
+              r: { width: "200px" }
+```
+
+### Sizes that snap to a preset
+
+`<graph/>{:dn}`, `<image/>{:dn}`, and `<video/>{:dn}` are the first exception.
+Their `width` does not set an exact width; it picks the nearest of five
+named sizes, which you can also set directly with their `size` attribute:
+
+| `size` | Width |
+| ------ | ----- |
+| `tiny` | 70 pixels |
+| `small` | 255 pixels |
+| `medium` | 425 pixels |
+| `large` | 595 pixels |
+| `full` | 850 pixels |
+
+So `width="400px"` and `width="50%"` both render one of these components at
+`medium`, 425 pixels wide. Reading back the component's `size` property tells
+you which preset a width landed on.
+
+A percentage means something different here than it does elsewhere. It is a
+share of the 850 pixels of the `full` preset — the widest any component may be —
+rather than of the space around the component, so `width="50%"` picks `medium`
+however narrow the surrounding column happens to be.
+
+An `<image/>{:dn}` drawn on a `<graph/>{:dn}` is the exception to the exception:
+there its `width` is used as given, measured against the graph's own scale
+rather than snapped to a preset.
+
+### Sizes that must be relative
+
+`<sideBySide/>{:dn}` and `<sbsGroup/>{:dn}` are the second exception. They
+divide a row into shares, so their `width`, `widths`, and `margins` are read as
+percentages only. An absolute size there raises a warning and is treated as the
+percentage of the same number, which is rarely what you meant — write
+`width="50%"`, not `width="50"`.

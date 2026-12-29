@@ -9,6 +9,18 @@ export interface UnlabeledGraphicalSVs {
     hidden: boolean;
     layer: number;
     selectedStyle: ResolvedStyleDefinition;
+    /**
+     * For an object drawn as text outside a graph (a point, a vector, a line,
+     * an angle): the text and background colors of its container's style,
+     * which that text is in, not its own (INHERITANCE-1.5).
+     */
+    textStyleWhereDrawn?: Pick<
+        ResolvedStyleDefinition,
+        | "textColor"
+        | "textColorDarkMode"
+        | "backgroundColor"
+        | "backgroundColorDarkMode"
+    >;
 }
 
 /**
@@ -31,6 +43,15 @@ export interface GraphicalLabelSVs {
     labelPosition: LabelPosition;
     applyStyleToLabel: boolean;
     maskLabel: boolean;
+    /**
+     * The text colors the label is drawn in when `applyStyleToLabel` is off:
+     * its `<label>` child's style, which is the object's unless the label
+     * writes its own `styleNumber` (INHERITANCE-1.5, #2695).
+     */
+    labelTextStyle?: Pick<
+        ResolvedStyleDefinition,
+        "textColor" | "textColorDarkMode"
+    >;
 }
 
 /**

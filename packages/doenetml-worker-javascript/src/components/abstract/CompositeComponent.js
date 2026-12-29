@@ -20,6 +20,41 @@ export default class CompositeComponent extends BaseComponent {
         stateVariableDefinitions.fixed.public = false;
         stateVariableDefinitions.fixLocation.public = false;
 
+        // Whether a reference to the component a reference made, by its
+        // name, is hidden by that reference (INHERITANCE-2.4, #2750 item 5): the
+        // `hide` of the composites made for the name, up to the `_copy` that
+        // made them, which is hidden with what it references
+        // (`Copy.hideMadeForName`). `<group name="x2" extend="$s"/>` of a
+        // hidden `<select>` is a group made by a `_copy`, as `<text
+        // name="e2" extend="$s" hide/>` is a text made by a group, which
+        // holds the `hide` written, made by a `_copy`. `null` when the
+        // composites end without one: an authored container's `hide` does
+        // not carry to a reference to what it holds.
+        stateVariableDefinitions.hideMadeForName = {
+            returnDependencies: () => ({
+                hide: {
+                    dependencyType: "stateVariable",
+                    variableName: "hide",
+                },
+                madeFor: {
+                    dependencyType: "sourceCompositeStateVariable",
+                    variableName: "hideMadeForName",
+                },
+            }),
+            definition: ({ dependencyValues }) => ({
+                setValue: {
+                    hideMadeForName:
+                        dependencyValues.madeFor === null ||
+                        dependencyValues.madeFor === undefined
+                            ? null
+                            : Boolean(
+                                  dependencyValues.hide ||
+                                  dependencyValues.madeFor,
+                              ),
+                },
+            }),
+        };
+
         stateVariableDefinitions.replacements = {
             returnDependencies: () => ({
                 replacements: {
@@ -120,32 +155,27 @@ export default class CompositeComponent extends BaseComponent {
     // the static function calculateReplacementChanges.
     replacementsToWithhold = 0;
 
-    get allPotentialRendererTypes() {
-        let allPotentialRendererTypes = super.allPotentialRendererTypes;
+    /**
+     * A composite reaches components along a second kind of link: its
+     * `replacements`, which are spliced in as children of the composite's own
+     * parent. Follow those as well as the children.
+     */
+    addOwnPotentialRendererTypes(rendererTypes, visited) {
+        super.addOwnPotentialRendererTypes(rendererTypes, visited);
 
-        // we still recurse to all children, even though was skipped at base component
-        // due to not having a rendererType
-        for (const childIdxStr in this.allChildren) {
-            let child = this.allChildren[childIdxStr].component;
-            for (let rendererType of child.allPotentialRendererTypes) {
-                if (!allPotentialRendererTypes.includes(rendererType)) {
-                    allPotentialRendererTypes.push(rendererType);
-                }
-            }
-        }
+        // Walk the children here: a composite has no `rendererType`, so the
+        // base implementation returned before reaching them.
+        this.addPotentialRendererTypesFromChildren(rendererTypes, visited);
 
         if (this.replacements) {
             for (let replacement of this.replacements) {
                 if (typeof replacement === "object") {
-                    for (let rendererType of replacement.allPotentialRendererTypes) {
-                        if (!allPotentialRendererTypes.includes(rendererType)) {
-                            allPotentialRendererTypes.push(rendererType);
-                        }
-                    }
+                    replacement.addPotentialRendererTypes(
+                        rendererTypes,
+                        visited,
+                    );
                 }
             }
         }
-
-        return allPotentialRendererTypes;
     }
 }

@@ -48,13 +48,9 @@ line-equation-invalid-format = متغیرات { $variable1 } اور { $variable2
 
 ray-overprescribed-through = شعاع through، endpoint اور direction سے متعین ہے۔ مقرر کردہ through کو نظرانداز کیا جا رہا ہے۔
 
-ray-dimension-mismatch = شعاع میں numDimensions مطابقت نہیں رکھتا۔
-
 ## `<vector>`
 
 vector-overprescribed-head = سمتیہ head، tail اور displacement سے متعین ہے۔ مقرر کردہ head کو نظرانداز کیا جا رہا ہے۔
-
-vector-dimension-mismatch = سمتیے میں numDimensions مطابقت نہیں رکھتا۔
 
 ## Attracting and constraining
 
@@ -469,6 +465,10 @@ composite-circular-dependency =
 reference-no-referent = حوالے کے لیے کوئی مرجع نہیں ملا: `{ $reference }`
 
 reference-multiple-referents = حوالے کے لیے ایک سے زیادہ مرجع ملے: `{ $reference }`
+
+reference-names-nothing = حوالے کے لیے کوئی مرجع نہیں ملا: `{ $reference }`
+
+reference-names-several = حوالے کے لیے ایک سے زیادہ مرجع ملے: `{ $reference }`
 
 ## Children that do not match
 

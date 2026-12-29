@@ -1,0 +1,178 @@
+import { DoenetViewer, DoenetEditor, DoenetExample } from "../../components"
+
+import { ComponentDisplay, AttrPropDisplay } from "../../components"
+
+
+# `<repeatForSequence>{:dn}`
+
+<ComponentDisplay name='repeatForSequence'/>
+
+`<repeatForSequence>{:dn}` is a [General Operator](../concepts/essentialConcepts#component-types)
+component that performs the requested operations in an iterative manner over the sequence specified.
+Its behavior is similar to a for loop in other programming languages.
+
+
+---
+
+
+<AttrPropDisplay name='repeatForSequence'/>
+
+## Examples
+
+### Example: `<repeatForSequence>{:dn}` a set of points within a `<graph>{:dn}`
+
+
+```doenet-editor-horiz
+<graph size="small"><shortDescription>A graph of points along an ellipse</shortDescription>
+  <repeatForSequence 
+    from="0" 
+    to="2pi" 
+    step="pi/4" 
+    valueName="v">
+      <point>(5 cos($v), 5 sin($v))</point>
+  </repeatForSequence>
+</graph> 
+```
+
+```yaml expect
+expect:
+    shows: "[graph: point, point, point, point, point, point, point, point, point]"
+```
+
+
+
+A `<repeatForSequence>{:dn}` can be used to generate multiple graphical elements at 
+once when placed within a `<graph>{:dn}`.
+
+
+
+---
+
+### Example: `<repeatForSequence>{:dn}` a user-specified number of inputs
+
+
+```doenet-editor-horiz
+<p>
+  <mathInput name="n"><label>How many answers do you have?</label></mathInput></p>
+
+<p><m>x = </m>
+<repeatForSequence 
+  name="inputs" 
+  from="1" 
+  to="$n">
+    <mathInput name="answer"><shortDescription>one of the answers</shortDescription></mathInput>
+</repeatForSequence>
+</p>
+
+<p>Here are your answers: 
+  <c>inputs[1]</c> = $inputs[1], 
+  <c>inputs[2]</c> = $inputs[2], 
+  <c>inputs[n]</c> = $inputs[$n]</p>
+```
+
+```yaml expect
+expect:
+    shows: "[] x = Here are your answers: inputs[1] = ＿, inputs[2] = ＿, inputs[n] = ＿"
+    diagnostics:
+        - { level: info, marks: to="$n" }
+        - { level: info, marks: "$inputs[1]" }
+        - { level: info, marks: "$inputs[2]" }
+        - { level: info, marks: "$inputs[$n]" }
+steps:
+    - do: typeMath
+      name: n
+      value: "3"
+      expect:
+          shows: "[3] x = [], [], [] Here are your answers: inputs[1] = [], inputs[2] = [], inputs[n] = []"
+    - do: typeMath
+      name: inputs[2].answer
+      value: "7"
+      expect:
+          shows: "[3] x = [], [7], [] Here are your answers: inputs[1] = [], inputs[2] = [7], inputs[n] = []"
+    - do: typeMath
+      name: inputs[3].answer
+      value: "y"
+      expect:
+          shows: "[3] x = [], [7], [y] Here are your answers: inputs[1] = [], inputs[2] = [7], inputs[n] = [y]"
+```
+
+
+
+A `<repeatForSequence>{:dn}` can be used to generate a user-specified number of `<mathInput>{:dn}` 
+components.
+
+The `<repeatForSequence>{:dn}` component generates an array. Individual entries can be accessed 
+using array notation.
+
+
+---
+
+### Example: Nested `<repeatForSequence>{:dn}` to generate an irregular grid
+
+
+```doenet-example
+<graph xMin="-1" xMax="19" yMin="-1" yMax="12" identicalAxisScales>
+  <shortDescription>A graph of pentagons</shortDescription>
+<repeatForSequence name="shapeGrid" from="3" to="17" step="7" valueName="xC" indexName="i">
+  <repeatForSequence from="2" to="10" step="4" valueName="yC">
+    <regularPolygon numSides="5" center="($xC, $yC)" styleNumber="$i" filled/>
+  </repeatForSequence>
+</repeatForSequence>
+</graph>
+```
+
+```yaml expect
+expect:
+    shows: "[graph: regularPolygon, regularPolygon, regularPolygon, regularPolygon, regularPolygon, regularPolygon, regularPolygon, regularPolygon, regularPolygon]"
+```
+
+
+A `<repeatForSequence>{:dn}` can be nested within another `<repeatForSequence>{:dn}` to iterate
+over a combination of sequences with different ranges and steps.
+
+
+---
+
+### Example: Generate a user-specified number of random `<point>{:dn}` components
+
+```doenet-editor-horiz
+<p>
+  <mathInput name="n"><label>How many points do you want to generate?</label></mathInput></p>
+<em>(Note, more than 10 takes some processing time...)</em>
+
+<graph><shortDescription>A graph of $n random points</shortDescription>
+  <repeatForSequence name="randomPoints" from="1" to="$n">
+    <point>
+      (<sampleRandomNumbers 
+         from="-10" to="10"/>, 
+      <sampleRandomNumbers 
+        from="-10" to="10"/>)
+    </point>
+  </repeatForSequence>
+</graph>
+
+<p>The generated points are: 
+  <c>randomPoints</c> = $randomPoints
+</p>
+
+<p>The <m>n^{th}</m> generated point is: 
+  <c>randomPoints[$n]</c> = $randomPoints[$n]
+</p>
+```
+
+```yaml expect
+expect:
+    shows: "[] (Note, more than 10 takes some processing time...) [graph] The generated points are: randomPoints = The n^{th} generated point is: randomPoints[＿] = ＿"
+    diagnostics:
+        - { level: info, marks: to="$n" }
+        - { level: info, marks: "$randomPoints[$n]" }
+steps:
+    - do: typeMath
+      name: n
+      value: "2"
+      expect:
+          shows: "[2] (Note, more than 10 takes some processing time...) [graph: point, point] The generated points are: randomPoints = «p1», «p2» The n^{th} generated point is: randomPoints[2] = «p2»"
+```
+
+
+A `<repeatForSequence>{:dn}` can be used to generate a user-specified number of randomly placed `<point>{:dn}` components.
