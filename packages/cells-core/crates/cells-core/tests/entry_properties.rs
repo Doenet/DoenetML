@@ -78,3 +78,18 @@ fn an_entry_by_a_reference_has_its_components_property() {
         "false true (3, 4) true true false"
     );
 }
+
+/// A coordinate after a point's `coords` or `xs`, after an index into a
+/// shape's vertices or a line's points, in an attribute and in text, is
+/// that coordinate (NAMES-1.3, #4417).
+#[test]
+fn a_coordinate_after_a_vertexs_coords_is_read() {
+    assert_eq!(
+        shows(
+            r#"<graph decorative><polygon name="pg" vertices="(1,2) (3,4) (5,6)"/><line name="l" through="(7,8) (9,10)"/>
+            <point name="R" x="$pg.vertices[3].coords.x" y="$l.points[2].xs.y"/></graph>
+            <p name="t">$R|$pg.vertices[2].coords.y|$l.points[1].xs.x</p>"#
+        ),
+        "(5, 10)|4|7"
+    );
+}

@@ -2390,6 +2390,33 @@ impl<'a> SourceReader<'a> {
         Ok(Some(IndexPlan::constant(k)))
     }
 
+    /// The coordinate the parts after part `i`, a point, name: `.x` alone,
+    /// or the point's `coords` or `xs` and then `.x`
+    /// (`$pg.vertices[3].coords.x`, NAMES-1.3, #4417). Too deep
+    /// otherwise.
+    #[allow(clippy::too_many_arguments)]
+    fn coord_after(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        names: &[StrId],
+        parts: &[crate::dast::PathPart],
+        i: usize,
+        display: &dyn std::fmt::Display,
+    ) -> Result<Option<IndexPlan>> {
+        let d = self.dast;
+        match parts.len() - i {
+            2 => self.point_part(ar, t, scope, names[i + 1], parts[i + 1], display),
+            3 if matches!(d.strings.get(names[i + 1]).trim(), "coords" | "xs")
+                && d.part_indices(parts[i + 1]).next().is_none() =>
+            {
+                self.point_part(ar, t, scope, names[i + 2], parts[i + 2], display)
+            }
+            _ => Err(Error::PathTooDeep(display.to_string())),
+        }
+    }
+
     /// A permanent info at reference `m`, planned as `r` from template
     /// `t`, when an index of it is read from an input: some values the
     /// reader enters name nothing, and the reference is a blank then. It
@@ -5578,8 +5605,8 @@ impl<'a> SourceReader<'a> {
                                     (Some(expr), None) => {
                                         Some(self.plan_entry_index(ar, t, scope, expr, display)?)
                                     }
-                                    (None, Some(&next)) if i + 2 == parts.len() => {
-                                        self.point_part(ar, t, scope, names[i + 1], next, &display)?
+                                    (None, Some(_)) => {
+                                        self.coord_after(ar, t, scope, names, &parts, i, &display)?
                                     }
                                     (None, None) => None,
                                     _ => return Err(Error::PathTooDeep(display.to_string())),
@@ -5669,8 +5696,8 @@ impl<'a> SourceReader<'a> {
                                     (Some(expr), None) => {
                                         Some(self.plan_entry_index(ar, t, scope, expr, display)?)
                                     }
-                                    (None, Some(&next)) if i + 2 == parts.len() => {
-                                        self.point_part(ar, t, scope, names[i + 1], next, &display)?
+                                    (None, Some(_)) => {
+                                        self.coord_after(ar, t, scope, names, &parts, i, &display)?
                                     }
                                     (None, None) => None,
                                     _ => return Err(Error::PathTooDeep(display.to_string())),
@@ -7179,6 +7206,18 @@ impl<'a> SourceReader<'a> {
                     // A component with no value and no entries. A group of
                     // one passes the index to it (NAMES-1.3), and a
                     // collect or a repeat has items.
+                    // A `<list>` read before it settles as a typed list
+                    // (an extend planned while outlining, `<repeat
+                    // extend="$l[2]"/>`) names an entry, a value: the tag
+                    // made from it says so (COPIES-2.4, #4992).
+                    _ if crate::components::values::list::is_list(
+                        self.outlined(cur_t).elems[e.index()].component_type,
+                    ) =>
+                    {
+                        return Err(Error::Unsupported(format!(
+                            "'${display}': an entry of a <list> read before its type is settled"
+                        )));
+                    }
                     _ if {
                         let ty = self.outlined(cur_t).elems[e.index()].component_type;
                         ty.default_sel().is_none()

@@ -7385,13 +7385,6 @@ expect:
         - { level: error, marks: '<conditionalContent extend="$P.coords"/>', quotes: [<conditionalContent>, "$P.coords"], code: doenet-e0071 }
         - { level: error, marks: '<repeat extend="$l[2]"/>', quotes: [<repeat>, "$l[2]"], code: doenet-e0071 }
         - { level: error, marks: '<select copy="$P.xs[1]"/>', quotes: [<select>, "$P.xs[1]"], code: doenet-e0071 }
-expectedFailures:
-    cells:
-        ref: "#4992"
-        reason: "the repeat made from a list's entry is an error at the index that says nothing of the repeat"
-        fails:
-            - 'after the load: no error at "<repeat extend=\"$l[2]\"/>"'
-            - 'after the load: unexpected error doenet-w0180 at "$l[2]"'
 ```
 
 ```yaml case

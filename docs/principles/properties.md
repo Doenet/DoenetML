@@ -558,13 +558,6 @@ doenetML: |
     <point name="R" x="$pg.vertices[3].coords.x" y="$l.points[1].xs[2]"/></graph>
     <p name="p"><math extend="$l.points[1].xs[1]"/>|<text name="t" extend="$Q.x.latex"/> $t|<math name="a" extend="$pg.vertices[2].coords"/> $a.x|<math>$l.points[1].xs[1] + 1</math></p>
 expect: { renders: { R: { coords: [5, 8] } }, showsOf: [{ name: p, shows: "7|\\frac{1}{2} \\frac{1}{2}|(3, 4) 3|7 + 1" }] }
-expectedFailures:
-    cells:
-        ref: "#4417, #2987"
-        reason: "a coordinate after a vertex's coords, in an attribute, is refused as too deep"
-        fails:
-            - "after the load: renders R: coords is"
-            - 'after the load: unexpected error cells-path-too-deep at "$pg.vertices[3].coords.x"'
 ```
 
 ```yaml case
