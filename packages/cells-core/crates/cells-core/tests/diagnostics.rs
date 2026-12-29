@@ -1801,3 +1801,21 @@ fn a_samplers_count_from_an_input_is_an_info_at_it() {
         .collect();
     assert!(found.contains(&("cells-parameter-may-empty", Some("numSamples".to_string()))));
 }
+
+/// A list operator over a list a reader can empty, alone in brackets, is
+/// the i0064 info at load; one over lists the DoenetML fixes, none
+/// (LISTS-2.9, DIAGNOSTICS-2.9, #3798).
+#[test]
+fn a_list_operator_over_a_list_a_reader_can_empty_in_brackets_is_an_info() {
+    let doc = load(
+        r#"<mathInput name="n" prefill="3"/><setup><list name="pop">30 45 12 60</list><cumulativeSum name="cum">$pop</cumulativeSum><sequence name="draws" from="40" step="40" length="$n"/><searchSorted name="which" target="$draws">$cum</searchSorted><sortIndices name="perm">$pop</sortIndices></setup><p><math>($which)</math><math>($perm)</math><math>($cum)</math></p>"#,
+    )
+    .unwrap();
+    let marked: Vec<String> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "doenet-i0064")
+        .map(|d| d.message.split('`').nth(1).unwrap_or_default().to_string())
+        .collect();
+    assert_eq!(marked, ["$which"]);
+}

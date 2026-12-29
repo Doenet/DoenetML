@@ -358,8 +358,10 @@ pub(super) fn plan_as(
                 let message =
                     format!("Invalid format for equation of line in variables {vx} and {vy}.");
                 let args = [("variable1", vx.to_string()), ("variable2", vy.to_string())];
+                // Written in `equation`, an error at it, read as not
+                // written (DIAGNOSTICS-2.8, #5234); as content, a warning.
                 if attrs.equation.is_some() {
-                    ctx.warn_at_attribute("equation", "doenet-w0004", &message, &args);
+                    ctx.error_at_attribute("equation", "doenet-w0004", &message, &args);
                 } else {
                     ctx.warn_with("doenet-w0004", &message, &args);
                 }

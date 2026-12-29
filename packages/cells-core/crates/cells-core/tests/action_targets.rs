@@ -193,7 +193,9 @@ fn a_point_given_by_another_one_keeps_its_dimension() {
         <point name="Pc" coords="$P"/><point name="Pe" extend="$P"/><vector name="W" displacement="$V"/></graph>
         <mathInput name="mi">(1,2)</mathInput><point name="Pmi" coords="$mi"/>
         <math name="m">(1,2)</math><point name="Pm" coords="$m"/>"#;
-    // A math given as coordinates is a value, which decides them.
+    // A math given as coordinates is a value, which decides them: an
+    // info at load, as the click changes nothing while the dimension
+    // differs (#5179).
     for (target, error) in [
         ("$Pc", true),
         ("$Pe", true),
@@ -204,7 +206,13 @@ fn a_point_given_by_another_one_keeps_its_dimension() {
         let told = told(&format!(
             r#"{base}<updateValue name="u" target="{target}" newValue="(4,5,6)"/>"#
         ));
-        assert_eq!(told.len(), usize::from(error), "{target}: {told:?}");
+        assert_eq!(told.len(), 1, "{target}: {told:?}");
+        let code = if error {
+            "cells-action-never-acts"
+        } else {
+            "doenet-w0223"
+        };
+        assert_eq!(told[0].0, code, "{target}: {told:?}");
     }
 }
 

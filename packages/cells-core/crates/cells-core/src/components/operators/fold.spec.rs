@@ -292,7 +292,8 @@ spec! {
         doenet r#"<sum name="s" functionSymbols="h  k,m">1 2</sum><abs name="a">x</abs>
                   <mathInput name="mi" functionSymbols="h k"><label>m</label></mathInput>
                   <text name="t">$s.functionSymbols | $a.functionSymbols | $mi.functionSymbols</text>"#;
-        expect { "t.value" = "h  k, m | f, g | h, k" }
+        // Spaces that meet in a text are one (VALUES-2.10).
+        expect { "t.value" = "h k, m | f, g | h, k" }
     }
 
     case "its operands read as its splitSymbols and functionSymbols say" {

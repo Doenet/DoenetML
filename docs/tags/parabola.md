@@ -99,12 +99,6 @@ expectedFailures:
         fails:
             - 'after the load: no error at "through=\"3\""'
             - 'after the load: no error at "vertex=\"3\""'
-    cells:
-        ref: "#5234"
-        reason: "the error for vertex is at the parabola"
-        fails:
-            - 'after the load: no error at "vertex=\"3\""'
-            - 'after the load: unexpected error cells-bad-math at "<parabola name=\"r\" vertex=\"3\"/>"'
 ```
 
 ### parabola.vertex: a vertex alone, or a vertex and one point

@@ -623,6 +623,19 @@ impl<'a> PlanCtx<'_, 'a> {
         wiring: &mut ElemWiring,
         show: impl Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
     ) -> Result<Option<Source>> {
+        self.content_joined_by(v, wiring, show, crate::program::texts::Sep::Empty)
+    }
+
+    /// [`Self::content_joined`], its parts joined by `sep`: a `<text>`'s
+    /// by [`Sep::Spaced`](crate::program::texts::Sep::Spaced), where
+    /// spaces that meet are one (VALUES-2.10).
+    pub(crate) fn content_joined_by(
+        &mut self,
+        v: &ValueChildren,
+        wiring: &mut ElemWiring,
+        show: impl Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
+        sep: crate::program::texts::Sep,
+    ) -> Result<Option<Source>> {
         let scope = self.scope_for(&v.nodes);
         let copied =
             (self.referents.iter()).any(|b| v.nodes.first().is_some_and(|n| b.subtree.contains(n)));
@@ -682,7 +695,7 @@ impl<'a> PlanCtx<'_, 'a> {
             };
             parts.push(wiring.hidden(source));
         }
-        Ok(self.joined_parts(parts))
+        Ok(self.joined_parts_by(parts, sep))
     }
 
     /// Whether reference `p` names a group of several written with text
@@ -730,6 +743,15 @@ impl<'a> PlanCtx<'_, 'a> {
     /// `parts`, hidden ports, joined with no separator; the empty text
     /// for none, None for more than a join takes.
     fn joined_parts(&mut self, parts: Vec<Port>) -> Option<Source> {
+        self.joined_parts_by(parts, crate::program::texts::Sep::Empty)
+    }
+
+    /// [`Self::joined_parts`], joined by `sep`.
+    fn joined_parts_by(
+        &mut self,
+        parts: Vec<Port>,
+        sep: crate::program::texts::Sep,
+    ) -> Option<Source> {
         if parts.len() > usize::from(u8::MAX) {
             return None;
         }
@@ -741,7 +763,7 @@ impl<'a> PlanCtx<'_, 'a> {
         let join = SymKind::JoinWith {
             n: byte(parts.len()),
             kinds: 0,
-            sep: crate::program::texts::Sep::Empty,
+            sep,
         };
         Some(Source::computed(OpSpec::Sym(join), parts))
     }
@@ -1949,6 +1971,13 @@ impl<'a> PlanCtx<'_, 'a> {
         Some(format!("$${}", d.macro_written(m)))
     }
 
+    /// Whether the element is the `<evaluate>` a function macro (`$$f(2)`)
+    /// stands for, not one written as a tag.
+    pub(crate) fn written_as_call(&self) -> bool {
+        let n = self.node();
+        n != NodeId::NONE && self.p.rd.dast.is_from_function_macro(n)
+    }
+
     /// Reference `p` to an element child that is notation a math reads as
     /// math (an `<m>`, #3163), as one to its `math`; None for any other.
     pub(crate) fn notation_math(&mut self, p: RefId) -> Option<RefId> {
@@ -2190,6 +2219,30 @@ impl<'a> PlanCtx<'_, 'a> {
                 .map(|(k, v)| (k, crate::diagnostics::Arg::List(v))),
         );
         self.p.ar.warn_with_args(node, code, message, all)
+    }
+
+    /// [`Self::warn_listing`] as an error at the element, which is built
+    /// with no value where the cause is (DIAGNOSTICS-2.8, #5234).
+    pub(crate) fn error_listing(
+        &mut self,
+        code: &'static str,
+        message: &str,
+        args: &[(&'static str, String)],
+        lists: Vec<(&'static str, Vec<String>)>,
+    ) {
+        let node = self.node();
+        if node == NodeId::NONE {
+            return;
+        }
+        let mut d = Diagnostic::warning(code, Some(node), message.into());
+        d.kind = crate::diagnostics::Kind::Error;
+        d.args = crate::diagnostics::texts(args.to_vec());
+        d.args.extend(
+            lists
+                .into_iter()
+                .map(|(k, v)| (k, crate::diagnostics::Arg::List(v))),
+        );
+        self.p.ar.report(d);
     }
 
     /// That the element's content isn't used, its attributes giving all it
@@ -3299,6 +3352,18 @@ impl<'a> PlanCtx<'_, 'a> {
         node != NodeId::NONE && (nodes.iter()).all(|n| self.p.rd.dast.children(node).contains(n))
     }
 
+    /// Whether the element's children as written are spaces or line
+    /// breaks alone, one at least (`<text>   </text>`, VALUES-2.10).
+    pub(crate) fn writes_only_spaces(&self) -> bool {
+        let node = self.node();
+        let d = self.p.rd.dast;
+        node != NodeId::NONE
+            && !d.children(node).is_empty()
+            && d.children(node).iter().all(|&c| {
+                d.kind(c) == NodeKind::Text && !d.str(c).is_empty() && d.str(c).trim().is_empty()
+            })
+    }
+
     /// The element's own children as written, blanks left out: what a
     /// container's value props read as its content (a `<cell>`'s `text`,
     /// `math`). None written for a clone.
@@ -3472,6 +3537,33 @@ impl<'a> PlanCtx<'_, 'a> {
             .iter()
             .find(|&&n| d.kind(n) == NodeKind::Macro)
             .map(|&n| format!("${}", d.macro_written(n)))
+    }
+
+    /// Whether reference `p` names an element whole, with no property.
+    pub(crate) fn ref_prop_is_none(&self, p: RefId) -> bool {
+        self.p.ar.refs[p.index()].prop.is_none()
+    }
+
+    /// Whether the point or vector reference `p` names takes its
+    /// coordinates from a value that can change (`coords="$mi"` of a
+    /// `<mathInput>`, or of a `<math>`): its dimension is that value's
+    /// (#5179).
+    pub(crate) fn dims_from_a_value(&self, p: RefId) -> bool {
+        let Some(row) = self.ref_written_row(p) else {
+            return false;
+        };
+        let (rd, node) = (&self.p.rd, row.node);
+        if node == NodeId::NONE {
+            return false;
+        }
+        let d = rd.dast;
+        ["coords", "displacement", "head", "tail"]
+            .iter()
+            .any(|name| {
+                d.attr_peek(node, name).is_some_and(|a| {
+                    (d.attr_children(a).iter()).any(|&n| d.kind(n) == NodeKind::Macro)
+                })
+            })
     }
 
     /// The entry `[k]` reference `p` names of a list written in it, as text,
@@ -7030,7 +7122,7 @@ impl<'a> PlanCtx<'_, 'a> {
         // The reference written in that math, as its own template plans
         // it: a math cloned into several templates (a setup's group, read
         // in each case) has a plan of it in each (#5300).
-        let q = math.children.iter().find_map(|c| match *c {
+        let planned = math.children.iter().find_map(|c| match *c {
             Child::Macro(id) if self.p.rd.ref_children(mt)[id.index()].node == lone => {
                 match self.p.tables[mt.index()].ref_child_plans.get(id.index()) {
                     Some(&RefChildPlan::Ref(q)) => Some(q),
@@ -7038,6 +7130,13 @@ impl<'a> PlanCtx<'_, 'a> {
                 }
             }
             _ => None,
+        });
+        // Not planned there yet: a plan of the node that names rows that
+        // template has, read from it.
+        let q = planned.or_else(|| {
+            (0..self.p.ar.refs.len())
+                .map(RefId::from_index)
+                .find(|q| self.p.ar.refs[q.index()].node == lone && self.fits(mt, *q))
         })?;
         let r = &self.p.ar.refs[q.index()];
         let whole =
@@ -7045,6 +7144,30 @@ impl<'a> PlanCtx<'_, 'a> {
         whole
             .then(|| self.starts_as_within(mt, q, hops - 1))
             .flatten()
+    }
+
+    /// Whether every element plan `q` names by its steps, read from template
+    /// `from`, is a row of the template it is read in: a plan of a node
+    /// cloned into several templates may be another's.
+    fn fits(&self, from: TemplateId, q: RefId) -> bool {
+        let rd = &self.p.rd;
+        let plan = &self.p.ar.refs[q.index()];
+        let mut at = from;
+        for _ in 0..plan.hops {
+            match rd.template_parent(at) {
+                Some((pt, _)) => at = pt,
+                None => return false,
+            }
+        }
+        for step in &plan.steps {
+            match *step {
+                Step::Elem(x) if x.index() >= rd.elem_count(at) => return false,
+                Step::Elem(_) => {}
+                // Past an element step into another template: not followed.
+                _ => break,
+            }
+        }
+        true
     }
 
     /// Whether the choice input `p` names, and no property of it, starts
@@ -7554,6 +7677,19 @@ impl<'a> PlanCtx<'_, 'a> {
         rd.dast
             .attr(node, name)
             .is_some_and(|a| rd.reads_an_input(self.t, scope, rd.dast.attr_children(a)))
+    }
+
+    /// Whether the element's own content, as written, reads an input by
+    /// any chain of references (`<mean><sequence length="$n"/></mean>`):
+    /// what a reader enters decides it (DIAGNOSTICS-2.2, #4235).
+    pub(crate) fn content_reads_an_input(&self) -> bool {
+        let node = self.node();
+        let rd = &self.p.rd;
+        if node == NodeId::NONE {
+            return false;
+        }
+        let scope = rd.own_row(self.t, self.e).name_scope;
+        rd.reads_an_input(self.t, scope, rd.dast.children(node))
     }
 
     /// [`Self::info_at_attribute`] at attribute `name` where what a reader

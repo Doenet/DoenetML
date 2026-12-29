@@ -6507,12 +6507,6 @@ expectedFailures:
             - 'after step 2 (reload): no info at "<point name=\"P\" extend=\"$g\"/>"'
             - 'after step 3 (typeMath): no info at "<point name=\"P\" extend=\"$g\"/>"'
             - 'after step 4 (setBoolean): no info at "<point name=\"P\" extend=\"$g\"/>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<point name=\"P\" extend=\"$g\"/>"'
-            - 'no info at "<point name=\"Q\" extend=\"$g\"/>"'
 ```
 
 ---

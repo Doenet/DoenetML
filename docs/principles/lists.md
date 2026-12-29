@@ -1239,11 +1239,6 @@ expectedFailures:
             - 'no info at "$which[2]"'
             - 'no info at "$which"'
             - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#5180, #3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$which"'
 ```
 
 ```yaml case
@@ -12715,12 +12710,6 @@ expectedFailures:
         reason: "no diagnostic"
         fails:
             - 'after the load: no error at "forObject=\"$pl[2]\""'
-    cells:
-        ref: "#5234"
-        reason: "a warning at the label"
-        fails:
-            - 'after the load: no error at "forObject=\"$pl[2]\""'
-            - 'after the load: unexpected warning cells-legend-label-unpaired at "<label forObject=\"$pl[2]\">elsewhere</label>"'
 ```
 
 ```yaml case
@@ -13398,20 +13387,15 @@ expect:
         - { ref: $ch15.text, value: "2" }
 expectedFailures:
     cells:
-        ref: "#2982, #4178, #4278, #4502"
-        reason: "hidden content in a typed list is drawn and counts in a choice's text, a group of a list in a list is a list of lists, and an entry's hide and hidden in a sort of a repeat or of a group holding a list are refused: the sort doesn't read their entries' own hides, as are those of an entry of a collect in a list"
+        ref: "#2982, #5391"
+        reason: "a choice's text counts the content of a hidden collect in a typed list (#2982); a group of one list in a sort is a list of lists by LISTS-2.11, which this case doesn't expect (spec question #5391)"
         fails:
             - 'after the load: shows'
             - 'after the load: $ch3.text is'
             - 'after the load: $ch14.text is'
-            - 'after the load: unexpected error cells-path-too-deep at "$m9[1].hide"'
-            - 'after the load: unexpected error cells-path-too-deep at "$m9[1].hidden"'
             - 'after the load: unexpected error cells-list-of-lists at "<group hide><numberList>1</numberList></group>"'
             - 'after the load: unexpected error cells-path-too-deep at "$m14[1].hide"'
             - 'after the load: unexpected error cells-path-too-deep at "$m14[1].hidden"'
-            - 'after the load: unexpected error cells-path-too-deep at "$m3[1].hide"'
-            - 'after the load: unexpected error cells-path-too-deep at "$m3[1].hidden"'
-            - 'after the load: unexpected error cells-unsupported at "$m3[1]"'
 ```
 
 ```yaml case
@@ -13446,12 +13430,10 @@ expect:
         - { ref: $ch12.text, value: "2" }
 expectedFailures:
     cells:
-        ref: "#4178, #4502"
-        reason: "a hidden repeat's item of a shuffle is drawn and counts in a choice's text, and an entry's hide and hidden are refused: the shuffle doesn't read a repeat's items' hides"
+        ref: "ADR 0037, ADR 0085"
+        reason: "the hidden item lands elsewhere in this variant's order, as every draw differs between the cores (ADR 0037, ADR 0085)"
         fails:
             - 'after the load (variant 2): shows'
-            - 'after the load (variant 2): unexpected error cells-path-too-deep at "$m12[1].hide"'
-            - 'after the load (variant 2): unexpected error cells-path-too-deep at "$m12[1].hidden"'
 ```
 
 ```yaml case

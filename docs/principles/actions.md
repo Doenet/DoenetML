@@ -1613,14 +1613,6 @@ expectedFailures:
             - 'after step 1 (click): shows'
             - 'after step 2 (typeText): shows'
             - 'no info at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$t\"/>"'
-    cells:
-        ref: "#5179"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'after the load: no info at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$t\"/>"'
-            - 'after step 1 (click): no info at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$t\"/>"'
-            - 'after step 2 (typeText): no info at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$t\"/>"'
-            - 'after step 3 (click): no info at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$t\"/>"'
 ```
 
 ```yaml case

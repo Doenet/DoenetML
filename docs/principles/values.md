@@ -2636,12 +2636,6 @@ expectedFailures:
         fails:
             - 'no error at "<vector name=\"xh\" x=\"3\" head=\"5\"/>"'
             - 'unexpected warning doenet-w0008 at "<vector name=\"xh\" x=\"3\" head=\"5\"/>"'
-    cells:
-        ref: "#5234"
-        reason: "a warning at the vector, with no error box"
-        fails:
-            - 'no error at "<vector name=\"xh\" x=\"3\" head=\"5\"/>"'
-            - 'unexpected warning doenet-w0008 at "<vector name=\"xh\" x=\"3\" head=\"5\"/>"'
 ```
 
 ```yaml case
@@ -4419,12 +4413,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after the load: $t is"
-    cells:
-        ref: "#21"
-        reason: "the value keeps every space, and numCharacters is 3, that of the trimmed text"
-        fails:
-            - "after the load: shows"
-            - "after the load: $t is"
 ```
 
 ```yaml case
@@ -4436,11 +4424,6 @@ expect:
     references: [{ ref: $t, value: "Total: " }]
 expectedFailures:
     js:
-        ref: "#21"
-        reason: "the value keeps every space written"
-        fails:
-            - "after the load: $t is"
-    cells:
         ref: "#21"
         reason: "the value keeps every space written"
         fails:
@@ -4468,11 +4451,6 @@ expectedFailures:
         reason: "the value keeps every space and line break written"
         fails:
             - "after the load: $t is"
-    cells:
-        ref: "#21"
-        reason: "the value keeps every space and line break written"
-        fails:
-            - "after the load: $t is"
 ```
 
 ```yaml case
@@ -4482,11 +4460,6 @@ doenetML: |
 expect: { references: [{ ref: $u, value: "hello there" }] }
 expectedFailures:
     js:
-        ref: "#21"
-        reason: "both spaces are kept"
-        fails:
-            - 'after the load: $u is'
-    cells:
         ref: "#21"
         reason: "both spaces are kept"
         fails:
@@ -4503,14 +4476,6 @@ expectedFailures:
     js:
         ref: "#21"
         reason: "every space is kept"
-        fails:
-            - 'after the load: $s is'
-            - 'after the load: $l[1] is'
-            - 'after the load: $ti is'
-            - 'after the load: $tj is'
-    cells:
-        ref: "#21"
-        reason: "every space is kept, and a text of only spaces is empty"
         fails:
             - 'after the load: $s is'
             - 'after the load: $l[1] is'

@@ -534,6 +534,15 @@ impl<'a> Planning<'a> {
                 ListPiece::Text(_) | ListPiece::Math(_) => (Some(1), None),
                 ListPiece::Element(q) => match self.splice_within(rt, *q, &mut visiting, false) {
                     Splice::Entries(n) => (Some(n), None),
+                    // A collect whose source says what it gathers: so
+                    // many entries, each a gathered component, hidden
+                    // where the collect is.
+                    _ if let Some((qt, qx)) = self.rd.static_target(&self.ar, rt, *q)
+                        && matches!(self.rd.referent_row(qt, qx).body, Body::Collect { .. })
+                        && let Some(n) = self.rd.gathered_count(&mut self.ar, qt, qx) =>
+                    {
+                        (Some(n), None)
+                    }
                     // One component, unless it lists entries not fixed (a
                     // collect, a repeat).
                     _ => {

@@ -349,12 +349,6 @@ expectedFailures:
         fails:
             - 'no error at "forAnswer=\"$m\""'
             - 'unexpected warning doenet-w0270 at "forAnswer=\"$m\""'
-    cells:
-        ref: "#5234"
-        reason: "a warning, with no error box"
-        fails:
-            - 'no error at "forAnswer=\"$m\""'
-            - 'unexpected warning doenet-w0270 at "forAnswer=\"$m\""'
 ```
 
 ```yaml case

@@ -130,7 +130,26 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .collect(),
     );
     let through_ports: Vec<[Port; 2]> = wiring.items().collect();
-    let vertex = super::in_plane(ctx, "vertex", attrs.vertex)?;
+    // A `vertex` that isn't a point is an error at it, and the parabola is
+    // made as if it weren't written (DIAGNOSTICS-2.8, #5234).
+    let vertex = match attrs.vertex {
+        Some(PointAttr::NotAPoint(error)) => {
+            ctx.error_not_boxing(&crate::error::Error::AtAttr {
+                attr: "vertex".into(),
+                error: Box::new(error),
+            });
+            None
+        }
+        // Three coordinates are a point in space, its third dropped.
+        Some(PointAttr::OtherDims(coords, error)) if coords.len() != 3 => {
+            ctx.error_not_boxing(&crate::error::Error::AtAttr {
+                attr: "vertex".into(),
+                error: Box::new(error),
+            });
+            None
+        }
+        given => super::in_plane(ctx, "vertex", given)?,
+    };
     let unsupported = match (&vertex, through.len()) {
         (Some(_), n) if n > 1 => Some(VERTEX_AND_POINTS),
         (None, n) if n > 3 => Some(TOO_MANY_POINTS),

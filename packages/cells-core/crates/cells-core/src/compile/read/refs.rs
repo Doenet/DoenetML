@@ -1736,7 +1736,7 @@ impl<'a> SourceReader<'a> {
                         .macro_parts(m)
                         .all(|part| self.dast.part_indices(part).next().is_none());
                 if !in_copy && !self.through_record(t, scope, m) {
-                    self.info_index_from_input(ar, t, r, m);
+                    self.info_index_from_input(ar, t, scope, r, m);
                 }
                 self.check_grid_address(ar, t, r, m);
                 if self.check_coord_index(ar, t, r, m)
@@ -2448,6 +2448,7 @@ impl<'a> SourceReader<'a> {
         &self,
         ar: &mut Arenas,
         t: TemplateId,
+        scope: ElemId,
         r: RefId,
         m: NodeId,
     ) {
@@ -2476,11 +2477,28 @@ impl<'a> SourceReader<'a> {
                     )
             });
         let written = || self.dast.macro_written(m);
+        // One written as an expression or a tag (`$l[round($s+3)]`,
+        // `$l[<number>$i</number>]`), which the plan holds as a number of
+        // its own: what its source reads.
+        let from_input = from_input
+            .map(|c| ar.ref_display(self.dast, c))
+            .or_else(|| {
+                plan.entries
+                    .iter()
+                    .any(|e| {
+                        e.index
+                            .terms
+                            .iter()
+                            .any(|term| matches!(term, IndexTerm::Cell(..)))
+                    })
+                    .then(|| self.index_input(t, scope, m))
+                    .flatten()
+            });
         let message = match from_input {
             Some(c) => format!(
                 "'${}' names nothing for some values of '${}', which a reader enters: it shows a blank then",
                 written(),
-                ar.ref_display(self.dast, c)
+                c
             ),
             // An index into a repeat or a list whose length is read from
             // an input: past the length a reader enters, it names nothing.
@@ -2989,6 +3007,42 @@ impl<'a> SourceReader<'a> {
             && self.dast.attr_peek(el.node, "list").is_some()
     }
 
+    /// The first reference written in an index of macro `m` (in template
+    /// `t`, scope `scope`), at any depth of the tags written there, that
+    /// names what reads an input, as written without its `$`.
+    fn index_input(&self, t: TemplateId, scope: ElemId, m: NodeId) -> Option<String> {
+        let d = self.dast;
+        let indices = |n: NodeId| {
+            d.macro_parts(n)
+                .flat_map(|part| d.part_indices(part).flatten().copied().collect::<Vec<_>>())
+                .collect::<Vec<_>>()
+        };
+        let mut stack = indices(m);
+        let mut seen = 0;
+        while let Some(n) = stack.pop() {
+            seen += 1;
+            if seen > 256 {
+                return None;
+            }
+            match d.kind(n) {
+                NodeKind::Macro => {
+                    let found = self
+                        .lookup_in_doc(t, scope, d.macro_path(n)[0], 0, n)
+                        .ok()
+                        .flatten()
+                        .is_some_and(|(hops, e)| self.reads_input(self.template_up(t, hops), e, 0));
+                    if found {
+                        return Some(d.macro_written(n));
+                    }
+                    stack.extend(indices(n));
+                }
+                NodeKind::Element => stack.extend(d.children(n).iter().copied()),
+                _ => {}
+            }
+        }
+        None
+    }
+
     /// Whether reference `m` is what a `copy` attribute copies: a copy keeps
     /// the value it took once its source has none (SAVING-2.1).
     fn copies_whole(&self, m: NodeId) -> bool {
@@ -3431,6 +3485,77 @@ impl<'a> SourceReader<'a> {
                     .all(|&c| matches!(d.kind(c), NodeKind::Text)))
     }
 
+    /// What gives entry `k` (1 the first) of typed list `e` of template
+    /// `t` holding plain words and at least one collect whose source says
+    /// what it gathers: the collect, where the component it gathers there
+    /// writes no `hide`, or none for a word of the list's own text. None
+    /// for anything else.
+    fn gathered_entry(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        e: ElemId,
+        k: i64,
+    ) -> Option<Option<ElemId>> {
+        let d = self.dast;
+        let el = self.outlined(t).elems[e.index()].clone();
+        if !crate::components::values::list::holds_sources(el.component_type)
+            || el.extend.is_some()
+            || el.cloned
+            || el.node == NodeId::NONE
+            || el.source() != NodeId::NONE
+        {
+            return None;
+        }
+        let mut k = usize::try_from(k).ok()?.checked_sub(1)?;
+        // Whether entry `k` is a word, and whether a collect is written.
+        let (mut word, mut collects) = (false, false);
+        for &c in d.children(el.node) {
+            match d.kind(c) {
+                NodeKind::Text => {
+                    let text = d.str(c);
+                    if !text
+                        .chars()
+                        .all(|ch| ch.is_alphanumeric() || ch.is_whitespace())
+                    {
+                        return None;
+                    }
+                    let n = text.split_whitespace().count();
+                    if k < n {
+                        word = true;
+                    }
+                    k = k.saturating_sub(n);
+                }
+                NodeKind::Element => {
+                    let x = el.children.iter().find_map(|ch| match ch {
+                        Child::Elem(x) if self.outlined(t).elems[x.index()].node == c => Some(*x),
+                        _ => None,
+                    })?;
+                    if !matches!(self.outlined(t).elems[x.index()].body, Body::Collect { .. }) {
+                        return None;
+                    }
+                    let members = self.gathered_members(ar, t, x)?;
+                    collects = true;
+                    if word {
+                        continue;
+                    }
+                    if k < members.len() {
+                        let (mt, me) = members[k];
+                        let member = &self.outlined(mt).elems[me.index()];
+                        if member.node == NodeId::NONE || d.attr_peek(member.node, "hide").is_some()
+                        {
+                            return None;
+                        }
+                        return Some(Some(x));
+                    }
+                    k -= members.len();
+                }
+                _ => return None,
+            }
+        }
+        (word && collects).then_some(None)
+    }
+
     /// The reference written `k`-th in typed list row `el`, written in
     /// place with nothing but references, each naming one component that
     /// is no list or group: its plan, the `k`-th entry's source (#4378).
@@ -3548,7 +3673,11 @@ impl<'a> SourceReader<'a> {
         if !children.is_empty() {
             return children.iter().all(|c| match c {
                 Child::Text(_) => true,
-                Child::Elem(k) => self.plain_operand(t, *k, 0) || self.typed_list_known(t, *k),
+                Child::Elem(k) => {
+                    self.plain_operand(t, *k, 0)
+                        || self.typed_list_known(t, *k)
+                        || self.repeat_operand(t, *k)
+                }
                 Child::Macro(_) => false,
             });
         }
@@ -3568,6 +3697,26 @@ impl<'a> SourceReader<'a> {
             }
         }
         any
+    }
+
+    /// Whether element `k` of template `t` is a repeat whose iterations
+    /// each hold components that hide by their own `hide` alone
+    /// ([`Self::plain_operand`]), each one operand hidden also where the
+    /// repeat is, as an ordered list reads them (`path_hides`, #4178).
+    fn repeat_operand(&self, t: TemplateId, k: ElemId) -> bool {
+        let el = &self.outlined(t).elems[k.index()];
+        let Body::Repeat { template } = el.body else {
+            return false;
+        };
+        let kids = &self.outlined(template).children;
+        !el.cloned
+            && el.extend.is_none()
+            && kids.iter().any(|c| matches!(c, Child::Elem(_)))
+            && kids.iter().all(|c| match c {
+                Child::Elem(x) => self.plain_operand(template, *x, 0),
+                Child::Text(s) => self.dast.strings.get(*s).trim().is_empty(),
+                Child::Macro(_) => false,
+            })
     }
 
     /// Whether element `k` of template `t` hides by its own `hide` alone,
@@ -3759,6 +3908,40 @@ impl<'a> SourceReader<'a> {
                 words: None,
                 is_number: false,
             });
+            return Some(r);
+        }
+        // An entry a collect written in this list gives, where its source
+        // says what it gathers (`<textList><collect hide .../> r</textList>`,
+        // #2982): the gathered component's, of no hide of its own unless
+        // it writes one, which isn't read here, and hidden where the
+        // collect is (INHERITANCE-2.4); or a word of the list's text
+        // beside it, hidden with the list.
+        if !list_ty.def().flags.takes_no_whole_write
+            && let [only] = &plan.entries[..]
+            && let Some(k) = only.index.constant_value()
+            && let Some(x) = self.gathered_entry(ar, rt, e, k)
+        {
+            // A word of the list's own text beside: hidden with the list.
+            let x = x.unwrap_or(e);
+            let ty = self.outlined(rt).elems[x.index()].component_type;
+            let hidden = RefProp::named(ty, "hidden")?;
+            let plan = &mut ar.refs[r.index()];
+            plan.node = m;
+            if name == "hidden" {
+                *plan.steps.last_mut()? = Step::Elem(x);
+                plan.entries.clear();
+                plan.prop = Some(hidden);
+            } else {
+                plan.then = Some(ValueText {
+                    latex: false,
+                    boolean: false,
+                    number: false,
+                    hide: true,
+                    entry_hide: None,
+                    words: None,
+                    is_number: false,
+                });
+            }
             return Some(r);
         }
         // An entry a list written in this one makes from its text: no

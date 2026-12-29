@@ -146,7 +146,11 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // interpolated function's pieces (`evalExpr`), which an evaluation
     // and the curve take on the piece's domain and the formula can't
     // write (`sym::piecewise::cases`).
+    // Whether each piece is a piecewise function, whose pieces its extrema
+    // search in its place (`Pieces::Nested`).
+    let mut nested = Vec::new();
     for piece in &children {
+        nested.push(piece.ty == ComponentType::PiecewiseFunction);
         for name in std::iter::once("evalExpr").chain(crate::components::FUNCTION_PROPS) {
             let port = piece
                 .prop(name)
@@ -164,6 +168,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .chain(crate::components::FUNCTION_PROPS)
             .all(|name| ty.prop_index(name).is_some())
     {
+        nested.push(ty == ComponentType::PiecewiseFunction);
         for name in std::iter::once("evalExpr").chain(crate::components::FUNCTION_PROPS) {
             let r = ctx.with_prop(p, name)?;
             let port = wiring.hidden(Source::reference(r));
@@ -202,12 +207,20 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         at.domainMinClosed,
         at.domainMaxClosed,
     ];
-    f.extend(pieces.iter().copied());
+    for (piece, &nested) in pieces
+        .as_chunks::<{ crate::program::PIECE_CELLS }>()
+        .0
+        .iter()
+        .zip(&nested)
+    {
+        f.extend_from_slice(piece);
+        f.push(wiring.hidden_wire(Wire::constant(if nested { 1.0 } else { 0.0 })));
+    }
     let extrema = curve::plan_extrema(
         &mut wiring,
         at.xscale,
         f,
-        crate::sym::extrema::Pieces::Piecewise,
+        crate::sym::extrema::Pieces::Nested,
     );
     let (domain, given) = plan_domain(ctx, &mut wiring, attrs.domain.as_deref())?;
     let [d0, d1, d2, d3] = if given || n == 0 {

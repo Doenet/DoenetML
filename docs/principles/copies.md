@@ -1848,7 +1848,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#4378"
-        reason: "a property after an index into a list is refused, so an entry's anchor can't be read"
+        reason: "needs per-row essential anchor state (state.rs): a sorted row has no anchor of its own, so a property after an index into it is refused"
         fails:
             - 'after step 1 (drag): $c[1].anchor is'
             - 'after step 2 (click): $c[1].anchor is'
@@ -2689,15 +2689,6 @@ doenetML: |
 expect:
     showsOf:
         - { name: v, shows: "«b»|«c»|«b»|«c»" }
-expectedFailures:
-    cells:
-        ref: "#5035"
-        reason: "a copyWithState of a <pretzel> with nothing added is refused as adding options to choose among, so v shows nothing for it"
-        fails:
-            - "after the load (variant 1): v shows"
-            - 'after the load (variant 1): unexpected error doenet-e0069 at "<pretzel name=\"q\" copyWithState=\"$p\"/>"'
-            - "after the load (variant 2): v shows"
-            - 'after the load (variant 2): unexpected error doenet-e0069 at "<pretzel name=\"q\" copyWithState=\"$p\"/>"'
 ```
 
 ```yaml case

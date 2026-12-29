@@ -1649,6 +1649,11 @@ pub(crate) mod evaluate {
         ];
         if count.by_value {
             ctx.info_at_attribute(None, "doenet-w0249", &message, &[]);
+        } else if !ctx.written_as_call() && ctx.written_attr_text("input").is_some() {
+            // Inputs written as text in an `<evaluate>`'s `input`: an error
+            // at it (DIAGNOSTICS-2.8, #5234); in a call (`$$f(…)`), or
+            // where a reference gives the count, a warning.
+            ctx.error_at_attribute("input", "doenet-w0249", &message, &args);
         } else {
             ctx.warn_decided("doenet-w0249", &message, &args);
         }

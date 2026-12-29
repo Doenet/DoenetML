@@ -2454,8 +2454,10 @@ impl<'a> Planning<'a> {
                         self.check_label_for(t, node, p);
                     }
                 } else if label_for {
-                    self.ar.warn(
+                    crate::compile::diagnostics::error_at_attr(
+                        &mut self.ar,
                         node,
+                        "for",
                         "doenet-w0022",
                         "The `for` attribute on `<label>` must resolve to exactly one component.",
                     );
@@ -2495,10 +2497,12 @@ impl<'a> Planning<'a> {
         Ok(())
     }
 
-    /// A warning at `<label>` `node` whose `for` is `p` when what it names
-    /// takes no label from it (#4128): an answer whose inputs are written
-    /// in it (`doenet-w0024`: name the input), or anything that is neither
-    /// an input nor an answer (`doenet-w0026`). A `for` in a graph is
+    /// A diagnostic at `<label>` `node` whose `for` is `p` when what it
+    /// names takes no label from it (#4128): an answer whose inputs are
+    /// written in it (`doenet-w0024`: name the input), an error at `for`
+    /// for one and a warning for several, or
+    /// anything that is neither an input nor an answer, an error at `for`
+    /// (`doenet-w0026`, #5234). A `for` in a graph is
     /// linted apart (`doenet-w0021`); one naming nothing is its
     /// reference's error.
     fn check_label_for(&mut self, t: TemplateId, node: NodeId, p: RefId) {
@@ -2515,14 +2519,26 @@ impl<'a> Planning<'a> {
         }
         if ty.def().machinery == Some(crate::components::Machinery::Answer) {
             // An input written in it, not the one it makes itself.
-            let written = row.children.iter().any(|c| match *c {
-                Child::Elem(x) => {
-                    let child = self.rd.referent_row(rt, x);
-                    child.component_type.is_input() && child.node != NodeId::NONE
-                }
-                _ => false,
-            });
-            if written {
+            let written = (row.children.iter())
+                .filter(|c| match **c {
+                    Child::Elem(x) => {
+                        let child = self.rd.referent_row(rt, x);
+                        child.component_type.is_input() && child.node != NodeId::NONE
+                    }
+                    _ => false,
+                })
+                .count();
+            // One written input: the `for` can't be used, an error at it
+            // (#5234); several, it names none of them, a warning.
+            if written == 1 {
+                crate::compile::diagnostics::error_at_attr(
+                    &mut self.ar,
+                    node,
+                    "for",
+                    "doenet-w0024",
+                    "The `for` attribute on `<label>` references an `<answer>` with explicitly authored inputs; reference the input directly.",
+                );
+            } else if written > 1 {
                 self.ar.warn(
                     node,
                     "doenet-w0024",
@@ -2531,8 +2547,10 @@ impl<'a> Planning<'a> {
             }
             return;
         }
-        self.ar.warn(
+        crate::compile::diagnostics::error_at_attr(
+            &mut self.ar,
             node,
+            "for",
             "doenet-w0026",
             "The `for` attribute on `<label>` must reference an input or an answer.",
         );

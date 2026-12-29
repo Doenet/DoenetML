@@ -2386,6 +2386,38 @@ impl SourceReader<'_> {
                         .iter()
                         .all(|&k| self.may_be_empty_list(t, k, depth + 1))
             }),
+            _ if el.component_type.live_len().is_some()
+                && el.component_type.def().structural.is_none() =>
+            {
+                // A list operator over one a reader can empty
+                // (`<searchSorted target="$draws">` of a sequence counted by
+                // an input): as many results as it has, none with it.
+                let one_named = |kids: &[NodeId]| {
+                    let [m] = kids else { return None };
+                    let [name] = (self.dast.kind(*m) == NodeKind::Macro
+                        && !self.dast.macro_has_index(*m))
+                    .then(|| self.dast.macro_path(*m))?
+                    else {
+                        return None;
+                    };
+                    let (hops, e) = self
+                        .lookup_in_doc(rt, el.name_scope, *name, 0, *m)
+                        .ok()
+                        .flatten()?;
+                    Some((self.template_up(rt, hops), e))
+                };
+                let d = self.dast;
+                let children: Vec<NodeId> = d
+                    .children(el.node)
+                    .iter()
+                    .copied()
+                    .filter(|&n| !(d.kind(n) == NodeKind::Text && d.str(n).trim().is_empty()))
+                    .collect();
+                std::iter::once(one_named(&children))
+                    .chain(d.attrs(el.node).map(|a| one_named(d.attr_children(a))))
+                    .flatten()
+                    .any(|(t, e)| self.may_be_empty_list(t, e, depth + 1))
+            }
             _ => self
                 .count_attrs(el.component_type)
                 .is_some_and(|count| self.length_from_input(rt, x, count).is_some()),

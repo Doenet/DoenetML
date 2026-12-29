@@ -75,11 +75,6 @@ expectedFailures:
         fails:
             - 'no info at "<max><sequence length=\"$n\"/></max>"'
             - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#4235, #3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<max><sequence length=\"$n\"/></max>"'
 ```
 
 ```yaml case

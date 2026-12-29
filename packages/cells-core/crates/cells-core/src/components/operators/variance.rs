@@ -103,6 +103,8 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &reduction: &Reduction) -> Result<ElemWiring>
     let at = Props::PORTS;
     let mut wiring = ElemWiring::of(ty);
     let pieces = over_math::number_texts(ctx.list_entries(attrs.children, f64::INFINITY)?);
+    // The blank with no items, which a reader may leave it (#4235).
+    super::info_if_items_may_be_none(ctx, &pieces);
     // Over math, a population written as a literal: the expression's
     // shape depends on it.
     let population = attrs.population.literal().map(|v| v != 0.0);

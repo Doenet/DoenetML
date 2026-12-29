@@ -49,6 +49,12 @@ pub enum Pieces {
     Numeric,
     /// A piecewise function's, each on what of the domain is its own.
     Piecewise,
+    /// A piecewise function's, each piece followed by a cell that says
+    /// whether it is itself a piecewise function, whose pieces are then
+    /// searched in its place, each on what of the domain is the piece's
+    /// (#5209). An interpolated piece is not: as the current core's, its
+    /// formula, none, is all the search has of it.
+    Nested,
     /// A spline's (an interpolated function's): a piecewise function's
     /// whose first and last cubics run on to the infinite ends, where it
     /// falls without bound to an infinite infimum, as the current core

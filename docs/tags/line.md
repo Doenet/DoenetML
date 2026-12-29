@@ -548,13 +548,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no warning at "<line name=\"a\">/2</line>"'
             - 'after the load: no error at "equation=\"/2\""'
-    cells:
-        ref: "#5234"
-        reason: "a warning, with no error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "equation=\"/2\""'
-            - 'after the load: unexpected warning doenet-w0004 at "equation=\"/2\""'
 ```
 
 ```yaml case
@@ -597,17 +590,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0004 at "<line name=\"a\" equation=\"y=x^2\"/>"'
             - 'after the load: unexpected warning doenet-w0004 at "<line name=\"b\" equation=\"1=2\"/>"'
             - 'after the load: unexpected warning doenet-w0004 at "<line name=\"c\" equation=\"0=0\"/>"'
-    cells:
-        ref: "#5234"
-        reason: "a warning, with no error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "equation=\"y=x^2\""'
-            - 'after the load: no error at "equation=\"1=2\""'
-            - 'after the load: no error at "equation=\"0=0\""'
-            - 'after the load: unexpected warning doenet-w0004 at "equation=\"y=x^2\""'
-            - 'after the load: unexpected warning doenet-w0004 at "equation=\"1=2\""'
-            - 'after the load: unexpected warning doenet-w0004 at "equation=\"0=0\""'
 ```
 
 ```yaml case

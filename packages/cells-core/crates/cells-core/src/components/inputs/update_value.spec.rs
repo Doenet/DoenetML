@@ -469,6 +469,8 @@ spec! {
                   <graph decorative="true"><point name="P">(1,2)</point></graph>
                   <updateValue name="u" target="$n" newValue="$t"/><updateValue name="v" target="$m" newValue="$t"/>
                   <updateValue name="w" target="$P.x" newValue="$t"/><p>$m</p>"#;
+        // A text may be no number: an info at the number's (#5179).
+        diagnostics["doenet-w0223"]
         act("u", "updateValue")
         expect { "n.value" = 1.0 }
         act_text("t", "updateImmediateValue", "4")

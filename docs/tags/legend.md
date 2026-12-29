@@ -499,12 +499,6 @@ expectedFailures:
         reason: "no diagnostic"
         fails:
             - 'after the load: no error at "forObject=\"$P\""'
-    cells:
-        ref: "#5234"
-        reason: "a warning at the label"
-        fails:
-            - 'after the load: no error at "forObject=\"$P\""'
-            - 'after the load: unexpected warning cells-legend-label-unpaired at "<label forObject=\"$P\">elsewhere</label>"'
 ```
 
 ## Placement

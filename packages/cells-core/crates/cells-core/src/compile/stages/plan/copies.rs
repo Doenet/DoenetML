@@ -2057,7 +2057,15 @@ impl<'a> Planning<'a> {
             Vec::new()
         };
         // A module's attribute naming it is content of its own (ADR 0117).
-        let has_children = (written && !d.children(el).iter().all(|&n| self.rd.is_not_content(n)))
+        // A wrapper the parser writes, holding nothing, is none of its own
+        // (`<pretzel copyWithState="$p"/>`'s `_pretzelArranger`, #5035).
+        let no_content = |n: NodeId| {
+            self.rd.is_not_content(n)
+                || d.kind(n) == NodeKind::Element
+                    && d.str(n).starts_with('_')
+                    && d.children(n).iter().all(|&k| self.rd.is_not_content(k))
+        };
+        let has_children = (written && !d.children(el).iter().all(|&n| no_content(n)))
             || self.rd.module_attr(&self.ar, t, e).is_some();
         // A copy is planned from its record always, and shares nothing
         // (ADR 0056).

@@ -479,6 +479,7 @@ const DOENET_DIAGNOSTIC_CODES = {
     "doenet-e0108": "graphical-style-number-zero",
     "doenet-e0109": "component-size-past-all-the-space-unusable",
     "doenet-e0110": "component-size-percentage-height-unusable",
+    "doenet-e0111": "credit-out-of-range",
 
     "doenet-a0001": "accessibility-short-description-or-decorative",
     "doenet-a0002": "accessibility-video-short-description",
@@ -502,6 +503,7 @@ export const CELLS_DIAGNOSTIC_CODES = {
     "cells-action-refused": "action-refused-now",
     "cells-action-unsupported": "action-changes-components",
     "cells-ambiguous-iteration": "reference-iteration-of-several",
+    "cells-anchor-may-be-no-point": "anchor-may-be-no-point",
     "cells-answer-in-math": "answer-inside-math",
     "cells-arity-mismatch": "reference-value-count",
     "cells-attribute-ignored": "attribute-does-nothing",

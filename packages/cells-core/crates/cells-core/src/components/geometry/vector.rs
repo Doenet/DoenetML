@@ -899,7 +899,8 @@ enum Named {
     Coordinates,
 }
 
-/// `doenet-w0008`: two pieces of the vector have different numbers of
+/// `doenet-w0008`, an error (a warning where one is the content): two
+/// pieces of the vector have different numbers of
 /// coordinates, the first named as written; with coordinate attributes
 /// that give fewer than the second, the ones to add (#2737).
 fn warn_mismatch(
@@ -977,7 +978,14 @@ fn warn_mismatch(
     } else {
         lists.push(("add", add_list));
     }
-    ctx.warn_listing(None, "doenet-w0008", &message, &args, lists);
+    // Pieces written as attributes are an error at the vector; one that is
+    // its content, a warning (DIAGNOSTICS-2.8, #5234).
+    match first {
+        Named::Content => {
+            ctx.warn_listing(None, "doenet-w0008", &message, &args, lists);
+        }
+        _ => ctx.error_listing("doenet-w0008", &message, &args, lists),
+    }
 }
 
 /// Plans a vector of `n` coordinates, one or three (#2989), as `plan_pair`

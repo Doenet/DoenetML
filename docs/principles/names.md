@@ -593,12 +593,6 @@ expectedFailures:
         fails:
             - 'no info at "$l[round($s+3)]"'
             - 'no info at "$l[2*$s+1]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$l[round($s+3)]"'
-            - 'no info at "$l[2*$s+1]"'
 ```
 
 ```yaml case
@@ -1001,11 +995,6 @@ expectedFailures:
         reason: "no info where an input makes the index past the end"
         fails:
             - 'no info at "$l[<number>$i</number>]"'
-    cells:
-        ref: "#4187, #5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$l[<number>$i</number>]"'
 ```
 
 ```yaml case
@@ -1102,11 +1091,6 @@ expectedFailures:
         fails:
             - 'after step 1 (choose): no info at "$l[$ci.selectedIndex]"'
             - 'after step 1 (choose): no info at "$l[$ci.selectedIndices[1]]"'
-    cells:
-        ref: "#4923, #5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$l[$ci.selectedIndices[1]]"'
 ```
 
 ```yaml case
