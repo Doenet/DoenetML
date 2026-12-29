@@ -216,11 +216,6 @@ expectedFailures:
         reason: "no info at an index past this variant's count"
         fails:
             - 'no info at "$s[2]"'
-    cells:
-        ref: "#3222, #3906"
-        reason: "the info that variants may repeat is at the tag, and none at an index past this variant's count"
-        fails:
-            - 'unexpected info doenet-i0023 at "<selectFromSequence name=\"s\" from=\"5\" to=\"5\" withReplacement numToSelect=\"$n\"/>"'
 ```
 
 ```yaml case
