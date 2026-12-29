@@ -14,7 +14,7 @@ drawn, so that a repeat by chance is negligible.
 
 **Statement.** A `<lorem>` writes that many words or sentences where it is written, or that many paragraphs. The number may come
 from an input, or from a section's number (PROPERTIES-1.4) before or after the section, and the lorem
-writes as many as it is now, none for 0 or for a text that isn't a number. While the numbers it reads stay as they are, so do its words.
+writes as many as it is now, none for 0. A number of them that is no number is an error at its attribute, and nothing is written (ATTRIBUTES-1.1). While the numbers it reads stay as they are, so do its words.
 An index after it picks a word, a sentence or a paragraph. With none of the three it writes nothing.
 
 ```yaml case
@@ -56,8 +56,28 @@ doenetML: |
     <setup><text name="a"><lorem generateWords="$s.ownNumber"/></text></setup>
     <section><title>A</title></section><section name="s"><title>B</title></section>
     <setup><text name="b"><lorem generateWords="$s.sectionNumber"/></text><number name="k">$s.sectionNumber</number><text name="c"><lorem generateSentences="$k" minWordsPerSentence="3" maxWordsPerSentence="3"/></text></setup>
-    <p name="n">$a.numWords $b.numWords $c.numWords</p><p name="z">[<lorem generateWords="$s.title"/>]</p>
-expect: { showsOf: [{ name: n, shows: 2 2 6 }, { name: z, shows: "[]" }] }
+    <p name="n">$a.numWords $b.numWords $c.numWords</p>
+expect: { showsOf: [{ name: n, shows: 2 2 6 }] }
+```
+
+```yaml case
+name: a number of words that isn't a number is an error at it, and nothing is written
+principle: [ATTRIBUTES-1.1, DIAGNOSTICS-2.8]
+doenetML: <p>[<lorem generateWords="x"/>]</p>
+expect: { shows: "[⟦⟧]", diagnostics: [{ level: error, marks: 'generateWords="x"' }] }
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "nothing is written, with no error and no box"
+        fails:
+            - 'shows'
+            - 'no error at "generateWords=\"x\""'
+    cells:
+        ref: "#5549"
+        reason: "nothing is written, with no error and no box"
+        fails:
+            - 'shows'
+            - 'no error at "generateWords=\"x\""'
 ```
 
 ```yaml case

@@ -836,7 +836,7 @@ shows the input), #5342 (the cells core: a number made from a group of one text 
 wrong number), #5350 (the cells core: a group holding a conditional gives no value in a text, one
 with a `<setup>` gives none or shows the setup's content too, and an extend of a group of one input
 is the input in a list), #5377 (the JavaScript core: a text reading a group of several leaves out an
-input in it).
+input in it), #5547 (the cells core: an index into a collect of paragraphs or divs is refused).
 
 **Cases.**
 
@@ -849,6 +849,21 @@ steps:
       name: mi
       value: y
       expect: { shows: "[y] y [y]" }
+```
+
+```yaml case
+name: an index into a collect of paragraphs or divs shows the one gathered
+doenetML: <section name="w"><title>W</title><p>a</p><div>d</div></section><setup><collect name="c" from="$w" componentType="p"/><collect name="d" from="$w" componentType="div"/></setup><div name="i">$c[1]</div><div name="j">$d[1]</div>
+expect: { showsOf: [{ name: i, shows: a }, { name: j, shows: d }] }
+expectedFailures:
+    cells:
+        ref: "#5547"
+        reason: "an index into a collect of paragraphs or divs is refused"
+        fails:
+            - 'after the load: i shows'
+            - 'after the load: j shows'
+            - 'unexpected error cells-uncopyable-type at "$c[1]"'
+            - 'unexpected error cells-uncopyable-type at "$d[1]"'
 ```
 
 ```yaml case

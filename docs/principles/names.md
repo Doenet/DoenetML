@@ -3509,12 +3509,13 @@ cores: a reference to a `<setup>` in it, a `<controlVectors>`'s `hide` and an in
 `<collect>` in what it gathers from aren't one error at the reference), #5189 (the cells core: a
 math in an `<evaluate>` that reads it is a cycle), #5233 (both cores: a cycle through an `extend` or
 a copy is marked at the tag, not at the reference), #5414 (the cells core: a repeat made from a name
-in a copy that is a cycle is a second error), #5515 and #5517 (the cells core: false cycles in a point's
-label, through a text in an `<em>`, a group of the point alone, a collect or a list), #5516 (the
-JavaScript core: a sort by `text` of a text that holds the container is a cycle), #5512 and #5518 (the
-cells core: a collect in a label is a type mix, and a `<p>` named in an option of a select is
-refused). Whether a copy, in a point's label, of a text that reads its container is a cycle is open
-(#5511).
+in a copy that is a cycle is a second error), #5515 and #5517 (the cells core: false cycles in a
+point's label, through a text in an `<em>`, a group of the point alone, a collect or a list), #5516
+(the JavaScript core: a sort by `text` of a text that holds the container is a cycle), #5512 and
+#5518 (the cells core: a collect in a label is a type mix, and a `<p>` named in an option of a
+select is refused), #5546 (the JavaScript core: nothing at a group, an extend or an inner collect a
+cycle through a collect goes on by). Whether a copy, in a point's label, of a text that reads its
+container is a cycle is open (#5511).
 
 **Cases.**
 
@@ -6288,6 +6289,83 @@ expectedFailures:
             - 'no error at "$q2"'
             - 'unexpected error doenet-e0005 at "<collect name=\"c1\" from=\"$r[1]\" componentType=\"div\"/>"'
             - 'unexpected error doenet-e0005 at "<collect name=\"c2\" from=\"$w\" componentType=\"div\"/>"'
+```
+
+```yaml case
+name: a collect from an extend, from a section showing a group or another collect, or read by an index into it or its extend, in the label of a point it shows, is an error at each reference
+principle: DIAGNOSTICS-2.5
+doenetML: |
+    <div name="q1">Q<point>(1,2)<label>$c1[1]</label></point></div><collect name="c1" from="$w1" componentType="div"/><section name="w1"><div>$q1</div></section>
+    <div name="q2">Q<point>(1,2)<label>$c2</label></point></div><section name="v2"><div>$q2</div></section><section name="w2" extend="$v2"/><collect name="c2" from="$w2" componentType="div"/>
+    <div name="q3">Q<point>(1,2)<label>$c3</label></point></div><group name="g3"><div>$q3</div></group><section name="w3">$g3</section><collect name="c3" from="$w3" componentType="div"/>
+    <div name="q4">Q<point>(1,2)<label>$c4</label></point></div><section name="v4"><div>$q4</div></section><section name="w4"><collect from="$v4" componentType="div"/></section><collect name="c4" from="$w4" componentType="div"/>
+    <div name="q5">Q<point>(1,2)<label>$d5[1]</label></point></div><section name="w5"><div>$q5</div></section><collect name="c5" from="$w5" componentType="div"/><collect name="d5" extend="$c5"/>
+    <p name="end">end</p>
+expect:
+    showsOf: [{ name: end, shows: end }]
+    diagnostics:
+        - { level: error, marks: "$c1[1]" }
+        - { level: error, marks: $w1 }
+        - { level: error, marks: $q1 }
+        - { level: error, marks: $c2 }
+        - { level: error, marks: $w2 }
+        - { level: error, marks: $v2 }
+        - { level: error, marks: $q2 }
+        - { level: error, marks: $c3 }
+        - { level: error, marks: $w3 }
+        - { level: error, marks: $g3 }
+        - { level: error, marks: $q3 }
+        - { level: error, marks: $c4 }
+        - { level: error, marks: $w4 }
+        - { level: error, marks: $v4 }
+        - { level: error, marks: $q4 }
+        - { level: error, marks: "$d5[1]" }
+        - { level: error, marks: $c5 }
+        - { level: error, marks: $w5 }
+        - { level: error, marks: $q5 }
+expectedFailures:
+    js:
+        ref: "#5546, #4815, #5233"
+        reason: "marked at the whole collect, and nothing at the group, the extend or the inner collect on the way"
+        fails:
+            - 'no error at "$w1"'
+            - 'no error at "$w2"'
+            - 'no error at "$v2"'
+            - 'no error at "$w3"'
+            - 'no error at "$g3"'
+            - 'no error at "$w4"'
+            - 'no error at "$v4"'
+            - 'no error at "$c5"'
+            - 'no error at "$w5"'
+            - 'unexpected error doenet-e0005 at "<collect name=\"c1\" from=\"$w1\" componentType=\"div\"/>"'
+            - 'unexpected error doenet-e0005 at "<collect name=\"c2\" from=\"$w2\" componentType=\"div\"/>"'
+            - 'unexpected error doenet-e0005 at "<collect name=\"c3\" from=\"$w3\" componentType=\"div\"/>"'
+            - 'unexpected error doenet-e0005 at "<collect name=\"c4\" from=\"$w4\" componentType=\"div\"/>"'
+            - 'unexpected error doenet-e0005 at "<collect name=\"c5\" from=\"$w5\" componentType=\"div\"/>"'
+    cells:
+        ref: "#5130, #5547, #5512"
+        reason: "one error for each cycle, at a collect, a refused index, or a type warning"
+        fails:
+            - 'no error at "$w1"'
+            - 'no error at "$q1"'
+            - 'no error at "$c2"'
+            - 'no error at "$w2"'
+            - 'no error at "$v2"'
+            - 'no error at "$q2"'
+            - 'no error at "$c3"'
+            - 'no error at "$w3"'
+            - 'no error at "$g3"'
+            - 'no error at "$q3"'
+            - 'no error at "$c4"'
+            - 'no error at "$w4"'
+            - 'no error at "$v4"'
+            - 'no error at "$q4"'
+            - 'no error at "$c5"'
+            - 'no error at "$w5"'
+            - 'no error at "$q5"'
+            - 'unexpected error doenet-e0005 at "<collect name=\"c2\" from=\"$w2\" componentType=\"div\"/>"'
+            - 'unexpected error doenet-e0005 at "<collect name=\"c3\" from=\"$w3\" componentType=\"div\"/>"'
+            - 'unexpected warning doenet-w0203 at "$c4"'
 ```
 
 ```yaml case

@@ -1527,8 +1527,9 @@ graphical object still: INHERITANCE-1.1, INHERITANCE-1.2, INHERITANCE-1.3.
 
 **Related.** INHERITANCE-1.5, INHERITANCE-1.10, ACTIONS-1.1, DIAGNOSTICS-2.8.
 
-**Status.** Known violations: #3212 (every tag takes `disabled`, with no diagnostic, and a
-graphical object ignores it; a fixed input is drawn as if it took input).
+**Status.** Known violations: #3212 (every tag takes `disabled`, with no diagnostic, and a graphical
+object ignores it; a fixed input is drawn as if it took input), #5548 (the cells core: a changed
+`disabled` doesn't reach an extend when its container writes one).
 
 **Cases.**
 
@@ -1793,6 +1794,23 @@ steps:
     - { do: typeText, name: e2, value: g, expect: { showsOf: [{ name: p, shows: "false|false false true|d g f" }] } }
     - { do: setBoolean, name: b2, value: true, expect: { showsOf: [{ name: p, shows: "false|false true true|d g f" }] } }
     - { do: typeText, name: e2, value: h, expect: { showsOf: [{ name: p, shows: "false|false true true|d g f" }] } }
+```
+
+```yaml case
+name: a change to the disabled of an input whose section writes one reaches its extend
+principle: REFERENCES-1.5
+doenetML: <section disabled="false"><title>T</title><textInput name="t" prefill="a"/></section><textInput name="e" extend="$t"/><booleanInput name="b" bindValueTo="$t.disabled"/><p name="p">$t.disabled $e.disabled</p>
+expect: { showsOf: [{ name: p, shows: false false }] }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: true true }] } }
+    - { do: typeText, name: e, value: z, expect: { references: [{ ref: $e, value: a }] } }
+expectedFailures:
+    cells:
+        ref: "#5548"
+        reason: "the extend keeps its own disabled"
+        fails:
+            - 'after step 1 (setBoolean): p shows'
+            - 'after step 2 (typeText): $e'
 ```
 
 ### INHERITANCE-1.12: `hide`: the component isn't drawn, and nothing else about it changes
