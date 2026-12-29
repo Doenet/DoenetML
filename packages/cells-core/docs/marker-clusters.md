@@ -131,7 +131,7 @@ step one level down. So is the case where the target is the source of an
 `<group extend>` / `<sort extend>` (`plan_extend` gets the same error from
 `ref_target`).
 
-- `principles/copies.md#where the reader dragged an entry of a sort copied with state as texts is kept, as a repeat before it grows, through a reload` (#4378) — needs made rows with state: a sorted row has no essential key, so a dragged anchor has nowhere to live (`build/expand/rows.rs` `rows_of`) and saving it touches the saved state
+- `principles/copies.md#where the reader dragged an entry of a sort copied with state as texts is kept, as a repeat before it grows, through a reload` (#4378) — needs made rows with state: a sorted row has no essential key, so a dragged anchor has nowhere to live (`build/expand/rows.rs` `rows_of`) and saving it touches the saved state; queued with C3
 - `principles/lists.md#a property after an index into a list operator's results is the result's, and after the operator its own` (#4176, #4378, #3822)
 - `principles/lists.md#hidden content between an entry and its list hides the entry there and in a reference to the list, while a reference to the entry shows it` (#2982, #4178, #4278, #4502)
 

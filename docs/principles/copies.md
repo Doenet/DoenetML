@@ -1848,7 +1848,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#4378"
-        reason: "a property after an index into a list is refused, so an entry's anchor can't be read"
+        reason: "needs per-row essential anchor state (state.rs): a sorted row has no anchor of its own, so a property after an index into it is refused"
         fails:
             - 'after step 1 (drag): $c[1].anchor is'
             - 'after step 2 (click): $c[1].anchor is'
