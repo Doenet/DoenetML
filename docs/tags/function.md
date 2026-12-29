@@ -1481,8 +1481,8 @@ expectedFailures:
 
 **Statement.** The points of `minima` are local minima of an interpolated function
 (function.interpolated), those of `maxima` local maxima, and those of `extrema` either, whichever
-fits beside the points next to them (one that comes just before a point of `through`, with nothing
-before it, is an open item); one extremum alone is a maximum. An extremum may leave out a
+fits beside the points next to them (for one with nothing before it, see the open items); one
+extremum alone is a maximum. An extremum may leave out a
 coordinate: `(2,)` gives where it is and `(,2)`, or `(2)`, how high. Alone, the coordinate left out
 is 0. Beside others, it is chosen to fit: a height left out is the height that lets the points
 beside it be what they are, and a place left out is between two of them or past the last one, as the
@@ -2359,10 +2359,12 @@ steps:
   the cells core `f`'s formula there.
 - **A formula written with `through`, `minima` or the like** (`<function maxima="(5,4)">x^2</function>`):
   not stated. Both cores make the function from the points and ignore the formula.
-- **An extremum of `extrema` with nothing before it and a point of `through` after it**: not stated.
-  Both cores make it the kind that doesn't fit, with a turn added: `extrema="(0,0)" through="(3,5)"`
-  has a maximum at `(0,0)`. With its height left out (`extrema="(2,)" through="(5,3)"`) the
-  JavaScript core doesn't load the document, and the cells core makes it a maximum.
+- **The kind of an extremum of `extrema` with nothing before it**, when what comes after it is a point
+  of `through` or an extremum with a coordinate left out: not stated. Both cores may make it the kind
+  that doesn't fit, with a turn added: `extrema="(0,0)" through="(3,5)"` and `extrema="(0,0) (,5)"`
+  have a maximum at `(0,0)`. With its height left out before a point of `through`
+  (`extrema="(2,)" through="(5,3)"`) the JavaScript core doesn't load the document (#5229), and the
+  cells core makes it a maximum.
 - **A point of `through` with a coordinate left out** (`through="(0,3) (2,) (5,8)"`): not stated. The
   JavaScript core makes the function without it, with a warning at the function; the cells core puts
   a number in its place, with none.
@@ -2376,7 +2378,8 @@ steps:
   (`xScale="0"` gives `NaN`), the cells core as with `1`, neither with a diagnostic.
 - **Extrema that are hard to find by computing the function at many numbers**: which are given is not
   stated. Both cores give one of the two minima of `(x-0.5)^2(x-0.51)^2`, and neither gives the
-  minimum at -7 of `$$f(x)`, `f` having `minima="(-7,7)" maxima="(120,9)"`. Of `x^(2/3)`, with its
+  minimum at -7 of `$$f(x)`, `f` having `minima="(-7,7)" maxima="(120,9)"` (of `f` itself the
+  cells core misses it too, #5227). Of `x^(2/3)`, with its
   minimum at a corner, the JavaScript core gives none. A global minimum at a corner, or where the
   formula stops having a value, is only near it: of `sqrt(x)` on `[-1,4]` it is about
   `(0.0000005, 0.0007)`.

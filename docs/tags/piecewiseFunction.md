@@ -178,7 +178,7 @@ expect:
 
 **Statement.** A piecewiseFunction, or a reference to one or an extend of one, may be a piece of
 another. It holds the numbers of its own `domain`; with none written, those from the least its pieces
-hold to the greatest. A gap between its pieces is held too, so no piece after it is used there. A `<function>` whose content is a
+hold to the greatest: a gap between its pieces is held too, so no piece after it is used there. A `<function>` whose content is a
 piecewiseFunction is that function (function.from-function): its values, its curve, its extrema, and
 what it shows.
 
@@ -253,12 +253,12 @@ expect:
 ### piecewiseFunction.shown: outside a graph it is its cases, each with where it is used
 
 **Statement.** Outside a graph a piecewiseFunction is drawn as a brace of cases, a line for each
-piece that is used somewhere: its formula in the function's variable, then `if` and the numbers it is
-used on, which are those of its domain that no piece before it holds: an inequality, `x = 2` for a
+piece that holds a number no piece before it holds: its formula in the function's variable, then `if`
+and those numbers: an inequality, `x = 2` for a
 single number, several joined by `or`. Pieces with one formula share a line, where the first of them
 is, their numbers joined where they meet. The last line is `otherwise` when it is a piece that
 holds every number, and the pieces with its formula share that line. When no piece before that one
-holds a number, its formula is shown alone. The piecewiseFunction's own `domain` isn't written. Its display settings are
+holds a number, its formula is shown alone. The piecewiseFunction's own `domain` changes none of this. Its display settings are
 those its formulas and numbers are shown with (function.text), whatever its
 pieces write. A piece with no formula is function.piecewise-piece's.
 
@@ -316,17 +316,18 @@ expect:
 ```
 
 ```yaml case
-name: a piece on the whole line is the last line, and an empty piece before it isn't shown
+name: a piece on the whole line is the last line, an empty piece before it isn't shown, and one outside the function's own domain is
 doenetML: |
     <setup>
       <piecewiseFunction name="f"><function domain="(0,1)">1</function><function domain="(-infinity,infinity)">3</function><function>8</function></piecewiseFunction>
       <piecewiseFunction name="g"><function domain="(0,3)">1</function><function domain="(-infinity,infinity)">1</function></piecewiseFunction>
       <piecewiseFunction name="h"><function domain="(2,1)">1</function><function>3</function></piecewiseFunction>
+      <piecewiseFunction name="k" domain="[0,2]"><function domain="(5,6)">7</function><function>x</function></piecewiseFunction>
     </setup>
-    <p name="p"><m>$f</m>|<m>$g</m>|<m>$h</m></p>
+    <p name="p"><m>$f</m>|<m>$g</m>|<m>$h</m>|<m>$k</m></p>
 expect:
     showsOf:
-        - { name: p, shows: "\\begin{cases} 1 & \\text{if } 0 < x < 1\\\\ 3 & \\text{otherwise} \\end{cases}|\\begin{cases} 1 & \\text{otherwise} \\end{cases}|3" }
+        - { name: p, shows: "\\begin{cases} 1 & \\text{if } 0 < x < 1\\\\ 3 & \\text{otherwise} \\end{cases}|\\begin{cases} 1 & \\text{otherwise} \\end{cases}|3|\\begin{cases} 7 & \\text{if } 5 < x < 6\\\\ x & \\text{otherwise} \\end{cases}" }
 ```
 
 ```yaml case
@@ -350,8 +351,7 @@ expect:
 **Statement.** The extrema of a piecewiseFunction (function.extrema) are those of the function its
 pieces make: a piece's extremum counts only where that piece is used, and a number where two pieces
 meet is one when the value there is greater, or less, than those on both sides near it, whichever
-piece it belongs to. The end of a piece that no other piece meets is none, unless it is an end of the
-piecewiseFunction's own `domain` (function.extrema). The global ones (function.global-extrema) are
+piece it belongs to. The end of a piece that no other piece meets is none. The global ones (function.global-extrema) are
 found over all its pieces. The extrema of pieces made through points are an open item.
 
 ```yaml case
@@ -369,14 +369,15 @@ expect: { showsOf: [{ name: p, shows: "0|( 0.1, -0.01 )|( 0, 0 )||( 0, 0 )|( 0, 
 ```
 
 ```yaml case
-name: at an end of its own domain, but not at an end only its piece has
+name: at an end of its own domain, but not where its piece ends, there too or not
 doenetML: |
     <setup>
       <piecewiseFunction name="f"><function domain="[0,2]">cos(pi x)</function></piecewiseFunction>
       <piecewiseFunction name="g" domain="[0,2]"><function>cos(pi x)</function></piecewiseFunction>
+      <piecewiseFunction name="h" domain="[0,2]"><function domain="[0,2]">cos(pi x)</function></piecewiseFunction>
     </setup>
-    <p name="p">$f.maxima|$f.minima|$g.maxima|$g.minima</p>
-expect: { showsOf: [{ name: p, shows: "|( 1, -1 )|( 0, 1 ), ( 2, 1 )|( 1, -1 )" }] }
+    <p name="p">$f.maxima|$f.minima|$g.maxima|$g.minima|$h.maxima|$h.minima</p>
+expect: { showsOf: [{ name: p, shows: "|( 1, -1 )|( 0, 1 ), ( 2, 1 )|( 1, -1 )||( 1, -1 )" }] }
 ```
 
 ```yaml case
@@ -462,11 +463,14 @@ expectedFailures:
 - **What a piecewiseFunction with no piece that holds a number shows**, and one whose pieces of one
   formula hold every number together, none of them alone: not stated. For the first the JavaScript core shows an empty
   brace, the cells core a blank; for the second both cores show `x if x ∈ R`.
-- **The extrema of pieces made through points**: not stated. With a second piece neither core finds a
+- **The extrema of pieces made through points**: not stated (#5230). With a second piece neither core finds a
   maximum of `<function domain="(1,3)" maxima="(2,5)"/>` at `(2,5)`; with that piece alone the cells
   core does.
-- **`variable` written on a `<function>` made from a piecewiseFunction**: not stated. The JavaScript core
+- **`variable` written on a `<function>` made from a piecewiseFunction**: not stated (#5231). The JavaScript core
   evaluates it as the piecewiseFunction; on the cells core `$$g(2)` shows its cases, or its formula.
+- **The numbers a nested piecewiseFunction with an empty piece, `domain="(9,8)"`, holds**: not stated.
+  With another piece on `(0,1)`, the JavaScript core leaves the empty one out, and the cells core holds
+  the gap up to it too; with no other piece the first holds every number, the second none.
 - **`$f.formula`**: not stated. The JavaScript core gives a blank; the cells core its cases.
 - **A piece whose domain has a letter for an end, as shown**: not stated. The JavaScript core shows
   its line (`if s < x < t`), the cells core leaves it out. It holds no number on either
