@@ -228,6 +228,24 @@ expect:
 ```
 
 ```yaml case
+principle: REFERENCES-2.2
+name: a math made from one is its equation
+doenetML: |
+    <graph><equilibriumLine name="e">y=x</equilibriumLine></graph>
+    <p name="p"><math>$e</math> <math extend="$e"/></p>
+expect:
+    showsOf: [{ name: p, shows: "y=x y=x" }]
+expectedFailures:
+    cells:
+        ref: "#5565"
+        reason: "a blank with a warning, and an error at the extend"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected warning doenet-w0203 at "$e"'
+            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$e\"/>"'
+```
+
+```yaml case
 principle: DIAGNOSTICS-2.8
 name: lineStyle isn't an attribute of it
 doenetML: <graph><equilibriumLine name="A" lineStyle="dotted" through="(0,0) (1,1)"/></graph>

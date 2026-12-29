@@ -53,6 +53,28 @@ expect:
 ```
 
 ```yaml case
+principle: DIAGNOSTICS-2.1
+name: one in a paragraph has a warning
+doenetML: |
+    <setup><function name="f">x/2</function></setup>
+    <p><cobwebPolyline function="$f"/></p>
+expect:
+    diagnostics: [{ level: warning, marks: '<cobwebPolyline function="$f"/>' }]
+expectedFailures:
+    js:
+        ref: "#5232"
+        reason: "the warning is at the paragraph"
+        fails:
+            - 'after the load: no warning at "<cobwebPolyline function=\"$f\"/>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<p><cobwebPolyline function=\"$f\"/></p>"'
+    cells:
+        ref: "#4061"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<cobwebPolyline function=\"$f\"/>"'
+```
+
+```yaml case
 principle: INHERITANCE-1.9
 name: a cobweb's label
 doenetML: |

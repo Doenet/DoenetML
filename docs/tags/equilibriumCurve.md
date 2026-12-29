@@ -221,6 +221,27 @@ expect:
 ```
 
 ```yaml case
+principle: DIAGNOSTICS-2.1
+name: one in a paragraph draws nothing, with a warning
+doenetML: |
+    <p><equilibriumCurve>x^2</equilibriumCurve></p>
+expect:
+    diagnostics: [{ level: warning, marks: '<equilibriumCurve>x^2</equilibriumCurve>' }]
+expectedFailures:
+    js:
+        ref: "#5232"
+        reason: "the warning is at the paragraph"
+        fails:
+            - 'after the load: no warning at "<equilibriumCurve>x^2</equilibriumCurve>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<p><equilibriumCurve>x^2</equilibriumCurve></p>"'
+    cells:
+        ref: "#4061"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<equilibriumCurve>x^2</equilibriumCurve>"'
+```
+
+```yaml case
 principle: DIAGNOSTICS-2.8
 name: lineStyle isn't an attribute of it
 doenetML: <graph><equilibriumCurve name="A" lineStyle="dotted" through="(0,0) (1,1)"/></graph>

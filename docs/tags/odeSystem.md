@@ -221,6 +221,29 @@ expectedFailures:
 ```
 
 ```yaml case
+principle: DIAGNOSTICS-2.5
+name: with two variables of one name, a value past the start leaves the rest of the document
+doenetML: |
+    <odeSystem name="b" variables="x x" initialConditions="4 5"><rightHandSide>5x</rightHandSide><rightHandSide>5x</rightHandSide></odeSystem>
+    <p name="p">$$b.numericalSolutions[1](0) <boolean>$$b.numericalSolutions[1](1) > 0</boolean></p>
+expect:
+    showsOf: [{ name: p, shows: "4 false" }]
+    diagnostics: [{ level: warning, marks: 'variables="x x"' }]
+expectedFailures:
+    js:
+        ref: "#5564, #5538"
+        reason: "the document does not load"
+        fails:
+            - "does not load: Error: dopri"
+    cells:
+        ref: "#5538"
+        reason: "the warning is at the tag"
+        fails:
+            - 'after the load: no warning at "variables=\"x x\""'
+            - 'after the load: unexpected warning doenet-w0046 at "<odeSystem name=\"b\"'
+```
+
+```yaml case
 principle: DIAGNOSTICS-2.9
 name: while the variables from inputs can't be used, the solution is known only at the start
 doenetML: |
