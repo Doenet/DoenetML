@@ -1736,7 +1736,7 @@ impl<'a> SourceReader<'a> {
                         .macro_parts(m)
                         .all(|part| self.dast.part_indices(part).next().is_none());
                 if !in_copy && !self.through_record(t, scope, m) {
-                    self.info_index_from_input(ar, t, r, m);
+                    self.info_index_from_input(ar, t, scope, r, m);
                 }
                 self.check_grid_address(ar, t, r, m);
                 if self.check_coord_index(ar, t, r, m)
@@ -2448,6 +2448,7 @@ impl<'a> SourceReader<'a> {
         &self,
         ar: &mut Arenas,
         t: TemplateId,
+        scope: ElemId,
         r: RefId,
         m: NodeId,
     ) {
@@ -2476,11 +2477,28 @@ impl<'a> SourceReader<'a> {
                     )
             });
         let written = || self.dast.macro_written(m);
+        // One written as an expression or a tag (`$l[round($s+3)]`,
+        // `$l[<number>$i</number>]`), which the plan holds as a number of
+        // its own: what its source reads.
+        let from_input = from_input
+            .map(|c| ar.ref_display(self.dast, c))
+            .or_else(|| {
+                plan.entries
+                    .iter()
+                    .any(|e| {
+                        e.index
+                            .terms
+                            .iter()
+                            .any(|term| matches!(term, IndexTerm::Cell(..)))
+                    })
+                    .then(|| self.index_input(t, scope, m))
+                    .flatten()
+            });
         let message = match from_input {
             Some(c) => format!(
                 "'${}' names nothing for some values of '${}', which a reader enters: it shows a blank then",
                 written(),
-                ar.ref_display(self.dast, c)
+                c
             ),
             // An index into a repeat or a list whose length is read from
             // an input: past the length a reader enters, it names nothing.
@@ -2987,6 +3005,42 @@ impl<'a> SourceReader<'a> {
             && el.node != NodeId::NONE
             && self.dast.kind(el.node) == NodeKind::Element
             && self.dast.attr_peek(el.node, "list").is_some()
+    }
+
+    /// The first reference written in an index of macro `m` (in template
+    /// `t`, scope `scope`), at any depth of the tags written there, that
+    /// names what reads an input, as written without its `$`.
+    fn index_input(&self, t: TemplateId, scope: ElemId, m: NodeId) -> Option<String> {
+        let d = self.dast;
+        let indices = |n: NodeId| {
+            d.macro_parts(n)
+                .flat_map(|part| d.part_indices(part).flatten().copied().collect::<Vec<_>>())
+                .collect::<Vec<_>>()
+        };
+        let mut stack = indices(m);
+        let mut seen = 0;
+        while let Some(n) = stack.pop() {
+            seen += 1;
+            if seen > 256 {
+                return None;
+            }
+            match d.kind(n) {
+                NodeKind::Macro => {
+                    let found = self
+                        .lookup_in_doc(t, scope, d.macro_path(n)[0], 0, n)
+                        .ok()
+                        .flatten()
+                        .is_some_and(|(hops, e)| self.reads_input(self.template_up(t, hops), e, 0));
+                    if found {
+                        return Some(d.macro_written(n));
+                    }
+                    stack.extend(indices(n));
+                }
+                NodeKind::Element => stack.extend(d.children(n).iter().copied()),
+                _ => {}
+            }
+        }
+        None
     }
 
     /// Whether reference `m` is what a `copy` attribute copies: a copy keeps
