@@ -1488,12 +1488,6 @@ expectedFailures:
         fails:
             - 'after the load: no error at "for=\"\""'
             - 'after the load: unexpected error doenet-e0072 at "<repeat for=\"\" valueName=\"v\">$v</repeat>"'
-    cells:
-        ref: "#5234"
-        reason: "the error is at the whole repeat"
-        fails:
-            - 'after the load: no error at "for=\"\""'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"\" valueName=\"v\">$v</repeat>"'
 ```
 
 ---

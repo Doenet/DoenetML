@@ -4795,9 +4795,8 @@ expectedFailures:
         ref: "#4967"
         reason: "a name on bezierControls and a math among the controls are refused"
         fails:
-            - 'after the load: p shows'
             - 'after the load: no warning at "<point>(1,2)</point>"'
-            - 'after the load: unexpected error cells-unsupported at "<curve name=\"g\" through=\"(0,0) (2,2)\"><bezierControls copy=\"$b\"><math>(7,8)</math> <point>(1,2)</point></bezierControls></curve>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<bezierControls copy=\"$b\"><math>(7,8)</math> <point>(1,2)</point></bezierControls>"'
 ```
 
 ```yaml case
@@ -4854,18 +4853,21 @@ expectedFailures:
         ref: "#4968, #5232"
         reason: "what the tag doesn't take replaces its value or is an error, a label in a number is dropped, and the warning about a point is at the copy"
         fails:
-            - "after the load: q shows"
-            - "after step 1 (reload): q shows"
-            - "after the load: r shows"
-            - "after step 1 (reload): r shows"
-            - "after the load: s shows"
-            - "after step 1 (reload): s shows"
+            - 'after the load: r shows'
+            - 'after step 1 (reload): r shows'
             - 'no warning at "<point/>"'
             - 'no warning at "<label>L</label>"'
             - 'no warning at "$lab"'
             - 'no warning at "<circle/>"'
             - 'unexpected warning doenet-w0107 at "<number copy=\"$n\"><point/></number>"'
-            - 'unexpected error cells-unsupported at "<point copy=\"$P\"><circle/></point>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<number copy=\"$n\"><label>L</label></number>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<number copy=\"$n\"><circle/></number>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<text copy=\"$t\"><label>L</label></text>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<point copy=\"$P\"><circle/></point>"'
+            - 'after step 1 (reload): unexpected warning doenet-w0107 at "<number copy=\"$n\"><label>L</label></number>"'
+            - 'after step 1 (reload): unexpected warning doenet-w0107 at "<number copy=\"$n\"><circle/></number>"'
+            - 'after step 1 (reload): unexpected warning doenet-w0107 at "<text copy=\"$t\"><label>L</label></text>"'
+            - 'after step 1 (reload): unexpected warning doenet-w0107 at "<point copy=\"$P\"><circle/></point>"'
 ```
 
 ```yaml case

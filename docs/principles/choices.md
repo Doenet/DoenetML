@@ -8039,19 +8039,6 @@ steps:
     - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: z, shows: "|||||||||" }] } }
     - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: z, shows: "|||||||||" }] } }
     - { do: load, variant: 4, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
-expectedFailures:
-    cells:
-        ref: "#5049"
-        reason: "a selection of nothing stops the count, so there are 100 variants, not 3: variant 3 shows what an earlier one shows, and variant 4 is loaded, not 1, and shows what variant 1 doesn't; and an info says that variants may repeat"
-        fails:
-            - "after the load: the variants are named"
-            - "after step 2 (load): p shows"
-            - "after step 3 (load): p shows"
-            - "after step 3 (load): variant 4 is loaded, expected 1"
-            - "after the load: unexpected info doenet-i0027 at \"<selectFromSequence from=\\\"$n\\\" to=\\\"5\\\"/>\""
-            - "after step 1 (load): unexpected info doenet-i0027 at \"<selectFromSequence from=\\\"$n\\\" to=\\\"5\\\"/>\""
-            - "after step 2 (load): unexpected info doenet-i0027 at \"<selectFromSequence from=\\\"$n\\\" to=\\\"5\\\"/>\""
-            - "after step 3 (load): unexpected info doenet-i0027 at \"<selectFromSequence from=\\\"$n\\\" to=\\\"5\\\"/>\""
 ```
 
 ```yaml case

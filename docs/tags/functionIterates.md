@@ -309,7 +309,6 @@ expectedFailures:
         fails:
             - 'no info at "numIterates=\"$n\""'
             - 'no info at "function=\"$f\""'
-            - 'no info at "variables=\"$x $y\""'
 ```
 
 ## Read as numbers
@@ -886,7 +885,6 @@ expectedFailures:
             - 'after the load: p shows'
             - 'after step 3 (typeMath): p shows'
             - 'no info at "function=\"$f\""'
-            - 'no info at "variables=\"$vars\""'
 ```
 
 ## Open items

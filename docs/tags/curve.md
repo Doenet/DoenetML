@@ -144,17 +144,6 @@ expectedFailures:
             - "after the load: $e.parMin is"
             - "after the load: $e.parMax is"
             - "after the load: $h.parMax is"
-    cells:
-        ref: "#4778"
-        reason: "a tenth of the graph's width, or its height, is added at each end"
-        fails:
-            - "after the load: $c.parMin is"
-            - "after the load: $c.parMax is"
-            - "after the load: $d.parMin is"
-            - "after the load: $d.parMax is"
-            - "after the load: $e.parMin is"
-            - "after the load: $e.parMax is"
-            - "after the load: $h.parMax is"
 ```
 
 ### curve.function-domain: a function's curve is drawn only where the function is defined
@@ -979,12 +968,6 @@ steps:
     - { do: setBoolean, name: f, value: true, expect: { showsOf: [{ name: p, shows: "[parabolaVertical] [line]" }] } }
     - { do: drag, name: c, part: [3, 1], to: [1, -1], expect: { showsOf: [{ name: p, shows: "[parabolaVertical] [parabolaVertical]" }] } }
     - { do: drag, name: c, part: [3, 1], to: [-1, -1], expect: { showsOf: [{ name: p, shows: "[parabolaVertical] [parabolaHorizontal]" }] } }
-expectedFailures:
-    cells:
-        ref: "#5264"
-        reason: "the controls dragged are lost by a reload"
-        fails:
-            - "after a save and reload:"
 ```
 
 ```yaml case
@@ -1656,16 +1639,6 @@ steps:
               - { ref: "$a.controlVectors[3][2]", value: "(1,7)" }
               - { ref: "$a.controlVectors[4][1]", value: "(2,2)" }
               - { ref: "$a.throughPoints[2]", value: "(0,0)" }
-expectedFailures:
-    cells:
-        ref: "#5264"
-        reason: "the controls dragged are lost by a reload"
-        fails:
-            - "after step 7 (reload): $a.controlVectors[1][2] is"
-            - "after step 7 (reload): $a.controlVectors[2][1] is"
-            - "after step 7 (reload): $a.controlVectors[2][2] is"
-            - "after step 7 (reload): $a.controlVectors[3][2] is"
-            - "after step 7 (reload): $a.controlVectors[4][1] is"
 ```
 
 ```yaml case
@@ -1703,15 +1676,6 @@ steps:
       to: [-3, 2]
       expect:
           references: [{ ref: "$c.controlVectors[2][1]", value: "(3,-2)" }, { ref: "$c.controlVectors[2][2]", value: "(-3,2)" }]
-expectedFailures:
-    cells:
-        ref: "#5264"
-        reason: "the controls dragged are lost by a reload"
-        fails:
-            - "after step 3 (reload): $c.controlVectors[1][2] is"
-            - "after step 3 (reload): $c.controlVectors[2][1] is"
-            - "after step 3 (reload): $c.controlVectors[2][2] is"
-            - "after a save and reload:"
 ```
 
 ```yaml case
@@ -1769,20 +1733,19 @@ expectedFailures:
         ref: "#5260, #5264"
         reason: "each pair of brackets is read as a vector, and the controls dragged are lost by a reload"
         fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - "after step 1 (drag): p shows"
-            - "after step 2 (drag): p shows"
-            - "after step 2 (drag): q shows"
-            - "after step 2 (drag): $P.x is"
-            - "after step 2 (drag): $P.y is"
-            - "after step 3 (drag): p shows"
-            - "after step 3 (drag): q shows"
-            - "after step 3 (drag): $P.x is"
-            - "after step 3 (drag): $P.y is"
-            - "after step 4 (drag): p shows"
-            - "after step 4 (drag): q shows"
-            - "after a save and reload:"
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+            - 'after step 1 (drag): p shows'
+            - 'after step 2 (drag): p shows'
+            - 'after step 2 (drag): q shows'
+            - 'after step 2 (drag): $P.x is'
+            - 'after step 2 (drag): $P.y is'
+            - 'after step 3 (drag): p shows'
+            - 'after step 3 (drag): q shows'
+            - 'after step 3 (drag): $P.x is'
+            - 'after step 3 (drag): $P.y is'
+            - 'after step 4 (drag): p shows'
+            - 'after step 4 (drag): q shows'
 ```
 
 ```yaml case
@@ -1805,12 +1768,6 @@ steps:
       part: [3, 1]
       to: [-6, 1]
       expect: { showsOf: [{ name: p, shows: "(6, -1), (-6, 1), (2, 0), (-2, 0), (-6, 1), (6, -1)" }] }
-expectedFailures:
-    cells:
-        ref: "#5264"
-        reason: "the controls dragged are lost by a reload"
-        fails:
-            - "after a save and reload:"
 ```
 
 ```yaml case
@@ -1832,12 +1789,6 @@ steps:
       part: [2, 2]
       to: [5, 3]
       expect: { showsOf: [{ name: p, shows: "(-2.13, 0.533), (2.13, -0.533), (-5, -3), (5, 3), (2.13, -0.533), (-2.13, 0.533)" }] }
-expectedFailures:
-    cells:
-        ref: "#5264"
-        reason: "the controls dragged are lost by a reload"
-        fails:
-            - "after a save and reload:"
 ```
 
 ```yaml case
@@ -1903,12 +1854,6 @@ steps:
       part: [3, 2]
       to: [4, 7]
       expect: { showsOf: [{ name: p, shows: "(3, 1), (-3, -1), (9, 8), (-9, -8), (3, 2), (7, 4)" }] }
-expectedFailures:
-    cells:
-        ref: "#5264"
-        reason: "the controls dragged are lost by a reload"
-        fails:
-            - "after a save and reload:"
 ```
 
 ```yaml case
@@ -2050,12 +1995,6 @@ steps:
       part: 2
       to: [0, 0]
       expect: { renders: { A: { coords: [1, 0] }, B: { coords: [0, 0] } } }
-expectedFailures:
-    cells:
-        ref: "#5264"
-        reason: "the controls dragged are lost by a reload"
-        fails:
-            - "after a save and reload:"
 ```
 
 ## Open items

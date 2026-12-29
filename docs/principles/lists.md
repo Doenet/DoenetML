@@ -4890,9 +4890,7 @@ expectedFailures:
         ref: "#5009, #5234"
         reason: "a component in error is counted, so the point is an error too, and the error is at the whole repeat"
         fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "for=\"\""'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"\"><math>3</math></repeat>"'
+            - 'after the load: p shows'
             - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$g\"/>"'
 ```
 

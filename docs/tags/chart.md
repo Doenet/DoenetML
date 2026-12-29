@@ -302,8 +302,6 @@ expectedFailures:
         ref: "#4980, #5250"
         reason: "no error at the attribute: a warning at the chart, and the type is NaN"
         fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "type=\"donut\""'
             - 'after the load: unexpected warning doenet-w0146 at "<chart name=\"c\" type=\"donut\"><shortDescription>S</shortDescription>4</chart>"'
 ```
 
@@ -343,9 +341,9 @@ expectedFailures:
         ref: "#5250, #4980"
         reason: "a warning at the chart, not at the attribute, and the type is NaN"
         fails:
-            - "after the load: p shows"
             - 'after the load: no warning at "type=\"\""'
             - 'after the load: unexpected warning doenet-w0146 at "<chart name=\"c\" type=\"\"><shortDescription>S</shortDescription>4 9</chart>"'
+            - 'after the load: unexpected error cells-bad-keyword at "type=\"\""'
 ```
 
 ```yaml case
@@ -374,8 +372,10 @@ expectedFailures:
         ref: "#4980"
         reason: "a chart whose type is in error has no values"
         fails:
-            - "after the load: p shows"
-            - "after step 1 (setBoolean): p shows"
+            - 'after the load: p shows'
+            - 'after step 1 (setBoolean): p shows'
+            - 'after the load: no error at "type=\"$t\""'
+            - 'after step 1 (setBoolean): no error at "type=\"$t\""'
 ```
 
 ## Settings and the legend
@@ -456,15 +456,6 @@ doenetML: |
     <p name="p">$named.showLegend $unnamed.showLegend $off.showLegend</p>
 expect:
     showsOf: [{ name: p, shows: "true false false" }]
-expectedFailures:
-    cells:
-        ref: "#4982"
-        reason: "a chart has no showLegend"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error doenet-e0106 at "$named.showLegend"'
-            - 'after the load: unexpected error doenet-e0106 at "$unnamed.showLegend"'
-            - 'after the load: unexpected error doenet-e0106 at "$off.showLegend"'
 ```
 
 ```yaml case
@@ -472,13 +463,6 @@ name: a chart whose only labeled series is empty has no legend
 doenetML: |
     <chart type="bar" name="c"><shortDescription>S</shortDescription><series><label>a</label></series><series>4 9</series></chart><p name="p">$c.showLegend</p>
 expect: { showsOf: [{ name: p, shows: "false" }], diagnostics: [] }
-expectedFailures:
-    cells:
-        ref: "#4982"
-        reason: "a chart has no showLegend"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error doenet-e0106 at "$c.showLegend"'
 ```
 
 ### chart.series-style: the series take consecutive style numbers from the chart's, unless one writes its own
