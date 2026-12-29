@@ -79,8 +79,8 @@ expectedFailures:
 horizontal coordinate and the second for the vertical one. They may be references, which the field
 follows (ATTRIBUTES-1.2). Something that isn't a symbol is an error at `variables`, read as not
 written, or an info there, at load, where a reader could enter one (function.variables). A `<function>`
-or a reference to one names its own variables, so `variables` beside one does nothing, and nor does it
-in a field with nothing in it: a warning at `variables` (DIAGNOSTICS-2.1).
+or a reference to one names its own variables, so `variables` does nothing beside one, nor in a field
+with nothing in it: a warning at `variables` (DIAGNOSTICS-2.1).
 
 ```yaml case
 name: an expression in the variables named
@@ -145,7 +145,7 @@ expect:
     diagnostics: [{ level: error, marks: 'variables="2 3"' }]
 expectedFailures:
     js:
-        ref: "#4292"
+        ref: "#5234"
         reason: "two warnings at variables, not an error, and the numbers are the variables"
         fails:
             - "after the load: renders a: marks: at (3, 5) it draws none, expected -2"
@@ -164,25 +164,30 @@ name: variables beside a function, a reference to one or nothing do nothing, wit
 principle: DIAGNOSTICS-2.1
 doenetML: |
     <setup><function name="f" variables="x y">x-y</function></setup>
-    <graph><slopeField name="a" variables="s t"><function variables="u v">u - v</function></slopeField><slopeField name="b" variables="p q">$f</slopeField></graph>
+    <graph><slopeField name="a" variables="s t"><function variables="u v">u - v</function></slopeField><slopeField name="b" variables="p q">$f</slopeField><slopeField name="c" variables="k l"/></graph>
 expect:
     renders:
         a: { marks: [[3, 5, -2]] }
         b: { marks: [[3, 5, -2]] }
+        c: { marks: [[3, 5, null]] }
     diagnostics:
         - { level: warning, marks: 'variables="s t"', code: doenet-w0124 }
         - { level: warning, marks: 'variables="p q"' }
+        - { level: warning, marks: 'variables="k l"', code: doenet-w0124 }
+        - { level: warning, marks: '<slopeField name="c" variables="k l"/>' }
 expectedFailures:
     js:
-        ref: "#5466"
-        reason: "ignored beside a reference with no warning"
+        ref: "#5466, #5461"
+        reason: "ignored beside a reference with no warning, and no warning at the field with nothing in it"
         fails:
             - 'after the load: no warning at "variables=\"p q\""'
+            - 'after the load: no warning at "<slopeField name=\"c\" variables=\"k l\"/>"'
     cells:
-        ref: "#5466"
-        reason: "ignored beside a reference with no warning"
+        ref: "#5466, #5461"
+        reason: "ignored beside a reference with no warning, and no warning at the field with nothing in it"
         fails:
             - 'after the load: no warning at "variables=\"p q\""'
+            - 'after the load: no warning at "<slopeField name=\"c\" variables=\"k l\"/>"'
 ```
 
 ### slopeField.not-its-function: it needs one function, with one output
@@ -326,7 +331,8 @@ mark is on the screen, in pixels, 20 by default, and `maxMarks` the most marks d
 (ATTRIBUTES-1.2, PROPERTIES-1.2). A `dx` or a `dy` that is 0, or isn't a number, is an error at
 the attribute, read as not written, and one written empty is read as not written with a warning
 (DIAGNOSTICS-2.8). A `dx` or a `dy` that a reader could make 0, or
-not a number, has an info at it, at load (DIAGNOSTICS-2.9), and is read as not written while it is 0.
+not a number, has an info at it, at load (DIAGNOSTICS-2.9), and is read as not written while it is 0 or
+holds something that isn't a number, as `k` (DIAGNOSTICS-2.8).
 
 ```yaml case
 name: the settings when nothing is written, and as written
@@ -407,7 +413,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a dx or dy a reader can make 0 has an info at it, at load, and is read as not written while it is
+name: a dx or dy a reader can make 0, or not a number, has an info at it, at load, and is read as not written while it is
 principle: [DIAGNOSTICS-2.8, DIAGNOSTICS-2.9]
 doenetML: |
     <mathInput name="n" prefill="2"/>
@@ -426,21 +432,29 @@ steps:
       name: n
       value: "4"
       expect: { renders: { a: { dx: 4 }, b: { dy: 4 } } }
+    - do: typeMath
+      name: n
+      value: "k"
+      expect: { renders: { a: { dx: 1 }, b: { dy: 1 } } }
 expectedFailures:
     js:
         ref: "#3949, #5234"
-        reason: "no info, and 0 is used as entered"
+        reason: "no info, and 0 and k are used as entered"
         fails:
             - 'no info at "dx=\"$n\""'
             - 'no info at "dy=\"$n\""'
             - "after step 1 (typeMath): renders a: dx"
             - "after step 1 (typeMath): renders b: dy"
+            - "after step 3 (typeMath): renders a: dx"
+            - "after step 3 (typeMath): renders b: dy"
     cells:
         ref: "#5180, #5234"
-        reason: "no info, and 0 is used as entered"
+        reason: "no info, and 0 and k are used as entered"
         fails:
             - 'no info at "dx=\"$n\""'
             - 'no info at "dy=\"$n\""'
             - "after step 1 (typeMath): renders a: dx"
             - "after step 1 (typeMath): renders b: dy"
+            - "after step 3 (typeMath): renders a: dx"
+            - "after step 3 (typeMath): renders b: dy"
 ```

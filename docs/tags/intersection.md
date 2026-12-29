@@ -8,12 +8,12 @@ it the cases that check it, run on the JavaScript core and the cells core.
 What an intersection shares with other tags is stated by the principles; a statement here names the
 principle:
 
-- its points are entries, read by an index (`$i[2]`, `$i[2].x`, REFERENCES-3.1), and a bare
+- its points are entries, read by an index (`$i[2]`, `$i[2].x`, NAMES-1.3), and a bare
   reference to it is all of them (REFERENCES-1.3);
 - an extend of it is the same points, a copy the points worked out again from what it is written
   from (REFERENCES-1.5, COPIES-1.1), each in a style of its own when it writes one
   (INHERITANCE-1.11);
-- `hide` hides them (INHERITANCE-1.2);
+- `hide` hides them (INHERITANCE-1.12);
 - a reload keeps where a reader left the objects, and so the points (SAVING-2.1).
 
 Not stated here: lines whose points have three coordinates, which the JavaScript core gives no point
@@ -351,9 +351,9 @@ expectedFailures:
 
 ### intersection.items: it holds two objects
 
-**Statement.** An intersection holds two objects. With none or one it is nothing, with a warning at
-the tag, since it lacks content it needs (DIAGNOSTICS-2.1). With more than two it is nothing too, with
-a warning at the tag, or an info where the number can change (DIAGNOSTICS-2.2, DIAGNOSTICS-2.9). The
+**Statement.** An intersection holds two objects. With none or one it is nothing, since it lacks content
+it needs (DIAGNOSTICS-2.1), and with more than two it is nothing too: a warning at the tag, or an info
+there, at load, where the number can change (DIAGNOSTICS-2.2, DIAGNOSTICS-2.9). The
 objects may come from a `<group>`, a `<repeat>` or a `<collect>`, or from content shown by a
 condition: only those there now count. Another tag in it does nothing, with a warning at that tag, or at
 the reference to it.
@@ -560,7 +560,7 @@ expectedFailures:
 
 **Statement.** `displayWithCommas="false"` shows its points with nothing between them, and changes
 nothing else; `asList` is its old name, still read, with a deprecation warning at it (LISTS-1.1). `hide`
-hides the points, whichever are there (INHERITANCE-1.2). Its `styleNumber`, and one an extend or a copy of
+hides the points, whichever are there (INHERITANCE-1.12). Its `styleNumber`, and one an extend or a copy of
 it writes, is its points' style (INHERITANCE-1.11).
 
 ```yaml case
@@ -583,7 +583,7 @@ expectedFailures:
 ```
 
 ```yaml case
-principle: INHERITANCE-1.2
+principle: INHERITANCE-1.12
 name: hidden as an input says, while its points change
 doenetML: |
     <graph><point name="A">(1,2)</point><line name="l" through="$A (5,2)"/><line name="m" through="(3,0) (3,1)"/></graph>

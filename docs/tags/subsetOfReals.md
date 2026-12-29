@@ -64,8 +64,9 @@ expect: { shows: "[＿] [＿]" }
 
 ### subsetOfReals.operations: a union, an intersection or a complement of them
 
-**Statement.** `union` and `intersect` combine subsets, and a power `c` or `C` is the complement in the
-real numbers. The result is simplified: intervals that overlap or touch are one, a number inside an
+**Statement.** `union` (or `or`) and `intersect` combine subsets, and a power `c` or `C` is the complement
+in the real numbers. The result is simplified: intervals that overlap are one, and so are two that meet
+at a number one of them has (`(4,5] union (5,6]`, but not `(4,5) union (5,6)`); a number inside an
 interval is part of it, and one at its open end closes it. The same may be written in LaTeX, with
 `format="latex"`. A number in a union is the set of it, a reference to a number too.
 
