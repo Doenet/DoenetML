@@ -70,7 +70,6 @@ expectedFailures:
         reason: "the range it is sent is the one written, though it has no height past the function's domain"
         fails:
             - "after the load: renders c: extent"
-            - "after the load: renders c: passesThrough"
 ```
 
 ```yaml case
