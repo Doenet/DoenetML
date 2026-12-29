@@ -87,6 +87,8 @@ pub(crate) enum Rejected {
     Boolean,
     /// Said by the attributes written beside it.
     Overspecified,
+    /// Written with no value, where it takes a text or a list (#5065).
+    NoValue,
 }
 
 /// What an element is made from its referent as (ADR 0056).
@@ -1076,6 +1078,27 @@ impl Dast {
     /// whose own readers judge one written with nothing, nor the parser's
     /// bookkeeping.
     fn write_bare_true(&mut self) {
+        // A text or a list written with no value is an error at it, read
+        // as not written (ATTRIBUTES-1.1, #5065).
+        for n in NodeId::below(self.len()) {
+            if self.kind(n) != NodeKind::Element {
+                continue;
+            }
+            let bare: Vec<AttrId> = self
+                .attrs(n)
+                .filter(|&a| {
+                    self.attr_children(a).is_empty()
+                        && crate::components::attr_takes_text_or_list(
+                            self.str(n),
+                            self.attr_name(a),
+                        )
+                })
+                .collect();
+            // Last first, so each one's id stays where it is.
+            for a in bare.into_iter().rev() {
+                self.take_out(n, a, Rejected::NoValue);
+            }
+        }
         let names = ["name", "extend", "copy", "copyWithState"];
         let found: Vec<AttrId> = NodeId::below(self.len())
             .filter(|&n| self.kind(n) == NodeKind::Element)

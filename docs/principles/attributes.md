@@ -334,16 +334,6 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0072 at "<list type>1 2</list>"'
             - 'after the load: unexpected error doenet-e0072 at "<matchesPattern pattern=\"x\" parameters>x</matchesPattern>"'
             - 'after the load: unexpected error doenet-e0072 at "<sideBySide name=\"sbs\" widths><p>a</p><p>b</p></sideBySide>"'
-    cells:
-        ref: "#5065"
-        reason: "read as written empty, with no diagnostic"
-        fails:
-            - 'after the load: q shows'
-            - 'after the load: s shows'
-            - 'after the load: no error at "prefill"'
-            - 'after the load: no error at "parameters"'
-            - 'after the load: ti shows "[true]", expected "[]"'
-            - 'after the load: p shows "[true]", expected "[]"'
 ```
 
 ```yaml case

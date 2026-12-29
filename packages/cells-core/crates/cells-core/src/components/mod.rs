@@ -2865,6 +2865,33 @@ pub(crate) fn attr_is_flag(tag: &str, attr: &str) -> bool {
         })
 }
 
+/// Whether attribute `attr` of a `<tag>` takes a text or a list, which
+/// written with no value is an error at it, read as not written
+/// (ATTRIBUTES-1.1, #5065): a value as content (an input's `prefill`) or
+/// a list of entries or scalars. A literal text attribute is a keyword (a
+/// `simplify`, a `format`), where written alone it is `true`.
+pub(crate) fn attr_takes_text_or_list(tag: &str, attr: &str) -> bool {
+    use crate::compile::api::ValueKind as K;
+    ComponentType::from_tag(tag).is_some_and(|ty| {
+        // One a boolean prop takes is `true` (a `hideInitialCondition`).
+        let boolean = ty
+            .prop_defs()
+            .iter()
+            .find(|d| d.attr_name().eq_ignore_ascii_case(attr))
+            .is_some_and(|d| {
+                matches!(ty.prop_type(d.name), Some(t @ PropType::Is(_)) if t.value_kind() == Some(K::Boolean))
+            });
+        !boolean
+            && ty.def().attributes.iter().any(|a| {
+                crate::dast::same_attr(attr, a.name)
+                    && matches!(
+                        a.kind,
+                        AttrKind::Content | AttrKind::Entries | AttrKind::Scalars
+                    )
+            })
+    })
+}
+
 /// Whether attribute `attr` of a `<tag>` takes one number, math or point:
 /// written empty, it is read as not written, with a warning at it
 /// (DIAGNOSTICS-2.8, #3250). A boolean written with no value is true, but

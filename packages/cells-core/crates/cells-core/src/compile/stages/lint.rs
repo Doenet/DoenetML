@@ -341,6 +341,19 @@ pub(in crate::compile) fn rejected_value(
             text,
             allowed: "true, false".into(),
         },
+        Rejected::NoValue => {
+            let mut e = Diagnostic::warning(
+                "doenet-e0072",
+                Some(n),
+                format!(
+                    "The `{attr}` attribute is written with no value, so it is read as not written. Write a value, or remove the attribute."
+                ),
+            );
+            e.kind = crate::DiagnosticKind::Error;
+            e.args.insert("attribute", attr.clone().into());
+            e.attribute = Some(attr);
+            return e;
+        }
         Rejected::Overspecified => {
             let mut w = Diagnostic::warning(
                 crate::diagnostics::IGNORED,

@@ -42,3 +42,24 @@ fn a_text_input_bound_to_a_point_shows_and_writes_it() {
         }
     }
 }
+
+/// A text or a list attribute written with no value is an error at it,
+/// read as not written (ATTRIBUTES-1.1, #5065).
+#[test]
+fn a_text_attribute_with_no_value_is_an_error_read_as_not_written() {
+    let doc = load(
+        r#"<textInput name="ti" prefill/><p name="p">[$ti]</p><matchesPattern name="m" pattern="x" parameters>x</matchesPattern>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "[]");
+    let errors: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+        .map(|d| d.attribute.clone())
+        .collect();
+    assert_eq!(
+        errors,
+        [Some("prefill".to_string()), Some("parameters".to_string())]
+    );
+}
