@@ -3856,21 +3856,24 @@ steps:
 ```
 
 ```yaml case
-name: an index past the coordinates of a list's entry in a target is an error where it is written, a warning where a number the DoenetML fixes gives it, and an info at load where an input does
+name: an index past the coordinates of a list's entry in a target is an error where it is written, a warning where a number the DoenetML fixes gives it, and an info at load where an input gives it or the entry
 principle: [DIAGNOSTICS-2.2, DIAGNOSTICS-2.7, DIAGNOSTICS-2.9]
 doenetML: |
     <setup><number name="n">5</number></setup><mathInput name="i" prefill="1"/><p name="p"><list name="l" type="math">(1,2) 2</list></p>
-    <updateValue name="a" target="$l[1][5]" newValue="7"/><updateValue name="b" target="$l[1][$n]" newValue="7"/><updateValue name="c" target="$l[1][$i]" newValue="7"/>
+    <mathInput name="m"/><p name="q"><list name="k" type="math">$m 2</list></p>
+    <updateValue name="a" target="$l[1][5]" newValue="7"/><updateValue name="b" target="$l[1][$n]" newValue="7"/><updateValue name="c" target="$l[1][$i]" newValue="7"/><updateValue name="d" target="$k[1][5]" newValue="7"/>
 expect:
     showsOf: [{ name: p, shows: "(1, 2), 2" }]
     diagnostics:
         - { level: error, marks: '$l[1][5]' }
         - { level: warning, marks: '$l[1][$n]' }
         - { level: info, marks: '$l[1][$i]' }
+        - { level: info, marks: '$k[1][5]' }
 steps:
     - { do: click, name: a, expect: { showsOf: [{ name: p, shows: "(1, 2), 2" }] } }
     - { do: click, name: b, expect: { showsOf: [{ name: p, shows: "(1, 2), 2" }] } }
     - { do: click, name: c, expect: { showsOf: [{ name: p, shows: "(7, 2), 2" }] } }
+    - { do: click, name: d, expect: { showsOf: [{ name: q, shows: "＿, 2" }] } }
 expectedFailures:
     js:
         ref: "#2674, #3949"
@@ -3879,18 +3882,25 @@ expectedFailures:
             - 'no error at "$l[1][5]"'
             - 'no warning at "$l[1][$n]"'
             - 'no info at "$l[1][$i]"'
+            - 'no info at "$k[1][5]"'
             - 'after step 1 (click): unexpected info doenet-w0043 at "<updateValue name=\"a\" target=\"$l[1][5]\" newValue=\"7\"/>"'
             - 'after step 2 (click): unexpected info doenet-w0043 at "<updateValue name=\"a\" target=\"$l[1][5]\" newValue=\"7\"/>"'
             - 'after step 3 (click): unexpected info doenet-w0043 at "<updateValue name=\"a\" target=\"$l[1][5]\" newValue=\"7\"/>"'
             - 'after step 2 (click): unexpected info doenet-w0043 at "<updateValue name=\"b\" target=\"$l[1][$n]\" newValue=\"7\"/>"'
             - 'after step 3 (click): unexpected info doenet-w0043 at "<updateValue name=\"b\" target=\"$l[1][$n]\" newValue=\"7\"/>"'
+            - 'after step 4 (click): unexpected info doenet-w0043 at "<updateValue name=\"a\" target=\"$l[1][5]\" newValue=\"7\"/>"'
+            - 'after step 4 (click): unexpected info doenet-w0043 at "<updateValue name=\"b\" target=\"$l[1][$n]\" newValue=\"7\"/>"'
+            - 'after step 4 (click): unexpected info doenet-w0043 at "<updateValue name=\"d\" target=\"$k[1][5]\" newValue=\"7\"/>"'
     cells:
-        ref: "#5214"
-        reason: "no warning at load where a number gives the index, only an info at the action once it is clicked"
+        ref: "#5214, #5180"
+        reason: "no diagnostic at load where a number gives the index or an input the entry, only an info at the action once it is clicked"
         fails:
             - 'no warning at "$l[1][$n]"'
+            - 'no info at "$k[1][5]"'
             - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"b\" target=\"$l[1][$n]\" newValue=\"7\"/>"'
             - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"b\" target=\"$l[1][$n]\" newValue=\"7\"/>"'
+            - 'after step 4 (click): unexpected info doenet-w0223 at "<updateValue name=\"b\" target=\"$l[1][$n]\" newValue=\"7\"/>"'
+            - 'after step 4 (click): unexpected info doenet-w0223 at "<updateValue name=\"d\" target=\"$k[1][5]\" newValue=\"7\"/>"'
 ```
 
 ### ACTIONS-2.1: actions run one after another, each seeing the result of the one before

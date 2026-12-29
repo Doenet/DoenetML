@@ -1107,23 +1107,27 @@ steps:
 ```
 
 ```yaml case
-name: a math copied by an index into a math that is one number stays missing, with an info, once the math has entries, and one copied from an entry keeps it, through a reload
+name: a math copied by an index into a math that is one number, or blank, stays missing, with an info, once the math changes, and one copied from an entry keeps it, through a reload
 principle: DIAGNOSTICS-2.6
 doenetML: |
-    <mathInput name="a" prefill="5"/><mathInput name="b" prefill="(1,2)"/><setup><math name="m">$a</math><math name="n">$b</math></setup>
-    <p name="p">[<math copy="$m[2]"/>]</p><p name="q">[<math copy="$n[2]"/>]</p><p name="r">[<math copy="$n[2][1]"/>]</p>
+    <mathInput name="a" prefill="5"/><mathInput name="b" prefill="(1,2)"/><mathInput name="c"/><setup><math name="m">$a</math><math name="n">$b</math><math name="k">$c</math></setup>
+    <p name="p">[<math copy="$m[2]"/>]</p><p name="q">[<math copy="$n[2]"/>]</p><p name="r">[<math copy="$n[2][1]"/>]</p><p name="s">[<math copy="$k[2]"/>]</p>
 expect:
     showsOf:
         - { name: p, shows: "[＿]" }
         - { name: q, shows: "[2]" }
         - { name: r, shows: "[＿]" }
+        - { name: s, shows: "[＿]" }
     diagnostics:
         - { level: info, marks: '<math copy="$m[2]"/>' }
         - { level: info, marks: '<math copy="$n[2][1]"/>' }
+        - { level: info, marks: '<math copy="$k[2]"/>' }
 steps:
     - { do: typeMath, name: a, value: "(1,2)", expect: { showsOf: [{ name: p, shows: "[＿]" }] } }
+    - { do: typeMath, name: b, value: "3", expect: { showsOf: [{ name: q, shows: "[2]" }, { name: r, shows: "[＿]" }] } }
     - { do: typeMath, name: b, value: "((1,2),(3,4))", expect: { showsOf: [{ name: q, shows: "[2]" }, { name: r, shows: "[＿]" }] } }
-    - { do: reload, expect: { showsOf: [{ name: p, shows: "[＿]" }, { name: q, shows: "[2]" }, { name: r, shows: "[＿]" }] } }
+    - { do: typeMath, name: c, value: "5", expect: { showsOf: [{ name: s, shows: "[＿]" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "[＿]" }, { name: q, shows: "[2]" }, { name: r, shows: "[＿]" }, { name: s, shows: "[＿]" }] } }
 expectedFailures:
     cells:
         ref: "#5180"
@@ -1131,6 +1135,7 @@ expectedFailures:
         fails:
             - 'no info at "<math copy=\"$m[2]\"/>"'
             - 'no info at "<math copy=\"$n[2][1]\"/>"'
+            - 'no info at "<math copy=\"$k[2]\"/>"'
 ```
 
 ```yaml case

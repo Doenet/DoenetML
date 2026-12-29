@@ -3227,15 +3227,18 @@ expectedFailures:
 ```
 
 ```yaml case
-name: simplifyOnCompare on an award, and both settings on an answer of two awards, without symbolicEquality, are a warning at each
+name: simplifyOnCompare or expandOnCompare on an award, and both on an answer of two awards, are a warning at each without symbolicEquality, and have none with it
 principle: DIAGNOSTICS-2.8
 doenetML: |
     <answer><label>a</label><award simplifyOnCompare>x</award></answer>
+    <answer><label>d</label><award expandOnCompare>x</award></answer>
+    <answer><label>e</label><award symbolicEquality expandOnCompare simplifyOnCompare>x</award></answer>
     <answer expandOnCompare simplifyOnCompare="full"><label>b</label><award>x</award><award credit="0.5">y</award></answer>
     <answer symbolicEquality expandOnCompare simplifyOnCompare="full"><label>c</label><award>x</award><award credit="0.5">y</award></answer>
 expect:
     diagnostics:
         - { level: warning, marks: 'simplifyOnCompare' }
+        - { level: warning, marks: 'expandOnCompare' }
         - { level: warning, marks: 'expandOnCompare' }
         - { level: warning, marks: 'simplifyOnCompare="full"' }
 expectedFailures:
@@ -3247,6 +3250,7 @@ expectedFailures:
             - 'after the load: no warning at "expandOnCompare"'
             - 'after the load: no warning at "simplifyOnCompare=\"full\""'
             - 'after the load: unexpected warning doenet-w0071 at "<award simplifyOnCompare>x</award>"'
+            - 'after the load: unexpected warning doenet-w0071 at "<award expandOnCompare>x</award>"'
             - 'after the load: unexpected warning doenet-w0071 at "<answer expandOnCompare simplifyOnCompare=\"full\"><label>b</label><award>x</award><award credit=\"0.5\">y</award></answer>"'
 ```
 

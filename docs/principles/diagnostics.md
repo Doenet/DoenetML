@@ -6543,18 +6543,19 @@ expect:
 
 ```yaml case
 name: the names a table's borders had before, and left and right as an alignment, are read as the new ones, with a deprecation warning at each, on one tag too
+principle: DIAGNOSTICS-2.3
 doenetML: |
-    <tabular name="t" top="minor" left="medium" hAlign="right"><row left="major"><cell right="minor" bottom="medium">a</cell><cell hAlign="left">b</cell></row></tabular>
+    <tabular name="t" top="minor" left="medium" hAlign="right"><row left="major"><cell right="minor" bottom="medium">a</cell><cell hAlign="left">b</cell></row><row><cell>c</cell></row></tabular>
 expect:
-    renders: { t: { rows: [{ startBorder: major, cells: [{ hAlign: end, endBorder: minor, bottomBorder: medium }, { hAlign: start }] }] } }
+    renders: { t: { topBorder: minor, rows: [{ startBorder: major, cells: [{ hAlign: end, endBorder: minor, bottomBorder: medium }, { hAlign: start }] }, { startBorder: medium, cells: [{ hAlign: end }] }] } }
     diagnostics:
-        - { level: warning, marks: 'top="minor"' }
-        - { level: warning, marks: 'left="medium"' }
-        - { level: warning, marks: 'hAlign="right"' }
-        - { level: warning, marks: 'left="major"' }
-        - { level: warning, marks: 'right="minor"' }
-        - { level: warning, marks: 'bottom="medium"' }
-        - { level: warning, marks: 'hAlign="left"' }
+        - { level: warning, marks: 'top="minor"', quotes: [<tabular>, topBorder] }
+        - { level: warning, marks: 'left="medium"', quotes: [<tabular>, startBorder] }
+        - { level: warning, marks: 'hAlign="right"', quotes: [right, <tabular>, end] }
+        - { level: warning, marks: 'left="major"', quotes: [<row>, startBorder] }
+        - { level: warning, marks: 'right="minor"', quotes: [<cell>, endBorder] }
+        - { level: warning, marks: 'bottom="medium"', quotes: [<cell>, bottomBorder] }
+        - { level: warning, marks: 'hAlign="left"', quotes: [left, <cell>, start] }
 ```
 
 ```yaml case

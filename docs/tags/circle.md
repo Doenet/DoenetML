@@ -258,7 +258,8 @@ no circle: the circle isn't drawn, and its center, radius and the measures from 
 circle (DIAGNOSTICS-2.9). Three points that make a circle at load are an info only where a reader
 can set their coordinates exactly, as for a line (line.degenerate): only an exact coincidence of
 free drags would put them in a line. Two points a reader can drag, beside a written radius, are an
-info wherever they start: dragging them too far apart takes no exact coincidence.
+info wherever they start: dragging them too far apart takes no exact coincidence. A `radius` from a value that can
+change, which may be too small for two points, is an info at `radius` instead, at load.
 
 ```yaml case
 name: three points written in a line make no circle, with a warning
@@ -657,11 +658,11 @@ expect:
 ```
 
 ```yaml case
-name: a through point with a letter as a coordinate has no diagnostic, and one whose coordinate an input gives is an info at load
+name: a through point with a letter as a coordinate has no diagnostic, beside a radius too, and one whose coordinate an input gives is an info at load
 principle: DIAGNOSTICS-2.9
 doenetML: |
     <mathInput name="a"/>
-    <graph><circle through="(x,1) (2,3) (4,1)"/><circle name="c" through="($a,1) (2,3) (4,1)"/></graph><p name="p">$c.radius</p>
+    <graph><circle through="(x,1) (2,3) (4,1)"/><circle name="c" through="($a,1) (2,3) (4,1)"/><circle through="(x,0) (10,0)" radius="6"/></graph><p name="p">$c.radius</p>
 expect:
     showsOf: [{ name: p, shows: "＿" }]
     diagnostics:
@@ -672,10 +673,11 @@ steps:
 expectedFailures:
     js:
         ref: "#3949, #5297"
-        reason: "a warning at the circle with a letter, and no info at load at the other, only one at the circle while the coordinate isn't a number"
+        reason: "a warning at each circle with a letter, and no info at load at the other, only one at the circle while the coordinate isn't a number"
         fails:
             - 'no info at "through=\"($a,1) (2,3) (4,1)\""'
             - 'unexpected warning doenet-w0027 at "<circle through=\"(x,1) (2,3) (4,1)\"/>"'
+            - 'unexpected warning doenet-w0036 at "<circle through=\"(x,0) (10,0)\" radius=\"6\"/>"'
             - 'after the load: unexpected info doenet-w0027 at "<circle name=\"c\" through=\"($a,1) (2,3) (4,1)\"/>"'
             - 'after step 2 (typeMath): unexpected info doenet-w0027 at "<circle name=\"c\" through=\"($a,1) (2,3) (4,1)\"/>"'
     cells:

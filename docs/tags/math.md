@@ -302,6 +302,14 @@ expect:
 ```
 
 ```yaml case
+name: a format written on an extend is the extend's own, and reads the source's content again
+principle: REFERENCES-1.5
+doenetML: |
+    <p name="p"><math name="m">sin(x)</math>|<math extend="$m" format="latex"/>|<math extend="$m"/></p>
+expect: { showsOf: [{ name: p, shows: '\sin(x)|s i n x|\sin(x)' }] }
+```
+
+```yaml case
 name: a format it doesn't take is an error at it, on an extend too, and the content is read as text; an extend of that math reports nothing more
 principle: [DIAGNOSTICS-2.4, DIAGNOSTICS-2.8]
 doenetML: |

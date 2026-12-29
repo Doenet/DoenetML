@@ -141,6 +141,30 @@ expectedFailures:
             - 'no info at "$m"'
 ```
 
+```yaml case
+name: a value in a repeat's template that an input gives is one info at it, at load
+principle: [DIAGNOSTICS-2.4, DIAGNOSTICS-2.9]
+doenetML: |
+    <mathInput name="a"/><repeat for="$a 1" valueName="v"><chart type="bar"><shortDescription>S</shortDescription>4 $v</chart></repeat>
+expect:
+    diagnostics:
+        - { level: info, marks: '$v' }
+steps:
+    - { do: typeMath, name: a, value: "5", expect: {} }
+expectedFailures:
+    js:
+        ref: "#3949, #5250"
+        reason: "no info at the value at load, only one at the chart while it isn't a number"
+        fails:
+            - 'no info at "$v"'
+            - 'after the load: unexpected info doenet-w0144 at "<chart type=\"bar\"><shortDescription>S</shortDescription>4 $v</chart>"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$v"'
+```
+
 ## Series
 
 ### chart.series: with `<series>` children, each series is a group of the data, and `numSeries` counts them
@@ -640,6 +664,34 @@ expectedFailures:
             - 'after the load: no warning at "<yLabel>$ti</yLabel>"'
             - 'after the load: unexpected warning doenet-w0153 at "<chart type=\"pie\" categories=\"A B\"><shortDescription>S</shortDescription><xLabel>kind</xLabel>1 1</chart>"'
             - 'after the load: unexpected warning doenet-w0153 at "<chart type=\"pie\" categories=\"A B\"><shortDescription>T</shortDescription><yLabel>$ti</yLabel>1 1</chart>"'
+```
+
+```yaml case
+name: a title a reference puts in a chart leaves a warning about a value beside it a warning, and an axis label one puts in a pie is a warning at the reference
+principle: [chart.values, DIAGNOSTICS-2.1, DIAGNOSTICS-2.2]
+doenetML: |
+    <chart type="bar" categories="A B"><shortDescription>S</shortDescription><title name="tt">T</title><yLabel name="yl">people</yLabel>1 1</chart>
+    <chart type="bar"><shortDescription>T</shortDescription>$tt <math>4</math> <math>x</math></chart>
+    <chart type="pie" categories="A B"><shortDescription>U</shortDescription>$yl 1 1</chart>
+expect:
+    diagnostics:
+        - { level: warning, marks: '<math>x</math>' }
+        - { level: warning, marks: '$yl' }
+expectedFailures:
+    js:
+        ref: "#5250"
+        reason: "each warning is at the chart"
+        fails:
+            - 'after the load: no warning at "<math>x</math>"'
+            - 'after the load: no warning at "$yl"'
+            - 'after the load: unexpected warning doenet-w0144 at "<chart type=\"bar\"><shortDescription>T</shortDescription>$tt <math>4</math> <math>x</math></chart>"'
+            - 'after the load: unexpected warning doenet-w0153 at "<chart type=\"pie\" categories=\"A B\"><shortDescription>U</shortDescription>$yl 1 1</chart>"'
+    cells:
+        ref: "#5250"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<math>x</math>"'
+            - 'after the load: no warning at "$yl"'
 ```
 
 ### chart.title: `title` is the text of the chart's `<title>`, empty with none; a hidden title is no title

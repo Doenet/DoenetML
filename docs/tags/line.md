@@ -426,7 +426,7 @@ steps:
 expectedFailures:
     js:
         ref: "#3949, #4168"
-        reason: "no info at load, only one at the line while a coordinate isn't a number, and the slope of a line with a blank point isn't a blank"
+        reason: "no info where a reader could cause it, and the slope of a line with a blank point isn't a blank"
         fails:
             - 'after the load: p shows'
             - 'after step 3 (typeMath): p shows'
