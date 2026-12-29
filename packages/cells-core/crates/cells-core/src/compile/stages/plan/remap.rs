@@ -538,6 +538,21 @@ impl Planning<'_> {
                 Some(&((nt, next), _)) if nt == t && row.cloned && !row.copy.unlinked() => {
                     (ft, from) = (nt, next)
                 }
+                // A bare extend (`<list name="e" extend="$l"/>`) is its
+                // referent again, whose ports it shares, a list's entries
+                // among them (#4439).
+                _ if !row.cloned
+                    && row.copy == crate::dast::CopyKind::Extend
+                    && row.node != NodeId::NONE
+                    && self.writes_nothing_of_its_own(t, from)
+                    && let Some((nt, next)) =
+                        (row.extend).and_then(|p| self.rd.static_target(&self.ar, t, p))
+                    && nt == t
+                    && next != from
+                    && self.rd.own_row(nt, next).component_type == row.component_type =>
+                {
+                    from = next;
+                }
                 _ => break,
             }
         }
