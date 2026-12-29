@@ -60,7 +60,67 @@ impl Dast {
                 _ => None,
             })
             .filter(|&m| names.name(self, m))
+            .chain(self.choice_answer_reads(&names))
             .collect()
+    }
+
+    /// The bare references to a choice answer (`$a`) read as a value: in
+    /// what an element holds, or in an attribute that takes no reference
+    /// to a component. Each is the answer's submitted response, the text
+    /// of the choice submitted, as `$a.submittedResponse` names it
+    /// (ANSWERS-1.2, #4016, #5182).
+    fn choice_answer_reads(&self, names: &AnswerNames) -> Vec<NodeId> {
+        let choice_answers: HashSet<&str> = self
+            .elements()
+            .filter(|&n| self.str(n) == "answer" && self.holds_choices(n))
+            .filter_map(|n| self.written_name(n))
+            .filter(|name| names.0.contains(*name))
+            .collect();
+        if choice_answers.is_empty() {
+            return Vec::new();
+        }
+        let bare = |m: NodeId| {
+            self.kind(m) == NodeKind::Macro
+                && !self.macro_has_index(m)
+                && matches!(self.macro_path(m), [name] if choice_answers.contains(self.strings.get(*name).trim()))
+        };
+        // What names a component rather than reading its value.
+        const NAMING: [&str; 7] = [
+            "extend",
+            "copy",
+            "copywithstate",
+            "target",
+            "foranswer",
+            "triggerwhenobjectsclicked",
+            "triggerwith",
+        ];
+        let mut found = Vec::new();
+        for n in self.elements() {
+            if matches!(self.str(n), "considerAsResponses" | "answer") {
+                continue;
+            }
+            found.extend(self.children(n).iter().copied().filter(|&m| bare(m)));
+            for a in self.attrs(n) {
+                if NAMING.contains(&self.attr_name(a).to_ascii_lowercase().as_str()) {
+                    continue;
+                }
+                found.extend(self.attr_children(a).iter().copied().filter(|&m| bare(m)));
+            }
+        }
+        found
+    }
+
+    /// Whether answer `n` holds a `<choiceInput>` or `<choice>`s, outside
+    /// any answer inside it.
+    fn holds_choices(&self, n: NodeId) -> bool {
+        self.children(n).iter().any(|&c| {
+            self.kind(c) == NodeKind::Element
+                && match self.str(c) {
+                    "choiceInput" | "choice" => true,
+                    "answer" => false,
+                    _ => self.holds_choices(c),
+                }
+        })
     }
 
     /// The references that read an answer's responses, by name or as the

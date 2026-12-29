@@ -768,6 +768,17 @@ impl SourceReader<'_> {
                 _ if when.is_none() && boolean.is_none() && self.is_answer_value_child(t, k) => {
                     values.push(self.outlined(t).elems[k.index()].written())
                 }
+                // A conditional is the value of the case shown (CHOICES-1.8,
+                // #5218): in an award it holds no awards.
+                _ if when.is_none()
+                    && boolean.is_none()
+                    && self.outlined(t).elems[k.index()].node != NodeId::NONE
+                    && self.dast.str(self.outlined(t).elems[k.index()].node)
+                        == "conditionalContent"
+                    && self.inputs_inside(t, k).is_none_or(|i| i.is_empty()) =>
+                {
+                    values.push(self.outlined(t).elems[k.index()].written())
+                }
                 // A group with no attribute and no input in it is content,
                 // as what it holds is (#3667).
                 _ if when.is_none()

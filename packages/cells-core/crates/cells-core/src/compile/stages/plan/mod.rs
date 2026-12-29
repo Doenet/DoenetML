@@ -380,6 +380,7 @@ impl<'a> Planning<'a> {
             self.refuse_stateful_extends(&to_plan);
             self.warn_style_zero();
             self.warn_weight_unused();
+            self.diagnose_weights(&to_plan);
             self.own_navigation(&to_plan);
             self.settle_dimensions(&to_plan);
             self.settle_scored_flags(&to_plan);

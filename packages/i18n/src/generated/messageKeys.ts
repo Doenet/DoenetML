@@ -887,6 +887,8 @@ export type MessageKey =
     | "reference-property-not-on-component"
     | "reference-index-into-branches"
     | "weight-ignored-without-aggregate-scores"
+    | "weight-below-zero"
+    | "weight-below-zero-counts-zero"
     | "parsons-no-solution-blocks"
     | "parsons-distractor-in-any-order"
     | "parsons-indent-out-of-range"
@@ -1948,6 +1950,8 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "reference-property-not-on-component",
     "reference-index-into-branches",
     "weight-ignored-without-aggregate-scores",
+    "weight-below-zero",
+    "weight-below-zero-counts-zero",
     "parsons-no-solution-blocks",
     "parsons-distractor-in-any-order",
     "parsons-indent-out-of-range",

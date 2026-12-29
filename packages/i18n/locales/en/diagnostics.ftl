@@ -3860,6 +3860,12 @@ reference-index-into-branches = `{ $reference }` can't be used: an index after {
 # (`weight`, `aggregateScores`, `<problem>`) stay in English.
 weight-ignored-without-aggregate-scores = This `weight` is ignored: the answers inside count individually, because scores are not aggregated here. To count them together as one part with this weight, add `aggregateScores`, or use a `<problem>`, which aggregates by default.
 
+# A `weight` below 0, written as a number (an error) or a reference to a
+# number nothing changes (a warning): it counts as 0. `weight` stays in
+# English.
+weight-below-zero = This `weight` is below 0, so it counts as 0. Write a weight of 0 or more.
+weight-below-zero-counts-zero = This `weight` is below 0, so it counts as 0. Write a weight of 0 or more.
+
 ## `<parsons>`
 
 # Translators: `<parsons>`, `<block>` and `<anyOrder>` are DoenetML tags, and

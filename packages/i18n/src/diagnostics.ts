@@ -368,6 +368,7 @@ const DOENET_DIAGNOSTIC_CODES = {
     "doenet-w0275": "variant-seeds-no-effect",
     "doenet-w0276": "variant-seeds-too-few",
     "doenet-w0277": "attribute-empty-ignored",
+    "doenet-w0278": "weight-below-zero-counts-zero",
 
     "doenet-e0001": "pretzel-circuit-first-problem-distractor",
     "doenet-e0002": "component-type-invalid",
@@ -482,6 +483,7 @@ const DOENET_DIAGNOSTIC_CODES = {
     "doenet-e0111": "credit-out-of-range",
     "doenet-e0112": "graph-aspect-ratio-not-positive",
     "doenet-e0113": "references-are-responses-names-nothing",
+    "doenet-e0114": "weight-below-zero",
 
     "doenet-a0001": "accessibility-short-description-or-decorative",
     "doenet-a0002": "accessibility-video-short-description",

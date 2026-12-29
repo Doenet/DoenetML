@@ -9575,11 +9575,6 @@ expectedFailures:
             - 'no info at "weight=\"$n\""'
             - "after step 3 (submit): p shows"
             - "after step 4 (typeMath): p shows"
-    cells:
-        ref: "#4813"
-        reason: "no info at a weight that isn't a number"
-        fails:
-            - 'no info at "weight=\"$n\""'
 ```
 
 ```yaml case
@@ -9604,11 +9599,6 @@ expectedFailures:
         reason: "no warning at a weight below 0, which isn't counted as 0"
         fails:
             - 'after step 4 (submit): p shows'
-            - 'no warning at "weight=\"$w\""'
-    cells:
-        ref: "#4813"
-        reason: "no warning at a weight below 0"
-        fails:
             - 'no warning at "weight=\"$w\""'
 ```
 
@@ -9641,12 +9631,6 @@ expectedFailures:
             - 'after step 4 (submit): p shows'
             - 'no info at "weight=\"$n\""'
             - 'no warning at "weight=\"$w\""'
-    cells:
-        ref: "#4813"
-        reason: "no info at a weight that may hold no number, and no warning at one below 0"
-        fails:
-            - 'no info at "weight=\"$n\""'
-            - 'no warning at "weight=\"$w\""'
 ```
 
 ```yaml case
@@ -9674,12 +9658,6 @@ expectedFailures:
             - 'after the load: p shows'
             - 'no error at "weight=\"-1\""'
             - 'no error at "weight=\"-2\""'
-    cells:
-        ref: "#4813"
-        reason: "a weight below 0 is no error"
-        fails:
-            - 'no error at "weight=\"-1\""'
-            - 'no error at "weight=\"-2\""'
 ```
 
 ```yaml case
@@ -9703,11 +9681,6 @@ steps:
 expectedFailures:
     js:
         ref: "#4813, #3949"
-        reason: "no info at load at a weight a reader could make negative"
-        fails:
-            - 'no info at "weight=\"$s\""'
-    cells:
-        ref: "#4813"
         reason: "no info at load at a weight a reader could make negative"
         fails:
             - 'no info at "weight=\"$s\""'
