@@ -487,9 +487,10 @@ steps:
 ### cobwebPolyline.lock: with `lockToSolution` every vertex is where it belongs
 
 **Statement.** With `lockToSolution` each vertex after the first is where it belongs, wherever a
-reader drags it, and follows the initial point. `initialPoint` may be a number, the `x` of a point on
-the horizontal axis, as an input that holds `0.9` gives: it is `(0.9, 0)`. While it is a blank, every
-vertex is blank but for a `y` of 0 on the first (VALUES-2.3).
+reader drags it, and follows the initial point. `lockToSolution` may be
+read from a boolean input, and follows it (ATTRIBUTES-1.2). `initialPoint` may be a number, the `x`
+of a point on the horizontal axis, as an input that holds `0.9` gives: it is `(0.9, 0)`. While it is
+a blank, every vertex is blank but for a `y` of 0 on the first (VALUES-2.3).
 
 ```yaml case
 principle: [VALUES-2.3, DIAGNOSTICS-2.9]
@@ -554,6 +555,28 @@ expectedFailures:
             - 'after step 3 (typeMath): no info at "initialPoint=\"($x0,0)\""'
 ```
 
+```yaml case
+principle: ATTRIBUTES-1.2
+name: lockToSolution from a boolean input follows it
+doenetML: |
+    <setup><function name="f">x/2</function></setup>
+    <booleanInput name="L" prefill="true"/>
+    <graph><cobwebPolyline name="a" function="$f" initialPoint="(4,0)" numPoints="2" lockToSolution="$L"/></graph>
+    <p name="p">$a.vertices</p>
+expect:
+    showsOf: [{ name: p, shows: "(4,0), (4,2)" }]
+steps:
+    - { do: setBoolean, name: L, value: false, expect: { showsOf: [{ name: p, shows: "(4,0), (0,0)" }] } }
+expectedFailures:
+    cells:
+        ref: "#3010"
+        reason: "lockToSolution takes no reference, and there is no cobweb"
+        fails:
+            - "after the load: p shows"
+            - 'unexpected error doenet-e0090 at "lockToSolution=\"$L\""'
+            - "after step 1 (setBoolean): p shows"
+```
+
 ## Grading
 
 ### cobwebPolyline.correct: `correctVertices` says which vertices are where they belong
@@ -614,6 +637,25 @@ expectedFailures:
         fails:
             - "after the load: q shows"
             - "after step 3 (click): q shows"
+```
+
+```yaml case
+name: with an attractThreshold of 0, only a vertex placed where it belongs is right
+doenetML: |
+    <setup><function name="f">x/2</function></setup>
+    <graph><cobwebPolyline name="a" function="$f" numPoints="2" initialPoint="(4,0)" attractThreshold="0"/></graph>
+    <p name="p">$a.vertices $a.correctVertices</p>
+expect:
+    showsOf: [{ name: p, shows: "(4,0), (0,0) false" }]
+steps:
+    - { do: drag, name: a, part: 2, to: [4, 2.1], expect: { showsOf: [{ name: p, shows: "(4,0), (4,2.1) false" }] } }
+    - { do: drag, name: a, part: 2, to: [4, 2], expect: { showsOf: [{ name: p, shows: "(4,0), (4,2) true" }] } }
+expectedFailures:
+    js:
+        ref: "#5568"
+        reason: "the vertex is not right"
+        fails:
+            - "after step 2 (drag): p shows"
 ```
 
 ### cobwebPolyline.adjusted: `numIterationsRequired` is how many iterations a full fraction takes
@@ -748,4 +790,25 @@ expect:
     showsOf: [{ name: m, shows: "\\notag x_{0} & = 1\\\\\\notag x_{1} & = 1.6667" }]
 steps:
     - { do: click, name: add, expect: { showsOf: [{ name: m, shows: "\\notag x_{0} & = 1\\\\\\notag x_{1} & = 1.6667\\\\\\notag x_{2} & = 2.4074" }] } }
+```
+
+```yaml case
+name: with no vertex there is no iterate
+doenetML: |
+    <setup><function name="f">x/2</function></setup>
+    <graph><cobwebPolyline name="a" function="$f" numPoints="0"/></graph>
+    <p name="p">$a.numIterateValues [$a.iterateValues]</p>
+expect:
+    showsOf: [{ name: p, shows: "0 []" }]
+expectedFailures:
+    js:
+        ref: "#5569"
+        reason: "there is one, a blank"
+        fails:
+            - "after the load: p shows"
+    cells:
+        ref: "#5569"
+        reason: "there is one, 0"
+        fails:
+            - "after the load: p shows"
 ```

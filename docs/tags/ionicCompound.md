@@ -231,6 +231,28 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported at "<ionicCompound>'
 ```
 
+```yaml case
+principle: DIAGNOSTICS-2.5
+name: an ion of no element makes no compound, and the rest of the document is shown
+doenetML: |
+    <p name="p"><ionicCompound name="c"><ion symbol="Xx" charge="2"/><ion symbol="O"/></ionicCompound></p>
+    <p name="q">$c.math b</p>
+expect:
+    showsOf: [{ name: q, shows: "＿ b" }]
+    diagnostics: [{ level: error, marks: 'symbol="Xx"' }]
+expectedFailures:
+    js:
+        ref: "#5570"
+        reason: "the document does not load"
+        fails:
+            - "does not load: Error: unexpected value null"
+    cells:
+        ref: "#5521"
+        reason: "no error at a symbol of no element"
+        fails:
+            - 'after the load: no error at "symbol=\"Xx\""'
+```
+
 ### ionicCompound.no-attributes: it has no `symbol`, `atomicNumber` or `charge`
 
 **Statement.** A compound's ions are written in it. A `symbol`, an `atomicNumber` or a `charge` on

@@ -534,7 +534,8 @@ expectedFailures:
 `chunkSize` long, 10 unless written, each to within `tolerance`, a relative error, 0.000001 unless
 written, in at most `maxIterations` steps, 1000 unless written. Where a stretch would take more
 steps the solution ends: past there it is `NaN`, as it is before the start. More iterations, shorter
-stretches or a larger tolerance take it further.
+stretches or a larger tolerance take it further. One of the three that isn't a number is an error at
+it, read as not written (DIAGNOSTICS-2.8).
 
 ```yaml case
 principle: VALUES-2.3
@@ -605,6 +606,75 @@ doenetML: |
     <p name="p">$$a.numericalSolutions[1](-1) $$a.numericalSolutions[1](0) $$b.numericalSolutions[1](1) $$b.numericalSolutions[1](0)</p>
 expect:
     showsOf: [{ name: p, shows: "NaN 1 NaN 4" }]
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: a chunkSize that is no number is an error, read as not written
+doenetML: |
+    <odeSystem name="o" initialConditions="1" chunkSize="x"><rightHandSide>x</rightHandSide></odeSystem>
+    <p name="p">$$(o.numericalSolution)(1)</p>
+expect:
+    showsOf: [{ name: p, shows: "2.72" }]
+    diagnostics: [{ level: error, marks: 'chunkSize="x"' }]
+expectedFailures:
+    js:
+        ref: "#5571"
+        reason: "the document does not load"
+        fails:
+            - "does not load: Error: workspace.calculatedNumericSolutions[chunk] is not a function"
+    cells:
+        ref: "#5571"
+        reason: "the value is NaN, with no error"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "chunkSize=\"x\""'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: a maxIterations that is no number is an error, read as not written
+doenetML: |
+    <odeSystem name="o" initialConditions="1" maxIterations="x"><rightHandSide>x</rightHandSide></odeSystem>
+    <p name="p">$$(o.numericalSolution)(1)</p>
+expect:
+    showsOf: [{ name: p, shows: "2.72" }]
+    diagnostics: [{ level: error, marks: 'maxIterations="x"' }]
+expectedFailures:
+    js:
+        ref: "#5571"
+        reason: "the value is NaN, with no error"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "maxIterations=\"x\""'
+    cells:
+        ref: "#5571"
+        reason: "the value is NaN, with no error"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "maxIterations=\"x\""'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: a tolerance that is no number is an error, read as not written
+doenetML: |
+    <odeSystem name="o" initialConditions="1" tolerance="x"><rightHandSide>x</rightHandSide></odeSystem>
+    <p name="p">$$(o.numericalSolution)(1)</p>
+expect:
+    showsOf: [{ name: p, shows: "2.72" }]
+    diagnostics: [{ level: error, marks: 'tolerance="x"' }]
+expectedFailures:
+    js:
+        ref: "#5571"
+        reason: "no error"
+        fails:
+            - 'after the load: no error at "tolerance=\"x\""'
+    cells:
+        ref: "#5571"
+        reason: "no error"
+        fails:
+            - 'after the load: no error at "tolerance=\"x\""'
 ```
 
 ## Properties
