@@ -177,14 +177,41 @@ pub enum Connective {
     ImpliedBy,
     /// `binom(n, k)`, which shows as written and is `nCr(n, k)`.
     Binom,
+    /// A derivative in Leibniz notation, `dy/dx` (#5215).
+    Leibniz,
+    /// `\pm x` (#5216).
+    PlusMinus,
+    /// `\overline{x}`, a line segment (#5216).
+    LineSegment,
+    /// `\vec{x}` (#5216).
+    Vector,
 }
 
 impl Connective {
     /// The connective the engine calls `name`, if it is one.
     pub(crate) fn named(name: &str) -> Option<Self> {
-        [Self::Iff, Self::Implies, Self::ImpliedBy, Self::Binom]
-            .into_iter()
-            .find(|c| c.name() == name)
+        [
+            Self::Iff,
+            Self::Implies,
+            Self::ImpliedBy,
+            Self::Binom,
+            Self::Leibniz,
+            Self::PlusMinus,
+            Self::LineSegment,
+            Self::Vector,
+        ]
+        .into_iter()
+        .find(|c| c.name() == name)
+    }
+
+    /// Whether a math holds it whole as written, references beside it or
+    /// not (#5215, #5216): the notation of an operator, not a connective a
+    /// constant math reads as the engine does.
+    pub(crate) fn held_whole(self) -> bool {
+        !matches!(
+            self,
+            Self::Iff | Self::Implies | Self::ImpliedBy | Self::Binom
+        )
     }
 
     /// Its name in the engine.
@@ -194,6 +221,10 @@ impl Connective {
             Self::Implies => "implies",
             Self::ImpliedBy => "impliedby",
             Self::Binom => "binom",
+            Self::Leibniz => "derivative_leibniz",
+            Self::PlusMinus => "pm",
+            Self::LineSegment => "linesegment",
+            Self::Vector => "vec",
         }
     }
 }

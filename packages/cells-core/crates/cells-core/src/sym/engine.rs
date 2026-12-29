@@ -4488,8 +4488,11 @@ fn to_tree<L: Leaf>(e: &Expr) -> Option<Tree<L>> {
         Expr::And(xs) => Tree::Shape(Shape::And, all(xs)?),
         Expr::Or(xs) => Tree::Shape(Shape::Or, all(xs)?),
         Expr::Not(x) => Tree::Shape(Shape::Not, vec![to_tree(x)?]),
+        // An operator's notation (`dy/dx`, `\pm x`) is held whole, a part
+        // of a math with references beside it (#5215, #5216).
         Expr::OtherOp(name, args)
-            if Connective::named(&name.name()).is_some() && !cell_leaves(e).is_empty() =>
+            if Connective::named(&name.name())
+                .is_some_and(|c| c.held_whole() || !cell_leaves(e).is_empty()) =>
         {
             Tree::Shape(
                 Shape::Connective(Connective::named(&name.name())?),
