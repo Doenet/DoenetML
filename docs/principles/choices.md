@@ -8077,7 +8077,8 @@ only says how bare text becomes options.
 
 **Related.** CHOICES-1.5, LISTS-1.3, LISTS-2.4, REFERENCES-2.2, VALUES-1.2.
 
-**Status.** Known violation: #2674 (`$cc.numItems` is a warning and a blank).
+**Status.** Known violation: #2674 (`$cc.numItems` is a warning and a blank). Open: whether one that
+shows a list has the list's `numItems` (#5613).
 
 **Cases.**
 
@@ -8648,6 +8649,15 @@ expectedFailures:
             - 'after step 2 (load): shows'
             - 'after step 2 (load): no error at "$s2.numItems"'
             - 'after step 2 (load): unexpected warning doenet-w0104 at "$s2.numItems"'
+```
+
+```yaml case
+principle: LISTS-1.3
+name: a copy of a select that picks one of its lists is that list where it is read, and one that picks several is a collection of lists
+doenetML: |
+    <setup><select name="s"><option><list>1 2</list></option><option><list>1 2</list></option></select><select name="c" copy="$s"/><select name="d" copy="$s" numToSelect="2"/></setup>
+    <p name="p">$c[2]|<list name="l">$c 3</list>|$l.numItems|$d.numItems|$d[2]</p>
+expect: { showsOf: [{ name: p, shows: "2|1, 2, 3|3|2|1, 2" }] }
 ```
 
 ```yaml case
