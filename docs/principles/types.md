@@ -174,7 +174,18 @@ expectedFailures:
 name: a choice input whose choices are all maths has math values
 doenetML: <choiceInput name="c"><choice><math>(1,2)</math></choice><choice><math>(3,4)</math></choice></choiceInput><point extend="$c.selectedValue"/>
 expect:
-    diagnostics: []
+    diagnostics: [{ level: info, marks: '<point extend="$c.selectedValue"/>' }]
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'after the load: no info at "<point extend=\"$c.selectedValue\"/>"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'after the load: no info at "<point extend=\"$c.selectedValue\"/>"'
 ```
 
 ```yaml case
@@ -268,7 +279,19 @@ doenetML: |
     <point extend="$a.selectedValue"/><point extend="$b.selectedValue"/>
 expect:
     diagnostics:
+        - { level: info, marks: '<point extend="$a.selectedValue"/>' }
         - { level: error, marks: <point extend="$b.selectedValue"/>, code: doenet-e0065 }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'after the load: no info at "<point extend=\"$a.selectedValue\"/>"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'after the load: no info at "<point extend=\"$a.selectedValue\"/>"'
 ```
 
 ```yaml case
@@ -368,18 +391,21 @@ name: the categories a tally finds have its items' type, also when it has no ite
 doenetML: |
     <setup><list name="ml" type="math"/><tally name="numbers"><number>2</number><number>1</number><number>2</number></tally><tally name="maths"><math>2</math><math>1</math></tally><tally name="pieces">007 008 007</tally><tally name="empty">$ml</tally></setup>
     <p name="p1">$numbers.categories|$maths.categories|$pieces.categories</p><p name="p2"><point extend="$numbers.categories[1]"/></p><p name="p3"><text extend="$maths.categories[1]"/></p><p name="p4"><point extend="$empty.categories[1]"/></p>
-expect: { showsOf: [{ name: p1, shows: "1, 2|1, 2|7, 8" }, { name: p2, shows: "⟦⟧" }, { name: p3, shows: "1" }, { name: p4, shows: "＿" }], diagnostics: [{ level: error, marks: '<point extend="$numbers.categories[1]"/>' }, { level: info, marks: '<point extend="$empty.categories[1]"/>' }] }
+expect: { showsOf: [{ name: p1, shows: "1, 2|1, 2|7, 8" }, { name: p2, shows: "⟦⟧" }, { name: p3, shows: "1" }, { name: p4, shows: "＿ ⟦⟧" }], diagnostics: [{ level: error, marks: '<point extend="$numbers.categories[1]"/>' }, { level: error, marks: "$empty.categories[1]" }] }
 expectedFailures:
     js:
-        ref: "#3235"
-        reason: "the flat document shows the missing <point> as (0, 0)"
+        ref: "#2674, #3235"
+        reason: "an index into the categories of an always empty tally is an info at the point, not an error, with no box, and the flat document shows the missing <point> as (0, 0)"
         fails:
             - "after the load: p4 shows"
+            - 'after the load: no error at "$empty.categories[1]"'
+            - 'after the load: unexpected info doenet-i0054 at "<point extend=\"$empty.categories[1]\"/>"'
     cells:
-        ref: "#3444"
-        reason: "a point extending an entry of no categories has no info"
+        ref: "#3075"
+        reason: "an index into the categories of an always empty tally is a silent blank"
         fails:
-            - 'after the load: no info at "<point extend=\"$empty.categories[1]\"/>"'
+            - "after the load: p4 shows"
+            - 'after the load: no error at "$empty.categories[1]"'
 ```
 
 ```yaml case

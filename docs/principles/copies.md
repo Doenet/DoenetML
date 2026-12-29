@@ -2274,7 +2274,7 @@ doenetML: |
     <choiceInput copyWithState="$x"><label>Pick one</label><choice extend="$c"/></choiceInput>
     <choiceInput copy="$x"><label>Pick one</label><choice>d</choice></choiceInput>
 expect:
-    shows: "[] ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ []"
+    shows: "[] ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ []"
     diagnostics:
         - { level: error, marks: '<choiceInput copyWithState="$x"><choice>d</choice></choiceInput>' }
         - { level: error, marks: '<choiceInput copyWithState="$x"><label>Pick one</label><choice>d</choice></choiceInput>' }
@@ -2282,10 +2282,16 @@ expect:
         - { level: error, marks: '<choiceInput copyWithState="$x"><label>Pick one</label><choice extend="$c"/></choiceInput>' }
         - { level: error, marks: '<choice extend="$c"/>' }
 expectedFailures:
-    cells:
-        ref: "#4943"
-        reason: "a choice added to a copyWithState of a shuffled choice input is no error, and only the input is an error where the choice is an extend"
+    js:
+        ref: "#2825"
+        reason: "one error box for the two errors, of the input that isn't made and of the choice in it"
         fails:
+            - "after the load: shows"
+    cells:
+        ref: "#4943, #3075"
+        reason: "only the input is an error where the choice is an extend, with one box"
+        fails:
+            - "after the load: shows"
             - 'after the load: no error at "<choice extend=\"$c\"/>"'
 ```
 
