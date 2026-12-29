@@ -629,8 +629,8 @@ as every attribute is (PROPERTIES-2.1). The cases, on points, are under those pr
 ### point.constraints: a constraint written in a point holds it where the constraint says
 
 **Statement.** A point takes constraints as children: `<constrainToGrid/>`, `<constrainTo>` an
-object (a line, a point, a segment, a circle, a function's graph, the sides of a polygon or a
-polyline), `<constrainToGraph/>`,
+object (a line, a point, a segment, a circle, a function's graph, a curve of any kind
+(curve.constraint-target), the sides of a polygon or a polyline), `<constrainToGraph/>`,
 `<constrainToInterior>` an object that has an inside (a polygon, a circle). The point shows its
 coordinates as the constraints put them, and `$P.constraintUsed` is `true`. `<constrainTo>` puts
 the point at the nearest point of the object, and with several objects in it, the nearest of them.

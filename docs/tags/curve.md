@@ -308,14 +308,15 @@ expect:
 
 ## A point on a curve
 
-### curve.constraint-target: a point constrained to a curve is held on it
+### curve.constraint-target: a point constrained to a curve is held on it, and one attracted to it moves there when near
 
 **Statement.** A point constrained to a curve through points, or to a parametrized one, is at the curve's nearest point to where it is
 put, an end of it when that is the nearest. One constrained to a function's curve keeps its `x`, or with `flipFunction` its `y`, and
-takes the function's value there (function.constraint); past the function's domain it is at the
+takes the function's value there (function.constrain-to); past the function's domain it is at the
 curve's nearer end. With `nearestPointAsCurve`, on the curve or on the function in it, it is at the nearest point of the
 function's curve instead. `relativeToGraphScales` measures how near in the graph's scales, each axis by its
-width.
+width. A point attracted to a curve (`<attractTo>`) moves to the same place when that is near
+(point.attraction).
 
 ```yaml case
 name: a function's curve holds the point at its x, or its y when flipped
@@ -470,6 +471,38 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'after the load: unexpected error cells-unsupported at "<constrainTo><curve extend=\"$c\" nearestPointAsCurve/></constrainTo>"'
+```
+
+```yaml case
+principle: point.attraction
+name: a point attracted to a curve of each kind moves to it when it is near
+doenetML: |
+    <graph><curve name="c" variable="t">(t^2,t)</curve><point name="P" x="1" y="1.2"><attractTo>$c</attractTo></point></graph>
+    <graph><curve name="d" through="(-6,0) (0,0) (6,0)"/><point name="Q" x="3" y="0.2"><attractTo>$d</attractTo></point></graph>
+    <graph><curve name="e">x^2</curve><point name="R" x="2" y="4.2"><attractTo>$e</attractTo></point></graph>
+    <p name="p">($P.x,$P.y) ($Q.x,$Q.y) ($R.x,$R.y)</p>
+expect:
+    showsOf: [{ name: p, shows: "(1.08,1.04) (3,0) (2,4)" }]
+steps:
+    - { do: drag, name: P, to: [-3, 4], expect: { showsOf: [{ name: p, shows: "(-3,4) (3,0) (2,4)" }] } }
+    - { do: drag, name: Q, to: [1, 0.3], expect: { showsOf: [{ name: p, shows: "(-3,4) (1,0) (2,4)" }] } }
+    - { do: drag, name: Q, to: [1, 3], expect: { showsOf: [{ name: p, shows: "(-3,4) (1,3) (2,4)" }] } }
+expectedFailures:
+    cells:
+        ref: "#5258"
+        reason: "an attraction to a curve that isn't one function's is refused"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error cells-unsupported at "<attractTo>$c</attractTo>"'
+            - 'after the load: unexpected error cells-unsupported at "<attractTo>$d</attractTo>"'
+            - "after step 1 (drag): p shows"
+            - 'after step 1 (drag): unexpected error cells-unsupported at "<attractTo>$c</attractTo>"'
+            - 'after step 1 (drag): unexpected error cells-unsupported at "<attractTo>$d</attractTo>"'
+            - "after step 2 (drag): p shows"
+            - 'after step 2 (drag): unexpected error cells-unsupported at "<attractTo>$c</attractTo>"'
+            - 'after step 2 (drag): unexpected error cells-unsupported at "<attractTo>$d</attractTo>"'
+            - 'after step 3 (drag): unexpected error cells-unsupported at "<attractTo>$c</attractTo>"'
+            - 'after step 3 (drag): unexpected error cells-unsupported at "<attractTo>$d</attractTo>"'
 ```
 
 ## Label and style
