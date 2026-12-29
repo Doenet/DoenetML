@@ -82,7 +82,7 @@ component! {
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let pieces = attrs.children;
-    let points = ctx.point_entries(pieces.clone(), attrs.maxNumber?)?;
+    let points = super::list_points(ctx, pieces.clone(), attrs.maxNumber?)?;
     let n = points.len();
     super::warn_of_dropped_entries(ctx, &pieces);
     ctx.element_rows(&pieces, n, true);

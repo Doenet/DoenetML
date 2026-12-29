@@ -725,13 +725,6 @@ expect:
     shows: "(1, 2), ＿"
     diagnostics:
         - { level: warning, marks: '<list name="lv" type="vector">(1,2) [5,6]</list>' }
-expectedFailures:
-    cells:
-        ref: "#3445"
-        reason: "doenet-i0053 is an info, as everywhere else (REFERENCES-2.2); the case and the JS core give a warning here"
-        fails:
-            - "after the load: no warning at"
-            - "after the load: unexpected info doenet-i0053 at"
 ```
 
 ## Changing it
