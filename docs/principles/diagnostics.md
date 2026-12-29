@@ -2910,7 +2910,7 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0031 at "<circle name=\"c4\" radius=\"1\" through=\"(0,0) $x.anchor\"/>"'
             - 'after the load: unexpected warning doenet-w0031 at "<circle name=\"c5\" radius=\"1\" through=\"(0,0) (5,0)\"/>"'
     cells:
-        ref: "#5180"
+        ref: "#5180, #5379"
         reason: "no diagnostic where a reference to an anchor gives the point"
         fails:
             - 'after the load: no info at "through=\"(0,0) $m.anchor\""'
@@ -2960,7 +2960,7 @@ expectedFailures:
             - 'after the load: no warning at "through=\"(0,0) $Q\""'
             - 'after the load: unexpected warning doenet-w0031 at "<circle radius=\"1\" through=\"(0,0) $Q\"/>"'
     cells:
-        ref: "#5180, #4378"
+        ref: "#5180, #5379, #4378"
         reason: "no diagnostic where a reference gives the point, and an error at a property of a list's entry"
         fails:
             - 'after the load: no info at "through=\"(0,0) $q\""'
@@ -3003,7 +3003,7 @@ expectedFailures:
             - 'after the load: no info at "$f.d[2]"'
             - 'unexpected warning doenet-w0100 at "$c[2]"'
     cells:
-        ref: "#5341, #5180"
+        ref: "#5341, #5378, #5180"
         reason: "an error where the fraction input can change the math, and no diagnostic where a text gives it or a case decides it"
         fails:
             - 'after the load: p shows'
@@ -4837,6 +4837,55 @@ expectedFailures:
             - 'after the load: p shows'
             - 'after the load: q shows'
             - 'after the load: r shows'
+```
+
+```yaml case
+name: a list operator or a matrix holding an input is made with a blank in its place, the box after it, and what reads it reads the rest
+principle: REFERENCES-1.11
+doenetML: |
+    <p name="p1"><tally name="t"><mathInput/> 3</tally></p><p name="p2"><indexOf name="i" target="3"><mathInput/> 3 1</indexOf></p><p name="p3"><matrix name="M"><row><mathInput/> 2</row><row>3 4</row></matrix></p><p name="p4"><repeat for="$t" valueName="v"><math>$v</math></repeat>|<math>$i+1</math>|<list>$t 4</list></p><p name="p5"><math>$M+1</math></p>
+expect:
+    showsOf: [{ name: p1, shows: "1 ⟦⟧" }, { name: p2, shows: "2 ⟦⟧" }, { name: p3, shows: "\\begin{bmatrix} ＿ & 2 \\\\ 3 & 4 \\end{bmatrix} ⟦⟧" }, { name: p4, shows: "1|2+1|1, 4" }, { name: p5, shows: "\\begin{bmatrix} ＿ & 2 \\\\ 3 & 4 \\end{bmatrix} + 1" }]
+    diagnostics:
+        - { level: error, marks: '<mathInput/>', quotes: ["`<tally>`"] }
+        - { level: error, marks: '<mathInput/>', quotes: ["`<indexOf>`"] }
+        - { level: error, marks: '<mathInput/>', quotes: ["`<row>`"] }
+expectedFailures:
+    js:
+        ref: "#2857, #4620"
+        reason: "the tag is the error, with its other pieces as text, and what reads it is blank"
+        fails:
+            - 'after the load: p1 shows'
+            - 'after the load: p2 shows'
+            - 'after the load: p3 shows'
+            - 'after the load: p4 shows'
+            - 'after the load: p5 shows'
+            - 'after the load: unexpected warning doenet-w0203 at "$i"'
+    cells:
+        ref: "#5380"
+        reason: "no error box after the index and the matrix"
+        fails:
+            - 'after the load: p2 shows'
+            - 'after the load: p3 shows'
+            - 'after the load: p5 shows'
+```
+
+```yaml case
+name: a group of several, one an input, is read in a text and a math as its content, the input as its value
+principle: LISTS-2.4
+doenetML: |
+    <setup><group name="g"><mathInput name="mi" prefill="7"/> <math>2</math></group></setup><p name="p"><text>$g</text>|<math>$g</math></p>
+expect: { showsOf: [{ name: p, shows: "7 2|7 2" }] }
+steps:
+    - { do: typeMath, name: mi, value: "5", expect: { showsOf: [{ name: p, shows: "5 2|5 2" }] } }
+expectedFailures:
+    js:
+        ref: "#5377"
+        reason: "the text leaves the input out, with a warning, and an entry in the input is refused"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: unexpected warning doenet-w0107 at "<text>$g</text>"'
+            - 'after step 1 (typeMath): Error: The core refused the action "updateRawValue": Cannot read properties of undefined (reading ''replace'')'
 ```
 
 ### DIAGNOSTICS-2.6: the diagnostics are the same after a reload
