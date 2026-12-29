@@ -32,9 +32,9 @@ and the box follows the list (LISTS-2.5, LISTS-2.11). A diagnostic names the tag
 list as they copy a list. A typed list tag written with `extend` is read as `<list extend>`: it takes
 its source's type, not its own (REFERENCES-1.9), with the deprecation warning. Written with `copy`,
 it is `<list type="…" copy>`, a list of its type made from its source's entries (LISTS-2.5). A `<group>`
-of one among its items stands for what it holds (LISTS-2.4), and a group of several components, or of
-text the list would split, is an error at the group (LISTS-2.11). LISTS's Tier 3 has the differences
-that stay until the converter (#2457), such as `numComponents` beside `numItems`.
+of one among its items stands for what it holds (LISTS-2.4), and a group of several components, of a
+list, or of text the list would split, is an error at the group (LISTS-2.11). LISTS's Tier 3 has the
+differences that stay until the converter (#2457), such as `numComponents` beside `numItems`.
 
 ```yaml case
 name: a numberList's items are references and values, read by a computed index in a formula

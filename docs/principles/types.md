@@ -120,7 +120,7 @@ inside a choice follows CHOICES-1.5's every-branch rule. Never from a value.
 | Written | Result |
 |---|---|
 | `<circle name="c" center="(1,2)"/><point extend="$c.center"/><text extend="$c.center"/>` | shows `(1, 2)`, then an error box; error at `<text extend="$c.center"/>` (a point can't make a text) |
-| `<choiceInput name="c"><choice><math>(1,2)</math></choice><choice><math>(3,4)</math></choice></choiceInput><point extend="$c.selectedValue"/>` | no error: the values are maths, so a point can be made. Nothing is selected, so the point is missing |
+| `<choiceInput name="c"><choice><math>(1,2)</math></choice><choice><math>(3,4)</math></choice></choiceInput><point extend="$c.selectedValue"/>` | no error: the values are maths, so a point can be made. Nothing is selected, so the point is missing, with an info at it |
 | `<graph name="g"/><p>$g.grid</p>` | error at `$g.grid`: an error box in the `<p>` |
 
 **Exceptions.**
