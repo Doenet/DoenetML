@@ -111,12 +111,11 @@ doenetML: |
 expect: { shows: "\\begin{bmatrix} 1 + 2 + 3 \\end{bmatrix}|\\begin{bmatrix} 5 & 6 \\end{bmatrix}|\\begin{bmatrix} y \\end{bmatrix}|\\begin{bmatrix} z \\end{bmatrix}|\\begin{bmatrix} z \\end{bmatrix}" }
 expectedFailures:
     cells:
-        ref: "#5384, #5365"
-        reason: "the text and the maths aren't joined; a math written in the copy is added to the source's"
+        ref: "#5384"
+        reason: "the text and the maths aren't joined"
         fails:
             - "after the load: shows"
             - 'unexpected warning doenet-w0194 at "<matrix>1+<math>2</math>+<math>3</math></matrix>"'
-            - 'unexpected warning doenet-w0194 at "<matrix copy=\"$M\"><row>5 6</row></matrix>"'
 ```
 
 ```yaml case
@@ -126,13 +125,6 @@ doenetML: |
     <setup><matrix name="A"><row>1 2</row><row>3 4</row></matrix></setup>
     <p><matrix copy="$A"><row>5 6 7</row></matrix>|<matrix copy="$A"><math>x</math></matrix>|<matrix copy="$A">y</matrix></p>
 expect: { shows: "\\begin{bmatrix} 5 & 6 & 7 \\end{bmatrix}|\\begin{bmatrix} x \\end{bmatrix}|\\begin{bmatrix} y \\end{bmatrix}" }
-expectedFailures:
-    cells:
-        ref: "#5365"
-        reason: "the copy's rows come after the source's, and its math is ignored beside them"
-        fails:
-            - "after the load: shows"
-            - 'unexpected warning doenet-w0194 at "<matrix copy=\"$A\"><math>x</math></matrix>"'
 ```
 
 ```yaml case

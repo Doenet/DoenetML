@@ -2403,12 +2403,6 @@ steps:
     - { do: drag, name: w, to: [5, 6], expect: { showsOf: [{ name: q, shows: "(0, 0, 1) (5, 6, 4)" }] } }
     - { do: drag, name: v, to: [5, 6], expect: { showsOf: [{ name: p, shows: "(0, 1, 2) (5, 6, 3)" }] } }
     - { do: drag, name: v, part: tail, to: [1, 1], expect: { showsOf: [{ name: p, shows: "(1, 1, 2) (5, 6, 3)" }] } }
-expectedFailures:
-    cells:
-        ref: "#5326"
-        reason: "the tail follows the head"
-        fails:
-            - "after step 2 (drag): p shows"
 ```
 
 ### vector.drag-parts: `draggable` holds the whole vector; `headDraggable` and `tailDraggable` hold an end

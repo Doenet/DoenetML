@@ -7974,10 +7974,9 @@ expectedFailures:
         fails:
             - 'no info at "variables=\"$vi\""'
     cells:
-        ref: "#5354, #5180"
-        reason: "no diagnostic for the count; no info at load where a reader could cause it"
+        ref: "#5354"
+        reason: "no diagnostic for the count"
         fails:
-            - 'no info at "variables=\"$vi\""'
             - 'no warning at "$$f(2, 3)"'
             - 'no info at "$$g(2, 3)"'
 ```

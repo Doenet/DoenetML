@@ -343,10 +343,9 @@ expectedFailures:
         fails:
             - 'no info at "variables=\"$mi\""'
     cells:
-        ref: "#4859, #5180"
-        reason: "no info at the derivative, nor at variables"
+        ref: "#4859"
+        reason: "no info at the derivative"
         fails:
-            - 'no info at "variables=\"$mi\""'
             - 'no info at "<derivative name=\"d\" variables=\"$mi\">$f</derivative>"'
 ```
 

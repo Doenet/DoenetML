@@ -868,6 +868,12 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'no warning at "$$g()"'
+    cells:
+        ref: "#5390"
+        reason: "a function of one input is evaluated at letters that aren't there, with no warning"
+        fails:
+            - "after the load: p shows"
+            - 'no warning at "$$g()"'
 ```
 
 ## Domain

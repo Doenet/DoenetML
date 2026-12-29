@@ -3391,12 +3391,10 @@ expectedFailures:
             - 'no error at "for=\"\""'
             - 'unexpected error doenet-e0072 at "<repeat name=\"r\" for=\"\" valueName=\"v\">$v</repeat>"'
     cells:
-        ref: "#5234, #3840"
-        reason: "the error is at the whole repeat; a repeat named in a case is refused"
+        ref: "#3840"
+        reason: "a repeat named in a case is refused"
         fails:
             - "after the load: p shows"
-            - 'no error at "for=\"\""'
-            - 'unexpected error cells-unsupported at "<repeat name=\"r\" for=\"\" valueName=\"v\">$v</repeat>"'
             - 'unexpected error cells-unsupported at "$cc.r"'
 ```
 
