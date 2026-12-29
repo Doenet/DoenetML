@@ -701,8 +701,8 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "asList"'
     cells:
-        ref: "#3837, #4689"
-        reason: "a paragraph holding a list has no text"
+        ref: "#3837"
+        reason: "the text of a paragraph that shows an iteration holding a repeat isn't known"
         fails:
             - 'after the load: $b.text is'
             - 'after the load: unexpected warning cells-unsupported at "<p name=\"b\">$r|$r[1]|$rr[1]</p>"'
@@ -3162,20 +3162,30 @@ wrapper of what it holds.
 - **One component:** a tag made from the wrapper, an index or a property after it, and a bare
   reference where a value is read apply to that component (`<math extend="$g"/>`, `$g[2]`, `$g.x`,
   `<math>$g</math>`). Where content is shown (`<p>$g</p>`), a bare reference shows the wrapper's
-  content again. "One component" ignores blank text, comments and a `<setup>`, and is decided at
-  load.
+  content again. "One component" ignores blank text, comments, a `<setup>`, what holds nothing
+  (VALUES-1.7), and, beside another component, one in error, whose error is the only one reported
+  (DIAGNOSTICS-2.4). It is decided at load, so a `<conditionalContent>` that could show something is
+  a component also while it shows nothing.
 - **Several:** reach a component by name (`$g.P`). An index or a property after the wrapper names
   nothing: an error, which says to name the component. What a bare reference gives where a value is
   read: REFERENCES-1.3. Among the items of a list, or of a tag that computes over
   one, it is one item (LISTS-2.5).
-- **None:** the wrapper shows nothing, bare or by reference (VALUES-1.2).
+- **None:** the wrapper holds nothing, and acts as if nothing were written there (VALUES-1.7).
 - **Its own settings** are its own either way: `$g.hide` is the group's.
+
+A `<module>` that holds one component, apart from its `<moduleAttributes>`, passes a property to it
+the same way: `$M.selectedIndex`, where `M` holds a `<choiceInput>`. An attribute the module
+declares comes first, so `$M.x` of a module that declares an `x` is that attribute, and not the `x`
+of the point it holds (module.attributes). Of a module that holds several components, a property
+neither it nor its attributes have names nothing: an error, as for a group.
 
 A `<conditionalContent>` or a selection that picks one stands for what it shows, a wrapper. Where
 every branch holds one component, a property after it that some branch's component lacks is a
 warning at load, at the reference, and a blank while that branch is shown. Where a branch holds
 several components, a property after it names nothing, an error at the reference, decided at load;
-so does a name some branch lacks (CHOICES-1.5).
+so does a name some branch lacks (CHOICES-1.5). A branch whose one component is a reference in error
+decides nothing: a tag made from the wrapper is what the other branches make it, and a blank while
+that branch is shown.
 
 **Examples.**
 
@@ -3191,13 +3201,16 @@ so does a name some branch lacks (CHOICES-1.5).
 REFERENCES-2.2. A group holding a list, as an item of a list: LISTS-2.11. A `<group>` given to a
 function: LISTS-1.7.
 
-**Related.** LISTS-1.3, LISTS-2.3, PLACEMENT-1.2, VALUES-1.2, CHOICES-1.8.
+**Related.** LISTS-1.3, LISTS-2.3, PLACEMENT-1.2, VALUES-1.7, CHOICES-1.8.
 
-**Status.** Known violations: #2674 (an index or property after a wrapper of several is a
-warning), #2569 (a reference whose one item goes away keeps its value in a `<text>`, a `<math>`,
-an attribute or `bindValueTo`, where a `<p>` and a reload show nothing), #4710 (the JavaScript core
-gives a group of one its component's `fixed`), #4711 (it reads `$g.Fixed`), #4712 (it warns at an
-index through a reference in error, and at a cycle).
+**Status.** Known violations: #2674 (an index or property after a wrapper of several is a warning),
+#2569 (a reference whose one item goes away keeps its value in a `<text>`, a `<math>`, an attribute
+or `bindValueTo`, where a `<p>` and a reload show nothing), #4710 (the JavaScript core gives a group
+of one its component's `fixed`), #4711 (it reads `$g.Fixed`), #4712 (it warns at an index through a
+reference in error, and at a cycle), #5009 (a component in error, or that holds nothing, is counted
+among what a group holds), #5234 (both cores: a warning, or nothing, where the diagnostic is an
+error at the attribute), #5276 (the cells core: a property of a module holding one component
+is an error; the JavaScript core: one of a module holding several isn't).
 
 **Cases.**
 
@@ -4837,13 +4850,127 @@ expectedFailures:
             - 'after the load (variant 2): unexpected info doenet-w0193 at "$s.x"'
 ```
 
+```yaml case
+name: a component in error beside another in a group isn't counted, so a tag is made from the other, and the one error is the first's
+principle: DIAGNOSTICS-2.4
+doenetML: |
+    <setup><group name="g"><math>(1,2)</math><bogus/></group><group name="h"><math>3</math>$nothing</group></setup>
+    <p name="p"><point extend="$g"/>|<math extend="$h"/></p>
+expect: { showsOf: [{ name: p, shows: "(1,2)|3" }], diagnostics: [{ level: error, marks: <bogus/> }, { level: error, marks: $nothing }] }
+expectedFailures:
+    js:
+        ref: "#5009"
+        reason: "a math from a group holding a math and a reference in error is a blank"
+        fails:
+            - "after the load: p shows"
+    cells:
+        ref: "#5009"
+        reason: "a component in error is counted, so the tag is an error too"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$g\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$h\"/>"'
+```
+
+```yaml case
+name: a point from a group holding a math beside a repeat with an empty for is made from the math
+principle: DIAGNOSTICS-2.4
+doenetML: |
+    <setup><group name="g"><math>(1,2)</math><repeat for=""><math>3</math></repeat></group></setup>
+    <p name="p"><point extend="$g"/></p>
+expect: { showsOf: [{ name: p, shows: "(1,2)" }], diagnostics: [{ level: error, marks: 'for=""' }] }
+expectedFailures:
+    js:
+        ref: "#5234"
+        reason: "the error is at the whole repeat"
+        fails:
+            - 'after the load: no error at "for=\"\""'
+            - 'after the load: unexpected error doenet-e0072 at "<repeat for=\"\"><math>3</math></repeat>"'
+    cells:
+        ref: "#5009, #5234"
+        reason: "a component in error is counted, so the point is an error too, and the error is at the whole repeat"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "for=\"\""'
+            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"\"><math>3</math></repeat>"'
+            - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$g\"/>"'
+```
+
+```yaml case
+name: a branch whose one component is a reference in error decides nothing, so a tag is made, and is a blank while that branch is shown
+principle: CHOICES-1.8
+doenetML: |
+    <booleanInput name="b" prefill="true"/><setup><conditionalContent name="cc"><case condition="$b"><math>3</math></case><else>$nothing</else></conditionalContent></setup>
+    <p name="p">[<math extend="$cc"/>]</p>
+expect: { showsOf: [{ name: p, shows: "[3]" }], diagnostics: [{ level: error, marks: $nothing }] }
+steps:
+    - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: p, shows: "[＿]" }] } }
+expectedFailures:
+    js:
+        ref: "#5009"
+        reason: "the math keeps the value of the other branch while that branch is shown"
+        fails:
+            - "after step 1 (setBoolean): p shows"
+    cells:
+        ref: "#5009"
+        reason: "the math is an error too"
+        fails:
+            - "after the load: p shows"
+            - "after step 1 (setBoolean): p shows"
+            - 'unexpected error doenet-e0065 at "<math extend=\"$cc\"/>"'
+```
+
+```yaml case
+name: a property of a module holding one component is that component's, and a name the module declares comes first
+doenetML: |
+    <module name="M"><choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput></module>
+    <module name="Q"><setup><math name="z">3</math></setup> <point>(3,4)</point></module>
+    <module name="D"><moduleAttributes><math name="x">9</math></moduleAttributes><point>(3,4)</point></module>
+    <module name="E" copy="$D" x="8"/>
+    <p name="p">$M.selectedIndex</p><p name="q">$Q.x|$Q.y|$Q.hide</p><p name="r">$D.x|$D.y|$E.x|$E.y</p>
+expect: { showsOf: [{ name: q, shows: "3|4|false" }, { name: r, shows: "9|4|8|4" }] }
+steps:
+    - do: choose
+      name: ci
+      text: b
+      expect: { showsOf: [{ name: p, shows: "2" }] }
+expectedFailures:
+    cells:
+        ref: "#5276"
+        reason: "a property isn't read from what a module holds"
+        fails:
+            - "after the load: q shows"
+            - "after the load: r shows"
+            - 'unexpected error doenet-e0106 at "$M.selectedIndex"'
+            - 'unexpected error doenet-e0106 at "$Q.x"'
+            - 'unexpected error doenet-e0106 at "$Q.y"'
+            - 'unexpected error doenet-e0106 at "$D.y"'
+            - 'unexpected error doenet-e0106 at "$E.y"'
+            - "after step 1 (choose): p shows"
+```
+
+```yaml case
+name: a property of a module holding several components names nothing, an error at the reference
+doenetML: |
+    <module name="M"><point>(3,4)</point><math>1</math></module><p name="p">[$M.x]</p>
+expect: { showsOf: [{ name: p, shows: "[⟦⟧]" }], diagnostics: [{ level: error, marks: $M.x }] }
+expectedFailures:
+    js:
+        ref: "#5276"
+        reason: "a property of a module holding several is read from each"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "$M.x"'
+```
+
 ### LISTS-2.5: a list, `<sort>` and `<shuffle>` take items of one type, decided at load
 
 **Rule.** The items of a `<list>`, a `<sort>` and a `<shuffle>` (and of every tag that computes
 over a list: `<sortIndices>`, `<count>`, `<indexOf>`, `<searchSorted>`, `<tally>`, `<sum>`,
 `<mean>`, `<min>`, `<max>` and the rest; and a repeat's `for`, REPEATS-2.1) are found the same way:
 
-- a list or collection among them is its items, so several lists sort together;
+- a list or collection among them is its items, so several lists sort together, and what holds
+  nothing is no item, not a blank either (VALUES-1.7);
 - a wrapper of one component is that component; a wrapper of several is one item, moved whole by a
   `<shuffle>`. So is an iteration of a repeat that makes several components. `<count>` counts it
   once; a tag that compares or combines values (`<sort>`, `<sortIndices>`, `<indexOf>`,
@@ -6030,7 +6157,8 @@ variant names) is split the same way:
   `x + 1, y` is two entries, `x y z` three, and `x y, z` two: the product `x y`, and `z`;
 - **brackets** `( [ {` and `) ] }`, and `⟨ ⟩`, keep their contents together, any closer closing
   any opener: `(1, 2], [3, 4)` is two intervals. If they don't balance, they are ignored for the
-  whole list, with a warning at the list, or an info in a list of texts, where such text is valid
+  whole list, with a warning at the list (an error where the list is an attribute, whose value then
+  can't be used, DIAGNOSTICS-2.8), or an info in a list of texts, where such text is valid
   and often meant (`a) apple, b) banana`). That is the one diagnostic: a piece the ignored brackets
   leave unparsable (`f(a` of `f(a, b`) gets none of its own, and a value they leave unusable
   (`grid="(1 2"`) gets only the attribute's error (DIAGNOSTICS-2.8), which says why
@@ -6062,6 +6190,7 @@ angle comes from a value that can change).
 | `<list name="l" type="vector">⟨1,2⟩ ⟨0,3⟩</list><p>$l.numItems</p>`       | shows `(1, 2), (0, 3) 2`                                    |
 | `<list name="l" type="text">a,,b</list><p>$l.numItems</p>`                | shows `a, , b 3`                                            |
 | `<list name="l">(1, 2</list><p>$l.numItems</p>`                           | shows `＿, 2 2`, with a warning at the `<list>`             |
+| `<repeat for="(1, 2" valueName="v"><p>$v</p></repeat>`                    | shows an error box; an error at `for="(1, 2"`               |
 | `<list name="l" type="text">a) apple, b) banana</list><p>$l.numItems</p>` | shows `a) apple, b) banana 2`, with an info at the `<list>` |
 | `<math name="a">2</math><list name="l">2$a 2 $a</list><p>$l.numItems</p>` | shows `2 2 2, 2, 2 3`                                       |
 | `<list name="l">3 / 4</list><p>$l.numItems</p>`                           | shows `3, \frac{＿}{＿}, 4 3`, with a warning at `/`      |
@@ -6079,8 +6208,9 @@ another elsewhere before.
 **Status.** Known violations: #2747 (an entry that is half an expression is silent, except in
 `<constrainToAngles>`; an empty angle entry and a `<number>` child among angles), #3072, #4708 and
 #4690 (a value the ignored brackets leave unusable is a warning, not an error, beside the bracket
-warning, a grid's at the whole graph), #5045 (the cells core splits the lists of a `<variantControl>` at
-spaces, also when they have commas).
+warning, a grid's at the whole graph), #5045 (the cells core splits the lists of a
+`<variantControl>` at spaces, also when they have commas), #5234 (both cores: a warning, or nothing,
+where the diagnostic is an error at the attribute).
 
 **Cases.**
 
@@ -6333,12 +6463,27 @@ doenetML: |
     <p><select name="s" numToSelect="2" type="text">a) b, c</select>|<repeat for="(1, 2" valueName="v" type="text">[$v]</repeat></p>
     <p><select name="t" numToSelect="2">(a b</select>|<repeat for="(1, 2" valueName="v">[$v]</repeat></p>
 expect:
-    shows: "«a», «b»|[(1], [2] «c», «d»|[＿], [2]"
+    shows: "«a», «b»|[(1], [2] «c», «d»|⟦⟧"
     diagnostics:
         - { level: info, marks: '<select name="s" numToSelect="2" type="text">a) b, c</select>', quotes: ["<select>"], code: doenet-i0058 }
         - { level: info, marks: 'for="(1, 2"', quotes: ["<repeat>"], code: doenet-i0058 }
         - { level: warning, marks: '<select name="t" numToSelect="2">(a b</select>', quotes: ["<select>"], code: doenet-i0058 }
-        - { level: warning, marks: 'for="(1, 2"', quotes: ["<repeat>"], code: doenet-i0058 }
+        - { level: error, marks: 'for="(1, 2"', quotes: ["<repeat>"] }
+expectedFailures:
+    js:
+        ref: "#5234"
+        reason: "a warning at the for, and the repeat is made"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "for=\"(1, 2\"" quoting ["<repeat>"]'
+            - 'after the load: unexpected warning doenet-i0058 at "for=\"(1, 2\""'
+    cells:
+        ref: "#5234"
+        reason: "a warning at the for, and the repeat is made"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "for=\"(1, 2\"" quoting ["<repeat>"]'
+            - 'after the load: unexpected warning doenet-i0058 at "for=\"(1, 2\""'
 ```
 
 ```yaml case
@@ -6430,7 +6575,8 @@ Several values are a `<list>`, and each math in a list is one entry, whatever it
   mismatch, a blank with a warning; collect its maths into a list first. An atom, an ion, a function
   and an interval aren't arguments either, though a `<math>` may hold an atom or an ion
   (REFERENCES-2.2): given to a function, alone or in a list, each is a blank with a warning at the
-  reference. Too many or too few arguments is a warning, or an info, at load, when a value that can
+  reference. Too many or too few arguments is a warning (an error at the attribute where they are
+  written in an `<evaluate>`'s `input`, evaluate.value), or an info, at load, when a value that can
   change decides the count: a list input given as all of them may be empty, too few, so there is an
   info at the reference (DIAGNOSTICS-2.9).
 - **`<mathInput list>`** (written as a literal) holds a list of maths: `$mi[2]` is an entry. In a
@@ -9099,7 +9245,7 @@ expect:
         - { level: warning, marks: '$rBooleanInput', code: doenet-w0203 }
 expectedFailures:
     cells:
-        ref: "#4971, #4541"
+        ref: "#4971"
         reason: "a value that is no pair makes the whole list an arity error"
         fails:
             - 'after the load: c shows'
@@ -9234,7 +9380,7 @@ expect:
         - { level: warning, marks: '$rBooleanInput', code: doenet-w0203 }
 expectedFailures:
     cells:
-        ref: "#4971, #4541"
+        ref: "#4971"
         reason: "a value that is no pair makes the whole list an arity error"
         fails:
             - 'after the load: c shows'
@@ -11107,8 +11253,8 @@ expectedFailures:
 place gives `0`: for `<indexOf>`, one that isn't among the items; for `<searchSorted>`, one that
 takes no part in the ordering, such as a symbol among numbers. A `<searchSorted>` target written in
 the DoenetML that can never have a place is a warning at load, at `target`. A target of either tag
-that doesn't parse (TYPES-2.6) has one warning, at `target`, the text that causes it: having no
-place follows from that one cause (DIAGNOSTICS-2.4).
+that doesn't parse (`x²`) is one error, at `target` (TYPES-2.6, DIAGNOSTICS-2.8), and gives `0`:
+having no place follows from that one cause (DIAGNOSTICS-2.4).
 
 **Examples.**
 
@@ -11176,8 +11322,8 @@ a component, so it has no label of its own (PROPERTIES-1.1).
 
 **Related.** LISTS-1.5, LISTS-2.6, LISTS-2.7, PROPERTIES-1.1.
 
-**Status.** Known violation: #4422 (the cells core refuses a tag made from an entry of a
-`<collect>`).
+**Status.** Known violations: #3844 (the cells core: a tag made from an entry isn't fixed as the
+entry's source is), #3949 (the JavaScript core: no info where an entry may not be there).
 
 **Cases.**
 
@@ -11678,7 +11824,8 @@ a trigger, a label, a `<ref>` or an action. Clicking the component counts as cli
 
 **Related.** LISTS-1.4, ACTIONS-1.4.
 
-**Status.** Holds.
+**Status.** Known violations: #5234 (both cores: a warning, or nothing, where the diagnostic is an
+error at the attribute).
 
 **Cases.**
 
@@ -11869,7 +12016,7 @@ expectedFailures:
 
 ```yaml case
 principle: [legend.for-object, legend.unpaired-labels]
-name: a legend's label for an entry of a list drawn only in another graph isn't drawn, with a warning at the label
+name: a legend's label for an entry of a list drawn only in another graph isn't drawn, with an error at forObject
 doenetML: |
     <graph><list name="pl" type="point">(1,2) (3,4)</list></graph>
     <graph>
@@ -11879,13 +12026,19 @@ doenetML: |
 expect:
     renders: { lg: { entries: [] } }
     diagnostics:
-        - { level: warning, marks: '<label forObject="$pl[2]">elsewhere</label>' }
+        - { level: error, marks: 'forObject="$pl[2]"' }
 expectedFailures:
     js:
-        ref: "#4707"
-        reason: "the label isn't drawn, with no warning"
+        ref: "#5234, #4707"
+        reason: "no diagnostic"
         fails:
-            - 'after the load: no warning at "<label forObject=\"$pl[2]\">elsewhere</label>"'
+            - 'after the load: no error at "forObject=\"$pl[2]\""'
+    cells:
+        ref: "#5234"
+        reason: "a warning at the label"
+        fails:
+            - 'after the load: no error at "forObject=\"$pl[2]\""'
+            - 'after the load: unexpected warning cells-legend-label-unpaired at "<label forObject=\"$pl[2]\">elsewhere</label>"'
 ```
 
 ```yaml case
@@ -11922,7 +12075,7 @@ expectedFailures:
         fails:
             - 'no info at "$pl[3]"'
     cells:
-        ref: "#4697, #5180"
+        ref: "#5180"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "$pl[3]"'

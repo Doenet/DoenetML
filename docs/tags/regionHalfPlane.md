@@ -85,7 +85,8 @@ the drop inside, on the line nearest the drop outside; a reload restores it (SAV
 plane may be referenced in the constraint or written inside it, as point.constraints states for
 every object; the case with one written inside adds a half plane to that statement's cases. The
 constraint follows what the half plane is written from: a `boundaryValue` from an input moves the
-line, and the point with it when it would be outside.
+line, and the point with it when it would be outside; it has an info at it, at load, since a reader
+can clear it (DIAGNOSTICS-2.9).
 
 ```yaml case
 name: a point outside goes to the line, and a drag inside or outside ends in the half plane
@@ -149,6 +150,8 @@ doenetML: |
 expect:
     renders:
         P: { coords: [1, 1] }
+    diagnostics:
+        - { level: info, marks: 'boundaryValue="$mi"' }
 steps:
     - do: typeMath
       name: mi
@@ -156,6 +159,17 @@ steps:
       expect:
           renders:
               P: { coords: [3, 1] }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "boundaryValue=\"$mi\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "boundaryValue=\"$mi\""'
 ```
 
 ## Attributes

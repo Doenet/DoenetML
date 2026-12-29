@@ -559,24 +559,50 @@ expect: { shows: i b c }
 ### section.placement: a section belongs in the document or a division, not in a paragraph
 
 **Statement.** A section is written in the document, or in another section or division. A section
-written inside a `<p>` is a misplaced child: its content still shows, with a warning at the `<p>`
+written inside a `<p>` is a misplaced child: its content still shows, with a warning at the section
 (DIAGNOSTICS-2.1). A section takes no `<shortDescription>`: one written directly in it is a child it
-doesn't take, dropped with a warning at the section (DIAGNOSTICS-2.1).
+doesn't take, dropped with a warning at it (DIAGNOSTICS-2.1).
 
 ```yaml case
-name: a section in a paragraph is a warning at the paragraph
+name: a section in a paragraph is a warning at the section
 doenetML: <p><section><p>x</p></section></p>
 expect:
     shows: x
     diagnostics:
-        - { level: warning, marks: "<p><section><p>x</p></section></p>", code: doenet-w0107 }
+        - { level: warning, marks: <section><p>x</p></section> }
+expectedFailures:
+    js:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<section><p>x</p></section>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<p><section><p>x</p></section></p>"'
+    cells:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<section><p>x</p></section>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<p><section><p>x</p></section></p>"'
 ```
 
 ```yaml case
-name: a short description directly in a section is dropped, with a warning at the section
+name: a short description directly in a section is dropped, with a warning at it
 doenetML: <section><shortDescription>sd</shortDescription><p>x</p></section>
 expect:
     shows: x
     diagnostics:
-        - { level: warning, marks: "<section><shortDescription>sd</shortDescription><p>x</p></section>", code: doenet-w0107 }
+        - { level: warning, marks: <shortDescription>sd</shortDescription> }
+expectedFailures:
+    js:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<shortDescription>sd</shortDescription>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<section><shortDescription>sd</shortDescription><p>x</p></section>"'
+    cells:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<shortDescription>sd</shortDescription>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<section><shortDescription>sd</shortDescription><p>x</p></section>"'
 ```

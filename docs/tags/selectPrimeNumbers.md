@@ -188,7 +188,7 @@ expect: { shows: "«s» 2, 3, 5, 7, 11, 13, 17, 19, 23, 29 true" }
 
 ```yaml case
 principle: [CHOICES-2.5, DIAGNOSTICS-2.2]
-name: with numToSelect from another selection, as many primes as it picks, and an index past this variant's count a blank, with an info
+name: with numToSelect from another selection, as many primes as it picks, and an index past this variant's count a blank, with an info in every variant
 doenetML: |
     <variantControl numVariants="2"/>
     <select name="n"><option selectForVariants="a"><number>1</number></option><option selectForVariants="b"><number>3</number></option></select>
@@ -209,17 +209,18 @@ steps:
           diagnostics:
               - level: info
                 marks: <select name="n"><option selectForVariants="a"><number>1</number></option><option selectForVariants="b"><number>3</number></option></select>
+              - { level: info, marks: "$s[2]" }
 expectedFailures:
     js:
         ref: "#3906"
         reason: "no info at an index past this variant's count"
         fails:
-            - 'after the load (variant 1): no info at "$s[2]"'
+            - 'no info at "$s[2]"'
     cells:
         ref: "#3222, #3906"
         reason: "the info that variants may repeat is at the tag, and none at an index past this variant's count"
         fails:
-            - 'after the load (variant 1): no info at "$s[2]"'
+            - 'no info at "$s[2]"'
             - 'unexpected info doenet-i0023 at "<selectPrimeNumbers name=\"s\" to=\"30\" numToSelect=\"$n\"/>"'
 ```
 

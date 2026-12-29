@@ -16,7 +16,8 @@ code is today's (DIAGNOSTICS' Tier 3 note).
 
 **Rule.** What is written inside a repeat is shown once for each item of its `for` (or each
 number of a `<repeatForSequence>`), in order. In the k-th iteration, `$v`, the repeat's
-`valueName`, is item k, and `$i`, its `indexName`, is k. Any other reference written inside keeps
+`valueName`, is item k, and `$i`, its `indexName`, is k. Spaces at the ends of a `valueName` or an
+`indexName` are ignored. Any other reference written inside keeps
 the meaning it has where it is written. That holds for references inside the items the repeat
 goes over, too: when an item holds a reference with the same name as the `valueName`, the
 reference keeps its own meaning, and the repeat doesn't take it over. So a copy of an item
@@ -42,7 +43,8 @@ inside, which is circular.
 
 **Status.** Known violations: #3189 (a `valueName` and an `indexName` of one name are a warning at
 the repeat and an error at each `$v`), #4471 (the cells core: an `<evaluate>` in a repeat shows the
-function's formula).
+function's formula), #5252 (the JavaScript core keeps the spaces at the
+ends of a `valueName` or an `indexName`).
 
 **Cases.**
 
@@ -253,6 +255,20 @@ doenetML: |
     <setup><list name="l" type="number">10 20 30</list><list name="m">a b c</list><list name="o" type="number">3 1 2</list></setup>
     <p name="p"><repeatForSequence from="1" to="3" indexName="i"><number>$l[$o[$i]]</number></repeatForSequence></p><p name="q"><repeatForSequence from="1" to="3" indexName="i"><math>$m[$i] + $l[$i]</math></repeatForSequence></p>
 expect: { showsOf: [{ name: p, shows: "30, 10, 20" }, { name: q, shows: "a+10, b+20, c+30" }] }
+```
+
+```yaml case
+name: spaces at the ends of a valueName or an indexName are ignored
+doenetML: <p><repeat for="1 2" valueName=" v " indexName=" i "><math>$v+$i</math></repeat></p>
+expect: { shows: "1 + 1, 2 + 2" }
+expectedFailures:
+    js:
+        ref: "#5252"
+        reason: "the spaces are kept, so $v and $i name nothing"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-e0104 at "$v"'
+            - 'after the load: unexpected error doenet-e0104 at "$i"'
 ```
 
 ### REPEATS-1.2: `$r[k]` is iteration k, and `$r[k].x` is the `x` inside it
@@ -1065,9 +1081,11 @@ steps:
 
 **Rule.** The items of a `for` are found as a `<sort>`'s are (LISTS-2.5): literal text is cut into
 items (LISTS-1.6), a list or a collection is its items, a `<group>` or iteration holding one
-component stands for that component, and one holding several is one item. The items have one
+component stands for that component, one holding several is one item, and what holds nothing is no
+item (VALUES-1.7). The items have one
 type, found from the DoenetML (TYPES-1.1); with no `type` written, items of more than one type are
-an error at load, at the `for`, shown in place of the iterations.
+an error at load, at the `for`, shown in place of the iterations. So is `for=""`, which gives no
+items; a `for` that refers to a list that is empty isn't, and makes no iterations.
 - Integer, number and math count as one type, and `$v` is the widest present.
 - Several components held together are content, so they share a `for` with `<p>`s.
 - `type` types the literals, and when written it converts every item of another value type, as on
@@ -1099,11 +1117,11 @@ item (`$r[:].P`) is not available: LISTS-2.3.
 
 **Related.** LISTS-2.5, LISTS-2.8, LISTS-1.6, TYPES-1.1, REFERENCES-2.2, CHOICES-1.5.
 
-**Status.** Known violations: #2569 (`$r[2].d.P`, a name after the value from outside the
-iteration, names nothing, and its suggestion names nothing either; a property after a repeat in
-error adds a warning), #4391 (the JavaScript core: a `type` written on a repeat doesn't convert an
-item of another type, `e0081`), #3826 (the cells core: a `type` on a repeat converts wrongly or is
-refused).
+**Status.** Known violations: #2569 (`$r[2].d.P`, a name after the value from outside the iteration,
+names nothing, and its suggestion names nothing either; a property after a repeat in error adds a
+warning), #4391 (the JavaScript core: a `type` written on a repeat doesn't convert an item of
+another type, `e0081`), #3826 (the cells core: a `type` on a repeat converts wrongly or is refused),
+#5234 (both cores: a warning, or nothing, where the diagnostic is an error at the attribute).
 
 **Cases.**
 
@@ -1455,6 +1473,27 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error doenet-e0081 at "for=\"$tl\""'
+```
+
+```yaml case
+name: a repeat's for written empty is an error at it, and one that refers to an empty list isn't
+principle: ATTRIBUTES-1.1
+doenetML: |
+    <setup><list name="l" type="math"/></setup><p name="p">[<repeat for="" valueName="v">$v</repeat>]</p><p name="q">[<repeat for="$l" valueName="v">$v</repeat>]</p>
+expect: { showsOf: [{ name: p, shows: "[⟦⟧]" }, { name: q, shows: "[]" }], diagnostics: [{ level: error, marks: 'for=""' }] }
+expectedFailures:
+    js:
+        ref: "#5234"
+        reason: "the error is at the whole repeat"
+        fails:
+            - 'after the load: no error at "for=\"\""'
+            - 'after the load: unexpected error doenet-e0072 at "<repeat for=\"\" valueName=\"v\">$v</repeat>"'
+    cells:
+        ref: "#5234"
+        reason: "the error is at the whole repeat"
+        fails:
+            - 'after the load: no error at "for=\"\""'
+            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"\" valueName=\"v\">$v</repeat>"'
 ```
 
 ---

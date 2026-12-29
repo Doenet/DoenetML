@@ -205,7 +205,9 @@ reference is followed as it changes (ATTRIBUTES-1.2). Another value is an error 
 which is read as not written, and so is one that a value that can change gives, with an info at
 `labelPosition`, at load (DIAGNOSTICS-2.8). `$bi.labelPosition` is the position used
 (PROPERTIES-2.1). A toggle button (`booleanInput.toggle-button`) has its label in it, so
-`labelPosition` written on one does nothing, and is a warning at the attribute (DIAGNOSTICS-2.8).
+`labelPosition` written on one does nothing, and is a warning at the attribute (DIAGNOSTICS-2.8). On
+an extend that writes `asToggleButton`, of an input that writes `labelPosition`, there is none: nothing
+written on the extend is ignored.
 
 ```yaml case
 name: the label is after the box unless labelPosition places it, in any letter case
@@ -327,4 +329,12 @@ expect:
         bi: { label: On }
     diagnostics:
         - { level: warning, marks: labelPosition="start" }
+```
+
+```yaml case
+name: asToggleButton on an extend of a boolean input whose source writes labelPosition is no warning
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <booleanInput name="b" labelPosition="start"><label>A</label></booleanInput><booleanInput extend="$b" asToggleButton/>
+expect: { diagnostics: [] }
 ```

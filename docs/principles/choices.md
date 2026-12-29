@@ -2038,7 +2038,9 @@ steps:
 the option picked, and `$cc.x` works too. It names something only if every branch declares it,
 with one type. "Every branch" is each `<case>` and the `<else>` if there is one, or each option.
 - **A branch with no `x`** makes `$x` an error at the reference, decided at load, bare or on a tag.
-  With no `<else>`, `x` in every case is enough: while no case is shown, `$x` is a blank.
+  With no `<else>`, `x` in every case is enough: while no case is shown, `$x` is a blank. Where a
+  reader could leave no case shown, there is an info at the reference, at load, as there is at a tag
+  made from it (DIAGNOSTICS-2.9).
 - **Branches declaring `x` with different types** make `$x` an error at the reference, bare or on
   a tag (REFERENCES-1.2), decided at load. A `<number>` and a `<math>` are one type, the math; a
   `<group>` of one component is that component; a collection's type is "a collection of T", not
@@ -2062,7 +2064,7 @@ Branches need not agree on anything else: only a reference that needs one type i
 | `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math name="x">1</math></case><else><math name="x">2</math></else></conditionalContent><p>$x $cc.x</p>` | shows `[false] 2 2 2`. Check `b`: `[true] 1 1 1` |
 | `<booleanInput name="b"/><conditionalContent><case condition="$b"><math name="x">1</math></case><else><text>no</text></else></conditionalContent><p>$x</p>` | shows `[false] no` and an error box; an error at `$x` (today `e0093`: "the `<else>` … has no `x`") |
 | `<booleanInput name="b"/><conditionalContent><case condition="$b"><math name="x">1</math></case><else><text name="x">a</text></else></conditionalContent><p>$x</p><math extend="$x"/>` | shows `[false] a`, an error box for `$x`, then `＿` and an error box for `<math extend="$x"/>`; an error at `$x` for each (today `e0094`) |
-| `<booleanInput name="b"/><conditionalContent><case condition="$b"><math name="x">1</math></case></conditionalContent><p>[$x]</p>` | shows `[false] [＿]`. Check `b`: `[true] 1 [1]` |
+| `<booleanInput name="b"/><conditionalContent><case condition="$b"><math name="x">1</math></case></conditionalContent><p>[$x]</p>` | shows `[false] [＿]`, with an info at `$x`. Check `b`: `[true] 1 [1]` |
 | `<booleanInput name="b"/><conditionalContent><case condition="$b"><number name="x">1</number></case><else><math name="x">y</math></else></conditionalContent><p>$x</p>` | shows `[false] y y`. Check `b`: `[true] 1 1` |
 | `<booleanInput name="b"/><conditionalContent><case condition="$b"><group name="x"><math>1</math></group></case><else><math name="x">2</math></else></conditionalContent><p>\|$x\|</p>` | shows `[false] 2 \|2\|`. Check `b`: `[true] 1 \|1\|` |
 | `<booleanInput name="b"/><conditionalContent><case condition="$b"><repeat name="x" for="1 2" valueName="v"><math>$v</math></repeat></case><else><select name="x" numToSelect="2"><option><math>3</math></option><option><math>3</math></option></select></else></conditionalContent><p>$x[2]</p>` | shows `[false] 3, 3 3`. Check `b`: `[true] 1, 2 2` |
@@ -2086,8 +2088,10 @@ branch holds a text.
 
 **Status.** Known violations: #2686 (a container reached through a case, `$cc[1].r`), #2851 (a
 `<repeat>` of lists compared by tag), #2796 (an index into branches of different shapes), #3886 (the
-JavaScript core marks the error of a name on a tag, `<math extend="$x"/>`, at the tag), #4709 (the JavaScript core takes a group of several and a group made from an iteration holding a
-repeat as one type).
+JavaScript core marks the error of a name on a tag, `<math extend="$x"/>`, at the tag), #4709 (the
+JavaScript core takes a group of several and a group made from an iteration holding a repeat as one
+type), #3949 and #5180 (the JavaScript core and the cells core: no info at load at a name in a case
+that may not be shown).
 
 **Cases.**
 
@@ -2174,12 +2178,23 @@ expectedFailures:
 ```yaml case
 name: with no else, the name is a blank while no case is shown
 doenetML: <booleanInput name="b"/><conditionalContent><case condition="$b"><math name="x">1</math></case></conditionalContent><p>[$x]</p>
-expect: { shows: "[false] [＿]" }
+expect: { shows: "[false] [＿]", diagnostics: [{ level: info, marks: '$x' }] }
 steps:
     - do: setBoolean
       name: b
       value: true
       expect: { shows: "[true] 1 [1]" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "$x"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$x"'
 ```
 
 ```yaml case
@@ -2295,7 +2310,7 @@ doenetML: |
     <mathInput name="n" />
     <p><conditionalContent name="cc" condition="$n > 0"><text name="a">dog</text> mouse <text name="b">cat</text></conditionalContent></p>
     <p>[$cc.a] [$cc.b]</p>
-expect: { shows: "[] [＿] [＿]" }
+expect: { shows: "[] [＿] [＿]", diagnostics: [{ level: info, marks: '$cc.a' }, { level: info, marks: '$cc.b' }] }
 steps:
     - do: typeMath
       name: n
@@ -2305,6 +2320,19 @@ steps:
       name: n
       value: "0"
       expect: { shows: "[0] [＿] [＿]" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "$cc.a"'
+            - 'no info at "$cc.b"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$cc.a"'
+            - 'no info at "$cc.b"'
 ```
 
 ```yaml case
@@ -4002,7 +4030,7 @@ steps:
 ```yaml case
 name: with no else, the name and the name through the conditional are blanks while no case is shown, both ways
 doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math name="x">1</math></case></conditionalContent><p>[$x][$cc.x]</p>
-expect: { shows: "[false] [＿] [＿]" }
+expect: { shows: "[false] [＿] [＿]", diagnostics: [{ level: info, marks: '$x' }, { level: info, marks: '$cc.x' }] }
 steps:
     - do: setBoolean
       name: b
@@ -4012,6 +4040,19 @@ steps:
       name: b
       value: false
       expect: { shows: "[false] [＿] [＿]" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "$x"'
+            - 'no info at "$cc.x"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$x"'
+            - 'no info at "$cc.x"'
 ```
 
 ```yaml case
@@ -4132,7 +4173,7 @@ expectedFailures:
 principle: REFERENCES-1.1
 name: on a tag, with no else, a name is missing while no case is shown and made again each time one is, in a select in the case too
 doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><number name="x">1</number></case></conditionalContent><p>[<number extend="$x"/>][<number extend="$cc.x"/>][<math extend="$x"/>][$x]</p>
-expect: { shows: "[false] [＿] [＿] [＿] [＿]", diagnostics: [{ level: info, marks: '<number extend="$x"/>' }, { level: info, marks: '<number extend="$cc.x"/>' }, { level: info, marks: '<math extend="$x"/>' }] }
+expect: { shows: "[false] [＿] [＿] [＿] [＿]", diagnostics: [{ level: info, marks: '<number extend="$x"/>' }, { level: info, marks: '<number extend="$cc.x"/>' }, { level: info, marks: '<math extend="$x"/>' }, { level: info, marks: '$x' }] }
 steps:
     - do: setBoolean
       name: b
@@ -4166,14 +4207,35 @@ expectedFailures:
         ref: "#3210, #3949"
         reason: "a <number> made from a name not there shows NaN, not a blank; an info comes and goes with the value, instead of being there from the load"
         fails:
-            - 'after the load: shows'
-            - 'after step 2 (setBoolean): shows'
-            - 'after step 4 (load): shows'
-            - 'after step 6 (setBoolean): shows'
+            - "after the load: shows"
+            - "after step 2 (setBoolean): shows"
+            - "after step 4 (load): shows"
+            - "after step 6 (setBoolean): shows"
             - 'no info at "<number extend=\"$x\"/>"'
-            - 'no info at "<number extend=\"$cc.x\"/>"'
-            - 'no info at "<math extend=\"$x\"/>"'
-            - 'no info at "<number extend=\"$s.x\"/>"'
+            - 'after the load: no info at "<number extend=\"$cc.x\"/>"'
+            - 'after step 1 (setBoolean): no info at "<number extend=\"$cc.x\"/>"'
+            - 'after step 2 (setBoolean): no info at "<number extend=\"$cc.x\"/>"'
+            - 'after step 3 (setBoolean): no info at "<number extend=\"$cc.x\"/>"'
+            - 'after the load: no info at "<math extend=\"$x\"/>"'
+            - 'after step 1 (setBoolean): no info at "<math extend=\"$x\"/>"'
+            - 'after step 2 (setBoolean): no info at "<math extend=\"$x\"/>"'
+            - 'after step 3 (setBoolean): no info at "<math extend=\"$x\"/>"'
+            - 'after the load: no info at "$x"'
+            - 'after step 1 (setBoolean): no info at "$x"'
+            - 'after step 2 (setBoolean): no info at "$x"'
+            - 'after step 3 (setBoolean): no info at "$x"'
+            - 'after step 4 (load): no info at "<number extend=\"$s.x\"/>"'
+            - 'after step 5 (setBoolean): no info at "<number extend=\"$s.x\"/>"'
+            - 'after step 6 (setBoolean): no info at "<number extend=\"$s.x\"/>"'
+            - 'after step 7 (setBoolean): no info at "<number extend=\"$s.x\"/>"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'after the load: no info at "$x"'
+            - 'after step 1 (setBoolean): no info at "$x"'
+            - 'after step 2 (setBoolean): no info at "$x"'
+            - 'after step 3 (setBoolean): no info at "$x"'
 ```
 
 ```yaml case
@@ -7177,11 +7239,10 @@ A `<variantControl>` made with `extend`, `copy` or `copyWithState` is an error a
 whole of it is ignored (`variantControl.written-out`).
 
 An empty `numVariants` isn't one of these: like any attribute of one value written empty, it is read
-as not written, with a warning (DIAGNOSTICS-2.8). One written with no value is one of these: it is
-`numVariants="true"` (ATTRIBUTES-1.1), which is no number, so an error at it, and read as not
-written. A `numVariants` out of range, names
-past the number of variants, too few `seeds`, and `seeds` that have no effect, have a warning too, and
-not an error (`variantControl.num-variants-limits`, `variantControl.names`, `variantControl.seeds`).
+as not written, with a warning (DIAGNOSTICS-2.8). One written with no value is one of these: an
+error at it, and read as not written (ATTRIBUTES-1.1). So are a `numVariants` out of range and too
+few `seeds`. Names past the number of variants, and `seeds` that have no effect, have a warning
+(`variantControl.num-variants-limits`, `variantControl.names`, `variantControl.seeds`).
 
 **Examples.**
 | Written | Result |
@@ -7386,7 +7447,7 @@ steps:
 
 ```yaml case
 principle: [ATTRIBUTES-1.1, DIAGNOSTICS-2.8]
-name: a numVariants written with no value is true, which is no number, so an error at it, and the other attributes are followed
+name: a numVariants written with no value is an error at it, and the other attributes are followed
 doenetML: <variantControl numVariants uniqueVariants="false"/><selectFromSequence to="3"/>
 expect: { numVariants: 100, variant: a, diagnostics: [{ level: error, marks: numVariants }] }
 steps:
@@ -7978,6 +8039,19 @@ steps:
     - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: z, shows: "|||||||||" }] } }
     - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: z, shows: "|||||||||" }] } }
     - { do: load, variant: 4, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
+expectedFailures:
+    cells:
+        ref: "#5049"
+        reason: "a selection of nothing stops the count, so there are 100 variants, not 3: variant 3 shows what an earlier one shows, and variant 4 is loaded, not 1, and shows what variant 1 doesn't; and an info says that variants may repeat"
+        fails:
+            - "after the load: the variants are named"
+            - "after step 2 (load): p shows"
+            - "after step 3 (load): p shows"
+            - "after step 3 (load): variant 4 is loaded, expected 1"
+            - "after the load: unexpected info doenet-i0027 at \"<selectFromSequence from=\\\"$n\\\" to=\\\"5\\\"/>\""
+            - "after step 1 (load): unexpected info doenet-i0027 at \"<selectFromSequence from=\\\"$n\\\" to=\\\"5\\\"/>\""
+            - "after step 2 (load): unexpected info doenet-i0027 at \"<selectFromSequence from=\\\"$n\\\" to=\\\"5\\\"/>\""
+            - "after step 3 (load): unexpected info doenet-i0027 at \"<selectFromSequence from=\\\"$n\\\" to=\\\"5\\\"/>\""
 ```
 
 ```yaml case

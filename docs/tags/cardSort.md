@@ -164,7 +164,8 @@ step moves a card (`a step for <cardSort>`).
 
 **Statement.** Beside `premiseOrder` (cardSort.order), `currentResponses` and `numPilesMade`
 (cardSort.reader), and `submittedResponses` (cardSort.credit), a card sort has `creditAchieved`,
-`numSubmissions` and `responseHasBeenSubmitted`, as an answer does. Before the reader moves a card,
+`numSubmissions`, `numSubmittedResponses` and `responseHasBeenSubmitted`, as an answer does, and
+`numPremises`, the number of cards, a hidden one counted too (LISTS-1.5). Before the reader moves a card,
 every card is in the pool: `currentResponses` is `0` for each card, and `numPilesMade` is `0`.
 `poolLabel` and `pilesLabel` are the headings of the pool and of the piles, `Cards` and `Piles`
 unless written. `matchPartial`, `showNumPiles` and `showItemFeedback` are `false` unless written.
@@ -193,6 +194,23 @@ steps:
       expect: { showsOf: [{ name: p, shows: "1, 2, 3|0, 0, 0|0|Cards Piles|false false false|0 0|Sort" }] }
 ```
 
+```yaml case
+name: numPremises counts the cards, a hidden one too, and numSubmittedResponses is 0 before a submission
+doenetML: |
+    <cardSort name="c"><label>b</label><pile><card>p</card><card>q</card></pile><card hide>r</card></cardSort><p name="p">$c.numPremises $c.numSubmittedResponses</p>
+expect: { showsOf: [{ name: p, shows: "3 0" }] }
+steps:
+    - { do: submit, name: c, expect: { showsOf: [{ name: p, shows: "3 3" }] } }
+expectedFailures:
+    cells:
+        ref: "#5245"
+        reason: "no property numSubmittedResponses"
+        fails:
+            - "after the load: p shows"
+            - "after step 1 (submit): p shows"
+            - 'unexpected error doenet-e0106 at "$c.numSubmittedResponses"'
+```
+
 ## Warnings
 
 ### cardSort.diagnostics: a card sort with nothing to sort, a key with no pile of two, look-alike cards, and an empty pile are warnings
@@ -205,7 +223,9 @@ steps:
   sorting puts every card alone;
 - two cards with the same text, read with white space collapsed, in different piles, at the card
   sort: a reader can't tell them apart. Two such cards in one pile are no warning;
-- a pile with no card, at the pile: it adds nothing to the key.
+- a pile with no card, at the pile: it adds nothing to the key;
+- a pile inside a pile, at the inner one: it is a pile of its own in the key;
+- something other than a card in a pile (a `<p>`, a `<response>`), at each: it is ignored.
 
 ```yaml case
 name: no card, no pile of two cards, and look-alike cards in different piles are warnings at the card sort
@@ -233,22 +253,55 @@ expect:
         - { level: warning, marks: "<pile></pile>", code: doenet-w0245 }
 ```
 
+```yaml case
+name: a pile inside a pile is a pile of its own, with a warning at the inner one
+doenetML: |
+    <cardSort name="c"><label>a</label><pile><card>p</card><card>q</card><pile><card>r</card><card>s</card></pile></pile></cardSort>
+expect: { diagnostics: [{ level: warning, marks: "<pile><card>r</card><card>s</card></pile>" }] }
+expectedFailures:
+    js:
+        ref: "#5243"
+        reason: "the warning is at the outer pile"
+        fails:
+            - 'after the load: no warning at "<pile><card>r</card><card>s</card></pile>"'
+            - 'after the load: unexpected warning doenet-w0247 at "<pile><card>p</card><card>q</card><pile><card>r</card><card>s</card></pile></pile>"'
+    cells:
+        ref: "#5243"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<pile><card>r</card><card>s</card></pile>"'
+```
+
+```yaml case
+name: something other than a card in a pile is one warning at it
+doenetML: |
+    <cardSort name="c"><label>a</label><pile><card>p</card><card>q</card><p>x</p><response>y</response></pile></cardSort>
+expect: { diagnostics: [{ level: warning, marks: "<p>x</p>" }, { level: warning, marks: "<response>y</response>" }] }
+expectedFailures:
+    js:
+        ref: "#5243"
+        reason: "two warnings for each, at the pile and at the card sort"
+        fails:
+            - 'after the load: no warning at "<p>x</p>"'
+            - 'after the load: no warning at "<response>y</response>"'
+            - 'after the load: unexpected warning doenet-w0250 at "<pile><card>p</card><card>q</card><p>x</p><response>y</response></pile>"'
+            - 'after the load: unexpected warning doenet-w0246 at "<pile><card>p</card><card>q</card><p>x</p><response>y</response></pile>"'
+            - 'after the load: unexpected info doenet-i0007 at "<cardSort name=\"c\"><label>a</label><pile><card>p</card><card>q</card><p>x</p><response>y</response></pile></cardSort>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<cardSort name=\"c\"><label>a</label><pile><card>p</card><card>q</card><p>x</p><response>y</response></pile></cardSort>"'
+    cells:
+        ref: "#5243"
+        reason: "no warning at the paragraph, and a <response> there is an unknown tag"
+        fails:
+            - 'after the load: no warning at "<p>x</p>"'
+            - 'after the load: no warning at "<response>y</response>"'
+            - 'after the load: unexpected error doenet-e0002 at "<response>y</response>"'
+```
+
 ## Open items
 
-- **A `<pile>` inside a `<pile>`**: not stated. Both cores make the inner one a pile of its own in
-  the key; the JavaScript core warns (`w0247`), the cells core doesn't.
-- **Content in a pile that isn't a card** (a `<p>`): not stated. The JavaScript core warns twice, at
-  the pile (`w0246`) and at the card sort (`w0107`); the cells core doesn't, and takes a
-  `<response>` there as no tag at all (an error), where the JavaScript core warns (`w0250`, `w0107`,
-  and an info).
 - **Every card hidden**: not stated. The JavaScript core warns that every card is hidden (`w0241`),
   the cells core that no pile has two cards (`w0244`). A diagnostic that depends on a value (`hide`
   may be one) would be an info at load (DIAGNOSTICS-2.9).
-- **`numPremises`** of a card sort, the number of cards: not stated. Both cores have it, and count a
-  hidden card; the reference page doesn't name it.
-- **A bare reference to a card sort, `$c`**: not stated. The JavaScript core shows its label and
-  cards, the cells core an error.
-- **`numSubmittedResponses`**: not stated. The JavaScript core has it, the cells core doesn't.
 - **What `shows` reads of the card sort itself**: not stated. The JavaScript core reads its label
   and its cards, the cells core its cards without the label.
 - **The record a host receives at a submission**, each card's pile and text: not checked;

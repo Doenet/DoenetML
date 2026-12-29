@@ -15,7 +15,8 @@ with `renders` (`docs/tags/README.md`): its `width`, the CSS length it is drawn 
 
 **Statement.** An image is drawn at one of five sizes: `tiny` (70px), `small` (255px), `medium`
 (425px, the default), `large` (595px) and `full` (850px). `size` names one; `width`, as a length or
-a percentage of the full width, is drawn at the size nearest it.
+a percentage of the full width, is drawn at the size nearest it, and one over `100%` is an error at the
+attribute, read as not written (DIAGNOSTICS-2.8).
 
 ```yaml case
 name: an image is drawn at a named size, or at the size nearest its width
@@ -70,6 +71,29 @@ expectedFailures:
             - 'after the load: renders i3: width'
             - 'after the load: no error at "width=\"-20px\""'
             - 'after the load: no error at "width=\"900 furlongs\""'
+```
+
+```yaml case
+name: a width over 100% is an error at it, read as not written
+principle: DIAGNOSTICS-2.8
+doenetML: <image name="i" source="a.png" width="150%"><shortDescription>s</shortDescription></image>
+expect:
+    renders: { i: { width: 425px } }
+    diagnostics: [{ level: error, marks: 'width="150%"' }]
+expectedFailures:
+    js:
+        ref: "#5234"
+        reason: "read as 100%, with a warning"
+        fails:
+            - "after the load: renders i: width"
+            - 'after the load: no error at "width=\"150%\""'
+            - 'after the load: unexpected warning doenet-w0220 at "width=\"150%\""'
+    cells:
+        ref: "#5234"
+        reason: "read as 100%, with no diagnostic"
+        fails:
+            - "after the load: renders i: width"
+            - 'after the load: no error at "width=\"150%\""'
 ```
 
 ## Description

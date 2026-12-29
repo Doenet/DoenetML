@@ -113,7 +113,9 @@ checkboxes: checking one adds it, unchecking it takes it away. `$ci.selectedValu
 for checkboxes, and in the order picked, for a dropdown that takes several (`inline`). `$ci` is the
 list of values chosen (REFERENCES-1.3; a choice answer's response is that list, ANSWERS-1.2), and
 `$ci.selectedValue` and `$ci.selectedIndex` the first of them. A reload keeps them, in their order
-(SAVING-2.1).
+(SAVING-2.1). A tag of one value, such as a `<point>`, made from `$ci`, or from any choice input's
+`selectedValues`, is an error at load, as from any list, whatever is chosen (LISTS-1.3,
+REFERENCES-2.2); one made from an entry, `$ci.selectedValues[1]`, isn't.
 
 ```yaml case
 name: checking and unchecking choices, listed in the order shown
@@ -208,6 +210,57 @@ steps:
       expect: { shows: "[monkey, cat] monkey, cat|3, 1" }
     - do: reload
       expect: { shows: "[monkey, cat] monkey, cat|3, 1" }
+```
+
+```yaml case
+name: a tag of one value made from a choice input with selectMultiple, or from any selectedValues, is an error at load, whatever is chosen, and one made from an entry of it isn't
+principle: [LISTS-1.3, REFERENCES-2.2]
+doenetML: |
+    <choiceInput name="ci" selectMultiple><choice><math>(1,2)</math></choice><choice><math>(3,4)</math></choice></choiceInput>
+    <choiceInput name="c1"><choice><math>(5,6)</math></choice><choice><math>(7,8)</math></choice></choiceInput>
+    <p name="p">[<point extend="$ci"/>] [<math extend="$ci"/>] [<point copy="$ci.selectedValues"/>] [<point extend="$c1.selectedValues"/>]</p>
+    <p name="q">[<point extend="$ci.selectedValues[1]"/>]</p>
+expect:
+    showsOf: [{ name: p, shows: "[⟦⟧] [⟦⟧] [⟦⟧] [⟦⟧]" }, { name: q, shows: "[＿]" }]
+    diagnostics:
+        - { level: error, marks: '<point extend="$ci"/>' }
+        - { level: error, marks: '<math extend="$ci"/>' }
+        - { level: error, marks: '<point copy="$ci.selectedValues"/>' }
+        - { level: error, marks: '<point extend="$c1.selectedValues"/>' }
+        - { level: info, marks: '<point extend="$ci.selectedValues[1]"/>' }
+steps:
+    - { do: choose, name: ci, index: [2], expect: { showsOf: [{ name: p, shows: "[⟦⟧] [⟦⟧] [⟦⟧] [⟦⟧]" }, { name: q, shows: "[(3,4)]" }] } }
+    - { do: choose, name: c1, index: 1, expect: { showsOf: [{ name: p, shows: "[⟦⟧] [⟦⟧] [⟦⟧] [⟦⟧]" }] } }
+expectedFailures:
+    js:
+        ref: "#5021, #3949"
+        reason: "missing unless exactly one choice is chosen, with an info that comes and goes"
+        fails:
+            - "after the load: p shows"
+            - "after step 1 (choose): p shows"
+            - "after step 2 (choose): p shows"
+            - "after the load: q shows"
+            - 'no error at "<point extend=\"$ci\"/>"'
+            - 'no error at "<math extend=\"$ci\"/>"'
+            - 'no error at "<point copy=\"$ci.selectedValues\"/>"'
+            - 'no error at "<point extend=\"$c1.selectedValues\"/>"'
+            - 'after the load: unexpected info doenet-i0061 at "<point extend=\"$ci\"/>"'
+            - 'unexpected info doenet-i0061 at "<point copy=\"$ci.selectedValues\"/>"'
+            - 'after the load: unexpected info doenet-i0061 at "<point extend=\"$c1.selectedValues\"/>"'
+            - 'after step 1 (choose): unexpected info doenet-i0061 at "<point extend=\"$c1.selectedValues\"/>"'
+            - 'after step 1 (choose): no info at "<point extend=\"$ci.selectedValues[1]\"/>"'
+            - 'after step 2 (choose): no info at "<point extend=\"$ci.selectedValues[1]\"/>"'
+    cells:
+        ref: "#5021, #5180"
+        reason: "made from what is chosen, or refused with another error, and no info at load where a reader could cause it"
+        fails:
+            - "after the load: p shows"
+            - "after step 1 (choose): p shows"
+            - "after step 2 (choose): p shows"
+            - 'no error at "<point extend=\"$ci\"/>"'
+            - 'no error at "<math extend=\"$ci\"/>"'
+            - 'no error at "<point extend=\"$c1.selectedValues\"/>"'
+            - 'no info at "<point extend=\"$ci.selectedValues[1]\"/>"'
 ```
 
 ### choiceInput.inline: `inline` draws a dropdown, which chooses the same way
@@ -620,10 +673,10 @@ an `n` that names no choice chooses none. A `<choice preSelect>` starts chosen i
 `preselectChoice`; of several, in an input that chooses one, the first as shown, and with
 `selectMultiple`, every one (#3725). What is ignored is a warning at the ignored attribute
 (DIAGNOSTICS-2.8): a `preselectChoice` a `preSelect` wins over, a `preSelect` after the first shown
-in an input that chooses one, a `preselectChoice` or `preSelect` in an input with `bindValueTo`,
-whose binding decides what is chosen (choiceInput.bind), and a `preselectChoice` naming no choice,
-which does nothing: a warning where the DoenetML fixes its value, an info instead where its value
-can change (DIAGNOSTICS-2.2). What starts chosen isn't an entry: `valueChanged` is `false` until the
+in an input that chooses one, and a `preselectChoice` or `preSelect` in an input with `bindValueTo`,
+whose binding decides what is chosen (choiceInput.bind). A `preselectChoice` written as an `n` that
+names no choice is an error at it (DIAGNOSTICS-2.8), and one whose value can change an info
+(DIAGNOSTICS-2.9). What starts chosen isn't an entry: `valueChanged` is `false` until the
 reader chooses (INTERACTION-1.8). The reader's choice replaces it, and a reload keeps the reader's
 choice (SAVING-2.1).
 
@@ -691,30 +744,38 @@ expectedFailures:
 ```
 
 ```yaml case
-name: preselectChoice naming no choice chooses none
+name: preselectChoice naming no choice chooses none, an error at it
 doenetML: |
     <choiceInput name="e" preselectChoice="5"><choice>cat</choice><choice>dog</choice></choiceInput>
     <p name="p">$e.selectedIndex</p>
 expect:
-    shows: "[] ＿"
+    shows: "[] ⟦⟧ ＿"
     diagnostics:
-        - { level: warning, marks: 'preselectChoice="5"' }
+        - { level: error, marks: 'preselectChoice="5"' }
 steps:
     - do: choose
       name: e
       text: dog
       expect:
-          shows: "[dog] 2"
+          shows: "[dog] ⟦⟧ 2"
           diagnostics:
-              - { level: warning, marks: 'preselectChoice="5"' }
+              - { level: error, marks: 'preselectChoice="5"' }
 expectedFailures:
     js:
-        ref: "#3727"
-        reason: "nothing is chosen, but selectedIndex is 5; and no warning at preselectChoice (#3750)"
+        ref: "#5234, #3727"
+        reason: "selectedIndex is 5, and no diagnostic"
         fails:
             - "after the load: shows"
-            - 'after the load: no warning at "preselectChoice=\"5\""'
-            - 'after step 1 (choose): no warning at "preselectChoice=\"5\""'
+            - "after step 1 (choose): shows"
+            - 'no error at "preselectChoice=\"5\""'
+    cells:
+        ref: "#5234"
+        reason: "a warning, with no error box"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (choose): shows"
+            - 'no error at "preselectChoice=\"5\""'
+            - 'unexpected warning cells-preselect-no-choice at "preselectChoice=\"5\""'
 ```
 
 ```yaml case

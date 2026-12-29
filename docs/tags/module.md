@@ -29,7 +29,8 @@ writes, and the declared default for the rest; one written in a `<setup>` shows 
 reference, and its source's value for the rest: the default, the value written on the definition,
 or, for a copy of a copy, the earlier copy's. A value given by a reference changes as what it names
 changes. Copies are independent of each other: an input in one copy is not the input in another.
-`$c.n` reads a copy's attribute `n`, and `$c` shows the copy again, as a reference to any group does
+`$c.n` reads a copy's attribute `n`, and where the module declares no `n` and holds one component,
+that component's property (LISTS-2.4). `$c` shows the copy again, as a reference to any group does
 (REFERENCES-1.2, REFERENCES-1.3). A component declared with the name of one of `<module>`'s own
 attributes (such as `disabled`, `asList`, `isResponse`) is a warning at the declaration: the
 built-in attribute wins, and the declared component keeps its default whatever a copy writes; the
@@ -419,11 +420,11 @@ type (PLACEMENT-1.3, ATTRIBUTES-1.1):
   cases);
 - a `<number>` is a number, or an expression that reads as one (`n="$a+1"`); text that isn't one is
   an error at the attribute, with an error box, and the module is made as if the attribute weren't
-  written (DIAGNOSTICS-2.8, DIAGNOSTICS-1.2), as is one written with no value (`n`), which is `true`
-  (ATTRIBUTES-1.1); written empty (`n=""`) it is read as not written, with a warning at the attribute
+  written (DIAGNOSTICS-2.8, DIAGNOSTICS-1.2), as is one written with no value (`n`,
+  ATTRIBUTES-1.1); written empty (`n=""`) it is read as not written, with a warning at the attribute
   (PLACEMENT-1.3, which has the cases);
-- a `<text>` is the text written, with no value (`t`) the text `true`, and written empty (`t=""`) the
-  empty text, with no diagnostic, since an empty text is a value (VALUES-2.4);
+- a `<text>` is the text written, with no value (`t`) an error as for a number, and written empty
+  (`t=""`) the empty text, with no diagnostic, since an empty text is a value (VALUES-2.4);
 - a list, `<list>`, `<list type="number">` or the deprecated `<numberList>` (a warning where it is
   declared), is the list written, which replaces the default, and written empty is the empty list,
   with no diagnostic, since the module can't know whether its content has a use for one;

@@ -730,6 +730,12 @@ function runAction(
         // no prop a request names.
         case "spreadsheet.onChange":
             return rendererAction(doc, { componentIdx: c, actionName, args });
+        // A curve through points is dragged by one of its points or by a
+        // control vector of one, as its renderer drags it: the bridge finds
+        // what each writes.
+        case "curve.moveThroughPoint":
+        case "curve.moveControlVector":
+            return rendererAction(doc, { componentIdx: c, actionName, args });
         case "mathInput.updateValue": {
             if (args.text !== undefined) {
                 return request({ property: "value", value: String(args.text) });

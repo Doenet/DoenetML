@@ -51,41 +51,48 @@ expect: { shows: "2x_1y_{23}+z_{456}-a_{7+8-90} 2x^1y^{23}+z^{456}-a^{7+8-90} {2
 
 **Statement.** Inside typeset math (an `<m>`, an `<me>`, or an `<mrow>` of an `<md>`), only what can
 be written in LaTeX is drawn (DIAGNOSTICS-2.1), besides the inputs `m.inputs` states. A block tag
-written there, such as a `<p>` or a `<section>`, isn't drawn, and there is a warning (`w0107`) at
-the tag that holds it: the `<m>`, the `<me>` or the `<mrow>`. A paragraph can't be typeset inside
+written there, such as a `<p>` or a `<section>`, isn't drawn, and there is a warning at it
+(DIAGNOSTICS-2.1), one for each. A paragraph can't be typeset inside
 LaTeX.
 
 ```yaml case
-name: a block tag in an m, an me or an md's row isn't drawn, with a warning at the tag holding it
+name: a block tag in an m, an me or an md's row isn't drawn, with a warning at it
 doenetML: <p>a <m>x <p>y</p></m> b</p><p><m>z <section><p>w</p></section></m></p><me>x <p>y</p></me><md><mrow>x <p>y</p></mrow></md>
 expect:
     shows: "a x bzx\\notag x"
     diagnostics:
-        - { level: warning, marks: "<m>x <p>y</p></m>", code: doenet-w0107 }
-        - { level: warning, marks: "<m>z <section><p>w</p></section></m>", code: doenet-w0107 }
-        - { level: warning, marks: "<me>x <p>y</p></me>", code: doenet-w0107 }
-        - { level: warning, marks: "<mrow>x <p>y</p></mrow>", code: doenet-w0107 }
+        - { level: warning, marks: <p>y</p> }
+        - { level: warning, marks: <section><p>w</p></section> }
+        - { level: warning, marks: <p>y</p> }
+        - { level: warning, marks: <p>y</p> }
 expectedFailures:
+    js:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<p>y</p>"'
+            - 'after the load: no warning at "<section><p>w</p></section>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<m>x <p>y</p></m>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<m>z <section><p>w</p></section></m>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<me>x <p>y</p></me>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<mrow>x <p>y</p></mrow>"'
     cells:
         ref: "#4304"
         reason: "a block tag in typeset math is drawn as text in it, with no warning"
         fails:
             - "after the load: shows"
-            - 'after the load: no warning at "<m>x <p>y</p></m>"'
-            - 'after the load: no warning at "<m>z <section><p>w</p></section></m>"'
-            - 'after the load: no warning at "<me>x <p>y</p></me>"'
-            - 'after the load: no warning at "<mrow>x <p>y</p></mrow>"'
+            - 'after the load: no warning at "<p>y</p>"'
+            - 'after the load: no warning at "<section><p>w</p></section>"'
 ```
 
 ### m.answer: an `<answer>` in typeset math isn't drawn, with a warning
 
 **Statement.** An `<answer>` written inside typeset math (an `<m>`, an `<me>`, or an `<mrow>` of an
-`<md>`) isn't drawn, nor any input it holds or makes, and there is a warning (DIAGNOSTICS-2.1) at the
-tag that holds it, as for a block tag (`m.block-tags`): an answer can't be typeset inside LaTeX. The
-warning names the `<answer>` and suggests what works: the input written in the math, naming the
-answer with `forAnswer`, and the `<answer>` outside the math, comparing that input in a `<when>`.
-That input is drawn in the math (`m.inputs`), and shows the answer's correctness once it is
-submitted:
+`<md>`) isn't drawn, nor any input it holds or makes, and there is a warning (DIAGNOSTICS-2.1) at
+the `<answer>`, as for a block tag (`m.block-tags`): an answer can't be typeset inside LaTeX. The
+warning suggests what works: the input written in the math, naming the answer with `forAnswer`, and
+the `<answer>` outside the math, comparing that input in a `<when>`. That input is drawn in the math
+(`m.inputs`), and shows the answer's correctness once it is submitted:
 
 ```xml
 <m>x = <mathInput name="mi" forAnswer="$ans"/> + 3</m>
@@ -93,24 +100,36 @@ submitted:
 ```
 
 ```yaml case
-name: an answer in an m, an me or an md's row isn't drawn, with a warning at the tag holding it
+name: an answer in an m, an me or an md's row isn't drawn, with a warning at it
 doenetML: <p>a <m>x = <answer>5</answer></m> b</p><p><m>y = <answer><mathInput/><award>5</award></answer></m></p><me>z = <answer>1</answer></me><md><mrow>w = <answer>2</answer></mrow></md>
 expect:
     shows: "a x = by =z =\\notag w ="
     diagnostics:
-        - { level: warning, marks: "<m>x = <answer>5</answer></m>", quotes: ["<answer>", forAnswer] }
-        - { level: warning, marks: "<m>y = <answer><mathInput/><award>5</award></answer></m>", quotes: ["<answer>", forAnswer] }
-        - { level: warning, marks: "<me>z = <answer>1</answer></me>", quotes: ["<answer>", forAnswer] }
-        - { level: warning, marks: "<mrow>w = <answer>2</answer></mrow>", quotes: ["<answer>", forAnswer] }
+        - { level: warning, marks: <answer>5</answer>, quotes: ["<answer>", forAnswer] }
+        - { level: warning, marks: <answer><mathInput/><award>5</award></answer>, quotes: ["<answer>", forAnswer] }
+        - { level: warning, marks: <answer>1</answer>, quotes: ["<answer>", forAnswer] }
+        - { level: warning, marks: <answer>2</answer>, quotes: ["<answer>", forAnswer] }
 expectedFailures:
     js:
         ref: "#4412"
         reason: "nothing of the answer is drawn, but there is no warning"
         fails:
-            - 'after the load: no warning at "<m>x = <answer>5</answer></m>"'
-            - 'after the load: no warning at "<m>y = <answer><mathInput/><award>5</award></answer></m>"'
-            - 'after the load: no warning at "<me>z = <answer>1</answer></me>"'
-            - 'after the load: no warning at "<mrow>w = <answer>2</answer></mrow>"'
+            - 'after the load: no warning at "<answer>5</answer>" quoting ["<answer>","forAnswer"]'
+            - 'after the load: no warning at "<answer><mathInput/><award>5</award></answer>" quoting ["<answer>","forAnswer"]'
+            - 'after the load: no warning at "<answer>1</answer>" quoting ["<answer>","forAnswer"]'
+            - 'after the load: no warning at "<answer>2</answer>" quoting ["<answer>","forAnswer"]'
+    cells:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<answer>5</answer>" quoting ["<answer>","forAnswer"]'
+            - 'after the load: no warning at "<answer><mathInput/><award>5</award></answer>" quoting ["<answer>","forAnswer"]'
+            - 'after the load: no warning at "<answer>1</answer>" quoting ["<answer>","forAnswer"]'
+            - 'after the load: no warning at "<answer>2</answer>" quoting ["<answer>","forAnswer"]'
+            - 'after the load: unexpected warning cells-answer-in-math at "<m>x = <answer>5</answer></m>"'
+            - 'after the load: unexpected warning cells-answer-in-math at "<m>y = <answer><mathInput/><award>5</award></answer></m>"'
+            - 'after the load: unexpected warning cells-answer-in-math at "<me>z = <answer>1</answer></me>"'
+            - 'after the load: unexpected warning cells-answer-in-math at "<mrow>w = <answer>2</answer></mrow>"'
 ```
 
 ```yaml case

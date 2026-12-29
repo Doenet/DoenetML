@@ -258,18 +258,18 @@ doenetML: |
     <booleanInput name="b"/><setup><conditionalContent name="cc"><case condition="$b"><math name="m">1</math><number name="n">2</number><text name="t">a</text><boolean name="B">true</boolean><point name="P">(3,4)</point></case></conditionalContent></setup>
     <p name="e">[<text/>][<number/>][<boolean/>][<point/>]</p>
     <p name="p">$cc.m|$cc.n|$cc.t|$cc.B|$cc.P</p><p name="q"><math extend="$cc.m"/>|<number extend="$cc.n"/>|<text extend="$cc.t"/>|<math extend="$cc.n"/>|<text extend="$cc.n"/>|<number extend="$cc.n.value"/>|<math extend="$cc.P.x"/></p><p name="r"><boolean extend="$cc.B"/></p><p name="s"><point extend="$cc.P"/></p>
-expect: { showsOf: [{ name: e, shows: "[][NaN][false][(0, 0)]" }, { name: p, shows: "＿|＿|＿|＿|＿" }, { name: q, shows: "＿|＿|＿|＿|＿|＿|＿" }, { name: r, shows: "false" }, { name: s, shows: "＿" }], diagnostics: [{ level: info, marks: '<math extend="$cc.m"/>' }, { level: info, marks: '<number extend="$cc.n"/>' }, { level: info, marks: '<text extend="$cc.t"/>' }, { level: info, marks: '<math extend="$cc.n"/>' }, { level: info, marks: '<text extend="$cc.n"/>' }, { level: info, marks: '<number extend="$cc.n.value"/>' }, { level: info, marks: '<math extend="$cc.P.x"/>' }, { level: info, marks: '<boolean extend="$cc.B"/>' }, { level: info, marks: '<point extend="$cc.P"/>' }] }
+expect: { showsOf: [{ name: e, shows: "[][NaN][false][(0, 0)]" }, { name: p, shows: "＿|＿|＿|＿|＿" }, { name: q, shows: "＿|＿|＿|＿|＿|＿|＿" }, { name: r, shows: "false" }, { name: s, shows: "＿" }], diagnostics: [{ level: info, marks: '<math extend="$cc.m"/>' }, { level: info, marks: '<number extend="$cc.n"/>' }, { level: info, marks: '<text extend="$cc.t"/>' }, { level: info, marks: '<math extend="$cc.n"/>' }, { level: info, marks: '<text extend="$cc.n"/>' }, { level: info, marks: '<number extend="$cc.n.value"/>' }, { level: info, marks: '<math extend="$cc.P.x"/>' }, { level: info, marks: '<boolean extend="$cc.B"/>' }, { level: info, marks: '<point extend="$cc.P"/>' }, { level: info, marks: '$cc.m' }, { level: info, marks: '$cc.n' }, { level: info, marks: '$cc.t' }, { level: info, marks: '$cc.B' }, { level: info, marks: '$cc.P' }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "1|2|a|true|(3, 4)" }, { name: q, shows: "1|2|a|2|2|2|3" }, { name: r, shows: "true" }, { name: s, shows: "(3, 4)" }] } }
     - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: p, shows: "＿|＿|＿|＿|＿" }, { name: q, shows: "＿|＿|＿|＿|＿|＿|＿" }] } }
 expectedFailures:
     js:
-        ref: "#3235"
-        reason: "the flat document shows a missing number as NaN, a missing text as nothing and a missing point as (0, 0), and a tag made from a name in a case not shown has no info"
+        ref: "#3235, #3949"
+        reason: "the flat document shows a missing number as NaN, a missing text as nothing and a missing point as (0, 0), and a tag made from a name in a case not shown has no info; no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - 'after the load: q shows'
-            - 'after the load: s shows'
-            - 'after step 2 (setBoolean): q shows'
+            - "after the load: q shows"
+            - "after step 2 (setBoolean): q shows"
+            - "after the load: s shows"
             - 'no info at "<math extend=\"$cc.m\"/>"'
             - 'no info at "<number extend=\"$cc.n\"/>"'
             - 'no info at "<text extend=\"$cc.t\"/>"'
@@ -279,6 +279,20 @@ expectedFailures:
             - 'no info at "<math extend=\"$cc.P.x\"/>"'
             - 'no info at "<boolean extend=\"$cc.B\"/>"'
             - 'no info at "<point extend=\"$cc.P\"/>"'
+            - 'no info at "$cc.m"'
+            - 'no info at "$cc.n"'
+            - 'no info at "$cc.t"'
+            - 'no info at "$cc.B"'
+            - 'no info at "$cc.P"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$cc.m"'
+            - 'no info at "$cc.n"'
+            - 'no info at "$cc.t"'
+            - 'no info at "$cc.B"'
+            - 'no info at "$cc.P"'
 ```
 
 ```yaml case
@@ -2515,7 +2529,9 @@ expect: { shows: "1.2346|1.2" }
 
 **Rule.** Children written inside the extend of a container (REFERENCES-1.9) come after the
 source's, and are the extend's own; a name among them is reached through the extend's name. A child
-is read as it would be written inside the tag on its own.
+is read as it would be written inside the tag on its own. The extend's own children don't change when
+the source's do: a point added inside an extend of a graph, and moved by the reader, keeps its place
+when a conditional in the source shows another case.
 
 **Examples.**
 | Written | Result |
@@ -2719,6 +2735,20 @@ expect:
 steps:
     - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "1, 5|1, 5, 7" }], diagnostics: *d } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "1, 5|1, 5, 7" }], diagnostics: *d } }
+```
+
+```yaml case
+name: a point added inside an extend of a graph, moved by the reader, keeps its place when a conditional in the source shows another case
+principle: SAVING-2.1
+doenetML: |
+    <booleanInput name="b"/>
+    <graph name="g"><conditionalContent><case condition="$b"><point>(1,1)</point></case><else><circle/></else></conditionalContent></graph>
+    <graph name="h" extend="$g"><point name="P">(3,4)</point></graph>
+expect: { renders: { h.P: { coords: [3, 4] } } }
+steps:
+    - { do: drag, name: h.P, to: [5, 6], expect: { renders: { h.P: { coords: [5, 6] } } } }
+    - { do: setBoolean, name: b, value: true, expect: { renders: { h.P: { coords: [5, 6] } } } }
+    - { do: reload, expect: { renders: { h.P: { coords: [5, 6] } } } }
 ```
 
 ### REFERENCES-1.7: of a child a tag uses only one of, the last written wins
@@ -4788,15 +4818,16 @@ value), #2646 (a composite holding a reference whose type the DoenetML doesn't d
 `e0067`, not the error at the reference), #2854 (a composite written in place in a value tag isn't
 judged), #4480 (the cells core refuses a point or a vector from a math input), #4494 (and an
 integer), #4511 (the cells core refuses a math from a function, and a math or a text from an `<m>`),
-#4520 (and refuses a number copied from a text),
-#4522 (the JavaScript core makes a number from a list of one entry), #4425 (the cells core: a
-`<text>` made from an entry of a `<sort>` or of a tally's categories shows a tag name), #4457 (the
-cells core refuses a tag made from a `<conditionalContent>` with no `<else>`), #4654 (the cells core
-refuses an atom or an ion in a `<math>`, and a `<math>` made from one), #5108 (the JavaScript core
-makes a polygon from a rectangle, a triangle or a regular polygon with no vertices, and a warning),
-#5109 (the cells core refuses a polygon made from a rectangle or a triangle), #2825 (the JavaScript
-core: no error box in a case that isn't shown), #5187 (both cores: a line in a text or a label is a
-blank with a warning, not its equation).
+#4520 (and refuses a number copied from a text), #4522 (the JavaScript core makes a number from a
+list of one entry), #4425 (the cells core: a `<text>` made from an entry of a `<sort>` or of a
+tally's categories shows a tag name), #4457 (the cells core refuses a tag made from a
+`<conditionalContent>` with no `<else>`), #4654 (the cells core refuses an atom or an ion in a
+`<math>`, and a `<math>` made from one), #5108 (the JavaScript core makes a polygon from a
+rectangle, a triangle or a regular polygon with no vertices, and a warning), #5109 (the cells core
+refuses a polygon made from a rectangle or a triangle), #2825 (the JavaScript core: no error box in
+a case that isn't shown), #5187 (both cores: a line in a text or a label is a blank with a warning,
+not its equation), #5252 (the JavaScript core: a module made from a math holding an error is no
+error).
 
 **Cases.**
 
@@ -5525,6 +5556,20 @@ expect:
         - { level: error, marks: '<boolean copy="$m"/>' }
         - { level: error, marks: '<boolean copy="$lb"/>' }
         - { level: error, marks: '<boolean extend="$t"/>' }
+```
+
+```yaml case
+name: a module made from a math holding an error is a second error, as a module can't be made from a math
+principle: DIAGNOSTICS-2.4
+doenetML: |
+    <math name="me"><bogus/></math><module extend="$me"/>
+expect: { diagnostics: [{ level: error, marks: <bogus/> }, { level: error, marks: '<module extend="$me"/>' }] }
+expectedFailures:
+    js:
+        ref: "#5252"
+        reason: "no error at the module"
+        fails:
+            - 'after the load: no error at "<module extend=\"$me\"/>"'
 ```
 
 ---
