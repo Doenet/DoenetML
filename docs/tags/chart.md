@@ -238,8 +238,9 @@ expect: { showsOf: [{ name: p, shows: "x y, 2" }] }
 ### chart.type: `type` names the chart drawn; with none, the chart is an error
 
 **Statement.** `type` names the chart drawn: `bar`, `line`, `scatter`, `pie`, `box` or `histogram`,
-a keyword read in any letter case (ATTRIBUTES-1.1). `$c.type` is the type, in lower case. `type` may
-be one reference, which it follows (TYPES-2.5, ATTRIBUTES-1.2). A chart can't be drawn without
+a keyword read in any letter case (ATTRIBUTES-1.1). `$c.type` is the type, in lower case. `type` is written literally: a
+reference there is an error at the attribute, read as not written (TYPES-2.5). To let a reader choose
+the kind of chart, write one for each case of a `<conditionalContent>`. A chart can't be drawn without
 a `type`: one with none is an error at the chart, with an error box in its place (DIAGNOSTICS-2.1). An extend
 of a chart has its source's type and data, and can't change the type: a `type` on it is an error at
 the attribute, as on an extend of a list (REFERENCES-1.9). A `copy` can. A `type` that names no chart is an error at the attribute, and one written empty a
@@ -280,37 +281,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "<chart name=\"c\" categories=\"A B\"><shortDescription>S</shortDescription>4 9</chart>"'
             - 'after the load: unexpected warning doenet-w0146 at "<chart name=\"c\" categories=\"A B\"><shortDescription>S</shortDescription>4 9</chart>"'
-```
-
-```yaml case
-name: the type follows a reference
-doenetML: |
-    <textInput name="ti" prefill="bar"/>
-    <chart name="c" type="$ti"><shortDescription>S</shortDescription>4 9</chart>
-    <p name="p">$c.type|$c.values</p>
-expect:
-    showsOf: [{ name: p, shows: "bar|4, 9" }]
-    diagnostics:
-        - { level: info, marks: 'type="$ti"' }
-steps:
-    - do: typeText
-      name: ti
-      value: line
-      expect: { showsOf: [{ name: p, shows: "line|4, 9" }] }
-expectedFailures:
-    js:
-        ref: "#3949"
-        reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "type=\"$ti\""'
-    cells:
-        ref: "#4980, #5180"
-        reason: "a type written as a reference is error e0090; no info at load where a reader could cause it"
-        fails:
-            - 'after the load: p shows'
-            - 'after step 1 (typeText): p shows'
-            - 'no info at "type=\"$ti\""'
-            - 'unexpected error doenet-e0090 at "type=\"$ti\""'
 ```
 
 ```yaml case
@@ -388,6 +358,36 @@ expectedFailures:
             - "after the load: p shows"
             - 'after the load: no warning at "type=\"\""'
             - 'after the load: unexpected warning doenet-w0146 at "<chart name=\"c\" type=\"\"><shortDescription>S</shortDescription>4 9</chart>"'
+```
+
+```yaml case
+name: a chart for each case of a conditional lets a reader choose the kind, and a type written with a reference is an error
+principle: TYPES-2.5
+doenetML: |
+    <booleanInput name="b"/><setup><text name="t">bar</text></setup>
+    <conditionalContent name="cc"><case condition="$b"><chart name="k" type="line"><shortDescription>S</shortDescription>4 9</chart></case><else><chart name="k" type="bar"><shortDescription>S</shortDescription>4 9</chart></else></conditionalContent>
+    <chart name="c" type="$t"><shortDescription>S</shortDescription>4 9</chart>
+    <p name="p">$cc.k.type|$c.type|$c.values</p>
+expect:
+    showsOf: [{ name: p, shows: "bar|＿|4, 9" }]
+    diagnostics:
+        - { level: error, marks: 'type="$t"' }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "line|＿|4, 9" }] } }
+expectedFailures:
+    js:
+        ref: "#5251"
+        reason: "a reference in type is taken"
+        fails:
+            - "after the load: p shows"
+            - "after step 1 (setBoolean): p shows"
+            - 'no error at "type=\"$t\""'
+    cells:
+        ref: "#4980"
+        reason: "a chart whose type is in error has no values"
+        fails:
+            - "after the load: p shows"
+            - "after step 1 (setBoolean): p shows"
 ```
 
 ## Settings and the legend

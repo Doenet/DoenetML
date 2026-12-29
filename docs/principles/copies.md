@@ -3298,31 +3298,6 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a copyWithState of a sampler whose type a text written after it gives shows its draws, which a reload keeps
-principle: [CHOICES-1.1, SAVING-2.1]
-doenetML: |
-    <p name="a"><sampleRandomNumbers name="s" numSamples="2" type="$g.t" mean="1000"/></p><p name="aw"><sampleRandomNumbers copyWithState="$s"/></p>
-    <group name="g"><text name="t">gaussian</text></group>
-    <p name="n">$s.numItems <boolean><min>$s</min> > 990 and <max>$s</max> &lt; 1010</boolean></p>
-expect:
-    showsOf: &typed
-        - { name: a, shows: "«a»" }
-        - { name: aw, shows: "«a»" }
-        - { name: n, shows: "2 true" }
-steps:
-    - { do: reload, expect: { showsOf: *typed } }
-expectedFailures:
-    cells:
-        ref: "#3010"
-        reason: "a type written with a reference is refused, so nothing is drawn and n shows no draws"
-        fails:
-            - "after the load: n shows"
-            - 'after the load: unexpected error doenet-e0090 at "type=\"$g.t\""'
-            - "after step 1 (reload): n shows"
-            - 'after step 1 (reload): unexpected error doenet-e0090 at "type=\"$g.t\""'
-```
-
-```yaml case
 name: a copyWithState of a sampler of numbers or of primes whose numSamples is 2.5 shows its three draws
 principle: sampleRandomNumbers.num-samples
 doenetML: |

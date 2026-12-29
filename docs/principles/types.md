@@ -1074,12 +1074,15 @@ names, is matched the same way.
 | `<select name="s" type="Text">a b</select><point extend="$s"/>` | warning at `type="Text"`; the values are texts, so error at `<point extend="$s"/>` |
 | `<p><sequence type="LETTERS" from="a" to="c"/></p>` | shows `a, b, c`, a warning at `type="LETTERS"` |
 
-**Exceptions.** Three attributes named `type` choose a kind of something, not a type, and are
-keywords that may be one reference (ATTRIBUTES-1.2), like `simplify`: `<chart type>` (`bar`, …),
-a sampler's distribution (`<sampleRandomNumbers type="uniform">`) and `<extractMath type>`.
+**Exceptions.** The `type` of a `<chart>` (`bar`, …), of a sampler (`<sampleRandomNumbers
+type="uniform">`) and of an `<extractMath>` chooses a kind of something, not a type, so it is a
+keyword, matched without case (ATTRIBUTES-1.1). It is written literally too: a reference there is an
+error at the attribute, as in every attribute named `type`. To let a reader choose the distribution or
+the kind of chart, write one for each case of a `<conditionalContent>`.
 
 **Why.** So every type is in what is written (TYPES-2.1), and an author meets one rule wherever a
-type is named.
+type is named. A sampler's `type` decides which of its other attributes are read, so a parameter that
+does nothing (`type="uniform" mean="3"`) is always known at load.
 
 **Related.** TYPES-2.1, NAMES-1.1, DIAGNOSTICS-2.8, ATTRIBUTES-1.2.
 
@@ -1206,6 +1209,29 @@ expectedFailures:
             - 'after the load: no warning at "type=\"letterS\""'
             - 'after the load: unexpected warning doenet-w0145 at "<shuffle type=\"Number\">1 1</shuffle>"'
             - 'after the load: unexpected warning doenet-w0145 at "<sort type=\"Text\">b a</sort>"'
+```
+
+```yaml case
+name: the type of a chart, a sampler or an extractMath written with a reference is an error at the attribute
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <setup><text name="t">bar</text><text name="u">gaussian</text><text name="o">numOperands</text></setup>
+    <chart name="c" type="$t"><shortDescription>S</shortDescription>1 2</chart>
+    <p name="p"><sampleRandomNumbers name="s" type="$u" from="3" to="3"/></p><p><selectRandomNumbers type="$u" from="4" to="4"/></p><p><extractMath type="$o">x+y</extractMath></p>
+expect:
+    diagnostics:
+        - { level: error, marks: 'type="$t"' }
+        - { level: error, marks: 'type="$u"' }
+        - { level: error, marks: 'type="$u"' }
+        - { level: error, marks: 'type="$o"' }
+expectedFailures:
+    js:
+        ref: "#5251"
+        reason: "a reference is taken"
+        fails:
+            - 'after the load: no error at "type=\"$t\""'
+            - 'after the load: no error at "type=\"$u\""'
+            - 'after the load: no error at "type=\"$o\""'
 ```
 
 ### TYPES-2.6: plain text in a list is maths unless `type` says otherwise, typed at load
