@@ -2795,12 +2795,6 @@ expectedFailures:
         ref: "#4120, #5179"
         reason: "no error at load at an action on a point or vector given by another one, and no info at load at one an input decides"
         fails:
-            - 'after the load: b shows'
-            - 'after step 1 (click): b shows'
-            - 'after step 2 (click): b shows'
-            - 'no error at "<updateValue name=\"uPc\" target=\"$Pc\" newValue=\"(4,5,6)\"/>"'
-            - 'no error at "<updateValue name=\"uPe\" target=\"$Pe\" newValue=\"(4,5,6)\"/>"'
-            - 'no error at "<updateValue name=\"uW\" target=\"$W\" newValue=\"(4,5,6)\"/>"'
             - 'after the load: no info at "<updateValue name=\"uPmi\" target=\"$Pmi\" newValue=\"(4,5,6)\"/>"'
             - 'no info at "<updateValue name=\"uNv\" target=\"$P\" newValue=\"$nv\"/>"'
 ```
@@ -2864,17 +2858,8 @@ expectedFailures:
         ref: "#4106, #5179"
         reason: "a list whose entries come from elsewhere is an arity error as a target; no info at load where a reader could cause it"
         fails:
-            - 'after the load: b shows'
-            - 'after step 1 (click): b shows'
-            - 'after step 2 (click): b shows'
-            - 'no error at "<updateValue name=\"u1\" target=\"$l1\" newValue=\"(1,2,3) (5,6,7)\"/>" quoting ["entry 2"]'
-            - 'no error at "<updateValue name=\"u2\" target=\"$l2\" newValue=\"(1,2,3) (5,6,7)\"/>" quoting ["entry 2"]'
-            - 'no error at "<updateValue name=\"u3\" target=\"$l3\" newValue=\"(1,2,3) (5,6,7)\"/>" quoting ["entry 2"]'
-            - 'no error at "<updateValue name=\"u5\" target=\"$l5\" newValue=\"$Q $Q3\"/>" quoting ["entry 1"]'
             - 'no info at "<updateValue name=\"u4\" target=\"$l4\" newValue=\"(1,2,3) (5,6,7)\"/>" quoting ["entry 1"]'
             - 'no info at "<updateValue name=\"u6\" target=\"$l6\" newValue=\"$nvl\"/>" quoting ["entry 1"]'
-            - 'unexpected info doenet-w0223 at "<updateValue name=\"u4\" target=\"$l4\" newValue=\"(1,2,3) (5,6,7)\"/>"'
-            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"u6\" target=\"$l6\" newValue=\"$nvl\"/>"'
 ```
 
 ```yaml case
@@ -3983,33 +3968,7 @@ expectedFailures:
         ref: "#4106, #5179"
         reason: "a list whose entries come from elsewhere is an arity error as a target and in a list input; no info at load where a reader could cause it"
         fails:
-            - 'after the load: b shows'
-            - 'after step 1 (click): b shows'
-            - 'after step 2 (typeMath): b shows'
-            - 'after step 3 (typeMath): b shows'
-            - 'after step 4 (typeMath): b shows'
-            - 'after step 5 (typeMath): b shows'
-            - 'after step 6 (typeMath): b shows'
-            - 'after step 7 (typeMath): b shows'
-            - 'after step 8 (click): b shows'
-            - 'after step 9 (click): b shows'
-            - 'after step 10 (click): b shows'
-            - 'after step 11 (click): b shows'
-            - 'after step 12 (click): b shows'
-            - 'after step 13 (click): b shows'
-            - 'no error at "<updateValue name=\"a1\" target=\"$l1\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'no error at "<updateValue name=\"a2\" target=\"$l2\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'no error at "<updateValue name=\"a3\" target=\"$l3\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'no error at "<updateValue name=\"a5\" target=\"$l5\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'no error at "<updateValue name=\"a6\" target=\"$l6\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'no error at "<updateValue name=\"b1\" target=\"$l1\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'no error at "<updateValue name=\"b2\" target=\"$l2\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'no error at "<updateValue name=\"b3\" target=\"$l3\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'no error at "<updateValue name=\"b4\" target=\"$l4\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'no error at "<updateValue name=\"b5\" target=\"$l5\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'no error at "<updateValue name=\"b6\" target=\"$l6\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
+            - 'after the load: no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
 ```
 
 ```yaml case

@@ -250,10 +250,7 @@ expectedFailures:
         ref: "#4980, #5180"
         reason: "a type written as a reference is error e0090; no info at load where a reader could cause it"
         fails:
-            - 'after the load: p shows'
-            - 'after step 1 (typeText): p shows'
             - 'no info at "type=\"$ti\""'
-            - 'unexpected error doenet-e0090 at "type=\"$ti\""'
 ```
 
 ```yaml case

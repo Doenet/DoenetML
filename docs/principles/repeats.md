@@ -1019,10 +1019,6 @@ expectedFailures:
         ref: "#4847, #3798"
         reason: "fixed=\"false\" is ignored: the value or index takes no change; no info at load where a reader could cause it"
         fails:
-            - 'after step 2 (drag): p shows'
-            - 'after step 3 (drag): p shows'
-            - 'after step 4 (drag): p shows'
-            - 'after step 7 (typeMath): p shows'
             - 'no info at "to=\"$b\""'
 ```
 

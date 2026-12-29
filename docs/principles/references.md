@@ -151,14 +151,6 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'after step 1 (typeMath): no info at "<p extend=\"$r[$i]\">note</p>"'
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the info that the index may name nothing is said at compile, so it stays once the index names an iteration"
-        fails:
-            - 'after the load: shows'
-            - 'after step 1 (typeMath): shows'
-            - 'no info at "<p extend=\"$r[$i]\">note</p>"'
-            - 'unexpected error cells-uncopyable-type at "<p extend=\"$r[$i]\">note</p>"'
 ```
 
 ```yaml case
@@ -4512,19 +4504,6 @@ expectedFailures:
         reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
             - 'no info at "<group extend=\"$r[$n]\" name=\"t\"/>"'
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the info that the index may name nothing is said at compile, from the load on, not only while it names none"
-        fails:
-            - 'after the load: q shows'
-            - 'after step 1 (typeMath): q shows'
-            - 'after step 2 (typeMath): q shows'
-            - 'after step 3 (typeMath): q shows'
-            - 'no info at "<group extend=\"$r[$n]\" name=\"t\"/>"'
-            - 'unexpected error cells-uncopyable-type at "<group extend=\"$r[$n]\" name=\"t\"/>"'
-            - 'unexpected error cells-path-too-deep at "$t.p1.n1"'
-            - 'unexpected error cells-path-too-deep at "$t.s.p2.n1"'
-            - 'unexpected error cells-path-too-deep at "$t.g.p2.h.n1"'
 ```
 
 ```yaml case
@@ -4554,24 +4533,6 @@ expectedFailures:
         reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
             - 'no info at "<group extend=\"$r[$n]\" name=\"t\"/>"'
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the info that the index may name nothing is said at compile, from the load on, not only while it names none"
-        fails:
-            - 'after the load: d shows'
-            - 'after the load: a shows'
-            - 'after step 1 (typeMath): d shows'
-            - 'after step 1 (typeMath): a shows'
-            - 'after step 2 (typeMath): d shows'
-            - 'after step 2 (typeMath): a shows'
-            - 'after step 3 (typeMath): d shows'
-            - 'after step 3 (typeMath): a shows'
-            - 'no info at "<group extend=\"$r[$n]\" name=\"t\"/>"'
-            - 'unexpected error cells-uncopyable-type at "<group extend=\"$r[$n]\" name=\"t\"/>"'
-            - 'unexpected error cells-path-too-deep at "$t.g.n2"'
-            - 'unexpected error cells-path-too-deep at "$t.g.n3"'
-            - 'unexpected error cells-path-too-deep at "$t.g.p2a.n3"'
-            - 'unexpected error cells-path-too-deep at "$t.g.s1a.p2.n1"'
 ```
 
 ```yaml case

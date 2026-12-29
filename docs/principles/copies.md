@@ -3345,8 +3345,6 @@ expectedFailures:
         ref: "#4419, #3494"
         reason: "a point copied with its group shows by the source's displayDigits, where a value gives it: 1.2346; no info at load where a reader could cause it"
         fails:
-            - 'after step 1 (typeMath): shows'
-            - 'after step 2 (typeMath): shows'
             - 'no info at "displayDigits=\"$k\""'
 ```
 
@@ -3415,12 +3413,7 @@ expectedFailures:
         ref: "#3010, #5180"
         reason: "simplify written as a reference is an error on a math, so those maths show an error box; no info at load where a reader could cause it"
         fails:
-            - 'after the load: shows'
-            - 'after step 1 (typeText): shows'
-            - 'after step 2 (typeText): shows'
-            - 'after step 3 (typeText): shows'
             - 'no info at "simplify=\"$sim\""'
-            - 'unexpected error doenet-e0090 at "simplify=\"$sim\""'
 ```
 
 ```yaml case
@@ -4168,7 +4161,6 @@ expectedFailures:
         ref: "#4418, #3494"
         reason: "a copy of a math made from a property follows the source's rounding; no info at load where a reader could cause it"
         fails:
-            - 'after step 1 (typeMath): p shows'
             - 'no info at "displayDigits=\"$k\""'
 ```
 
@@ -4193,8 +4185,6 @@ expectedFailures:
         ref: "#4419, #4418, #3494"
         reason: "the point's displayDigits from a reference is ignored, and the copy follows the rounding; no info at load where a reader could cause it"
         fails:
-            - 'after the load: p shows'
-            - 'after step 1 (typeMath): p shows'
             - 'no info at "displayDigits=\"$k\""'
 ```
 
@@ -4460,17 +4450,8 @@ expectedFailures:
         ref: "#3010, #5180"
         reason: "simplify written as a reference is an error on a math, so the three show an error box; no info at load where a reader could cause it"
         fails:
-            - 'after the load: p shows'
-            - 'after step 1 (typeText): p shows'
-            - 'after step 2 (typeText): p shows'
-            - 'after step 3 (click): p shows'
-            - 'after step 4 (click): p shows'
-            - 'after step 5 (click): p shows'
-            - 'after step 6 (typeText): p shows'
             - 'no info at "simplify=\"$s1\""'
             - 'no info at "simplify=\"$s2\""'
-            - 'unexpected error doenet-e0090 at "simplify=\"$s1\""'
-            - 'unexpected error doenet-e0090 at "simplify=\"$s2\""'
 ```
 
 ### COPIES-1.10: children written inside a copy come after the source's; on a value or object, those that make its value replace the source's

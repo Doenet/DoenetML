@@ -10153,9 +10153,7 @@ expectedFailures:
         ref: "#3798, #3949 (decided 2026-12-21; ADR 0013)"
         reason: "the infos at the sequence's parameters are decided at the load and kept, so they stay while the parameters are valid; the repeats over the sequence give none"
         fails:
-            - "no info at"
-            - "unexpected info doenet-i0012 at"
-            - "unexpected info doenet-i0013 at"
+            - 'no info at'
 ```
 
 ```yaml case
@@ -10327,8 +10325,6 @@ expectedFailures:
         ref: "#4315, #5180, #3798"
         reason: "a point of four coordinates is blank, with an info at the sequence; no info for the empty list"
         fails:
-            - 'after the load: shows'
-            - 'after step 4 (typeMath): shows'
             - 'no info at "length=\"$n\""'
             - 'no info at "$e"'
             - 'unexpected info cells-unsupported at "$l"'

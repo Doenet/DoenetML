@@ -315,7 +315,6 @@ expectedFailures:
         ref: "#3949 (decided 2026-12-21; ADR 0013)"
         reason: "a length from a value that no whole step can honor gives no info: diagnostics are of the compile stage only"
         fails:
-            - 'after step 1 (typeMath): shows'
             - 'no info at "length=\"$n\""'
 ```
 
@@ -800,11 +799,6 @@ expectedFailures:
         fails:
             - 'no info at "to=\"$n\""'
             - 'unexpected info doenet-i0014 at "<sequence from=\"2\" to=\"$n\"/>"'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "to=\"$n\""'
 ```
 
 ```yaml case
