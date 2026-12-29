@@ -6,7 +6,7 @@ use crate::compile::api::*;
 use crate::components::define::*;
 use crate::components::operators::sort::MAX_LIVE_ITEMS;
 use crate::error::{Error, Result};
-use crate::limits::{MAX_VEC_IN, byte};
+use crate::limits::{MAX_WIDE_VEC_IN, byte};
 use crate::program::{Avoid, Dist, Order, VecOp};
 
 component! {
@@ -599,11 +599,15 @@ pub(super) fn plan_draws_avoiding(
     } else {
         list_excludes(ctx, &mut wiring, excludes)?
     };
-    if 1 + params.len() + excludes.len() + combos.len() > MAX_VEC_IN {
+    // Its draw reads a seed, the parameters, the excludes, the
+    // combinations' entries and a count read from elsewhere, gathered as
+    // a wide vector operator's are (#4638).
+    let fixed = 1 + params.len() + usize::from(live.is_some());
+    if fixed + excludes.len() + combos.len() > MAX_WIDE_VEC_IN {
         return Err(Error::Unsupported(format!(
             "<{}> excluding more than {} values and combinations' entries",
             ty.tag(),
-            MAX_VEC_IN - 1 - params.len()
+            MAX_WIDE_VEC_IN - fixed
         )));
     }
     let param = |source: Source| match source {
