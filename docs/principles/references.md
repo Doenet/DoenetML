@@ -1593,7 +1593,7 @@ expect:
         - { level: error, marks: '<mathInput prefill="4"/>', quotes: ["`<choice>`"] }
 expectedFailures:
     cells:
-        ref: "#5340"
+        ref: "#5340, #5386"
         reason: "the error names the choice input, not the choice, there is none for a slider in an answer's choice, nor in one an extend adds, and a copy of an answer is an internal error"
         fails:
             - 'after the load: no error at "<mathInput/>"'
@@ -1730,7 +1730,7 @@ expect:
         - { level: error, marks: '<group copy="$r[1].g"/>', quotes: ["`<text>`"] }
 expectedFailures:
     cells:
-        ref: "#5340"
+        ref: "#5340, #5386"
         reason: "another error, at the whole tag, which a copy with no input in it has too"
         fails:
             - 'after the load: no error at "<mathInput/>"'
