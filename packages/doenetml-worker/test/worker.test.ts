@@ -1789,10 +1789,21 @@ describe("a rebuild past the size budget, refused where the change was made", ()
                 (d) => d.code === "cells-too-large",
             ),
         ).toBe(false);
+        // The renderer is sent it with the action's response, to tell it
+        // at the input for a moment.
+        expect(refused.response.refusedRequests).toEqual([
+            {
+                component: input.data.id,
+                code: "cells-too-large",
+                message: said.message,
+                reason: "tooLarge",
+            },
+        ]);
 
         // The next good tick refuses nothing.
         const accepted = set(3);
         expect(accepted.result.refusedRequests).toEqual([]);
+        expect(accepted.response.refusedRequests).toBeUndefined();
     });
 
     it("names the input of the repeat's iteration whose change was refused", async () => {

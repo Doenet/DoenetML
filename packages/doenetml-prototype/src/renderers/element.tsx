@@ -12,6 +12,7 @@ import { GraphErrorsContext } from "./doenet/_graph-errors";
 import { ComponentConstraint, getComponent } from "./get-component";
 import { RECORDS_VISIBILITY, VisibilitySensor } from "./visibility-sensor";
 import { RendererErrorBoundary } from "./renderer-error-boundary";
+import { RefusalNote } from "./refusal-note";
 import type {
     ElementRefAnnotation,
     FlatDastElementContent,
@@ -203,10 +204,32 @@ export const Element = React.memo(
 
         if (Component.monitorVisibility || RECORDS_VISIBILITY.has(value.name)) {
             return (
+                <>
+                    <RendererErrorBoundary node={value}>
+                        <VisibilitySensor
+                            component={Component.component}
+                            id={id}
+                            node={value}
+                            children={children}
+                            annotation={annotation}
+                            ancestors={ancestors}
+                            htmlId={htmlId}
+                        />
+                    </RendererErrorBoundary>
+                    <RefusalNote id={id} />
+                </>
+            );
+        }
+
+        // If we make it here, the component will handle the rendering of its own children.
+        // A renderer that throws is shown as an error box in its place;
+        // the rest of the page is still drawn.
+        // What the document refused of the reader's action here is told
+        // after it, for a moment (`RefusalNote`).
+        return (
+            <>
                 <RendererErrorBoundary node={value}>
-                    <VisibilitySensor
-                        component={Component.component}
-                        id={id}
+                    <Component.component
                         node={value}
                         children={children}
                         annotation={annotation}
@@ -214,22 +237,8 @@ export const Element = React.memo(
                         htmlId={htmlId}
                     />
                 </RendererErrorBoundary>
-            );
-        }
-
-        // If we make it here, the component will handle the rendering of its own children.
-        // A renderer that throws is shown as an error box in its place;
-        // the rest of the page is still drawn.
-        return (
-            <RendererErrorBoundary node={value}>
-                <Component.component
-                    node={value}
-                    children={children}
-                    annotation={annotation}
-                    ancestors={ancestors}
-                    htmlId={htmlId}
-                />
-            </RendererErrorBoundary>
+                <RefusalNote id={id} />
+            </>
         );
     },
 );

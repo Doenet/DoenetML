@@ -270,7 +270,8 @@ map, as `Element` above says.
 ## What a change means
 
 `load` sends the whole tree as a change from an empty document. Every later
-call returns only what changed, as `TreeChanges`: for each element that
+call's `Update` holds only what changed, in its `tree` (a `TreeChanges`;
+absent for a document made with `render: false`): for each element that
 changed, either the element whole (`{ element }`) or its parts
 (`properties`, `children`, `editableProperties`).
 
@@ -312,10 +313,13 @@ host passes on in the same way.
   That is also what may be dragged: there are no `draggable` properties.
 - **Verbs.** `submit`, `trigger`, `revealSolution` and
   `grantSolutionView`, by the element's id.
-- **A refused request is not an error.** It is in the result's
+- **A refused request is not an error.** It is in the update's
   `refusedRequests` with its reason, and the tree shows where the value
   landed: a point dragged against a constraint is sent where the
   constraint put it. Draw the tree, never the value asked for.
+- **A call that fails** has `ok: false` and a `failure` (a code and a
+  message): a bug of the core, shown to the reader as the document
+  failing, never as a value.
 
 **Transient and committed.** Some actions say where something is, not
 how far it moved: a drag's `move`, `moveLine`, `moveCircle`,
@@ -504,17 +508,27 @@ export type RefusalReason =
 
 ## What goes to the host, not the renderer
 
-A call's result (`CallResult`) carries more than the tree's changes. The
-rest is the host's: `score` and `answers` (credit and what was submitted),
-`diagnostics`, `snapshotChanged` (when to save), `nextWakeAt` (when to call
-`setTime`), `questions` (a solution that needs the host's permission), and
-`unresolvedExternals`. A renderer doesn't read them to draw. A viewer that
-is also the host (the prototype's `DoenetViewer`) routes them to its host
-callbacks.
+A call's `Update` carries more than the tree's changes. The rest is the
+host's: `credit` and `nextWakeAt` (in every update: the document's credit,
+and when to call `setTime` next, or null), `answers` (each answer whose
+credit or submissions changed), `snapshotChanged` (when to save),
+`questions` (a solution that needs the host's permission, always a list),
+`diagnostics` (only from a call that compiled the document: the load, a
+change of source; a run never makes one), and `unresolvedExternals`. A
+renderer doesn't read them to draw. A viewer that is also the host (the
+prototype's `DoenetViewer`) routes them to its host callbacks.
 
-`refusedRequests` is both: the host may log them, and a renderer shows the
-one for its element where the reader acted, as a passing note, not as an
-error box (P2's step D moves click-time messages there).
+`refusedRequests`, always a list, is both the host's and the renderer's.
+A refusal that comes with a `message` (an Enter that changed nothing,
+`changedNothing`, `doenet-w0223`; an action not allowed now,
+`notAllowedNow`; a change whose rebuild would be too large, `tooLarge`,
+`cells-too-large`) is told to the reader at its `component`, for a
+moment, as a note, never as an error box or a diagnostic. It is in that
+one update and kept nowhere: nothing about it is in the tree or in the
+diagnostics, before or after. The prototype receives them with its
+renderer action's response (the cells worker's `refusedRequests`) and
+shows each after its element for a few seconds, announced as a status
+(`refusal-note.tsx`); one in a graph is shown after the graph.
 
 ## What a renderer may assume, and must refuse
 

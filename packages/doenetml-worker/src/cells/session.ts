@@ -121,9 +121,25 @@ export function provideCellsWasmModule(module: WebAssembly.Module): boolean {
     return true;
 }
 
+/** What the document refused in a call, as a renderer shows it: a passing
+ * note at the element (step D), never an error box or a diagnostic. */
+export type RefusalNote = {
+    /** The element, as the tree numbers it; absent for none. */
+    component?: number;
+    code: string;
+    message: string;
+    reason: string;
+};
+
+/** A renderer action's response from the cells worker: the worker
+ * interface's, with what the call refused. */
+export type CellsActionResponse = ActionResponse & {
+    refusedRequests?: RefusalNote[];
+};
+
 /** A call's changes to the tree as a renderer action's updates, in the
- * worker interface's flat DAST (`./flatDast`). */
-export function actionResponse(result: Update): ActionResponse {
+ * worker interface's flat DAST (`./flatDast`), and what it refused. */
+export function actionResponse(result: Update): CellsActionResponse {
     const payload: ActionResponse["payload"] = {};
     for (const [id, update] of Object.entries(flatDastUpdates(result.tree))) {
         payload[Number(id)] = {
@@ -131,7 +147,19 @@ export function actionResponse(result: Update): ActionResponse {
             ...update,
         } as ActionResponse["payload"][number];
     }
-    return { payload };
+    const refused = (result.refusedRequests ?? []).flatMap((r) =>
+        r.message
+            ? [
+                  {
+                      ...(r.component >= 0 ? { component: r.component } : {}),
+                      code: r.code ?? "",
+                      message: r.message,
+                      reason: r.reason,
+                  },
+              ]
+            : [],
+    );
+    return refused.length ? { payload, refusedRequests: refused } : { payload };
 }
 
 export class CellsSession {
@@ -385,7 +413,7 @@ export class CellsSession {
     dispatch(
         action: RendererAction,
         current: () => boolean,
-    ): { response: ActionResponse; result: Update | undefined } {
+    ): { response: CellsActionResponse; result: Update | undefined } {
         const doc = this._loaded("handle an action");
         if (!current()) return { response: { payload: {} }, result: undefined };
         doc._lastTickTiming = undefined;
