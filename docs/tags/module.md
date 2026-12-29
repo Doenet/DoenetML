@@ -16,6 +16,8 @@ here:
   is true, a boolean or a number written empty is read as not written, with a warning, and each copy
   makes its own random choices where `copyWithState` keeps the source's (PLACEMENT-1.3);
 - a module attribute that names itself is an error (NAMES-1.5);
+- `rendered` is an attribute it doesn't have, as on a `<group>`, unless it declares one
+  (PLACEMENT-1.2, DIAGNOSTICS-2.8);
 - a `<group>` made from a module, by `extend`, `copy` or `copyWithState`, is an error at load: write
   `<module extend="$m"/>`, or `<group>$m</group>` (REFERENCES-2.2).
 

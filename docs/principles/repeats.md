@@ -42,9 +42,8 @@ inside, which is circular.
 **Related.** REPEATS-1.2, NAMES-1.4, NAMES-1.5, LISTS-1.1, DIAGNOSTICS-2.8.
 
 **Status.** Known violations: #3189 (a `valueName` and an `indexName` of one name are a warning at
-the repeat and an error at each `$v`), #4471 (the cells core: an `<evaluate>` in a repeat shows the
-function's formula), #5252 (the JavaScript core keeps the spaces at the
-ends of a `valueName` or an `indexName`).
+the repeat and an error at each `$v`), #5252 (the JavaScript core keeps the spaces at the ends of a
+`valueName` or an `indexName`).
 
 **Cases.**
 
@@ -1146,8 +1145,9 @@ item (`$r[:].P`) is not available: LISTS-2.3.
 **Status.** Known violations: #2569 (`$r[2].d.P`, a name after the value from outside the iteration,
 names nothing, and its suggestion names nothing either; a property after a repeat in error adds a
 warning), #4391 (the JavaScript core: a `type` written on a repeat doesn't convert an item of
-another type, `e0081`), #3826 (the cells core: a `type` on a repeat converts wrongly or is refused),
-#5234 (both cores: a warning, or nothing, where the diagnostic is an error at the attribute).
+another type, `e0081`), #3826 (the cells core: an item of `for` that isn't of the `type` written is
+no error), #5234 (the JavaScript core: a warning, or nothing, where the diagnostic is an error at
+the attribute).
 
 **Cases.**
 

@@ -6,9 +6,9 @@ under it the cases that check it, run on the JavaScript core and the cells core.
 
 What it shares with other tags is the principles': one index gives a row, as a vector, and two an
 entry, and a change through an index changes that entry (NAMES-1.3); of several maths in it the
-last is used, with a warning (REFERENCES-1.7); a `<repeat>` or a `<group>` of rows makes rows
-(PLACEMENT-1.1); a row's entries are a list's (LISTS-1.6); an entry written in a copy's row
-replaces the source's (COPIES-1.10). A result reads as the principle cases do, a matrix as
+last is used, with an info at each other (REFERENCES-1.7); a `<repeat>` or a `<group>` of rows
+makes rows (PLACEMENT-1.1); a row's entries are a list's (LISTS-1.6); an entry written in a copy's
+row replaces the source's (COPIES-1.10). A result reads as the principle cases do, a matrix as
 `\begin{bmatrix} a & b \\ c & d \end{bmatrix}`.
 
 ## Its entries
@@ -19,11 +19,12 @@ replaces the source's (COPIES-1.10). A result reads as the principle cases do, a
 maths (LISTS-1.6); each `<column>` one column, in the same way. The matrix has as many rows, or
 columns, as are written, and as many entries in each as the longest has: a shorter one is filled out
 with `defaultEntry`, `0` unless written. With no row and no column, its content is a math: one whose
-value is a matrix is that matrix, and any other is its one entry, `<matrix>2x</matrix>`. A `<math>`
-beside rows or columns is ignored, with a warning at it (DIAGNOSTICS-2.1). A matrix with nothing in it and no
-size has no rows and no columns. Rows or columns in a `<group>`, or that a selection or a conditional
-shows, are the matrix's as if written in its place (PLACEMENT-1.1), and one in a `<setup>` isn't
-(PLACEMENT-1.4).
+value is a matrix is that matrix, and any other is its one entry, `<matrix>2x</matrix>`. Of
+several `<math>`s with nothing around them the last is used, with an info at each other
+(REFERENCES-1.7). A `<math>` beside rows or columns is ignored, with a warning at it
+(DIAGNOSTICS-2.1). A matrix with nothing in it and no size has no rows and no columns. Rows or
+columns in a `<group>`, or that a selection or a conditional shows, are the matrix's as if written
+in its place (PLACEMENT-1.1), and one in a `<setup>` isn't (PLACEMENT-1.4).
 
 ```yaml case
 name: by rows, by columns, one entry, and nothing
@@ -407,7 +408,9 @@ expectedFailures:
 **Statement.** A change to one entry of a matrix, through an index into it, an extend of it or a
 matrix whose content is a reference to it, goes to the matrix (NAMES-1.3, INTERACTION-1.2), and
 everything that reads the matrix follows. It may change an entry that no content gives, one filled
-with the default. A `copy`'s entries are its own (COPIES-1.1). A reload keeps the change (SAVING-2.1).
+with the default; the other entries filled in keep following `defaultEntry`, and the one changed
+keeps its value. A `copy`'s entries are its own (COPIES-1.1). A reload keeps the change
+(SAVING-2.1).
 
 ```yaml case
 name: an entry changed through an index into the matrix, its extends and the matrices made from it, and a copy's its own
@@ -464,10 +467,45 @@ expectedFailures:
             - "after step 2 (reload): p shows"
 ```
 
+```yaml case
+name: the entries filled in keep following defaultEntry after an entry is changed, a written one or a filled one, which keeps its value
+principle: [ATTRIBUTES-1.2, SAVING-2.1]
+doenetML: |
+    <mathInput name="e" prefill="q"/><setup><matrix name="A" numRows="2" numColumns="2" defaultEntry="$e"><row>a</row></matrix></setup>
+    <mathInput name="i" bindValueTo="$A[1][1]"/><mathInput name="j" bindValueTo="$A[2][2]"/><p name="p">$A.text</p>
+expect: { showsOf: [{ name: p, shows: "[[a, q], [q, q]]" }], diagnostics: [{ level: info, marks: 'defaultEntry="$e"' }] }
+steps:
+    - { do: typeMath, name: i, value: "5", expect: { showsOf: [{ name: p, shows: "[[5, q], [q, q]]" }] } }
+    - { do: typeMath, name: e, value: "k", expect: { showsOf: [{ name: p, shows: "[[5, k], [k, k]]" }] } }
+    - { do: typeMath, name: j, value: "7", expect: { showsOf: [{ name: p, shows: "[[5, k], [k, 7]]" }] } }
+    - { do: typeMath, name: e, value: "m", expect: { showsOf: [{ name: p, shows: "[[5, m], [m, 7]]" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "[[5, m], [m, 7]]" }] } }
+expectedFailures:
+    js:
+        ref: "#5421, #3949"
+        reason: "the entries filled in keep what they were when another was changed; no info at load where a reader could cause it"
+        fails:
+            - 'no info at "defaultEntry=\"$e\""'
+            - "after step 2 (typeMath): p shows"
+            - "after step 3 (typeMath): p shows"
+            - "after step 4 (typeMath): p shows"
+            - "after step 5 (reload): p shows"
+    cells:
+        ref: "#5362, #5180"
+        reason: "defaultEntry can't be written with a reference; no info at load where a reader could cause it"
+        fails:
+            - "after the load: p shows"
+            - 'no info at "defaultEntry=\"$e\""'
+            - 'unexpected error doenet-e0090 at "defaultEntry=\"$e\""'
+            - "after step 1 (typeMath): p shows"
+            - "after step 2 (typeMath): p shows"
+            - "after step 3 (typeMath): p shows"
+            - "after step 4 (typeMath): p shows"
+            - "after step 5 (reload): p shows"
+```
+
 ## Open items
 
-- **Whether the entries filled in follow `defaultEntry` after another entry is changed**: not stated,
-  #5367.
 - **A size of `0`, or one that isn't whole**: not stated. With `numRows="0"` and a column count the
   JavaScript core makes one row, with no diagnostic, and the cells core gives an error at the attribute.
   With `numRows="1.5"` both cores make two rows, with no diagnostic.

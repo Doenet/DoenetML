@@ -93,10 +93,22 @@ name: of two, the last written is the label
 principle: REFERENCES-1.7
 doenetML: <graph name="g"><xLabel>a</xLabel><xLabel>b</xLabel></graph>
 expect:
+    diagnostics: [{ level: info, marks: "<xLabel>a</xLabel>" }]
     renders:
         g: { xLabel: b }
     references:
         - { ref: $g.xLabel, value: b }
+expectedFailures:
+    js:
+        ref: "#5443"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "<xLabel>a</xLabel>"'
+    cells:
+        ref: "#5444"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "<xLabel>a</xLabel>"'
 ```
 
 ```yaml case

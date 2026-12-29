@@ -522,7 +522,7 @@ both for an answer, a pretzel, a matching or a card sort (and for a component a 
 end of a drag, for a curve through points `moveThroughPoint` with `throughPointInd`, from 0, and `throughPoint`, or `moveControlVector` with `controlVectorInds`, `[point, side]` from 0, and `controlVector`, and for what is placed at an anchor, `moveText`, `moveMath`, `moveNumber`, `moveLabel`, `moveInput`, `moveButton` or `moveImage` with `x` and `y`; for `typeCell`, the spreadsheet's `onChange` with `changes: [[row, column, previous,
 value]]`, row and column from 0, `previous` sent as `null` (the core doesn't read it) and `value`
 `null` for a cleared cell, as the JavaScript viewer's grid sends it when a reader leaves an edited
-cell (the cells core has no such action, #4286); for `navigate`, the graph's `changeAxisLimits` (the cells core's
+cell; for `navigate`, the graph's `changeAxisLimits` (the cells core's
 `changeBoundingBox`) with `xMin`, `xMax`, `yMin` and `yMax`, as a renderer sends when a pan or a
 zoom changes the bounds; for `open` and `close`, `revealSolution`/`closeSolution` on a solution,
 `revealSection`/`closeSection` on a division, and on a hint `revealHint`/`closeHint` (the cells
@@ -535,7 +535,7 @@ an animation's interval, the JavaScript core waits a whole interval, as in a bro
 core what was left of it, so a case that waits again reloads just after a step.
 `setStyleOverrides` is no action of a component either: it is the `HeadlessCore`'s
 `setStyleOverrides`, which the JavaScript core's runs as the document-level action the viewer sends
-when its host's overrides change; the cells core has none (#2929), and the step fails there.
+when its host's overrides change, and the cells core's as its document's.
 `reload` is `serializeState`, then a new core created with that as its `savedState`; `load` is a
 new core created with no `savedState`. Each core is created with the case's `flags`, and with the
 reader's style overrides the host gives then.
@@ -690,7 +690,7 @@ An `expect` has any of:
     renderer shows them only once the curve or the point is pressed, unless `alwaysVisible`, isn't
     in the description.
     The JavaScript core draws a function through a curve of its own, with its formula; the cells
-    core sends 200 points along it (#3292), read between them on a line. On the JavaScript core,
+    core sends 200 points along it, read between them on a line. On the JavaScript core,
     a function's curve is the element its flat DAST records as adapted from the function
     (`adapted_from`).
 
@@ -935,11 +935,10 @@ An `expect` has any of:
   checked against the renderers' sources by `textStyles.test.ts`.
 
   A check that says `kind: spreadsheet` reads what a `<spreadsheet>` draws, its grid as a reader
-  sees it (`spreadsheets.ts`, beside `graphics.ts`). The cores draw a spreadsheet differently,
-  and the description says, in the same fields, what each draws: on the JavaScript core, a grid
-  (Handsontable) with headers, hidden and fixed rows and columns, its formulas computed, and cells
-  a reader can type into; on the cells core, a table of the rows written, in the order written,
-  with none of these (#2923, #2970). Its fields:
+  sees it (`spreadsheets.ts`, beside `graphics.ts`): on both cores a grid (Handsontable) with
+  headers, hidden and fixed rows and columns, its formulas computed, and cells a reader can type
+  into. (A core that sends a `tabular` for a spreadsheet, as the cells core did before it had a grid,
+  is described as the table of its rows, with none of these.) Its fields:
     - `numRows`, `numColumns`: the size of the grid, hidden rows and columns included; of a
       table, its rows, and the most columns a row covers.
     - `rows`: the rows drawn, each a list of the texts of the cells drawn in it, a hidden row or

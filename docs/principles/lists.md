@@ -71,8 +71,7 @@ means its content.
 **Related.** LISTS-2.1, LISTS-2.9, LISTS-1.7, PLACEMENT-1.1, VALUES-2.7.
 
 **Status.** Known violations: #2845 (`displayWithCommas` is not a name yet: it is an error, and
-`asList` is read with no warning), #2747 (`asList` makes a `<group>` in a `<math>` a list), #4126
-(on the cells core, the `<li>`s a repeat makes in a list are drawn with commas and bullets).
+`asList` is read with no warning), #2747 (`asList` makes a `<group>` in a `<math>` a list).
 
 **Cases.**
 
@@ -1882,11 +1881,10 @@ everywhere.
 
 **Status.** Known violations: #2674 (a name or property after a collection is a warning, or an error
 with no error box), #4191 (an `<indexOf>` or `<searchSorted>` of one target is a list of one on the
-JavaScript core), #3984 (one of a list target is one number on the cells core), #3241 (`.x` of a
-scalar, on the JavaScript core, or of a matrix is the whole value, or a matrix's first row, with no
-error; `.z` past the last coordinate is a silent blank; a matrix's row is a 1×n matrix in
-JavaScript, not a vector), #5155 (the cells
-core: `.x` of a transposed vector is the whole vector).
+JavaScript core), #3241 (`.x` of a scalar, on the JavaScript core, or of a matrix is the whole
+value, or a matrix's first row, with no error; `.z` past the last coordinate is a silent blank; a
+matrix's row is a 1×n matrix in JavaScript, not a vector), #5155 (the cells core: `.x` of a
+transposed vector is the whole vector).
 
 **Cases.**
 
@@ -4249,16 +4247,16 @@ doenetML: |
     <group name="g"><point name="A">(1,2)</point><point>(3,4)</point></group>
     <group name="h"><point>(5,6)</point></group>
     <group name="k">Point: <point>(7,8)</point></group>
-    <p name="p">[$g.x] [$k.x]</p><p name="p2">[$g.hide] [$g.A.x]</p><p name="p3">[$g.rendered] [$h.x]</p>
+    <p name="p">[$g.x] [$k.x]</p><p name="p2">[$g.hide] [$g.A.x]</p><p name="p3">[$h.x]</p>
 expect:
-    showsOf: [{ name: p, shows: "[⟦⟧] [⟦⟧]" }, { name: p2, shows: "[false] [1]" }, { name: p3, shows: "[true] [5]" }]
+    showsOf: [{ name: p, shows: "[⟦⟧] [⟦⟧]" }, { name: p2, shows: "[false] [1]" }, { name: p3, shows: "[5]" }]
     diagnostics:
         - { level: error, marks: $g.x, quotes: [$g.x, $g.A.x, "<group>", "2 components"] }
         - { level: error, marks: $k.x, quotes: [$k.x, $k.P.x, "<group>", "2 components"] }
 steps:
     - do: reload
       expect:
-          showsOf: [{ name: p, shows: "[⟦⟧] [⟦⟧]" }, { name: p2, shows: "[false] [1]" }, { name: p3, shows: "[true] [5]" }]
+          showsOf: [{ name: p, shows: "[⟦⟧] [⟦⟧]" }, { name: p2, shows: "[false] [1]" }, { name: p3, shows: "[5]" }]
           diagnostics:
               - { level: error, marks: $g.x, quotes: [$g.x, $g.A.x] }
               - { level: error, marks: $k.x, quotes: [$k.x, $k.P.x] }
@@ -5496,7 +5494,9 @@ their written order. A blank equals nothing, and a value holding a blank goes af
 value, in the order written; `<argMin>`, `<argMax>` and `<searchSorted>` skip blanks, though the
 position still counts them. `NaN`, a number with no value (VALUES-1.1), isn't a blank: it is
 ordered by its text, but it equals nothing, another `NaN` and itself included (decided on #3250), so
-an `<indexOf>` never finds it and a `<tally>` doesn't count it. Points and vectors sort as they are. Objects and content have nothing to compare, so a
+an `<indexOf>` never finds it and a `<tally>` doesn't count it. Points and vectors sort as they are, and an
+`<indexOf>` compares them whole, as `=` does; a `<searchSorted>` can't search among them, an error at
+it (`searchSorted.place`). Objects and content have nothing to compare, so a
 `<sort>` of them needs `sortByProp`, and without it is an error at load. An `<m>` is content, not
 a math: to sort it with maths, write `<math><m>…</m></math>`.
 
@@ -5543,25 +5543,23 @@ Every list operator acts as a `<list>` does, so an author reasons one way for ev
 
 **Status.** Known violations: #2569 (a `copy` with another `type` and a wrapper of several the
 DoenetML doesn't reveal are not checked at load; text beside a reference isn't read as its type;
-`e0077`'s suggested `<collect>` names one tag), #4190 (the JavaScript core reads a wrapper of several, and an iteration
-of several, as its components in `<count>`, `<indexOf>`, `<searchSorted>`, `<tally>`, `<sum>` and
-the other operators that compute over a list), #2581 (a `<math>` whose content doesn't parse is a
-blank with no diagnostic), #2857 (the JavaScript core: an input written as an item shows its error
-box in the item's place, not `＿` with the box after the list), #3312 (a list of groups of several
-shows no commas between its items), #4391 (the JavaScript core: a `type` written on a `<sort>`,
-`<shuffle>`, `<sortIndices>`, `<indexOf>`, `<tally>` or `<argMin>` doesn't convert an item of
-another type), #4392 (the cells core: a `type` written on a `<sort>` or `<shuffle>` doesn't convert
-an item of another type, and a `<median>` misplaces a `<text>` among its numbers), #4234 (the cells
-core: a boolean among a `<sum>`'s items gives `NaN`), #4395 (the cells core: a point among the
-items of a `<sum>`, `<mean>`, `<min>` or `<max>` is an arity error), #4396 and #4397 (the cells
-core, and the JavaScript core in an `<indexOf>`, `<searchSorted>`, `<argMin>` or `<argMax>`: items
-of two types with no `type` written are no error), #4617 and #4618 (two lists of different
-types reading each other's entries: the JavaScript core reports only the first, the cells core
-neither), #4619 (the JavaScript core: a list holding an item in error, beside a text, is no type
-mix), #4719 (both cores read an entry's property from the tag written, not the list's type: a
-rectangle's `width` beside a `<polygon>` or a `<triangle>`), #4717 (the cells core refuses a
-`<sort>` of a referenced list of objects), #5150 (the cells core: a reference to a `<matrixInput>` in a
-list or a sort is an error), #5151 (the cells core: a `<matrix>` beside a number or a math is no error).
+`e0077`'s suggested `<collect>` names one tag), #4190 (the JavaScript core reads a wrapper of
+several, and an iteration of several, as its components in `<count>`, `<indexOf>`, `<searchSorted>`,
+`<tally>`, `<sum>` and the other operators that compute over a list), #2581 (a `<math>` whose
+content doesn't parse is a blank with no diagnostic), #2857 (the JavaScript core: an input written
+as an item shows its error box in the item's place, not `＿` with the box after the list), #3312 (a
+list of groups of several shows no commas between its items), #4391 (the JavaScript core: a `type`
+written on a `<sort>`, `<shuffle>`, `<sortIndices>`, `<indexOf>`, `<tally>` or `<argMin>` doesn't
+convert an item of another type), #4397 (the JavaScript core, in an `<indexOf>`, `<searchSorted>`,
+`<argMin>` or `<argMax>`: items of two types with no `type` written are no error), #4617 and #4618
+(two lists of different types reading each other's entries: the JavaScript core reports only the
+first, the cells core neither), #4619 (the JavaScript core: a list holding an item in error, beside
+a text, is no type mix), #4719 (both cores read an entry's property from the tag written, not the
+list's type: a rectangle's `width` beside a `<polygon>` or a `<triangle>`), #4717 (the cells core
+refuses a `<sort>` of a referenced list of objects), #5150 (the cells core: a reference to a
+`<matrixInput>` in a list or a sort is an error), #5151 (the cells core: a `<matrix>` beside a
+number or a math is no error), #5328 (an `<indexOf>` or a `<searchSorted>` among points: the
+JavaScript core finds one by its first coordinate, and the cells core refuses the `<indexOf>`).
 
 **Cases.**
 
@@ -7049,8 +7047,9 @@ Several values are a `<list>`, and each math in a list is one entry, whatever it
   (REFERENCES-2.2): given to a function, alone or in a list, each is a blank with a warning at the
   reference. Too many or too few arguments is a warning (an error at the attribute where they are
   written in an `<evaluate>`'s `input`, evaluate.value), or an info, at load, when a value that can
-  change decides the count: a list input given as all of them may be empty, too few, so there is an
-  info at the reference (DIAGNOSTICS-2.9).
+  change decides the count. An input that holds one value is one argument whatever is typed in it, so
+  `$$f($t)` of a function of two variables is a warning. A list input given as all of the arguments
+  may be empty, too few, so there is an info at the reference (DIAGNOSTICS-2.9).
 - **`<mathInput list>`** (written as a literal) holds a list of maths: `$mi[2]` is an entry. In a
   plain `<mathInput>`, an entry with a comma outside brackets is a blank, and the box keeps what was
   typed; there is no diagnostic, as the reader's entry decided it (INTERACTION-1.1,
@@ -7079,20 +7078,20 @@ with special cases in every list, operator and answer.
 
 **Related.** LISTS-1.8, LISTS-2.9, VALUES-1.4, ANSWERS-1.8, INTERACTION-1.7, DIAGNOSTICS-2.2.
 
-**Status.** Known violations: #2747 and #4458 (a list where one value is read, a list input bound to
-a math), #2764 (`list` on an extend or copy of an input), #2825 (a math attribute in error shows no
-error box), #4702 (an empty list input given as all of a function's arguments gives no info), #4656
-(the JavaScript core gives a function an atom's or an ion's symbol, a function or an interval as a
-value, with no warning), #4655 (the cells core gives a function a function or an interval as a
-value, with no warning), #4581 (the cells core refuses a function given an atom, an ion or a list of
-functions), #3312 (the JavaScript core: no commas between the items of a list of labels, groups or
-`<m>`s), #2857 (the JavaScript core: the error box of an input's `list` written with a reference
-takes the input's place), #2851 (the JavaScript core: `$$f()` of a function of one input is given a
-blank, and a circle's center given as one argument is an info where the center comes from an input),
-#5353 (the cells core: too few arguments in a point's coordinate or a function's formula refuses the
-point or the function), #5354 (the cells core: no warning where the function's `variables` is a
-reference), #5382 (both cores: a point whose `coords` is a list is a blank), #5383 (the cells core refuses
-a `numInputs` that a reader can change).
+**Status.** Known violations: #2747 (the JavaScript core: a list where one value is read, a list
+input bound to a math), #2764 (`list` on an extend or copy of an input), #2825 (a math attribute in
+error shows no error box), #5423 (both cores: too few arguments is an info where what is in an
+argument can change), #4702 (an empty list input given as all of a function's arguments gives no
+info), #4656 (the JavaScript core gives a function an atom's or an ion's symbol, a function or an
+interval as a value, with no warning), #3312 (the JavaScript core: no commas between the items of a
+list of labels, groups or `<m>`s), #2857 (the JavaScript core: the error box of an input's `list`
+written with a reference takes the input's place), #2851 (the JavaScript core: `$$f()` of a function
+of one input is given a blank, and a circle's center given as one argument is an info where the
+center comes from an input), #5353 (the cells core: too few arguments in a point's coordinate or a
+function's formula refuses the point or the function), #5354 (the cells core: no warning where the
+function's `variables` is a reference), #5382 (both cores: a point whose `coords` is a list is a
+blank), #5383 (the cells core refuses a `numInputs` read from an input, and doesn't follow one read
+from a number a reader changes).
 
 **Cases.**
 
@@ -8615,14 +8614,13 @@ expect:
 expectedFailures:
     cells:
         ref: "#5320"
-        reason: "an entry of a list of objects or content is refused in another list"
+        reason: "an entry of a list of objects or content is refused in another list, or a property of it is"
         fails:
             - "after the load: p shows"
             - "after the load: q shows"
             - "after the load: t shows"
-            - 'unexpected error cells-no-default-prop at "<list name=\"l1\">$a[2] $a[1]</list>"'
-            - 'unexpected error cells-no-default-prop at "<list name=\"l2\" extend=\"$a[2]\"/>"'
-            - 'unexpected error cells-no-default-prop at "<list name=\"l8\">$c[2] $c[1]</list>"'
+            - 'after the load: unexpected error cells-path-too-deep at "$l2[1].name"'
+            - 'after the load: unexpected error cells-no-default-prop at "<list name=\"l8\">$c[2] $c[1]</list>"'
 ```
 
 ```yaml case
@@ -8837,14 +8835,13 @@ REFERENCES-1.6, REFERENCES-1.9, DIAGNOSTICS-2.8.
 **Status.** Known violations: #2825 (a tag with an attribute in error shows no error box), #3263
 (`<point>`, `<vector>` and `<interval>` read an `<atom>`, an `<m>` or a line as one coordinate, so
 their lists refuse one, `e0076`, where it is to be a blank with a warning), #3075 (the cells core:
-`type` on an extend is no error), #3254 (the JavaScript core leaves a vector, and a point written in
-the list, out of a list of texts, as out of a `<text>`), #3163 (the cells core: a point from a math
-input or a text, an entry's `styleNumber`, a group in a list of values, a property after an index, a `<label>` written
-among texts, a `<line>` or an `<m>` among maths, an `<atom>`, a `<line>` or an `<m>` among booleans,
-an extend that shows only its own entries), #4509 (the JavaScript core reads a list of texts among a
-list of booleans, or of booleans among one of maths, as one blank), #4719 (both cores read an
-entry's property from the tag written, not the list's type: a rectangle's `width` in a list of
-polygons), #4717 (the cells core refuses a `<sort>` of a referenced list of objects).
+`type="math"` on an extend of a list of numbers is no error), #3254 (the JavaScript core leaves a
+vector, and a point written in the list, out of a list of texts, as out of a `<text>`), #3163 (the
+cells core: the `styleNumber` of an entry written as text is a blank), #4509 (the JavaScript core
+reads a list of texts among a list of booleans, or of booleans among one of maths, as one blank),
+#4719 (both cores read an entry's property from the tag written, not the list's type: a rectangle's
+`width` in a list of polygons), #4717 (the cells core refuses a `<sort>` of a referenced list of
+objects).
 
 **Cases.**
 
@@ -10847,13 +10844,6 @@ doenetML: <p name="p"><list type="number"><atom symbol="H"/></list></p><p name="
 expect:
     showsOf: [{ name: p, shows: "⟦⟧" }, { name: q, shows: "Hydrogen" }]
     diagnostics: [{ level: error, marks: '<list type="number"><atom symbol="H"/></list>' }]
-expectedFailures:
-    cells:
-        ref: "#4970"
-        reason: "an atom in a list of texts is refused"
-        fails:
-            - "after the load: q shows"
-            - 'unexpected error doenet-e0076 at "<list type=\"text\"><atom symbol=\"H\"/></list>"'
 ```
 
 ### LISTS-2.9: a list in brackets is its items written there
@@ -10897,10 +10887,10 @@ property, and `<m>`, `<me>`, `<md>`.
 
 **Related.** LISTS-1.7, LISTS-1.1, VALUES-1.2, VALUES-2.7.
 
-**Status.** Known violations: #4315 (the cells core refuses a vector with a list among its coordinates
-whose count follows a value), #4705 (the cells core reads a written `{}` as a set holding a blank), #4718 (the
-JavaScript core: an empty list among an interval's endpoints gives no info, and brackets holding
-only an empty list are read away inside other brackets).
+**Status.** Known violations: #4705 (the cells core doesn't read a `{}` written in round brackets,
+`({},1)`), #4315 (the cells core refuses a vector with a list among its coordinates whose count
+follows a value), #4718 (the JavaScript core: an empty list among an interval's endpoints gives no
+info, and brackets holding only an empty list are read away inside other brackets).
 
 **Cases.**
 
@@ -11573,15 +11563,11 @@ as one item would decide a question not decided yet. As errors, nothing relies o
 **Status.** Known violations: #4305 (the JavaScript core spreads a `<conditionalContent>` with a
 case of several into entries of a typed list), #2847 (these forms are joined, with no error, in a
 `<list>`, a `<sort>` or a `<shuffle>`; in a list with a `type`, a group of several is read as
-separate entries, also through a list that holds it), #3163 (the cells core: a group holding a
-collection, a group of several in a list with a value type, a list holding a group of several in a
-list with a value type, and a reference to a group, a repeat or a selection of several in a list,
-are an error for another reason, at the `<list>`, `<sort>` or `<shuffle>` or at the reference, not
-at each item; a group of text that would split is joined, and a repeat of repeats written in a list
-is one item, with no error; an index into, a repeat over, or a shuffle of a list holding a group of
-several is an error), #3309 (the cells core: the items after a group that expands to several values
-are dropped, with no diagnostic). Open: #2846 (two-dimensional lists: a `<group>` kept whole as one
-item).
+separate entries, also through a list that holds it), #3163 (the cells core: a reference to a group,
+a repeat or a selection of several, in a list with no `type`, is an error, not a content item; and a
+`<group>` holding a `<sequence>` or a `<selectFromSequence>`, beside other items, is an error at the
+list, as items of two types, not at the group). Open: #2846 (two-dimensional lists: a `<group>` kept
+whole as one item).
 
 **Cases.**
 
@@ -12148,8 +12134,8 @@ having no place follows from that one cause (DIAGNOSTICS-2.4).
 
 **Related.** LISTS-2.5, LISTS-1.2.
 
-**Status.** Known violations: #1965 (`<searchSorted>` gives such a target a place, with no warning:
-past the end on the JavaScript core, `1` on the cells core).
+**Status.** Known violation: #1965 (the JavaScript core: `<searchSorted>` gives such a target a
+place, past the end, with no warning).
 
 **Cases.**
 
@@ -13312,13 +13298,13 @@ expectedFailures:
 
 **Related.** LISTS-2.7, LISTS-1.4, INHERITANCE-1.5, INHERITANCE-2.4, VALUES-2.2.
 
-**Status.** Known violations: #4657 (the JavaScript core: a list's usual default digits win over
-the digits a tag shows of its own, such as a round's, and a `<sort>` or `<shuffle>` takes no display settings), #4658 (the
-cells core: a list's usual default digits win over what an entry's value brings, an extend written
-in a list keeps its source's settings over the list's, and a sort's or shuffle's settings win over
-an item written in it), #4283
-(both cores: an extend's display settings override an entry's own), #4278 (the cells core: a hidden list shows
-through a reference in another list, and an extend of a list shows its hidden entry).
+**Status.** Known violations: #4657 (the JavaScript core: a list's usual default digits win over the
+digits a tag shows of its own, such as a round's, and a `<sort>` or `<shuffle>` takes no display
+settings), #4658 (the cells core: a list's usual default digits win over what an entry's value
+brings, an extend written in a list keeps its source's settings over the list's, and a sort's or
+shuffle's settings win over an item written in it), #4283 (the JavaScript core: an extend's display
+settings override an entry's own), #4278 (the cells core: what a `<group hide>` hides in a typed
+list is drawn, or refused, and counts in a choice's text).
 
 **Cases.**
 
