@@ -432,6 +432,12 @@ impl ActionView<'_> {
         self.doc.comp_disabled(self.comp)
     }
 
+    /// Whether its prop `prop` is state a request writes, not a value
+    /// computed from others.
+    pub fn is_state(&self, prop: usize) -> bool {
+        self.doc.is_essential(self.doc.comp_cells(self.comp)[prop])
+    }
+
     /// Whether what holds the component (its `fixed`) refuses a request on
     /// its prop `prop` now.
     pub fn holds(&self, prop: usize) -> bool {
