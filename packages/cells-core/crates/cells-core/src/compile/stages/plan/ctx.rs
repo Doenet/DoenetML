@@ -1949,6 +1949,13 @@ impl<'a> PlanCtx<'_, 'a> {
         Some(format!("$${}", d.macro_written(m)))
     }
 
+    /// Whether the element is the `<evaluate>` a function macro (`$$f(2)`)
+    /// stands for, not one written as a tag.
+    pub(crate) fn written_as_call(&self) -> bool {
+        let n = self.node();
+        n != NodeId::NONE && self.p.rd.dast.is_from_function_macro(n)
+    }
+
     /// Reference `p` to an element child that is notation a math reads as
     /// math (an `<m>`, #3163), as one to its `math`; None for any other.
     pub(crate) fn notation_math(&mut self, p: RefId) -> Option<RefId> {
@@ -2190,6 +2197,30 @@ impl<'a> PlanCtx<'_, 'a> {
                 .map(|(k, v)| (k, crate::diagnostics::Arg::List(v))),
         );
         self.p.ar.warn_with_args(node, code, message, all)
+    }
+
+    /// [`Self::warn_listing`] as an error at the element, which is built
+    /// with no value where the cause is (DIAGNOSTICS-2.8, #5234).
+    pub(crate) fn error_listing(
+        &mut self,
+        code: &'static str,
+        message: &str,
+        args: &[(&'static str, String)],
+        lists: Vec<(&'static str, Vec<String>)>,
+    ) {
+        let node = self.node();
+        if node == NodeId::NONE {
+            return;
+        }
+        let mut d = Diagnostic::warning(code, Some(node), message.into());
+        d.kind = crate::diagnostics::Kind::Error;
+        d.args = crate::diagnostics::texts(args.to_vec());
+        d.args.extend(
+            lists
+                .into_iter()
+                .map(|(k, v)| (k, crate::diagnostics::Arg::List(v))),
+        );
+        self.p.ar.report(d);
     }
 
     /// That the element's content isn't used, its attributes giving all it

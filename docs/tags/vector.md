@@ -124,17 +124,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0008 at "<vector name=\"a\" head=\"(1,2)\" tail=\"(3,4,5)\"/>"'
             - 'after the load: unexpected warning doenet-w0008 at "<vector name=\"b\" head=\"(1,2)\" displacement=\"(3,4,5)\"/>"'
             - 'after the load: unexpected warning doenet-w0008 at "<vector name=\"c\" tail=\"(1,2)\" displacement=\"(3,4,5)\"/>"'
-    cells:
-        ref: "#5234"
-        reason: "a warning at the vector, with no error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<vector name=\"a\" head=\"(1,2)\" tail=\"(3,4,5)\"/>"'
-            - 'after the load: no error at "<vector name=\"b\" head=\"(1,2)\" displacement=\"(3,4,5)\"/>"'
-            - 'after the load: no error at "<vector name=\"c\" tail=\"(1,2)\" displacement=\"(3,4,5)\"/>"'
-            - 'after the load: unexpected warning doenet-w0008 at "<vector name=\"a\" head=\"(1,2)\" tail=\"(3,4,5)\"/>"'
-            - 'after the load: unexpected warning doenet-w0008 at "<vector name=\"b\" head=\"(1,2)\" displacement=\"(3,4,5)\"/>"'
-            - 'after the load: unexpected warning doenet-w0008 at "<vector name=\"c\" tail=\"(1,2)\" displacement=\"(3,4,5)\"/>"'
 ```
 
 ```yaml case
@@ -207,15 +196,6 @@ expectedFailures:
     js:
         ref: "#5234, #3426"
         reason: "a warning at the vector, which shows the displacement written"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<vector name=\"a\" x=\"3\" head=\"5\"/>"'
-            - 'after the load: no error at "<vector name=\"b\" x=\"3\" y=\"4\" tail=\"5\"/>"'
-            - 'after the load: unexpected warning doenet-w0008 at "<vector name=\"a\" x=\"3\" head=\"5\"/>"'
-            - 'after the load: unexpected warning doenet-w0008 at "<vector name=\"b\" x=\"3\" y=\"4\" tail=\"5\"/>"'
-    cells:
-        ref: "#5234"
-        reason: "a warning at the vector, with no error box"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<vector name=\"a\" x=\"3\" head=\"5\"/>"'
@@ -398,24 +378,6 @@ steps:
               - { level: error, marks: '<vector x="3" head="(5,6,7)"/>', quotes: ["`x`", "`head`", "`z`"] }
 expectedFailures:
     js:
-        ref: "#5234"
-        reason: "a warning at the vector, with no error box"
-        fails:
-            - 'no error at "<vector tail=\"(1,2)\" displacement=\"(3,4,5)\"/>" quoting ["`displacement`","`tail`"]'
-            - 'no error at "<vector head=\"(1,2)\" tail=\"(3,4,5)\"/>" quoting ["`tail`","`head`"]'
-            - 'no error at "<vector xs=\"3\" head=\"(5,6,7)\"/>" quoting ["`xs`","`head`"]'
-            - 'no error at "<vector x=\"3\" y=\"4\" z=\"5\" head=\"(5,6)\"/>" quoting ["`x`","`y`","`z`","`head`"]'
-            - 'no error at "<vector y=\"3\" head=\"(5,6,7)\"/>" quoting ["`y`","`head`","`z`"]'
-            - 'no error at "<vector x=\"3\" z=\"5\" head=\"(5,6)\"/>" quoting ["`x`","`z`","`head`"]'
-            - 'no error at "<vector x=\"3\" head=\"(5,6,7)\"/>" quoting ["`x`","`head`","`z`"]'
-            - 'unexpected warning doenet-w0008 at "<vector tail=\"(1,2)\" displacement=\"(3,4,5)\"/>"'
-            - 'unexpected warning doenet-w0008 at "<vector head=\"(1,2)\" tail=\"(3,4,5)\"/>"'
-            - 'unexpected warning doenet-w0008 at "<vector xs=\"3\" head=\"(5,6,7)\"/>"'
-            - 'unexpected warning doenet-w0008 at "<vector x=\"3\" y=\"4\" z=\"5\" head=\"(5,6)\"/>"'
-            - 'unexpected warning doenet-w0008 at "<vector y=\"3\" head=\"(5,6,7)\"/>"'
-            - 'unexpected warning doenet-w0008 at "<vector x=\"3\" z=\"5\" head=\"(5,6)\"/>"'
-            - 'unexpected warning doenet-w0008 at "<vector x=\"3\" head=\"(5,6,7)\"/>"'
-    cells:
         ref: "#5234"
         reason: "a warning at the vector, with no error box"
         fails:

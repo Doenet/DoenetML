@@ -12715,12 +12715,6 @@ expectedFailures:
         reason: "no diagnostic"
         fails:
             - 'after the load: no error at "forObject=\"$pl[2]\""'
-    cells:
-        ref: "#5234"
-        reason: "a warning at the label"
-        fails:
-            - 'after the load: no error at "forObject=\"$pl[2]\""'
-            - 'after the load: unexpected warning cells-legend-label-unpaired at "<label forObject=\"$pl[2]\">elsewhere</label>"'
 ```
 
 ```yaml case

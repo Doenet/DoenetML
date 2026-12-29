@@ -268,6 +268,25 @@ pub(in crate::compile) fn credit_not_a_number_written(
     error
 }
 
+/// An error with code `code` at attribute `attr` of the element at `node`,
+/// which is read as not written: its box follows the element
+/// (DIAGNOSTICS-2.1, DIAGNOSTICS-2.8, #5234).
+pub(in crate::compile) fn error_at_attr(
+    ar: &mut crate::compile::read::Arenas,
+    node: NodeId,
+    attr: &str,
+    code: &'static str,
+    message: &str,
+) {
+    if node == NodeId::NONE {
+        return;
+    }
+    let mut d = Diagnostic::warning(code, Some(node), message.into());
+    d.kind = Kind::Error;
+    d.attribute = Some(attr.to_string());
+    ar.report(d);
+}
+
 /// The warning at the `credit` of `at`, a `<tag>`, whose `value` is no number.
 pub(in crate::compile) fn credit_not_a_number(
     at: NodeId,

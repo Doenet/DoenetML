@@ -3709,7 +3709,11 @@ mod tests {
         // error at it, read as not written (#5234).
         // `info_at_attribute_of`: an info at a member's attribute, a
         // point's grid settings (#5180).
-        const PLAN_CTX_METHODS: usize = 329;
+        // `error_listing`: a vector's pieces of different dimensions are an
+        // error at it (#5234).
+        // `written_as_call`: an evaluate's miscount is an error at its
+        // `input` when written as a tag, a warning in a call (#5234).
+        const PLAN_CTX_METHODS: usize = 331;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

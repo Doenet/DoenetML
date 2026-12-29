@@ -324,8 +324,8 @@ impl Outlining<'_> {
                 }
                 found
             };
-            // One naming what isn't an answer is for no answer: a warning
-            // at the attribute (#3686).
+            // One naming what isn't an answer is for no answer: an error
+            // at the attribute (#3686, #5234).
             if !is_answer {
                 let tag = self.outlined(at).elems[answer.index()]
                     .component_type
@@ -338,6 +338,8 @@ impl Outlining<'_> {
                         "`forAnswer` names a `<{tag}>`, not an `<answer>`, so this input is for no answer. Name the `<answer>` it is for."
                     ),
                 );
+                // An error at it (DIAGNOSTICS-2.8, #5234).
+                warning.kind = crate::diagnostics::Kind::Error;
                 warning.attribute = Some("forAnswer".to_string());
                 warning.args = crate::diagnostics::texts(vec![("componentType", tag)]);
                 self.ar.warnings.push(warning);

@@ -82,15 +82,6 @@ expectedFailures:
             - 'after the load: no error at "for=\"$i $j\""'
             - 'after the load: unexpected warning doenet-w0026 at "<label for=\"$t\">A</label>"'
             - 'after the load: unexpected warning doenet-w0022 at "<label for=\"$i $j\">B</label>"'
-    cells:
-        ref: "#5234"
-        reason: "a warning at the label, with no error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "for=\"$t\""'
-            - 'after the load: no error at "for=\"$i $j\""'
-            - 'after the load: unexpected warning doenet-w0026 at "<label for=\"$t\">A</label>"'
-            - 'after the load: unexpected warning doenet-w0022 at "<label for=\"$i $j\">B</label>"'
 ```
 
 ```yaml case

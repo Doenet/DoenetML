@@ -2454,8 +2454,10 @@ impl<'a> Planning<'a> {
                         self.check_label_for(t, node, p);
                     }
                 } else if label_for {
-                    self.ar.warn(
+                    crate::compile::diagnostics::error_at_attr(
+                        &mut self.ar,
                         node,
+                        "for",
                         "doenet-w0022",
                         "The `for` attribute on `<label>` must resolve to exactly one component.",
                     );
@@ -2495,10 +2497,11 @@ impl<'a> Planning<'a> {
         Ok(())
     }
 
-    /// A warning at `<label>` `node` whose `for` is `p` when what it names
-    /// takes no label from it (#4128): an answer whose inputs are written
-    /// in it (`doenet-w0024`: name the input), or anything that is neither
-    /// an input nor an answer (`doenet-w0026`). A `for` in a graph is
+    /// A diagnostic at `<label>` `node` whose `for` is `p` when what it
+    /// names takes no label from it (#4128): an answer whose inputs are
+    /// written in it, a warning (`doenet-w0024`: name the input), or
+    /// anything that is neither an input nor an answer, an error at `for`
+    /// (`doenet-w0026`, #5234). A `for` in a graph is
     /// linted apart (`doenet-w0021`); one naming nothing is its
     /// reference's error.
     fn check_label_for(&mut self, t: TemplateId, node: NodeId, p: RefId) {
@@ -2531,8 +2534,10 @@ impl<'a> Planning<'a> {
             }
             return;
         }
-        self.ar.warn(
+        crate::compile::diagnostics::error_at_attr(
+            &mut self.ar,
             node,
+            "for",
             "doenet-w0026",
             "The `for` attribute on `<label>` must reference an input or an answer.",
         );

@@ -1184,10 +1184,11 @@ impl Drawn<'_> {
     }
 }
 
-/// A legend's `<label>` with no style left to take, which isn't drawn, a
-/// warning at it (`cells-legend-label-unpaired`, legend.unpaired-labels):
-/// one past the styles of the graph's objects (#4081), and one whose
-/// `forObject` names an object the graph doesn't draw (#4707). Only where
+/// A legend's `<label>` with no style left to take, which isn't drawn
+/// (`cells-legend-label-unpaired`, legend.unpaired-labels): one past the
+/// styles of the graph's objects (#4081), a warning at it, and one whose
+/// `forObject` names an object the graph doesn't draw (#4707), an error at
+/// its `forObject` (#5234). Only where
 /// the DoenetML alone says what the graph draws ([`Drawn`]): a label that
 /// may pair once a value changes gets none (ADR 0013).
 fn unpaired_legend_labels(
@@ -1264,11 +1265,9 @@ fn unpaired_legend_labels(
             drawn.objects.iter().map(key).collect();
         let mut all = Vec::new();
         labels(d, legend, &mut all);
-        let mut unpaired = |at: NodeId, reason: &str, message: &str| {
-            found.push(Diagnostic {
-                args: crate::diagnostics::texts(vec![("reason", reason.to_string())]),
-                ..Diagnostic::warning("cells-legend-label-unpaired", Some(at), message.to_string())
-            });
+        let unpaired = |at: NodeId, reason: &str, message: &str| Diagnostic {
+            args: crate::diagnostics::texts(vec![("reason", reason.to_string())]),
+            ..Diagnostic::warning("cells-legend-label-unpaired", Some(at), message.to_string())
         };
         // Those naming their object are paired first, and take its style.
         let mut others = Vec::new();
@@ -1294,19 +1293,25 @@ fn unpaired_legend_labels(
             if let Some(object) = drawn.objects.iter().find(|o| o.0 == target) {
                 styles.remove(&key(object));
             } else if !within(target, graph) && !drawn.met.iter().any(|&n| within(n, target)) {
-                unpaired(
-                    label,
-                    "forObject",
-                    "this `<label>` isn't drawn: the graph its legend is in doesn't draw the object its `forObject` names",
-                );
+                // A `forObject` the label can't use: an error at it
+                // (DIAGNOSTICS-2.8, #5234).
+                found.push(Diagnostic {
+                    kind: crate::diagnostics::Kind::Error,
+                    attribute: Some("forObject".to_string()),
+                    ..unpaired(
+                        label,
+                        "forObject",
+                        "this `<label>` isn't drawn: the graph its legend is in doesn't draw the object its `forObject` names",
+                    )
+                });
             }
         }
         for label in others.into_iter().skip(styles.len()) {
-            unpaired(
+            found.push(unpaired(
                 label,
                 "noStyleLeft",
                 "this `<label>` isn't drawn: the graph has no style left that no other label of its legend has taken",
-            );
+            ));
         }
     }
     found

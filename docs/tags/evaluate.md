@@ -132,14 +132,6 @@ expectedFailures:
             - "after step 1 (typeMath): q shows"
             - 'no error at "input=\"(2, 3)\""'
             - 'unexpected warning doenet-w0249 at "<evaluate function=\"$f\" input=\"(2, 3)\"/>"'
-    cells:
-        ref: "#5234"
-        reason: "a warning at the tag, with no error box"
-        fails:
-            - "after the load: q shows"
-            - "after step 1 (typeMath): q shows"
-            - 'no error at "input=\"(2, 3)\""'
-            - 'unexpected warning doenet-w0249 at "<evaluate function=\"$f\" input=\"(2, 3)\"/>"'
 ```
 
 ```yaml case
@@ -172,15 +164,6 @@ expect:
         - { level: warning, marks: "$$f(pi, pi/2, 3, 3)", code: doenet-w0249 }
 expectedFailures:
     js:
-        ref: "#5234"
-        reason: "a warning at the tag, with no error box"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "input=\"pi pi/2\""'
-            - 'after the load: no error at "input=\"pi pi/2 3 3\""'
-            - 'after the load: unexpected warning doenet-w0249 at "<evaluate function=\"$f\" input=\"pi pi/2\"/>"'
-            - 'after the load: unexpected warning doenet-w0249 at "<evaluate function=\"$f\" input=\"pi pi/2 3 3\"/>"'
-    cells:
         ref: "#5234"
         reason: "a warning at the tag, with no error box"
         fails:

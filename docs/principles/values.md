@@ -2636,12 +2636,6 @@ expectedFailures:
         fails:
             - 'no error at "<vector name=\"xh\" x=\"3\" head=\"5\"/>"'
             - 'unexpected warning doenet-w0008 at "<vector name=\"xh\" x=\"3\" head=\"5\"/>"'
-    cells:
-        ref: "#5234"
-        reason: "a warning at the vector, with no error box"
-        fails:
-            - 'no error at "<vector name=\"xh\" x=\"3\" head=\"5\"/>"'
-            - 'unexpected warning doenet-w0008 at "<vector name=\"xh\" x=\"3\" head=\"5\"/>"'
 ```
 
 ```yaml case
