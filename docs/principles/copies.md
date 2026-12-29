@@ -5815,11 +5815,6 @@ expect:
     showsOf: [{ name: p, shows: "＿⟦⟧|after" }]
     diagnostics: [{ level: error, marks: $s.value }]
 expectedFailures:
-    cells:
-        ref: "#4900"
-        reason: "the sequence of the default values is made"
-        fails:
-            - 'after the load: p shows'
     js:
         ref: "#2674"
         reason: "it is a warning, with no error box"

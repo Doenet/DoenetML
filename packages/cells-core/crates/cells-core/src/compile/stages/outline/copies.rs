@@ -32,7 +32,8 @@ impl Outlining<'_> {
                 continue;
             }
             match self.with_clones(|cp| cp.plan_extend(t, e)) {
-                Ok(_) => {}
+                Ok(Some(p)) => self.blank_sequence_of_nothing(t, e, p),
+                Ok(None) => {}
                 // A response of a value is made with the answer's children.
                 Err(crate::error::Error::NoResponse(_)) => self.response_extends.push((t, e)),
                 Err(error) => {
@@ -41,6 +42,28 @@ impl Outlining<'_> {
                 }
             }
         }
+    }
+
+    /// A sequence made from a reference that names nothing, writing
+    /// nothing else, is the blank (DIAGNOSTICS-2.7, #4900), as a `<math>`
+    /// made from it is: not the sequence of the default parameters.
+    fn blank_sequence_of_nothing(&mut self, t: TemplateId, e: ElemId, p: RefId) {
+        let d = self.dast;
+        let el = &self.outlined(t).elems[e.index()];
+        if !self.ar.refs[p.index()].names_nothing()
+            || !crate::components::values::sequence::is_static_sequence(el.component_type)
+            || !d.attrs(el.node).all(|a| {
+                let name = d.attr_name(a);
+                name == "name" || crate::dast::is_extend_attr(name)
+            })
+            || !d.children(el.node).iter().all(|&n| self.rd().is_blank(n))
+        {
+            return;
+        }
+        let blank = crate::components::Role::MathValue.ty();
+        let el = &mut self.outlined_mut(t).elems[e.index()];
+        el.component_type = blank;
+        el.planned_as = blank;
     }
 
     /// Give every container copy its clones. A copy of a copy is expanded
