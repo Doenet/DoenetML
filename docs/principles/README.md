@@ -1065,6 +1065,44 @@ An `expect` has any of:
       c: { kind: chart, yRange: [0, 80], xNames: [North, South], bars: [{ y: [0, 41] }, { y: [0, 63] }] }
   ```
 
+  A check that says `kind: prefigure` reads what PreFigure draws for a `<graph renderer="prefigure">`
+  (`prefigureGraphs.ts`, beside `charts.ts`), in the graph's own coordinates and words, from the diagram
+  PreFigure draws it from on both cores, as a chart is read. It says nothing of how the diagram is
+  written. (Without `kind: prefigure`, a graph's check reads what the core sends for it, whatever draws
+  it.) Its fields:
+    - `width` (`425px`) and `aspectRatio`; `xRange` and `yRange`, `[-10, 10]`; `xAxis` and `yAxis`,
+      whether each is drawn; `xLabel` and `yLabel`, math in `\(…\)`, `""` with none.
+    - `grid`: `none`, `medium` (the spacing PreFigure picks), or the spacings across and up,
+      `[0.5, 5]`, `null` for one with no line in the graph.
+    - `draws`: the objects drawn, in order, a later one painted over those before it. Each has its
+      `kind`: `point` (an endpoint and an equilibrium point too), `text` (a text, a number, a math or a
+      label at its anchor), or a shape's (`line`, `polyline`, `polygon`, `circle`, `curve`). A point has
+      `at`, `marker`, `size`, `filled`, `color`, `opacity`, `label` and the `side` its label is on
+      (`null` with none). A text has `at`, `text`, `side` and `color`. A shape has its line's `color` and
+      `opacity`, and `fillColor`, `fillOpacity` and `fillStyle`, `null` with no fill. A side is as
+      `positionFromAnchor` says it, in lowercase, and a marker and a pattern as `markerStyle` and
+      `fillStyle` do. The page's text color is `black`.
+    - `spoken`: what a screen reader says as a reader steps through the picture, from the graph's
+      `<annotations>`: `{ about, text, speech, sonify, circular, parts }`, the first annotation and in
+      its `parts` those in it. `about` is what is highlighted: `graph`, the number of an object in
+      `draws`, from 1, or `null`. `spoken` is `null` when nothing is said.
+
+  **How many are in `draws` and in `parts` is always compared**, and of each entry the fields the case
+  writes. Numbers are compared to within 1e-9, a color without case, and spaces that change nothing in
+  math don't count. A drawing that is wrong whatever the case expects fails every check of it: a grid
+  line that isn't at a multiple of its spacing, or a multiple with none; a grid or an axis over an
+  object; an annotation of something not drawn; an object that isn't described yet (a vector, an angle, a
+  region, a field, a line segment, a ray). A mismatch names the field and the entry, from 1: `renders g:
+  draws[2].at is [3,4], expected [3,5]`.
+
+  ```yaml
+  renders:
+      g:
+          kind: prefigure
+          draws: [{ kind: point, at: [1, 2], label: P, side: upperright }]
+          spoken: { about: 1, text: A point }
+  ```
+
 - `references`: what references are, written where the document doesn't have them, each
   `{ ref, at, value }`:
     - `ref`: the reference, as an author writes it (`$P.x`, `$m.x[3].y`).

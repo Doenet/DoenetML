@@ -294,6 +294,17 @@ renders:
     c: { kind: chart, yRange: [0, 80], xNames: [North, South], bars: [{ y: [0, 41] }, { y: [0, 63] }] }
 ```
 
+What PreFigure draws for a `<graph renderer="prefigure">` is described where the check says `kind:
+prefigure`: its `width` and `aspectRatio`, its `xRange` and `yRange`, its axes, their labels and its
+`grid`, the objects it `draws`, each with where it is and its style, and what a screen reader says as a
+reader steps through it (`spoken`), described in the principles' README
+([Checks](../principles/README.md#checks)) (`src/test/principles/prefigureGraphs.ts`):
+
+```yaml
+renders:
+    g: { kind: prefigure, draws: [{ kind: point, at: [1, 2] }], spoken: { about: 1, text: A point } }
+```
+
 A `<sideBySide>` is described by its layout, as percentages of the width: `widths` (one per
 panel) and `margins` (the margin before and after each panel), `valigns` (`top`, `middle` or
 `bottom`, one per panel) and `gapWidth`, the space left between the panels. An `<image>` and a
