@@ -1009,7 +1009,10 @@ impl Outlining<'_> {
         let d = self.dast;
         let el = &self.outlined(t).elems[e.index()];
         let bare = el.node != NodeId::NONE && d.kind(el.node) == NodeKind::Macro;
-        if !(el.copy == CopyKind::Extend || bare) {
+        // A `copyWithState`'s iterations are its own, each starting from
+        // the state and draws of its counterpart (COPIES-1.3, #4433).
+        let seed = el.copy == CopyKind::CopyWithState && !bare;
+        if !(el.copy == CopyKind::Extend || bare || seed) {
             return;
         }
         let Body::Repeat { template: ob } = self.outlined(rt).elems[re.index()].body else {
@@ -1021,6 +1024,6 @@ impl Outlining<'_> {
         at.steps.push(Step::Iter(IndexPlan {
             terms: vec![IndexTerm::Iter(0)],
         }));
-        self.link_body(&at, sub, ob, "(the repeat's iteration)");
+        self.link_body(&at, sub, ob, "(the repeat's iteration)", seed);
     }
 }

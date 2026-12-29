@@ -55,6 +55,11 @@ pub(in crate::compile) struct Clones {
     /// row): that counterpart, with its template. An answer's made
     /// children are linked through it too (#3015).
     pub(in crate::compile) linked: HashMap<(TemplateId, ElemId), (TemplateId, ElemId)>,
+    /// Each row of a repeat rebuilt in a container a `copyWithState`
+    /// copies, planned as written, by (template, row): the reference to
+    /// its counterpart in the source's iteration, whose state and draws
+    /// it starts from (COPIES-1.3, #4433).
+    pub(in crate::compile) seeded: HashMap<(TemplateId, ElemId), RefId>,
 }
 
 /// One container copy's clones.

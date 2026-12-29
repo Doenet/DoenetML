@@ -376,6 +376,7 @@ impl<'a> Planning<'a> {
             for (t, e) in last {
                 self.plan_elem(t, e);
             }
+            self.seed_rebuilt_iterations();
             self.refuse_stateful_extends(&to_plan);
             self.warn_style_zero();
             self.warn_weight_unused();

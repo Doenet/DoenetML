@@ -2072,7 +2072,7 @@ impl Outlining<'_> {
             at.steps
                 .push(Step::Item(crate::components::Collection::Picks, pick));
             at.steps.push(Step::InOption(xs));
-            self.link_body(&at, ys, xs, "(the choice's branch)");
+            self.link_body(&at, ys, xs, "(the choice's branch)", false);
         }
     }
 
@@ -2105,13 +2105,17 @@ impl Outlining<'_> {
 
     /// Links body `ys`, shown again from body `xs`, which `at` names from
     /// `ys`: each plain component to its counterpart, and what a repeat or
-    /// a choice in it holds the same way, one level down.
+    /// a choice in it holds the same way, one level down. With `seed` (the
+    /// iterations of a repeat rebuilt in a `copyWithState`), each stays
+    /// planned as written and is seeded from its counterpart after
+    /// planning (`Clones::seeded`, #4433).
     pub(super) fn link_body(
         &mut self,
         at: &RefPlan,
         ys: TemplateId,
         xs: TemplateId,
         label: &'static str,
+        seed: bool,
     ) {
         let by_node: HashMap<NodeId, ElemId> = self
             .outlined(xs)
@@ -2121,7 +2125,11 @@ impl Outlining<'_> {
             .filter(|(_, x)| x.node != NodeId::NONE)
             .map(|(i, x)| (x.node, ElemId::from_index(i)))
             .collect();
-        self.link_ref_children(at, ys, xs, label);
+        // Seeded, what is planned as written stays so: its `$ref`
+        // children name what they name where it stands.
+        if !seed {
+            self.link_ref_children(at, ys, xs, label);
+        }
         for y in ElemId::below(self.outlined(ys).elems.len()) {
             let row = &self.outlined(ys).elems[y.index()];
             if row.cloned {
@@ -2140,16 +2148,28 @@ impl Outlining<'_> {
                     inner.steps.push(Step::Iter(IndexPlan {
                         terms: vec![IndexTerm::Iter(0)],
                     }));
-                    self.link_body(&inner, yb, xb, label);
+                    self.link_body(&inner, yb, xb, label, seed);
                     continue;
                 }
+                // A choice in a seeded iteration is made anew, as before.
+                (Body::Choice(_), Body::Choice(_)) if seed => continue,
                 (&Body::Choice(yc), &Body::Choice(xc)) => {
                     self.link_branches(&plan, yc, xc);
                     continue;
                 }
                 _ => continue,
             }
+            if seed && row.component_type != self.outlined(xs).elems[x.index()].component_type {
+                continue;
+            }
             let link = self.ar.push_ref(plan);
+            if seed {
+                // Made again when first shown, as a copy with state is.
+                self.outlined_mut(ys).elems[y.index()].copy = CopyKind::CopyWithState;
+                self.work.clones.seeded.insert((ys, y), link);
+                crate::compile::read::record_read(&mut self.work.reads, ys, y, link);
+                continue;
+            }
             let row = &mut self.outlined_mut(ys).elems[y.index()];
             row.extend = Some(link);
             row.cloned = true;

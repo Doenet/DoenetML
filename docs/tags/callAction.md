@@ -348,14 +348,6 @@ steps:
     - { do: click, name: take1, expect: { showsOf: [{ name: s1, shows: "(-1,7) (5,3)" }, { name: t1, shows: "(-1,7), (5,3)" }] } }
     - { do: drag, name: "gr.P", to: [2, -9], expect: { showsOf: [{ name: s1, shows: "(2,-9) (5,3)" }, { name: t1, shows: "(-1,7), (5,3)" }] } }
     - { do: drag, name: "gr.Q", to: [1, 8], expect: { showsOf: [{ name: s1, shows: "(2,-9) (1,8)" }, { name: t1, shows: "(-1,7), (5,3)" }] } }
-expectedFailures:
-    cells:
-        ref: "#4433"
-        reason: "in a copyWithState of a group, the repeat starts from its source as written, not from what the reader did"
-        fails:
-            - 'after step 3 (click): t1 shows'
-            - 'after step 4 (drag): t1 shows'
-            - 'after step 5 (drag): t1 shows'
 ```
 
 ```yaml case

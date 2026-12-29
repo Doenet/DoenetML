@@ -1950,17 +1950,6 @@ steps:
     - { do: setBoolean, name: show, value: true, expect: { shows: "[graph: point, point] (-1,7) (5,3) [graph: point, point] [true]", renders: { "cc.c.r[1].A": { coords: [-1, 7] }, "cc.c.r[2].A": { coords: [5, 3] } } } }
     - { do: drag, name: "gr.P", to: [2, -9], expect: { shows: "[graph: point, point] (2,-9) (5,3) [graph: point, point] [true]", renders: { "cc.c.r[1].A": { coords: [-1, 7] }, "cc.c.r[2].A": { coords: [5, 3] } } } }
     - { do: drag, name: "gr.Q", to: [1, 8], expect: { shows: "[graph: point, point] (2,-9) (1,8) [graph: point, point] [true]", renders: { "cc.c.r[1].A": { coords: [-1, 7] }, "cc.c.r[2].A": { coords: [5, 3] } } } }
-expectedFailures:
-    cells:
-        ref: "#4433"
-        reason: "in a copyWithState of a group, the repeat starts from its source as written, not from what the reader did"
-        fails:
-            - 'after step 3 (setBoolean): renders cc.c.r[1].A: coords is'
-            - 'after step 3 (setBoolean): renders cc.c.r[2].A: coords is'
-            - 'after step 4 (drag): renders cc.c.r[1].A: coords is'
-            - 'after step 4 (drag): renders cc.c.r[2].A: coords is'
-            - 'after step 5 (drag): renders cc.c.r[1].A: coords is'
-            - 'after step 5 (drag): renders cc.c.r[2].A: coords is'
 ```
 
 ```yaml case
@@ -2010,13 +1999,6 @@ expectedFailures:
         ref: "#5028"
         reason: "after the reload the copy is made again from where its source is then"
         fails:
-            - 'after step 4 (reload): shows'
-    cells:
-        ref: "#4433"
-        reason: "in a copyWithState of a group, the repeat starts from its source as written, not from what the reader did"
-        fails:
-            - 'after step 2 (setBoolean): shows'
-            - 'after step 3 (typeMath): shows'
             - 'after step 4 (reload): shows'
 ```
 

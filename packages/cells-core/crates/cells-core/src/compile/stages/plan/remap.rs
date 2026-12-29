@@ -513,6 +513,33 @@ impl Planning<'_> {
         }
     }
 
+    /// Each row of a repeat rebuilt in a container a `copyWithState`
+    /// copies (`Clones::seeded`) starts from its counterpart in the
+    /// source's iteration: what holds state is seeded from it and what is
+    /// drawn is its draw, as a clone of a copy with state's are
+    /// ([`Self::seed_from_source`]; COPIES-1.3, #4433).
+    pub(super) fn seed_rebuilt_iterations(&mut self) {
+        let mut seeded: Vec<_> = self.clones.seeded.iter().map(|(&at, &p)| (at, p)).collect();
+        seeded.sort_unstable_by_key(|&((t, e), _)| (t.index(), e.index()));
+        for ((t, e), p) in seeded {
+            if self.tables[t.index()].is_box(e) {
+                continue;
+            }
+            let ty = self.rd.own_row(t, e).component_type;
+            let mut plan = std::mem::take(&mut self.tables[t.index()].plans[e.index()]);
+            let texts = self.text_ports(ty, &plan);
+            for (k, source) in plan.props.iter_mut().enumerate() {
+                let arg = Arg::Ref(p, Sel::Port(k as u16));
+                if super::attrs::is_seeded_leaf(source) || texts.contains(&k) {
+                    *source = Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(arg)));
+                } else if matches!(source, Source::Leaf(Leaf::Scope(ScopeConst::Draw))) {
+                    *source = Source::alias(arg);
+                }
+            }
+            self.tables[t.index()].plans[e.index()] = plan;
+        }
+    }
+
     /// Port `k` of the source of clone `to` of a copy with state, as an
     /// argument ([`Self::seed_from_source`]): the source followed through
     /// the clones of extends of its template; one in another template
