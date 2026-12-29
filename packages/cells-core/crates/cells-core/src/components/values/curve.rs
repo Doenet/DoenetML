@@ -36,6 +36,9 @@ component! {
     // is its one child, its formula (ADR 0118).
     extend_value: Children,
     default_prop: expr,
+    // Its variables, one entry each, as the current core's `variables`
+    // (#5184).
+    sequence: [variables],
     props {
         // Rendered: a renderer writes it in math notation (`<me>$f</me>`).
         expr: children { expr_of: expr, rendered },
@@ -1090,7 +1093,6 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
     let attrs = Attrs::of(ctx.record());
     let nodes = attrs.children.clone().unwrap_or_default();
     let at = Props::PORTS;
-    let mut wiring = ElemWiring::of(component_type);
     let mt = ctx.math_text(&nodes)?;
     let is_function = differentiated == Differentiated::No;
     let xscale =
@@ -1100,6 +1102,7 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
     // Given by points it passes through, maxima, minima or extrema: a
     // spline (ADR 0061).
     if is_function && is_interpolated(&attrs) {
+        let wiring = ElemWiring::with_list(component_type, 1);
         return plan_interpolated(ctx, wiring, attrs, xscale, yscale);
     }
     let domain_ports = [
@@ -1146,13 +1149,6 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
     } else {
         at.expr
     };
-    let f = one_piece(&mut wiring, eval_port, at.variable, domain_ports);
-    let search = if numerically {
-        Pieces::Piecewise
-    } else {
-        Pieces::One
-    };
-    let extrema = plan_extrema(&mut wiring, at.xscale, f, search);
     // A derivative's variables of differentiation as written, and the
     // function it is of, if any (else of its formula).
     let deriv = if is_function {
@@ -1178,6 +1174,17 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
     } else {
         1
     };
+    // Its `variables`, one entry each (#5184): as many as it takes where
+    // it is no curve, below, else its one variable.
+    let several = (is_function || of_formula) && (n > 1 || m > 1);
+    let mut wiring = ElemWiring::with_list(component_type, if several { n } else { 1 });
+    let f = one_piece(&mut wiring, eval_port, at.variable, domain_ports);
+    let search = if numerically {
+        Pieces::Piecewise
+    } else {
+        Pieces::One
+    };
+    let extrema = plan_extrema(&mut wiring, at.xscale, f, search);
     // What a derivative differentiates by, as its `derivVariables` reads.
     let mut deriv_expr = if is_function {
         Wire::absent()
@@ -1214,7 +1221,7 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
     } else {
         None
     };
-    if (is_function || formula_derivative.is_some()) && (n > 1 || m > 1) {
+    if several {
         // Not a curve: a function of several variables, or one returning
         // a tuple, is its formula in its variables, evaluated symbolically
         // or numerically by the one instruction its evaluations read
@@ -1251,6 +1258,7 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
             }
         };
         let variables = variables_expr(ctx, &vars, at.variable);
+        wiring.set_sequence("variables", vars.iter().map(|v| v.wire.clone()).collect());
         wiring.set_planned(Planned {
             expr,
             variable: vars.remove(0).wire,
@@ -1417,6 +1425,7 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         };
     }
     let [knots, coefficients] = spline;
+    wiring.set_sequence("variables", vec![Wire::own(at.variable)]);
     wiring.set_planned(Planned {
         expr,
         variable: parts.variable,
@@ -1831,6 +1840,7 @@ fn plan_interpolated(
     // its pieces, whatever its `symbolic` says.
     let mut ev = Evaluates::of(&attrs, false, at.pieces, 1, 1);
     ev.symbolic = Wire::constant(if attrs.symbolic { 1.0 } else { 0.0 });
+    wiring.set_sequence("variables", vec![Wire::own(at.variable)]);
     wiring.set_planned(Planned {
         expr: Source::constant(crate::program::MISSING).into(),
         variable: var.wire,

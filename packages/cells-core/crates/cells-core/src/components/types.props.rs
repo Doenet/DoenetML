@@ -1383,6 +1383,8 @@ impl ComponentType {
                 ("normalize", Is(Boolean)),
             ],
             Function | Derivative => &[
+                // Its variables, one math each (#5184).
+                ("variables", ListOf(Math)),
                 // An interpolated function's pieces as one value, for a
                 // reader.
                 ("pieces", Code),

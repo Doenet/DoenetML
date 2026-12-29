@@ -2209,6 +2209,24 @@ impl<'c> Stamp<'c> {
                 let n = self.constant(nodes.len() as f64);
                 (Some(n), label)
             }
+            Arg::Ref(p, Sel::Joined) => {
+                let (nodes, label) = self.resolve_ref(p, t, None);
+                if nodes.is_empty() || nodes.len() > usize::from(u8::MAX) {
+                    // Entries the link can't count (a math's from an
+                    // input): refused, not a blank.
+                    self.fail(Error::Unsupported(JOINED_UNCOUNTED.into()));
+                    (None, label)
+                } else {
+                    let nodes: Vec<GraphNode> =
+                        nodes.into_iter().map(|n| self.or_missing(n)).collect();
+                    let join = OpSpec::Sym(SymKind::Join {
+                        n: crate::limits::byte(nodes.len()),
+                        kinds: 0,
+                        booleans: false,
+                    });
+                    (Some(self.op(t, join, nodes)), label)
+                }
+            }
             Arg::Ref(p, Sel::Item(i, j)) => {
                 let (items, label) = self.resolve_items(p, t);
                 let node = items.get(i as usize).and_then(|item| item[j as usize]);

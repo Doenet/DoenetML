@@ -273,6 +273,10 @@ fn of_reference(
             }
         }
         None if let Some(source) = capped_text(ctx, wiring, p) => source.into(),
+        // A sequence named whole whose count only its referent's plan
+        // tells: its cells' texts joined, as the link finds them (LISTS-1.1,
+        // #5184).
+        None if ctx.names_a_whole_sequence(p) => Source::joined(p).into(),
         None if let Some(by) = ctx.ref_pieces(p) => pieces_joined(wiring, p, by).into(),
         None => match kind_of(ctx, p) {
             Some(kind) => shown(ctx, wiring, p, kind)
@@ -408,6 +412,11 @@ pub(crate) fn text_of(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: Ref
     if let Some(refs) = ctx.list_part_refs(p) {
         let entries = refs.into_iter().map(ListEntry::Ref).collect();
         return super::joined_as(ctx, wiring, entries, true);
+    }
+    // A sequence named whole whose count only its referent's plan tells
+    // (#5184).
+    if ctx.names_a_whole_sequence(p) {
+        return Source::joined(p);
     }
     if let Some(refused) = unjoined_list(ctx, p) {
         return refused;

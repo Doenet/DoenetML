@@ -3608,7 +3608,9 @@ mod tests {
         // starts invalid is an info at load (#3798).
         // `writes_these`: a copy of a point or a vector doesn't say again
         // what its source's content says (#4855).
-        const PLAN_CTX_METHODS: usize = 319;
+        // `names_a_whole_sequence`: a text joins a sequence named whole
+        // whose count only its referent's plan tells (#5184).
+        const PLAN_CTX_METHODS: usize = 320;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

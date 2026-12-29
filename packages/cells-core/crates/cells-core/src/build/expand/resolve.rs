@@ -97,6 +97,20 @@ impl<'c> Builder<'c> {
                 }
                 self.const_slot(targets.len() as f64)
             }
+            Arg::Ref(p, Sel::Joined) => {
+                let targets = self.resolve_ref(p, scope, None)?;
+                if targets.is_empty() || targets.len() > usize::from(u8::MAX) {
+                    return Err(Error::Unsupported(
+                        crate::compile::ir::JOINED_UNCOUNTED.into(),
+                    ));
+                }
+                let join = OpSpec::Sym(SymKind::Join {
+                    n: crate::limits::byte(targets.len()),
+                    kinds: 0,
+                    booleans: false,
+                });
+                self.op_slot(join, &targets, scope)
+            }
             Arg::Ref(p, Sel::Item(i, j)) => {
                 let items = self.resolve_items(p, scope)?;
                 match items.get(i as usize) {

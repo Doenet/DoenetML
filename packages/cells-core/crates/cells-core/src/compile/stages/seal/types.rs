@@ -745,6 +745,8 @@ impl<'s, 'a> Types<'s, 'a> {
             }
             // A list's points are numbers; so is a count of coordinates.
             Arg::Ref(_, Sel::Item(..) | Sel::Dims) => PortType::Num,
+            // The cells' texts, joined.
+            Arg::Ref(_, Sel::Joined) => PortType::Text,
             // Port `k` of the element the path names: its type there.
             Arg::Ref(p, Sel::Port(k)) => {
                 let Target { at, .. } = self.walk(t, p);

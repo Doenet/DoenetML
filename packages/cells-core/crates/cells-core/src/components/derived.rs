@@ -1664,12 +1664,9 @@ pub(crate) const DERIVED: &[Derived] = &[
     // A function's variables as a list (`$f.variables[2]`), as the current
     // core's `variables`: its variable, or the entries of the tuple of them
     // a function of several takes.
+    // A function's and a derivative's are a sequence of their own (#5184).
     shape_row(
-        &[
-            ComponentType::Function,
-            ComponentType::Derivative,
-            ComponentType::PiecewiseFunction,
-        ],
+        &[ComponentType::PiecewiseFunction],
         "variables",
         SymKind::EntriesList,
         &["variablesExpr"],

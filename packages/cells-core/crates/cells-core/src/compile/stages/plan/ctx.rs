@@ -7164,6 +7164,28 @@ impl<'a> PlanCtx<'_, 'a> {
         Some(Source::constant(crate::program::MISSING))
     }
 
+    /// Whether reference `p` names whole a sequence of values whose count
+    /// no record tells, only its referent's plan (`$f.variables`,
+    /// `$m.entries`): a `<text>` joins its cells as the link finds them
+    /// (`Sel::Joined`, #5184).
+    pub(crate) fn names_a_whole_sequence(&self, p: RefId) -> bool {
+        let plan = &self.p.ar.refs[p.index()];
+        let Some(rp) = plan.prop else {
+            return false;
+        };
+        matches!(rp.sel, PropSel::At(PropAt::Sequence(_)))
+            && plan.entries.is_empty()
+            && plan.then.is_none()
+            && matches!(
+                self.p.rd.ref_type(&self.p.ar, self.t, p),
+                Typed::Is(crate::components::PropType::ListOf(ty))
+                    if matches!(
+                        crate::components::PropType::Is(ty).value_kind(),
+                        Some(ValueKind::Math | ValueKind::Number | ValueKind::Text | ValueKind::Boolean)
+                    )
+            )
+    }
+
     /// Why reference `p`, read where one value is, is none: it names a list
     /// (LISTS-1.7, #4458). None for anything else.
     pub(crate) fn list_as_one_value(&self, p: RefId) -> Option<String> {
