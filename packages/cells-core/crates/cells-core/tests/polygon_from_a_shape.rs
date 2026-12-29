@@ -63,3 +63,18 @@ fn a_polygon_of_a_rectangle_shares_its_settings() {
     set(&mut doc, "i", "value", 0.0);
     assert_eq!(shown(&doc), "false false");
 }
+
+/// It has a polygon's props only: a rectangle's own (`width`) names
+/// nothing on it, as on any polygon, so no author-visible prop is one a
+/// polygon lacks.
+#[test]
+fn a_polygon_of_a_rectangle_has_no_width() {
+    let doc = load(
+        r#"<graph><rectangle name="r" vertices="(0,0) (2,3)"/><polygon name="pr" extend="$r"/></graph>
+           <p name="p">$pr.width|$pr.numVertices|$r.width</p>"#,
+    )
+    .unwrap();
+    assert_eq!(shown(&doc), "＿|4|2");
+    let codes: Vec<&str> = doc.diagnostics().iter().map(|d| d.code).collect();
+    assert!(codes.contains(&"doenet-e0106"), "{codes:?}");
+}
