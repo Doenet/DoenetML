@@ -1,10 +1,7 @@
 /**
  * `tagSpecific/labelMask.cy.js`, ported whole to the prototype viewer on the cells
- * core (#2934): the same cases, each load sent to the prototype. A case that
- * fails for a recorded reason is a known failure naming its issue
- * (`knownFailure` in `./prototype.js`).
+ * core (#2934): the same cases, each load sent to the prototype.
  */
-import { knownFailure } from "./prototype";
 import { cesc } from "@doenet/utils";
 
 function postDoenetML(doenetML, darkMode) {
@@ -157,14 +154,10 @@ describe(
             });
         });
 
-        knownFailure(
-            "#2921",
-            "the cells core has no maskLabel on a point",
-            'point label with maskLabel="true" has an opaque mask background',
-            () => {
-                const pointLabel = "POINT_MASKED_LABEL";
+        it('point label with maskLabel="true" has an opaque mask background', () => {
+            const pointLabel = "POINT_MASKED_LABEL";
 
-                postDoenetML(`
+            postDoenetML(`
   <text name="loaded">loaded</text>
 
   <graph name="g" xMin="-10" xMax="10" yMin="-10" yMax="10">
@@ -175,34 +168,26 @@ describe(
   </graph>
         `);
 
-                cy.get("#loaded").should("have.text", "loaded");
+            cy.get("#loaded").should("have.text", "loaded");
 
-                cy.window().should((win) => {
-                    const graph = win.document.querySelector(cesc("#g"));
-                    expect(graph, "graph").to.not.equal(null);
+            cy.window().should((win) => {
+                const graph = win.document.querySelector(cesc("#g"));
+                expect(graph, "graph").to.not.equal(null);
 
-                    const labelElement = findLabelElement(graph, pointLabel);
-                    expect(labelElement, `label ${pointLabel}`).to.not.equal(
-                        undefined,
-                    );
+                const labelElement = findLabelElement(graph, pointLabel);
+                expect(labelElement, `label ${pointLabel}`).to.not.equal(
+                    undefined,
+                );
 
-                    assertBackgroundIsOpaque(
-                        labelElement,
-                        `masked point label`,
-                    );
-                });
-            },
-        );
+                assertBackgroundIsOpaque(labelElement, `masked point label`);
+            });
+        });
 
-        knownFailure(
-            "#2921",
-            "the cells core has no maskLabel on a point",
-            'point label with maskLabel="true" keeps an opaque mask background in dark mode',
-            () => {
-                const pointLabel = "POINT_MASKED_LABEL_DARK";
+        it('point label with maskLabel="true" keeps an opaque mask background in dark mode', () => {
+            const pointLabel = "POINT_MASKED_LABEL_DARK";
 
-                postDoenetML(
-                    `
+            postDoenetML(
+                `
   <text name="loaded">loaded</text>
 
   <graph name="g" xMin="-10" xMax="10" yMin="-10" yMax="10">
@@ -212,40 +197,35 @@ describe(
     </point>
   </graph>
         `,
-                    "dark",
+                "dark",
+            );
+
+            cy.get("#loaded").should("have.text", "loaded");
+            cy.get('[data-theme="dark"]').should("exist");
+
+            cy.window().should((win) => {
+                const graph = win.document.querySelector(cesc("#g"));
+                expect(graph, "graph").to.not.equal(null);
+
+                const labelElement = findLabelElement(graph, pointLabel);
+                expect(labelElement, `label ${pointLabel}`).to.not.equal(
+                    undefined,
                 );
 
-                cy.get("#loaded").should("have.text", "loaded");
-                cy.get('[data-theme="dark"]').should("exist");
+                // In dark mode the mask background resolves `var(--canvas)` to the
+                // dark canvas color, which must still be opaque (not transparent)
+                // so the label stays legible over axes/grid lines.
+                assertBackgroundIsOpaque(
+                    labelElement,
+                    `dark-mode masked point label`,
+                );
+            });
+        });
 
-                cy.window().should((win) => {
-                    const graph = win.document.querySelector(cesc("#g"));
-                    expect(graph, "graph").to.not.equal(null);
+        it('stand-alone label with maskLabel="true" has an opaque mask background', () => {
+            const labelText = "STANDALONE_MASKED_LABEL";
 
-                    const labelElement = findLabelElement(graph, pointLabel);
-                    expect(labelElement, `label ${pointLabel}`).to.not.equal(
-                        undefined,
-                    );
-
-                    // In dark mode the mask background resolves `var(--canvas)` to the
-                    // dark canvas color, which must still be opaque (not transparent)
-                    // so the label stays legible over axes/grid lines.
-                    assertBackgroundIsOpaque(
-                        labelElement,
-                        `dark-mode masked point label`,
-                    );
-                });
-            },
-        );
-
-        knownFailure(
-            "#2921",
-            "the cells core has no anchor or maskLabel on a label",
-            'stand-alone label with maskLabel="true" has an opaque mask background',
-            () => {
-                const labelText = "STANDALONE_MASKED_LABEL";
-
-                postDoenetML(`
+            postDoenetML(`
   <text name="loaded">loaded</text>
 
   <graph name="g" xMin="-10" xMax="10" yMin="-10" yMax="10">
@@ -253,23 +233,22 @@ describe(
   </graph>
         `);
 
-                cy.get("#loaded").should("have.text", "loaded");
+            cy.get("#loaded").should("have.text", "loaded");
 
-                cy.window().should((win) => {
-                    const graph = win.document.querySelector(cesc("#g"));
-                    expect(graph, "graph").to.not.equal(null);
+            cy.window().should((win) => {
+                const graph = win.document.querySelector(cesc("#g"));
+                expect(graph, "graph").to.not.equal(null);
 
-                    const labelElement = findLabelElement(graph, labelText);
-                    expect(labelElement, `label ${labelText}`).to.not.equal(
-                        undefined,
-                    );
+                const labelElement = findLabelElement(graph, labelText);
+                expect(labelElement, `label ${labelText}`).to.not.equal(
+                    undefined,
+                );
 
-                    assertBackgroundIsOpaque(
-                        labelElement,
-                        `masked standalone label`,
-                    );
-                });
-            },
-        );
+                assertBackgroundIsOpaque(
+                    labelElement,
+                    `masked standalone label`,
+                );
+            });
+        });
     },
 );
