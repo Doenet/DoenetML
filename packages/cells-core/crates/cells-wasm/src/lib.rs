@@ -538,6 +538,14 @@ impl Core {
         self.apply(&reqs, &[])
     }
 
+    /// Holds every `<sort>`'s order where it is (`on`), as a reader's drag
+    /// opens, or lets it follow its operands again, as it ends (ADR 0120's
+    /// drag identity, #4314). Returns the changed cell indices, as
+    /// `request` does.
+    pub fn pin_sorts(&mut self, on: bool) -> Vec<u32> {
+        self.act(|doc| doc.pin_sorts(on))
+    }
+
     /// `request`, made by a reader of component `comp`, an input: refused
     /// while `comp` is disabled (ADR 0122), whichever cells it names.
     pub fn request_from(&mut self, comp: u32, cells: &[u32], values: &[f64]) -> Vec<u32> {

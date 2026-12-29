@@ -36,6 +36,8 @@ import type {
     Position,
     PropertyRequest,
     ReferenceShown,
+    RequestOptions,
+    Drag,
     Snapshot,
     SourceNodeIdx,
     Tree,
@@ -71,6 +73,8 @@ export type {
     Point,
     Position,
     PropertyRequest,
+    RequestOptions,
+    Drag,
     ReferenceDiagnostic,
     ReferenceShown,
     ReferenceSite,
@@ -129,8 +133,15 @@ export interface DoenetDocument {
      * leave out. A math may be given as `{ latex }`, the LaTeX a math
      * input's editor holds, read as the input reads it (#3597): on a
      * `<mathInput>`'s `value` it is typed and entered, as Enter enters it.
+     *
+     * The moves of a reader's drag carry `options.drag`: one id for every
+     * move of the drag, and `end` on its last, or on a call of no changes
+     * at the release (A20). While it is open, a `<sort>` keeps the order
+     * it had as the drag opened (#4314); a new id, a request with no drag
+     * and any verb end it, and an end of a drag that isn't open does
+     * nothing. A host saves and records events once a drag ends.
      */
-    request(changes: PropertyRequest[]): Update;
+    request(changes: PropertyRequest[], options?: RequestOptions): Update;
     /**
      * Submit one answer, or every answer not just submitted, of the
      * document or of a container with section-wide check work, as its

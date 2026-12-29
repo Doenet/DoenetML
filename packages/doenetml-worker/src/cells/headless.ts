@@ -39,6 +39,7 @@ import { FATAL_PREFIX } from "../../../doenetml-core/src/cells/document";
 import type {
     Update,
     DoenetDocument,
+    Drag,
     Flags,
     PropertyRequest,
     Snapshot,
@@ -610,8 +611,14 @@ function runAction(
     { componentIdx: c, actionName, args = {} }: HeadlessAction,
     typedLatex: Map<number, TypedLatex>,
 ): Update | undefined {
+    // A move of a reader's drag names the drag, and its last move ends it
+    // (ADR 0120 A20): the request carries it.
+    const drag = dragOf(args.drag);
     const request = (...changes: Omit<PropertyRequest, "component">[]) =>
-        doc.request(changes.map((change) => ({ component: c, ...change })));
+        doc.request(
+            changes.map((change) => ({ component: c, ...change })),
+            drag && { drag },
+        );
     /** The edit typed into input `c` entered: a request for `value` of
      * its `immediateValue`, when they differ (an edit made stale by a
      * change of `value` is `value` again). With nothing typed into it, the
@@ -1076,6 +1083,14 @@ function readCoreInfo(coreInfo: unknown): CellsCoreInfo {
     } catch {
         return {};
     }
+}
+
+/** The drag an action's args name (`{ id, end? }`), or none. */
+function dragOf(arg: unknown): Drag | undefined {
+    if (typeof arg !== "object" || arg === null) return undefined;
+    const { id, end } = arg as { id?: unknown; end?: unknown };
+    if (typeof id !== "number" || !Number.isFinite(id)) return undefined;
+    return end === true ? { id, end: true } : { id };
 }
 
 /** A renderer's action on `doc`, as the viewer sends it: the bridge's

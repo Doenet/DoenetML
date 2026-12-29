@@ -405,6 +405,15 @@ keeps none of it. The tree then shows where
 the value actually landed: a point dragged against a constraint is sent
 where the constraint put it.
 
+A reader's drag names itself: each move is a request with
+`{ drag: { id } }` as its second argument, the same `id` for every move of
+the drag, and the release adds `end: true`, with its last changes or none
+(`doc.request([], { drag: { id, end: true } })`). While a drag is open, a
+`<sort>` keeps the order it had as the drag opened, so the point a drag
+started on stays the one it moves. A new id, a request with no drag, or
+any verb ends an open drag; an end of a drag that isn't open changes
+nothing. Save and record events once a drag ends.
+
 ### The verbs
 
 | Call | What it does |

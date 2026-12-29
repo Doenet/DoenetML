@@ -775,7 +775,7 @@ LISTS-1.3.
 
 **Related.** LISTS-1.3, LISTS-2.3, LISTS-1.4, INTERACTION-1.2.
 
-**Status.** Known violations: #4314 (both cores: once one drag of a sorted point passes its
+**Status.** Known violations: #4314 (the JavaScript core: once one drag of a sorted point passes its
 neighbor, the rest of the drag moves the neighbor), #3178 (the JavaScript core: no warning at an
 input bound to a collected entry that is fixed), #5313 (both cores: a change to the tail of an entry
 that is a vector written with its head moves the vector whole, or does nothing), #4856, #4920 and
@@ -1040,11 +1040,6 @@ expectedFailures:
   js:
     ref: "#4314"
     reason: "once the point grabbed passes its neighbor, the rest of the drag moves the neighbor"
-    fails:
-      - "after step 1 (drag): shows"
-  cells:
-    ref: "#4314"
-    reason: "as on the JavaScript core: once the point grabbed passes its neighbor, the rest of the drag moves the neighbor"
     fails:
       - "after step 1 (drag): shows"
 ```

@@ -13,7 +13,7 @@ no target is an error: cells 6 · essential 0 · constant 6 · instrs 0 · compo
 no values to look through is a warning, and no position: cells 6 · essential 0 · constant 6 · instrs 0 · components 3
 texts compare as text, a referenced text list too: cells 27 · essential 0 · constant 27 · instrs 0 · components 10
 text values out of text order are warned of: cells 10 · essential 0 · constant 10 · instrs 0 · components 2
-items written out of order in components or a named list are warned of: cells 58 · essential 7 · constant 46 · instrs 5 · components 23
+items written out of order in components or a named list are warned of: cells 66 · essential 11 · constant 42 · instrs 13 · components 23
 booleans compare false before true: cells 10 · essential 0 · constant 10 · instrs 0 · components 4
 a target on argMin is refused: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
 argMax and argMin show their positions: cells 15 · essential 0 · constant 15 · instrs 0 · components 6

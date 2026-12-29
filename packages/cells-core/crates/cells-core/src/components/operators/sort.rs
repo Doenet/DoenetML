@@ -74,6 +74,11 @@ component! {
         // `(x, y)`, row `k`'s anchor its `k`-th, saved, so a reload keeps
         // it; no prop an author names.
         rowAnchors: by_planner { private, written_by_action, expr_of: rowAnchors },
+        // 1 while a reader's drag holds its order where it was as the drag
+        // opened (#4314, ADR 0120 A20); `pinnedOrder` is that order. The
+        // document sets both (`Document::pin_sorts`); no prop an author
+        // names.
+        dragPin: by_planner { private, written_by_action },
     }
     list {
         names: [values],
@@ -81,7 +86,10 @@ component! {
         values: value of Any, entries: children,
         rendered: true,
         live: numComponents,
-        sequences: [componentOrder],
+        // The order shown, and the order a reader's drag holds it at
+        // (`dragPin`).
+        sequences: [componentOrder, pinnedOrder],
+        written: [pinnedOrder],
         own_hides: true,
     }
     // Whether a renderer shows the entries separated by commas, and
@@ -94,7 +102,7 @@ component! {
         sortVectorsBy: Text,
         sortByProp: Text,
     }
-    params { ROW_ANCHORS }
+    params { ROW_ANCHORS, DRAG_PIN, PINNED_ORDER }
     children: List,
     planner: Plan(plan),
 }
@@ -199,6 +207,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &order: &Order) -> Result<ElemWiring> {
         children: attrs.children,
     };
     let drawn = order == Order::Drawn;
+    let holds = holds_through_drags(drawn, &how.children);
     // Its operands components, objects or content, with no value (LISTS-2.5):
     // they themselves, drawn in its order.
     let by_prop = how
@@ -214,6 +223,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &order: &Order) -> Result<ElemWiring> {
             numItems: Wire::constant(n as f64),
             inOrderOfComponents: Wire::constant(1.0),
             rowAnchors: row_anchors(ctx),
+            dragPin: drag_pin(!drawn),
         });
         return Ok(wiring);
     }
@@ -224,6 +234,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &order: &Order) -> Result<ElemWiring> {
         numItems: Source::own(Props::PORTS.numComponents).into(),
         inOrderOfComponents: Wire::constant(0.0),
         rowAnchors: row_anchors(ctx),
+        dragPin: drag_pin(holds),
     });
     Ok(wiring)
 }
@@ -432,6 +443,7 @@ fn wire_components(
         )));
     }
     let order = order_ports(&mut wiring, drawn, &keys);
+    let order = held_while_dragged(&mut wiring, order, !drawn);
     // Its entries are the positions shown, as a `<sortIndices>`'s, which
     // no request changes; its rows are the components themselves, which
     // it draws in that order.
@@ -622,6 +634,7 @@ pub(crate) fn wire_order(
     {
         how.children.clear();
     }
+    let holds = holds_through_drags(out != Out::Sorted, &how.children);
     let by_component = how.sortByComponent;
     let by_tail = how
         .sortVectorsBy
@@ -882,6 +895,10 @@ pub(crate) fn wire_order(
             order_ports(&mut wiring, false, &keys)
         } else {
             order_ports(&mut wiring, drawn, &keys)
+        };
+        let order = match out {
+            Out::Indices => order,
+            _ => held_while_dragged(&mut wiring, order, holds),
         };
         if !counts.is_empty() {
             let live = {
@@ -1620,6 +1637,56 @@ fn order_ports(wiring: &mut ElemWiring, drawn: bool, keys: &[Port]) -> Vec<Port>
     };
     let head = wiring.hidden(Source::computed(spec, keys.to_vec()));
     wiring.outputs(head, n)
+}
+
+/// A sort's order, held where it was while a reader drags (#4314): each
+/// position shows its `pinnedOrder` while `dragPin` is set, else the order
+/// the operands compare to. The document sets the pin as a drag opens,
+/// with the order shown then, and clears it as the drag ends
+/// (`Document::pin_sorts`), so one drag of a sorted point past its
+/// neighbor keeps moving the point it started on. One that never `holds`
+/// needs none: a shuffle's, drawn at load, and a sort's of literals alone.
+fn held_while_dragged(wiring: &mut ElemWiring, order: Vec<Port>, holds: bool) -> Vec<Port> {
+    if !holds {
+        let positions = (1..=order.len())
+            .map(|k| Wire::constant(k as f64))
+            .collect();
+        wiring.set_sequence("pinnedOrder", positions);
+        return order;
+    }
+    let n = order.len() as u32;
+    wiring.set_sequence(
+        "pinnedOrder",
+        (0..n)
+            .map(|k| Wire::given(GivenId::ParamAt(param::PINNED_ORDER, k), f64::from(k + 1)))
+            .collect(),
+    );
+    let pinned = wiring.sequence_ports("pinnedOrder");
+    let pick = wiring.hidden(Source::computed_k(OpSpec::Add, Props::PORTS.dragPin, 1.0));
+    (order.iter().zip(pinned))
+        .map(|(&computed, held)| {
+            wiring.hidden(Source::computed(
+                OpSpec::Vec(VecOp::Choose { n: 2 }),
+                vec![pick, computed, held],
+            ))
+        })
+        .collect()
+}
+
+/// A sort's `dragPin`, which the document sets while a reader drags, where
+/// its order `holds`; else 0 always.
+fn drag_pin(holds: bool) -> Wire {
+    if holds {
+        Wire::given(GivenId::Param(param::DRAG_PIN), 0.0)
+    } else {
+        Wire::constant(0.0)
+    }
+}
+
+/// Whether a sort's order can change while a reader drags, so a drag holds
+/// it: a shuffle's never does, nor a sort's of literal text alone.
+fn holds_through_drags(drawn: bool, children: &[ListPiece]) -> bool {
+    !drawn && children.iter().any(|p| !matches!(p, ListPiece::Text(_)))
 }
 
 /// Whether `text` is a number written as a decimal (`3`, `-0.5`), which a

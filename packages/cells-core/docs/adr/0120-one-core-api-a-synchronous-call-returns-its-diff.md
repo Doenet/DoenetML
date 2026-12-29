@@ -580,13 +580,13 @@ refuses snaps back, as Enter does. A math input's `value` is a plain write
 of its `expr`, as the bridge writes what is entered with its text. Which
 request runs which actions is the core's (`Built::write_actions`).
 
-**A drag is plain requests.** Mid-drag, the dragged position is the
-position, and each move is an ordinary request. Skipping saves and events
+**A drag is requests that name it** (amended by A20). Mid-drag, the
+dragged position is the position, and each move is an ordinary request
+that carries the drag's id; its end says so. Skipping saves and events
 during a drag is the wrapper's job: it debounces saves on `stateChanged` and
-records one event for a drag, at its end. Nothing in the cells core depends
-on a drag being in progress: the prototype's number line sends a
-`transient` argument that the bridge drops, and superseding stale moves is
-already the worker's (`session.ts`), not the core's.
+records one event for a drag, at its end. Superseding stale moves is the
+worker's (`session.ts`), not the core's. The one thing the core does with a
+drag is keep a `<sort>`'s order while it is open (A20).
 
 The core decides each requested change the way its tick already does:
 carried out exactly, projected onto what is allowed (a point attracted to a
@@ -964,7 +964,8 @@ these change:
 
 - A call returns its diff and everything else it produced. There is no
   callback and no subscription.
-- There are no renderer action names and no `transient` flag. A consumer
+- There are no renderer action names and no `transient` flag (a drag's
+  moves name the drag instead, A20). A consumer
   requests property values and uses three verbs, a closed set; the cells core's named widget actions become writes
   of whole values.
 - A consumer passes DoenetML source, never a DAST, and fetches external
@@ -2025,3 +2026,32 @@ update, snapshot**.
    cells worker and its events, the prototype's answer-response counts)
    moved onto it (A12); the `Call`
    type, `doc.call` and `core.release` (A13).
+
+#### A20. A drag's moves name it
+
+Decided 2026-12-29 (P1, the orchestrator; #3346, #4314). `request` takes a
+second argument, `request(changes, { drag: { id, end? } })`, the one call
+path for a reader's drag: each move of one drag carries the same `id` (the
+press's timestamp, say), and the release carries `end: true`, with its last
+changes or with none.
+
+- While a drag is open, every `<sort>` keeps the order it had as the drag
+  opened, so a drag of a sorted point past its neighbor keeps moving the
+  point it started on (`lists.md`, #4314). A `<shuffle>` is drawn at load
+  and needs none, nor does a sort of literal text alone. The order is held
+  in state of the sort's own: `dragPin`, a private prop, and
+  `pinnedOrder`, a named sequence, which `Document::pin_sorts` sets as the
+  drag opens and clears as it ends, one tick each, whose changes the
+  update reports as a request's. Each such sort costs one essential cell
+  and one choice per entry more.
+- A new id, a request with no drag, and any verb end an open drag first.
+  An `end` with no changes, of a drag that isn't open, changes nothing:
+  a renderer that missed the press or sent the end twice does no harm.
+- The held order is saved with the state, but a load or `restore` opens
+  no drag: a state saved mid-drag comes back with every sort following
+  its operands.
+- Nothing else in the core depends on a drag. A host skips saves and
+  events until the end, as before; the end is now named rather than
+  guessed from a pause.
+- The prototype's renderer actions carry the same object as `args.drag`
+  (`_rendererAction`), until they become requests (migration step 9).

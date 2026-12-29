@@ -813,6 +813,43 @@ describe("property requests", () => {
         doc.dispose();
     });
 
+    it("keeps a sort's order through one drag, until it ends (A20, #4314)", () => {
+        const doc = core.createDocument();
+        doc.load({
+            source: `<graph>
+                <point name="A">(1,1)</point>
+                <point name="B">(3,1)</point>
+                <sort name="s" sortByComponent="1">$A $B</sort>
+            </graph>
+            <point name="P" extend="$s[1]" />`,
+        });
+        const [A, B, P] = ["A", "B", "P"].map((n) => idOf(doc, n));
+        const x = (c: number) => doc.readProperties(c, ["x"]).x;
+        const drag = { id: 7 };
+        doc.request([{ component: P, property: "coords", value: [4, 5] }], {
+            drag,
+        });
+        expect([x(A), x(B), x(P)]).toEqual([4, 3, 4]);
+        // Past B, the drag still moves the point it started on.
+        doc.request([{ component: P, property: "coords", value: [5, 5] }], {
+            drag,
+        });
+        expect([x(A), x(B), x(P)]).toEqual([5, 3, 5]);
+        // An end of a drag that isn't open does nothing.
+        doc.request([], { drag: { id: 8, end: true } });
+        expect(x(P)).toBe(5);
+        // Its end lets the sort follow its operands again.
+        doc.request([], { drag: { ...drag, end: true } });
+        expect(x(P)).toBe(3);
+        // A request of no drag ends an open one, as any verb does.
+        doc.request([{ component: P, property: "coords", value: [6, 1] }], {
+            drag: { id: 9 },
+        });
+        expect([x(A), x(B), x(P)]).toEqual([5, 6, 6]);
+        doc.request([]);
+        expect(x(P)).toBe(5);
+    });
+
     it("says per item what may be written where a list's items differ", () => {
         const doc = core.createDocument();
         doc.load({

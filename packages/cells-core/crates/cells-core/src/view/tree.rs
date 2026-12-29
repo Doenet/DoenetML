@@ -11,7 +11,7 @@ use super::kinds::{
     BLOCK, LIST_LIKE, OMITTED, PER_SCOPE, TEXT_STYLED, TRANSPARENT, UNLISTED, WRAPPED, is,
     shows_items,
 };
-use super::read::{Reader, hidden_by_hide, is_tag, list_cells, prop_cell};
+use super::read::{Reader, hidden_by_hide, is_tag, prop_cell};
 use super::values::stands_as_shown;
 use super::{View, element_ref};
 
@@ -1124,14 +1124,11 @@ pub(super) fn ordered_items<'d>(
     }
     let mut items = Vec::new();
     flat(doc, children, &mut items);
-    let cells = list_cells(doc, k);
-    // A capped list's hide sequence comes after its named sequences
-    // (ADR 0086), and its own-hide sequence after that (#2982): the
-    // order is before them.
-    let shape = crate::components::ListShape::new(doc.component_type(k), None);
-    let n_cells = doc.comp_cells(k).len();
-    let hides = shape.hide_slots(n_cells).len() + shape.own_hide_slots(n_cells).len();
-    let cells = &cells[..cells.len().saturating_sub(hides)];
+    // Its order, `componentOrder`, after its entries, which are its order
+    // too: the two, by name, since a sort's order a drag holds comes after
+    // them (ADR 0120 A20).
+    let order_cells = doc.prop_cells(k, "componentOrder").unwrap_or_default();
+    let cells: Vec<crate::CellIdx> = order_cells.iter().chain(&order_cells).copied().collect();
     let n = items.len();
     // As JavaScript's `slice(cells.length - n)`.
     let len = cells.len();

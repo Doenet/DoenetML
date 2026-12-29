@@ -1472,9 +1472,11 @@ impl ComponentType {
                 ("products", Is(Math)),
             ],
             SelectFromSequence => &[("value", ByElement)],
-            // The order its items are shown in (ADR 0053).
+            // The order its items are shown in (ADR 0053), and the order a
+            // reader's drag holds a sort's at (ADR 0120 A20).
             Sort | Shuffle => &[
                 ("componentOrder", ListOf(Integer)),
+                ("pinnedOrder", ListOf(Integer)),
                 ("inOrderOfComponents", Is(Boolean)),
             ],
             Intersection | CappedPointList => &[],

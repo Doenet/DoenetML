@@ -74,6 +74,8 @@ import type {
     LocaleData,
     PathResolution,
     PropertyRequest,
+    RequestOptions,
+    Drag,
     ReferenceShown,
     RefusalReason,
     RefusedRequest,
@@ -194,6 +196,14 @@ const NAVIGATED_DIVISIONS = new Set([
     "givenAnswer",
 ]);
 
+/** A drag a renderer action's args name (`{ id, end? }`), or none. */
+function dragOf(arg: unknown): Drag | undefined {
+    if (typeof arg !== "object" || arg === null) return undefined;
+    const { id, end } = arg as { id?: unknown; end?: unknown };
+    if (typeof id !== "number" || !Number.isFinite(id)) return undefined;
+    return end === true ? { id, end: true } : { id };
+}
+
 /** Whether a hold refuses a write of `cells`, prop `prop` of `c`. One
  * point's coordinates: every one held. A shape's points: any one point
  * whose coordinates are all held, as a vertex from a fixed point keeps the
@@ -281,6 +291,9 @@ export class CellsDocument implements DoenetDocument {
     _sentDiagnostics = "";
     /** The fatal result every call returns until the next load. */
     _fatal: Update | undefined;
+    /** The id of a reader's drag still open: its moves keep every sort's
+     * order where it was as it opened (ADR 0120, A20; #4314). */
+    _openDrag: number | undefined;
     /** Why the last load could not restore the state it was given. */
     _unrestorable: string | undefined;
     /** The references the load declared, to show (`showReference`). */
@@ -383,6 +396,7 @@ export class CellsDocument implements DoenetDocument {
      * in place of `input.snapshot`. */
     _loadFrom(input: LoadInput, parsed?: DastRoot, rawState?: string): Update {
         this._fatal = undefined;
+        this._openDrag = undefined;
         this._source = input.source;
         this._externals = { ...(input.externals ?? {}) };
         this._flags = { ...(input.flags ?? {}) };
@@ -541,10 +555,17 @@ export class CellsDocument implements DoenetDocument {
         return this._reload(snapshot.state, { refuseUnrestorable: true });
     }
 
-    request(asked: PropertyRequest[]): Update {
+    request(asked: PropertyRequest[], options?: RequestOptions): Update {
         if (this._fatal) return this._fatal;
         const bridge = this._loaded();
         bridge.table.sync();
+        // A reader's drag (A20): its first move holds every sort's order
+        // where it is, until it ends; a new id, or a request of none, ends
+        // an open one. An end of a drag that isn't open does nothing.
+        const drag = options?.drag;
+        const opened = this._openDragFor(bridge, drag, asked.length === 0);
+        if (typeof opened === "object") return opened;
+        const pinned = opened;
         const changes = dragRules(bridge, asked);
         const refusedRequests: RefusedRequest[] = [];
         // The changes on points (a point's coordinates, a list of points or
@@ -738,14 +759,54 @@ export class CellsDocument implements DoenetDocument {
             });
             if (failedAct) return failedAct;
         }
+        if (drag?.end && this._openDrag === drag.id) {
+            const closed = this._closeDrag(bridge);
+            if (closed) return closed;
+        }
         const result = this._result({
-            snapshotChanged: any || acts.length > 0,
+            snapshotChanged: any || acts.length > 0 || pinned,
         });
         result.refusedRequests = [
             ...refusedRequests,
             ...result.refusedRequests,
         ];
         return result;
+    }
+
+    /** Before the changes of a call that `drag` says are a drag's move:
+     * a new id ends an open drag and opens this one, holding every sort's
+     * order where it is, and no drag ends an open one (A20). An end of a
+     * drag that isn't open, with no changes, changes nothing. Whether a
+     * drag opened, or the failed update. */
+    _openDragFor(
+        bridge: CellsBridge,
+        drag: Drag | undefined,
+        empty: boolean,
+    ): boolean | Update {
+        if (this._openDrag === drag?.id) return false;
+        // An end of a drag that isn't open, with no move, is no call of
+        // that drag's: the open one stays open.
+        if (drag?.end && empty) return false;
+        const closed = this._closeDrag(bridge);
+        if (closed) return closed;
+        if (drag === undefined) return false;
+        const failed = this._run(() =>
+            this._tick(bridge, bridge.core.pin_sorts(true)),
+        );
+        if (failed) return failed;
+        this._openDrag = drag.id;
+        bridge.table.sync();
+        return true;
+    }
+
+    /** Ends the reader's drag that is open, if one is: every sort follows
+     * its operands again (A20). The failed update, if the tick fails. */
+    _closeDrag(bridge: CellsBridge): Update | undefined {
+        if (this._openDrag === undefined) return undefined;
+        this._openDrag = undefined;
+        return this._run(() =>
+            this._tick(bridge, bridge.core.pin_sorts(false)),
+        );
     }
 
     submit(answer?: ComponentIdx): Update {
@@ -908,6 +969,13 @@ export class CellsDocument implements DoenetDocument {
         const bridge = this._loaded();
         let ticked = false;
         const start = performance.now();
+        // A move of a reader's drag names it (`args.drag`, A20), as a
+        // request's options do.
+        const drag = dragOf(action.args?.drag);
+        bridge.table.sync();
+        const opened = this._openDragFor(bridge, drag, false);
+        if (typeof opened === "object") return opened;
+        if (opened) ticked = true;
         const failed = this._run(() => {
             bridge.table.sync();
             const c = bridge._componentById.get(action.componentIdx);
@@ -1006,6 +1074,11 @@ export class CellsDocument implements DoenetDocument {
             ticked = true;
         });
         if (failed) return failed;
+        if (drag?.end && this._openDrag === drag.id) {
+            const closed = this._closeDrag(bridge);
+            if (closed) return closed;
+            ticked = true;
+        }
         const tickedAt = performance.now();
         const result = this._result({ snapshotChanged: ticked });
         if (ticked) {
@@ -1365,6 +1438,9 @@ export class CellsDocument implements DoenetDocument {
             return this._refused("The document is read only.");
         }
         let outcome: boolean | string = false;
+        // Any verb ends a reader's drag that is open (A20).
+        const closed = this._closeDrag(bridge);
+        if (closed) return closed;
         const failed = this._run(() => {
             bridge.table.sync();
             outcome = act(bridge);
@@ -2006,6 +2082,10 @@ export class CellsDocument implements DoenetDocument {
         if (this._styleOverrides !== undefined) {
             bridge.core.set_style_overrides(this._styleOverrides);
         }
+        // A state saved mid-drag comes back with no drag open (A20): every
+        // sort follows its operands, before anything reads it.
+        this._openDrag = undefined;
+        bridge.core.pin_sorts(false);
         // The tree is the core's own (ADR 0120, step 5): it withholds
         // what the display flags hide, so a change of them reloads.
         if (this._render) this._enableView(bridge);

@@ -33,6 +33,61 @@ impl Document {
         self.request_with_groups(requests, &[])
     }
 
+    /// Holds every `<sort>`'s order where it is (`on`), as a reader's drag
+    /// opens, or lets it follow its operands again, as the drag ends
+    /// (#4314, ADR 0120's drag identity): one drag of a sorted point past
+    /// its neighbor keeps moving the point it started on. One tick, no
+    /// reader's: what it changes is reported as a request's is.
+    pub fn pin_sorts(&mut self, on: bool) -> TickOutcome {
+        let want = if on { 1.0 } else { 0.0 };
+        let mut requests = Vec::new();
+        for c in 0..self.n_components() {
+            let comp = CompIdx::new(c as u32);
+            let ty = self.component_type(comp);
+            // An element that holds its order through a drag has a pin,
+            // which a shuffle's, a constant, never moves.
+            let Some(pi) = ty.prop_index("dragPin") else {
+                continue;
+            };
+            let cells = self.comp_cells(comp);
+            let Some(&pin) = cells.get(pi) else {
+                continue;
+            };
+            if self.is_const(pin) || self.cells[pin.index()] == want {
+                continue;
+            }
+            if on {
+                // Held at the order shown now. The element's own shape: a
+                // sort of points has entries of its own (ADR 0053).
+                let shape = self.components.shape(comp);
+                let names = shape.sequences();
+                let slots = |name: &str| {
+                    let i = names.iter().position(|s| *s == name);
+                    (i.map_or(0..0, |i| shape.sequence_slots(cells.len(), i)))
+                        .filter_map(|pi| cells.get(pi).copied())
+                        .collect::<Vec<_>>()
+                };
+                for (held, shown) in slots("pinnedOrder")
+                    .into_iter()
+                    .zip(slots("componentOrder"))
+                {
+                    requests.push(Request {
+                        cell: held,
+                        value: self.cells[shown.index()],
+                    });
+                }
+            }
+            requests.push(Request {
+                cell: pin,
+                value: want,
+            });
+        }
+        if requests.is_empty() {
+            return TickOutcome::default();
+        }
+        self.tick(&requests, &[], false)
+    }
+
     /// Requests a reader made of component `comp`, an input: refused, all
     /// in `dropped`, while `comp` is disabled (INHERITANCE-1.4, ADR 0122)
     /// and they ask for more than a move of it in a graph,

@@ -1771,6 +1771,7 @@ macro_rules! component {
                 $(, rendered: $lvrendered:literal)?
                 $(, live: $lvlive:ident)?
                 $(, sequences: [$($lvseq:ident),+ $(,)?])?
+                $(, written: [$($lvwritten:ident),+ $(,)?])?
                 $(, sequence_live: [$($lvslseq:ident : $lvsllive:ident),+ $(,)?])?
                 $(, own_hides: $lvownhides:literal)?
                 $(, named: [$($lvnamed:ident),+ $(,)?])? $(,)?)?
@@ -1938,7 +1939,7 @@ macro_rules! component {
                         $($($(stringify!($lpseq),)+)?)?
                     ],
                     unnamed: &[$($($(stringify!($lcunnamed)),+)?)?],
-                    written: &[],
+                    written: &[$($($(stringify!($lvwritten)),+)?)?],
                     own_hides: $crate::components::define::component!(@flag $($($lvownhides)?)?),
                     named: &[$($($(stringify!($lvnamed)),+)?)?],
                     sequence_lives: &[

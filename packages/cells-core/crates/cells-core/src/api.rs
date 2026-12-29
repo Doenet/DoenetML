@@ -298,6 +298,37 @@ pub struct PropertyRequest {
     pub value: Value,
 }
 
+/// What a `request` call says beside its changes (ADR 0120, A20).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "tsify", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct RequestOptions {
+    /// The changes are a move of a reader's drag: each move of one drag
+    /// carries the same id, and its last, or a call of no changes at the
+    /// release, `end`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub drag: Option<Drag>,
+}
+
+/// One reader's drag, from press to release (ADR 0120, A20). While it is
+/// open, a `<sort>` keeps the order it had as it opened, so the point a
+/// drag started on stays the one it moves (#4314); a host saves and records
+/// once it ends. A new id, a request with no drag, or any other verb ends
+/// an open one; an end of a drag that isn't open does nothing.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "tsify", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct Drag {
+    /// The drag's id, the same for each of its moves: the press's
+    /// timestamp, say.
+    pub id: f64,
+    /// This is its last call.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub end: Option<bool>,
+}
+
 // --- Output -------------------------------------------------------------
 
 /// Everything a call produced, in one value (Decision 3). `changes` and
