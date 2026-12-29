@@ -6192,14 +6192,6 @@ name: a math from a sort or a shuffle holding one math is that math
 doenetML: |
     <setup><sort name="s"><math>3</math></sort><shuffle name="t"><math>4</math></shuffle></setup><p name="p"><math extend="$s"/>|<math extend="$t"/></p>
 expect: { showsOf: [{ name: p, shows: "3|4" }] }
-expectedFailures:
-    cells:
-        ref: "#5011"
-        reason: "a math from a sort or a shuffle holding one is an error, as from a list"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-e0064 at "<math extend=\"$s\"/>"'
-            - 'after the load: unexpected error doenet-e0064 at "<math extend=\"$t\"/>"'
 ```
 
 ```yaml case

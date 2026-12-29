@@ -3027,6 +3027,18 @@ impl Outlining<'_> {
                 referent,
             });
         }
+        // A value made from a sort or a shuffle written with one component
+        // is made from that one, as the current core's (#5011).
+        if !component_type.container()
+            && crate::components::PropType::Is(component_type)
+                .value_kind()
+                .is_some()
+            && self.ar.refs[p.index()].prop.is_none()
+            && self.ar.refs[p.index()].entries.is_empty()
+            && let Some(x) = self.sole_operand(t, p)
+        {
+            self.ar.ref_mut(p).steps.push(Step::Elem(x));
+        }
         if !component_type.container()
             && self.ar.refs[p.index()].prop.is_none()
             && !over_points(self)
@@ -3350,6 +3362,35 @@ impl Outlining<'_> {
             // Not a part the core makes, which no author names.
             .filter(|tag| !tag.starts_with('_'))
             .map(|tag| format!("`<{tag}>`"))
+    }
+
+    /// The one component a sort or a shuffle reference `p` names whole
+    /// holds, written as its only child among blank text; None for any
+    /// other reference.
+    fn sole_operand(&self, t: TemplateId, p: RefId) -> Option<ElemId> {
+        let plan = &self.ar.refs[p.index()];
+        if !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+            return None;
+        }
+        let (rt_t, re) = self.rd().static_target(&self.ar, t, p)?;
+        if plan.steps.last() != Some(&Step::Elem(re)) {
+            return None;
+        }
+        let of = &self.outlined(rt_t).elems[re.index()];
+        if !of.component_type.reads_literals_as_math() || !matches!(of.body, Body::Plain) {
+            return None;
+        }
+        let mut one = None;
+        for c in &of.children {
+            match *c {
+                Child::Text(s) if self.dast.strings.get(s).trim().is_empty() => {}
+                Child::Elem(x) if one.is_none() => one = Some(x),
+                _ => return None,
+            }
+        }
+        let x = one?;
+        let el = &self.outlined(rt_t).elems[x.index()];
+        (matches!(el.body, Body::Plain) && el.copy == Default::default()).then_some(x)
     }
 
     /// What a value `e` copied from an interface name of a conditional is
