@@ -6688,7 +6688,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#5164"
-        reason: "an input bound to a sequence value plus another under fixed=\"false\" has a warning the case doesn't list: the values match"
+        reason: "the values match; the core keeps on purpose the cells-request-lands-nowhere warning at an input whose change can never land, which the case doesn't list (spec question #5164, parked in #4057)"
         fails:
             - 'after the load: unexpected warning cells-request-lands-nowhere at "<mathInput name=\"i1\" bindValueTo=\"$r1[2]\"/>"'
             - 'after the load: unexpected warning cells-request-lands-nowhere at "<mathInput name=\"i2\" bindValueTo=\"$r2[2]\"/>"'

@@ -3505,7 +3505,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#5164"
-        reason: "the input bound to the sequence's entry warns that a change to it can never land, which the case doesn't list: the entry snaps back"
+        reason: "the values match; the core keeps on purpose the cells-request-lands-nowhere warning at an input whose change can never land, which the case doesn't list (spec question #5164, parked in #4057)"
         fails:
             - 'unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\">$a[1]</mathInput>"'
 ```
