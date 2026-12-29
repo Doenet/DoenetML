@@ -1493,7 +1493,7 @@ steps:
     - { do: typeText, name: c, value: hi, expect: { diagnostics: [{ level: warning, marks: <math>x</math> }, { level: warning, marks: <math>x</math> }, { level: warning, marks: <math>y</math> }, { level: warning, marks: <math>y</math> }] } }
     - { do: submit, name: c, expect: { shows: "[answer] [answer] [answer] 1", diagnostics: [{ level: warning, marks: <math>x</math> }, { level: warning, marks: <math>x</math> }, { level: warning, marks: <math>y</math> }, { level: warning, marks: <math>y</math> }] } }
 expectedFailures:
-    js: &runFails
+    js:
         ref: "#5232"
         reason: "the warning is at the answer that holds the misplaced math, not at it"
         fails:
@@ -1502,7 +1502,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0107 at "<answer><textInput/> <award><text>hello</text></award> <math>x</math></answer>"'
             - 'unexpected warning doenet-w0107 at "<answer><textInput/> <math>x</math> <award><text>hello</text></award> <math>y</math></answer>"'
             - 'unexpected warning doenet-w0107 at "<answer name=\"c\"><text>hello</text><award><text>hi</text></award><math>y</math></answer>"'
-    cells: *runFails
 ```
 
 ```yaml case
@@ -1658,12 +1657,6 @@ expect:
         - { level: warning, marks: <when>true</when> }
 expectedFailures:
     js:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'after the load: no warning at "<when>true</when>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<p><when>true</when></p>"'
-    cells:
         ref: "#5232"
         reason: "the warning is at the tag that holds the misplaced one, not at it"
         fails:

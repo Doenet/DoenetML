@@ -348,14 +348,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0107 at "<p><stylePalette palette=\"okabeIto\"/>a</p>"'
             - 'after the load: unexpected warning doenet-w0107 at "<graph><stylePalette palette=\"okabeIto\"/><point name=\"P\">(1,2)</point></graph>"'
             - 'after the load: unexpected warning doenet-w0107 at "<div><stylePalette palette=\"okabeIto\"/>b</div>"'
-    cells:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'after the load: no warning at "<stylePalette palette=\"okabeIto\"/>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<p><stylePalette palette=\"okabeIto\"/>a</p>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<graph><stylePalette palette=\"okabeIto\"/><point name=\"P\">(1,2)</point></graph>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<div><stylePalette palette=\"okabeIto\"/>b</div>"'
 ```
 
 ```yaml case

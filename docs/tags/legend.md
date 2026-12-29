@@ -654,11 +654,6 @@ expectedFailures:
         reason: "the warning is at the tag that holds the misplaced one, not at it"
         fails:
             - 'after the load: no warning at "<point>(1,2)</point>"'
-    cells:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'after the load: no warning at "<point>(1,2)</point>"'
 ```
 
 ### legend.outside-graph: a legend outside a graph isn't drawn, with a warning

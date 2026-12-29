@@ -988,12 +988,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<slider name=\"s\" initialValue=\"4\"/>"'
             - 'after the load: unexpected warning doenet-w0107 at "<graph><slider name=\"s\" initialValue=\"4\"/><point name=\"P\">($s,1)</point></graph>"'
-    cells:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'after the load: no warning at "<slider name=\"s\" initialValue=\"4\"/>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<graph><slider name=\"s\" initialValue=\"4\"/><point name=\"P\">($s,1)</point></graph>"'
 ```
 
 ```yaml case
@@ -1012,12 +1006,6 @@ steps:
           diagnostics: [{ level: warning, marks: '<slider name="s"/>' }]
 expectedFailures:
     js:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'no warning at "<slider name=\"s\"/>"'
-            - 'unexpected warning doenet-w0107 at "<p name=\"p\">a <slider name=\"s\"/> b $s</p>"'
-    cells:
         ref: "#5232"
         reason: "the warning is at the tag that holds the misplaced one, not at it"
         fails:

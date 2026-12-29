@@ -2243,12 +2243,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<p>para</p>"'
             - 'after the load: no warning at "<section>sec</section>"'
-    cells:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'after the load: no warning at "<p>para</p>"'
-            - 'after the load: no warning at "<section>sec</section>"'
 ```
 
 ```yaml case
@@ -4528,12 +4522,6 @@ expect:
         - { level: warning, marks: '<graph><point>(1,2)</point></graph>' }
 expectedFailures:
     js:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'after the load: no warning at "<graph><point>(1,2)</point></graph>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<p name=\"p\">a <graph><point>(1,2)</point></graph> b</p>"'
-    cells:
         ref: "#5232"
         reason: "the warning is at the tag that holds the misplaced one, not at it"
         fails:

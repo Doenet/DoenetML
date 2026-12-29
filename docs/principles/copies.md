@@ -4434,12 +4434,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<point>(1,2)</point>"'
             - 'after the load: unexpected warning doenet-w0107 at "<number copy=\"$n\"><point>(1,2)</point></number>"'
-    cells:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'after the load: no warning at "<point>(1,2)</point>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<number copy=\"$n\"><point>(1,2)</point></number>"'
 ```
 
 ```yaml case
@@ -4821,25 +4815,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0107 at "<text copy=\"$t\"><label>L</label></text>"'
             - 'unexpected warning doenet-w0107 at "<text copy=\"$t\">$lab</text>"'
             - 'unexpected warning doenet-w0107 at "<point copy=\"$P\"><circle/></point>"'
-    cells:
-        ref: "#4968, #5232"
-        reason: "what the tag doesn't take replaces its value or is an error, a label in a number is dropped, and the warning about a point is at the copy"
-        fails:
-            - 'no warning at "<point/>"'
-            - 'no warning at "<label>L</label>"'
-            - 'no warning at "$lab"'
-            - 'no warning at "<circle/>"'
-            - 'unexpected warning doenet-w0107 at "<number copy=\"$n\"><point/></number>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<number copy=\"$n\"><label>L</label></number>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<number copy=\"$n\"><circle/></number>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<text copy=\"$t\"><label>L</label></text>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<point copy=\"$P\"><circle/></point>"'
-            - 'after step 1 (reload): unexpected warning doenet-w0107 at "<number copy=\"$n\"><label>L</label></number>"'
-            - 'after step 1 (reload): unexpected warning doenet-w0107 at "<number copy=\"$n\"><circle/></number>"'
-            - 'after step 1 (reload): unexpected warning doenet-w0107 at "<text copy=\"$t\"><label>L</label></text>"'
-            - 'after step 1 (reload): unexpected warning doenet-w0107 at "<point copy=\"$P\"><circle/></point>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<text copy=\"$t\">$lab</text>"'
-            - 'after step 1 (reload): unexpected warning doenet-w0107 at "<text copy=\"$t\">$lab</text>"'
 ```
 
 ```yaml case

@@ -1618,12 +1618,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<p>no</p>"'
             - 'after the load: no warning at "<math>x</math>"'
-    cells:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'after the load: no warning at "<p>no</p>"'
-            - 'after the load: no warning at "<math>x</math>"'
 ```
 
 ```yaml case
@@ -1645,14 +1639,13 @@ expect:
               code: doenet-w0107,
           }
 expectedFailures:
-    js: &pgFails
+    js:
         ref: "#5232"
         reason: "the warning is at the tag that holds the misplaced one, not at it"
         fails:
             - 'after the load: no warning at "<point>(1,2)</point>"'
             - 'after the load: no warning at "<point>(3,4)</point>"'
             - 'after the load: unexpected warning doenet-w0107 at "<polygon name=\"pg\"><point>(1,2)</point><point>(3,4)</point></polygon>"'
-    cells: *pgFails
 ```
 
 ```yaml case
@@ -1671,16 +1664,6 @@ expect:
         - { level: warning, marks: <rectangle/> }
 expectedFailures:
     js:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'after the load: no warning at "<polygon vertices=\"(1,2) (3,4) (5,0)\"/>"'
-            - 'after the load: no warning at "<polyline vertices=\"(1,2) (3,4)\"/>"'
-            - 'after the load: no warning at "<rectangle/>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<p>x <polygon vertices=\"(1,2) (3,4) (5,0)\"/> y</p>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<p>u <polyline vertices=\"(1,2) (3,4)\"/> v</p>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<p>w <rectangle/> z</p>"'
-    cells:
         ref: "#5232"
         reason: "the warning is at the tag that holds the misplaced one, not at it"
         fails:
@@ -1724,14 +1707,6 @@ expectedFailures:
             - 'after the load: no warning at "<cell>C</cell>"'
             - 'after the load: unexpected warning doenet-w0107 at "<row><sequence from=\"1\" to=\"2\"/></row>"'
             - 'after the load: unexpected warning doenet-w0107 at "<tabular><row><cell>B</cell></row><cell>C</cell></tabular>"'
-    cells:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'after the load: no warning at "<sequence from=\"1\" to=\"2\"/>"'
-            - 'after the load: no warning at "<cell>C</cell>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<row><sequence from=\"1\" to=\"2\"/></row>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<tabular><row><cell>B</cell></row><cell>C</cell></tabular>"'
 ```
 
 ```yaml case
@@ -1753,14 +1728,6 @@ expectedFailures:
             - 'after the load: no warning at "<row><cell>C</cell></row>"'
             - 'after the load: no warning at "<row><cell>D</cell></row>"'
             - 'after the load: unexpected warning doenet-w0107 at "<p>u <row><cell>C</cell></row> v</p>"'
-    cells:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'after the load: no warning at "<cell>A</cell>"'
-            - 'after the load: no warning at "<row><cell>C</cell></row>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<p>x <cell>A</cell> y</p>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<p>u <row><cell>C</cell></row> v</p>"'
 ```
 
 ```yaml case
@@ -1772,14 +1739,6 @@ expect:
         - { level: warning, marks: <tabular><row><cell>2</cell></row></tabular> }
 expectedFailures:
     js:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'after the load: no warning at "<table><tabular><row><cell>1</cell></row></tabular></table>"'
-            - 'after the load: no warning at "<tabular><row><cell>2</cell></row></tabular>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<p>a <table><tabular><row><cell>1</cell></row></tabular></table> b</p>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<p>c <tabular><row><cell>2</cell></row></tabular> d</p>"'
-    cells:
         ref: "#5232"
         reason: "the warning is at the tag that holds the misplaced one, not at it"
         fails:
@@ -1814,16 +1773,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0107 at "<p>x <circle radius=\"1\"/> y</p>"'
             - 'after the load: unexpected warning doenet-w0107 at "<p>u <triangle/> v</p>"'
             - 'after the load: unexpected warning doenet-w0107 at "<p>w <regionHalfPlane/> z</p>"'
-    cells:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'after the load: no warning at "<circle radius=\"1\"/>"'
-            - 'after the load: no warning at "<triangle/>"'
-            - 'after the load: no warning at "<regionHalfPlane/>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<p>x <circle radius=\"1\"/> y</p>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<p>u <triangle/> v</p>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<p>w <regionHalfPlane/> z</p>"'
 ```
 
 ```yaml case
@@ -1836,12 +1785,6 @@ expect:
         s: { kind: spreadsheet, numRows: 1, numColumns: 1, rows: [[x]] }
 expectedFailures:
     js:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'after the load: no warning at "<spreadsheet name=\"s\" minNumRows=\"1\" minNumColumns=\"1\"><cell>x</cell></spreadsheet>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<p>a <spreadsheet name=\"s\" minNumRows=\"1\" minNumColumns=\"1\"><cell>x</cell></spreadsheet> b</p>"'
-    cells:
         ref: "#5232"
         reason: "the warning is at the tag that holds the misplaced one, not at it"
         fails:

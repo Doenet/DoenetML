@@ -593,10 +593,4 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<shortDescription>sd</shortDescription>"'
             - 'after the load: unexpected warning doenet-w0107 at "<section><shortDescription>sd</shortDescription><p>x</p></section>"'
-    cells:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'after the load: no warning at "<shortDescription>sd</shortDescription>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<section><shortDescription>sd</shortDescription><p>x</p></section>"'
 ```

@@ -31,12 +31,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no warning at "<description>A desc</description>"'
             - 'after the load: unexpected warning doenet-w0107 at "<p>And <description>A desc</description> here.</p>"'
-    cells:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'after the load: no warning at "<description>A desc</description>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<p>And <description>A desc</description> here.</p>"'
 ```
 
 ```yaml case
@@ -53,12 +47,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "<description>A desc</description>"'
-    cells:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'after the load: no warning at "<description>A desc</description>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<document><title>T</title><description>A desc</description><p>b</p></document>"'
 ```
 
 ```yaml case

@@ -372,12 +372,6 @@ expectedFailures:
         fails:
             - 'no warning at "<graph />"'
             - 'unexpected warning doenet-w0107 at "<p><graph /><ul><li>x: <answer name=\"ans\"><mathInput name=\"mi\" />x</answer> <feedback condition=\"$ans.numSubmissions > 1\">You answered at least twice</feedback></li><li><p>$ans.submittedResponse</p></li></ul></p>"'
-    cells:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'no warning at "<graph />"'
-            - 'unexpected warning doenet-w0107 at "<p><graph /><ul><li>x: <answer name=\"ans\"><mathInput name=\"mi\" />x</answer> <feedback condition=\"$ans.numSubmissions > 1\">You answered at least twice</feedback></li><li><p>$ans.submittedResponse</p></li></ul></p>"'
 ```
 
 ### feedback.award-condition: a condition reading an award changes with what the award was awarded

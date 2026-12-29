@@ -1060,7 +1060,13 @@ each now moved to the misplaced tag:
 
 The cases are in principles/diagnostics.md, copies.md, answers.md, and 17 tag pages.
 
-**Estimate:** M.
+**Status: done** (cells side, all 39 markers cleared). Further sites: lint's tags in a
+`<p>` that draw only in a graph (and a `<pre>`, which had no warning), what a graph, a
+legend, a polygon or a polyline doesn't draw, a slider in a graph or a paragraph, a style
+definition or palette, a description or short description, blocks in a label, what a
+tabular, a row or a spreadsheet doesn't use, a table in a paragraph, points in a number,
+a `<when>` in a `<p>`, and what follows an answer's run. An award's `<p>` stays at the award,
+as its case asks. The JavaScript core's markers stay.
 
 ## 23. An attribute value that can't be used is an error at the attribute (#5234, 63 markers)
 

@@ -529,13 +529,6 @@ expectedFailures:
             - 'after the load: no warning at "<styleDefinition styleNumber=\"2\" markerColor=\"green\"/>"'
             - 'after the load: unexpected warning doenet-w0107 at "<p><styleDefinition styleNumber=\"2\" markerColor=\"green\"/>a</p>"'
             - 'after the load: unexpected warning doenet-w0107 at "<graph><styleDefinition styleNumber=\"2\" markerColor=\"green\"/><point name=\"P\" styleNumber=\"2\">(1,2)</point></graph>"'
-    cells:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'after the load: no warning at "<styleDefinition styleNumber=\"2\" markerColor=\"green\"/>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<p><styleDefinition styleNumber=\"2\" markerColor=\"green\"/>a</p>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<graph><styleDefinition styleNumber=\"2\" markerColor=\"green\"/><point name=\"P\" styleNumber=\"2\">(1,2)</point></graph>"'
 ```
 
 ```yaml case

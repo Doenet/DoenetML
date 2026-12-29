@@ -555,12 +555,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<shortDescription>stray</shortDescription>"'
             - 'after the load: unexpected warning doenet-w0107 at "<p>And <shortDescription>stray</shortDescription> here.</p>"'
-    cells:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'after the load: no warning at "<shortDescription>stray</shortDescription>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<p>And <shortDescription>stray</shortDescription> here.</p>"'
 ```
 
 ```yaml case
