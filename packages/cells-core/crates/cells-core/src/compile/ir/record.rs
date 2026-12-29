@@ -2413,6 +2413,26 @@ impl Reader<'_> {
                     }
                 }
             }
+            // An array or a set (`center="[3, 4]"`) isn't coordinates: an
+            // error at the attribute, naming it and the tuple to write, and
+            // the point blank (DIAGNOSTICS-2.3, #3327, #4868).
+            AttrKind::Point
+                if let Some(text) = d
+                    .attr_children(a)
+                    .iter()
+                    .map(|&n| (d.kind(n) == NodeKind::Text).then(|| d.str(n)))
+                    .collect::<Option<String>>()
+                    && matches!(
+                        crate::components::geometry::point::not_coordinates(&text),
+                        Some(("array" | "set", _))
+                    ) =>
+            {
+                let error =
+                    crate::compile::read::not_coordinates_error(text.trim(), d.attr_name(a));
+                ar.error_at(node, &error);
+                let blank = || Source::constant(crate::program::MISSING);
+                AttrValue::Point(PointAttr::Point(GivenPoint::Tuple([blank(), blank()])))
+            }
             AttrKind::Point => AttrValue::Point(match self.plan_point_attr(ar, t, scope, a) {
                 Ok(p) => PointAttr::Point(p),
                 // Not a point (`center="A"`): the planner's to warn about

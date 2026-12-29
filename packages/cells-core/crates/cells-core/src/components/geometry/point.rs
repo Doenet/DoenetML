@@ -673,7 +673,7 @@ fn as_coordinate(ctx: &PlanCtx<'_, '_>, wiring: &mut ElemWiring, coord: Source) 
 /// What written text isn't coordinates (LISTS-2.9: `( )` make a tuple):
 /// an array (`[5,6]`), a set (`{5,6}`) or an interval (`[5,6)`). Its
 /// kind, and the tuple of its entries to write instead, when it has any.
-pub(super) fn not_coordinates(text: &str) -> Option<(&'static str, Option<String>)> {
+pub(crate) fn not_coordinates(text: &str) -> Option<(&'static str, Option<String>)> {
     let t = text.trim();
     let (first, last) = (t.chars().next()?, t.chars().last()?);
     let kind = match (first, last) {
@@ -715,7 +715,7 @@ pub(super) fn warn_not_coordinates(
 }
 
 /// What `doenet-i0053` says, and its arguments.
-fn says_not_coordinates(
+pub(crate) fn says_not_coordinates(
     component_type: ComponentType,
     attribute: Option<&str>,
     text: &str,

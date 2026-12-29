@@ -110,6 +110,7 @@ impl<'a> SourceReader<'a> {
     ) -> Result<Vec<GivenPoint>> {
         let d = self.dast;
         let mut dropped = false;
+        let mut arrays = 0;
         let (toks, src) = self.math_tokens(ar, t, scope, d.attr_children(a))?;
         let mut out = Vec::new();
         let mut i = 0;
@@ -252,6 +253,19 @@ impl<'a> SourceReader<'a> {
                     ));
                 }
                 Token::Comma => i += 1,
+                // An array or a set (`[3, 4]`) isn't coordinates: a blank
+                // point, with a warning at the attribute naming it and the
+                // tuple to write (DIAGNOSTICS-2.3, #3327, #4868).
+                Token::Open(open @ ('[' | '{'))
+                    if let Some(len) = closed_by(&toks[i..], *open)
+                        && let Some(text) = top_level_groups(&src.text(d), *open).nth(arrays) =>
+                {
+                    arrays += 1;
+                    i += len;
+                    ar.error_at(node, &not_coordinates_error(&text, d.attr_name(a)));
+                    let blank = Source::constant(crate::program::MISSING);
+                    out.push(GivenPoint::Tuple([blank.clone(), blank]));
+                }
                 other => {
                     // Points written as vector arithmetic (ADR 0083).
                     if let Some(points) =
@@ -1890,6 +1904,77 @@ impl<'a> SourceReader<'a> {
 }
 
 /// Point lists against `<testList>`.
+/// The error at attribute `attr` that reads `text`, an array or a set
+/// (`[3, 4]`), as a point: what it is, and the tuple to write (#3327).
+pub(in crate::compile) fn not_coordinates_error(text: &str, attr: &str) -> Error {
+    let reason = match crate::components::geometry::point::not_coordinates(text) {
+        Some((kind, Some(tuple))) => format!(
+            "{} {kind} isn't coordinates; for coordinates, write a tuple in parentheses, such as {tuple}",
+            if kind == "array" { "an" } else { "a" }
+        ),
+        Some((kind, None)) => format!(
+            "{} {kind} isn't coordinates; for coordinates, write a tuple in parentheses",
+            if kind == "array" { "an" } else { "a" }
+        ),
+        None => "it isn't coordinates; for coordinates, write a tuple in parentheses".into(),
+    };
+    Error::BadMath {
+        text: text.to_string(),
+        reason,
+    }
+    .at_attr(attr)
+}
+
+/// The length of the run of `toks` that bracket `open` (`[`, `{`) opens
+/// and its own closing bracket closes (`]`, `}`), at the depth it opens:
+/// an array or a set. None where something else closes it (an interval).
+fn closed_by(toks: &[Token], open: char) -> Option<usize> {
+    let close = if open == '[' { ']' } else { '}' };
+    let mut depth = 0i32;
+    for (k, tok) in toks.iter().enumerate() {
+        match tok {
+            Token::Open(_) | Token::LParen => depth += 1,
+            Token::Close(_) | Token::RParen => depth -= 1,
+            _ => {}
+        }
+        if depth == 0 {
+            return matches!(tok, Token::Close(c) if *c == close).then_some(k + 1);
+        }
+    }
+    None
+}
+
+/// The groups of `text` that bracket `open` opens at the top level and its
+/// own bracket closes, as written: its arrays or sets, as [`closed_by`]
+/// finds them.
+fn top_level_groups(text: &str, open: char) -> impl Iterator<Item = String> + '_ {
+    let mut depth = 0i32;
+    let mut start = None;
+    let mut out = Vec::new();
+    for (k, c) in text.char_indices() {
+        match c {
+            '(' | '[' | '{' | '⟨' => {
+                if depth == 0 && c == open {
+                    start = Some(k);
+                }
+                depth += 1;
+            }
+            ')' | ']' | '}' | '⟩' => {
+                depth -= 1;
+                let own = c == if open == '[' { ']' } else { '}' };
+                if depth == 0
+                    && let Some(s) = start.take()
+                    && own
+                {
+                    out.push(text[s..k + c.len_utf8()].to_string());
+                }
+            }
+            _ => {}
+        }
+    }
+    out.into_iter()
+}
+
 #[cfg(test)]
 mod tests {
     use crate::testing::dast::{document, el, load, mac};

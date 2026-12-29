@@ -41,6 +41,39 @@ fn in_plane(
     Ok(Some(point))
 }
 
+/// The points `pieces` give, as [`PlanCtx::point_entries`], at most `max`;
+/// an entry written as an array or a set (`[3, 4]`) isn't coordinates: a
+/// blank point, with a warning at the list naming it and the tuple to
+/// write (DIAGNOSTICS-2.3, #3327, #4868).
+fn list_points(
+    ctx: &mut PlanCtx<'_, '_>,
+    pieces: Vec<ListPiece>,
+    max: f64,
+) -> Result<Vec<GivenPoint>> {
+    let mut out = Vec::with_capacity(pieces.len());
+    let mut run = Vec::new();
+    for piece in pieces {
+        if let ListPiece::Text(text) = &piece
+            && let Some((kind @ ("array" | "set"), suggestion)) = point::not_coordinates(text)
+        {
+            out.extend(ctx.point_entries(std::mem::take(&mut run), f64::INFINITY)?);
+            // Named as written: `<list type="point">` a `<list>`.
+            if let Some(ty) = ComponentType::from_tag(ctx.record().tag()) {
+                point::warn_not_coordinates(ctx, ty, None, text, kind, suggestion);
+            }
+            let blank = || Source::constant(crate::program::MISSING);
+            out.push(GivenPoint::Tuple([blank(), blank()]));
+        } else {
+            run.push(piece);
+        }
+    }
+    out.extend(ctx.point_entries(run, f64::INFINITY)?);
+    if max < out.len() as f64 {
+        out.truncate(if max < 1.0 { 0 } else { max.floor() as usize });
+    }
+    Ok(out)
+}
+
 /// Warns, at a list of points or vectors of two coordinates each, that it
 /// drops the third of those of three among `pieces`, elements written in
 /// it or references (#2989): a list of literals and references of any
