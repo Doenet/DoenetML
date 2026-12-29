@@ -837,7 +837,8 @@ wrong number), #5350 (the cells core: a group holding a conditional gives no val
 with a `<setup>` gives none or shows the setup's content too, and an extend of a group of one input
 is the input in a list), #5377 (the JavaScript core: a text reading a group of several leaves out an
 input in it), #5547 (the cells core: an index into a collect of paragraphs or divs is refused),
-#5217 (the cells core: an input with a conditional written in it doesn't follow it).
+#5217 (the cells core: an input with a conditional written in it doesn't follow it),
+#5646 (the cells core: a number made from a reference to a group of a written number is a blank).
 
 **Cases.**
 
@@ -1284,24 +1285,25 @@ expectedFailures:
 name: an input with a conditional written in it is bound to what the conditional shows
 principle: CHOICES-1.8
 doenetML: |
-    <number name="r">6</number><text name="w">hey</text>
+    <number name="r">6</number><text name="w">hey</text><boolean name="y">true</boolean>
     <booleanInput name="b"/>
     <p name="p"><mathInput name="m" disabled><conditionalContent condition="$b">$r</conditionalContent></mathInput> $m</p>
     <p name="q"><textInput name="t" disabled><conditionalContent condition="$b">$w</conditionalContent></textInput> $t</p>
     <p name="s"><mathInput name="k" disabled><conditionalContent condition="$b">7</conditionalContent></mathInput> $k</p>
+    <p name="u"><booleanInput name="z" disabled><conditionalContent condition="$b">$y</conditionalContent></booleanInput> $z</p>
 expect:
-    showsOf: [{ name: p, shows: "[] ＿" }, { name: q, shows: "[]" }, { name: s, shows: "[] ＿" }]
+    showsOf: [{ name: p, shows: "[] ＿" }, { name: q, shows: "[]" }, { name: s, shows: "[] ＿" }, { name: u, shows: "[false] false" }]
 steps:
     - do: setBoolean
       name: b
       value: true
       expect:
-          showsOf: [{ name: p, shows: "[6] 6" }, { name: q, shows: "[hey] hey" }, { name: s, shows: "[7] 7" }]
+          showsOf: [{ name: p, shows: "[6] 6" }, { name: q, shows: "[hey] hey" }, { name: s, shows: "[7] 7" }, { name: u, shows: "[true] true" }]
     - do: setBoolean
       name: b
       value: false
       expect:
-          showsOf: [{ name: p, shows: "[] ＿" }, { name: q, shows: "[]" }, { name: s, shows: "[] ＿" }]
+          showsOf: [{ name: p, shows: "[] ＿" }, { name: q, shows: "[]" }, { name: s, shows: "[] ＿" }, { name: u, shows: "[false] false" }]
 expectedFailures:
     cells:
         ref: "#5217"
@@ -1310,11 +1312,29 @@ expectedFailures:
             - "after the load: p shows"
             - "after the load: q shows"
             - "after the load: s shows"
+            - "after the load: u shows"
             - 'unexpected error cells-no-default-prop at "<mathInput name=\"k\" disabled>'
             - "after step 1 (setBoolean): s shows"
             - "after step 2 (setBoolean): p shows"
             - "after step 2 (setBoolean): q shows"
             - "after step 2 (setBoolean): s shows"
+            - "after step 2 (setBoolean): u shows"
+```
+
+```yaml case
+name: a reference to a group of a written number is the number in a number
+doenetML: |
+    <group name="h">20</group>
+    <p name="p"><number>$h</number> <math>$h + 1</math></p>
+expect:
+    showsOf: [{ name: p, shows: "20 20 + 1" }]
+expectedFailures:
+    cells:
+        ref: "#5646"
+        reason: "the number is a blank, with a warning"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected warning doenet-w0203 at "$h"'
 ```
 
 ### REFERENCES-1.11: an input you write is shown where you write it
