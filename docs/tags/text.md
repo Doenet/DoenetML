@@ -161,7 +161,8 @@ expect:
 
 **Statement.** `$t.value` and `$t.text` are the text. `$t.math` is the text read as a `<math>`
 reads its content in text notation (math.notation), or as LaTeX when the text has `isLatex`
-(VALUES-2.7); `$t.isLatex` says which. `$t.number` is that math's value as a number, and `NaN`
+(VALUES-2.7); `$t.isLatex` says which. A change to `$t.math` is written to the text in that
+notation (PROPERTIES-1.2). `$t.number` is that math's value as a number, and `NaN`
 when it has none (math.number).
 
 ```yaml case
@@ -189,6 +190,19 @@ expect:
         - { ref: $l.number, value: 2 }
         - { ref: $l.isLatex, value: true }
         - { ref: $x.math, value: sin(2x) }
+```
+
+```yaml case
+name: a math typed into an input bound to a text's math is written to the text in its own notation, through a reload
+principle: PROPERTIES-1.2
+doenetML: |
+    <text name="t">x^2</text><mathInput name="mi">$t.math</mathInput>
+    <text name="l" isLatex>\frac{1}{2}</text><mathInput name="ml">$l.math</mathInput>
+expect: { shows: 'x^2 [x^{2}] \frac{1}{2} [\frac{1}{2}]' }
+steps:
+    - { do: typeMath, name: mi, value: 'y^{3}+\frac{1}{2}', expect: { showsOf: [{ name: t, shows: "y^3 + 1/2" }, { name: l, shows: '\frac{1}{2}' }] } }
+    - { do: typeMath, name: ml, value: '\frac{x}{3}', expect: { showsOf: [{ name: t, shows: "y^3 + 1/2" }, { name: l, shows: '\frac{x}{3}' }] } }
+    - { do: reload, expect: { showsOf: [{ name: t, shows: "y^3 + 1/2" }, { name: l, shows: '\frac{x}{3}' }] } }
 ```
 
 ### text.characters: `numCharacters` and `characters` count what a reader sees as characters

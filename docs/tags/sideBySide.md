@@ -30,8 +30,9 @@ is no panel and takes no width, written directly or in a `<group>`, a `<module>`
 `<setup>` there has no diagnostic. A `<styleDefinition>` there changes nothing, with a warning at it
 (styleDefinition.scope). Nor is there a panel for what puts nothing in its place now, such as an empty
 `<group>` or a `<conditionalContent>` that shows nothing (PLACEMENT-1.1). A panel that is hidden is
-still one, and keeps its place and its width: only its content isn't drawn (INHERITANCE-1.12). `widths`
-and `vAligns`, read as properties, have one entry for each panel.
+still one, and keeps its place and its width: only its content isn't drawn (INHERITANCE-1.12). So does a
+`<feedback>` whose condition is false. `widths` and `vAligns`, read as properties, have one entry for
+each panel.
 
 **Examples.**
 | Written | Result |
@@ -168,6 +169,19 @@ expectedFailures:
             - "after the load: renders t: widths"
             - "after the load: renders u: widths"
             - "after step 1 (setBoolean): renders u: widths"
+```
+
+```yaml case
+name: a feedback whose condition is false keeps its panel and its width
+doenetML: |
+    <booleanInput name="b"/>
+    <sideBySide name="s"><p>one</p><feedback condition="false"><p>two</p></feedback></sideBySide>
+    <sideBySide name="t" widths="30% 20% 50%"><p>three</p><feedback condition="$b"><p>four</p></feedback><p>five</p></sideBySide>
+expect:
+    shows: "[false] one three five"
+    renders: { s: { widths: [50, 50] }, t: { widths: [30, 20, 50] } }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] one three four five", renders: { t: { widths: [30, 20, 50] } } } }
 ```
 
 ```yaml case
