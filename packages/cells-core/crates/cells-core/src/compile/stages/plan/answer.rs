@@ -911,28 +911,7 @@ impl<'a> Planning<'a> {
     /// one's submissions, so only `copy` writes it again (ANSWERS-2.2).
     /// None for one written or copied.
     pub(super) fn made_by_reference(&self, node: NodeId, owner: &str) -> Option<Error> {
-        let d = self.rd.dast;
-        let (how, a) = d.attrs(node).find_map(|a| {
-            let name = d.attr_name(a);
-            ["extend", "copyWithState"]
-                .into_iter()
-                .find(|how| name.eq_ignore_ascii_case(how))
-                .map(|how| (how, a))
-        })?;
-        let written: String = d
-            .attr_children(a)
-            .iter()
-            .map(|&m| match d.kind(m) {
-                NodeKind::Macro => format!("${}", d.macro_display(m)),
-                _ => d.str(m).to_string(),
-            })
-            .collect();
-        Some(Error::ExtendAwardOrChoice {
-            tag: d.str(node).to_string(),
-            owner: owner.to_string(),
-            how: how.to_string(),
-            written: written.trim().to_string(),
-        })
+        award_or_choice_by_reference(self.rd.dast, node, owner)
     }
 
     /// A warning at `at` when its content `nodes` writes an operator with
@@ -5786,4 +5765,64 @@ fn is_math_there(name: &str) -> bool {
         || name
             .strip_prefix('x')
             .is_some_and(|k| !k.is_empty() && k.bytes().all(|b| b.is_ascii_digit()))
+}
+
+/// The error of an `<award>` or a `<choice>` at `node` made with `extend`
+/// or `copyWithState`, inside an `<owner>` (ANSWERS-2.2); None for one
+/// written or copied.
+pub(in crate::compile) fn award_or_choice_by_reference(
+    d: &crate::dast::Dast,
+    node: NodeId,
+    owner: &str,
+) -> Option<Error> {
+    let (how, a) = d.attrs(node).find_map(|a| {
+        let name = d.attr_name(a);
+        ["extend", "copyWithState"]
+            .into_iter()
+            .find(|how| name.eq_ignore_ascii_case(how))
+            .map(|how| (how, a))
+    })?;
+    let written: String = d
+        .attr_children(a)
+        .iter()
+        .map(|&m| match d.kind(m) {
+            NodeKind::Macro => format!("${}", d.macro_display(m)),
+            _ => d.str(m).to_string(),
+        })
+        .collect();
+    Some(Error::ExtendAwardOrChoice {
+        tag: d.str(node).to_string(),
+        owner: owner.to_string(),
+        how: how.to_string(),
+        written: written.trim().to_string(),
+    })
+}
+
+/// `error`, a choice input's own at `input`, with the error of each choice
+/// written in it made by reference, each at that choice (ANSWERS-2.2,
+/// DIAGNOSTICS-2.3): boxing the input hides none of them.
+pub(in crate::compile) fn with_choices_by_reference(
+    d: &crate::dast::Dast,
+    input: NodeId,
+    error: Error,
+) -> Error {
+    if input == NodeId::NONE {
+        return error;
+    }
+    let mut list = vec![error];
+    list.extend(
+        (d.children(input).iter().copied())
+            .filter(|&k| d.kind(k) == NodeKind::Element && d.str(k).eq_ignore_ascii_case("choice"))
+            .filter_map(|k| {
+                let error = award_or_choice_by_reference(d, k, "choiceInput")?;
+                Some(Error::AtNode {
+                    mark: k,
+                    error: Box::new(error),
+                })
+            }),
+    );
+    match list.len() {
+        1 => list.pop().expect("one"),
+        _ => Error::Several(list),
+    }
 }

@@ -1540,9 +1540,13 @@ impl Outlining<'_> {
                         _ => true,
                     })
                 {
-                    return Err(Error::CopyWithStateAddsOptions {
-                        referent: self.ar.ref_display(d, p).to_string(),
-                    });
+                    return Err(crate::compile::stages::plan::with_choices_by_reference(
+                        d,
+                        own,
+                        Error::CopyWithStateAddsOptions {
+                            referent: self.ar.ref_display(d, p).to_string(),
+                        },
+                    ));
                 }
             }
             // An extend of a feedback extending a prop (`$f1` of `<feedback

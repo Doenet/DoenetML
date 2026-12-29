@@ -2181,9 +2181,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#4943"
-        reason: "a choice added to a copyWithState of a shuffled choice input is no error, and only the input is an error where the choice is an extend"
+        reason: "both errors are reported, but the choice made with extend draws a box of its own before the input's box, two boxes where one is expected"
         fails:
-            - 'after the load: no error at "<choice extend=\"$c\"/>"'
+            - 'after the load: shows'
 ```
 
 ```yaml case

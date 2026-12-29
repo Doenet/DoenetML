@@ -2436,7 +2436,11 @@ impl<'a> Planning<'a> {
                             referent,
                             attr: a.name().into(),
                         },
-                        None => Error::CopyWithStateAddsOptions { referent },
+                        None => super::answer::with_choices_by_reference(
+                            self.rd.dast,
+                            self.rd.own_row(t, e).node,
+                            Error::CopyWithStateAddsOptions { referent },
+                        ),
                     });
                 }
                 if !own {

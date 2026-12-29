@@ -123,6 +123,18 @@ impl<'a> Boxes<'a> {
                 self.errors.push(Diagnostic::error(Some(*mark), error));
                 self.marked.insert(*mark);
             }
+            // Several, each where it is written (DIAGNOSTICS-2.3).
+            Error::Several(list) if list.iter().any(|e| matches!(e, Error::AtNode { .. })) => {
+                for e in list {
+                    match e {
+                        Error::AtNode { mark, error } => {
+                            self.errors.push(Diagnostic::error(Some(*mark), error));
+                            self.marked.insert(*mark);
+                        }
+                        e => self.errors.push(Diagnostic::error(Some(node), e)),
+                    }
+                }
+            }
             // One that says where it is written.
             Error::AtNode { mark, error } => {
                 self.errors.push(Diagnostic::error(Some(*mark), error));
