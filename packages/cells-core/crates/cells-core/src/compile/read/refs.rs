@@ -7637,10 +7637,21 @@ impl<'a> SourceReader<'a> {
                                 {
                                     return Err(lacks);
                                 }
+                                // An older count name is named as written,
+                                // not as the count it once was (#5256).
+                                let older = name != "text"
+                                    && crate::components::values::list::names_nothing(name)
+                                    && crate::components::values::list::is_typed_list(
+                                        component_type,
+                                    );
                                 let (name, tag, prop) = (
                                     self.written_or_label(m, first + i, cur_t, e),
                                     self.written_tag(cur_t, e),
-                                    component_type.canonical_prop(name).into(),
+                                    if older {
+                                        name.into()
+                                    } else {
+                                        component_type.canonical_prop(name).into()
+                                    },
                                 );
                                 if component_type.plays(Role::Group)
                                     && !after_iface
@@ -7663,8 +7674,8 @@ impl<'a> SourceReader<'a> {
                                 }
                                 // An input that repeats its cells is one
                                 // component, not a collection of them.
-                                let collection =
-                                    component_type.lists_items() && !component_type.is_input();
+                                let collection = older
+                                    || component_type.lists_items() && !component_type.is_input();
                                 return Err(if collection {
                                     Error::CollectionHasNoProp { name, tag, prop }
                                 } else {

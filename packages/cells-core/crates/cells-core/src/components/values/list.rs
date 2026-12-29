@@ -145,10 +145,15 @@ pub(crate) fn is_typed_list(ty: ComponentType) -> bool {
 }
 
 /// Whether `name`, read on a list, names nothing (LISTS-2.3): the list's
-/// text, which is its entries' and not its own, and `numComponents`, the
-/// older name of its count. The core reads both by position.
+/// text, which is its entries' and not its own, and the older names of its
+/// count, `numComponents`, `numValues`, `numPoints` and `numVectors`
+/// (#5256), for which `numItems` is written. The core reads them by
+/// position.
 pub(crate) fn names_nothing(name: &str) -> bool {
-    matches!(name, "text" | "numComponents")
+    matches!(
+        name,
+        "text" | "numComponents" | "numValues" | "numPoints" | "numVectors"
+    )
 }
 
 /// A list's entries as one value (ACTIONS-1.4): a hidden port per entry and the
