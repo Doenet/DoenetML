@@ -574,7 +574,14 @@ impl View {
                 elements.insert(id, whole);
                 continue;
             };
-            if old_type != component_type || old_html_id != html_id {
+            // A property that left the element (a flag gone false, which
+            // is sent only while true) is sent as the whole element, which
+            // holds what it has now: a part names only what it changes
+            // (CORE-REQUESTS row 255).
+            if old_type != component_type
+                || old_html_id != html_id
+                || old_properties.keys().any(|k| !properties.contains_key(k))
+            {
                 elements.insert(id, whole);
                 continue;
             }

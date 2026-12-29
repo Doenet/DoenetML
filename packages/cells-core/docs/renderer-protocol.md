@@ -292,13 +292,8 @@ changed, either the element whole (`{ element }`) or its parts
   before, so a renderer may drop any element the root no longer reaches.
 
 Where the core breaks these today, the renderer shows a wrong value
-without knowing, so each is a core bug with a row in
-`packages/test-cypress/parity/CORE-REQUESTS.md`:
+without knowing:
 
-- **Row 255:** a property that leaves an element (a circle's `filled`
-  when the boolean it is bound to becomes false) and a change inside an
-  array property (a legend's `legendElements`) are not in the call's
-  changes.
 - **ADR 0120's A5 is not implemented.** The view remembers every element it
   has sent, so an element that comes back is not always sent whole. Keep
   elements the root no longer reaches until it is.
@@ -504,8 +499,7 @@ A renderer may assume:
   is in `elements`;
 - the properties of a declared type are the ones its declaration lists,
   with the types it gives;
-- a change never adds or removes a property (except where the core bug
-  above breaks it);
+- a change never adds or removes a property;
 - the tree is the one the flags allow: nothing withheld is there to hide.
 
 A renderer must refuse, loudly:

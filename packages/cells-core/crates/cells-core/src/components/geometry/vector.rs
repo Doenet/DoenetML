@@ -220,6 +220,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // a point's do (VALUES-2.6, #3432); and how the message of a mismatch
     // names it.
     let names = [attr::x, attr::y, attr::z];
+    let y_z_written = (attrs.y.is_some(), attrs.z.is_some());
     let coordinate_attrs = [attrs.x, attrs.y, attrs.z];
     let coordinate_given = coordinate_attrs.each_ref().map(Option::is_some);
     let written: Vec<&str> = ["`x`", "`y`", "`z`"]
@@ -340,11 +341,18 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     // Content its attributes give every coordinate of isn't used: a
     // warning at the vector (VALUES-2.6, `doenet-w0202`).
-    if has_content {
-        let content_dims = if !has_displacement && !has_xs {
-            base.as_ref().map_or(2, Vec::len)
-        } else {
+    // Content that isn't coordinates is said once, by its `doenet-i0053`
+    // (#4853).
+    if has_content && !not_coords {
+        // Content that is a math input's value, which starts as one
+        // coordinate: an info where `x` overrides that (VALUES-2.6,
+        // DIAGNOSTICS-2.2, #4608), said at the load and kept (ADR 0013).
+        let content_dims = if has_displacement || has_xs {
             2
+        } else if content.is_some_and(|p| super::point::input_starts_one_coordinate(ctx, p)) {
+            1
+        } else {
+            base.as_ref().map_or(2, Vec::len)
         };
         let list = |names: &[&str]| match names {
             [] => String::new(),
@@ -353,7 +361,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         };
         // A fourth coordinate no attribute names (#4315).
         let named = content_dims.min(3);
-        let covered = ["`x`", "`y`", "`z`"][..named].to_vec();
+        // Every coordinate attribute written, as the current core names
+        // them: `x` and `z` of `<vector x="3" z="7">5</vector>` (#4853).
+        let covered: Vec<&str> = ["`x`", "`y`", "`z`"]
+            .into_iter()
+            .zip(&coordinate_attrs)
+            .filter_map(|(name, a)| a.is_some().then_some(name))
+            .collect();
         let unused = if has_displacement {
             Some(("displacement", "`displacement` gives this `<vector>` its whole value, so its content isn't used. Remove the content or `displacement`.".to_string(), None))
         } else if has_xs {
@@ -406,6 +420,16 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 .collect();
             // The fourth, which no attribute names, its content's (#4315).
             coords.extend(b);
+            // `z` written over a math input's value: a `y` the value doesn't
+            // give is 0, as one nothing gives is, not the blank (#4608).
+            if y_z_written == (false, true)
+                && content.is_some_and(|p| ctx.names_live_math(p))
+                && coords.len() > 1
+            {
+                let held = wiring.hidden_wire(coords[1].clone());
+                coords[1] =
+                    Source::op(OpSpec::BlankTo, vec![Arg::Own(held), Arg::Const(0.0)]).into();
+            }
             (Some(coords), base_named)
         }
         None if last_given > 0 => {

@@ -1276,10 +1276,11 @@ fn a_change_of_one_entry_counts_the_paths_of_that_entry() {
     assert_eq!(common::text(&doc, "a"), "1");
 }
 
-/// A list extending a whole repeat whose iterations hold lists is refused
-/// (`doenet-e0065`), its props not aliased to the repeat's by position,
-/// which panicked a debug build in the seal's type check: the document of
-/// references.md that indexes into what each reads.
+/// A list extending a whole repeat whose iterations hold lists loads, its
+/// props not aliased to the repeat's by position, which panicked a debug
+/// build in the seal's type check: the document of references.md that
+/// indexes into what each reads. It holds the iterations' entries
+/// (LISTS-2.5, #3853).
 #[test]
 fn a_list_extending_a_repeat_of_lists_loads() {
     for src in [
@@ -1306,9 +1307,10 @@ fn a_list_extending_a_repeat_of_lists_loads() {
         let refused = doc
             .diagnostics()
             .iter()
-            .filter(|d| d.code == "doenet-e0065" && d.message.contains("(extend=\"$rr\")"))
+            .filter(|d| d.message.contains("$rr"))
             .count();
-        assert_eq!(refused, 1, "{src}");
+        assert_eq!(refused, 0, "{src}: {:?}", doc.diagnostics());
+        assert_eq!(common::text(&doc, "e"), "1, 2, 3, 1, 2, 3", "{src}");
     }
 }
 

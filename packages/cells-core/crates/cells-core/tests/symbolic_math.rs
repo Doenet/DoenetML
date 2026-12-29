@@ -145,3 +145,41 @@ fn a_drag_of_a_circle_whose_center_is_no_number_moves_nothing() {
     let p = doc.resolve_path("p").unwrap();
     assert_eq!(doc.rendered_text(p), "(a, 2)");
 }
+
+#[test]
+fn a_drag_of_a_point_whose_coordinate_is_no_number_moves_nothing() {
+    // INTERACTION-1.4 (#4775): a drag never leaves a value that isn't a
+    // number, so a point with a coordinate that isn't one stays, its other
+    // coordinate too, and what it reads keeps its value.
+    for (src, shown) in [
+        (r#"<point name="P">(a,2)</point>"#, "(a, 2)"),
+        (r#"<point name="P" x="a+1" y="2"/>"#, "(a + 1, 2)"),
+        (
+            r#"<math name="m">a</math><point name="P" x="$m" y="2"/>"#,
+            "(a, 2)",
+        ),
+    ] {
+        let mut doc = load(&format!(
+            r#"<graph>{src}<point name="Q">(0,0)</point></graph><p name="p">$P</p>"#
+        ))
+        .unwrap();
+        let at = |doc: &cells_core::Document, n: &str| {
+            let c = doc
+                .prop_cells(doc.resolve_path(n).unwrap(), "coords")
+                .unwrap();
+            [c[0], c[1]]
+        };
+        let to = [cells_core::PointRequest {
+            cells: at(&doc, "P"),
+            values: [2.0, 3.0],
+        }];
+        assert_eq!(doc.request_points(&to).dropped.len(), 1, "{src}");
+        assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), shown);
+        // A point that is a number still moves.
+        let q = [cells_core::PointRequest {
+            cells: at(&doc, "Q"),
+            values: [2.0, 3.0],
+        }];
+        assert!(doc.request_points(&q).dropped.is_empty());
+    }
+}

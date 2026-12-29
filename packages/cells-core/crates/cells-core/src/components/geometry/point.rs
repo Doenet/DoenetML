@@ -259,6 +259,9 @@ pub(super) fn plan_as(
     if is_made_from && !has_coords && !has_xs {
         info_no_tuple(ctx, component_type);
     }
+    // Content that isn't coordinates (`[5,6]`) is said once, by its
+    // `doenet-i0053`: no warning that attributes override it (#4853).
+    let mut not_coords = false;
     let base: Option<Vec<Wire>> = if let Some(coords) = attrs.coords {
         match coords {
             PointAttr::OtherDims(coords, _) if any_dims => Some(given_coords(coords, |j| {
@@ -310,6 +313,7 @@ pub(super) fn plan_as(
         {
             warn_not_coordinates(ctx, component_type, None, &text, kind, suggestion);
         }
+        not_coords = true;
         Some(vec![Wire::missing()])
     } else if let (Some(x), Some(p)) = (made_from, follows) {
         Some(vec![x.into(), Source::coord(p, 1).into()])
@@ -363,6 +367,7 @@ pub(super) fn plan_as(
     } else {
         None
     };
+    let attrs_y_z = (attrs.y.is_some(), attrs.z.is_some());
     let overrides = [attrs.x, attrs.y, attrs.z];
     let last_given = overrides
         .iter()
@@ -375,13 +380,22 @@ pub(super) fn plan_as(
     // Content its attributes give every coordinate of isn't used: a
     // warning at the point (VALUES-2.6, `doenet-w0202`).
     // Read as the element writes them: an extend's own, not its referent's.
+    let one_coordinate = follows.is_some_and(|p| input_starts_one_coordinate(ctx, p));
     let writes = |name: &str| ctx.written_attr_nodes(name).is_some();
-    if attrs.children.as_ref().is_some_and(|n| !n.is_empty()) && !ctx.content_nodes().is_empty() {
+    if !not_coords
+        && attrs.children.as_ref().is_some_and(|n| !n.is_empty())
+        && !ctx.content_nodes().is_empty()
+    {
         let tag = component_type.tag();
-        let content_dims = if !has_coords && !has_xs {
-            base.as_ref().map_or(2, Vec::len)
-        } else {
+        // Content that is a math input's value, which starts as one
+        // coordinate: an info where `x` overrides that (VALUES-2.6,
+        // DIAGNOSTICS-2.2, #4608), said at the load and kept (ADR 0013).
+        let content_dims = if has_coords || has_xs {
             2
+        } else if one_coordinate {
+            1
+        } else {
+            base.as_ref().map_or(2, Vec::len)
         };
         // A fourth coordinate no attribute names (#4315).
         let overridden = content_dims <= overrides.len()
@@ -401,7 +415,10 @@ pub(super) fn plan_as(
                 ),
             ))
         } else if overridden {
-            let names = ["`x`", "`y`", "`z`"][..content_dims].to_vec();
+            // Every coordinate attribute written, as the current core
+            // names them: `x` and `z` of `<point x="3" z="7">5</point>`
+            // (#4853).
+            let names = written_coordinates(&overrides);
             let attributes = match &names[..] {
                 [one] => one.to_string(),
                 [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
@@ -425,8 +442,8 @@ pub(super) fn plan_as(
             // counts (`attributesCount`) in its own language.
             let mut lists = Vec::new();
             if reason == "coordinates" {
-                let names = ["`x`", "`y`", "`z`"][..content_dims].iter();
-                lists.push(("attributes", names.map(|s| s.to_string()).collect()));
+                let names = written_coordinates(&overrides).into_iter();
+                lists.push(("attributes", names.map(str::to_string).collect()));
             }
             if reason == "coordinates" {
                 ctx.report_unused_content("doenet-w0202", &message, &args, lists);
@@ -470,6 +487,15 @@ pub(super) fn plan_as(
     }
     let [ox, oy, oz] = overrides.map(|o| o.map(|o| as_coordinate(ctx, &mut wiring, o)));
     let (x, y, z) = (coord(0, ox), coord(1, oy), coord(2, oz));
+    // `z` written over content whose size a value decides: a `y` the
+    // value doesn't give is 0, as one nothing gives is, not the blank
+    // (`<point x="3" z="7">$m</point>` while `$m` is `5`: (3, 0, 7), #4608).
+    let y = if (follows.is_some() || live.is_some()) && attrs_y_z == (false, true) {
+        let held = wiring.hidden_wire(y);
+        Source::op(OpSpec::BlankTo, vec![Arg::Own(held), Arg::Const(0.0)]).into()
+    } else {
+        y
+    };
     let mut x4 = coord(3, None);
     let (z, num_dimensions) = match follows {
         Some(p) => {
@@ -1916,4 +1942,23 @@ fn no_target(error: Error) -> Error {
         },
         other => other,
     }
+}
+
+/// The coordinate attributes of `overrides` that are written, as a
+/// message names them (`x`, `y`, `z`).
+fn written_coordinates<T>(overrides: &[Option<T>]) -> Vec<&'static str> {
+    ["`x`", "`y`", "`z`"]
+        .into_iter()
+        .zip(overrides)
+        .filter_map(|(name, a)| a.is_some().then_some(name))
+        .collect()
+}
+
+/// Whether `p` names a math input whose starting value, as written, is one
+/// coordinate: not blank, and no tuple or vector (`5`, not `(4,5)`).
+pub(super) fn input_starts_one_coordinate(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> bool {
+    matches!(ctx.reference_type(p), Ok(Some(ComponentType::MathInput)))
+        && ctx
+            .input_start_text(p)
+            .is_some_and(|t| !t.trim().is_empty() && !t.contains(','))
 }

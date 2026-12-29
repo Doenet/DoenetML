@@ -3804,14 +3804,6 @@ expectedFailures:
         fails:
             - 'after the load: x shows'
             - 'after the load: y shows'
-    cells:
-        ref: "#5013"
-        reason: "only the extend is an error; the two references in the cases have none, and no box"
-        fails:
-            - 'after the load: x shows'
-            - 'after the load: y shows'
-            - 'after the load: no error at "$c"'
-            - 'after the load: no error at "$X"'
 ```
 
 ```yaml case
@@ -3830,14 +3822,6 @@ expectedFailures:
         fails:
             - 'after the load: x shows'
             - 'after the load: y shows'
-    cells:
-        ref: "#5013"
-        reason: "only the extend is an error; the two references in the cases have none, and no box"
-        fails:
-            - 'after the load: x shows'
-            - 'after the load: y shows'
-            - 'after the load: no error at "$c"'
-            - 'after the load: no error at "$X"'
 ```
 
 ```yaml case

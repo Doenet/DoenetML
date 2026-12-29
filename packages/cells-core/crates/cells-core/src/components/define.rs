@@ -658,7 +658,13 @@ impl ComponentDef {
     /// Whether its table ends with `disabled` (ADR 0122): what a reader
     /// works, and a container, which passes it on.
     pub(super) const fn has_disabled(&self) -> bool {
-        self.flags.worked || self.flags.container || self.flags.passes_disabled
+        // A graphical's (`located`) is held as its `fixed` is, and stops
+        // nothing: a request on it is a value a reference may set (ADR
+        // 0122, addendum).
+        self.flags.worked
+            || self.flags.container
+            || self.flags.passes_disabled
+            || self.flags.located
     }
     pub(super) const fn symbolic(mut self) -> Self {
         self.flags.symbolic = true;

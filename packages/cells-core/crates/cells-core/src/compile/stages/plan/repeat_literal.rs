@@ -470,7 +470,10 @@ impl Planning<'_> {
         });
         self.tables[t.index()].plans[e.index()].props = wiring.finish().0;
         let Some((sub, body)) = self.rd.body_rows(t, e) else {
-            unreachable!("a repeat has a body template")
+            return Err(Error::Unsupported(format!(
+                "a copy of a <{}> whose body could not be built",
+                self.rd.own_row(t, e).component_type.tag()
+            )));
         };
         let item = body
             .first()
@@ -743,7 +746,10 @@ impl Planning<'_> {
         // The item, element 0 of the body when `valueName` names one, of
         // the type outlining settled: the piece at its position.
         let Some((sub, body)) = self.rd.body_rows(t, e) else {
-            unreachable!("a repeat has a body template")
+            return Err(Error::Unsupported(format!(
+                "a copy of a <{}> whose body could not be built",
+                self.rd.own_row(t, e).component_type.tag()
+            )));
         };
         let item = body
             .first()

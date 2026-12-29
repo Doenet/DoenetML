@@ -2011,6 +2011,15 @@ impl<'a> Planning<'a> {
                 for piece in of_prop.iter().chain(pieces) {
                     n += match piece {
                         ListPiece::Text(_) | ListPiece::Math(_) => 1,
+                        // Iterations each holding a list, in a list made by
+                        // extend: their entries (#3853).
+                        ListPiece::Reference(q)
+                            if self.rd.extends_as_content(t, x)
+                                && let Some((_, k)) =
+                                    self.iterations_len(t, *q, visiting, points) =>
+                        {
+                            k
+                        }
                         ListPiece::Reference(q) | ListPiece::Element(q) => {
                             match self.splice_within(t, *q, visiting, points) {
                                 // A list of points reads a collect as the
@@ -2292,6 +2301,18 @@ impl<'a> Planning<'a> {
                             self.ar.error_at(node, &Error::CaseOfSeveral);
                         }
                         entries.push(ListEntry::Ref(self.nothing_ref(p)));
+                    }
+                    // A list made by extend or copy from iterations the
+                    // DoenetML counts, each holding a list of a count it
+                    // fixes: their entries, as `$r[1] $r[2]` reads them
+                    // (LISTS-2.5, #3853). Written in a list, it is a list
+                    // of lists (LISTS-2.11).
+                    None if self.rd.extends_as_content(t, e)
+                        && let Some(each) = self.spliced_iterations(t, p) =>
+                    {
+                        for q in each {
+                            self.push_spliced(t, e, q, &mut entries)?;
+                        }
                     }
                     // A reference to a repeat whose iterations each hold a
                     // collection would make its items lists: an error at
@@ -2841,6 +2862,128 @@ impl<'a> Planning<'a> {
         };
         (is_value_list(component_type, false) || is_value_list(component_type, true))
             .then(|| Error::CollectOfLists(format!("`{}`", shown()), shown()))
+    }
+
+    /// How many entries the iterations of the repeat `p`, planned from `t`,
+    /// names whole give a list, when the DoenetML fixes how many it makes
+    /// and each holds one list of values of a count it fixes, written or by
+    /// a reference: as `$r[1] $r[2]` gives (LISTS-2.5, #3853).
+    fn iterations_len(
+        &self,
+        t: TemplateId,
+        p: RefId,
+        visiting: &mut Vec<(TemplateId, ElemId)>,
+        points: bool,
+    ) -> Option<(i64, usize)> {
+        let plan = &self.ar.refs[p.index()];
+        if plan.prop.is_some()
+            || !plan.entries.is_empty()
+            || plan.then.is_some()
+            || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+        {
+            return None;
+        }
+        let &Step::Elem(x) = plan.steps.last()? else {
+            return None;
+        };
+        let rt = self.rd.template_up(t, plan.hops);
+        let row = self.rd.referent_row(rt, x);
+        if row.cloned
+            || row.extend.is_some()
+            || !matches!(row.body, Body::Repeat { .. })
+            || !matches!(
+                row.component_type.structure_kind(),
+                Some(crate::components::StructureKind::Repeat { .. })
+            )
+        {
+            return None;
+        }
+        let n = self.rd.written_iterations(rt, x)?;
+        if !(1..=crate::limits::MAX_WIDE_VEC_IN as i64).contains(&n) {
+            return None;
+        }
+        let mut first = plan.clone();
+        first.steps.push(Step::Iter(IndexPlan::constant(1)));
+        let Body::Repeat { template } = row.body else {
+            return None;
+        };
+        let at = match self.indexed_elem(t, &first, true) {
+            Some(at) => at,
+            // An iteration of a bare name alone (`$x`): what it names.
+            None => {
+                let (hops, y) = self.bare_iteration(template)?;
+                (self.rd.template_up(template, hops), y)
+            }
+        };
+        let list = self.rd.referent_row(at.0, at.1);
+        if !is_value_list(list.component_type, false)
+            || list.component_type.live_len().is_some()
+            || !matches!(list.body, Body::Plain)
+        {
+            return None;
+        }
+        let each = self.indexed_len(at, visiting, points)?;
+        Some((n, usize::try_from(n).ok()? * each))
+    }
+
+    /// The one bare name (`$x`) template `t`, an iteration, holds, naming
+    /// what is outside it: how far up, and the element.
+    fn bare_iteration(&self, t: TemplateId) -> Option<(u32, ElemId)> {
+        let d = self.rd.dast;
+        let mut held = self
+            .rd
+            .template_children(t)
+            .iter()
+            .filter(|c| !matches!(c, Child::Text(id) if d.strings.get(*id).trim().is_empty()));
+        let (Some(&Child::Macro(id)), None) = (held.next(), held.next()) else {
+            return None;
+        };
+        let node = self.rd.ref_children(t)[id.index()].node;
+        let path = d.macro_path(node);
+        if path.len() != 1 || d.macro_has_index(node) {
+            return None;
+        }
+        let (hops, y) = self.rd.lookup(t, ROOT_SCOPE, path[0]).ok()??;
+        (hops > 0).then_some((hops, y))
+    }
+
+    /// A reference to each iteration of the repeat `p`, planned from `t`,
+    /// names whole, where a list reads their entries
+    /// ([`Self::iterations_len`]): of a bare name, what it names, the same
+    /// in each.
+    fn spliced_iterations(&mut self, t: TemplateId, p: RefId) -> Option<Vec<RefId>> {
+        let (n, _) = self.iterations_len(t, p, &mut Vec::new(), false)?;
+        let base = self.ar.refs[p.index()].clone();
+        let rt = self.rd.template_up(t, base.hops);
+        let &Step::Elem(x) = base.steps.last()? else {
+            return None;
+        };
+        let Body::Repeat { template } = self.rd.referent_row(rt, x).body else {
+            return None;
+        };
+        let mut first = base.clone();
+        first.steps.push(Step::Iter(IndexPlan::constant(1)));
+        let bare = match self.indexed_elem(t, &first, true) {
+            Some(_) => None,
+            None => self.bare_iteration(template),
+        };
+        Some(
+            (1..=n)
+                .map(|i| {
+                    let mut q = base.clone();
+                    match bare {
+                        // From `t`: up to the repeat's template, then on
+                        // from there as the name goes up from its iteration.
+                        Some((hops, y)) => {
+                            q.hops = base.hops + hops - 1;
+                            q.steps = vec![Step::Elem(y)];
+                        }
+                        None => q.steps.push(Step::Iter(IndexPlan::constant(i))),
+                    }
+                    self.ar.push_ref(q)
+                })
+                .collect(),
+        )
     }
 
     /// Whether reference `p`, planned from template `t`, names a repeat

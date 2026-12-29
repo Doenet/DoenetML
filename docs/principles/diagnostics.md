@@ -2196,12 +2196,6 @@ expectedFailures:
         fails:
             - 'after step 1 (typeMath): no info at "<point name=\"E\">$mi</point>"'
             - 'after step 1 (typeMath): no info at "<vector name=\"F\">$mi</vector>"'
-    cells:
-        ref: "#4853, #4869"
-        reason: "beside x and y there is a second warning, that they override the content, naming only x"
-        fails:
-            - 'unexpected warning doenet-w0202 at "<point name=\"B\" x=\"1\" y=\"2\">[5,6]</point>"'
-            - 'unexpected warning doenet-w0202 at "<vector name=\"D\" x=\"1\" y=\"2\">[5,6]</vector>"'
 ```
 
 ```yaml case

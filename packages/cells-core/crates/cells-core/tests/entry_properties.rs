@@ -123,3 +123,17 @@ fn an_index_past_a_shape_points_coordinates_is_an_error() {
     assert_eq!(doc.rendered_text(doc.resolve_path("t").unwrap()), "3");
     assert!(doc.diagnostics().iter().all(|d| d.code != "cells-no-entry"));
 }
+
+/// An entry a sequence of literal parameters makes in a typed list has no
+/// hide of its own and is hidden with the sequence (INHERITANCE-2.4,
+/// LISTS-2.7, #4178).
+#[test]
+fn a_sequences_entry_in_a_list_is_hidden_with_it() {
+    assert_eq!(
+        shows(
+            r#"<numberList name="m"><sequence hide from="1" to="2"/> 3</numberList><numberList name="n"><sequence from="1" to="2"/></numberList>
+            <p name="t">$m[1] $m[2].hide $m[2].hidden $n[2].hidden</p>"#
+        ),
+        "1 false true false"
+    );
+}

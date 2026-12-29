@@ -7617,3 +7617,68 @@ fn a_container_made_from_a_reference_that_names_nothing_is_a_blank_and_its_box()
     assert_eq!(after_hello, ["＿", "error"], "{children:?}");
     assert!(!shown(&root).iter().any(|n| n == "math"));
 }
+
+/// What an update says element `name` is now: the whole element it sends,
+/// or the one sent before with the properties it sends.
+fn after(
+    before: &Tree,
+    diff: &cells_core::api::TreeChanges,
+    view: &View,
+    doc: &Document,
+    name: &str,
+) -> std::collections::BTreeMap<String, Value> {
+    let id = element_id(before, view, doc, name);
+    let mut now = props(&before.elements[&id]).clone();
+    match diff.elements.get(&id) {
+        None => {}
+        Some(change) => match (change.element(), change.properties()) {
+            (Some(whole), _) => now = props(whole).clone(),
+            (None, Some(changed)) => now.extend(changed.clone()),
+            (None, None) => {}
+        },
+    }
+    now
+}
+
+// A property that leaves an element, or changes inside a list, is sent
+// (CORE-REQUESTS row 255): unchecking the input a circle's `filled` reads
+// takes `filled` away, and the update must say so, not leave it filled.
+#[test]
+fn a_property_that_leaves_an_element_is_sent() {
+    let doc_src = r#"<booleanInput name="bi" prefill="true"/><graph name="g"><circle name="c" filled="$bi"/><legend name="lg" displayClosedSwatches><label>c</label></legend></graph><p name="p">$bi</p>"#;
+    let mut doc = load(doc_src).unwrap();
+    let (mut v, before) = view(&doc, DisplayFlags::default());
+    let filled = |p: &std::collections::BTreeMap<String, Value>| {
+        p.get("filled").cloned().unwrap_or(Value::Bool(false))
+    };
+    assert_eq!(
+        filled(props(element(&before, &v, &doc, "c"))),
+        Value::Bool(true)
+    );
+    let bi = doc.resolve_path("bi").unwrap();
+    let value = doc.prop_cells(bi, "value").unwrap()[0];
+    let tick = doc.request(&[Request {
+        cell: value,
+        value: 0.0,
+    }]);
+    let diff = v.after_tick(&doc, &tick);
+    let now = after(&before, &diff, &v, &doc, "c");
+    assert_eq!(filled(&now), Value::Bool(false), "{diff:?}");
+    // What a fresh tree holds now, the update gives too.
+    let fresh = view(&doc, DisplayFlags::default()).1;
+    let g = element_id(&before, &v, &doc, "g");
+    let fresh_g = props(&fresh.elements[&g]).clone();
+    assert_eq!(after(&before, &diff, &v, &doc, "g"), fresh_g, "{diff:?}");
+    assert_eq!(
+        now,
+        props(&fresh.elements[&element_id(&before, &v, &doc, "c")]).clone()
+    );
+    // The legend's entry for it, inside a list, too.
+    let lg = element_id(&before, &v, &doc, "lg");
+    let entry =
+        |p: &std::collections::BTreeMap<String, Value>| p["legendElements"][0]["filled"].clone();
+    assert_eq!(entry(props(&before.elements[&lg])), Value::Bool(true));
+    let fresh_lg = props(&fresh.elements[&lg]).clone();
+    assert_eq!(entry(&fresh_lg), Value::Bool(false));
+    assert_eq!(after(&before, &diff, &v, &doc, "lg"), fresh_lg, "{diff:?}");
+}

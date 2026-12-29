@@ -103,3 +103,18 @@ fn a_copy_reports_nothing_again_of_its_sources_content() {
         assert_eq!(said(&doc), ["doenet-i0053"], "{tag}");
     }
 }
+
+/// A math copied from a choice input holds the choice it was made with,
+/// and an extend follows the input (REFERENCES-1.1, #3694).
+#[test]
+fn a_math_copied_from_a_choice_input_holds_its_choice() {
+    let mut doc = load(
+        r#"<choiceInput name="ci" preselectChoice="1"><choice><math>(1,1)</math></choice><choice><math>(2,1)</math></choice></choiceInput>
+        <p name="p"><math copy="$ci"/>|<math extend="$ci"/></p>"#,
+    )
+    .unwrap();
+    assert!(said(&doc).is_empty(), "{:?}", said(&doc));
+    assert_eq!(text(&doc, "p"), "(1, 1)|(1, 1)");
+    common::set(&mut doc, "ci", "selectedIndex", 2.0);
+    assert_eq!(text(&doc, "p"), "(1, 1)|(2, 1)");
+}

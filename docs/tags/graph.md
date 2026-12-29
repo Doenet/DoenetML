@@ -4457,12 +4457,11 @@ expectedFailures:
             - 'no info at "anchor=\"$a\""'
             - 'no info at "positionFromAnchor=\"$pos\""'
     cells:
-        ref: "#4253, #5180, #4238"
-        reason: "an image's disabled is not a property, so an input bound to it lands nowhere; no info at load where a reader could cause it"
+        ref: "#5180, #4238"
+        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "anchor=\"$a\""'
             - 'no info at "positionFromAnchor=\"$pos\""'
-            - 'unexpected warning cells-request-lands-nowhere at "<booleanInput name=\"bdis\" bindValueTo=\"$u.disabled\"/>"'
 ```
 
 ```yaml case

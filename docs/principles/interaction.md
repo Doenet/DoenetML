@@ -9164,11 +9164,6 @@ expectedFailures:
         reason: "a drag moves the point, losing its coordinate that isn't a number"
         fails:
             - "after step 1 (drag): p shows"
-    cells:
-        ref: "#4775"
-        reason: "a drag moves the point, losing its coordinate that isn't a number"
-        fails:
-            - "after step 1 (drag): p shows"
 ```
 
 ```yaml case

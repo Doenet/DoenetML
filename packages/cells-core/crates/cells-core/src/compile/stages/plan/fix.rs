@@ -280,6 +280,18 @@ impl<'a> Planning<'a> {
                 // and of what holds it (INHERITANCE-1.4): elsewhere it is
                 // not read, so the unread check refuses it (ADR 0021),
                 // and the flag is off.
+                // A graphical's holds nothing and takes nobody's: a value
+                // of its own a request sets where a reference names the
+                // flag (a bound input), held as the rest of it is (ADR
+                // 0122, addendum).
+                if k == DISABLED && component_type.disabled_holds_nothing() {
+                    self.tables[t.index()].plans[e.index()].props[pi] = if self.flags_named[k] {
+                        Source::given(0.0)
+                    } else {
+                        Source::constant(0.0)
+                    };
+                    continue;
+                }
                 // A type with a `disabled` of its own plans it itself.
                 if k == DISABLED
                     && (!component_type.takes_disabled() || !component_type.disabled_is_flag())

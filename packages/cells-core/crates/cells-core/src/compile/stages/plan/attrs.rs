@@ -602,6 +602,16 @@ impl<'a> Planning<'a> {
         crate::components::values::boolean::valueless_but_in_math(ty).then_some(ty)
     }
 
+    /// The type of what reference `p` names whole, when it is a function.
+    fn function_referent(&self, t: TemplateId, p: RefId) -> Option<ComponentType> {
+        let plan = &self.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() || plan.node == NodeId::NONE {
+            return None;
+        }
+        let ty = self.rd.ref_target_type(&self.ar, t, p).ok().flatten()?;
+        ty.plays(crate::components::Role::Function).then_some(ty)
+    }
+
     pub(super) fn plan_value_children(
         &mut self,
         t: TemplateId,
@@ -636,7 +646,15 @@ impl<'a> Planning<'a> {
             // A component with no value a value tag reads (a `<line>`, an
             // `<ion>`): the blank, with a warning at the reference
             // (VALUES-1.3, #4513), as a `<boolean>` reads it false.
-            ChildValue::Reference(p) if let Some(ty) = self.valueless_referent(t, *p) => {
+            ChildValue::Reference(p)
+                if let Some(ty) = self.valueless_referent(t, *p).or_else(|| {
+                    // A function is no number either, its formula a math
+                    // (#4513).
+                    shows_number
+                        .then(|| self.function_referent(t, *p))
+                        .flatten()
+                }) =>
+            {
                 let node = self.ar.refs[p.index()].node;
                 let shown = format!("${}", self.rd.dast.macro_display(node));
                 let message = format!(

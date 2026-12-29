@@ -5243,14 +5243,6 @@ expectedFailures:
             - 'after the load: no warning at "$e"'
             - 'after the load: unexpected warning doenet-w0203 at "<boolean>$l</boolean>"'
             - 'after the load: unexpected warning doenet-w0203 at "<boolean>$e</boolean>"'
-    cells:
-        ref: "#4513"
-        reason: "a function in a number is NaN with no warning, and a label in a math is read as math"
-        fails:
-            - 'after the load: n shows'
-            - 'after the load: m shows'
-            - 'after the load: no warning at "$f"'
-            - 'after the load: no warning at "$lb"'
 ```
 
 ```yaml case
@@ -5924,15 +5916,10 @@ expectedFailures:
             - 'after step 2 (reload): no error at "$s[1]" quoting ["$s[1]","<math>"]'
             - 'after step 2 (reload): unexpected error doenet-e0095 at "<math extend=\"$s[1]\"/>"'
     cells:
-        ref: "#3853"
-        reason: "a list made from iterations holding a list is an error"
+        ref: "#4795"
+        reason: "the error at the extend of $r4[1] in a case not shown is drawn as its box, as DIAGNOSTICS-1.2 has it, where the case expects nothing"
         fails:
             - "after the load: q shows"
-            - 'after the load: unexpected error doenet-e0065 at "<list name=\"e\" extend=\"$rr\"/>"'
-            - "after step 1 (setBoolean): q shows"
-            - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<list name=\"e\" extend=\"$rr\"/>"'
-            - "after step 2 (reload): q shows"
-            - 'after step 2 (reload): unexpected error doenet-e0065 at "<list name=\"e\" extend=\"$rr\"/>"'
 ```
 
 ```yaml case
