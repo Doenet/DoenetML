@@ -4800,15 +4800,6 @@ steps:
               - { level: warning, marks: "<text copy=\"$t\"><label>L</label></text>", code: doenet-w0107 }
               - { level: warning, marks: "<text copy=\"$t\">$lab</text>", code: doenet-w0107 }
               - { level: warning, marks: "<point copy=\"$P\"><circle/></point>", code: doenet-w0107 }
-expectedFailures:
-    cells:
-        ref: "#4968"
-        reason: "a reference to a label in a copy of a text is read as its text, with no warning at the copy"
-        fails:
-            - 'after the load: r shows'
-            - 'after the load: no warning at "<text copy=\"$t\">$lab</text>"'
-            - 'after step 1 (reload): r shows'
-            - 'after step 1 (reload): no warning at "<text copy=\"$t\">$lab</text>"'
 ```
 
 ```yaml case

@@ -1631,7 +1631,8 @@ fn points_in_numbers(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagno
         .filter(|n| !shown.contains(n))
         .filter_map(|n| {
             let c = *(d.children(n).iter()).find(|&&c| left_out(d, n, c))?;
-            let (tag, child) = (d.str(n), format!("`<{}>`", d.str(c)));
+            let shown_as = crate::components::values::math::left_out_tag(d, c).unwrap_or("");
+            let (tag, child) = (d.str(n), format!("`<{shown_as}>`"));
             Some(Diagnostic {
                 args: crate::diagnostics::texts(vec![
                     ("componentType", tag.to_string()),

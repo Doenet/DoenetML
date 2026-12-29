@@ -971,10 +971,18 @@ pub(crate) fn left_out_of_number(
     c: crate::dast::NodeId,
 ) -> bool {
     use crate::dast::NodeKind::Element;
-    if d.kind(c) != Element || d.kind(n) != Element {
+    if d.kind(n) != Element {
         return false;
     }
     let copied = d.copy_kind(n).is_some_and(|k| k.unlinked());
+    // A reference to a label, by reference as written (`$lab`): in a copy
+    // of a text likewise.
+    if d.is_macro(c) {
+        return copied && d.str(n) == "text" && left_out_tag(d, c) == Some("label");
+    }
+    if d.kind(c) != Element {
+        return false;
+    }
     match (d.str(n), d.str(c)) {
         ("number", "point" | "vector") => true,
         ("number", "circle" | "label") | ("text", "label") | ("point", "circle") => copied,
@@ -989,3 +997,32 @@ mod spec;
 #[cfg(test)]
 #[path = "coords.spec.rs"]
 mod coords_spec;
+
+/// The tag of what child `c` of `d` stands for, where a copy leaves it out
+/// ([`left_out_of_number`]): an element's own; a reference's, of a name
+/// alone that one element has, a `<label>`.
+pub(crate) fn left_out_tag(d: &crate::dast::Dast, c: crate::dast::NodeId) -> Option<&str> {
+    use crate::dast::{NodeId, NodeKind};
+    if !d.is_macro(c) {
+        return (d.kind(c) == NodeKind::Element).then(|| d.str(c));
+    }
+    let &[name] = d.macro_path(c) else {
+        return None;
+    };
+    if d.macro_has_index(c) {
+        return None;
+    }
+    let name = d.strings.get(name);
+    let named = |s: NodeId| {
+        d.kind(s) == NodeKind::Element
+            && d.attr_peek(s, "name").is_some_and(|a| {
+                matches!(d.attr_children(a), &[t]
+                    if d.kind(t) == NodeKind::Text && d.str(t).trim() == name)
+            })
+    };
+    let mut found = NodeId::below(d.len()).filter(|&s| named(s));
+    match (found.next(), found.next()) {
+        (Some(s), None) if d.str(s) == "label" && d.copy_kind(s).is_none() => Some("label"),
+        _ => None,
+    }
+}
