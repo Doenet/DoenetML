@@ -1358,6 +1358,42 @@ impl<'a> Planning<'a> {
         }
     }
 
+    /// Whether element `e` of template `t` is a repeat, or a list that
+    /// extends one (through lists that extend each other), whose entries
+    /// are its iterations'.
+    fn of_a_repeat(&mut self, mut t: TemplateId, mut e: ElemId) -> bool {
+        for _ in 0..16 {
+            let row = self.rd.referent_row(t, e);
+            if matches!(
+                row.component_type.structure_kind(),
+                Some(crate::components::StructureKind::Repeat { .. })
+            ) {
+                return true;
+            }
+            if !row.component_type.lists_entries() {
+                return false;
+            }
+            // A list written with no content, made from a repeat, is read
+            // as a list holding that reference (`list_of_a_repeat`): its
+            // extend is that reference.
+            let d = self.rd.dast;
+            let (node, scope) = (row.node, row.name_scope);
+            let p = match row.extend {
+                Some(p) => Some(p),
+                None if node != NodeId::NONE => (d.attr_peek(node, "extend"))
+                    .or_else(|| d.attr_peek(node, "copy"))
+                    .and_then(|a| self.rd.single_macro(a))
+                    .and_then(|m| self.rd.plan_ref_naming(&mut self.ar, t, scope, m).ok()),
+                None => None,
+            };
+            let Some((nt, ne)) = p.and_then(|p| self.rd.static_target(&self.ar, t, p)) else {
+                return false;
+            };
+            (t, e) = (nt, ne);
+        }
+        false
+    }
+
     /// Plan a bare copy (an `extend` with no attribute or child of its own,
     /// or a cloned child of one): every public prop aliases the referent's
     /// port of the same position, its aggregates planned as every
@@ -2061,6 +2097,21 @@ impl<'a> Planning<'a> {
             || self.rd.own_row(t, e).component_type.def().flags.tags_rows && extend.is_some_and(|p| self.extend_referent(t, p).is_some());
         // A list made from a reference that names nothing holds nothing, so
         // it is a list of no entries, with a count of 0 (DIAGNOSTICS-2.7).
+        // A copyWithState of a list whose entries a repeat makes (`$e`,
+        // `<list name="e" extend="$r"/>`, or `$r` itself) would alias
+        // them, linked to the repeat: refused, never a copy that writes
+        // through to its source (COPIES-1.9, #3015).
+        if copy == CopyKind::CopyWithState
+            && self.rd.own_row(t, e).component_type.lists_entries()
+            && let Some(p) = extend
+            && let Some((rt, re)) = self.rd.static_target(&self.ar, t, p)
+            && self.of_a_repeat(rt, re)
+        {
+            return Err(Error::Unsupported(
+                "a copyWithState of a list whose entries a <repeat> makes: it would be linked to the repeat; use copy, or a list written with the values"
+                    .into(),
+            ));
+        }
         let empty_list = extend.is_some_and(|p| self.ar.refs[p.index()].names_nothing())
             && self.rd.own_row(t, e).component_type.lists_entries();
         let extend = extend.filter(|_| !empty_list);

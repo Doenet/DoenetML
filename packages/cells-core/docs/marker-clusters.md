@@ -953,13 +953,19 @@ Silent wrong values:
   default values is made.
 - references.md "a point extending the vertex an input picks, with a label
   of its own naming the index, follows it…" (#4902): a label made from a
-  missing point's is that point's label.
+  missing point's is that point's label. Parked: `$P.label` names P's
+  `<label>` child itself (REFERENCES-1.7), so gating P's `label` property
+  doesn't reach its readers; the child's own content has to be blanked
+  while P is missing.
 - references.md "in a value tag's content, a line, a function, a label or
   an m a tag can't read is a blank with a warning…" (#4513): a function in
   a number is NaN with no warning, and a label in a math is read as math.
 - copies.md "a copyWithState of an extend of a repeat as a list pastes the
-  repeat, not linked to the repeat's values…" (#3015): the values after a
-  typed change.
+  repeat, not linked to the repeat's values…" (#3015): the copy aliased
+  the repeat's entries, so a write to it reached the repeat. Now refused
+  loudly (`cells-unsupported`), as is a list's copyWithState of the repeat
+  itself, which showed nothing; the real fix is the copy pasting its own
+  repeat (COPIES-1.9).
 
 No error where the case has one:
 

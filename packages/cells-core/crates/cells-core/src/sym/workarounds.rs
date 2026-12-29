@@ -323,6 +323,15 @@ pub(crate) fn evaluate_f64(e: &Expr, var: Option<(&str, f64)>) -> f64 {
             }
         }
         Expr::Add(xs) => xs.iter().map(go).sum(),
+        // A literal 0 factor is 0, whatever the rest holds (`0y`, as
+        // simplifying it makes it, #4846).
+        Expr::Mul(xs)
+            if xs
+                .iter()
+                .any(|x| matches!(x, Expr::Num(n) if n.to_f64() == 0.0)) =>
+        {
+            0.0
+        }
         Expr::Mul(xs) => xs.iter().map(go).product(),
         Expr::Div(a, b) => go(a) / go(b),
         Expr::Neg(a) => -go(a),
