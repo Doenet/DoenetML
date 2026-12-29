@@ -4183,7 +4183,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#5398"
-        reason: "the error is at the parameter or the whole tag, and doesn't say that the name is wrong"
+        reason: "the error is at the parameter, and doesn't say that the name is wrong"
         fails:
             - 'no error at "$nothing"'
             - 'no error at "$nothing.x"'

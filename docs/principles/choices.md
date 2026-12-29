@@ -1965,11 +1965,18 @@ expect:
         - { level: error, marks: '<selectFromSequence type="letters" to="$b5[3]"/>' }
         - { level: error, marks: '<selectFromSequence from="$b8[2]" to="$b8[2]+3"/>' }
         - { level: error, marks: '<select numToSelect="$l10[$k10]">a b</select>' }
+        - { level: info, marks: '$b6[2]' }
 expectedFailures:
-    cells:
-        ref: "#5395"
-        reason: "errors on the selections that can always be made, and at the parameter on those that can't"
+    js:
+        ref: "#3906"
+        reason: "no info at an index past the count of some variants"
         fails:
+            - 'after the load: no info at "$b6[2]"'
+    cells:
+        ref: "#5395, #3906"
+        reason: "errors on the selections that can always be made, and at the parameter on those that can't, and no info at an index past the count of some variants"
+        fails:
+            - 'after the load: no info at "$b6[2]"'
             - 'after the load: pp3 shows'
             - 'after the load: pp4 shows'
             - 'after the load: pp6 shows'
@@ -2881,7 +2888,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#5392, #5393, #5395, #5396"
-        reason: "a count of 1.5 picks nothing, the letters are refused, and a copy or an extend of a selection of two has no numItems and no second entry"
+        reason: "a selection whose range and count read the same pick is an error, a count of 1.5 picks nothing, the letters are refused, and a copy or an extend of a selection of two has no numItems and no second entry"
         fails:
             - 'after the load (variant 1): p shows'
             - 'after step 1 (reload) (variant 1): p shows'
@@ -2907,7 +2914,7 @@ expectedFailures:
 
 ```yaml case
 name: a math sequence whose parameters combine what another selection picks with a fraction, a root or a symbol holds the maths as written
-principle: VALUES-1.2
+principle: VALUES-1.1
 doenetML: |
     <variantControl uniqueVariants="false"/><setup><selectFromSequence name="a" from="4" to="4"/><selectFromSequence name="b" type="math" from="sqrt(2)" step="1/2" length="1"/></setup>
     <p name="p"><selectFromSequence type="math" from="$a/3" step="1/3" length="1"/></p>
