@@ -10,7 +10,8 @@ what it says, and under it the cases that check it, run on the JavaScript core a
 
 **Statement.** A `<curve>` holding a `<function>`, a reference to one, or a formula written in it is drawn as the function's
 graph, `y` the function's value at `x`, and follows the values in it. A formula written in the curve
-is in `x`, or in the variable `variable` names; a `<function>` written in it has its own `variables`.
+is in `x`, or in the variable `variable` names; a `<function>` written in it has its own `variables`, or, with none
+written, the curve's `variable`.
 With `flipFunction` the two axes change places: the curve is drawn with `x` the function's value at `y`.
 
 ```yaml case
@@ -45,6 +46,21 @@ steps:
       value: "-2"
       expect:
           renders: { c8: { passesThrough: [[-1, -3], [0.5, 1.125], [2, 12]] } }
+```
+
+```yaml case
+name: a function written in a curve with no variable of its own is in the curve's
+doenetML: |
+    <graph>
+      <curve name="c1" variable="t"><function>t^2</function></curve><curve name="c2" variable="t"><function>x^2</function></curve>
+      <curve name="c3" variable="t"><function variable="x">x^2</function></curve><curve name="c4" variable="t"><function>t</function><function>t^2</function></curve>
+    </graph>
+expect:
+    renders:
+        c1: { passesThrough: [[-1, 1], [2, 4]] }
+        c2: { passesThrough: [[-1, null], [2, null]] }
+        c3: { passesThrough: [[-1, 1], [2, 4]] }
+        c4: { passesThrough: [[-1, 1], [2, 4]] }
 ```
 
 ### curve.functions: `$c.f` is the function a curve is made from, and `$c.fs` a parametrized curve's two
@@ -229,7 +245,8 @@ expectedFailures:
 **Statement.** A `<curve>` holding a pair of formulas, `(t^2,t^3)`, two `<function>`s, or one function
 whose value is a pair is the curve of the points whose first coordinate is the first's value and second the second's,
 for one value of the variable after another. A pair written in the curve is in `x`, or in the
-variable `variable` names; a `<function>`'s variable is its own. The curve follows the values in it.
+variable `variable` names; a `<function>` written in it has its own `variables`, or the curve's `variable`
+(curve.function). The curve follows the values in it.
 
 ```yaml case
 name: a pair, two functions and a function giving a pair, in one variable or another
@@ -1199,6 +1216,20 @@ steps:
     - { do: drag, name: free, part: 1, to: [0, 0], expect: { showsOf: [{ name: p, shows: "(1, 2), (3, 4), (1, 2), (3, 4), (1, 2), (3, 4), (0, 0), (3, 4)" }] } }
 ```
 
+```yaml case
+principle: INTERACTION-2.4
+name: a point or a control whose coordinates read one value gives it the first coordinate
+doenetML: |
+    <number name="x">1</number><math name="y">1</math><number name="z">1</number>
+    <graph><curve name="a" through="($x,$x+1) (3,4)"/><curve name="b" through="(5,0) ($y,$y+1)"/><curve name="c" through="(0,0) (5,5)"><bezierControls>(1,1) ($z,$z)</bezierControls></curve></graph>
+    <p name="p">$a.throughPoints[1] $b.throughPoints[2] $c.controlVectors[2][1]</p>
+expect: { showsOf: [{ name: p, shows: "(1,2) (1,2) (1,1)" }] }
+steps:
+    - { do: drag, name: a, part: 1, to: [3, 7], expect: { showsOf: [{ name: p, shows: "(3,4) (1,2) (1,1)" }] } }
+    - { do: drag, name: b, part: 2, to: [-2, 7], expect: { showsOf: [{ name: p, shows: "(3,4) (-2,-1) (1,1)" }] } }
+    - { do: drag, name: c, part: [2, 1], to: [3, 7], expect: { showsOf: [{ name: p, shows: "(3,4) (-2,-1) (3,3)" }] } }
+```
+
 ### curve.critical-points: where a curve turns, and where its bend changes side, are its properties
 
 **Statement.** `$c.xCriticalPoints` are the points of a curve through points where its tangent is vertical, `$c.yCriticalPoints` those where it is horizontal, and
@@ -1984,6 +2015,12 @@ expectedFailures:
 
 - **The domain, the formula and the display of a function taken from a curve** (`$c.f`): pending
   #2080, #2081 and #2082.
+- **A reference to a function with no variable written, in a curve with a `variable`** (`<curve
+  variable="t">$f</curve>`, `f` holding `x^2`): not stated. The JavaScript core reads `f`'s formula in the
+  curve's variable, so nothing is drawn; the cells core draws `f`.
+- **A function or a formula in a curve with `through`, and `<bezierControls>` in a curve without it**: not
+  stated. Both cores ignore a function or a formula beside `through`, and `<bezierControls>` beside a
+  `<function>`. Neither gives a diagnostic, but the JavaScript core does when they are written in a copy.
 - **One index into `$c.controlVectors`** (`$c.controlVectors[2]`): the JavaScript core shows both
   vectors of the point, and the cells core gives an error. `$c.controlPoints[2]` is an error
   (curve.control-points).

@@ -633,7 +633,8 @@ object (a line, a point, a segment, a circle, a function's graph, a curve of any
 (curve.constraint-target), the sides of a polygon or a polyline), `<constrainToGraph/>`,
 `<constrainToInterior>` an object that has an inside (a polygon, a circle). The point shows its
 coordinates as the constraints put them, and `$P.constraintUsed` is `true`. `<constrainTo>` puts
-the point at the nearest point of the object, and with several objects in it, the nearest of them.
+the point at the nearest point of the object (at a function's graph, the point of it at the same `x`,
+function.constrain-to), and with several objects in it, the nearest of them.
 `<constrainToInterior>` leaves a point inside the object where it is, and puts one outside at the
 nearest point of the object's edge. `<constrainToGraph/>` holds the point inside the graph's
 bounds, a `buffer` (0.01 by default) of the graph's width or height in from each edge: in a graph
