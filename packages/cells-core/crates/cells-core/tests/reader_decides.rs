@@ -88,3 +88,36 @@ fn a_shape_a_reader_can_leave_blank_is_an_info_at_load() {
         assert_eq!(infos_at(src), want, "{src}");
     }
 }
+
+/// A circle's `radius` and a line's `slope` a reader can clear, and a
+/// point's grid settings, are infos at load, at the attribute that reads
+/// them, the grid's on its constraint; a slider of valid values gives
+/// none (circle.md, line.md, point.md, DIAGNOSTICS-2.9, #5180).
+#[test]
+fn a_setting_a_reader_can_clear_is_an_info_at_load() {
+    let cases: [(&str, &[&str]); 5] = [
+        (
+            r#"<mathInput name="r"/><graph><circle radius="$r"/></graph>"#,
+            &["radius"],
+        ),
+        (
+            r#"<slider name="r" from="1" to="3"/><graph><circle radius="$r"/></graph>"#,
+            &[],
+        ),
+        (
+            r#"<mathInput name="m"/><graph><line through="(1,2)" slope="$m"/></graph>"#,
+            &["slope"],
+        ),
+        (
+            r#"<mathInput name="d" prefill="0"/><graph><point>(1.2,2.9)<constrainToGrid dx="$d" dy="2"/></point></graph>"#,
+            &["dx"],
+        ),
+        (
+            r#"<mathInput name="t" prefill="0.2"/><graph><point>(1.5,3.9)<attractToGrid xThreshold="$t"/></point></graph>"#,
+            &["xThreshold"],
+        ),
+    ];
+    for (src, want) in cases {
+        assert_eq!(infos_at(src), want, "{src}");
+    }
+}

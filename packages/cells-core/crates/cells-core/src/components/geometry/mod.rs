@@ -13,25 +13,46 @@ use crate::error::Result;
 /// An info at attribute `name`, at load, where its value `source` is read
 /// from what a reader enters and they can clear it, or make it a value
 /// `valid` refuses, which leaves the shape blank (DIAGNOSTICS-2.9, #5180):
-/// a circle's `radius`, a line's `slope`. A slider of values `valid`
-/// takes gives none.
+/// a circle's `radius`, a line's `slope`, a grid's settings. `effect`
+/// says what it does meanwhile. A slider of values `valid` takes gives
+/// none.
 fn info_if_reader_clears(
     ctx: &mut PlanCtx<'_, '_>,
     name: &str,
     source: Option<&Source>,
     valid: impl Fn(f64) -> bool,
-    shape: &str,
+    effect: &str,
 ) {
     let Some(source) = source else { return };
     if ctx.written_attr_nodes(name).is_some()
         && ctx.input_may_leave_invalid(source, valid).is_some()
     {
-        ctx.info_at_attribute(
-            Some(name),
-            "cells-setting-default",
-            &format!("`{name}` is read from what a reader enters: while it is blank, the {shape} is blank"),
-            &crate::diagnostics::meanwhile_args(name, crate::diagnostics::Meanwhile::Blank),
-        );
+        let (message, args) = clears(name, effect);
+        ctx.info_at_attribute(Some(name), "cells-setting-default", &message, &args);
+    }
+}
+
+/// The info's message and arguments: `name` blank meanwhile, `effect`.
+fn clears(name: &str, effect: &str) -> (String, Vec<(&'static str, String)>) {
+    (
+        format!("`{name}` is read from what a reader enters: while it is blank, {effect}"),
+        crate::diagnostics::meanwhile_args(name, crate::diagnostics::Meanwhile::Blank),
+    )
+}
+
+/// [`info_if_reader_clears`] at node `node`'s attribute `name`, written
+/// with `source`: a member the element plans (a point's grid).
+pub(crate) fn info_at_if_reader_clears(
+    ctx: &mut PlanCtx<'_, '_>,
+    node: crate::dast::NodeId,
+    name: &str,
+    source: &Source,
+    valid: impl Fn(f64) -> bool,
+    effect: &str,
+) {
+    if ctx.input_may_leave_invalid(source, valid).is_some() {
+        let (message, args) = clears(name, effect);
+        ctx.info_at_attribute_of(node, Some(name), "cells-setting-default", &message, &args);
     }
 }
 

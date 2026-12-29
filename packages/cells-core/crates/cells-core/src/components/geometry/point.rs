@@ -1243,6 +1243,16 @@ impl Program {
             }
             ComponentType::ConstrainToGrid => {
                 let g = super::constrain_to_grid::Attrs::of(&c.record);
+                grid_infos(
+                    ctx,
+                    c.node,
+                    &[
+                        ("dx", &g.dx),
+                        ("dy", &g.dy),
+                        ("xOffset", &g.xoffset),
+                        ("yOffset", &g.yoffset),
+                    ],
+                );
                 self.code(code::GRID);
                 self.scalar(wiring, g.dx, 1.0);
                 self.scalar(wiring, g.dy, 1.0);
@@ -1251,6 +1261,18 @@ impl Program {
             }
             ComponentType::AttractToGrid => {
                 let g = super::attract_to_grid::Attrs::of(&c.record);
+                grid_infos(
+                    ctx,
+                    c.node,
+                    &[
+                        ("dx", &g.dx),
+                        ("dy", &g.dy),
+                        ("xOffset", &g.xoffset),
+                        ("yOffset", &g.yoffset),
+                        ("xThreshold", &g.xthreshold),
+                        ("yThreshold", &g.ythreshold),
+                    ],
+                );
                 self.code(code::ATTRACT_GRID);
                 self.scalar(wiring, g.dx, 1.0);
                 self.scalar(wiring, g.dy, 1.0);
@@ -1970,4 +1992,26 @@ pub(super) fn input_starts_one_coordinate(ctx: &mut PlanCtx<'_, '_>, p: RefId) -
         && ctx
             .input_start_text(p)
             .is_some_and(|t| !t.trim().is_empty() && !t.contains(','))
+}
+
+/// An info at each of a grid's settings a reader can clear, at the
+/// constraint `node`: the point isn't held to the grid meanwhile
+/// (point.md, DIAGNOSTICS-2.9, #5180).
+fn grid_infos(
+    ctx: &mut PlanCtx<'_, '_>,
+    node: crate::dast::NodeId,
+    named: &[(&str, &Option<Source>)],
+) {
+    for &(name, source) in named {
+        if let Some(source) = source {
+            super::info_at_if_reader_clears(
+                ctx,
+                node,
+                name,
+                source,
+                f64::is_finite,
+                "the point isn't held to the grid",
+            );
+        }
+    }
 }

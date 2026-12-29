@@ -193,7 +193,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         "radius",
         radius.as_ref(),
         |r| r.is_finite() && r >= 0.0,
-        "circle",
+        "the circle is blank",
     );
     let through = attrs.through;
     let n = through.len();

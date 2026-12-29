@@ -387,6 +387,8 @@ spec! {
     case "a grid's parameters may be bound" {
         doenet r#"<mathInput name="dx" prefill="3"/>
                   <graph><point name="P" xs="4 1.2"><constrainToGrid dx="$dx"/></point></graph>"#;
+        // A setting a reader can clear is an info at load (DIAGNOSTICS-2.9).
+        diagnostics ["cells-setting-default"]
         expect { "P.coords" = (3, 1) }
         request { "dx.value" = 5 }
         expect { "P.coords" = (5, 1) }
