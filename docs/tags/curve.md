@@ -429,6 +429,11 @@ doenetML: |
     <p name="p">($P.x,$P.y) ($Q.x,$Q.y)</p><p name="r">($R.x,$R.y)</p>
 expect:
     showsOf: [{ name: p, shows: "(6.76,-0.597) (6.76,-0.597)" }, { name: r, shows: "(8.76,2.06)" }]
+    diagnostics:
+        - { level: info, marks: 'parMin="$lo"' }
+        - { level: info, marks: 'parMax="$hi"' }
+        - { level: info, marks: 'parMin="$lo"' }
+        - { level: info, marks: 'parMax="$hi"' }
 steps:
     - { do: drag, name: P, to: [-10, 2], expect: { showsOf: [{ name: p, shows: "(-8,0.757) (6.76,-0.597)" }] } }
     - do: typeMath
@@ -440,10 +445,18 @@ steps:
       value: "1"
       expect: { showsOf: [{ name: p, shows: "(-1,-0.909) (1,0.909)" }] }
 expectedFailures:
-    cells:
-        ref: "#5258"
-        reason: "a constraint to a parametrized curve is refused"
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
+            - 'no info at "parMin=\"$lo\""'
+            - 'no info at "parMax=\"$hi\""'
+    cells:
+        ref: "#5258, #5180"
+        reason: "a constraint to a parametrized curve is refused, and no info at load"
+        fails:
+            - 'no info at "parMin=\"$lo\""'
+            - 'no info at "parMax=\"$hi\""'
             - "after the load: p shows"
             - "after the load: r shows"
             - 'after the load: unexpected error cells-unsupported at "<constrainTo>$c</constrainTo>"'
@@ -624,22 +637,25 @@ doenetML: |
     <p name="p">($P.x,$P.y)</p>
 expect:
     showsOf: [{ name: p, shows: "(1,1)" }]
+    diagnostics: [{ level: info, marks: 'parMax="$b"' }]
 steps:
     - { do: drag, name: P, to: [2.5, 1], expect: { showsOf: [{ name: p, shows: "(2,4)" }] } }
     - { do: typeMath, name: b, value: "1", expect: { showsOf: [{ name: p, shows: "(1,1)" }] } }
     - { do: typeMath, name: b, value: "3", expect: { showsOf: [{ name: p, shows: "(2,4)" }] } }
 expectedFailures:
     js:
-        ref: "#5302"
-        reason: "the point keeps its x past the end drawn"
+        ref: "#5302, #3949"
+        reason: "the point keeps its x past the end drawn, and no info"
         fails:
+            - 'no info at "parMax=\"$b\""'
             - "after step 1 (drag): p shows"
             - "after step 2 (typeMath): p shows"
             - "after step 3 (typeMath): p shows"
     cells:
-        ref: "#5302"
-        reason: "the point keeps its x past the end drawn"
+        ref: "#5302, #5180"
+        reason: "the point keeps its x past the end drawn, and no info"
         fails:
+            - 'no info at "parMax=\"$b\""'
             - "after step 1 (drag): p shows"
             - "after step 2 (typeMath): p shows"
             - "after step 3 (typeMath): p shows"
@@ -669,6 +685,8 @@ expect:
         f: { label: 'hello \(x^3-x\)', labelHasLatex: true, passesThrough: [[2, 6]] }
         t: { label: '\(\left( 5 t^{3}, 3 t^{5} \right)\)', labelHasLatex: true, passesThrough: [[5, 3]] }
     showsOf: [{ name: p, shows: "Hi -2; hello x^3-x; (5 t^{3}, 3 t^{5})" }]
+    diagnostics:
+        - { level: info, marks: 'through="(-1,2) (2,$mi)"' }
 steps:
     - do: typeMath
       name: mi
@@ -676,6 +694,17 @@ steps:
       expect:
           renders: { s: { label: 'Hi \(4\)', passesThrough: [[2, 4]] } }
           showsOf: [{ name: p, shows: "Hi 4; hello x^3-x; (5 t^{3}, 3 t^{5})" }]
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "through=\"(-1,2) (2,$mi)\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "through=\"(-1,2) (2,$mi)\""'
 ```
 
 ### curve.style-description: a curve's style in words
@@ -701,6 +730,7 @@ expect:
 
 **Statement.** `through` is a list of points: coordinates, references to points, or a repeat of
 points. The curve goes through each in turn, and follows them when one changes or their number does.
+One read from what a reader enters has an info at `through`, at load (DIAGNOSTICS-2.9).
 A function or a formula written in a curve with `through` does nothing, and neither does a
 `<bezierControls>` in a curve without it: each is ignored, with a warning (DIAGNOSTICS-2.1).
 `$c.throughPoints` are its points, `$c.throughPoints[2]` the second and `$c.throughPoints[2][1]` its
@@ -717,6 +747,8 @@ expect:
     showsOf:
         - { name: p, shows: "(-1, 2), (2, -2), (-4, -4), (5, 6)" }
         - { name: q, shows: "(-4, -4), -4" }
+    diagnostics:
+        - { level: info, marks: 'through="(-1,2) (2,$mi) (2$mi,-4) (5,6)"' }
 steps:
     - do: typeMath
       name: mi
@@ -726,6 +758,17 @@ steps:
           showsOf:
               - { name: p, shows: "(-1, 2), (2, 4), (8, -4), (5, 6)" }
               - { name: q, shows: "(8, -4), 8" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "through=\"(-1,2) (2,$mi) (2$mi,-4) (5,6)\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "through=\"(-1,2) (2,$mi) (2$mi,-4) (5,6)\""'
 ```
 
 ```yaml case
@@ -738,6 +781,10 @@ doenetML: |
     </graph>
 expect:
     renders: { c: { passesThrough: [[-1, 2], [2, -2], [-4, -4], [5, 6]] } }
+    diagnostics:
+        - { level: info, marks: 'through="$A $B $C $D"' }
+        - { level: info, marks: '<point name="B">(2,$mi)</point>' }
+        - { level: info, marks: '<point name="C">(2$mi,-4)</point>' }
 steps:
     - do: typeMath
       name: mi
@@ -749,6 +796,21 @@ steps:
       to: [5, 7]
       expect:
           renders: { c: { passesThrough: [[-1, 2], [5, 7], [14, -4], [5, 6]] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "through=\"$A $B $C $D\""'
+            - 'no info at "<point name=\"B\">(2,$mi)</point>"'
+            - 'no info at "<point name=\"C\">(2$mi,-4)</point>"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "through=\"$A $B $C $D\""'
+            - 'no info at "<point name=\"B\">(2,$mi)</point>"'
+            - 'no info at "<point name=\"C\">(2$mi,-4)</point>"'
 ```
 
 ```yaml case
@@ -875,12 +937,25 @@ expect:
         - { name: pc, shows: "(2, 3), (0, 1), (NaN, 4), (NaN, 2), (6, 7), (4, 5)" }
         - { name: pd, shows: "(NaN, NaN), (NaN, NaN), (NaN, NaN), (NaN, NaN), (NaN, NaN), (NaN, NaN)" }
         - { name: q, shows: "(1, 2), (a, b), (5, 6)" }
+    diagnostics:
+        - { level: info, marks: 'through="(0,0) (1,$mi) (2,3)"' }
 steps:
     - do: typeMath
       name: mi
       value: "1"
       expect:
           renders: { d: { passesThrough: [[0, 0], [1, 1], [2, 3]] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "through=\"(0,0) (1,$mi) (2,3)\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "through=\"(0,0) (1,$mi) (2,3)\""'
 ```
 
 ```yaml case

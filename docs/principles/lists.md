@@ -8499,6 +8499,24 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "1, 2, 5 | 4, 3 | (0, 0), (3, 0), (0, 1) 3 | x, 2 |" }] }
 ```
 
+```yaml case
+principle: LISTS-2.3
+name: a property after an index into a list of an item a sort or an iteration of a repeat gives is that item's
+doenetML: |
+    <sort name="so" sortByProp="atomicNumber"><atom symbol="O"/><atom symbol="N"/></sort><repeatForSequence name="r" length="2" valueName="v"><atom atomicNumber="$v"/></repeatForSequence>
+    <p name="p"><list name="l">$so[1]</list> $l[1].name</p><p name="q"><list name="k">$r[2] $r[1]</list> $k[1].name</p>
+expect: { showsOf: [{ name: p, shows: "\\text{N} Nitrogen" }, { name: q, shows: "\\text{He}, \\text{H} Helium" }] }
+expectedFailures:
+    cells:
+        ref: "#5331"
+        reason: "the property is refused"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - 'unexpected error cells-unsupported at "$l[1].name"'
+            - 'unexpected error cells-unsupported at "$k[1].name"'
+```
+
 ### LISTS-2.8: a list's `type` names a value type, an object tag, or `content`
 
 **Rule.** `type` on a `<list>` is one of:

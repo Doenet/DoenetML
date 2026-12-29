@@ -2006,6 +2006,22 @@ steps:
     - { do: drag, name: Q, to: [6.8, 8.3], expect: { showsOf: [{ name: p, shows: "(7, 8) | (1, 2), (7, 8), (5, 6) | (1, 2), (7, 8), (5, 6) | (3, 4)" }] } }
 ```
 
+```yaml case
+name: a point extending an entry of a list with a constraint is where the constraint puts the entry, and a drag of it is constrained
+doenetML: |
+    <graph><list name="pl" type="point"><constrainToGrid/><point>(4.6,2.1)</point></list></graph><graph><point name="E" extend="$pl[1]"/></graph><p name="p">$pl | $E</p>
+expect: { showsOf: [{ name: p, shows: "(5, 2) | (5, 2)" }] }
+steps:
+    - { do: drag, name: E, to: [6.9, -0.6], expect: { showsOf: [{ name: p, shows: "(7, -1) | (7, -1)" }] } }
+expectedFailures:
+    cells:
+        ref: "#5332"
+        reason: "the extend isn't constrained"
+        fails:
+            - "after the load: p shows"
+            - "after step 1 (drag): p shows"
+```
+
 ### point.attraction: an attraction moves a point only when it is near
 
 **Statement.** `<attractToGrid/>` and `<attractTo>` an object move the point onto the grid or the

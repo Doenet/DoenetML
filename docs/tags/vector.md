@@ -2934,6 +2934,25 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0106 at "$w.value[2]"'
 ```
 
+```yaml case
+name: an index past the last component of a head written in two is an error
+doenetML: <vector name="v" head="(1,2)"/><p name="q">$v.head[3]</p><p name="r">$v.head[2]</p>
+expect: { showsOf: [{ name: q, shows: "⟦⟧" }, { name: r, shows: "2" }], diagnostics: [{ level: error, marks: "$v.head[3]" }] }
+expectedFailures:
+    js:
+        ref: "#5333"
+        reason: "a blank, with no diagnostic"
+        fails:
+            - "after the load: q shows"
+            - 'no error at "$v.head[3]"'
+    cells:
+        ref: "#5333"
+        reason: "a blank, with no diagnostic"
+        fails:
+            - "after the load: q shows"
+            - 'no error at "$v.head[3]"'
+```
+
 ## Its value
 
 ### vector.value: a vector's value is its displacement, shown as a tuple

@@ -9878,6 +9878,28 @@ expectedFailures:
             - "after step 4 (drag): renders t: vertices"
 ```
 
+```yaml case
+name: a whole vector with a symbol for a component of an end doesn't move, in two components or three, alone or written in a list
+doenetML: |
+    <graph><vector name="u" tail="(0,a)" head="(1,2)"/><vector name="v" tail="(0,0,a)" head="(1,2,pi)"/><vector name="free" tail="(0,0,1)" head="(1,2,3)"/></graph>
+    <graph><list name="vl" type="vector"><vector name="t" tail="(0,0,a)" head="(1,2,pi)"/></list></graph><graph><vector name="T" extend="$vl[1]"/></graph>
+    <p name="p">$u.tail $u.head | $v.tail $v.head | $t.tail $t.head | $free.tail $free.head</p>
+expect: { showsOf: [{ name: p, shows: "(0, a) (1, 2) | (0, 0, a) (1, 2, \\pi) | (0, 0, a) (1, 2, \\pi) | (0, 0, 1) (1, 2, 3)" }] }
+steps:
+    - { do: drag, name: v, part: whole, to: [[2, 2], [3, 4]], expect: { showsOf: [{ name: p, shows: "(0, a) (1, 2) | (0, 0, a) (1, 2, \\pi) | (0, 0, a) (1, 2, \\pi) | (0, 0, 1) (1, 2, 3)" }] } }
+    - { do: drag, name: T, part: whole, to: [[2, 2], [3, 4]], expect: { showsOf: [{ name: p, shows: "(0, a) (1, 2) | (0, 0, a) (1, 2, \\pi) | (0, 0, a) (1, 2, \\pi) | (0, 0, 1) (1, 2, 3)" }] } }
+    - { do: drag, name: free, part: whole, to: [[2, 2], [3, 4]], expect: { showsOf: [{ name: p, shows: "(0, a) (1, 2) | (0, 0, a) (1, 2, \\pi) | (0, 0, a) (1, 2, \\pi) | (2, 2, 1) (3, 4, 3)" }] } }
+expectedFailures:
+    cells:
+        ref: "#5330, #5322"
+        reason: "a vector of three components moves, and the list warns that it drops the third"
+        fails:
+            - 'unexpected warning cells-dropped-coordinate at "<list name=\"vl\" type=\"vector\"><vector name=\"t\" tail=\"(0,0,a)\" head=\"(1,2,pi)\"/></list>"'
+            - "after step 1 (drag): p shows"
+            - "after step 2 (drag): p shows"
+            - "after step 3 (drag): p shows"
+```
+
 ### INTERACTION-2.3: a value that snaps runs backward by writing the value it shows
 
 **Rule.** An operator that snaps its value (`<round>`, `<floor>`, `<ceil>`, `<clampNumber>`,
