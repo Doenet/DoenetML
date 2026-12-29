@@ -2596,8 +2596,8 @@ expectedFailures:
             - 'unexpected warning doenet-w0200 at "$c.value"'
             - 'unexpected warning doenet-w0200 at "$c.text"'
     cells:
-        ref: "#4176, #4378, #3822, #5180, #3798, #3494"
-        reason: "a property after an index other than value, text, latex, number, hide or hidden is refused (displayDigits, fixed, anchor, and math on sortIndices), a repeat over the operator's results has no number on its values, a property of the operator itself is not an error, and an index past an end that can change has no info; no info at load where a reader could cause it"
+        ref: "#3822, #5180, #3798, #3494"
+        reason: "a property of the operator itself (displayDigits, styleNumber) is read, not an error, and an index past an end that can change has no info; no info at load where a reader could cause it"
         fails:
             - 'after the load: shows'
             - 'after step 1 (typeMath): shows'
@@ -2623,12 +2623,6 @@ expectedFailures:
             - 'no info at "$s[$i].text"'
             - 'no info at "$c[1].fixed"'
             - 'no info at "displayDigits=\"$dd\""'
-            - 'unexpected error cells-path-too-deep at "$c[2].displayDigits"'
-            - 'unexpected error cells-path-too-deep at "$c[2].fixed"'
-            - 'unexpected error cells-path-too-deep at "$c[2].isNumber"'
-            - 'unexpected error cells-path-too-deep at "$c[2].styleNumber"'
-            - 'unexpected error cells-path-too-deep at "$c[2].anchor"'
-            - 'unexpected error cells-path-too-deep at "$c[1].fixed"'
 ```
 
 ```yaml case

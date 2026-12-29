@@ -1185,7 +1185,7 @@ impl<'s, 'a> Types<'s, 'a> {
             if !cells.types.is_empty() {
                 cells.types = vec![if then.number {
                     PortType::Math
-                } else if then.hide || then.entry_hide.is_some() {
+                } else if then.hide || then.entry_hide.is_some() || then.is_number {
                     // An entry's hide: true or false, as 1 or 0.
                     PortType::Num
                 } else {

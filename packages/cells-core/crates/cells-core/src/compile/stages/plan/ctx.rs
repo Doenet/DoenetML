@@ -280,6 +280,7 @@ impl<'a> PlanCtx<'_, 'a> {
                     hide: false,
                     entry_hide: None,
                     words: None,
+                    is_number: false,
                 }),
             ),
             None => {
@@ -305,6 +306,7 @@ impl<'a> PlanCtx<'_, 'a> {
                                 hide: false,
                                 entry_hide: None,
                                 words: None,
+                                is_number: false,
                             }),
                         ),
                         None => return,
@@ -5466,6 +5468,7 @@ impl<'a> PlanCtx<'_, 'a> {
                             hide: false,
                             entry_hide: Some(EntryHide::Own),
                             words: None,
+                            is_number: false,
                         });
                         self.p.ar.push_ref(one)
                     })

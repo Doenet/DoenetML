@@ -771,7 +771,12 @@ impl<'a> Planning<'a> {
             // `<vector extend="$v.displacement"/>`, `<numberList
             // extend="$A.matrixSize"/>`: the value given as an attribute or
             // as the children, planned by the type's planner (ADR 0073).
-            Some(ExtendValue::Attr(name)) => return self.plan_extend_prop_as_attr(t, e, p, name),
+            Some(ExtendValue::Attr(name)) => {
+                if let Some(ends) = self.sorted_vector_ends(t, e, p) {
+                    return ends;
+                }
+                return self.plan_extend_prop_as_attr(t, e, p, name);
+            }
             Some(ExtendValue::Children) => return self.plan_extend_prop_as_children(t, e, p),
             None => return Err(Error::PathTooDeep(self.ar.ref_display(self.rd.dast, p))),
         };
@@ -957,6 +962,54 @@ impl<'a> Planning<'a> {
             crate::components::values::math::level_post(written("simplify").as_deref(), expand)?
                 .with_shapes(vectors, intervals);
         Ok(wire(id, post))
+    }
+
+    /// `<vector extend="$s[1]"/>` of a sort or a shuffle of vectors: an
+    /// error. Its rows are the vectors' displacements alone, so the vector
+    /// would show its operand's displacement from the origin, not its
+    /// operand's tail and head (#4917): refused rather than shown wrong.
+    /// None where `p` is no entry of such a list, or the element writes
+    /// where it is.
+    fn sorted_vector_ends(&mut self, t: TemplateId, e: ElemId, p: RefId) -> Option<Result<()>> {
+        let component_type = self.rd.own_row(t, e).component_type;
+        let attrs = component_type.def().attributes;
+        if !["tail", "head"]
+            .iter()
+            .all(|n| attrs.iter().any(|a| a.name == *n))
+        {
+            return None;
+        }
+        let node = self.rd.own_row(t, e).node;
+        let d = self.rd.dast;
+        if node == NodeId::NONE
+            || ["tail", "head", "displacement"]
+                .iter()
+                .any(|a| d.attr_peek(node, a).is_some())
+        {
+            return None;
+        }
+        let mut list = self.ar.refs[p.index()].clone();
+        if !matches!(&list.entries[..], [entry] if entry.width == 2) || list.then.is_some() {
+            return None;
+        }
+        list.entries.clear();
+        list.prop = None;
+        let list = self.ar.push_ref(list);
+        let (lt, le) = self.rd.static_target(&self.ar, t, list)?;
+        (self.rd.own_row(lt, le).component_type)
+            .resolve_prop("componentOrder")
+            .is_some()
+            .then_some(())?;
+        let operands = self.rd.operands_type(&mut self.ar, lt, le)?;
+        if operands != component_type {
+            return None;
+        }
+        Some(Err(Error::Unsupported(format!(
+            "an entry of a list that orders <{}>s as a <{}>: the list keeps their \
+             displacements but not their tails and heads",
+            operands.tag(),
+            component_type.tag(),
+        ))))
     }
 
     /// `extend="$x.prop"` on a type that reads the value as attribute

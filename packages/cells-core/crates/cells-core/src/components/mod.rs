@@ -35,6 +35,15 @@ pub use containers::SECTION_TAGS;
 pub use decl::*;
 pub use shape::{ListShape, Live};
 pub(crate) use shape::{SameCell, entry_item_type, entry_row_type};
+
+/// What a made row's prop is ([`ComponentType::made_row_prop`]).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum MadeRowProp {
+    /// Its list's prop at this position.
+    Of(usize),
+    /// A constant.
+    Const(f64),
+}
 pub use types::{
     AuthorType, Fit, Place, PropType, StandsIn, TypeDecl, TypeKind, Typing, Want,
     accepted_attributes, prop_names, schema,
@@ -2241,6 +2250,52 @@ impl ComponentType {
         let name = self.prop_defs()[pi].name;
         let of = POINT_ROW_SETTINGS.iter().find(|(n, _)| *n == name);
         of.filter(|_| self.is_point_row())?.1
+    }
+
+    /// What a row of this type made for an entry of list `list`, a numeric
+    /// operator's results, has for prop `pi`, past its entry, hide and
+    /// point settings: its operator's display setting or style of that
+    /// name, fixed, else the type's default, never the missing value
+    /// (#4176). None for another list, or a prop no default stands for.
+    pub(crate) fn made_row_prop(self, list: ComponentType, pi: usize) -> Option<MadeRowProp> {
+        if !list.computes_entries() {
+            return None;
+        }
+        let def = &self.prop_defs()[pi];
+        let name = def.name;
+        if crate::components::values::DISPLAY_SETTINGS.contains(&name) {
+            return Some(match list.prop_index(name) {
+                Some(of) => MadeRowProp::Of(of),
+                None => MadeRowProp::Const(def.default),
+            });
+        }
+        if Some(pi) == self.style_prop() {
+            return Some(match list.style_prop() {
+                Some(of) => MadeRowProp::Of(of),
+                None => MadeRowProp::Const(0.0),
+            });
+        }
+        if name == "fixed" {
+            return Some(MadeRowProp::Const(1.0));
+        }
+        match def.from {
+            PropFrom::Hold | PropFrom::Anchor { .. } => Some(MadeRowProp::Const(def.default)),
+            _ => None,
+        }
+    }
+
+    /// Whether the entries of a list of this type are an operator's
+    /// results over its operands (a `<cumulativeSum>`'s), each fixed as the
+    /// current core makes them.
+    pub(crate) fn computes_entries(self) -> bool {
+        matches!(
+            self,
+            ComponentType::CumulativeSum
+                | ComponentType::CumulativeProduct
+                | ComponentType::CumulativeMin
+                | ComponentType::CumulativeMax
+                | ComponentType::Differences
+        )
     }
 
     /// The props a row takes from the component of its type its reference

@@ -691,6 +691,8 @@ const LAYERED_GRAPHICAL: &[ComponentType] = &[
 pub(crate) const ANCHORED: &[ComponentType] = &[
     ComponentType::Number,
     ComponentType::Math,
+    // A numeric operator's result, number-like (#4176).
+    ComponentType::MathValue,
     ComponentType::ElectronConfiguration,
     ComponentType::Evaluate,
     ComponentType::Text,

@@ -6,6 +6,7 @@
 //! that child.
 
 use super::*;
+use crate::components::MadeRowProp;
 
 /// Expand, rows: the entries of a list as components.
 impl<'c> Builder<'c> {
@@ -438,7 +439,8 @@ impl<'c> Builder<'c> {
         let Some(row) = shape.entry_row() else {
             return;
         };
-        let as_math = self.components.component_type[comp.index()].row_as_math(row);
+        let list_ty = self.components.component_type[comp.index()];
+        let as_math = list_ty.row_as_math(row);
         let row = if as_math { Role::MathValue.ty() } else { row };
         let n = self.slots().n_public(comp);
         let scope = self.components.scope[comp.index()];
@@ -520,6 +522,11 @@ impl<'c> Builder<'c> {
                         BuiltSource::Const(0.0)
                     } else if let Some(v) = row.point_row_default(pi) {
                         BuiltSource::Const(v)
+                    } else if let Some(of) = row.made_row_prop(list_ty, pi) {
+                        match of {
+                            MadeRowProp::Of(lp) => BuiltSource::Alias(self.slot(comp, lp)),
+                            MadeRowProp::Const(v) => BuiltSource::Const(v),
+                        }
                     } else {
                         BuiltSource::Alias(self.missing_slot())
                     };

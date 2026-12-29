@@ -1168,6 +1168,17 @@ pub(crate) fn whole_count(
     None
 }
 
+/// The display settings of a value (ADR 0058), which a list's made rows
+/// take from the list (#4176).
+pub(crate) const DISPLAY_SETTINGS: [&str; 6] = [
+    "displayDigits",
+    "displayDecimals",
+    "displaySmallAsZero",
+    "padZeros",
+    "avoidScientificNotation",
+    "displayBlanks",
+];
+
 /// `<number>`: a numeric value.
 pub mod number {
     use super::*;
@@ -1230,6 +1241,14 @@ pub(crate) mod math_value {
         value: Held,
         props {
             value: attr(NO_VALUE) { rendered },
+            // How its value shows: its list's (ADR 0058, #4176).
+            displayDigits: display,
+            displayDecimals: display,
+            displaySmallAsZero: display,
+            padZeros: display,
+            avoidScientificNotation: display,
+            displayBlanks: display,
+            ..anchor
         }
         planner: Props,
     }

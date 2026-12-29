@@ -846,6 +846,13 @@ impl<'c> Stamp<'c> {
             }
             _ => return (vec![None], label),
         };
+        // Whether a math or a number is a number (#4176).
+        if then.is_number {
+            let spec = OpSpec::Sym(SymKind::MathIs { numeric: false });
+            let s = self.op(t, spec, vec![expr, node, nan]);
+            self.label(s, node, &label);
+            return (vec![Some(s)], Label::new());
+        }
         // A math's number, as a math (#3646).
         if then.number {
             let s = self.op(t, OpSpec::Sym(SymKind::MathNumber), vec![expr, node]);

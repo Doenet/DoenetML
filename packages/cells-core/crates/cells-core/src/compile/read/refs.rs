@@ -3338,6 +3338,7 @@ impl<'a> SourceReader<'a> {
                     EntryHide::Own
                 }),
                 words: None,
+                is_number: false,
             });
             return Some(r);
         }
@@ -3367,6 +3368,7 @@ impl<'a> SourceReader<'a> {
                     hide: true,
                     entry_hide: None,
                     words: None,
+                    is_number: false,
                 });
             }
             return Some(r);
@@ -3399,6 +3401,7 @@ impl<'a> SourceReader<'a> {
                     EntryHide::Own
                 }),
                 words: None,
+                is_number: false,
             });
             return Some(r);
         }
@@ -3433,6 +3436,7 @@ impl<'a> SourceReader<'a> {
                 hide: true,
                 entry_hide: None,
                 words: None,
+                is_number: false,
             });
         }
         Some(r)
@@ -3500,6 +3504,7 @@ impl<'a> SourceReader<'a> {
             hide: false,
             entry_hide: None,
             words: Some(k as u8),
+            is_number: false,
         });
         Some(r)
     }
@@ -3583,6 +3588,7 @@ impl<'a> SourceReader<'a> {
                 hide: false,
                 entry_hide: Some(EntryHide::Own),
                 words: None,
+                is_number: false,
             });
             return Some(ar.push_ref(plan));
         }
@@ -3816,6 +3822,50 @@ impl<'a> SourceReader<'a> {
                 node: m,
             }));
         }
+        // An entry of a numeric operator's results (a `<cumulativeSum>`'s):
+        // its row's prop the build makes, its operator's display settings
+        // and style, fixed, anchored at the origin (#4176).
+        let list_ty = row.component_type;
+        if !crate::components::values::list::holds_sources(list_ty)
+            && !list_ty.reads_literals_as_math()
+            && row.extend.is_none()
+            && !row.cloned
+            && row.source() == NodeId::NONE
+        {
+            let made = crate::components::ListShape::new(list_ty, None).entry_row()?;
+            let made = if list_ty.row_as_math(made) {
+                Role::MathValue.ty()
+            } else {
+                made
+            };
+            let prop = RefProp::named(made, name)?;
+            // A prop the build makes there, or its parts (an anchor's);
+            // any other stays refused.
+            let ports: Vec<usize> = match prop.sel.parts() {
+                [] => vec![made.prop_index(name)?],
+                parts => parts.iter().map(|&p| usize::from(p)).collect(),
+            };
+            if !ports
+                .iter()
+                .all(|&pi| made.made_row_prop(list_ty, pi).is_some())
+            {
+                return None;
+            }
+            let mut steps = plan.steps.clone();
+            steps.push(Step::Item(
+                Collection::Items,
+                IndexPlan::constant(i64::try_from(k).ok()? + 1),
+            ));
+            return Some(ar.push_ref(RefPlan {
+                then: None,
+                hops: plan.hops,
+                steps,
+                prop: Some(prop),
+                entries: Vec::new(),
+                display: plan.display.clone(),
+                node: m,
+            }));
+        }
         if row.extend.is_some()
             || row.cloned
             || row.node == NodeId::NONE
@@ -3824,7 +3874,6 @@ impl<'a> SourceReader<'a> {
         {
             return None;
         }
-        let list_ty = row.component_type;
         let hold = ["fixed", "fixLocation"]
             .iter()
             .any(|h| h.eq_ignore_ascii_case(name));
@@ -4020,7 +4069,12 @@ impl<'a> SourceReader<'a> {
     /// template `t`, components written there or named whole by
     /// references, none a list. None where they differ or are entries or
     /// values written as text.
-    fn operands_type(&self, ar: &mut Arenas, t: TemplateId, e: ElemId) -> Option<ComponentType> {
+    pub(crate) fn operands_type(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<ComponentType> {
         let d = self.dast;
         let row = self.outlined(t).elems[e.index()].clone();
         if row.node == NodeId::NONE || row.extend.is_some() || row.cloned {
@@ -4159,7 +4213,7 @@ impl<'a> SourceReader<'a> {
                 d.part_indices(part).next().is_none()
                     && matches!(
                         d.strings.get(n).trim(),
-                        "latex" | "text" | "value" | "number" | "math"
+                        "latex" | "text" | "value" | "number" | "math" | "isNumber"
                     )
             })
             .count();
@@ -4215,6 +4269,7 @@ impl<'a> SourceReader<'a> {
                 hide: false,
                 entry_hide: None,
                 words: None,
+                is_number: false,
             };
             let mut text = of_text.then_some(as_text(false));
             for &n in &names[names.len() - k..] {
@@ -4234,6 +4289,17 @@ impl<'a> SourceReader<'a> {
                             hide: false,
                             entry_hide: None,
                             words: None,
+                            is_number: false,
+                        })
+                    }
+                    // Whether a math or a number is one, last (#4176).
+                    ("isNumber", None)
+                        if matches!(kind, ValueKind::Math | ValueKind::Number)
+                            && Some(&n) == names.last() =>
+                    {
+                        text = Some(ValueText {
+                            is_number: true,
+                            ..as_text(false)
                         })
                     }
                     // A boolean has no LaTeX (#4378).

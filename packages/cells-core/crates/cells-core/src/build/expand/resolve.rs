@@ -857,6 +857,13 @@ impl<'c> Builder<'c> {
             }
             _ => return Ok(vec![missing]),
         };
+        // Whether a math or a number is a number (#4176).
+        if then.is_number {
+            let spec = OpSpec::Sym(SymKind::MathIs { numeric: false });
+            let s = self.op_slot(spec, &[expr, node, nan], scope);
+            self.derived.insert(s, crate::program::ValueType::Number);
+            return Ok(vec![s]);
+        }
         // A math's number, as a math (#3646).
         if then.number {
             let s = self.op_slot(OpSpec::Sym(SymKind::MathNumber), &[expr, node], scope);

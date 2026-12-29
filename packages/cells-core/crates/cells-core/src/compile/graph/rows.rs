@@ -409,6 +409,11 @@ impl<'c> Stamp<'c> {
                     }
                 } else if let Some(v) = row.point_row_default(pi) {
                     Def::Const(Known::of(v))
+                } else if let Some(of) = row.made_row_prop(self.component_type(c), pi) {
+                    match of {
+                        crate::components::MadeRowProp::Of(lp) => Def::Alias(self.slot(c, lp)),
+                        crate::components::MadeRowProp::Const(v) => Def::Const(Known::of(v)),
+                    }
                 } else {
                     Def::Alias(self.missing())
                 };

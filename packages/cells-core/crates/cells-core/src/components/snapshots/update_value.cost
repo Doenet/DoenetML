@@ -21,7 +21,7 @@ a new value of text joins its text and references: cells 12 · essential 2 · co
 a click on a text presses what waits on it: cells 18 · essential 1 · constant 15 · instrs 2 · components 8
 true for a number target is an error at load: cells 9 · essential 1 · constant 8 · instrs 0 · components 4
 an updateValue with no target is an error at load: cells 7 · essential 0 · constant 7 · instrs 0 · components 3
-a number for a math list's entry is written as its expression: cells 15 · essential 1 · constant 14 · instrs 0 · components 6
+a number for a math list's entry is written as its expression: cells 16 · essential 1 · constant 15 · instrs 0 · components 6
 a written type that disagrees with the target is an error, and ignored: cells 11 · essential 2 · constant 9 · instrs 0 · components 5
 a list that is one list again passes the write to it: cells 22 · essential 1 · constant 15 · instrs 6 · components 8
 a sort takes no write as a whole, an error at load: cells 16 · essential 0 · constant 16 · instrs 0 · components 6

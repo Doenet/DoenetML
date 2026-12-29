@@ -314,6 +314,9 @@ pub(crate) struct ValueText {
     /// texts are the document's (`Plans::entry_words`), so a plan holds a
     /// byte.
     pub(crate) words: Option<u8>,
+    /// Not its value: whether the math or number is a number
+    /// (`$c[2].isNumber`, #4176).
+    pub(crate) is_number: bool,
 }
 
 /// Which of an ordered list's per-entry hides a reference reads.
@@ -326,10 +329,11 @@ pub(crate) enum EntryHide {
 }
 
 impl ValueText {
-    /// The type of what it reads: a boolean for a hide, a math for a
+    /// The type of what it reads: a boolean for a hide or whether it is a
+    /// number, a math for a
     /// number, else a text.
     pub(crate) fn role(&self) -> crate::components::Role {
-        if self.hide || self.entry_hide.is_some() {
+        if self.hide || self.entry_hide.is_some() || self.is_number {
             crate::components::Role::BooleanValue
         } else if self.number {
             crate::components::Role::MathValue
