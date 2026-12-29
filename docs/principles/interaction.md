@@ -7946,13 +7946,6 @@ steps:
               - { name: p, shows: "\\frac{1}{3} + 0 y" }
           renders:
               c: { vertices: [[0.3333333333333333, 1], [0.6666666666666666, 3], [5, 5]] }
-expectedFailures:
-    cells:
-        ref: "#4846"
-        reason: "a vertex at x = 1/3 + 0y has no x"
-        fails:
-            - 'after step 5 (load): renders c: vertices is'
-            - 'after step 6 (drag): renders c: vertices is'
 ```
 
 ```yaml case
@@ -8231,15 +8224,6 @@ steps:
       expect:
           renders:
               rpg: { vertices: [[0, 1], [0.1, 3], [4.8, 5]] }
-expectedFailures:
-    cells:
-        ref: "#4844"
-        reason: "a shape reading a math written as a fraction, beside a vertex on a grid, doesn't move"
-        fails:
-            - 'after step 1 (drag): renders pl: vertices is'
-            - 'after step 2 (drag): renders pg: vertices is'
-            - 'after step 3 (drag): renders rl: vertices is'
-            - 'after step 4 (drag): renders rpg: vertices is'
 ```
 
 ```yaml case
@@ -8396,15 +8380,6 @@ steps:
       expect:
           renders:
               rpg: { vertices: [[0.4, 1.3], [0.5, 3.3], [5.4, 5.3]] }
-expectedFailures:
-    cells:
-        ref: "#4844"
-        reason: "a shape reading a tuple written in LaTeX, beside a constrained vertex, doesn't move"
-        fails:
-            - 'after step 1 (drag): renders pl: vertices is'
-            - 'after step 2 (drag): renders pg: vertices is'
-            - 'after step 3 (drag): renders rl: vertices is'
-            - 'after step 4 (drag): renders rpg: vertices is'
 ```
 
 ```yaml case

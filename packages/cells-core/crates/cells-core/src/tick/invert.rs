@@ -298,6 +298,55 @@ struct RequestEngine<'a> {
 }
 
 impl RequestEngine<'_> {
+    /// Whether `a` and `b`, two writes to `cell`, are one math whose
+    /// numbers differ by rounding alone (`(0.33, 1)` and
+    /// `(0.33000000000000007, 1)`, #4844): `cell` is a math an operator
+    /// reads, and each holds a handle. Asked only of writes that differ.
+    fn same_math(&mut self, cell: CellIdx, a: f64, b: f64) -> bool {
+        if a.is_nan() || b.is_nan() || a < 0.0 || b < 0.0 {
+            return false;
+        }
+        // Read as a math by an operator whose first input is one: a
+        // number read from it, or an entry of it.
+        let program = self.program;
+        let math = program.instrs.iter().any(|ins| match ins.op {
+            Op::Sym(_, _, s, start) => {
+                matches!(
+                    program.syms.get(s.index()).map(|sym| sym.kind),
+                    Some(
+                        SymKind::Evaluate
+                            | SymKind::Coordinate
+                            | SymKind::EntryNumber
+                            | SymKind::Entry
+                            | SymKind::CoordEntry
+                    )
+                ) && program.operands_at(start, 1).first() == Some(&cell)
+            }
+            _ => false,
+        });
+        let engine = &mut self.sym.engine;
+        // A value no stored expression's (one it holds is `len()` at most).
+        let held = |v: f64| v.fract() == 0.0 && (v as usize) <= engine.len();
+        if !math || !held(a) || !held(b) {
+            return false;
+        }
+        let (a, b) = (Handle::from_value(a), Handle::from_value(b));
+        match (engine.entries(a), engine.entries(b)) {
+            (Some(xs), Some(ys)) => {
+                xs.len() == ys.len()
+                    && xs.into_iter().zip(ys).all(|(x, y)| {
+                        let (x, y) = (engine.evaluate(x, None), engine.evaluate(y, None));
+                        x.is_finite() && same_write(x, y)
+                    })
+            }
+            (None, None) => {
+                let (x, y) = (engine.evaluate(a, None), engine.evaluate(b, None));
+                x.is_finite() && same_write(x, y)
+            }
+            _ => false,
+        }
+    }
+
     fn push(&mut self, cell: CellIdx, value: f64, origin: Request) {
         if self.program.holds.holds(cell, self.cells) {
             self.inversion.dropped.push(origin);
@@ -307,7 +356,7 @@ impl RequestEngine<'_> {
             if self.essentials.contains(&cell.index()) {
                 match self.write_index.get(&cell) {
                     Some(&i) => {
-                        let Some((_, earlier)) = self.inversion.writes.get_mut(i) else {
+                        let Some(&(_, before)) = self.inversion.writes.get(i) else {
                             return;
                         };
                         let rank = self.write_rank.get(i).copied().unwrap_or(u32::MAX);
@@ -316,9 +365,15 @@ impl RequestEngine<'_> {
                         // whichever ranks first where that was another
                         // entry (a vector's x, then its y).
                         let both = self.extends && (self.beside || self.rank == rank);
-                        if !both && !same_write(*earlier, value) {
+                        if !both
+                            && !same_write(before, value)
+                            && !self.same_math(cell, before, value)
+                        {
                             self.inversion.conflicting = true;
                         }
+                        let Some((_, earlier)) = self.inversion.writes.get_mut(i) else {
+                            return;
+                        };
                         // One drag or entry writing one value twice: the
                         // first write wins (INTERACTION-2.4), first by the
                         // request it descends from, for a point its first

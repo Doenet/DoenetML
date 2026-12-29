@@ -1,0 +1,69 @@
+//! Writes to one math that differ by rounding alone agree, whether the
+//! math is written as a fraction or a tuple in LaTeX (#4844), and a
+//! coordinate with a term times 0 is the number the rest gives (#4846).
+
+use cells_core::PointRequest;
+use cells_core::testing::test_utils::load;
+mod common;
+use common::text;
+
+fn drag(doc: &mut cells_core::Document, name: &str, at: [(f64, f64); 3]) {
+    let pts: Vec<PointRequest> = [("x1", "y1"), ("x2", "y2"), ("x3", "y3")]
+        .iter()
+        .zip(at)
+        .map(|(&(px, py), (x, y))| PointRequest {
+            cells: [doc.cell(name, px).unwrap(), doc.cell(name, py).unwrap()],
+            values: [x, y],
+        })
+        .collect();
+    let t = doc.request_points(&pts);
+    assert!(t.dropped.is_empty(), "{name}: dropped {:?}", t.dropped);
+}
+
+#[test]
+fn writes_to_a_fraction_that_differ_by_rounding_agree() {
+    for x in [
+        r#"<math name="x">1/5</math>"#,
+        r#"<math name="x" format="latex">\frac{1}{5}</math>"#,
+    ] {
+        let mut doc = load(&format!(
+            r#"<p name="p">{x}</p><graph><point name="A">(5,5)<constrainToGrid dx="0.1" dy="0.1"/></point><polyline name="pl" vertices="($x,1) ($x+0.1,3) $A"/></graph><p name="q">$pl.vertices</p>"#
+        ))
+        .unwrap();
+        drag(
+            &mut doc,
+            "pl",
+            [(-0.00999999999999998, 1.0), (0.09, 3.0), (4.79, 5.0)],
+        );
+        assert_eq!(text(&doc, "q"), "(0, 1), (0.1, 3), (4.8, 5)", "{x}");
+    }
+}
+
+#[test]
+fn writes_to_a_latex_tuple_that_differ_by_rounding_agree() {
+    for rigid in ["", "rigid"] {
+        let mut doc = load(&format!(
+            r#"<p name="p"><math name="P" format="latex">\left(0,1\right)</math></p><graph><point name="A">(5,5)<attractTo><point>(5.4,5.3)</point></attractTo></point><polyline name="pl" {rigid} vertices="$P ($P.x+0.1,3) $A"/></graph><p name="q">$pl.vertices</p>"#
+        ))
+        .unwrap();
+        drag(
+            &mut doc,
+            "pl",
+            [(0.33, 1.0), (0.43000000000000005, 3.0), (5.33, 5.0)],
+        );
+        assert_eq!(
+            text(&doc, "q"),
+            "(0.4, 1.3), (0.5, 3.3), (5.4, 5.3)",
+            "{rigid}"
+        );
+    }
+}
+
+#[test]
+fn a_term_times_zero_leaves_the_number_the_rest_gives() {
+    let doc = load(
+        r#"<math name="k">1/3 + 0y</math><graph><polyline name="c" rigid vertices="($k,1) (2$k,3) (5,5)"/></graph><p name="q">$c.vertex1.x</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "q"), "0.333");
+}
