@@ -9965,8 +9965,22 @@ impl<'a> SourceReader<'a> {
         self.settled.held_copies.get(&(t, e)).copied()
     }
 
+    /// What `_addedChildren` `e` of template `t` is (ADR 0138, as amended):
+    /// its log's base, and for a gate its digit and the log's reference.
+    pub(in crate::compile) fn added_part(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<(u32, Option<(u32, RefId)>)> {
+        Some(match *self.settled.added_parts.get(&(t, e))? {
+            AddedPart::Outer { base } => (base, None),
+            AddedPart::Gate { digit, base, log } => (base, Some((digit, log))),
+        })
+    }
+
     /// The reference adder `e` of template `t` has to the count of the
-    /// children it adds, when its target is static (ADR 0138): its source's
+    /// children it adds, and its digit in the log, when its target is
+    /// static (ADR 0138): its source's
     /// for a copy or an extend of its template that writes no target and no
     /// children, which adds the same.
     pub(in crate::compile) fn added_count_ref(
@@ -9974,7 +9988,7 @@ impl<'a> SourceReader<'a> {
         ar: &Arenas,
         t: TemplateId,
         mut e: ElemId,
-    ) -> Option<RefId> {
+    ) -> Option<(RefId, u32)> {
         for _ in 0..32 {
             if let Some(&p) = self.settled.added.get(&(t, e)) {
                 return Some(p);

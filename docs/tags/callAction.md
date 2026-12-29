@@ -183,15 +183,6 @@ steps:
     - { do: click, name: del1, expect: { showsOf: [{ name: ps, shows: "(1, 2)" }] } }
     - { do: click, name: addB, expect: { showsOf: [{ name: ps, shows: "(1, 2), (3, 4), (5, 6)" }] } }
     - { do: reload, expect: { showsOf: [{ name: ps, shows: "(1, 2), (3, 4), (5, 6)" }] } }
-expectedFailures:
-    cells:
-        ref: "#5416"
-        reason: "what each callAction adds is kept together, so an earlier time is taken back"
-        fails:
-            - "after step 5 (click): ps shows"
-            - "after step 6 (click): ps shows"
-            - "after step 7 (click): ps shows"
-            - "after step 8 (reload): ps shows"
 ```
 
 ```yaml case

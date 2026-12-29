@@ -146,7 +146,7 @@ struct Outlining<'a> {
     /// clone's clone visible up to the copy's clone, not further.
     clone_stops: HashMap<(TemplateId, ElemId), ElemId>,
     /// The adder whose children each `_addedChildren` holds (ADR 0138).
-    adder_nodes: HashMap<(TemplateId, ElemId), NodeId>,
+    adder_nodes: HashMap<(TemplateId, ElemId), Vec<NodeId>>,
     /// The container copies a bare `$ref` child makes (`$p` of a `<p>`),
     /// which no `extend` attribute marks.
     ref_copies: HashSet<(TemplateId, ElemId)>,

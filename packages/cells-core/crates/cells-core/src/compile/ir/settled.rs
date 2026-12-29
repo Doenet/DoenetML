@@ -235,8 +235,13 @@ pub(in crate::compile) struct Settled {
     pub(in crate::compile) award_sources: HashMap<(TemplateId, ElemId), ElemId>,
     /// By (template, adder), the reference an adder (a `<callAction
     /// actionName="addChildren">` with a static target) has to the count
-    /// of the children it adds, its target's `_addedChildren` (ADR 0138).
-    pub(in crate::compile) added: HashMap<(TemplateId, ElemId), RefId>,
+    /// of the children its target's `_addedChildren` holds (ADR 0138),
+    /// and its digit in that one's log: its place among the target's
+    /// adders, from 0.
+    pub(in crate::compile) added: HashMap<(TemplateId, ElemId), (RefId, u32)>,
+    /// By (template, element), what an `_addedChildren` is (ADR 0138, as
+    /// amended): a target's, or one gate of its iteration.
+    pub(in crate::compile) added_parts: HashMap<(TemplateId, ElemId), AddedPart>,
     /// By (template, list), the node of the list of its own pieces a bare
     /// `copy` copies, which outlining settled as a list of its own of those
     /// pieces, its `extend` dropped (#4106).
@@ -557,3 +562,17 @@ pub(in crate::compile) type ConsideredRepeat = (ElemId, TemplateId, Vec<(RefId, 
 /// An input an answer's when reads, as `input_named` keys it: how many
 /// templates up, and which element.
 pub(in crate::compile) type InputKey = (u32, ElemId);
+
+/// What an `_addedChildren` is (ADR 0138, as amended for #5416).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum AddedPart {
+    /// Its target's: a repeat over the additions, as many as its count,
+    /// each by the adder its log's digit names, the log's digits in base
+    /// `base`, the number of its target's adders.
+    Outer { base: u32 },
+    /// In an iteration of the target's, the children of the adder of
+    /// digit `digit`: once where the log of the target's `_addedChildren`
+    /// (`log`, a reference to it) has that digit at the iteration's
+    /// place, else none.
+    Gate { digit: u32, base: u32, log: RefId },
+}

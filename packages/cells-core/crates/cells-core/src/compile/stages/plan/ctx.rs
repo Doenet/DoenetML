@@ -3183,9 +3183,17 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// The element's reference to the count of the children it adds to
-    /// its target, an adder with a static target's (ADR 0138).
-    pub(crate) fn added_count_ref(&self) -> Option<RefId> {
+    /// its target, an adder with a static target's, and its digit in the
+    /// log of its target's additions (ADR 0138).
+    pub(crate) fn added_count_ref(&self) -> Option<(RefId, u32)> {
         self.p.rd.added_count_ref(&self.p.ar, self.t, self.e)
+    }
+
+    /// What the element, an `_addedChildren`, is (ADR 0138, as amended for
+    /// #5416): the base of its log's digits, and for a gate in one's
+    /// iteration its digit and a reference to that one's log.
+    pub(crate) fn added_part(&self) -> Option<(u32, Option<(u32, RefId)>)> {
+        self.p.rd.added_part(self.t, self.e)
     }
 
     /// Bare reference `p`, an action's target, to a wrapper of one (or a

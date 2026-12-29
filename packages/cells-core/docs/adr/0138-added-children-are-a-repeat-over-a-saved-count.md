@@ -41,9 +41,10 @@ Each adder gives `T` one synthetic last child, an `_addedChildren`
   from `Settled::added`, the reference outlining made): its `addChildren`
   writes `added + 1`.
 
-`deleteChildren` takes `number` children from the end of `T`'s
-`_addedChildren`, the last one first: from each in turn, from the last,
-as many as it holds. A child written in `T` is never one of them.
+`deleteChildren` takes `number` additions from the end of `T`'s
+`_addedChildren`, the last one first (one `_addedChildren` per target
+since the 2026-12-29 amendment; from each in turn, from the last, where a
+copy makes more). A child written in `T` is never one of them.
 
 Each runs as an action does, so `triggerWith`, `triggerWhen` and a
 `<triggerSet>` run it as any other action's. The view looks through an
@@ -53,12 +54,21 @@ Each runs as an action does, so `triggerWith`, `triggerWhen` and a
 
 - A document with no adder is unchanged: no element, no cell, so the
   perf shapes are not affected.
-- The children of several adders of one target show grouped by adder, in
-  the order the adders are written, not in the order of the clicks; a
-  delete takes the last shown. The approved design's single saved log of
-  which adder each addition was (a choice per iteration) would keep the
-  click order; no case tells the two apart, and it can replace this one
-  without changing what is saved for a single adder.
+- (Amended 2026-12-29, #5416.) The children of several adders of one
+  target keep the order of the clicks, as the approved design's single
+  saved log had it: outlining makes one `_addedChildren` per target, not
+  one per adder, and with several adders it also keeps `addedLog`, saved
+  with the count, which records which adder made each addition: a digit
+  in base `addedBase` (the number of adders), the first addition in the
+  lowest place. Each iteration holds one gate per adder, an
+  `_addedChildren` holding that adder's children, whose count is 1 where
+  the log's digit at the iteration's place is that adder's and 0 elsewhere.
+  An adder knows its digit (`addedDigit`): its `addChildren` writes the
+  count plus 1 and adds its digit at the new place. `deleteChildren` cuts
+  the log down to the additions left. The log is a number, exact only
+  below 2^53, so an `addChildren` that would pass that (53 additions with
+  two adders, 33 with three) is refused, not wrong. With one adder there
+  is no log and no gate, and nothing saved changes.
 - In an extend or a copy of the target, or of what holds it (amended
   2026-12-25), the `_addedChildren` is cloned with a body outlined again
   from the adder's children (`Outlining::clone_added_body`). An extend's
