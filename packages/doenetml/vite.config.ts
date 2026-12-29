@@ -39,7 +39,7 @@ const EXTERNAL_DEPS = ["react", "react-dom", "math-expressions"];
 // sort before `-alpha.9`. See the range table in
 // `MATH_EXPRESSIONS_RUST_MIGRATION_PLAN.md`. When upstream reaches a real
 // `3.0.0`, this becomes `^3.0.0`.
-const MATH_EXPRESSIONS_PUBLISHED_RANGE = "^3.0.0-alpha.1";
+const MATH_EXPRESSIONS_PUBLISHED_RANGE = "^3.0.0-alpha.2";
 
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
