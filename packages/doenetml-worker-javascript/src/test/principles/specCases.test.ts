@@ -826,6 +826,22 @@ describe("Spec-file cases", () => {
         ]);
     });
 
+    it("a turnPage names a page by its number", () => {
+        const problems = (to: unknown) =>
+            caseProblems({
+                name: "x",
+                doenetML: "",
+                expect: {},
+                steps: [{ do: "turnPage", name: "c", to, expect: {} }],
+            });
+        expect(problems(2)).eqls([]);
+        for (const to of [undefined, "2", 1.5, null]) {
+            expect(problems(to)).eqls([
+                "step 1 (turnPage): to is not a page's number",
+            ]);
+        }
+    });
+
     it("a locale is a language tag, and a docs expectation has none", () => {
         const problems = (locale: unknown) =>
             caseProblems({ name: "x", doenetML: "", expect: {}, locale });

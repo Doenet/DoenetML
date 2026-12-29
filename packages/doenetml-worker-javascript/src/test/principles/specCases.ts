@@ -164,6 +164,9 @@ export type Step = (
      * heading. */
     | { do: "open"; name: string }
     | { do: "close"; name: string }
+    /** A press of the button, among a `<paginator>`'s controls, that leads
+     * to page `to`, from 1. */
+    | { do: "turnPage"; name: string; to: number }
     | { do: "submit"; name: string }
     | {
           do: "drag";
@@ -462,6 +465,11 @@ export function caseProblems(c: any): string[] {
         }
         if (step?.do === "navigate") {
             problems.push(...navigateProblems(step, i));
+        }
+        if (step?.do === "turnPage" && !Number.isInteger(step.to)) {
+            problems.push(
+                `step ${i + 1} (turnPage): to is not a page's number`,
+            );
         }
         if (step?.do === "typeCell") {
             problems.push(...typeCellProblems(step, i));

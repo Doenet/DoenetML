@@ -81,7 +81,6 @@ the one shown. No case checks it: the case format has no step that exports a doc
 
 ## Open items
 
-- **Whether a reader can turn the pages of a read-only document**: #5504.
 - **What is a page among text, or in a `<repeat>`** written in a paginator: not stated yet. The
   JavaScript core counts text written between the pages as pages, and the items of a repeat; the cells
   core shows such text on every page, and refuses a repeat.

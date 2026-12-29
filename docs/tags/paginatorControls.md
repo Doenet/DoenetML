@@ -75,5 +75,5 @@ expectedFailures:
 
 ## Open items
 
-- **What the controls draw, and a click on them**: no `renders` field describes them, and no step
-  clicks them. A case turns pages with a `<callAction>`.
+- **What the controls draw**: no `renders` field describes them. A press of one of their buttons is the step
+  `turnPage`, on their paginator.

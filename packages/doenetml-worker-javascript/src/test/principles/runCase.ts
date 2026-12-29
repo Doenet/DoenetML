@@ -918,6 +918,19 @@ export function stepActions(
                     args: { value: step.to },
                 },
             ];
+        case "turnPage":
+            // What the two buttons of a `<paginatorControls>` send its
+            // paginator: the page they lead to.
+            if (componentType !== "paginator") {
+                throw Error(`a <${componentType}> has no pages to turn`);
+            }
+            return [
+                {
+                    componentIdx,
+                    actionName: "setPage",
+                    args: { number: step.to },
+                },
+            ];
         case "submit":
             return driver.submit(componentIdx, componentType);
         case "drag":

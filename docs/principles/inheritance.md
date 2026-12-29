@@ -1491,7 +1491,8 @@ nothing and buttons still work; `disabled` is what stops a button.
 A document a host shows read-only (the `readOnly` flag) takes no change from the reader: every input
 and button is as if disabled. A reader can still open and close a hint, a solution, an aside, a proof
 and a collapsible section, and an action that does only that, such as a `<callAction>` whose `revealHint` a hint's opening triggers, still
-acts. Every other change is refused, whether a reader makes it or an action would.
+acts. A reader can also turn a `<paginator>`'s pages, with its controls or by an action that runs its
+`setPage`: it changes what the reader sees, not their work. Every other change is refused, whether a reader makes it or an action would.
 
 `disabled` is an attribute only of what a reader works with, and of what holds it:
 - inputs; buttons and actions (`<updateValue>`, `<callAction>`, `<triggerSet>`, …); answers;
@@ -1529,7 +1530,8 @@ graphical object still: INHERITANCE-1.1, INHERITANCE-1.2, INHERITANCE-1.3.
 
 **Status.** Known violations: #3212 (every tag takes `disabled`, with no diagnostic, and a graphical
 object ignores it; a fixed input is drawn as if it took input), #5548 (the cells core: a changed
-`disabled` doesn't reach an extend when its container writes one).
+`disabled` doesn't reach an extend when its container writes one), #5504 (the cells core: a click on a
+button that only turns a paginator's page is refused in a read-only document).
 
 **Cases.**
 
@@ -1607,6 +1609,29 @@ steps:
     - { do: open, name: b, expect: { shows: "T U ho V ha []" } }
     - { do: close, name: c, expect: { shows: "T U ho V []" } }
     - { do: typeText, name: ti, value: x, expect: { shows: "T U ho V []" } }
+```
+
+```yaml case
+name: read-only, a reader turns a paginator's pages, with its controls, a button or an action that something triggers, and a reload keeps the page
+principle: paginator.set-page
+flags: { readOnly: true }
+doenetML: |
+    <paginator name="p"><p>a</p><p>b</p><p>c</p></paginator><paginatorControls paginator="$p"/>
+    <hint name="h"><p>k</p></hint><callAction target="$p" actionName="setPage" number="3" triggerWhen="$h.open"/><callAction name="go" target="$p" actionName="setPage" number="1"><label>go</label></callAction>
+    <textInput name="ti"/><p name="n">$p.currentPage</p>
+expect: { showsOf: [{ name: p, shows: a }, { name: n, shows: "1" }] }
+steps:
+    - { do: turnPage, name: p, to: 2, expect: { showsOf: [{ name: p, shows: b }, { name: n, shows: "2" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: b }, { name: n, shows: "2" }] } }
+    - { do: open, name: h, expect: { showsOf: [{ name: p, shows: c }, { name: n, shows: "3" }] } }
+    - { do: typeText, name: ti, value: x, expect: { references: [{ ref: $ti, value: "" }] } }
+    - { do: click, name: go, expect: { showsOf: [{ name: p, shows: a }, { name: n, shows: "1" }] } }
+expectedFailures:
+    cells:
+        ref: "#5504"
+        reason: "a click on the button is refused"
+        fails:
+            - 'after step 5 (click): Error: The document is read only.'
 ```
 
 ```yaml case

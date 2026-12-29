@@ -320,6 +320,22 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 );
             });
 
+            it("a paginator's controls: a press turns the page, and only a paginator has pages", async () => {
+                const c = (name: string, shows: string): RunnableCase => ({
+                    doenetML:
+                        '<paginator name="p"><p>a</p><p>b</p></paginator><paginatorControls name="c" paginator="$p"/>',
+                    expect: { shows: "a" },
+                    steps: [{ do: "turnPage", name, to: 2, expect: { shows } }],
+                });
+                expect(await failures(c("p", "b"), core)).toBe("");
+                expect(await failures(c("p", "a"), core)).toBe(
+                    'after step 1 (turnPage): shows "b", expected "a"',
+                );
+                expect(await failures(c("c", "b"), core)).toContain(
+                    "a <paginatorControls> has no pages to turn",
+                );
+            });
+
             it("a host's language: at the load, a reload and a load, and a document's own comes before it", async () => {
                 const BOOLEAN =
                     '<setup><boolean name="b">true</boolean></setup><p>$b.text</p>';
