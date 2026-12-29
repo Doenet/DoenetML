@@ -904,10 +904,10 @@ expectedFailures:
 **Statement.** With `extrapolateForward` a curve through points goes on past its last point, and
 with `extrapolateBackward` before its first, as far as the edge of its graph. It leaves the end
 point in the direction the curve has there (one whose control vector is (0,0) has none, as every
-point of a curve with `splineTension="0"`: see the open items): along a line where the curve doesn't bend there, or where its
-direction there is level or upright, else along a parabola that opens up or down, or to a side. `$c.extrapolateForwardMode`
-and `$c.extrapolateBackwardMode` say which: `line`, `parabolaVertical` or `parabolaHorizontal`, and
-nothing where the curve isn't extrapolated.
+point of a curve with `splineTension="0"`: see the open items): along a line where the curve doesn't
+bend there, or where its direction there is level or upright, else along a parabola that opens up or
+down, or to a side. `$c.extrapolateForwardMode` and `$c.extrapolateBackwardMode` say which: `line`,
+`parabolaVertical` or `parabolaHorizontal`, and nothing where the curve isn't extrapolated.
 
 ```yaml case
 name: a curve stops at its ends, or goes on past either
@@ -1005,12 +1005,12 @@ expect:
 
 ### curve.drag-point: a reader drags a curve by its points, and what each is written with moves
 
-**Statement.** A curve through points has a handle on each, which a reader drags alone. The point goes
-where what it is written with lets it: coordinates written as numbers change, a point it references
-moves, held by that point's constraints, and one computed from another point moves that one
-(INTERACTION-1.2). An extend of the curve is the same curve, so dragging either moves both. The other
-points stay, but those that read what moved. With `draggable="false"`,
-`fixed` or `fixLocation` it has no handles: no point of it is dragged, and no control.
+**Statement.** A curve through points has a handle on each, which a reader drags alone. The point
+goes where what it is written with lets it: coordinates written as numbers change, a point it
+references moves, held by that point's constraints, and one computed from another point moves that
+one (INTERACTION-1.2). An extend of the curve is the same curve, so dragging either moves both. The
+other points stay, unless what they are written with moves. With `draggable="false"`, `fixed` or
+`fixLocation` it has no handles: no point of it is dragged, and no control.
 
 ```yaml case
 principle: [INTERACTION-1.2, REFERENCES-1.5]
@@ -1454,11 +1454,11 @@ expectedFailures:
 
 **Statement.** `direction` on a `<controlVectors>` is `symmetric`, when not written: its one vector,
 and the opposite on the other side. With `both` it holds two vectors, the one toward the previous
-point, then the one toward the next. With `previous` or `next` its one vector is for that side
-alone, and the other side's is toward the neighbor on that side; what it is at an end of the curve,
-with no neighbor there, isn't stated. With `none` it gives none, and the point keeps the curve's own
-(curve.spline). A vector it isn't given is (1,1), a reader's to drag: the second of `both` with one, and each of a
-`<controlVectors>` with none.
+point, then the one toward the next. With `previous` or `next` its one vector is for the side named
+alone, and the vector on the other side is the curve's own, toward the neighbor there; what it is at
+an end of the curve, with no neighbor there, isn't stated. With `none` it gives none, and the point
+keeps the curve's own (curve.spline). A vector left unwritten is (1,1), a reader's to drag: the
+second of `both` when only one is written, and that of a `<controlVectors>` with no vector in it.
 
 ```yaml case
 name: both, previous, next and none
@@ -1587,12 +1587,12 @@ expect:
 ### curve.drag-control: a reader bends a curve by its controls' handles
 
 **Statement.** Dragging a control's handle changes that control vector and no point of the curve.
-The other control of a `symmetric` one stays its opposite, and the other of `both` stays as it is, unless it is computed from the one
-dragged.
-The change goes to what the vector is written with (INTERACTION-1.2), and one a `<controlVectors>`
-leaves unwritten is kept with the curve (curve.control-directions). A point dragged keeps the
-control vectors given for it, so those control points move with it; the curve's own are computed
-again (curve.spline). An extend of the curve is the same curve.
+The other control of a `symmetric` one stays its opposite, and the other of `both` stays as it is,
+unless what it is written with moves. The change goes to what the vector is written with
+(INTERACTION-1.2), and one a `<controlVectors>` leaves unwritten is kept with the curve
+(curve.control-directions). A point dragged keeps the control vectors given for it, so those control
+points move with it; the curve's own are computed again (curve.spline). An extend of the curve is
+the same curve.
 
 ```yaml case
 principle: [INTERACTION-1.2, REFERENCES-1.5]

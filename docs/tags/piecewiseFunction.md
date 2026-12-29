@@ -290,12 +290,12 @@ expect:
 **Statement.** Outside a graph a piecewiseFunction is drawn as a brace of cases, a line for each
 piece that holds a number no piece before it holds: its formula in the function's variable, then
 `if` and those numbers: an inequality, `x = 2` for a single number, several joined by `or`. Pieces
-with one formula share a line, where the first of them is, their numbers joined where they meet. The
-last line is `otherwise` when it is a piece that holds every number, and the pieces with its formula
-share that line. A piece
-whose domain has a letter for an end has a line too (`if s < x < t`), though it holds no number
-(piecewiseFunction.pieces), unless a piece before it holds every number. When no piece before the one that
-holds every number has a line, its formula is shown alone. The piecewiseFunction's own
+with one formula share a line, where the first of them is, their numbers joined where they meet
+(with a letter in a domain, see the open items). The last line is `otherwise` when it is a piece
+that holds every number, and the pieces with its formula share that line. A piece whose domain has a
+letter for an end has a line too (`if s < x < t`), though it holds no number
+(piecewiseFunction.pieces), unless a piece before it holds every number. When no piece before the
+one that holds every number has a line, its formula is shown alone. The piecewiseFunction's own
 `domain` changes none of this. Its display settings are those its formulas and numbers are shown
 with (function.text), whatever its pieces write. A piece with no formula is
 function.piecewise-piece's.
@@ -560,10 +560,10 @@ expectedFailures:
   With another piece on `(0,1)`, the JavaScript core leaves the empty one out, and the cells core holds
   the gap up to it too; with no other piece the first holds every number, the second none.
 - **`$f.formula`**: not stated. The JavaScript core gives a blank; the cells core its cases.
-- **How a piece whose domain has a letter for an end shares a line with others of its formula**: not
-  stated. The JavaScript core joins a piece with a letter only to the line just before it, and joins no
-  piece to a line that comes before a line with a letter; the cells core leaves out a piece with a
-  letter.
+- **How pieces with one formula share a line when a piece whose domain has a letter for an end is
+  among them, or between them**: not stated. The JavaScript core joins a piece with a letter only to
+  the line just before it, and joins no piece to a line that comes before a line with a letter; the
+  cells core leaves out a piece with a letter.
 - **Whether the piecewiseFunction's own `domain` should be written among its cases**: neither core
   writes it (piecewiseFunction.shown); #368 asks for it.
 - **The line of a piece that is a piecewiseFunction itself**: not stated. The JavaScript core shows
