@@ -1179,9 +1179,14 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 let x = engine.evaluate(h, None);
                 if x.is_nan() && !engine.is_the_blank(h) {
                     // Simplified, as the current core simplifies each
-                    // coordinate (`Point.js`).
+                    // coordinate (`Point.js`): `1/3 + 0y` is 1/3 (#4846).
                     let h = engine.simplify(h);
-                    engine.symbolic_number(h)
+                    let x = engine.evaluate(h, None);
+                    if x.is_nan() {
+                        engine.symbolic_number(h)
+                    } else {
+                        x
+                    }
                 } else {
                     x
                 }
