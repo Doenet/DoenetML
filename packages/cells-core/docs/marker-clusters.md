@@ -334,7 +334,7 @@ Parked:
 
 ## 6. `fixed` doesn't flow through derived values (3 markers)
 
-**Owner:** C4.
+**Owner:** C8.
 
 **Symptom.** Either the drag or the typing does nothing, or there is an unexpected
 `cells-request-lands-nowhere`.
