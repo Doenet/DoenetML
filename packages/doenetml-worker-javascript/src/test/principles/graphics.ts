@@ -16,9 +16,8 @@
  *
  * A point, a vector, a line, a line segment, a ray, a circle, a polygon
  * (with a triangle, a rectangle and a regular polygon, each its own kind),
- * a polyline, a curve (a function's) and a legend have descriptions so
- * far, and so has a graph
- * itself (`describeGraph`, with its `description`, which `runCase` reads
+ * a polyline, an angle, a curve (a function's) and a legend have
+ * descriptions so far, and so has a graph itself (`describeGraph`, with its `description`, which `runCase` reads
  * with `./descriptions.ts`, and its `shortDescription` and `decorative`),
  * drawn outside a graph; a graph drawn in a graph
  * is described by its kind. Every other element drawn in a graph is
@@ -178,6 +177,38 @@ export type CircleDescription = LineLikeCommon & {
      * described all the same. */
     radius: number | null;
     filled: boolean;
+};
+
+/** An angle's style: its arc's line color and its fill, and its label's text
+ * color, when it has a label. Its renderer reads no width, dash or line
+ * opacity. */
+export type AngleStyle = Pick<
+    LineLikeStyle,
+    | "lineColor"
+    | "lineColorDarkMode"
+    | "fillColor"
+    | "fillColorDarkMode"
+    | "fillOpacity"
+    | "labelColor"
+    | "labelColorDarkMode"
+>;
+
+export type AngleDescription = {
+    kind: "angle";
+    /** The point its arc is centered at. */
+    vertex: (number | null)[];
+    /** The directions of its two sides, in degrees counterclockwise from the
+     * positive x-axis, from 0 up to 360: its arc is drawn counterclockwise
+     * from the first to the second. `null` when it isn't drawn, since a side
+     * has no direction. */
+    arc: [number, number] | null;
+    /** The radius of its arc. */
+    radius: number | null;
+    /** Whether it is drawn as a right angle, a square in place of the arc. */
+    square: boolean;
+    label: string;
+    labelHasLatex: boolean;
+    style: AngleStyle;
 };
 
 /** A polygon's description, and a triangle's, a rectangle's and a regular
@@ -347,6 +378,7 @@ export type GraphicalDescription =
     | CircleDescription
     | PolygonDescription
     | PolylineDescription
+    | AngleDescription
     | CurveDescription
     | GraphDescription
     | LegendDescription
@@ -447,6 +479,24 @@ export const POLYLINE_FIELDS = new Set([
     ...LINE_LIKE_FIELDS,
     "vertices",
     "verticesMovable",
+]);
+/** The fields a `renders` check may name for an angle, and in its `style`. */
+export const ANGLE_FIELDS = new Set([
+    "kind",
+    "vertex",
+    "arc",
+    "radius",
+    "square",
+    "label",
+    "labelHasLatex",
+    "style",
+]);
+export const ANGLE_STYLE_FIELDS = new Set([
+    "lineColor",
+    "lineColorDarkMode",
+    ...FILL_STYLE_FIELDS,
+    "labelColor",
+    "labelColorDarkMode",
 ]);
 /** Which of the two controls of a point a spline goes through have a handle
  * (`controlHandles`). */
@@ -552,6 +602,7 @@ export const RENDERS_FIELDS = new Set([
     ...CIRCLE_FIELDS,
     ...POLYGON_FIELDS,
     ...POLYLINE_FIELDS,
+    ...ANGLE_FIELDS,
     ...CURVE_FIELDS,
     ...GRAPH_FIELDS,
     ...LEGEND_FIELDS,
@@ -571,6 +622,7 @@ export const COORDINATE_FIELDS = new Set([
     "endpoint",
     "through",
     "center",
+    "vertex",
 ]);
 /** The fields that are lists of points, each a list of numbers. */
 export const POINT_LIST_FIELDS = new Set(["points", "endpoints", "vertices"]);
@@ -898,6 +950,83 @@ export function describePolyline(
         movable: movableWhole(props),
         verticesMovable: verticesMovable(props, vertices.length),
         style: lineLikeStyle(props, label, {}),
+    };
+}
+
+/** The direction from `vertex` to `side`, in degrees counterclockwise from
+ * the positive x-axis, `null` when either has a coordinate that isn't a
+ * number, or they are the same point. */
+function directionTo(
+    vertex: (number | null)[],
+    side: (number | null)[],
+): number | null {
+    const [vx, vy] = vertex;
+    const [x, y] = side;
+    if (vx == null || vy == null || x == null || y == null) return null;
+    if (x === vx && y === vy) return null;
+    return (Math.atan2(y - vy, x - vx) * 180) / Math.PI;
+}
+
+/** A direction in degrees from 0 up to 360; one within a rounding error of a
+ * full turn is 0. */
+function fullTurn(degrees: number): number {
+    const turned = ((degrees % 360) + 360) % 360;
+    return 360 - turned < 1e-9 ? 0 : turned;
+}
+
+/** How near a right angle JSXGraph draws the square, in degrees
+ * (`orthoSensitivity`, its default). */
+const ORTHO_SENSITIVITY = 1;
+
+/** What an angle's element draws: an arc at its vertex, counterclockwise
+ * from one side to the other, filled, with its label beside it; a square in
+ * place of the arc for a right angle, with `emphasizeRightAngle`. The
+ * JavaScript core sends three points, the sides' and the vertex between
+ * them, and whether its renderer (`angle.tsx`) swaps the sides
+ * (`swapPointOrder`); the cells core the first side's point, the vertex and
+ * the measure its renderer (`graph-angle.tsx`) turns the first side by. */
+export function describeAngle(props: Record<string, any>): AngleDescription {
+    const { label, labelHasLatex } = labelOf(props);
+    let vertex: (number | null)[];
+    let from: number | null;
+    let to: number | null;
+    if (Array.isArray(props.numericalPoints)) {
+        const points = pointList(props.numericalPoints);
+        vertex = points[1] ?? [];
+        from = directionTo(vertex, points[0] ?? []);
+        to = directionTo(vertex, points[2] ?? []);
+        if (props.swapPointOrder === true) [from, to] = [to, from];
+    } else {
+        vertex = endpoint(props.numericalVertex);
+        from = directionTo(vertex, endpoint(props.numericalFirstPoint));
+        const radians = numberOrNull(props.radians);
+        to =
+            from === null || radians === null
+                ? null
+                : from + (radians * 180) / Math.PI;
+    }
+    const arc: [number, number] | null =
+        from === null || to === null ? null : [fullTurn(from), fullTurn(to)];
+    const style: AngleStyle = {};
+    for (const [key, value] of Object.entries(
+        lineLikeStyle(props, label, { filled: true }),
+    )) {
+        if (ANGLE_STYLE_FIELDS.has(key)) {
+            style[key as keyof AngleStyle] = value as any;
+        }
+    }
+    return {
+        kind: "angle",
+        vertex,
+        arc,
+        radius: numberOrNull(props.numericalRadius ?? props.radius),
+        square:
+            props.emphasizeRightAngle !== false &&
+            arc !== null &&
+            Math.abs(fullTurn(arc[1] - arc[0]) - 90) < ORTHO_SENSITIVITY,
+        label,
+        labelHasLatex,
+        style,
     };
 }
 
@@ -1378,6 +1507,7 @@ export function describe(
     if (kind === "circle") return describeCircle(propsOf(element));
     if (POLYGON_KINDS.has(kind)) return describePolygon(kind, propsOf(element));
     if (kind === "polyline") return describePolyline(propsOf(element));
+    if (kind === "angle") return describeAngle(propsOf(element));
     if (kind === "legend") return describeLegend(propsOf(element));
     if (kind === "curve") {
         return describeCurve(propsOf(element), graph ? propsOf(graph) : {});
@@ -1555,6 +1685,7 @@ const DESCRIBED: Record<string, { style: Set<string> } | undefined> = {
     triangle: { style: FILLED_STYLE_FIELDS },
     rectangle: { style: FILLED_STYLE_FIELDS },
     regularPolygon: { style: FILLED_STYLE_FIELDS },
+    angle: { style: ANGLE_STYLE_FIELDS },
     graph: { style: new Set() },
     legend: { style: new Set() },
 };

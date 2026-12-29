@@ -1053,6 +1053,18 @@ function rendersProblems(renders: unknown, where: string): string[] {
                     `${where}: renders ${name}: ${field} is not a CSS length in px, % or em, such as "300px", "50%" or "10em"`,
                 );
             } else if (
+                field === "arc" &&
+                value !== null &&
+                !(
+                    Array.isArray(value) &&
+                    value.length === 2 &&
+                    value.every((d) => typeof d === "number")
+                )
+            ) {
+                problems.push(
+                    `${where}: renders ${name}: arc is not the directions of two sides, in degrees, or null (not drawn)`,
+                );
+            } else if (
                 field === "extent" &&
                 value !== null &&
                 !(
