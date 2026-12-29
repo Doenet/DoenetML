@@ -7849,9 +7849,10 @@ so authors had no tag for a list of components.
 **Status.** Known violations: #4653 (the cells core gives no info for a text entry holding a
 comma in a module copy's list, or one only the run knows), #4659 (the JavaScript core gives no info for a list hidden with `hide` until it is shown),
 #4622 (the JavaScript core's info names a `<textList>` `<list>`), #5317 (the cells core gives the hint
-for words for the name of a Greek letter or a function), #5316 and #5320 (the cells core: a list of
-objects written in a sort by a property loses an item, and an entry of a list of objects or content
-is refused in another list).
+for words for the name of a Greek letter or a function), #5316, #5320 and #5331 (the cells core: a
+list of objects written in a sort by a property loses an item, an entry of a list of objects or
+content is refused in another list, and a property of an item of a list made from a sort's or a
+repeat's items is refused).
 
 **Cases.**
 
@@ -12961,13 +12962,14 @@ doenetML: |
 expect:
     renders: { "pl[1]": { label: "", style: { markerStyle: circle } }, "pl[2]": { label: B, style: { markerStyle: square } }, "vl[1]": { labelPosition: center, style: { lineColor: "#D4042D" } }, "vl[2]": { style: { lineColor: "#A6510C" } } }
     showsOf: [{ name: p, shows: "true false false" }]
+    diagnostics: [{ level: info, marks: 'styleNumber="$n"' }]
 steps:
     - { do: typeText, name: t, value: "C", expect: { renders: { "pl[2]": { label: C } } } }
     - { do: typeMath, name: n, value: "3", expect: { renders: { "pl[2]": { label: C, style: { markerStyle: triangle } } }, showsOf: [{ name: p, shows: "false true true" }] } }
 expectedFailures:
     js:
-        ref: "#3316"
-        reason: "the case runner can't name an entry of a list on this core"
+        ref: "#3316, #3949"
+        reason: "the case runner can't name an entry of a list on this core, and no info at load"
         fails:
             - "after the load: renders pl[1]"
             - "after the load: renders pl[2]"
@@ -12975,6 +12977,12 @@ expectedFailures:
             - "after the load: renders vl[2]"
             - "after step 1 (typeText): renders pl[2]"
             - "after step 2 (typeMath): renders pl[2]"
+            - 'no info at "styleNumber=\"$n\""'
+    cells:
+        ref: "#2983"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "styleNumber=\"$n\""'
 ```
 
 ```yaml case

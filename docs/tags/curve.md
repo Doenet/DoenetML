@@ -823,6 +823,7 @@ doenetML: |
 expect:
     renders: { c: { passesThrough: [[0, 0], [1, 2], [2, 4], [3, null]] } }
     showsOf: [{ name: p, shows: "(0, 0), (1, 2), (2, 4)" }]
+    diagnostics: [{ level: info, marks: 'length="$n"' }]
 steps:
     - do: typeMath
       name: n
@@ -843,10 +844,16 @@ steps:
           renders: { c: { passesThrough: [[0, null], [1, null]] } }
           showsOf: [{ name: p, shows: "" }]
 expectedFailures:
-    cells:
-        ref: "#5262"
-        reason: "the curve is refused"
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#5262, #3798"
+        reason: "the curve is refused, and no info at load"
+        fails:
+            - 'no info at "length=\"$n\""'
             - "after the load: p shows"
             - "after the load: renders c: it"
             - 'after the load: unexpected error cells-arity-mismatch at "<curve name=\"c\" through=\"$r\"/>"'
