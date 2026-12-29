@@ -4164,12 +4164,22 @@ random-numbers-range-empty =
 choice-parameter-may-change =
     `{ $attribute }` of `<{ $componentType }>` reads `{ $reference }`, which may change after the document loads. What a random selection chooses from must come from what the author wrote.
 
-# $axes says which bounds cross: `x`, `y` or `both`.
+# $axes says which bounds: `x`, `y` or `both`. $bounds is `equal` for an
+# error, where a minimum equals its maximum and there is no range to draw,
+# and `reversed` for an info, where a minimum is greater than its maximum
+# and the axis is drawn reversed.
 graph-bounds-cross =
-    { $axes ->
-        [x] This `<graph>`'s `xMin` isn't less than its `xMax`.
-        [y] This `<graph>`'s `yMin` isn't less than its `yMax`.
-       *[both] This `<graph>`'s `xMin` isn't less than its `xMax`, and its `yMin` isn't less than its `yMax`.
+    { $bounds ->
+        [equal] { $axes ->
+            [x] This `<graph>`'s `xMin` and `xMax` are equal: there is no range to draw.
+            [y] This `<graph>`'s `yMin` and `yMax` are equal: there is no range to draw.
+           *[both] This `<graph>`'s `xMin` and `xMax`, and its `yMin` and `yMax`, are equal: there is no range to draw.
+        }
+       *[reversed] { $axes ->
+            [x] This `<graph>`'s `xMin` is greater than its `xMax`, so its x-axis is drawn reversed.
+            [y] This `<graph>`'s `yMin` is greater than its `yMax`, so its y-axis is drawn reversed.
+           *[both] This `<graph>`'s `xMin` is greater than its `xMax`, and its `yMin` greater than its `yMax`, so both axes are drawn reversed.
+        }
     }
 
 # $attribute is the attribute a position is read from, or "content" for
@@ -4308,7 +4318,9 @@ answer-inside-math =
 # the list $target takes $expected; `entryDimension`, entry $entry of the
 # list $target, which comes from elsewhere, has $expected coordinates and the
 # new value's entry $entry has $found; `noSuchChoice`, $value
-# is the text of no choice; `refused`, the target has `$attribute="false"`.
+# is the text of no choice; `refused`, the target has `$attribute="false"`;
+# `styleNumberZero`, the newValue is 0 and the target a style number that
+# can't be 0.
 action-can-never-act =
     { $reason ->
         [neverShown] This `<{ $componentType }>` can never act: its target is never shown, because its conditions are false as written.
@@ -4345,6 +4357,7 @@ action-can-never-act =
            *[other] coordinates
         }, and the new value's entry { $entry } has { $found }.
         [collected] This `<{ $componentType }>` can never act: what a `<{ $targetType }>` gathers can't be changed as a whole. Change one of them, as in `{ $target }[1]`.
+        [styleNumberZero] This `<{ $componentType }>` can never act: its `newValue` is 0, and its target is the style number of what draws in a style's colors, which can't be 0. Write a style number of 1 or more.
        *[fixed] { $target ->
             [none] This `<{ $componentType }>` can never act: its target can never change. It is fixed, or computed in a way that can't be reversed, such as a sum of two values.
            *[other] This `<{ $componentType }>` can never act: its target `{ $target }` can never change. It is fixed, or computed in a way that can't be reversed, such as a sum of two values.

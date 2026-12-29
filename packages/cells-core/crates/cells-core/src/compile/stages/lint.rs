@@ -826,7 +826,10 @@ fn graph_settings(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnosti
             // (graph.crossed-bounds, #4079). Equal ones box the graph as it
             // is planned (`Error::GraphBoundsEqual`).
             out.push(Diagnostic {
-                args: texts(vec![("axes", axes.to_string())]),
+                args: texts(vec![
+                    ("axes", axes.to_string()),
+                    ("bounds", "reversed".to_string()),
+                ]),
                 ..Diagnostic::info(
                     "cells-graph-bounds-cross",
                     Some(n),
