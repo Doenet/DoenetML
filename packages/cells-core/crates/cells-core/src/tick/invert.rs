@@ -515,6 +515,26 @@ impl RequestEngine<'_> {
                     .is_some_and(|&x| crate::program::symbolic_handle(x).is_some())
             })
         {
+            // A coordinate that is a math whose value is a list (a
+            // `<convertSetToList>`, `((1, 2), 3)`) is no number a drag
+            // could leave there, and none it could write: it keeps its
+            // value, and the others move (#4534, #4315).
+            let held = p.cells.map(|c| {
+                (self.cells.get(c.index()))
+                    .and_then(|&x| crate::program::symbolic_handle(x))
+                    .map(|h| self.sym.engine.is_list(f64::from(h)))
+            });
+            if held.contains(&Some(true)) && !held.contains(&Some(false)) {
+                for ((cell, value), held) in p.cells.into_iter().zip(p.values).zip(held) {
+                    if held == Some(true) {
+                        self.inversion.dropped.push(Request { cell, value });
+                    } else {
+                        self.asked();
+                        self.push_asked(cell, value, origin);
+                    }
+                }
+                return;
+            }
             self.inversion.dropped.push(origin);
             return;
         }

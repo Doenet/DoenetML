@@ -2449,42 +2449,19 @@ impl<'a> PlanCtx<'_, 'a> {
         Ok(out)
     }
 
-    /// Whether the list reference `p` names holds, written as a child, a
-    /// component whose value is a list of its own and which the list
-    /// keeps as one entry (`<list>$k 3</list>` with `$k` a
-    /// `<convertSetToList>`).
-    fn holds_a_list_entry(&self, p: RefId) -> bool {
-        let rd = &self.p.rd;
-        let Some((lt, le)) = rd.static_target(&self.p.ar, self.t, p) else {
+    /// Whether `p` names whole a math whose value is a list (a
+    /// `<convertSetToList>`): one coordinate among a point's, as it is one
+    /// entry of a list and one argument of a function (#4534, #4315).
+    fn is_a_list_valued_math(&self, p: RefId) -> bool {
+        let plan = &self.p.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
             return false;
-        };
-        let listed = |ty: ComponentType| {
-            ty.def().flags.value_is_list
-                || (ty.lists_entries() && !crate::components::values::list::is_list(ty))
-        };
-        let d = rd.dast;
-        let Ok(el) = rd.outlined_elem(lt, le) else {
-            return false;
-        };
-        let node = el.node;
-        let by_ref = node != NodeId::NONE && d.children(node).iter().any(|&c| {
-            if d.kind(c) != NodeKind::Macro {
-                return false;
-            }
-            let &[name] = d.macro_path(c) else {
-                return false;
-            };
-            matches!(
-                rd.lookup(lt, le, name),
-                Ok(Some((hops, x)))
-                    if rd.outlined_elem(rd.template_up(lt, hops), x).is_ok_and(|el| listed(el.component_type))
-            )
-        });
-        by_ref
-            || rd.elem_children(lt, le).into_iter().any(|k| {
-                rd.outlined_elem(lt, k)
-                    .is_ok_and(|el| listed(el.component_type))
-            })
+        }
+        self.p
+            .rd
+            .static_target(&self.p.ar, self.t, p)
+            .and_then(|(lt, le)| self.p.rd.outlined_elem(lt, le).ok())
+            .is_some_and(|el| el.component_type.def().flags.value_is_list)
     }
 
     /// A reference to each entry of the list `p` names, where the DoenetML
@@ -2538,19 +2515,11 @@ impl<'a> PlanCtx<'_, 'a> {
         for entry in entries {
             let pieces: Vec<Vec<Token>> = match entry[..] {
                 [Token::Cell(p)]
-                    if self.p.rd.names_a_list(&self.p.ar, self.t, p)
-                        || self.p.rd.draws_several_written(&self.p.ar, self.t, p) =>
+                    if (self.p.rd.names_a_list(&self.p.ar, self.t, p)
+                        || self.p.rd.draws_several_written(&self.p.ar, self.t, p))
+                        && !self.is_a_list_valued_math(p) =>
                 {
                     let refs = self.fixed_entries(p)?;
-                    // An entry whose value is a list (a `<convertSetToList>`
-                    // in it) is no one coordinate: refused, rather than a
-                    // list read as a number (#4315).
-                    if self.holds_a_list_entry(p) {
-                        self.p.ar.truncate_refs(n_refs);
-                        return Err(Error::Unsupported(
-                            "a list holding a list among a point's coordinates".into(),
-                        ));
-                    }
                     match refs {
                         Some(refs) => {
                             spliced = true;

@@ -11168,15 +11168,6 @@ doenetML: |
 expect: { shows: "1, 21, 2, 3 [graph: point, point]( (1, 2), 3 ) ( (1, 2), 3 )|( (1, 2), 3, 7 )" }
 steps:
     - { do: drag, name: P, to: [8, 9], expect: { shows: "1, 21, 2, 9 [graph: point, point]( (1, 2), 3 ) ( (1, 2), 9 )|( (1, 2), 9, 7 )" } }
-expectedFailures:
-    cells:
-        ref: "#4534, #4315"
-        reason: "a list holding a math whose value is a list in a point's brackets is refused"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<point name=\"P\">($l)</point>"'
-            - 'unexpected error cells-unsupported at "<point name=\"Q\">($l, 7)</point>"'
-            - "after step 1 (drag): Error: no drag for a <_error>"
 ```
 
 ```yaml case
