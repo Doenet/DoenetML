@@ -270,11 +270,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "<sampleRandomNumbers name=\"a\" type=\"normalMixture\" means=\"0 $ni\" standardDeviations=\"0\" numSamples=\"3\"/>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<sampleRandomNumbers name=\"a\" type=\"normalMixture\" means=\"0 $ni\" standardDeviations=\"0\" numSamples=\"3\"/>"'
 ```
 
 ```yaml case
@@ -314,12 +309,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "<sampleRandomNumbers name=\"a\" type=\"logNormal\" logMean=\"$m\" logStandardDeviation=\"0\" numSamples=\"2\"/>"'
-            - 'no info at "<sampleRandomNumbers name=\"b\" type=\"binomial\" numTrials=\"$n\" probability=\"0.5\" numSamples=\"2\"/>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "<sampleRandomNumbers name=\"a\" type=\"logNormal\" logMean=\"$m\" logStandardDeviation=\"0\" numSamples=\"2\"/>"'
             - 'no info at "<sampleRandomNumbers name=\"b\" type=\"binomial\" numTrials=\"$n\" probability=\"0.5\" numSamples=\"2\"/>"'

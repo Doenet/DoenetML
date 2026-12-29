@@ -1708,3 +1708,43 @@ fn an_index_a_fixed_value_gives_past_a_fixed_end_is_a_warning() {
     let entered = r#"<mathInput name="k" prefill="5"/><list name="l">1 2</list><p>$l[$k]</p>"#;
     assert!(warned(entered).is_empty(), "{:?}", warned(entered));
 }
+
+/// A sampler whose distribution's parameters read what a reader enters is
+/// an info at the tag, in the words a literal that describes no
+/// distribution gives; with literal parameters, none (DIAGNOSTICS-2.9,
+/// #5180).
+#[test]
+fn a_samplers_parameter_from_an_input_is_an_info_at_the_tag() {
+    let infos = |src: &str| -> Vec<(&'static str, Option<String>)> {
+        load(src)
+            .unwrap()
+            .diagnostics()
+            .iter()
+            .filter(|d| d.kind == DiagnosticKind::Info)
+            .map(|d| (d.code, d.attribute.clone()))
+            .collect()
+    };
+    let input = r#"<mathInput name="m" prefill="1"><label>m</label></mathInput>"#;
+    for (sampler, code) in [
+        (r#"type="logNormal" logMean="$m""#, "doenet-w0165"),
+        (r#"type="binomial" numTrials="$m""#, "doenet-w0129"),
+        (r#"type="poisson" mean="$m""#, "doenet-w0131"),
+        (r#"type="normalMixture" means="0 $m""#, "doenet-w0166"),
+        (
+            r#"type="hypergeometric" numTotal="$m" numSuccesses="1" numDraws="1""#,
+            "doenet-w0127",
+        ),
+    ] {
+        assert_eq!(
+            infos(&format!(
+                r#"{input}<p><sampleRandomNumbers {sampler} numSamples="2"/></p>"#
+            )),
+            [(code, None)],
+            "{sampler}"
+        );
+    }
+    assert!(
+        infos(r#"<p><sampleRandomNumbers type="binomial" numTrials="4" numSamples="2"/></p>"#)
+            .is_empty()
+    );
+}
