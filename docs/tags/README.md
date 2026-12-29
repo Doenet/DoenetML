@@ -365,7 +365,8 @@ source.
   `<point>`, a `<vector>`, a `<line>`, a `<lineSegment>`, a `<ray>`, a `<circle>`, a `<polygon>`
   (with a `<triangle>`, a `<rectangle>` and a `<regularPolygon>`), a `<polyline>`, a `<function>`
   (its curve), a `<curve>`, a `<legend>` and what is placed at an anchor (a text, a math, a number,
-  a label, an input, a button, an image), and an `<angle>`: another graphical object (a pegboard, a slope field) has no description
+  a label, an input, a button, an image), an `<angle>`, a `<pegboard>`, a `<slopeField>` and a
+  `<vectorField>`: another graphical object (a `<cobwebPolyline>`) has no description
   yet, a graph drawn in a graph is described by its kind alone, and an off-graph indicator isn't
   described. A graph's tick scale factors and its controls (`addControls`) aren't described. Grading
   isn't checked yet.

@@ -2080,6 +2080,12 @@ expect:
         - { level: error, marks: <math extend="$P7.xs"/>, quotes: [$P7.xs, <math>] }
         - { level: error, marks: <math extend="$P8.xs"/>, quotes: [$P8.xs, <math>] }
         - { level: error, marks: <math extend="$P9.xs"/>, quotes: [$P9.xs, <math>] }
+        - { level: warning, marks: 'xs="5"' }
+        - { level: warning, marks: 'xs="1 2 3"' }
+        - { level: warning, marks: 'xs="1 2"' }
+        - { level: warning, marks: 'xs="1 2"' }
+        - { level: warning, marks: 'xs="1 2"' }
+        - { level: warning, marks: 'xs="1 2"' }
 steps:
     - do: reload
       expect:
@@ -2087,8 +2093,8 @@ steps:
           diagnostics: *d8
 expectedFailures:
     js:
-        ref: "#4522, #4734"
-        reason: "a math made from a property of one value is that value, and one whose count the point coords decide at run time is no error"
+        ref: "#4522, #4734, #4071"
+        reason: "a math made from a property of one value is that value, and one whose count the point coords decide at run time is no error; no warning at an xs that coords overrides"
         fails:
             - 'after the load: q shows'
             - 'after the load: no error at "<math extend=\"$Q.xs\"/>" quoting ["$Q.xs","<math>"]'
@@ -2100,6 +2106,16 @@ expectedFailures:
             - 'after step 1 (reload): no error at "<math extend=\"$P7.xs\"/>" quoting ["$P7.xs","<math>"]'
             - 'after step 1 (reload): no error at "<math extend=\"$P8.xs\"/>" quoting ["$P8.xs","<math>"]'
             - 'after step 1 (reload): no error at "<math extend=\"$P9.xs\"/>" quoting ["$P9.xs","<math>"]'
+            - 'no warning at "xs=\"5\""'
+            - 'no warning at "xs=\"1 2 3\""'
+            - 'no warning at "xs=\"1 2\""'
+    cells:
+        ref: "#4071"
+        reason: "no warning at an xs that coords overrides"
+        fails:
+            - 'no warning at "xs=\"5\""'
+            - 'no warning at "xs=\"1 2 3\""'
+            - 'no warning at "xs=\"1 2\""'
 ```
 
 ```yaml case

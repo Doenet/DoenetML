@@ -346,7 +346,8 @@ overrides it entirely: `<point x="3">5</point>` and `<point x="3"><math>5</math>
 point of one dimension 3, with the warning. A `coords` or an `xs` that `x`, `y` and `z` override
 entirely isn't used either: `<point coords="(1,2)" x="3" y="4"/>` is (3, 4), with a warning at
 `coords`, the attribute ignored (DIAGNOSTICS-2.8), or an info there, at load, when a value that can
-change decides it (DIAGNOSTICS-2.2).
+change decides it (DIAGNOSTICS-2.2). Of `coords` and `xs` written together, `coords` is used, whichever
+is first, with a warning at `xs`, the attribute ignored (DIAGNOSTICS-2.8).
 
 ```yaml case
 name: x overrides the content's first coordinate
@@ -380,6 +381,30 @@ expect:
     shows: "(3,4)"
     diagnostics:
         - { level: warning, marks: '<point name="P" coords="(3,4)">(5,6)</point>', code: doenet-w0202 }
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: coords is used before xs, whichever is written first, with a warning at xs
+doenetML: <point coords="(1,2)" xs="3 4"/> <point xs="5 6" coords="(1,2)"/>
+expect:
+    shows: "(1,2) (1,2)"
+    diagnostics:
+        - { level: warning, marks: 'xs="3 4"' }
+        - { level: warning, marks: 'xs="5 6"' }
+expectedFailures:
+    js:
+        ref: "#4071"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "xs=\"3 4\""'
+            - 'after the load: no warning at "xs=\"5 6\""'
+    cells:
+        ref: "#4071"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "xs=\"3 4\""'
+            - 'after the load: no warning at "xs=\"5 6\""'
 ```
 
 ```yaml case
@@ -3140,6 +3165,37 @@ expect:
         F: { style: { filled: false } }
         Q: { style: { filled: true } }
         R: { style: { filled: false } }
+```
+
+```yaml case
+name: an endpoint is open as written, by default closed, or as an input says, in an extend of its graph too
+doenetML: |
+    <graph name="g">
+      <endpoint name="A" open>(4,0)</endpoint><endpoint name="B">(7,0)</endpoint><lineSegment name="s" endpoints="$A $B"/>
+      <endpoint name="C" open="$o">(-9,0)</endpoint>
+    </graph>
+    <booleanInput name="o"/>
+    <graph name="h" extend="$g"/>
+    <p name="p">$g.A.open $g.B.open $g.C.open $g.A.switchable</p>
+expect:
+    renders:
+        g.A: { coords: [4, 0], style: { filled: false } }
+        g.B: { coords: [7, 0], style: { filled: true } }
+        g.C: { coords: [-9, 0], style: { filled: true } }
+        h.A: { coords: [4, 0], style: { filled: false } }
+        h.B: { coords: [7, 0], style: { filled: true } }
+        h.C: { style: { filled: true } }
+        g.s: { endpoints: [[4, 0], [7, 0]] }
+    showsOf: [{ name: p, shows: "true false false false" }]
+steps:
+    - do: setBoolean
+      name: o
+      value: true
+      expect:
+          renders: { g.C: { style: { filled: false } }, h.C: { style: { filled: false } } }
+          showsOf: [{ name: p, shows: "true false true false" }]
+    - do: reload
+      expect: { renders: { g.C: { style: { filled: false } }, h.A: { style: { filled: false } } } }
 ```
 
 ### point.style: a point is drawn in the style its `styleNumber` selects, style 1 by default
