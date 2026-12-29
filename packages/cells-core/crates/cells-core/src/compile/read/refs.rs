@@ -5512,6 +5512,14 @@ impl<'a> SourceReader<'a> {
                             let sel = sel.filter(|_| {
                                 self.entries_as_written(ar, cur_t, e, name) != Some(None)
                             });
+                            // A shape made as a copy of one of its kind
+                            // (`<polygon extend="$rectangle"/>`) has the props
+                            // of its own tag only: no author-visible prop
+                            // its tag lacks (#5109).
+                            let sel = sel.filter(|_| {
+                                component_type.def().list.is_none()
+                                    || self.tag_has_prop(cur_t, e, component_type, name)
+                            });
                             // A name made for an entry by rule is still read,
                             // with a warning that suggests the index form
                             // (PROPERTIES-1.5, #3448).
@@ -11921,6 +11929,22 @@ impl<'a> SourceReader<'a> {
     }
 
     /// The tag element `e` of template `t` is written with.
+    /// Whether element `e`, of type `ty`, has the prop `name` names by the
+    /// type its tag is written as: a `<polygon>` made as a copy of a
+    /// rectangle has a polygon's props, not its source's.
+    fn tag_has_prop(&self, t: TemplateId, e: ElemId, ty: ComponentType, name: &str) -> bool {
+        let node = self.outlined(t).elems[e.index()].node;
+        if node == NodeId::NONE || self.dast.kind(node) != NodeKind::Element {
+            return true;
+        }
+        match ComponentType::from_tag(self.dast.str(node)) {
+            Some(tag) if tag != ty && crate::components::types::is_a(ty, tag) => {
+                tag.named_prop(name).is_some()
+            }
+            _ => true,
+        }
+    }
+
     pub(in crate::compile) fn written_tag(&self, t: TemplateId, e: ElemId) -> String {
         let el = &self.outlined(t).elems[e.index()];
         let d = self.dast;

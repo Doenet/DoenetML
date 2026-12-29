@@ -62,3 +62,29 @@ fn a_point_from_a_coordinate_is_missing_with_an_info() {
         .collect();
     assert_eq!(told, [("Info".to_string(), "doenet-i0053")]);
 }
+
+/// A list copied from a property that is a list of points, or from a list
+/// made from one, holds each point as it is when the copy is made
+/// (COPIES-1.5, #4439).
+#[test]
+fn a_copy_of_a_list_of_points_from_a_property_holds_them() {
+    for copy in [
+        r#"<list copy="$poly.vertices" name="c"/>"#,
+        r#"<list copy="$ev" name="c"/>"#,
+        r#"<list copyWithState="$ev" name="c"/>"#,
+    ] {
+        let mut doc = load(&format!(
+            r#"<graph><polygon name="poly" vertices="(0,0) (3,0) (0,4)"/></graph>
+            <list name="ev" extend="$poly.vertices"/>
+            <p name="p">{copy}</p><p name="q">$ev</p>
+            <updateValue name="u" target="$poly.vertices[1]" newValue="(9,9)"/>"#
+        ))
+        .unwrap();
+        assert!(said(&doc).is_empty(), "{copy}: {:?}", said(&doc));
+        assert_eq!(text(&doc, "p"), "(0, 0), (3, 0), (0, 4)", "{copy}");
+        let u = doc.resolve_path("u").unwrap();
+        let _ = doc.trigger(u);
+        assert_eq!(text(&doc, "q"), "(9, 9), (3, 0), (0, 4)", "{copy}");
+        assert_eq!(text(&doc, "p"), "(0, 0), (3, 0), (0, 4)", "{copy}");
+    }
+}

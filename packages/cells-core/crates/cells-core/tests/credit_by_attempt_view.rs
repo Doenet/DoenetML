@@ -58,3 +58,30 @@ fn factors_of_1_reduce_nothing() {
         assert_eq!(v(&doc, "a", "nextCreditFactor"), 1.0, "{src}");
     }
 }
+
+/// The flat DAST's answer element carries them, as its renderer reads them.
+#[test]
+fn the_view_sends_the_factors() {
+    use std::collections::HashMap;
+
+    use cells_core::view::{DisplayFlags, View};
+    let mut doc =
+        load(r#"<answer name="a" creditByAttempt="1 0.8 0.7"><mathInput name="mi"/>x</answer>"#)
+            .unwrap();
+    let a = doc.resolve_path("a").unwrap();
+    type_into(&mut doc, "mi", "y");
+    doc.submit(a);
+    let mut view = View::new(&doc, DisplayFlags::default(), HashMap::new());
+    let root = serde_json::to_value(view.flat_dast(&doc)).unwrap();
+    let answer = root["elements"]
+        .as_object()
+        .unwrap()
+        .values()
+        .find(|e| e["name"] == "answer")
+        .unwrap();
+    let p = &answer["data"]["props"];
+    assert_eq!(p["creditIsReducedByAttempt"], true);
+    assert_eq!(p["numIncorrectSubmissions"], 1.0);
+    assert_eq!(p["creditFactorUsed"], 1.0);
+    assert_eq!(p["nextCreditFactor"], 0.8);
+}
