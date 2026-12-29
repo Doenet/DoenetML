@@ -420,11 +420,4 @@ expectedFailures:
             - 'no info at "$t.categories[1]"'
             - 'no info at "$t.categories[2]"'
             - 'no info at "$t.categories[3]"'
-    cells:
-        ref: "#3798, #5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$t.categories[1]"'
-            - 'no info at "$t.categories[2]"'
-            - 'no info at "$t.categories[3]"'
 ```

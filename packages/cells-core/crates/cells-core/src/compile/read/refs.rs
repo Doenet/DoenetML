@@ -2612,6 +2612,17 @@ impl<'a> SourceReader<'a> {
                             written()
                         )
                     }
+                    // The categories a tally finds, as many as the values
+                    // of a list a reader decides the count of hold.
+                    (None, [Step::Elem(x)], false)
+                        if plan.prop.as_ref().is_some_and(|p| p.name() == "categories")
+                            && self.tally_counted_by_input(rt, *x) =>
+                    {
+                        format!(
+                            "'${}' names nothing while the values tallied hold fewer categories, and how many values there are is what a reader enters: it shows a blank then",
+                            written()
+                        )
+                    }
                     // A matrix input has a first row and column always.
                     (None, [Step::Elem(x)], false)
                         if self.dast.macro_has_index(m)
@@ -3040,6 +3051,37 @@ impl<'a> SourceReader<'a> {
         count: &[&str],
     ) -> Option<String> {
         self.length_from_input_within(t, x, count, 0)
+    }
+
+    /// Whether element `x` of template `t` is a `<tally>` that declares no
+    /// categories and tallies a list whose count is read from an input.
+    fn tally_counted_by_input(&self, t: TemplateId, x: ElemId) -> bool {
+        let el = self.elem(t, x);
+        let d = self.dast;
+        if el.component_type.tag() != "tally"
+            || el.node == NodeId::NONE
+            || d.kind(el.node) != NodeKind::Element
+            || d.attr_peek(el.node, "categories").is_some()
+        {
+            return false;
+        }
+        d.children(el.node).iter().copied().any(|k| {
+            d.kind(k) == NodeKind::Macro
+                && !d.macro_has_index(k)
+                && d.macro_path(k).len() == 1
+                && self
+                    .lookup_in_doc(t, el.name_scope, d.macro_path(k)[0], 0, k)
+                    .ok()
+                    .flatten()
+                    .is_some_and(|(hops, e)| {
+                        let lt = self.template_up(t, hops);
+                        self.list_counted_by_input(lt, e).is_some()
+                            || self
+                                .count_attrs(self.elem(lt, e).component_type)
+                                .and_then(|count| self.length_from_input(lt, e, count))
+                                .is_some()
+                    })
+        })
     }
 
     /// Whether reference `m` is written in an attribute of an action
