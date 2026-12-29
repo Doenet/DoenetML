@@ -25,8 +25,7 @@ their owner fixes them, or re-records the marker if the change is intended.
 
 | Test or case | Since | Owner | Status | Confirmed |
 | --- | --- | --- | --- | --- |
-| docs example `reference/circle.mdx:200` (#4d57aef238): an unexpected info `cells-setting-default` at `radius="$r"`, after the load and after step 1 | 6730af674 (#5180) | its session (019Xq7C2ben) | routed | 2026-12-29 10:00, 2c864cb79 |
-| docs examples `reference/orbitalDiagram.mdx:77` and `orbitalDiagramInput.mdx` :21, 54, 88, 117, 145, 168, 191, 214: a wrong error `doenet-w0026` ("`for` on `<label>` must reference an input or an answer") at `<label for="$userDiagram">`, where `userDiagram` is an `<orbitalDiagramInput>` | 4359c31e0 (#5234) | its session (019Xq7C3Nej) | routed | 2026-12-29 12:00, 0f87344d0 |
+| principle cases, cells, 3 values.md drifts: new infos `cells-position-from-input`, one of them at `<point name="E" coords="$l[1]" x="3" y="4"/>`, whose x and y give every coordinate, which the spec says has none | c8cf9ad5f (#5180) | its session (019Xq7C2ben) | routed | 2026-12-29 15:15, 64aeb052e |
 | nightly fuzz on main (d31de6158, 12-29, the 10th red night): `load_and_tick` panics at `compile/read/reader.rs:343`; `load_json` and `load_binary` time out (32 s and 42 s, limit 30 s); `math_text` passes. On 12-28 the panics were at `plan/condition.rs` and `ir/math.rs`; C4 says 6eb1fa03, on the tip but not in main, fixed the condition.rs one. The inputs are only in the run's artifacts, which a cloud session can't download | 12-20 onward | C4 | owned | 2026-12-29 10:00, d31de6158 (main) |
 
 **The viewer loads pruned, the spec runner unpruned.** Stream 19's comparison of the two on 39389c647, at the load and after each step and reload: 9 cases and docs examples differ. 6 are html id hashes, 1 is the comparison's own (it reads a value the pruned document leaves out), and 2 are a hand-graded answer whose button stayed submitted after an edit in the viewer, a real fault fixed in a53fa3e1b.
@@ -135,6 +134,18 @@ Cargo 2120/0, fmt and clippy clean, docs examples 5014/5014, cells cases with no
 Confirmed fixed since pass 21: interaction "an entry equal to the value…"; subsetOfRealsInput PreTeXt ×2 (68c3097db); feedback ×2 (4991520c6); the `doenet-e0095` cases and "$s makes 2 picks" (0ca15e0c7); the #3893 cases in references, inheritance and repeats; `( NaN, 9 )`, now a loud refusal (148d1f24b); docs `polygon.mdx#819587e7bd` (its record is gone); names `$vl[2].value[1]` (no `doenet-w0104`; the case still fails as its marker says). actions "a target that is a group of several…": the marker now names the coded box, no drift. Hidden rows cleared: conditionalContent "what is entered in an extend's case…" and lists "what is typed in an entry of a reference to a group…" pass; the two `cells-arity-mismatch` rows of 5477df1d0 no longer show that error (both cases still fail as marked).
 
 A debug wasm (pkg-test) stops on `seal/types.rs:320`, a `debug_assert`, in about 11 cases that load on the release wasm. Run the cases on `pkg`.
+
+## Pass 42 (64aeb052e), with the exit re-check
+
+- cargo 3764/0, fmt and clippy clean; doenetml-core 291/291; events.test.ts 146/146.
+- Docs examples 4951/4951: the 9 orbitalDiagram examples (b9871ee8) and `circle.mdx:200` (6764c8a1)
+  are fixed.
+- Principles 25118/25118. On cells: no unexpected pass and 7 drifts. 4 were stale only and are cleared
+  in 5b19a27e7; 3 in values.md come from c8cf9ad5f and are routed (the row above).
+- Markers on 5b19a27e7: 572 of 7,194 (548 to do, 24 accepted), down from 627 at Pass 41 (the baseline
+  after #5194 is 740). The JavaScript core: 2,177.
+- The debug target reached 34 GB again, but the disk held (3.4 GB free at its peak).
+- No new checkpoint since d62a4af3f.
 
 ## Pass 41 (0f87344d0; principles on 5491e82ae)
 
