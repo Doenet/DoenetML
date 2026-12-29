@@ -59,7 +59,7 @@ fn factors_of_1_reduce_nothing() {
     }
 }
 
-/// The flat DAST's answer element carries them, as its renderer reads them.
+/// The tree's answer element carries them, as its renderer reads them.
 #[test]
 fn the_view_sends_the_factors() {
     use std::collections::HashMap;
@@ -72,14 +72,14 @@ fn the_view_sends_the_factors() {
     type_into(&mut doc, "mi", "y");
     doc.submit(a);
     let mut view = View::new(&doc, DisplayFlags::default(), HashMap::new());
-    let root = serde_json::to_value(view.flat_dast(&doc)).unwrap();
+    let root = serde_json::to_value(view.tree(&doc)).unwrap();
     let answer = root["elements"]
         .as_object()
         .unwrap()
         .values()
-        .find(|e| e["name"] == "answer")
+        .find(|e| e["type"] == "answer")
         .unwrap();
-    let p = &answer["data"]["props"];
+    let p = &answer["properties"];
     assert_eq!(p["creditIsReducedByAttempt"], true);
     assert_eq!(p["numIncorrectSubmissions"], 1.0);
     assert_eq!(p["creditFactorUsed"], 1.0);
