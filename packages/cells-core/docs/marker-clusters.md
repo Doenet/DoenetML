@@ -102,7 +102,7 @@ DIAGNOSTICS-1.2 (see the spec-conflict cluster, later), not a build gap.
 (`plan_extend_prop`). **Estimate:** L for all of it. Split along the three groups
 above to route it in parts.
 
-## 2. A property or name after an index, or a path three deep (14 markers)
+## 2. A property or name after an index, or a path three deep (4 markers)
 
 **Owner:** C8.
 
@@ -131,20 +131,10 @@ step one level down. So is the case where the target is the source of an
 `<group extend>` / `<sort extend>` (`plan_extend` gets the same error from
 `ref_target`).
 
-- `principles/actions.md#a name after a repeat, and a property after that name, name nothing as targets; an index reaches one iteration's input` (#3854)
-- `principles/copies.md#where the reader dragged an entry of a sort copied with state as texts is kept, as a repeat before it grows, through a reload` (#4378)
-- `principles/diagnostics.md#a tag made from an index into a line's points that names nothing, or from a name after one, is a blank and an error, and a list made from a point's property after the line's points is an error` (#3075)
-- `principles/diagnostics.md#an index into a line's points that names nothing, alone or with a name after it, and a point's property after the line's points or a list made from them, are errors, before and after the line is dragged` (#3075)
+- `principles/copies.md#where the reader dragged an entry of a sort copied with state as texts is kept, as a repeat before it grows, through a reload` (#4378) — needs made rows with state: a sorted row has no essential key, so a dragged anchor has nowhere to live (`build/expand/rows.rs` `rows_of`) and saving it touches the saved state
 - `principles/lists.md#a property after an index into a list operator's results is the result's, and after the operator its own` (#4176, #4378, #3822)
-- `principles/lists.md#a sorted or shuffled point has its source's fixed` (#4430, #2982)
 - `principles/lists.md#hidden content between an entry and its list hides the entry there and in a reference to the list, while a reference to the entry shows it` (#2982, #4178, #4278, #4502)
 - `principles/lists.md#in a shuffle, a hidden repeat around an item hides it, while a reference to the item shows it` (#4178, #4502)
-- `principles/names.md#an input bound to an index that names nothing in a value is an error at the reference, and an entry in it changes nothing` (#4797)
-- `principles/properties.md#a chain is read in an attribute, in a math, and on a tag whose own properties follow` (#4417, #2987)
-- `principles/references.md#a group made from a property, a coordinate, a vertex, or an entry of a list, a sequence, a collect, a sort or a shuffle is an error at load, in a case not shown too, the same after a reload` (#4795, #4444, #4731)
-- `principles/references.md#a repeat, a select, a collect, a sort or a conditional made from a property, or from an entry of one or of a list, is an error that names both` (#4992)
-- `principles/references.md#an extend of the iteration an input picks shows its paragraphs, their extends and an extend of a section in it, whose names follow the input` (#3811)
-- `principles/references.md#names inside an extend of the iteration an input picks, in a paragraph, a section and an extend, follow the input` (#3811)
 
 **Touches:** `compile/read/refs.rs` (`walk_ref`, `walk_ref_upto`, `point_part`, the
 `walk_entry_*` family), and the matching `build/expand/resolve.rs` (`resolve_one`).
