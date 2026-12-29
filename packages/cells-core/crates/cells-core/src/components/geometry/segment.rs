@@ -187,6 +187,9 @@ fn ignored_attributes(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs) {
 /// along the segment, from -1 at the first end to 1 at the second, the
 /// given midpoint sits.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    // A position read from what a reader enters (DIAGNOSTICS-2.9, #5180).
+    super::info_if_position_from_input(ctx, Some("endpoints"));
+
     let at = Props::PORTS;
     let attrs = Attrs::of(ctx.record());
     ignored_attributes(ctx, &attrs);

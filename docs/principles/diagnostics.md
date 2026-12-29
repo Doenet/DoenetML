@@ -1358,12 +1358,6 @@ name: a Parsons problem with no label and no short description is reported
 doenetML: |
     <parsons><block>o</block><block>q</block></parsons><parsons><label>a</label><block>o</block><block>q</block></parsons>
 expect: { accessibility: [{ level: 1, marks: "<parsons" }] }
-expectedFailures:
-    cells:
-        ref: "#5244"
-        reason: "no accessibility diagnostic"
-        fails:
-            - 'after the load: no accessibility level 1 at "<parsons"'
 ```
 
 ---
@@ -2891,11 +2885,6 @@ expectedFailures:
         fails:
             - 'after the load: no error at "grid=\"$P\""'
             - 'after the load: unexpected warning doenet-w0106 at "grid=\"$P\""'
-    cells:
-        ref: "#3072"
-        reason: "the reference in error boxes the graph (CHOICES-1.5) before its settings are read, so the grid isn't reported"
-        fails:
-            - 'after the load: no error at "grid=\"$P\""'
 ```
 
 ```yaml case
@@ -6258,11 +6247,6 @@ steps:
 expectedFailures:
     js:
         ref: "#3949"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<point name=\"P\">($mi, 2)</point>"'
-    cells:
-        ref: "#5180"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "<point name=\"P\">($mi, 2)</point>"'

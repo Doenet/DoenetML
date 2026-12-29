@@ -10,6 +10,36 @@ use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::error::Result;
 
+/// An info at load where a position is read from what a reader enters,
+/// at attribute `attr`, or the element's content with none: while that
+/// isn't coordinates, the object isn't drawn (DIAGNOSTICS-2.9, #5180).
+/// A point's `coords`, a line's `equation`, a circle's `center`, a
+/// segment's `endpoints`, vertices, a vector's head, tail and
+/// displacement, points a curve goes through.
+pub(crate) fn info_if_position_from_input(ctx: &mut PlanCtx<'_, '_>, attr: Option<&str>) {
+    if !ctx.position_reads_an_input(attr) {
+        return;
+    }
+    let tag = ctx.component_type().tag();
+    let message = match attr {
+        Some(name) => format!(
+            "`{name}` is read from what a reader enters: while that isn't coordinates, this `<{tag}>` isn't drawn"
+        ),
+        None => format!(
+            "This `<{tag}>`'s position is read from what a reader enters: while that isn't coordinates, it isn't drawn"
+        ),
+    };
+    ctx.info_at_attribute(
+        attr,
+        "cells-position-from-input",
+        &message,
+        &[
+            ("attribute", attr.unwrap_or("content").to_string()),
+            ("componentType", tag.to_string()),
+        ],
+    );
+}
+
 /// An info at attribute `name`, at load, where its value `source` is read
 /// from what a reader enters and they can clear it, or make it a value
 /// `valid` refuses, which leaves the shape blank (DIAGNOSTICS-2.9, #5180):

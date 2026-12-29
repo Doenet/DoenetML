@@ -374,12 +374,6 @@ expectedFailures:
         fails:
             - 'no info at "through=\"(0,0) (2,0) $D\""'
             - 'no info at "<point name=\"D\">(4,$y)</point>"'
-    cells:
-        ref: "#4168, #5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "through=\"(0,0) (2,0) $D\""'
-            - 'no info at "<point name=\"D\">(4,$y)</point>"'
 ```
 
 ```yaml case
@@ -571,11 +565,6 @@ expectedFailures:
         fails:
             - 'no info at "radius=\"$mr\""'
             - 'no info at "center=\"$mc\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "center=\"$mc\""'
 ```
 
 ### circle.point-not-a-point: a point written as a number is an error; one written as a symbol keeps its math
@@ -684,11 +673,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0036 at "<circle through=\"(x,0) (10,0)\" radius=\"6\"/>"'
             - 'after the load: unexpected info doenet-w0027 at "<circle name=\"c\" through=\"($a,1) (2,3) (4,1)\"/>"'
             - 'after step 2 (typeMath): unexpected info doenet-w0027 at "<circle name=\"c\" through=\"($a,1) (2,3) (4,1)\"/>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "through=\"($a,1) (2,3) (4,1)\""'
 ```
 
 ### circle.dimensions: a circle is in the plane: a third coordinate is dropped, with a warning

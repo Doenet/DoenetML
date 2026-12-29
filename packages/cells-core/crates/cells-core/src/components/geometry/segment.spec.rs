@@ -126,6 +126,8 @@ spec! {
         doenet r#"<mathInput name="a" prefill="q"><label>a</label></mathInput>
                   <graph><lineSegment name="l" endpoints="($a,0) (2,0)"/></graph>
                   <mathInput name="mi" bindValueTo="$l.midpoint.x"/><text name="t">$l.midpoint $l.endpoints[1] $l.endpoints[2] $a</text>"#;
+        // A position read from what a reader enters (DIAGNOSTICS-2.9).
+        diagnostics ["cells-position-from-input"]
         expect { "t.value" = "((q + 2)/2, 0) (q, 0) (2, 0) q" }
         request { "mi.value" = 5 }
         expect { "t.value" = "(5, 0) (q + 5 - (q + 2)/2, 0) (7 - (q + 2)/2, 0) q + 5 - (q + 2)/2" }

@@ -53,6 +53,9 @@ component! {
     /// is. `$p` is the problem itself, read through its props (D46).
     tags: ["parsons"],
     flags: [container, worked],
+    // A problem with no label and no short description is reported
+    // (DIAGNOSTICS-1.3, #5244).
+    needs: Label,
     sequence: [initialOrder, solutionOrder, solutionIndents]
         live [initialOrder: numBlocks, solutionOrder: numBlocksInSolution, solutionIndents: numBlocksInSolution],
     props {
@@ -149,12 +152,44 @@ pub(crate) mod block {
                 "A `<block>` has no content, so a student sees an empty block.",
             );
         }
+        // An indent its problem's `maxIndent` doesn't allow, which a
+        // student could never give it: an error at it, read as not written
+        // (DIAGNOSTICS-2.8, #5234).
+        let literal = |text: Option<Option<String>>| {
+            text.flatten()
+                .and_then(|t| t.trim().parse::<f64>().ok())
+                .map(f64::round)
+        };
+        let parsons = |ty| ty == ComponentType::Parsons;
+        let max = literal(ctx.enclosing_attr(parsons, "maxIndent")).filter(|m| *m >= 0.0);
+        let horizontal = ctx
+            .enclosing_attr(parsons, "layout")
+            .flatten()
+            .is_some_and(|l| l.trim().eq_ignore_ascii_case("horizontal"));
+        let given = attrs
+            .indent
+            .as_ref()
+            .and_then(|s| ctx.source_text(s))
+            .and_then(|t| t.trim().parse::<f64>().ok())
+            .map(f64::round);
+        let refused = !attrs.distractor
+            && !horizontal
+            && given.is_some_and(|i| i < 0.0 || max.is_some_and(|m| i > m));
+        if refused && let Some(i) = given {
+            let max = max.map_or_else(|| "?".to_string(), |m| m.to_string());
+            ctx.error_at_attribute(
+                "indent",
+                "doenet-w0257",
+                &format!("A `<block>` has indent {i}, but a student can only indent from 0 to {max}, so this problem cannot be solved. Change the block's `indent` or the `maxIndent` of the `<parsons>`."),
+                &[("indent", i.to_string()), ("maxIndent", max)],
+            );
+        }
         let indent = match attrs.indent {
-            Some(source) => {
+            Some(source) if !refused => {
                 let given = wiring.hidden(source);
                 Wire::computed(OpSpec::Round, vec![given])
             }
-            None => Wire::constant(0.0),
+            _ => Wire::constant(0.0),
         };
         wiring.set_planned(Planned {
             indent,
@@ -435,11 +470,24 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         ))
     };
 
-    // Its largest indent: `maxIndent`, else one more than the largest a
-    // block is given; 1 when that is no integer of at least 1.
-    let max_indent = match attrs.maxIndent {
-        Some(source) => wiring.hidden(source),
-        None => {
+    // Its largest indent: `maxIndent` rounded, 0 for none (#5244), else
+    // one more than the largest a block is given. A negative one is an
+    // error at it, read as not written (DIAGNOSTICS-2.8, #5234); one a
+    // value gives, read so while it is.
+    let written = match attrs.maxIndent {
+        Some(source) if source.literal().is_some_and(|v| v.round() < 0.0) => {
+            let text = ctx.written_attr_text("maxIndent").unwrap_or_default();
+            ctx.error_not_boxing(&Error::BadParameter {
+                attr: "maxIndent".into(),
+                text: text.trim().into(),
+                wanted: crate::error::Wanted::NotNegative,
+            });
+            None
+        }
+        written => written,
+    };
+    let default = {
+        {
             let largest = if n == 0 {
                 wiring.hidden(Source::constant(0.0))
             } else {
@@ -455,18 +503,22 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             wiring.hidden(Source::computed_k(OpSpec::Add, largest, 1.0))
         }
     };
-    let integer = wiring.hidden(Source::computed(OpSpec::IsInteger, vec![max_indent]));
-    let at_least_one = wiring.hidden(Source::op(
-        OpSpec::Le,
-        vec![Arg::Const(1.0), Arg::Own(max_indent)],
-    ));
-    let valid = wiring.hidden(Source::computed(OpSpec::Mul, vec![integer, at_least_one]));
-    let which = wiring.hidden(Source::computed_k(OpSpec::Add, valid, 1.0));
-    let one = wiring.hidden(Source::constant(1.0));
-    let max_indent = Source::computed(
-        OpSpec::Vec(VecOp::Choose { n: 2 }),
-        vec![which, one, max_indent],
-    );
+    let max_indent = match written {
+        Some(source) => {
+            let given = wiring.hidden(source);
+            let rounded = wiring.hidden(Source::computed(OpSpec::Round, vec![given]));
+            let valid = wiring.hidden(Source::op(
+                OpSpec::Le,
+                vec![Arg::Const(0.0), Arg::Own(rounded)],
+            ));
+            let which = wiring.hidden(Source::computed_k(OpSpec::Add, valid, 1.0));
+            Source::computed(
+                OpSpec::Vec(VecOp::Choose { n: 2 }),
+                vec![which, default, rounded],
+            )
+        }
+        None => Source::Flow(Flow::Alias(Arg::Own(default))),
+    };
 
     let layout = ctx.intern(if horizontal { "horizontal" } else { "vertical" });
     let at = Props::PORTS;

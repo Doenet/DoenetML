@@ -168,8 +168,12 @@ fn a_product_of_two_changeable_values_leaves_its_coordinate() {
             <graph><point name="p" x="{x}" y="$m"/></graph>"#
         ))
         .unwrap();
+        // The position read from the inputs is an info of its own
+        // (DIAGNOSTICS-2.9).
         assert!(
-            !codes(&doc).iter().any(|c| c.starts_with("cells-")),
+            !codes(&doc)
+                .iter()
+                .any(|c| c.starts_with("cells-") && *c != "cells-position-from-input"),
             "{x}: {:?}",
             doc.diagnostics()
         );

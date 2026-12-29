@@ -83,7 +83,9 @@ fn an_operator_over_a_points_xs_reads_each_coordinate() {
     let errors: Vec<_> = doc
         .diagnostics()
         .iter()
-        .filter(|d| d.code.starts_with("cells-"))
+        // A position read from the input is an info at load
+        // (DIAGNOSTICS-2.9).
+        .filter(|d| d.code.starts_with("cells-") && d.code != "cells-position-from-input")
         .collect();
     assert!(errors.is_empty(), "{errors:?}");
     assert_eq!(text(&doc, "p"), "2|3|12");

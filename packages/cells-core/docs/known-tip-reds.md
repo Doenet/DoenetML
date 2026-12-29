@@ -26,7 +26,7 @@ their owner fixes them, or re-records the marker if the change is intended.
 | Test or case | Since | Owner | Status | Confirmed |
 | --- | --- | --- | --- | --- |
 | docs example `reference/circle.mdx:200` (#4d57aef238): an unexpected info `cells-setting-default` at `radius="$r"`, after the load and after step 1 | 6730af674 (#5180) | its session (019Xq7C2ben) | routed | 2026-12-29 10:00, 2c864cb79 |
-| docs example `reference/updateValue.mdx:140` (#366c5148eb): an unexpected info `doenet-w0043` at the `<updateValue name="inc" target="$scores[1]" …>`, after the load and each step | 976e1d87e (#5179) | P2 | routed | 2026-12-29 10:00, 2c864cb79 |
+| docs examples `reference/orbitalDiagram.mdx:77` and `orbitalDiagramInput.mdx` :21, 54, 88, 117, 145, 168, 191, 214: a wrong error `doenet-w0026` ("`for` on `<label>` must reference an input or an answer") at `<label for="$userDiagram">`, where `userDiagram` is an `<orbitalDiagramInput>` | 4359c31e0 (#5234) | its session (019Xq7C3Nej) | routed | 2026-12-29 12:00, 0f87344d0 |
 | nightly fuzz on main (d31de6158, 12-29, the 10th red night): `load_and_tick` panics at `compile/read/reader.rs:343`; `load_json` and `load_binary` time out (32 s and 42 s, limit 30 s); `math_text` passes. On 12-28 the panics were at `plan/condition.rs` and `ir/math.rs`; C4 says 6eb1fa03, on the tip but not in main, fixed the condition.rs one. The inputs are only in the run's artifacts, which a cloud session can't download | 12-20 onward | C4 | owned | 2026-12-29 10:00, d31de6158 (main) |
 
 **The viewer loads pruned, the spec runner unpruned.** Stream 19's comparison of the two on 39389c647, at the load and after each step and reload: 9 cases and docs examples differ. 6 are html id hashes, 1 is the comparison's own (it reads a value the pruned document leaves out), and 2 are a hand-graded answer whose button stayed submitted after an edit in the viewer, a real fault fixed in a53fa3e1b.
@@ -135,6 +135,25 @@ Cargo 2120/0, fmt and clippy clean, docs examples 5014/5014, cells cases with no
 Confirmed fixed since pass 21: interaction "an entry equal to the value…"; subsetOfRealsInput PreTeXt ×2 (68c3097db); feedback ×2 (4991520c6); the `doenet-e0095` cases and "$s makes 2 picks" (0ca15e0c7); the #3893 cases in references, inheritance and repeats; `( NaN, 9 )`, now a loud refusal (148d1f24b); docs `polygon.mdx#819587e7bd` (its record is gone); names `$vl[2].value[1]` (no `doenet-w0104`; the case still fails as its marker says). actions "a target that is a group of several…": the marker now names the coded box, no drift. Hidden rows cleared: conditionalContent "what is entered in an extend's case…" and lists "what is typed in an entry of a reference to a group…" pass; the two `cells-arity-mismatch` rows of 5477df1d0 no longer show that error (both cases still fail as marked).
 
 A debug wasm (pkg-test) stops on `seal/types.rs:320`, a `debug_assert`, in about 11 cases that load on the release wasm. Run the cases on `pkg`.
+
+## Pass 41 (0f87344d0; principles on 5491e82ae)
+
+- cargo 3737/0, fmt and clippy clean; doenetml-core 291/291; events.test.ts 146/146. The disk filled
+  mid-pass (the debug target reached 38 GB), so cargo and the principles were run again.
+- Principles 25118/25118. On cells: 1 unexpected pass and 8 drifts.
+  - The unexpected pass, sampleRandomNumbers.md's poisson and binomial case, was cleared in ba5687f03,
+    along with a stale `aspectRatio="$a"` entry in graph.md.
+  - 6 drifts were stale only and had already been re-recorded upstream (302130483).
+  - curve.md "a control whose first coordinate…" comes from a3b3ec390: the cycle is now marked at its
+    references. types.md "a piece that doesn't parse…" comes from 2b430c588: an error at the tag
+    rather than the attribute. Both are re-recorded in c5d714c3f.
+- Docs examples 4942/4951. The 9 orbitalDiagram failures are routed (the row above);
+  `circle.mdx:200` is still open. `updateValue.mdx:140` was fixed by P2 in 55853980c0.
+- The orchestrator asked for an authoritative check: on a clean build of 5491e82ae,
+  `made_from_a_value` passes 7/7, and copies.md and references.md pass with no drift.
+- Markers on c8cf9ad5f: 627 of 7,194 (602 to do, 25 accepted), down from 670 at Pass 40 (the baseline
+  after #5194 is 740). The JavaScript core: 2,177.
+- No new checkpoint since d62a4af3f (9,241.9 / 2,515.6 kB).
 
 ## Pass 40 (2c864cb79), with the exit re-check
 

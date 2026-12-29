@@ -590,11 +590,12 @@ fn a_list_of_points_keeps_every_coordinate_of_a_point_named_in_it() {
     ] {
         let doc = load(&format!(r#"{setup}<p name="p">{read}</p>"#)).unwrap();
         assert_eq!(text(&doc, "p"), shown, "{read}");
-        // The input's missing label aside.
+        // The input's missing label aside, and a position read from it
+        // (DIAGNOSTICS-2.9).
         let others = doc
             .diagnostics()
             .iter()
-            .filter(|d| d.code != "doenet-a0003");
+            .filter(|d| d.code != "doenet-a0003" && d.code != "cells-position-from-input");
         assert_eq!(others.count(), 0, "{read}: {:?}", doc.diagnostics());
     }
 
@@ -1092,7 +1093,14 @@ fn a_list_of_a_shapes_points_or_of_an_input_keeps_every_coordinate() {
         <mathInput name="z" bindValueTo="$j[1].x"><label>z</label></mathInput>"#,
     )
     .unwrap();
-    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    // The polygon whose vertex is read from an input is an info at load
+    // (DIAGNOSTICS-2.9), and nothing else is told.
+    let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+    assert!(
+        codes.iter().all(|&c| c == "cells-position-from-input"),
+        "{:?}",
+        doc.diagnostics()
+    );
     assert_eq!(
         common::text(&doc, "p"),
         "(4, 5)|(4, 5), (1, 1), (3, 3)|3|(4, 5), (1, 2), (0, 0)|(4, 5), (7, 8)"

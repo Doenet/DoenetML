@@ -317,6 +317,7 @@ pub(crate) fn compile(
     cycles_at_references(&dast, &mut list);
     quote_references(&dast, &mut list);
     say_what_is_refused(&dast, &mut list);
+    one_position_info_at_a_place(&dast, &mut list);
     crate::diagnostics::sort(&mut list);
     // What a reference site causes is the site's, not the document's.
     let mut sites: Vec<Vec<Diagnostic>> = vec![Vec::new(); dast.sites().len()];
@@ -678,8 +679,46 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
     cycles_at_references(dast, &mut list);
     quote_references(dast, &mut list);
     say_what_is_refused(dast, &mut list);
+    one_position_info_at_a_place(dast, &mut list);
     crate::diagnostics::sort(&mut list);
     list
+}
+
+/// A position read from what a reader enters is said once at its place
+/// (DIAGNOSTICS-2.4): where another diagnostic is at the same element (an
+/// array that isn't coordinates, content `x` overrides, a tail of another
+/// dimension) or at a reference written there (an index past the end), it
+/// says what the reader could cause, and the position's info is left out
+/// (DIAGNOSTICS-2.9, #5180). An accessibility warning is about something
+/// else.
+fn one_position_info_at_a_place(dast: &Dast, list: &mut Vec<Diagnostic>) {
+    const POSITION: &str = "cells-position-from-input";
+    let told =
+        |d: &Diagnostic| d.code != POSITION && d.kind != crate::DiagnosticKind::Accessibility;
+    let elements: crate::fx::HashSet<Option<NodeId>> =
+        list.iter().filter(|d| told(d)).map(|d| d.node).collect();
+    let mut places: crate::fx::HashSet<(Option<NodeId>, Option<String>)> =
+        crate::fx::HashSet::default();
+    // One at a reference written there (`$l[$i]` in its content, `$cc.x`
+    // in its `x`) is at the place too.
+    for d in list.iter().filter(|d| d.code == POSITION) {
+        let Some(n) = d.node else { continue };
+        let inside: Vec<NodeId> = match &d.attribute {
+            Some(name) => dast
+                .attr(n, name)
+                .map(|a| dast.attr_children(a).to_vec())
+                .unwrap_or_default(),
+            None => dast.children(n).to_vec(),
+        };
+        if elements.contains(&d.node)
+            || list
+                .iter()
+                .any(|o| told(o) && o.node.is_some_and(|m| inside.contains(&m)))
+        {
+            places.insert((d.node, d.attribute.clone()));
+        }
+    }
+    list.retain(|d| d.code != POSITION || !places.contains(&(d.node, d.attribute.clone())));
 }
 
 /// The input signature of `dast`, read off the template graph's

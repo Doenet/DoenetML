@@ -378,6 +378,8 @@ spec! {
                   <mathInput name="ms" bindValueTo="$s.midpoint.x"/>
                   <lineSegment name="s" endpoints="(0,0) (4,0)"/>
                   <text name="t">$l.midpoint</text><text name="u">$s.midpoint</text>"#;
+        // A position read from what a reader enters (DIAGNOSTICS-2.9).
+        diagnostics ["cells-position-from-input"]
         expect { "mi.expr" = "(q + 2)/2", "mj.expr" = "q", "ms.expr" = "2" }
         // Typed, it translates the segment, as a write to its midpoint does.
         request { "mi.expr" = "5" }

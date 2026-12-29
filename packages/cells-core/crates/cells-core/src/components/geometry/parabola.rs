@@ -106,6 +106,9 @@ component! {
 /// curve's samples over the x-range of the graph it sits in, else
 /// [-10, 10].
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    // A position read from what a reader enters (DIAGNOSTICS-2.9, #5180).
+    super::info_if_position_from_input(ctx, Some("vertex"));
+
     let at = Props::PORTS;
     let attrs = Attrs::of(ctx.record());
     let through = attrs.through;

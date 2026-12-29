@@ -4156,6 +4156,14 @@ graph-bounds-cross =
        *[both] This `<graph>`'s `xMin` isn't less than its `xMax`, and its `yMin` isn't less than its `yMax`.
     }
 
+# $attribute is the attribute a position is read from, or "content" for
+# the element's content; $componentType is its tag.
+position-from-input =
+    { $attribute ->
+        [content] This `<{ $componentType }>`'s position is read from what a reader enters: while that isn't coordinates, it isn't drawn.
+       *[other] `{ $attribute }` is read from what a reader enters: while that isn't coordinates, this `<{ $componentType }>` isn't drawn.
+    }
+
 graph-bounds-may-cross =
     { $axes ->
         [x] A reader can set this `<graph>`'s `xMin` or `xMax`: while `xMin` is greater than `xMax`, the x-axis is drawn reversed, and while they are equal, the graph can't be drawn.

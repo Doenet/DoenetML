@@ -19,7 +19,9 @@ fn loads(src: &str) -> Document {
     assert!(
         doc.diagnostics()
             .iter()
-            .all(|d| d.code.starts_with("doenet-a")),
+            // A position read from an input is an info at load
+            // (DIAGNOSTICS-2.9).
+            .all(|d| d.code.starts_with("doenet-a") || d.code == "cells-position-from-input"),
         "{:?}",
         doc.diagnostics()
     );
@@ -339,7 +341,14 @@ fn a_point_or_a_vector_of_a_vertex_in_space_has_its_third_coordinate() {
         <p name="r">$D|$x|$x.numDimensions</p>"#,
     )
     .unwrap();
-    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    // Positions read from the input are infos at load (DIAGNOSTICS-2.9).
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.code == "cells-position-from-input"),
+        "{:?}",
+        doc.diagnostics()
+    );
     assert_eq!(common::text(&doc, "p"), "(4, 6, 3)|3|(4, 6, 3)|(4, 6, 3)|3");
     assert_eq!(common::text(&doc, "q"), "(4, 6, 3)|(3, 4, 0)|(1, 2, 3)|5");
     assert_eq!(common::text(&doc, "r"), "(1, 2, 3)|＿|＿");
@@ -364,7 +373,9 @@ fn a_point_a_vector_or_a_circle_of_a_triple_has_its_coordinates() {
     assert!(
         doc.diagnostics()
             .iter()
-            .all(|d| d.code == "cells-dropped-coordinate"),
+            // A position read from the input is an info at load
+            // (DIAGNOSTICS-2.9).
+            .all(|d| d.code == "cells-dropped-coordinate" || d.code == "cells-position-from-input"),
         "{:?}",
         doc.diagnostics()
     );

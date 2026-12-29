@@ -1949,11 +1949,6 @@ expectedFailures:
         reason: "no info at load, only one at the function while the coordinate isn't a number"
         fails:
             - 'no info at "through=\"($a,1) (2,3)\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "through=\"($a,1) (2,3)\""'
 ```
 
 ### function.same-x: two of its points at one `x` make it no function, a blank everywhere

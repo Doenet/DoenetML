@@ -218,7 +218,10 @@ fn a_vector_has_as_many_coordinates_as_a_live_list_gives() {
         assert!(
             doc.diagnostics()
                 .iter()
-                .all(|d| d.kind == cells_core::DiagnosticKind::Accessibility),
+                // A position read from an input is an info at load
+                // (DIAGNOSTICS-2.9).
+                .all(|d| d.kind == cells_core::DiagnosticKind::Accessibility
+                    || d.code == "cells-position-from-input"),
             "{vector}"
         );
         doc.rendered_text(doc.resolve_path("p").unwrap())

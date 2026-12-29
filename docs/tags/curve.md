@@ -683,11 +683,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "through=\"(-1,2) (2,$mi)\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "through=\"(-1,2) (2,$mi)\""'
 ```
 
 ### curve.style-description: a curve's style in words
@@ -747,11 +742,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "through=\"(-1,2) (2,$mi) (2$mi,-4) (5,6)\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "through=\"(-1,2) (2,$mi) (2$mi,-4) (5,6)\""'
 ```
 
 ```yaml case
@@ -783,13 +773,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "through=\"$A $B $C $D\""'
-            - 'no info at "<point name=\"B\">(2,$mi)</point>"'
-            - 'no info at "<point name=\"C\">(2$mi,-4)</point>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "through=\"$A $B $C $D\""'
             - 'no info at "<point name=\"B\">(2,$mi)</point>"'
@@ -938,11 +921,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "through=\"(0,0) (1,$mi) (2,3)\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "through=\"(0,0) (1,$mi) (2,3)\""'
 ```

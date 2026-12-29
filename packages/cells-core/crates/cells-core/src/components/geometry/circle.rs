@@ -142,6 +142,10 @@ const INVALID_CENTER: (&str, &str) = (
 /// Plans a circle from any combination of `center`, `radius` and
 /// `through`.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    // A position read from what a reader enters (DIAGNOSTICS-2.9, #5180).
+    super::info_if_position_from_input(ctx, Some("center"));
+    super::info_if_position_from_input(ctx, Some("through"));
+
     let at = Props::PORTS;
     let attrs = Attrs::of(ctx.record());
     let center = match attrs.center {

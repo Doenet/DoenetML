@@ -77,7 +77,10 @@ fn a_shape_a_reader_can_leave_blank_is_an_info_at_load() {
         ),
         (
             r#"<mathInput name="mi"/><graph><point name="V" x="$mi" y="1"/><parabola vertex="$V"/><parabola through="$V (3,4)"/></graph>"#,
-            &["through"],
+            // The point's `x` and the vertex are positions read from the
+            // input (DIAGNOSTICS-2.9); the through points may stand above
+            // one another.
+            &["x", "vertex", "through"],
         ),
         (
             r#"<graph><point name="A">(1,2)</point><point name="B">(1,3)</point><parabola through="$A $B"/></graph>"#,

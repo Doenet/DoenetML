@@ -341,6 +341,15 @@ impl<'a> Planning<'a> {
             let n = self.rd.elem_count(TemplateId::from_index(t));
             self.tables[t].plans = vec![ElemPlan::default(); n];
         }
+        // A tag boxed before it is planned still has what its settings
+        // can't be reported, beside the error that boxes it (#3072).
+        for t in TemplateId::below(self.tables.len()) {
+            for e in ElemId::below(self.rd.elem_count(t)) {
+                if self.tables[t.index()].is_box(e) {
+                    self.report_point_settings(t, e);
+                }
+            }
+        }
         {
             let _s = crate::trace::span("elements");
             crate::trace::count("elements", to_plan.len());
@@ -1399,7 +1408,10 @@ impl<'a> Planning<'a> {
     /// Plans element `e`, and what holds it beside its plans, or the error
     /// that boxes it.
     fn plan_elem_body(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
-        self.plan_elem_inner(t, e)?;
+        if let Err(error) = self.plan_elem_inner(t, e) {
+            self.report_point_settings(t, e);
+            return Err(error);
+        }
         self.boolean_never_missing(t, e);
         self.plan_anchor(t, e)?;
         self.hide_condition(t, e)?;

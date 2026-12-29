@@ -3167,19 +3167,6 @@ expect:
         - { name: n, shows: "2 3" }
 steps:
     - { do: reload, expect: { showsOf: *conditional } }
-expectedFailures:
-    cells:
-        ref: "#3011"
-        reason: "a copyWithState of a sampler whose numSamples comes from what a <conditionalContent> shows is refused, though its source draws, so aw and bw show an error"
-        fails:
-            - "after the load: aw shows"
-            - "after the load: bw shows"
-            - 'after the load: unexpected error cells-banned at "<sampleRandomNumbers copyWithState=\"$s\"/>"'
-            - 'after the load: unexpected error cells-banned at "<sampleRandomNumbers copyWithState=\"$t\"/>"'
-            - "after step 1 (reload): aw shows"
-            - "after step 1 (reload): bw shows"
-            - 'after step 1 (reload): unexpected error cells-banned at "<sampleRandomNumbers copyWithState=\"$s\"/>"'
-            - 'after step 1 (reload): unexpected error cells-banned at "<sampleRandomNumbers copyWithState=\"$t\"/>"'
 ```
 
 ```yaml case
@@ -3485,11 +3472,6 @@ expectedFailures:
             - "after the load: r shows"
             - "after step 1 (typeMath): r shows"
             - "after step 2 (reload): r shows"
-            - 'no info at "<point name=\"P\">($mi,2)</point>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'no info at "<point name=\"P\">($mi,2)</point>"'
 ```
 
@@ -4583,11 +4565,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "<point name=\"P\">(1,$mi)</point>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<point name=\"P\">(1,$mi)</point>"'
 ```
 
 ```yaml case
@@ -5192,11 +5169,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "equation=\"y=$a x\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "equation=\"y=$a x\""'
 ```
 
 ```yaml case
@@ -5345,11 +5317,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "<point name=\"P\">($a, 0)</point>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<point name=\"P\">($a, 0)</point>"'
 ```
 
 ```yaml case
@@ -5393,11 +5360,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "<vector name=\"V\">($a, 2)</vector>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "<vector name=\"V\">($a, 2)</vector>"'
 ```

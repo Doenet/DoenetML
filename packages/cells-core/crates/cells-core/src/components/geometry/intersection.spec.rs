@@ -171,7 +171,7 @@ spec! {
                   <intersection name="two"><line equation="y=$a"/><line name="k" equation="x=1"/></intersection>
                   <intersection name="one">$l<line equation="x=5"/></intersection>
                   <intersection name="c"><circle radius="$a"/><line equation="x=0"/></intersection>"#;
-        diagnostics ["cells-setting-default"]
+        diagnostics ["cells-position-from-input", "cells-setting-default"]
         expect { "two.points" = [1, 3], "one.points" = [5, 5], "c.numPoints" = 2 }
         request { "a.value" = 2 }
         expect { "two.points" = [1, 2] }

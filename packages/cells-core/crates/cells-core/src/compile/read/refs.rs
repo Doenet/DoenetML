@@ -3000,6 +3000,29 @@ impl<'a> SourceReader<'a> {
         scope: ElemId,
         nodes: &[NodeId],
     ) -> bool {
+        self.reads_an_input_past(t, scope, nodes, false)
+    }
+
+    /// [`Self::reads_an_input`], but a value a repeat or a sequence gives
+    /// (`$n` of `valueName="n"`) is not followed: a reader may set how
+    /// many there are, while each stays the value it is (a position read
+    /// from one, DIAGNOSTICS-2.9).
+    pub(in crate::compile) fn values_read_an_input(
+        &self,
+        t: TemplateId,
+        scope: ElemId,
+        nodes: &[NodeId],
+    ) -> bool {
+        self.reads_an_input_past(t, scope, nodes, true)
+    }
+
+    fn reads_an_input_past(
+        &self,
+        t: TemplateId,
+        scope: ElemId,
+        nodes: &[NodeId],
+        values_only: bool,
+    ) -> bool {
         let d = self.dast;
         let mut seen: Vec<(TemplateId, ElemId)> = Vec::new();
         let mut todo: Vec<(TemplateId, ElemId, NodeId)> =
@@ -3031,7 +3054,19 @@ impl<'a> SourceReader<'a> {
                     let at = (self.template_up(t, hops), e);
                     let el = self.elem(at.0, e);
                     if el.component_type.is_input() {
+                        // A slider whose literal settings give only
+                        // numbers gives a value that stays one.
+                        if values_only && self.gives_only_numbers(el) {
+                            continue;
+                        }
                         return true;
+                    }
+                    if values_only
+                        && self
+                            .count_attrs(el.component_type)
+                            .is_some_and(|c| !c.is_empty())
+                    {
+                        continue;
                     }
                     if el.node != NodeId::NONE && !seen.contains(&at) && seen.len() < 64 {
                         seen.push(at);
@@ -3042,6 +3077,21 @@ impl<'a> SourceReader<'a> {
             }
         }
         false
+    }
+
+    /// Whether input element `el` gives only finite numbers, as its
+    /// literal settings show (a `<slider>` of numbers, DIAGNOSTICS-2.9).
+    fn gives_only_numbers(&self, el: &Elem) -> bool {
+        let d = self.dast;
+        if el.node == NodeId::NONE || d.kind(el.node) != NodeKind::Element {
+            return false;
+        }
+        let written = |name: &str| {
+            d.attr_peek(el.node, name)
+                .map(|a| self.attr_text(a).unwrap_or_else(|| "$".into()))
+        };
+        crate::components::inputs::slider::values_taken(el.component_type, written)
+            .is_some_and(|values| values.iter().all(|v| v.is_finite()))
     }
 
     pub(in crate::compile) fn length_from_input(

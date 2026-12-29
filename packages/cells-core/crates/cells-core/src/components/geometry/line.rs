@@ -182,6 +182,11 @@ fn plan_variables(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring) {
 /// Plans a line from its equation, or its `through` points and a
 /// `slope`, `parallelTo` or `perpendicularTo`.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    // A position read from what a reader enters (DIAGNOSTICS-2.9, #5180).
+    super::info_if_position_from_input(ctx, Some("through"));
+    super::info_if_position_from_input(ctx, Some("equation"));
+    super::info_if_position_from_input(ctx, None);
+
     let draggable = Attrs::of(ctx.record()).draggable;
     let draggable = Wire::scalar(ctx.draggable(draggable)?, GivenId::Attr(attr::draggable, 0));
     let (mut wiring, rise) = plan_as(ctx, ComponentType::Line, Vec::new())?;

@@ -188,6 +188,12 @@ fn drag_one_end(
 /// its `(a, b)` children); given all three, `head` is ignored, as in the
 /// current core.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    // A position read from what a reader enters (DIAGNOSTICS-2.9, #5180).
+    super::info_if_position_from_input(ctx, Some("head"));
+    super::info_if_position_from_input(ctx, Some("tail"));
+    super::info_if_position_from_input(ctx, Some("displacement"));
+    super::info_if_position_from_input(ctx, None);
+
     let at = Props::PORTS;
     let attrs = Attrs::of(ctx.record());
     // Each piece's coordinates as given, one to three of them (#2989).

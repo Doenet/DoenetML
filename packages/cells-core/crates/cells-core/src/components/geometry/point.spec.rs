@@ -674,6 +674,8 @@ spec! {
         doenet r#"<textInput name="ti" prefill="(5,6)"/><point name="P" coords="$ti"/><point name="Q">$ti</point>
                   <choiceInput name="c" preselectChoice="2"><label>c</label><choice><math>(1,2)</math></choice><choice><math>(3,4)</math></choice></choiceInput>
                   <point name="R" coords="$c.selectedValue"/>"#;
+        // A position read from what a reader enters (DIAGNOSTICS-2.9).
+        diagnostics ["cells-position-from-input", "cells-position-from-input", "cells-position-from-input"]
         expect { "P.x" = 5, "P.y" = 6, "Q.x" = 5, "Q.y" = 6, "R.x" = 3, "R.y" = 4 }
         request { "ti.value" = "(7,8)" }
         expect { "P.x" = 7, "P.y" = 8, "Q.y" = 8 }

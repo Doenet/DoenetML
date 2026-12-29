@@ -551,6 +551,7 @@ export const CELLS_DIAGNOSTIC_CODES = {
         "parabola-through-points-may-stand-above-one-another",
     "cells-parabola-too-many-points": "parabola-given-too-many-points",
     "cells-path-too-deep": "reference-goes-too-far",
+    "cells-position-from-input": "position-from-input",
     "cells-preselect-no-choice": "choice-input-preselect-names-none",
     "cells-quotes-compared": "text-compared-with-quotes",
     "cells-ref-no-text": "ref-no-text",
