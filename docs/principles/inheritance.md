@@ -4585,6 +4585,12 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "1 + 1, 2 + 1, 3 + 1" }
+expectedFailures:
+    js:
+        ref: "#3178"
+        reason: "no warning at the binding"
+        fails:
+            - 'no warning at "<mathInput name=\"mi\" bindValueTo=\"$r4[2]\"/>"'
 ```
 
 ```yaml case

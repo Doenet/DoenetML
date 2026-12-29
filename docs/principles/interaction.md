@@ -6772,6 +6772,13 @@ steps:
           showsOf:
               - { name: p, shows: "0 0 6" }
               - { name: q3, shows: "1 + 6, 2 + 6, 3 + 6" }
+expectedFailures:
+    js:
+        ref: "#3178"
+        reason: "no warning at either binding"
+        fails:
+            - 'no warning at "<mathInput name=\"i1\" bindValueTo=\"$r1[2]\"/>"'
+            - 'no warning at "<mathInput name=\"i2\" bindValueTo=\"$r2[2]\"/>"'
 ```
 
 ### INTERACTION-2.2: what doesn't run backward snaps back

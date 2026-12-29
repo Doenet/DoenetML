@@ -364,7 +364,7 @@ expect:
 expectedFailures:
     js:
         ref: "#3872, #2825"
-        reason: "a <collect> with no componentType is a warning, w0252, not an error, and no box for either error, as the repeats have no iterations"
+        reason: "a <collect> with no componentType is a warning, w0252, not an error, so it has no box; nor has the <sort>'s error, as the repeat has no iterations"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<collect name=\"c\" from=\"$g\"/>"'

@@ -1515,7 +1515,7 @@ expectedFailures:
             - 'no info at "$nums[2]"'
     cells:
         ref: "#5180"
-        reason: "no info at load where a reader could cause it"
+        reason: "no info at an index past another variant's count"
         fails:
             - 'no info at "$nums[2]"'
 ```
