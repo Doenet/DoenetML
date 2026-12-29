@@ -76,3 +76,35 @@ fn an_interval_in_a_list_of_points_is_a_blank_with_a_warning() {
         }
     }
 }
+
+/// A value written in a copy of a list of points is an entry after the
+/// source's, as beside a reference to the list (LISTS-2.10, #4971).
+#[test]
+fn a_value_in_a_copy_of_a_list_of_points_is_an_entry_after_the_sources() {
+    for (body, shows) in [
+        (
+            r#"<list type="point" copy="$l"><math>3</math></list>"#,
+            "(1, 2), (5, 6), 3",
+        ),
+        (
+            r#"<list type="point" copy="$l">$a</list>"#,
+            "(1, 2), (5, 6), 3",
+        ),
+        (
+            r#"<list type="point" copy="$l"><point>(3,4)</point></list>"#,
+            "(1, 2), (5, 6), (3, 4)",
+        ),
+        (r#"<list type="point" copy="$l"/>"#, "(1, 2), (5, 6)"),
+    ] {
+        let doc = load(&format!(
+            r#"<setup><list name="l" type="point">(1,2) (5,6)</list><math name="a">3</math></setup><p name="p">{body}</p>"#
+        ))
+        .unwrap();
+        assert_eq!(text(&doc, "p"), shows, "{body}");
+        assert!(
+            doc.diagnostics().is_empty(),
+            "{body}: {:?}",
+            doc.diagnostics()
+        );
+    }
+}

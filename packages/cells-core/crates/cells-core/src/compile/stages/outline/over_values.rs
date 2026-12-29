@@ -429,12 +429,17 @@ impl Outlining<'_> {
                 let Some(over) = el.component_type.over_value() else {
                     continue;
                 };
+                // A copy (unlinked) holds its source's entries before the
+                // pieces written in it (LISTS-2.10, #4971).
                 if !el.component_type.lists_points()
-                    || el.extend.is_some()
+                    || (el.extend.is_some() && !el.copy.unlinked())
                     || el.node == NodeId::NONE
-                    || !d
-                        .attrs(el.node)
-                        .all(|a| matches!(d.attr_name(a), "name" | "type" | "asList" | "maxNumber"))
+                    || !d.attrs(el.node).all(|a| {
+                        matches!(
+                            d.attr_name(a),
+                            "name" | "type" | "asList" | "maxNumber" | "copy"
+                        )
+                    })
                 {
                     continue;
                 }

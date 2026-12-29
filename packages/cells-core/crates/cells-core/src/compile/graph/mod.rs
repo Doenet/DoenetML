@@ -2451,7 +2451,9 @@ impl<'c> Stamp<'c> {
             self.component_type(referent),
             self.c.plans.templates[t.index()].row(e).component_type,
         );
-        if !rk.same_tag_as(own) {
+        // A list over a value made from its tag's list holds its entries
+        // (a copy of a list of points with pieces of its own, #4971).
+        if !rk.same_tag_as(own) && rk.over_value() != Some(own) {
             // What a copied container holds is boxed at the container.
             if self.context.is_none()
                 && let Some(n) = cycles::written_around(self.c, &self.g, Comp::Elem(t, e))

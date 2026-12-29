@@ -3444,7 +3444,9 @@ impl<'c> Builder<'c> {
         // the type it names, not the root's that stands in (#3811).
         self.place_early(referent)?;
         let rk = self.components.component_type[referent.index()];
-        if !rk.same_tag_as(component_type) {
+        // A list over a value made from its tag's list holds its entries
+        // (a copy of a list of points with pieces of its own, #4971).
+        if !rk.same_tag_as(component_type) && rk.over_value() != Some(component_type) {
             // What a pick shows, a number where another option holds a math:
             // of the type they join at (CHOICES-1.5).
             if matches!(

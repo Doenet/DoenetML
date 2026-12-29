@@ -198,6 +198,33 @@ fn plan_over(
             ),
         };
         let held = held(wiring, list);
+        // Pieces written in a copy of a list of points, one of them of
+        // another dimension: entries after the source's, held as they are
+        // (LISTS-2.10, #4971).
+        if !children.is_empty()
+            && matches!(
+                ctx.component_type(),
+                ComponentType::OverValuePointList | ComponentType::OverValueVectorList
+            )
+        {
+            let held = wiring.hidden_wire(held);
+            let mut parts = vec![Joined::Value(Source::Flow(Flow::Alias(
+                crate::compile::ir::Arg::Own(held),
+            )))];
+            for piece in children {
+                parts.extend(
+                    ctx.list_entries(vec![piece.clone()], f64::INFINITY)?
+                        .into_iter()
+                        .map(Joined::Entry),
+                );
+            }
+            let list = joined_op(ctx, wiring, parts, false)?;
+            ctx.piece_rows(children);
+            return Ok((
+                capped(wiring, list),
+                Wire::computed(OpSpec::Sym(SymKind::ListCount), vec![value]),
+            ));
+        }
         return Ok((
             capped(wiring, held),
             Wire::computed(OpSpec::Sym(SymKind::ListCount), vec![value]),
