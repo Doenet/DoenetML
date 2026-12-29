@@ -2412,6 +2412,20 @@ expectedFailures:
             - 'after step 1 (typeMath): no info at "$f.extrema[1][$n]"'
 ```
 
+```yaml case
+name: a function made from a function, and a piece of a piecewise function, seek extrema as far as the inner function's xScale says
+doenetML: |
+    <setup><function name="f"><function xScale="10">(x-500)^2</function></function><function name="g"><function xScale="10">-(x-500)^2</function></function><piecewiseFunction name="pw"><function domain="(-infinity,0)">x^2+1</function><function domain="[0,infinity)" xScale="10">(x-500)^2</function></piecewiseFunction><piecewiseFunction name="pw2"><function domain="(-infinity,0)">-x^2-1</function><function domain="[0,infinity)" xScale="10">-(x-500)^2</function></piecewiseFunction></setup>
+    <p name="p">$f.minima, $g.maxima, $pw.minima, $pw2.maxima</p>
+expect: { showsOf: [{ name: p, shows: "(500, 0), (500, 0), (500, 0), (500, 0)" }] }
+expectedFailures:
+    cells:
+        ref: "#5349"
+        reason: "no extrema: the inner function's `xScale` is lost"
+        fails:
+            - 'after the load: p shows'
+```
+
 ### function.global-extrema: `globalMinimum` and `globalMaximum` are where it is least and greatest on its domain
 
 **Statement.** On a domain with two ends, `$f.globalMaximum` is the point `(x, y)` where the
