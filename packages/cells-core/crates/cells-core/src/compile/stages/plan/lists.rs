@@ -1807,6 +1807,23 @@ impl<'a> Planning<'a> {
             return Some(1);
         }
         let row = self.rd.own_row(rt, x);
+        // A collect of values whose source alone says what it gathers:
+        // one entry each, as many as it gathers.
+        if let Body::Collect { component_type } = row.body
+            && !row.cloned
+            && row.extend.is_none()
+            && !component_type.lists_entries()
+            && component_type.live_len().is_none()
+            && component_type
+                .typing()
+                .is_some_and(|k| k.kind == crate::components::types::TypeKind::Value)
+        {
+            let mut ar = self.ar.apart();
+            return self
+                .rd
+                .gathered_count(&mut ar, rt, x)
+                .filter(|&n| n < crate::limits::MAX_WIDE_VEC_IN);
+        }
         if row.cloned
             || row.extend.is_some()
             || !matches!(row.body, Body::Repeat { .. })
