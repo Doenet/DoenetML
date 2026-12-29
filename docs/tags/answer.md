@@ -8736,6 +8736,25 @@ expect: { shows: "[answer] [answer] [answer] Check Work|Submit Response|Go" }
 ```
 
 ```yaml case
+name: the default labels are in the document's language, and an authored one stays as written, the English default too
+principle: document.language
+locale: es
+doenetML: |
+    <answer name="a1">x</answer><answer name="a2" showCorrectness="false">x</answer><answer name="a3" submitLabel="Check Work">x</answer><answer name="a4" submitLabel="Entregar" showCorrectness="false">x</answer><section name="s" sectionWideCheckWork><answer>x</answer></section>
+    <p name="p">$a1.submitLabel|$a2.submitLabel|$a3.submitLabel|$a4.submitLabel|$s.submitLabel</p>
+expect: { showsOf: [{ name: p, shows: Revisar|Enviar respuesta|Check Work|Entregar|Revisar }] }
+```
+
+```yaml case
+name: the root document's own button is labeled in its lang
+principle: document.language
+doenetML: <document name="d" lang="es" sectionWideCheckWork><answer>x</answer><p name="p">$d.submitLabel</p></document>
+expect: { showsOf: [{ name: p, shows: Revisar }] }
+steps:
+    - { do: load, doenetML: '<document name="d" lang="es" sectionWideCheckWork showCorrectness="false"><answer>x</answer><p name="p">$d.submitLabel</p></document>', expect: { showsOf: [{ name: p, shows: Enviar respuesta }] } }
+```
+
+```yaml case
 name: submitLabelNoCorrectness is read as submitLabel, with a warning
 doenetML: <answer name="a" submitLabelNoCorrectness="Guess" showCorrectness="false">x</answer><p>$a.submitLabel</p>
 expect:

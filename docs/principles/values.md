@@ -120,6 +120,37 @@ steps:
     - { do: typeMath, name: mi, value: "(7,8)", expect: { shows: "[graph] false (7,8) [(7,8)]", renders: { P: { coords: [7, 8] } } } }
 ```
 
+```yaml case
+name: a drag reaches what reads the point, in another graph, in the graph around its own and in a paragraph
+principle: INTERACTION-1.2
+doenetML: |
+    <graph><point name="A">(1,2)</point></graph><graph><point name="B">($A.x, -$A.y)</point></graph>
+    <graph><point name="R">($C.x, 5)</point><graph><point name="C">(1,2)</point></graph></graph><p name="p">$A.x $B.y $C.x $R.x</p>
+expect: { showsOf: [{ name: p, shows: "1 -2 1 1" }] }
+steps:
+    - { do: drag, name: A, to: [5, 3], expect: { renders: { A: { coords: [5, 3] }, B: { coords: [5, -3] } }, showsOf: [{ name: p, shows: "5 -3 1 1" }] } }
+    - { do: drag, name: C, to: [4, 2], expect: { renders: { C: { coords: [4, 2] }, R: { coords: [4, 5] } }, showsOf: [{ name: p, shows: "5 -3 4 4" }] } }
+```
+
+```yaml case
+name: points stacked by the rank of their x stack again as one is dragged, and the mean of them follows
+principle: INTERACTION-1.2
+doenetML: |
+    <graph><repeatForSequence name="Ps" from="1" to="3" indexName="i"><group><point name="P">($xs[$i], <number fixed>$rank[$i]</number>)</point></group></repeatForSequence></graph>
+    <setup><list name="xs" type="number">3 1 2</list><list name="values" type="number">$Ps[1].P.x $Ps[2].P.x $Ps[3].P.x</list><sequence name="places" from="1" to="3"/><sortIndices name="order">$values</sortIndices><indexOf name="rank" target="$places">$order</indexOf></setup>
+    <p name="p"><mean>$values</mean></p>
+expect:
+    renders: { "Ps[1].P": { coords: [3, 3] }, "Ps[2].P": { coords: [1, 1] }, "Ps[3].P": { coords: [2, 2] } }
+    showsOf: [{ name: p, shows: "2" }]
+steps:
+    - do: drag
+      name: Ps[1].P
+      to: [0, 3]
+      expect:
+          renders: { "Ps[1].P": { coords: [0, 1] }, "Ps[2].P": { coords: [1, 2] }, "Ps[3].P": { coords: [2, 3] } }
+          showsOf: [{ name: p, shows: "1" }]
+```
+
 ### VALUES-1.5: what is written inside a value component is part of its value
 
 **Rule.** What is written inside a `<math>`, `<number>`, `<integer>`, `<text>` or `<boolean>`
@@ -3192,7 +3223,8 @@ not the reference, and shows `NaN` for `<number>$b</number>`); #2854 (some mixes
 warning); #3553 (the JavaScript core reads a number written as an expression in a `<boolean>`, such
 as `abs(-2)`, as `true` when it isn't zero, with no warning), #4513 (the cells core: a component a
 value tag can't read is an error or has no warning), #5234 (both cores: a warning, or nothing, where
-the diagnostic is an error at the attribute).
+the diagnostic is an error at the attribute), #5596 (the cells core reads a number written in an
+`<and>`, a `<not>` or another logical tag as `true`, with no warning).
 
 **Cases.**
 
@@ -4212,6 +4244,35 @@ name: a number holding a boolean is a blank, in a paragraph, a text and a math t
 principle: [VALUES-1.2, VALUES-2.3]
 doenetML: <setup><number name="n"><boolean>true</boolean></number></setup><p>$n|$n.text|<text>$n</text>|<math>$n</math></p>
 expect: { shows: ＿|＿|＿|＿, diagnostics: [{ level: warning, marks: <boolean>true</boolean> }] }
+```
+
+```yaml case
+name: a literal number in an and, an or, a not, an xor, an iff or an implies is a blank, with a warning
+principle: VALUES-1.3
+doenetML: |
+    <setup><boolean name="t">true</boolean><boolean name="n">false</boolean></setup>
+    <p><and>1 $t</and>|<or>1 $n</or>|<not>1</not>|<xor>1 $t</xor>|<iff>1 $t</iff>|<implies>$t 1</implies></p>
+expect:
+    shows: "false|false|true|true|false|false"
+    diagnostics:
+        - { level: warning, marks: <and>1 $t</and>, code: doenet-w0203 }
+        - { level: warning, marks: <or>1 $n</or>, code: doenet-w0203 }
+        - { level: warning, marks: <not>1</not>, code: doenet-w0203 }
+        - { level: warning, marks: <xor>1 $t</xor>, code: doenet-w0203 }
+        - { level: warning, marks: <iff>1 $t</iff>, code: doenet-w0203 }
+        - { level: warning, marks: <implies>$t 1</implies>, code: doenet-w0203 }
+expectedFailures:
+    cells:
+        ref: "#5596"
+        reason: "a number counts as true, with no warning"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no warning at "<and>1 $t</and>"'
+            - 'after the load: no warning at "<or>1 $n</or>"'
+            - 'after the load: no warning at "<not>1</not>"'
+            - 'after the load: no warning at "<xor>1 $t</xor>"'
+            - 'after the load: no warning at "<iff>1 $t</iff>"'
+            - 'after the load: no warning at "<implies>$t 1</implies>"'
 ```
 
 ---

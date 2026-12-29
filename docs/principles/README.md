@@ -400,6 +400,11 @@ expectedFailures:
   and `load` step, as they are then (a `setStyleOverrides` step changes them). A core that doesn't
   take them fails the case at the load (`does not load: Error: the cells core takes no reader's
   style overrides`). A docs expectation has none: an example is shown as an author sees it.
+- `locale` (optional): the host's language, a language tag, as a page gives it to the viewer:
+  `locale: es`. Each core is created with it at the load and at every `reload` and `load` step, with
+  the translations the viewer loads for it. Without it the host's language is English. A `lang` the
+  document writes comes before it, and its translations are loaded without a `locale`. A docs
+  expectation has none.
 - `expect`: what must hold after the load.
 - `steps` (optional): what the reader does next, each followed by its own `expect`.
 - `expectedFailures` (optional): `{ js: { ref, reason, fails }, cells: { ref, reason, fails } }`,
@@ -477,6 +482,7 @@ runner refuses an expected failure with no `fails`, or one that isn't a list of 
 | `typeCell` | `name`, `cell`, `value` (text) | types `value` into the cell at `cell`, an address (`B3`, column letters then a row from 1), of the spreadsheet `name`, and leaves the cell: a cell a `<cell>` is written at or a place none fills; `value: ""` clears it. It edits one cell, as a reader typing does (not a paste over a range). The step fails, unless a check has failed before it, on what isn't a spreadsheet's grid drawn now, and on a cell outside the grid or in a hidden row or column, which no reader can reach. An edit the core refuses (a fixed cell or spreadsheet) leaves the cell as it was; the step itself doesn't fail, so the case checks what is drawn after it |
 | `navigate` | `name`, `to` | pans or zooms the graph `name` until its bounds are `to`, `[xMin, xMax, yMin, yMax]`, four finite numbers |
 | `open`, `close` | `name` | clicks the heading of the solution, hint or collapsible division `name` to open it, or to close it |
+| `turnPage` | `name`, `to` (a page's number, from 1) | presses the button that leads to page `to`, among the controls of the `<paginator>` `name`. The step doesn't check that the controls have such a button: they lead one page back or forward |
 | `wait` | `ms` (a number above 0) | waits `ms` milliseconds: each running animation (`<animateFromSequence>`) takes the steps due in that time, in the order they are due; steps due at the same time run in an order that differs between the cores. The time is the core's own clock, not the test's: it passes only in a `wait`, so between waits an animation stands still however long the case takes |
 | `setStyleOverrides` | `styleOverrides` (as the case's, or `null`) | the host gives the document a reader's new style overrides, or clears them with `null`, as a reader who picks other colors; they stay the host's from then on, at a later `reload` or `load` too |
 | `reload` | | the document is saved, and loaded again from what was saved |
@@ -526,7 +532,7 @@ cell; for `navigate`, the graph's `changeAxisLimits` (the cells core's
 `changeBoundingBox`) with `xMin`, `xMax`, `yMin` and `yMax`, as a renderer sends when a pan or a
 zoom changes the bounds; for `open` and `close`, `revealSolution`/`closeSolution` on a solution,
 `revealSection`/`closeSection` on a division, and on a hint `revealHint`/`closeHint` (the cells
-core's `toggle` with `open`). A drag or a navigation the core refuses (a fixed point, a graph with
+core's `toggle` with `open`); for `turnPage`, `setPage` with `number` on the paginator, on both. A drag or a navigation the core refuses (a fixed point, a graph with
 `fixAxes` or `fixed`) leaves what it moves where it was; the step itself doesn't fail, so the case
 checks what is drawn after it. On the cells core, the core API's `HeadlessCore` turns each action into the
 request or the call it means. `wait` is no action: it is `advanceTime`, which each core's
@@ -537,8 +543,8 @@ core what was left of it, so a case that waits again reloads just after a step.
 `setStyleOverrides`, which the JavaScript core's runs as the document-level action the viewer sends
 when its host's overrides change, and the cells core's as its document's.
 `reload` is `serializeState`, then a new core created with that as its `savedState`; `load` is a
-new core created with no `savedState`. Each core is created with the case's `flags`, and with the
-reader's style overrides the host gives then.
+new core created with no `savedState`. Each core is created with the case's `flags` and `locale`,
+and with the reader's style overrides the host gives then.
 
 ### Checks
 
@@ -1004,6 +1010,53 @@ An `expect` has any of:
   or a cell, by its row and column among those drawn, from 1 (`renders s: rows[1][2] is
   "=A1+1", expected "2"`). No step types into a cell: the JavaScript core's renderer sends the
   edit (`onChange`), and the cells core has no action for it.
+
+  A check that says `kind: chart` reads what a `<chart>` draws (`charts.ts`, beside `graphics.ts`), in
+  the chart's own coordinates and words. PreFigure draws a chart from a diagram, which the JavaScript
+  core sends and the cells core's renderer makes from what the core sends; the description is read
+  from that diagram on both. It says nothing of how the diagram is written, nor of what is measured
+  in pixels: how much room is left around the drawing, and where in it the title, the names and the
+  legend go. Its fields:
+    - `drawn`: whether anything is; with no `type` it can draw, nothing is, and a check of a field
+      below `aspectRatio` here fails, saying so.
+    - `description`, `shortDescription` and `decorative`, as above; `width`, a CSS length (`425px`),
+      and `aspectRatio`.
+    - `title`, `""` with none.
+    - `xRange`, `yRange`: the numbers each axis runs between, `[0, 80]`; `xNumbers`, `yNumbers`: the
+      numbers along it, the one where the axes cross among them, though PreFigure doesn't draw it;
+      `xNames`: the names under the positions 1, 2, 3, … of the horizontal axis (quote a number:
+      `"1"`). Each is `null` where there is none: a pie has no axes, and an axis has numbers or names.
+    - `xLabel`, `yLabel`: the axes' labels, math in `\(…\)`, `""` with none; `null` in a pie.
+    - `bars`: each `{ x, y, color }`, what it covers of each axis, `x: [0.6, 1.4]` and `y: [0, 41]`
+      (`[-3, 0]` for one that hangs from 0), cut off at the axes' ends; one that lies past them
+      isn't there.
+    - `points`: each `{ at, color }`; `lines`: each `{ through, color }`, the points it goes through,
+      in order, those past the axes' ends too, though the line is cut off there.
+    - `slices`: each `{ from, to, color }`, in degrees clockwise from the top.
+    - `printed`: each `{ text, at, side }`, a value or a pie's name printed beside a mark, the place
+      it is printed at (`at`, in the axes' numbers, or in a pie, whose center is `[0, 0]` and radius 1)
+      and the side of it, as `positionFromAnchor` says it (`top`, `upperright`, …). One that a bar is drawn over isn't there.
+    - `legend`: `null`, or `{ position, entries }`: `outsideright`, `outsidebottom`, or a corner, as a
+      `<legend>`'s; and each entry's `swatch` (`line` or `rectangle`), `label` and `color`.
+    - `spoken`: what a screen reader says at each mark, in order, `["North: 41", "South: 63"]`; in a
+      chart of several series, each series' `{ series, marks }`: its name, and its marks'.
+
+  `bars`, `points`, `lines`, `slices`, `printed` and `entries` are in the order drawn, series by
+  series. **How many there are is always compared**, and of each entry the fields the case writes
+  (`{}` checks only that it is there). The other lists are compared whole, and numbers to within 1e-9
+  (1e-9 of its size, for a number larger than 1). A drawing that is wrong whatever the case expects
+  fails every check of it: a diagram that isn't as large as its `width` and `aspectRatio` say, or that says another
+  short description; a pie that isn't one round circle; an axis of no length, or with numbers of
+  PreFigure's own; a number that isn't finite; a point cut off, or a bar or a line that isn't, at the
+  axes' ends. A `color` is the one it is
+  filled with, a line's its stroke's, in the light theme, compared without case. A mismatch names the
+  field and the entry, from 1: `renders c: bars[2].y is [0,63], expected [0,60]`, `renders c: bars: 4
+  drawn (…), expected 3`.
+
+  ```yaml
+  renders:
+      c: { kind: chart, yRange: [0, 80], xNames: [North, South], bars: [{ y: [0, 41] }, { y: [0, 63] }] }
+  ```
 
 - `references`: what references are, written where the document doesn't have them, each
   `{ ref, at, value }`:

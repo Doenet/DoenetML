@@ -55,6 +55,7 @@ import { CHECK_WORK_STATES, INPUT_CORRECTNESS } from "./correctness";
 import { orbitalsProblems } from "./orbitalDiagrams";
 import { TABLE_RENDERS_FIELDS, tableFieldProblems } from "./tables";
 import { failsProblem, type NamedFailure } from "./namedFailures";
+import { chartFieldsProblems, isChartCheck } from "./charts";
 import { isSpreadsheetCheck, spreadsheetFieldsProblems } from "./spreadsheets";
 import { splitTextStyle, textStyleProblems } from "./textStyles";
 
@@ -165,6 +166,9 @@ export type Step = (
      * heading. */
     | { do: "open"; name: string }
     | { do: "close"; name: string }
+    /** A press of the button, among a `<paginator>`'s controls, that leads
+     * to page `to`, from 1. */
+    | { do: "turnPage"; name: string; to: number }
     | { do: "submit"; name: string }
     | {
           do: "drag";
@@ -230,6 +234,11 @@ export type Case = {
      * at every `reload` and `load` step, as they are then (a
      * `setStyleOverrides` step changes them). */
     styleOverrides?: CaseStyleOverrides;
+    /** The host's language (`locale`), a BCP 47 tag, as a page gives it to
+     * the viewer: each core is created with it and with its translations,
+     * at the load and at every `reload` and `load` step. A `lang` the
+     * document writes comes before it. */
+    locale?: string;
     expect: Expectation;
     steps?: Step[];
     expectedFailures?: Partial<Record<CoreName, ExpectedFailure>>;
@@ -263,6 +272,7 @@ const CASE_KEYS = new Set([
     "variants",
     "flags",
     "styleOverrides",
+    "locale",
     "expect",
     "steps",
     "expectedFailures",
@@ -442,6 +452,12 @@ export function caseProblems(c: any): string[] {
             ...styleOverridesProblems(c.styleOverrides, "styleOverrides"),
         );
     }
+    if (
+        c.locale !== undefined &&
+        (typeof c.locale !== "string" || !isLanguageTag(c.locale))
+    ) {
+        problems.push("locale is not a language tag");
+    }
     const expectations: [string, any][] = [["expect", c.expect]];
     if (c.steps !== undefined && !Array.isArray(c.steps)) {
         problems.push("steps is not a list");
@@ -452,6 +468,14 @@ export function caseProblems(c: any): string[] {
         }
         if (step?.do === "navigate") {
             problems.push(...navigateProblems(step, i));
+        }
+        if (
+            step?.do === "turnPage" &&
+            !(Number.isInteger(step.to) && step.to >= 1)
+        ) {
+            problems.push(
+                `step ${i + 1} (turnPage): to is not a page's number`,
+            );
         }
         if (step?.do === "typeCell") {
             problems.push(...typeCellProblems(step, i));
@@ -805,6 +829,7 @@ const NOT_IN_DOCS_EXPECTATIONS: Record<string, string> = {
     flags: "an example is shown with the viewer's flags as they are",
     styleOverrides:
         "an example is shown as an author sees it, with no reader's style overrides",
+    locale: "an example is shown with no host's language",
     expectedFailures:
         "a core's known failures are listed in the docs-example runner (knownFailures/expectations.ts), not on the page",
 };
@@ -859,6 +884,15 @@ function expectedFailuresProblems(expectedFailures: unknown): string[] {
         if (form) problems.push(`${where}: ${form}`);
     }
     return problems;
+}
+
+/** Whether `tag` is a well-formed BCP 47 language tag (`es`, `hi-IN`). */
+function isLanguageTag(tag: string): boolean {
+    try {
+        return Intl.getCanonicalLocales(tag).length === 1;
+    } catch {
+        return false;
+    }
 }
 
 /** What is wrong with a reader's style overrides (`CaseStyleOverrides`),
@@ -964,6 +998,15 @@ function rendersProblems(renders: unknown, where: string): string[] {
         if (isSpreadsheetCheck(fields)) {
             problems.push(
                 ...spreadsheetFieldsProblems(fields).map(
+                    (p) => `${where}: renders ${name}: ${p}`,
+                ),
+            );
+            continue;
+        }
+        // A chart's fields (`./charts.ts`).
+        if (isChartCheck(fields)) {
+            problems.push(
+                ...chartFieldsProblems(fields).map(
                     (p) => `${where}: renders ${name}: ${p}`,
                 ),
             );

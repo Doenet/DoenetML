@@ -84259,7 +84259,7 @@
                     "name": "variable",
                     "type": "_variableName",
                     "isArray": false,
-                    "description": "Symbol used as the independent variable when displaying iterate values.",
+                    "description": "Symbol used in the label of the last vertex.",
                     "fromAttribute": true
                 },
                 {
@@ -84420,7 +84420,7 @@
                     "name": "initialPoint",
                     "type": "math",
                     "isArray": true,
-                    "description": "The starting point on the diagonal where iteration begins.",
+                    "description": "The point where iteration begins, normally on the horizontal axis.",
                     "numDimensions": 1,
                     "indexedArrayDescription": [
                         {
@@ -87732,7 +87732,7 @@
                     "name": "name",
                     "type": "text",
                     "isArray": false,
-                    "description": "The full name of the ion (e.g. \"sodium ion\")."
+                    "description": "The full name of the ion (e.g. \"Chloride\" or \"Iron (II)\")."
                 },
                 {
                     "name": "group",

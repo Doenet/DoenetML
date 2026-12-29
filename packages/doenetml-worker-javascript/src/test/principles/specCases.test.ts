@@ -826,6 +826,36 @@ describe("Spec-file cases", () => {
         ]);
     });
 
+    it("a turnPage names a page by its number", () => {
+        const problems = (to: unknown) =>
+            caseProblems({
+                name: "x",
+                doenetML: "",
+                expect: {},
+                steps: [{ do: "turnPage", name: "c", to, expect: {} }],
+            });
+        expect(problems(2)).eqls([]);
+        for (const to of [undefined, "2", 1.5, null, 0, -1]) {
+            expect(problems(to)).eqls([
+                "step 1 (turnPage): to is not a page's number",
+            ]);
+        }
+    });
+
+    it("a locale is a language tag, and a docs expectation has none", () => {
+        const problems = (locale: unknown) =>
+            caseProblems({ name: "x", doenetML: "", expect: {}, locale });
+        for (const tag of ["es", "hi-IN", "zh-Hant"]) {
+            expect(problems(tag)).eqls([]);
+        }
+        for (const tag of ["", "not a tag", "e", 2, null, ["es"]]) {
+            expect(problems(tag)).eqls(["locale is not a language tag"]);
+        }
+        expect(docsExpectationProblems({ expect: {}, locale: "es" })).eqls([
+            'no "locale" in an expectation: an example is shown with no host\'s language',
+        ]);
+    });
+
     it("a setStyleOverrides gives its styleOverrides, or null, and nothing else does", () => {
         const problems = (step: any) =>
             caseProblems({

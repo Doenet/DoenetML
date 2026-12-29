@@ -4,7 +4,8 @@ What an `<ion>` does: which element it is of, its charge, how it is written, and
 This is a tag spec ([README](README.md)): each statement has an id from what it says, `ion.charge`,
 and under it the cases that check it, run on the JavaScript core and the cells core. An ion is an
 [`<atom>`](atom.md) with a charge; the compound two ions make is an
-[`<ionicCompound>`](ionicCompound.md). The names in another language are not checked here.
+[`<ionicCompound>`](ionicCompound.md). Its `name`, and what it shows with no element,
+are in the document's language (document.language).
 
 A result reads as the principle cases do: `shows` is what the document shows, an ion its symbol as
 upright text with its charge as a superscript, `\text{Fe}^{2+}`; a reference check is a reference's
@@ -14,10 +15,10 @@ exact `value`.
 
 ### ion.element: `symbol`, `atomicNumber`, or an `<atom>` in it or that it is made from, names the element
 
-**Statement.** An `<ion>` is of the element its `symbol`, in any case, or its `atomicNumber` names,
-as an atom is (atom.element), or of the element of the `<atom>` written in it, there or by
-reference, or of the one it is made from (`<ion extend="$a"/>`). A reference to a text input or a
-math input is followed.
+**Statement.** An `<ion>` is of the element its `symbol`, in any case and with any spaces around it,
+or its `atomicNumber` names, as an atom is (atom.element), or of the element of the `<atom>` written
+in it, there or by reference, or of the one it is made from (`<ion extend="$a"/>`). A reference to a
+text input or a math input is followed.
 
 ```yaml case
 name: by symbol, by atomic number, by an atom in it, and made from an atom
@@ -27,6 +28,18 @@ doenetML: |
 expect:
     showsOf:
         - { name: p, shows: "\\text{Cl}^- \\text{Cl}^- \\text{Cl}^- \\text{Cl}^- \\text{Cl}^- \\text{Cl}^-" }
+```
+
+```yaml case
+name: spaces around its symbol are ignored
+doenetML: <p name="p"><ion symbol=" na "/></p>
+expect: { showsOf: [{ name: p, shows: "\\text{Na}^+" }] }
+expectedFailures:
+    js:
+        ref: "#5586"
+        reason: "a symbol with spaces around it names no element"
+        fails:
+            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -155,9 +168,9 @@ expectedFailures:
 ### ion.no-element: with no element named it is no ion
 
 **Statement.** An `<ion>` that nothing names an element of is an error at the tag, and one whose
-attribute, as written, names none an error at the attribute, as an atom's (atom.no-element). While
-what its attribute reads names none, it shows `[Invalid Chemical Symbol]`, and its `name`, `symbol`
-and `math` are blanks.
+attribute, as written, names none an error at the attribute, as an atom's, and its error box is all
+that is shown for it (atom.no-element). While what its attribute reads names none, it shows
+`[Invalid Chemical Symbol]`, and its `name`, `symbol` and `math` are blanks.
 
 ```yaml case
 name: no element, and a symbol of no element, are errors
@@ -181,6 +194,30 @@ expectedFailures:
         fails:
             - 'after the load: no error at "<ion name=\"i\"/>"'
             - 'after the load: no error at "symbol=\"Xx\""'
+```
+
+```yaml case
+principle: DIAGNOSTICS-1.2
+name: one in error shows its error box alone
+doenetML: <p name="p">a <ion/> b <ion atomicNumber="0"/> c</p>
+expect:
+    showsOf: [{ name: p, shows: "a ⟦⟧ b ⟦⟧ c" }]
+    diagnostics: [{ level: error, marks: <ion/> }, { level: error, marks: 'atomicNumber="0"' }]
+expectedFailures:
+    js:
+        ref: "#5521"
+        reason: "it has no error, and says it is invalid"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "<ion/>"'
+            - 'after the load: no error at "atomicNumber=\"0\""'
+    cells:
+        ref: "#5521"
+        reason: "it has no error, and says it is invalid"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "<ion/>"'
+            - 'after the load: no error at "atomicNumber=\"0\""'
 ```
 
 ```yaml case
@@ -369,7 +406,8 @@ expect:
 
 ### ion.name: many metals are named with a Roman numeral, an anion with -ide
 
-**Statement.** An ion's `name` is its element's name, but for:
+**Statement.** An ion's `name` is in the document's language (document.language), and its
+`groupName` and `metalCategory` are the same in every language (atom.properties). The name is its element's name, but for:
 
 - an anion of an element with an anion's name of its own: hydrogen's is Hydride, and carbon,
   nitrogen, oxygen, fluorine, phosphorus, sulfur, chlorine, bromine, iodine, astatine and
@@ -423,6 +461,22 @@ expect:
         - { name: q, shows: "Aluminum (III), Gallium (IV), Indium (V), Tin (VI), Thallium (VII), Lead (VIII), Bismuth (I), Polonium (II)" }
         - { name: r, shows: "Cerium (III), Thulium (IV), Lutetium (V), Thorium (VI), Einsteinium (VII), Lawrencium (VIII)" }
         - { name: s, shows: "Hydrogen, Sodium, Calcium, Silicon, Chlorine" }
+```
+
+```yaml case
+name: its name is in the document's language, an anion's its own there, with the numeral as it is
+principle: document.language
+locale: es
+doenetML: |
+    <setup><ion name="cl" symbol="Cl" charge="-1"/><ion name="o" symbol="O" charge="-2"/><ion name="na" symbol="Na" charge="1"/><ion name="i2" symbol="Fe" charge="2"/><ion name="i3" symbol="Fe" charge="3"/><ion name="im" symbol="Fe" charge="-2"/></setup>
+    <p name="p">$cl.name|$o.name|$na.name|$i2.name|$i3.name|$im.name</p><p name="q">$i2.groupName|$na.metalCategory</p>
+expect: { showsOf: [{ name: p, shows: Cloruro|Óxido|Sodio|Hierro (II)|Hierro (III)|Hierro }, { name: q, shows: Transition Metal|Metal }] }
+expectedFailures:
+    cells:
+        ref: "#5573"
+        reason: "its name is in English"
+        fails:
+            - 'after the load: p shows'
 ```
 
 ### ion.properties: its element's `symbol`, `atomicNumber`, `group`, `groupName`, `period` and `metalCategory`

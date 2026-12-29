@@ -283,6 +283,17 @@ renders:
     mi: { minWidth: "120px" }
 ```
 
+A `<chart>`'s drawing is described where the check says `kind: chart`: its axes (`xRange`, `yRange`,
+`xNumbers`, `yNumbers`, `xNames`, `xLabel`, `yLabel`), its `bars`, `points`, `lines` and `slices`, each
+with its `color`, the values `printed`, its `legend`, its `title`, its `width` and `aspectRatio`, and
+what a screen reader says at each mark (`spoken`), described in the principles' README
+([Checks](../principles/README.md#checks)) (`src/test/principles/charts.ts`):
+
+```yaml
+renders:
+    c: { kind: chart, yRange: [0, 80], xNames: [North, South], bars: [{ y: [0, 41] }, { y: [0, 63] }] }
+```
+
 A `<sideBySide>` is described by its layout, as percentages of the width: `widths` (one per
 panel) and `margins` (the margin before and after each panel), `valigns` (`top`, `middle` or
 `bottom`, one per panel) and `gapWidth`, the space left between the panels. An `<image>` and a
@@ -360,7 +371,8 @@ source.
   and a math input are presented, how an input, or the one input in an answer, is labeled, what a
   `<slider>` draws, a list item's marker, what a division, a solution and a hint draw around their
   content, the description a component is drawn with and what it is named by, a side by side's
-  layout, an image's and a video's size and source, an `<orbitalDiagram>`'s rows, and a `<graph>` itself (its `description`
+  layout, an image's and a video's size and source, an `<orbitalDiagram>`'s rows, what a `<chart>`
+  draws, and a `<graph>` itself (its `description`
   among its fields). In a graph, what is rendered is checked, through `renders`, only for a
   `<point>`, a `<vector>`, a `<line>`, a `<lineSegment>`, a `<ray>`, a `<circle>`, a `<polygon>`
   (with a `<triangle>`, a `<rectangle>` and a `<regularPolygon>`), a `<polyline>`, a `<function>`
@@ -536,9 +548,6 @@ The features of the case format a row may name, as `open: needs a format feature
   from its `styleNumber`, and how it is drawn (its `renderMode`), which `shows` doesn't read.
 - `a check of a value's type`: which type a value has where nothing shown or read tells it
   apart (a number typed `math`), which a reference check compares by value.
-- `a load in a host's locale`: a load with the language a host gives the document
-  (`documentLocale`), which the case's `flags` can't set, or the translated words of a document
-  that writes its own `lang`: a case loads no translations, so its words are English.
 - `a load with a host's initial counters`: a load with the counters a hosting page starts the
   document's numbering at (`initializeCounters`), which the case's `flags` can't set.
 - `a load from the variant a document reports`: a `load` step in the variant an earlier load
