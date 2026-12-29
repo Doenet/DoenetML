@@ -150,7 +150,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                     follows_reference = Some(*p);
                     String::new()
                 }
-                Some(ChildValue::Text { text, .. }) => text.clone(),
+                // As a `<text>` reads what is written: each run of spaces
+                // one space (VALUES-2.10).
+                Some(ChildValue::Text { text, .. }) => {
+                    crate::components::values::text::one_space_each(text)
+                        .unwrap_or_else(|| text.clone())
+                }
                 Some(ChildValue::Blank) | None => String::new(),
                 Some(_) => {
                     follows_joined = attrs.prefill.clone();

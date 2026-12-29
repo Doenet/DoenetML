@@ -2272,6 +2272,14 @@ fn run_text(
                     _ => joined.push_str(&format_number(x)),
                 }
             }
+            if let SymKind::JoinWith {
+                sep: texts::Sep::Spaced,
+                ..
+            } = kind
+                && let Some(spaced) = crate::components::values::text::one_space_each(&joined)
+            {
+                joined = spaced;
+            }
             out[0] = match texts.as_deref_mut() {
                 Some(t) => t.intern(&joined),
                 None => f64::NAN,
@@ -2986,13 +2994,13 @@ fn run_text(
             };
         }
         SymKind::TextLength => {
-            // Of the value a reader sees: trimmed, each run of spaces and
-            // line breaks one space (VALUES-2.10), none for a missing text.
-            // Counted as characters a reader sees (graphemes, an emoji with
-            // its skin tone one), as a text's `characters` are.
+            // Of the value a reader sees: each run of spaces and line breaks
+            // one space, a run at an end included (VALUES-2.10), none for a
+            // missing text. Counted as characters a reader sees (graphemes,
+            // an emoji with its skin tone one), as a text's `characters` are.
             let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
-            let collapsed = text.split_whitespace().collect::<Vec<_>>().join(" ");
-            out[0] = text_ops::graphemes(&collapsed).len() as f64;
+            let collapsed = crate::components::values::text::one_space_each(text);
+            out[0] = text_ops::graphemes(collapsed.as_deref().unwrap_or(text)).len() as f64;
         }
         SymKind::MathText {
             latex,

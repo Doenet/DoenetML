@@ -294,7 +294,8 @@ spec! {
         doenet r#"<function name="f">x^3-3x</function><function name="g">x^2+1</function>
                   <piecewiseFunction name="p"><function domain="(-Infinity,0)">x^2</function><function domain="[0,Infinity)">(x-2)^2</function></piecewiseFunction>
                   <text name="o">$f.minimumLocations | $f.minimumValues | $f.maximumLocations | $f.maximumValues | $f.extremumLocations | $f.extremumValues | $g.maximumLocations | $p.minimumLocations | $f.extremumLocations[2]</text>"#;
-        expect { "o.value" = "1 | -2 | -1 | 2 | -1, 1 | 2, -2 |  | 2 | 1" }
+        // Spaces that meet in a text are one (VALUES-2.10).
+        expect { "o.value" = "1 | -2 | -1 | 2 | -1, 1 | 2, -2 | | 2 | 1" }
     }
 
     // A derivative's one derivative and the variable it is by.

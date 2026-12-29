@@ -623,6 +623,19 @@ impl<'a> PlanCtx<'_, 'a> {
         wiring: &mut ElemWiring,
         show: impl Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
     ) -> Result<Option<Source>> {
+        self.content_joined_by(v, wiring, show, crate::program::texts::Sep::Empty)
+    }
+
+    /// [`Self::content_joined`], its parts joined by `sep`: a `<text>`'s
+    /// by [`Sep::Spaced`](crate::program::texts::Sep::Spaced), where
+    /// spaces that meet are one (VALUES-2.10).
+    pub(crate) fn content_joined_by(
+        &mut self,
+        v: &ValueChildren,
+        wiring: &mut ElemWiring,
+        show: impl Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
+        sep: crate::program::texts::Sep,
+    ) -> Result<Option<Source>> {
         let scope = self.scope_for(&v.nodes);
         let copied =
             (self.referents.iter()).any(|b| v.nodes.first().is_some_and(|n| b.subtree.contains(n)));
@@ -682,7 +695,7 @@ impl<'a> PlanCtx<'_, 'a> {
             };
             parts.push(wiring.hidden(source));
         }
-        Ok(self.joined_parts(parts))
+        Ok(self.joined_parts_by(parts, sep))
     }
 
     /// Whether reference `p` names a group of several written with text
@@ -730,6 +743,15 @@ impl<'a> PlanCtx<'_, 'a> {
     /// `parts`, hidden ports, joined with no separator; the empty text
     /// for none, None for more than a join takes.
     fn joined_parts(&mut self, parts: Vec<Port>) -> Option<Source> {
+        self.joined_parts_by(parts, crate::program::texts::Sep::Empty)
+    }
+
+    /// [`Self::joined_parts`], joined by `sep`.
+    fn joined_parts_by(
+        &mut self,
+        parts: Vec<Port>,
+        sep: crate::program::texts::Sep,
+    ) -> Option<Source> {
         if parts.len() > usize::from(u8::MAX) {
             return None;
         }
@@ -741,7 +763,7 @@ impl<'a> PlanCtx<'_, 'a> {
         let join = SymKind::JoinWith {
             n: byte(parts.len()),
             kinds: 0,
-            sep: crate::program::texts::Sep::Empty,
+            sep,
         };
         Some(Source::computed(OpSpec::Sym(join), parts))
     }
@@ -3328,6 +3350,18 @@ impl<'a> PlanCtx<'_, 'a> {
     pub(crate) fn writes_these(&self, nodes: &[NodeId]) -> bool {
         let node = self.node();
         node != NodeId::NONE && (nodes.iter()).all(|n| self.p.rd.dast.children(node).contains(n))
+    }
+
+    /// Whether the element's children as written are spaces or line
+    /// breaks alone, one at least (`<text>   </text>`, VALUES-2.10).
+    pub(crate) fn writes_only_spaces(&self) -> bool {
+        let node = self.node();
+        let d = self.p.rd.dast;
+        node != NodeId::NONE
+            && !d.children(node).is_empty()
+            && d.children(node).iter().all(|&c| {
+                d.kind(c) == NodeKind::Text && !d.str(c).is_empty() && d.str(c).trim().is_empty()
+            })
     }
 
     /// The element's own children as written, blanks left out: what a

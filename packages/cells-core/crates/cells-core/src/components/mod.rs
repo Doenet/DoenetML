@@ -3715,7 +3715,10 @@ mod tests {
         // `input` when written as a tag, a warning in a call (#5234).
         // `ref_prop_is_none`, `dims_from_a_value`: a new value a reader
         // decides that its target may not hold (#5179).
-        const PLAN_CTX_METHODS: usize = 333;
+        // `content_joined_by`, `writes_only_spaces`: a `<text>`'s runs of
+        // spaces are one space, where its pieces meet and when it is only
+        // spaces (VALUES-2.10, #21).
+        const PLAN_CTX_METHODS: usize = 335;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

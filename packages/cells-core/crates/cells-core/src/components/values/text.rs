@@ -155,8 +155,8 @@ pub(crate) fn planned(value: Wire, is_latex: bool) -> Planned {
     };
     Planned {
         value,
-        // As a reader sees it: trimmed, each run of spaces and line breaks
-        // one space (VALUES-2.10).
+        // As a reader sees it: each run of spaces and line breaks one
+        // space, at its ends too (VALUES-2.10).
         numCharacters: Wire::computed(OpSpec::Sym(SymKind::TextLength), vec![at.value]),
         numWords: count(SplitBy::TextWord),
         numListItems: count(SplitBy::ListItem),
@@ -170,6 +170,12 @@ pub(crate) fn planned(value: Wire, is_latex: bool) -> Planned {
 fn plan_value(ctx: &mut PlanCtx<'_, '_>) -> Result<(ElemWiring, Wire)> {
     let children = Attrs::of(ctx.record()).children;
     let mut wiring = ElemWiring::of(ComponentType::Text);
+    // Only spaces written: one space (VALUES-2.10), where nothing is the
+    // empty text (VALUES-2.4).
+    if matches!(children.value, ChildValue::Blank) && ctx.writes_only_spaces() {
+        let space = ctx.intern(" ");
+        return Ok((wiring, Wire::given_text(GivenId::Children(0), space)));
+    }
     let value = text_of_children(ctx, &mut wiring, &children, Some(GivenId::Children(0)))?;
     Ok((wiring, value))
 }
@@ -193,7 +199,15 @@ pub(crate) fn text_of_children(
     };
     Ok(match children.value {
         ChildValue::Blank => literal(ctx.intern("")),
-        ChildValue::Text { id: Some(id), .. } => literal(id),
+        // Each run of spaces and line breaks written is one space, at its
+        // ends too (VALUES-2.10).
+        ChildValue::Text {
+            id: Some(id),
+            ref text,
+        } => match one_space_each(text) {
+            Some(text) => literal(ctx.intern(&text)),
+            None => literal(id),
+        },
         // A reference to what has no value to alias (a `<group>`): what
         // it stands in as, a group of one's component or a conditional's
         // chosen one (ADR 0076 §5); else the blank, with a warning.
@@ -234,11 +248,37 @@ pub(crate) fn text_of_children(
         }
         // Text, references and elements: their concatenation (ADR 0053),
         // as a text answer's content and a label's children are joined.
+        // Spaces that meet are one (VALUES-2.10).
         ChildValue::Text { id: None, .. } | ChildValue::Math => ctx
-            .content_joined(children, wiring, text_of)?
+            .content_joined_by(
+                children,
+                wiring,
+                text_of,
+                crate::program::texts::Sep::Spaced,
+            )?
             .ok_or_else(mixed)?
             .into(),
     })
+}
+
+/// `text` with each run of spaces and line breaks one space, a run at an end
+/// included (VALUES-2.10); `None` where it has none to change.
+pub(crate) fn one_space_each(text: &str) -> Option<String> {
+    let mut out = String::with_capacity(text.len());
+    let mut in_run = false;
+    for ch in text.chars() {
+        // Spaces and line breaks; a no-break space is kept, as written.
+        if matches!(ch, ' ' | '\t' | '\n' | '\r') {
+            if !in_run {
+                out.push(' ');
+            }
+            in_run = true;
+        } else {
+            out.push(ch);
+            in_run = false;
+        }
+    }
+    (out != text).then_some(out)
 }
 
 /// A text of one reference (ADR 0041 decision 5, ADR 0053): a static
