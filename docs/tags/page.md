@@ -77,13 +77,13 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a paragraph beside the problems of a list isn't shown, on a page in the list too, and one on a page elsewhere is
+name: a paragraph or a math beside the problems of a list isn't shown, on a page in the list too, and one on a page elsewhere is
 principle: section.as-list
 doenetML: |
     <problems><p>stray</p><introduction>I</introduction><problem><p>a</p></problem></problems>
-    <problems><page><p>loose</p><introduction>J</introduction><problem><p>b</p></problem></page></problems>
+    <problems><page><p>loose</p><math>x</math><introduction>J</introduction><problem><p>b</p></problem></page></problems>
     <page><p>c</p><problem><p>d</p></problem></page>
-expect: { shows: I a J b c d, diagnostics: [{ level: warning, marks: <p>stray</p> }, { level: warning, marks: <p>loose</p> }] }
+expect: { shows: I a J b c d, diagnostics: [{ level: warning, marks: <p>stray</p> }, { level: warning, marks: <p>loose</p> }, { level: warning, marks: <math>x</math> }] }
 expectedFailures:
     js:
         ref: "#5558"
@@ -91,13 +91,15 @@ expectedFailures:
         fails:
             - 'no warning at "<p>stray</p>"'
             - 'no warning at "<p>loose</p>"'
+            - 'no warning at "<math>x</math>"'
     cells:
         ref: "#5503, #5558"
-        reason: "the paragraph on the page is shown, and there is no warning at what is left out"
+        reason: "the paragraph and the math on the page are shown, and there is no warning at what is left out"
         fails:
             - 'after the load: shows'
             - 'no warning at "<p>stray</p>"'
             - 'no warning at "<p>loose</p>"'
+            - 'no warning at "<math>x</math>"'
 ```
 
 ```yaml case

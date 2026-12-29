@@ -235,14 +235,17 @@ expect:
 
 ### section.as-list: `asList` lays a section's sections out as a list
 
-**Statement.** A section with `asList`, which a `<problems>` is, shows the sections in it as the items
-of a list, with its title, its `<introduction>` and its `<conclusion>`. A section that a `<group>`, a
-`<repeat>`, a `<select>` or a `<conditionalContent>` puts there is an item too. Other content beside them
-isn't drawn, with a warning at it (DIAGNOSTICS-2.1), such as a paragraph, a graph, a list, a math or a
-reference to one; for loose text, the warning is at the section. Nor is it on a `<page>` there (page.transparent).
-What draws nothing where it is written has no warning: a `<setup>`, a `<styleDefinition>`, a
-`<variantControl>`, an action that something triggers. `asList` is the section's own attribute, not the
-one `displayWithCommas` replaced (LISTS-1.1), and gives no warning.
+**Statement.** A section with `asList`, which a `<problems>` is, shows the sections and problems in it
+as the items of a list, with its title, its `<introduction>` and its `<conclusion>`. One that a
+`<group>`, a `<repeat>`, a `<select>` or a `<conditionalContent>` puts there is an item too, and so is
+one in a `<page>` or a `<cascade>` there (PROPERTIES-2.2). Other content in it isn't drawn, with a
+warning at it (DIAGNOSTICS-2.1), such as a paragraph, a graph, a list, a math or a reference to one; for
+loose text, the warning is at the tag it is in. That holds on a `<page>` there too (page.transparent).
+A tag that may stand in any section and never draws there has no warning: a `<setup>`, a
+`<styleDefinition>`, a `<variantControl>`, an action that something triggers. Not stated yet: whether an
+`<aside>`, a `<proof>` or an `<objectives>` in the list is an item, what becomes of a paragraph in a
+`<cascade>` there, and whether content that is hidden anyway has the warning. `asList` is the
+section's own attribute, not the one `displayWithCommas` replaced (LISTS-1.1), and gives no warning.
 
 ```yaml case
 name: a list of problems shows its introduction and its conclusion
@@ -328,6 +331,25 @@ expectedFailures:
             - 'no warning at "<p>stray</p>"'
             - 'no warning at "<graph><point>(1,2)</point></graph>"'
             - 'no warning at "<math>x</math>"'
+            - 'unexpected warning doenet-w0108 at "asList"'
+```
+
+```yaml case
+name: loose text beside the sections of a section with asList isn't drawn, with a warning at the section
+principle: DIAGNOSTICS-2.1
+doenetML: '<section name="t" asList>loose<section><p>a</p></section></section>'
+expect: { showsOf: [{ name: t, shows: a }], diagnostics: [{ level: warning, marks: '<section name="t" asList>loose<section><p>a</p></section></section>' }] }
+expectedFailures:
+    js:
+        ref: "#5558"
+        reason: "no warning at what is left out"
+        fails:
+            - 'no warning at "<section name=\"t\" asList>loose<section><p>a</p></section></section>"'
+    cells:
+        ref: "#5558, #4092"
+        reason: "no warning at what is left out, and a deprecation warning meant for displayWithCommas"
+        fails:
+            - 'no warning at "<section name=\"t\" asList>loose<section><p>a</p></section></section>"'
             - 'unexpected warning doenet-w0108 at "asList"'
 ```
 
