@@ -876,6 +876,50 @@ call.
 anchor planning. **Estimate:** S per check, M in all.
 
 
+## 17. Geometry leftovers (C12)
+
+To-do markers on the graph and geometry pages, and on principle cases about
+shapes, that no cluster above covers (taken on 1b9c8f73, 2026-12-29). C12 owns
+them, silent wrong values first. C11's parabola #4959 and point #4240 are
+left out.
+
+Silent wrong values:
+
+- tags/curve.md, both #4778 cases: the unwritten range adds a tenth of the
+  graph's width, and a written range is drawn past the function's domain.
+  Fixed by C12.
+- interaction.md "a point with a coordinate that isn't a number isn't moved
+  by a drag" (#4775): the drag moves it and loses the coordinate.
+- inheritance.md "an action on the styleNumber a circle takes from its
+  graph changes the circle alone…" (#4819): the write goes to the graph.
+- lists.md "one drag of a sorted point past its neighbor keeps moving the
+  point it started on" (#4314): JS's behavior, where the neighbor moves.
+- diagnostics.md "an array among a shape's points…" (#3327, #4868): read
+  as a point with no warning.
+- inheritance.md "a copy of a property, and the entries of a property, have
+  no label" (#2984).
+
+Loud, but not as the case says:
+
+- tags/regionBetweenCurveXAxis.md and tags/regionBetweenCurves.md, "a
+  reference to the region in another graph is a region there" (#4960): an
+  error box.
+- tags/graph.md "fixAxes=\"false\" on a fixed graph is ignored, with a
+  warning" (#4080): the steps leave out the warning.
+- diagnostics.md "an attribute that can't be honored is reported beside a
+  reference in error…" (#3072).
+- diagnostics.md "a constraint inside an unknown tag in a point…" (#3295,
+  #5077).
+- names.md "a point held to a line, or drawn to a polygon, that goes
+  through the point…" (#5137): the error is at the constraint.
+- references.md "content written in an extend of a list's entry or of a
+  polygon's vertex…" (#3959): the error quotes the reference without its
+  index.
+
+Probably a case for the spec owners, not core work: tags/vector.md "an entry
+of a list of vectors written as an array is blank, with a warning at the
+list" (#3445). The marker says REFERENCES-2.2 makes it an info.
+
 ## Not clustered yet
 
 About 200 markers are left, almost all with one marker per cause. The ones
