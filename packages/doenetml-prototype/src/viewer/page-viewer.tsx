@@ -24,6 +24,11 @@ import {
     type Translator,
 } from "../i18n";
 import { CORE_START_FAILED_MESSAGE } from "../state/boot";
+
+/** What the first failure to start says, beside its "Try again", as
+ * `DocViewer`'s `CORE_START_FAILED_RETRY_MESSAGE`: no advice to reload,
+ * which restarts every document on the page. */
+const CORE_START_FAILED_RETRY_MESSAGE = "This document could not be started.";
 import type { ReaderStyleOverrides } from "@doenet/utils";
 import { StateLoadNotice } from "./state-load-notice";
 
@@ -153,6 +158,12 @@ export function PageViewer({
         // The host's own, as before, by their text.
         hostCatalogs: attempt.localeData?.resources,
     });
+    // A reader's "Try again" after the core failed to start (#1712, as
+    // `DocViewer`'s `retryGeneration`): its bump starts the load over. One
+    // retry a document: a failure after it is final, and says to reload.
+    const [retryGeneration, setRetryGeneration] = React.useState(0);
+    const loadKey = `${source}\u0000${flagsKey}\u0000${attemptKey}`;
+    const [retriedLoad, setRetriedLoad] = React.useState<string | null>(null);
     React.useEffect(() => {
         dispatch(
             dastActions.setSourceAndStartWorker({
@@ -165,7 +176,7 @@ export function PageViewer({
         // should only restart when their values change, so depend on their
         // serialized values (`flagsKey`, `attemptKey`).
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [source, flagsKey, attemptKey]);
+    }, [source, flagsKey, attemptKey, retryGeneration]);
 
     // A document the core could not load: its message, in place of the
     // document, as `DoenetViewer`'s failure pane, rather than a blank page;
@@ -176,6 +187,10 @@ export function PageViewer({
         return null;
     }
     if (loadError != null) {
+        // Only a worker that would not start is worth another try, once:
+        // a document that can't be built fails the same way again (#1920).
+        const offerRetry =
+            loadError === CORE_START_FAILED_MESSAGE && retriedLoad !== loadKey;
         return (
             <div
                 className="doenet-load-failed"
@@ -192,7 +207,26 @@ export function PageViewer({
                     padding: "0.5em",
                 }}
             >
-                {loadFailedMessage(t, loadError)}
+                {offerRetry
+                    ? t(
+                          "core-start-failed-retry",
+                          undefined,
+                          CORE_START_FAILED_RETRY_MESSAGE,
+                      )
+                    : loadFailedMessage(t, loadError)}
+                {offerRetry ? (
+                    <div style={{ marginTop: "0.5em" }}>
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setRetriedLoad(loadKey);
+                                setRetryGeneration((g) => g + 1);
+                            }}
+                        >
+                            {t("core-start-retry", undefined, "Try again")}
+                        </button>
+                    </div>
+                ) : null}
                 {/* The host's words about the saved work, when it couldn't
                     give it, beneath the give-up message whatever the order
                     they came in (#1741, defect 2): the notice the document

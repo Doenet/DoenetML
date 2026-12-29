@@ -192,4 +192,68 @@ describe("Prototype document frame Tests", { tags: ["@group3"] }, function () {
             cy.get("[role='alert']").should("not.exist");
         });
     });
+
+    describe("A document whose core won't start", function () {
+        const FAIL_TIMEOUT = 20_000;
+
+        beforeEach(() => {
+            cy.clearIndexedDB();
+        });
+
+        /** Every handshake hangs while `win.__stalled`, and each try gets
+         * a second, so the one try a load makes runs out at once. */
+        function visitStalled() {
+            cy.visit("/", {
+                onBeforeLoad(win) {
+                    win.__stalled = true;
+                    win.doenetGlobalConfig = {
+                        coreBootMaxAttempts: 1,
+                        coreHandshakeWatchdogMs: 1000,
+                        __doenetTestCoreInitHook: (phase) =>
+                            phase === "handshake" && win.__stalled
+                                ? new win.Promise(() => {})
+                                : undefined,
+                    };
+                },
+            });
+        }
+
+        it("offers Try again once, which starts the document over (#1712)", () => {
+            visitStalled();
+            loadPrototype(`<p name="p">hello</p>`);
+
+            cy.get("[role='alert']", { timeout: FAIL_TIMEOUT }).should(
+                (pane) => {
+                    expect(pane.text()).to.contain("could not be started");
+                    expect(pane.text()).to.not.contain("reload");
+                },
+            );
+            cy.window().then((win) => {
+                win.__stalled = false;
+            });
+            cy.get("[role='alert']").contains("button", "Try again").click();
+
+            cy.get("#p", { timeout: FAIL_TIMEOUT }).should(
+                "have.text",
+                "hello",
+            );
+            cy.get("[role='alert']").should("not.exist");
+        });
+
+        it("says to reload, with no button, when the retry fails too", () => {
+            visitStalled();
+            loadPrototype(`<p name="p">hello</p>`);
+
+            cy.get("[role='alert']", { timeout: FAIL_TIMEOUT })
+                .contains("button", "Try again")
+                .click();
+
+            cy.get("[role='alert']", { timeout: FAIL_TIMEOUT }).should(
+                (pane) => {
+                    expect(pane.text()).to.contain("Please reload the page");
+                },
+            );
+            cy.get("[role='alert']").find("button").should("not.exist");
+        });
+    });
 });
