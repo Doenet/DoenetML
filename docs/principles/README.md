@@ -803,8 +803,8 @@ An `expect` has any of:
     `labelHasLatex`; `lastVertexMovable`, whether a reader can drag its last vertex, the one drawn
     with a handle; `lastVertexLabel`, what that handle is labeled with, as LaTeX
     (`"(x_{0}, x_{1})"`), `""` when it isn't drawn; `passesThrough`, as a curve's, for the curve of
-    its function; and `style`, the path's, as a polyline's. The diagonal every cobweb draws isn't
-    described.
+    its function; and `style`, the path's `lineColor`, `lineWidth` and `lineStyle`. The diagonal
+    every cobweb draws isn't described.
 
   An `<equilibriumPoint>`, an `<equilibriumLine>` and an `<equilibriumCurve>` have the fields of a
   point, a line and a curve, whose renderers draw them: an unstable point's `style.filled` is

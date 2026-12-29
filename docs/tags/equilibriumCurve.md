@@ -78,7 +78,7 @@ steps:
 `stable`, back and forth, as an equilibrium point's does (equilibriumPoint.switchable): the change
 goes to the boolean input `stable` is written from, is kept by a reload, and is shared with an
 extend. A click on one that isn't `switchable`, or that is `fixed`, or whose `stable` is a
-comparison, leaves it as it was.
+comparison of numbers, leaves it as it was.
 
 ```yaml case
 principle: [REFERENCES-1.4, ATTRIBUTES-2.2, SAVING-2.1]

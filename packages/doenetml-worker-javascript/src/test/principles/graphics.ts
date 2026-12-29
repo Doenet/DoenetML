@@ -251,8 +251,9 @@ export type CobwebDescription = {
     lastVertexLabel: string;
     /** The heights its function's curve is drawn at. */
     passesThrough: CurveHeights;
-    /** The path's stroke. */
-    style: LineLikeStyle;
+    /** The path's stroke: its color, width and line style, all that its
+     * renderer (`cobwebPolyline.tsx`) reads of its style. */
+    style: Pick<LineLikeStyle, "lineColor" | "lineWidth" | "lineStyle">;
 };
 
 /** Where a curve is drawn: the `y` it passes through at `x`, `null` where
@@ -520,6 +521,12 @@ export const COBWEB_FIELDS = new Set([
     "lastVertexLabel",
     "passesThrough",
     "style",
+]);
+/** The fields a check may name in a cobweb's `style`. */
+export const COBWEB_STYLE_FIELDS = new Set([
+    "lineColor",
+    "lineWidth",
+    "lineStyle",
 ]);
 /** The fields a `renders` check may name for an angle, and in its `style`. */
 export const ANGLE_FIELDS = new Set([
@@ -1399,6 +1406,7 @@ export function describeCobweb(props: Record<string, any>): CobwebDescription {
     const labels: unknown[] = Array.isArray(props.vertexLabels)
         ? props.vertexLabels
         : [];
+    const { lineColor, lineWidth, lineStyle } = lineLikeStyle(props, label, {});
     return {
         kind: "cobwebPolyline",
         vertices,
@@ -1418,7 +1426,7 @@ export function describeCobweb(props: Record<string, any>): CobwebDescription {
                   curveType: "function",
                   fDefinitions: props.fDefinition ? [props.fDefinition] : [],
               }),
-        style: lineLikeStyle(props, label, {}),
+        style: { lineColor, lineWidth, lineStyle },
     };
 }
 
@@ -1808,7 +1816,7 @@ const DESCRIBED: Record<string, { style: Set<string> } | undefined> = {
     lineSegment: { style: LINE_LIKE_STYLE_FIELDS },
     ray: { style: LINE_LIKE_STYLE_FIELDS },
     polyline: { style: LINE_LIKE_STYLE_FIELDS },
-    cobwebPolyline: { style: LINE_LIKE_STYLE_FIELDS },
+    cobwebPolyline: { style: COBWEB_STYLE_FIELDS },
     curve: { style: LINE_LIKE_STYLE_FIELDS },
     circle: { style: FILLED_STYLE_FIELDS },
     polygon: { style: FILLED_STYLE_FIELDS },

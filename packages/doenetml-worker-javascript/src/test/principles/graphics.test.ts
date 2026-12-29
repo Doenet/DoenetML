@@ -1066,6 +1066,21 @@ describe("describeCobweb", () => {
             ),
         ).toEqual(["it is drawn as a cobwebPolyline, which has no movable"]);
     });
+
+    it("has no line opacity or label color in its style, which its renderer doesn't read", () => {
+        const cobweb = describeCobweb({
+            labelForGraph: "w",
+            numericalVertices: [[0, 0]],
+            selectedStyle: { ...selectedStyle, lineOpacity: 0.2 },
+        });
+        for (const field of ["lineOpacity", "labelColor"]) {
+            expect(
+                rendersDifferences({ style: { [field]: 0.2 } }, cobweb),
+            ).toEqual([
+                `it is drawn as a cobwebPolyline, whose style has no ${field}`,
+            ]);
+        }
+    });
 });
 
 describe("what is placed at an anchor", () => {

@@ -80,9 +80,9 @@ steps:
 `stable`, back and forth, and the change goes to what `stable` reads: a boolean input it is written
 from (ATTRIBUTES-2.2). It is kept by a reload, and an extend of the point, or of its graph, switches
 with it, whichever is clicked (REFERENCES-1.4). A click on a point that isn't `switchable`, or that
-is `fixed` (INHERITANCE-1.1), or whose `stable` is a comparison, which has no one value to go back
-to (INTERACTION-2.2), leaves it as it was. `switchable` may be a reference to a boolean, and follows
-it.
+is `fixed` (INHERITANCE-1.1), or whose `stable` is a comparison of numbers, which doesn't run
+backward (INTERACTION-2.2), leaves it as it was. `switchable` may be a reference to a boolean, and
+follows it.
 
 ```yaml case
 principle: [REFERENCES-1.4, ATTRIBUTES-2.2, SAVING-2.1]
