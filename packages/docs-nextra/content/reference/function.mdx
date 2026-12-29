@@ -160,7 +160,7 @@ Move the points
 
 In addition to specifying extrema of functions, one can also access the actual 
 extrema of a function with the properties: `minima`, `minimumLocations`, `minimumValues`, `maxima`, 
-`maximumLocations`, `maximumValues`, `extrema`, `extremaLocations`, `extremaValues`.
+`maximumLocations`, `maximumValues`, `extrema`, `extremumLocations`, `extremumValues`.
 
 
 These properties apply to both interpolated functions and scalar-valued functions of a 
@@ -302,7 +302,7 @@ determined by the `variable` or `variables` attribute.
 
 
 If fewer variables than `numInputs` are specified, they will be chosen from either 
-$x,y,z$ or, $x_1, x_2, \ldots,$ depending if `numInputs` is larger than 4.
+$x,y,z$ or, $x_1, x_2, \ldots,$ depending if `numInputs` is 4 or larger.
 
 
 
@@ -714,7 +714,7 @@ To specify the slope of the function at the through points, use the `throughSlop
 
 
 When the `through` attribute specifies a list of points that the function should pass 
-through, the `throughPoints` can specify the slope of the function at those points.
+through, the `throughSlopes` can specify the slope of the function at those points.
 
 
 
