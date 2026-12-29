@@ -3503,20 +3503,6 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0005 at "<list name=\"c\" extend=\"$b\"/>"'
             - 'after the load: unexpected error doenet-e0005 at "<list name=\"d\" copy=\"$e\"/>"'
             - 'after the load: unexpected error doenet-e0005 at "<list name=\"e\" copy=\"$d\"/>"'
-    cells:
-        ref: "#5233"
-        reason: "each error is at the tag, not at the reference"
-        fails:
-            - 'after the load: no error at "$a"'
-            - 'after the load: no error at "$c"'
-            - 'after the load: no error at "$b"'
-            - 'after the load: no error at "$e"'
-            - 'after the load: no error at "$d"'
-            - 'after the load: unexpected error doenet-e0005 at "<list name=\"a\" extend=\"$a\"/>"'
-            - 'after the load: unexpected error doenet-e0005 at "<list name=\"b\" extend=\"$c\"/>"'
-            - 'after the load: unexpected error doenet-e0005 at "<list name=\"c\" extend=\"$b\"/>"'
-            - 'after the load: unexpected error doenet-e0005 at "<list name=\"d\" copy=\"$e\"/>"'
-            - 'after the load: unexpected error doenet-e0005 at "<list name=\"e\" copy=\"$d\"/>"'
 ```
 
 ```yaml case
@@ -3551,14 +3537,10 @@ expectedFailures:
             - 'after the load: no error at "$z"'
             - 'after the load: no error at "$b"'
             - 'after the load: no error at "$a"'
-            - 'after the load: no error at "$g"'
             - 'after the load: no error at "$h"'
-            - 'after the load: no error at "$k"'
             - 'after the load: unexpected error doenet-e0005 at "<math name=\"z\" copyWithState=\"$z\"/>"'
             - 'after the load: unexpected error doenet-e0005 at "<math name=\"a\" copyWithState=\"$b\"/>"'
-            - 'after the load: unexpected error doenet-e0005 at "<math copy=\"$g\"/>"'
             - 'after the load: unexpected error doenet-e0005 at "<math copyWithState=\"$h\"/>"'
-            - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$k\"/>"'
 ```
 
 ```yaml case
@@ -3581,8 +3563,6 @@ expectedFailures:
         ref: "#5233, #5414"
         reason: "the error is at the tag, not at the reference; the repeat is a second error"
         fails:
-            - 'after the load: no error at "$S"'
-            - 'after the load: unexpected error doenet-e0005 at "<section name=\"T\" copy=\"$S\"/>"'
             - 'after the load: unexpected error cells-banned at "<repeat extend=\"$T.r\"/>"'
 ```
 

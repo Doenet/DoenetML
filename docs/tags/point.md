@@ -419,11 +419,6 @@ expectedFailures:
         reason: "no info"
         fails:
             - 'no info at "coords=\"$mi\""'
-    cells:
-        ref: "#4071"
-        reason: "no info"
-        fails:
-            - 'no info at "coords=\"$mi\""'
 ```
 
 ```yaml case

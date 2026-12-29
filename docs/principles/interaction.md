@@ -2137,11 +2137,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "coords=\"$m\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "coords=\"$m\""'
 ```
 
 ```yaml case
@@ -2260,11 +2255,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "an info comes and goes with the value, instead of being there from the load"
-        fails:
-            - 'after the load: no info at "<updateValue name=\"uv\" target=\"$P\" newValue=\"$mi\"/>"'
-    cells:
-        ref: "#5179"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'after the load: no info at "<updateValue name=\"uv\" target=\"$P\" newValue=\"$mi\"/>"'
 ```
@@ -2803,18 +2793,6 @@ expectedFailures:
             - 'no error at "<updateValue name=\"upl\" target=\"$pl[2]\" newValue=\"(4,5,6)\"/>"'
             - 'no error at "<updateValue name=\"utail\" target=\"$V.tail\" newValue=\"(4,5,6)\"/>"'
             - 'no info at "<updateValue name=\"uPm\" target=\"$Pm\" newValue=\"(4,5,6)\"/>"'
-    cells:
-        ref: "#4120, #3480, #5179"
-        reason: "no error at load at some of the actions, and no info at load at the one a math decides; the math refuses a tuple of another size"
-        fails:
-            - 'after the load: b shows'
-            - 'after step 1 (click): b shows'
-            - 'after step 2 (click): b shows'
-            - 'after step 3 (click): b shows'
-            - 'no error at "<updateValue name=\"uPxy\" target=\"$Pxy\" newValue=\"(4,5,6)\"/>"'
-            - 'no error at "<updateValue name=\"ul\" target=\"$l.points[2]\" newValue=\"(4,5,6)\"/>"'
-            - 'no error at "<updateValue name=\"upoly\" target=\"$poly.vertices[2]\" newValue=\"(4,5,6)\"/>"'
-            - 'no info at "<updateValue name=\"uPm\" target=\"$Pm\" newValue=\"(4,5,6)\"/>"'
 ```
 
 ```yaml case
@@ -2872,14 +2850,6 @@ expectedFailures:
             - 'no error at "<updateValue name=\"uPe\" target=\"$Pe\" newValue=\"(4,5,6)\"/>"'
             - 'no error at "<updateValue name=\"uW\" target=\"$W\" newValue=\"(4,5,6)\"/>"'
             - 'no error at "<updateValue name=\"uQ\" target=\"$P\" newValue=\"$Q\"/>"'
-            - 'after the load: no info at "<updateValue name=\"uPmi\" target=\"$Pmi\" newValue=\"(4,5,6)\"/>"'
-            - 'after the load: no info at "<updateValue name=\"uNv\" target=\"$P\" newValue=\"$nv\"/>"'
-            - 'after step 1 (click): no info at "<updateValue name=\"uNv\" target=\"$P\" newValue=\"$nv\"/>"'
-            - 'no info at "coords=\"$mi\""'
-    cells:
-        ref: "#5179, #5180"
-        reason: "no info at load where an input decides the dimension"
-        fails:
             - 'after the load: no info at "<updateValue name=\"uPmi\" target=\"$Pmi\" newValue=\"(4,5,6)\"/>"'
             - 'after the load: no info at "<updateValue name=\"uNv\" target=\"$P\" newValue=\"$nv\"/>"'
             - 'after step 1 (click): no info at "<updateValue name=\"uNv\" target=\"$P\" newValue=\"$nv\"/>"'
@@ -2952,8 +2922,6 @@ expectedFailures:
         fails:
             - 'no info at "<updateValue name=\"u4\" target=\"$l4\" newValue=\"(1,2,3) (5,6,7)\"/>" quoting ["entry 1"]'
             - 'no info at "<updateValue name=\"u6\" target=\"$l6\" newValue=\"$nvl\"/>" quoting ["entry 1"]'
-            - 'no info at "coords=\"$mi\""'
-            - 'no info at "coords=\"$mi2\""'
 ```
 
 ```yaml case
@@ -3076,17 +3044,6 @@ steps:
           showsOf:
               - { name: p, shows: "(x, 2 x) | (3,3) | (0,1) | 4" }
               - { name: q, shows: "(1, 2), (4, 5), (5, 7) | (3, 3), (1, 2, 3)" }
-expectedFailures:
-    cells:
-        ref: "#4857, #4850, #2989"
-        reason: "arithmetic typed is refused, and in a newValue left as written in a list; an input bound to an entry of the list, or to a point of one coordinate, takes nothing"
-        fails:
-            - 'after step 11 (click): q shows'
-            - 'after step 12 (typeMath): q shows'
-            - 'after step 13 (typeMath): q shows'
-            - 'after step 14 (typeMath): q shows'
-            - 'after step 15 (typeMath): p shows'
-            - 'after step 15 (typeMath): q shows'
 ```
 
 ```yaml case
@@ -3347,10 +3304,10 @@ expectedFailures:
         ref: "#4850, #4120"
         reason: "an index into the collect is an error in an input and as a target"
         fails:
-            - "after the load: unexpected error cells-bad-math at \"<mathInput name=\\\"i1\\\">$l[1]</mathInput>\": cannot parse math 'l': a reference inside math names values of different shapes"
-            - "after the load: unexpected error cells-bad-math at \"<mathInput name=\\\"i2\\\">$l[2]</mathInput>\": cannot parse math 'l': a reference inside math names values of different shapes"
-            - "after the load: unexpected error cells-bad-math at \"<updateValue name=\\\"u1\\\" target=\\\"$l[1]\\\" newValue=\\\"(9,9)\\\"/>\": cannot parse math 'l': a reference inside math names values of different shapes"
-            - 'after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue'
+            - 'after step 3 (typeMath): p shows "( 7, 8 ) ( 6, 6, 5 ) 2", expected "(7,8) (3,4,5) 2"'
+            - 'after step 4 (typeMath): p shows "( 7, 8 ) ( 6, 6, 5 ) 2", expected "(7,8) (6,6,6) 2"'
+            - 'after step 5 (click): p shows "( 9, 9 ) ( 6, 6, 5 ) 2", expected "(9,9) (6,6,6) 2"'
+            - 'after step 6 (drag): p shows "( -5, -6 ) ( 6, 6, 5 ) 2", expected "(-5,-6) (6,6,6) 2"'
 ```
 
 ```yaml case
@@ -3738,11 +3695,6 @@ expectedFailures:
         reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
             - 'no info at "<updateValue name=\"u1Two\" target=\"$l[1]\" newValue=\"$nv\"/>"'
-    cells:
-        ref: "#5179"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<updateValue name=\"u1Two\" target=\"$l[1]\" newValue=\"$nv\"/>"'
 ```
 
 ```yaml case
@@ -3807,11 +3759,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "an info comes and goes with the value, instead of being there from the load"
-        fails:
-            - 'no info at "<updateValue name=\"u1Two\" target=\"$l[1]\" newValue=\"$nv\"/>"'
-    cells:
-        ref: "#5179"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "<updateValue name=\"u1Two\" target=\"$l[1]\" newValue=\"$nv\"/>"'
 ```
@@ -4065,7 +4012,19 @@ expectedFailures:
         reason: "a list whose entries come from elsewhere is an arity error as a target and in a list input; no info at load where a reader could cause it"
         fails:
             - 'after the load: no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'no info at "coords=\"$mPmi\""'
+            - 'after step 1 (click): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
+            - 'after step 2 (typeMath): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
+            - 'after step 3 (typeMath): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
+            - 'after step 4 (typeMath): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
+            - 'after step 5 (typeMath): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
+            - 'after step 6 (typeMath): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
+            - 'after step 7 (typeMath): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
+            - 'after step 8 (click): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
+            - 'after step 9 (click): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
+            - 'after step 10 (click): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
+            - 'after step 11 (click): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
+            - 'after step 12 (click): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
+            - 'after step 13 (click): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
 ```
 
 ```yaml case
@@ -4489,38 +4448,6 @@ expectedFailures:
             - 'after step 6 (typeMath): no error at "<updateValue name=\"w3\" target=\"$B\" newValue=\"(7,8,9)\"/>"'
             - 'after step 6 (typeMath): no error at "<updateValue name=\"w20\" target=\"$B\" newValue=\"(6,6,0)\"/>"'
             - 'after step 6 (typeMath): no error at "<updateValue name=\"uL\" target=\"$L\" newValue=\"(7,8)\"/>"'
-    cells:
-        ref: "#4120, #4850"
-        reason: "no error at load at the actions; the inputs have a warning at load and take nothing"
-        fails:
-            - 'after the load: b shows'
-            - 'after the load: no error at "<updateValue name=\"u3\" target=\"$A\" newValue=\"(7,8,9)\"/>"'
-            - 'after the load: no error at "<updateValue name=\"u20\" target=\"$A\" newValue=\"(6,6,0)\"/>"'
-            - 'after the load: no error at "<updateValue name=\"uL\" target=\"$L\" newValue=\"(7,8)\"/>"'
-            - 'after step 1 (click): b shows'
-            - 'after step 1 (click): no error at "<updateValue name=\"u3\" target=\"$A\" newValue=\"(7,8,9)\"/>"'
-            - 'after step 1 (click): no error at "<updateValue name=\"u20\" target=\"$A\" newValue=\"(6,6,0)\"/>"'
-            - 'after step 1 (click): no error at "<updateValue name=\"uL\" target=\"$L\" newValue=\"(7,8)\"/>"'
-            - 'after step 2 (typeMath): b shows'
-            - 'after step 2 (typeMath): no error at "<updateValue name=\"u3\" target=\"$A\" newValue=\"(7,8,9)\"/>"'
-            - 'after step 2 (typeMath): no error at "<updateValue name=\"u20\" target=\"$A\" newValue=\"(6,6,0)\"/>"'
-            - 'after step 2 (typeMath): no error at "<updateValue name=\"uL\" target=\"$L\" newValue=\"(7,8)\"/>"'
-            - 'after step 3 (typeMath): b shows'
-            - 'after step 3 (typeMath): no error at "<updateValue name=\"u3\" target=\"$A\" newValue=\"(7,8,9)\"/>"'
-            - 'after step 3 (typeMath): no error at "<updateValue name=\"u20\" target=\"$A\" newValue=\"(6,6,0)\"/>"'
-            - 'after step 3 (typeMath): no error at "<updateValue name=\"uL\" target=\"$L\" newValue=\"(7,8)\"/>"'
-            - 'after step 4 (click): b shows'
-            - 'after step 4 (click): no error at "<updateValue name=\"u3\" target=\"$A\" newValue=\"(7,8,9)\"/>"'
-            - 'after step 4 (click): no error at "<updateValue name=\"u20\" target=\"$A\" newValue=\"(6,6,0)\"/>"'
-            - 'after step 4 (click): no error at "<updateValue name=\"uL\" target=\"$L\" newValue=\"(7,8)\"/>"'
-            - 'after step 5 (typeMath): b shows'
-            - 'after step 5 (typeMath): no error at "<updateValue name=\"u3\" target=\"$A\" newValue=\"(7,8,9)\"/>"'
-            - 'after step 5 (typeMath): no error at "<updateValue name=\"u20\" target=\"$A\" newValue=\"(6,6,0)\"/>"'
-            - 'after step 5 (typeMath): no error at "<updateValue name=\"uL\" target=\"$L\" newValue=\"(7,8)\"/>"'
-            - 'after step 6 (typeMath): b shows'
-            - 'after step 6 (typeMath): no error at "<updateValue name=\"u3\" target=\"$A\" newValue=\"(7,8,9)\"/>"'
-            - 'after step 6 (typeMath): no error at "<updateValue name=\"u20\" target=\"$A\" newValue=\"(6,6,0)\"/>"'
-            - 'after step 6 (typeMath): no error at "<updateValue name=\"uL\" target=\"$L\" newValue=\"(7,8)\"/>"'
 ```
 
 ```yaml case
@@ -4622,15 +4549,6 @@ expectedFailures:
             - 'after step 5 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$vl[1].tail\" newValue=\"(1,2,3)\"/>"'
             - 'after step 5 (typeMath): no error at "<updateValue name=\"u1Zero\" target=\"$vl[1].tail\" newValue=\"(2,2,0)\"/>"'
             - 'after step 5 (typeMath): no error at "<updateValue name=\"u3Three\" target=\"$vl[3].tail\" newValue=\"(1,1,1)\"/>"'
-    cells:
-        ref: "#4850"
-        reason: "the tail of an entry that is a reference to a vector isn't that vector's tail"
-        fails:
-            - 'after step 1 (click): p shows'
-            - 'after step 2 (click): p shows'
-            - 'after step 3 (click): p shows'
-            - 'after step 4 (typeMath): p shows'
-            - 'after step 5 (typeMath): p shows'
 ```
 
 ```yaml case
@@ -4754,24 +4672,6 @@ expectedFailures:
     js:
         ref: "#4120"
         reason: "an <updateValue> that would change a dimension, both written, is no error at load: the click is refused"
-        fails:
-            - 'after the load: b shows'
-            - 'after the load: no error at "<updateValue name=\"u1Three\" target=\"$c[1]\" newValue=\"(6,6,6)\"/>"'
-            - 'after step 1 (typeMath): b shows'
-            - 'after step 1 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$c[1]\" newValue=\"(6,6,6)\"/>"'
-            - 'after step 2 (typeMath): b shows'
-            - 'after step 2 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$c[1]\" newValue=\"(6,6,6)\"/>"'
-            - 'after step 3 (typeMath): b shows'
-            - 'after step 3 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$c[1]\" newValue=\"(6,6,6)\"/>"'
-            - 'after step 4 (typeMath): b shows'
-            - 'after step 4 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$c[1]\" newValue=\"(6,6,6)\"/>"'
-            - 'after step 5 (typeMath): b shows'
-            - 'after step 5 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$c[1]\" newValue=\"(6,6,6)\"/>"'
-            - 'after step 6 (click): b shows'
-            - 'after step 6 (click): no error at "<updateValue name=\"u1Three\" target=\"$c[1]\" newValue=\"(6,6,6)\"/>"'
-    cells:
-        ref: "#4120, #4850"
-        reason: "no error at load at the action; the inputs have a warning at load and take nothing"
         fails:
             - 'after the load: b shows'
             - 'after the load: no error at "<updateValue name=\"u1Three\" target=\"$c[1]\" newValue=\"(6,6,6)\"/>"'
@@ -5323,10 +5223,14 @@ expectedFailures:
         ref: "#4120, #5180"
         reason: "an <updateValue> that would change a dimension is no error at load: the click is refused; no info at load where a reader could cause it"
         fails:
-            - 'no info at "center=\"$mc\""'
-            - 'no info at "coords=\"$d.center\""'
             - 'no error at "<updateValue name=\"u\" target=\"$Q\" newValue=\"(4,5,6)\"/>"'
             - 'no error at "<updateValue name=\"uR\" target=\"$R\" newValue=\"(4,5,6)\"/>"'
+            - 'after the load: unexpected info doenet-w0223 at "<updateValue name=\"u\" target=\"$Q\" newValue=\"(4,5,6)\"/>"'
+            - 'after the load: unexpected info doenet-w0223 at "<updateValue name=\"uR\" target=\"$R\" newValue=\"(4,5,6)\"/>"'
+            - 'after the load: unexpected info doenet-w0223 at "<updateValue name=\"free\" target=\"$Q\" newValue=\"(4,5)\"/>"'
+            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"u\" target=\"$Q\" newValue=\"(4,5,6)\"/>"'
+            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"uR\" target=\"$R\" newValue=\"(4,5,6)\"/>"'
+            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"free\" target=\"$Q\" newValue=\"(4,5)\"/>"'
 ```
 
 ### INTERACTION-1.2: a change travels back to what the author or reader set
@@ -5404,11 +5308,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "<point name=\"P\">($x,$y)</point>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<point name=\"P\">($x,$y)</point>"'
 ```
 
 ```yaml case
@@ -5431,12 +5330,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "coords=\"$c\""'
-            - 'no info at "coords=\"$d.immediateValue\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "coords=\"$c\""'
             - 'no info at "coords=\"$d.immediateValue\""'
@@ -5788,11 +5681,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "coords=\"$mi\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "coords=\"$mi\""'
 ```
 
 ```yaml case
@@ -5847,13 +5735,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "x=\"$a^2\""'
-            - 'no info at "x=\"$a\""'
-            - 'no info at "y=\"$a*3\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "x=\"$a^2\""'
             - 'no info at "x=\"$a\""'
@@ -6344,11 +6225,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "head=\"($aFixed $original.head.x, $aFixed $original.head.y)\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "head=\"($aFixed $original.head.x, $aFixed $original.head.y)\""'
 ```
 
 ```yaml case
@@ -6412,12 +6288,6 @@ expectedFailures:
             - "after step 1 (drag): p shows"
             - "after step 2 (drag): p shows"
             - "after step 2 (drag): c shows"
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "x=\"2$c\""'
-            - 'no info at "<point name=\"P\">($a<math extend=\"$b\" fixed/>, -7)</point>"'
 ```
 
 ```yaml case
@@ -6466,11 +6336,6 @@ expectedFailures:
         fails:
             - 'no info at "x=\"2$f\""'
             - "after step 4 (drag): p shows"
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "x=\"2$f\""'
 ```
 
 ```yaml case
@@ -6666,11 +6531,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "length=\"$n\""'
 ```
@@ -7055,12 +6915,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "<point name=\"P\">($x^2,$y)</point>"'
-            - 'no info at "<point name=\"Q\">($a$b, -7)</point>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "<point name=\"P\">($x^2,$y)</point>"'
             - 'no info at "<point name=\"Q\">($a$b, -7)</point>"'
@@ -7500,14 +7354,6 @@ steps:
               - { name: p, shows: "3 3 3 3 3 3 3 3" }
           renders:
               c8: { vertices: [[2.5, 3.5], [3.5, 3.5], [3.5, 4.5], [2.5, 4.5]] }
-expectedFailures:
-    cells:
-        ref: "#4845"
-        reason: "a rectangle with a center doesn't move"
-        fails:
-            - 'after step 7 (drag): p shows'
-            - 'after step 8 (drag): p shows'
-            - 'after step 8 (drag): renders c8: vertices is'
 ```
 
 ```yaml case
@@ -7698,14 +7544,6 @@ steps:
               - { name: p, shows: "3 3 -0.5 3 3" }
           renders:
               c5: { coords: [3, 4] }
-expectedFailures:
-    cells:
-        ref: "#4845"
-        reason: "a circle through two points doesn't move"
-        fails:
-            - 'after step 3 (drag): p shows'
-            - 'after step 4 (drag): p shows'
-            - 'after step 5 (drag): p shows'
 ```
 
 ```yaml case
@@ -8196,13 +8034,6 @@ steps:
               - { name: p, shows: "\\frac{1}{3} + 0 y" }
           renders:
               c: { vertices: [[0.3333333333333333, 1], [0.6666666666666666, 3], [5, 5]] }
-expectedFailures:
-    cells:
-        ref: "#4846"
-        reason: "a vertex at x = 1/3 + 0y has no x"
-        fails:
-            - 'after step 5 (load): renders c: vertices is'
-            - 'after step 6 (drag): renders c: vertices is'
 ```
 
 ```yaml case
@@ -8481,15 +8312,6 @@ steps:
       expect:
           renders:
               rpg: { vertices: [[0, 1], [0.1, 3], [4.8, 5]] }
-expectedFailures:
-    cells:
-        ref: "#4844"
-        reason: "a shape reading a math written as a fraction, beside a vertex on a grid, doesn't move"
-        fails:
-            - 'after step 1 (drag): renders pl: vertices is'
-            - 'after step 2 (drag): renders pg: vertices is'
-            - 'after step 3 (drag): renders rl: vertices is'
-            - 'after step 4 (drag): renders rpg: vertices is'
 ```
 
 ```yaml case
@@ -8646,15 +8468,6 @@ steps:
       expect:
           renders:
               rpg: { vertices: [[0.4, 1.3], [0.5, 3.3], [5.4, 5.3]] }
-expectedFailures:
-    cells:
-        ref: "#4844"
-        reason: "a shape reading a tuple written in LaTeX, beside a constrained vertex, doesn't move"
-        fails:
-            - 'after step 1 (drag): renders pl: vertices is'
-            - 'after step 2 (drag): renders pg: vertices is'
-            - 'after step 3 (drag): renders rl: vertices is'
-            - 'after step 4 (drag): renders rpg: vertices is'
 ```
 
 ```yaml case
@@ -9426,13 +9239,6 @@ steps:
               - { name: p, shows: "1 3" }
           renders:
               d: { vertices: [[3, 0], [6, 0], [6, 1], [3, 1]] }
-expectedFailures:
-    cells:
-        ref: "#4845"
-        reason: "the rectangle that isn't rigid doesn't move"
-        fails:
-            - 'after step 2 (drag): p shows'
-            - 'after step 2 (drag): renders d: vertices is'
 ```
 
 ```yaml case
@@ -9500,12 +9306,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "head=\"$mi\""'
-            - 'no info at "displacement=\"$mi\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "head=\"$mi\""'
             - 'no info at "displacement=\"$mi\""'
