@@ -38,12 +38,12 @@ pub(in crate::compile) fn collect_as_points() -> Error {
 }
 
 /// The error of a repeat of points read beside other points (a polygon's
-/// `vertices="(1,2) $r"`) where a value gives its count: not read as one
-/// point (#4852). Alone, `vertices="$r"`, a shape is over its points (ADR
-/// 0075).
+/// `through="(1,2) $r"`) where a value gives its count: not read as one
+/// point (#4852). A polygon's or a polyline's vertices take one, alone or
+/// beside other points: the shape is over its points (ADR 0075).
 pub(in crate::compile) fn repeat_beside_points() -> Error {
     Error::Unsupported(
-        "a repeat whose count a value gives, read as points beside other points (a polygon's vertices, a list of points): write it alone, as `vertices=\"$r\"`, or give the repeat a count the DoenetML fixes".into(),
+        "a repeat whose count a value gives, read as points beside other points: only a polygon's or a polyline's vertices take one there; write it alone, or give the repeat a count the DoenetML fixes".into(),
     )
 }
 
@@ -1803,6 +1803,54 @@ impl<'a> SourceReader<'a> {
                 let point = crate::components::Role::ListPoint.ty();
                 self.point_per_iteration(rt, x, point).is_some()
             })
+    }
+
+    /// The one reference attribute `a` writes beside other points (not
+    /// within a tuple) that names whole a repeat each iteration of which
+    /// is one point and whose count a value gives (#4852): a shape whose
+    /// vertices these are is over that repeat's points, the others before
+    /// and after them (ADR 0075, amended). None where it is the
+    /// attribute's only reference, or there are two.
+    pub(in crate::compile) fn repeat_among_points(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        a: AttrId,
+    ) -> Option<NodeId> {
+        let d = self.dast;
+        if self.single_macro(a).is_some() {
+            return None;
+        }
+        let (mut found, mut depth) = (None, 0i32);
+        for &n in d.attr_children(a) {
+            match d.kind(n) {
+                NodeKind::Text => {
+                    for ch in d.str(n).chars() {
+                        match ch {
+                            '(' | '[' | '{' => depth += 1,
+                            ')' | ']' | '}' => depth -= 1,
+                            _ => {}
+                        }
+                    }
+                }
+                NodeKind::Macro if depth == 0 => {
+                    let Ok(p) = self.plan_ref_naming(ar, t, scope, n) else {
+                        continue;
+                    };
+                    if self.names_repeat_of_points(ar, t, p)
+                        && self.repeat_iteration_points(ar, t, p).is_none()
+                    {
+                        if found.is_some() {
+                            return None;
+                        }
+                        found = Some(n);
+                    }
+                }
+                _ => {}
+            }
+        }
+        found
     }
 
     /// Whether sort or shuffle `e` of template `t`, of points alone, orders

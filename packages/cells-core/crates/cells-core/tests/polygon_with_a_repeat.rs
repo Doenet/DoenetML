@@ -1,7 +1,8 @@
-//! A polygon's vertices holding a repeat whose count follows a value,
-//! beside other points (#4852): refused at the polygon, naming why, not
-//! read as one point. Alone, the shape is over the repeat's points (ADR
-//! 0075).
+//! A polygon's or a polyline's vertices holding a repeat whose count
+//! follows a value, beside other points (#4852): the shape is over the
+//! repeat's points with the others before and after them (ADR 0075,
+//! amended). Elsewhere (a curve's `through`) such a repeat beside points
+//! is refused, naming why, not read as one point.
 
 use cells_core::testing::test_utils::load;
 
@@ -20,18 +21,32 @@ fn errors(shape: &str) -> Vec<(&'static str, String)> {
 }
 
 #[test]
-fn a_repeat_a_value_counts_beside_points_is_refused_naming_why() {
+fn a_shape_takes_points_before_and_after_a_repeat_a_value_counts() {
     for shape in [
-        r#"<polygon name="pg" rigid vertices="($n,5) (0,6) $r"/>"#,
         r#"<polygon name="pg" vertices="$r (0,6)"/>"#,
         r#"<polyline name="pg" vertices="(2,5) (0,6) $r"/>"#,
+        r#"<polygon name="pg" vertices="($n,5) (0,6) $r (1,1)"/>"#,
     ] {
-        let errors = errors(shape);
-        assert!(
-            matches!(&errors[..], [("cells-unsupported", m)] if m.contains("a repeat whose count a value gives")),
-            "{shape}: {errors:?}"
-        );
+        assert!(errors(shape).is_empty(), "{shape}: {:?}", errors(shape));
     }
+}
+
+#[test]
+fn rigid_stays_refused_on_a_shape_over_a_repeats_points() {
+    let errors = errors(r#"<polygon name="pg" rigid vertices="($n,5) (0,6) $r"/>"#);
+    assert!(
+        matches!(&errors[..], [("cells-unsupported-attribute", m)] if m.contains("'rigid'")),
+        "{errors:?}"
+    );
+}
+
+#[test]
+fn elsewhere_a_repeat_a_value_counts_beside_points_is_refused_naming_why() {
+    let errors = errors(r#"<curve name="c" through="(2,5) $r"/>"#);
+    assert!(
+        matches!(&errors[..], [("cells-unsupported", m)] if m.contains("a repeat whose count a value gives")),
+        "{errors:?}"
+    );
 }
 
 #[test]
