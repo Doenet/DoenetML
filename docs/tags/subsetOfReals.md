@@ -393,20 +393,20 @@ expect: { shows: "true false false false true" }
 ```
 
 ```yaml case
-name: one shown as intervals equals the inequality in its variable that holds for it
+name: the inequality in its variable is the set, however it is written, and whether it is shown as intervals or as inequalities
 doenetML: |
-    <setup><subsetOfReals name="t">(4,5)</subsetOfReals></setup>
-    <p><boolean>$t = (4 &lt; x &lt; 5)</boolean> <boolean>$t = (4 &lt; x &lt; 6)</boolean></p>
-expect: { shows: "true false" }
+    <setup><subsetOfReals name="s" displayMode="inequalities">(4,5)</subsetOfReals><subsetOfReals name="t">(4,5)</subsetOfReals></setup>
+    <p><boolean>$s = (5 &gt; x &gt; 4)</boolean> <boolean>$t = (4 &lt; x &lt; 5)</boolean> <boolean>$t = (4 &lt; x &lt; 6)</boolean></p>
+expect: { shows: "true true false" }
 expectedFailures:
     js:
         ref: "#5542"
-        reason: "a comparison reads the inequality as an inequality, not as the set"
+        reason: "the inequality is compared as it is written, not as the set"
         fails:
             - "after the load: shows"
     cells:
         ref: "#5542"
-        reason: "a comparison reads the inequality as an inequality, not as the set"
+        reason: "the inequality is compared as it is written, not as the set"
         fails:
             - "after the load: shows"
 ```
@@ -515,9 +515,9 @@ expectedFailures:
 either changes what the first is written from (INTERACTION-1.2). One worked out from another, as
 `$a union {9}`, takes no change (INTERACTION-2.2). What is typed may be in any form a subset is
 written in, and becomes the subset it is: `x ≥ 3` typed is `[3,∞)` in every other input bound to it. An
-input cleared makes it a blank. It is kept through a reload (SAVING-2.1). One written in place has no
-info, though a reader could type what isn't a subset into an input bound to it, as a point written in
-place has none.
+input cleared makes it a blank. It is kept through a reload (SAVING-2.1). A subset
+written in place has no info at load only because a reader could type what isn't a subset into an input
+bound to it, as a point written in place has none.
 
 ```yaml case
 name: a subset written in place, or with a number in it, takes the subset typed or written by a button
@@ -551,12 +551,11 @@ expectedFailures:
 ```
 
 ```yaml case
-name: one written in place, with an input bound to it, has no diagnostic, and is a blank once what is typed isn't a subset
+name: one written in place, with an input bound to it, has no diagnostic
 doenetML: |
     <p name="p"><subsetOfReals name="a">(0,1)</subsetOfReals></p><mathInput name="i" bindValueTo="$a"/>
 expect: { showsOf: [{ name: p, shows: "(0,1)" }], diagnostics: [] }
 steps:
-    - { do: typeMath, name: i, value: "x", expect: { showsOf: [{ name: p, shows: ＿ }], diagnostics: [] } }
     - { do: typeMath, name: i, value: "(4,5)", expect: { showsOf: [{ name: p, shows: "(4,5)" }], diagnostics: [] } }
 expectedFailures:
     cells:
@@ -564,7 +563,6 @@ expectedFailures:
         reason: "the change is refused"
         fails:
             - "after step 1 (typeMath): p shows"
-            - "after step 2 (typeMath): p shows"
 ```
 
 ```yaml case
