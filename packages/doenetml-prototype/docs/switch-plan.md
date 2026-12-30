@@ -216,9 +216,9 @@ external, so the bundle that takes them in holds one copy;
 
 At the switch this package is published, and `@doenet/doenetml-editor` is not:
 bundle it (out of `EXTERNAL_DEPS` and `EXTERNAL_WITH_SUBPATHS` in
-`vite.config.ts`) with `@doenet/i18n`, import its `style.css` so that
-`dist/style.css` carries it, and ship its declarations and fonts, as
-`packages/doenetml/vite.config.ts` does.
+`vite.config.ts`) with `@doenet/i18n`, import its stylesheets so that
+`dist/style.css` carries them, and ship its declarations and fonts, as
+`packages/doenetml` does. The cutover plan's PR 6 has the details.
 
 ## 4. The flip, consumer by consumer
 
@@ -235,7 +235,7 @@ The switch commit, in this order. Each step is a few lines; the opt-ins of
    (`grep -rn '"\.\./doenetml\(-prototype\)\?:build' packages/*/package.json`).
 2. **The prototype's build.** `vite.config.ts`: bundle
    `@doenet/doenetml-editor` and `@doenet/i18n`, and import the editor's
-   `style.css`, as in §3.
+   stylesheets, as in §3.
 3. **`@doenet/standalone`.** `src/index.tsx` already imports
    `DoenetViewer`, `DoenetEditor`, `setExternalCoreWorkerUrl`,
    `hostProvidedWorkerUrl`, `setLocaleLoaders`, `fetchLocaleLoaders` from

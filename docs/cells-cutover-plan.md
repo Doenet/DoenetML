@@ -266,13 +266,19 @@ Needs PR 3: until then the built package imports `@doenet/doenetml`.
     - _Types._ The declarations name both packages. Copy the editor's into
       `dist/` and point the rest at the copy, as `useCopiedEditorTypes` in
       `packages/doenetml/vite.config.ts` does. The other private packages they
-      name are #4001.
+      name are #4001. Also, `dist/i18n.d.ts` and `dist/source-navigation.d.ts`
+      declare `src/i18n.tsx` and `src/source-navigation.ts`, not the entries
+      built under those names (`i18n-entry.ts`, `source-navigation-entry.ts`).
     - _Stylesheet._ A host is now told to load `@doenet/doenetml-editor/style.css`
       beside the package's own `style.css` (the comment on `DoenetEditor` in
-      `doenet-editor.tsx`). Import it in the package, so that `style.css` holds
-      both, as the legacy package's does, and change that comment and
-      `dev/main.tsx`. Copy its fonts into `dist/fonts/`: the build doesn't, and
-      their URLs would be 404s.
+      `doenet-editor.tsx`). Instead, import `@doenet/doenetml-editor`'s
+      `styles/DoenetML.css` and `styles/editor.css` in `src/index.ts`, as the
+      legacy package's `doenetml.tsx` does, so that `style.css` holds both. Don't
+      import the built `style.css`: Vite then inlines its fonts, 0.6 MB. Don't
+      import them in `doenet-editor.tsx` either: the standalone bundle uses that
+      file, and would load the editor's rules on every page. Copy the fonts into
+      `dist/fonts/`, add `dist/fonts/**/*` to the build's wireit `output`, and
+      change that comment and `dev/main.tsx`.
     - _The i18n check._ `test-viewer` and `test-cypress` draw both viewers, and
       share the legacy package's copy of `@doenet/i18n` through an alias. With
       another copy inside the prototype they hold two, and
