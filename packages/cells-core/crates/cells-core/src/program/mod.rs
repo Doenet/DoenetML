@@ -1893,6 +1893,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::LatexAsMath
         | SymKind::NotationText { .. }
         | SymKind::DelimitedLatex
+        | SymKind::DelimitedText
         | SymKind::Letters
         | SymKind::LetterNumber
         | SymKind::LettersLowercase
@@ -2942,6 +2943,18 @@ fn run_text(
             } else {
                 let latex = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
                 let shown = text_ops::delimited_latex(latex);
+                match texts {
+                    Some(t) => t.intern(&shown),
+                    None => f64::NAN,
+                }
+            };
+        }
+        SymKind::DelimitedText => {
+            out[0] = if is_missing(v(0)) {
+                MISSING
+            } else {
+                let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
+                let shown = engine.delimited_text(text);
                 match texts {
                     Some(t) => t.intern(&shown),
                     None => f64::NAN,

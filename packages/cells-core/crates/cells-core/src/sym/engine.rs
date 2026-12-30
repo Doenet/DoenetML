@@ -846,6 +846,24 @@ impl Engine {
         self.push(e)
     }
 
+    /// `text` with each run of LaTeX between `\(` and `\)` written as
+    /// [`Self::notation_text`] writes it: a label's text, as a `<text>`
+    /// reads it (INHERITANCE-1.9, #5790). An unclosed `\(` is kept.
+    pub fn delimited_text(&self, text: &str) -> String {
+        let mut out = String::with_capacity(text.len());
+        let mut rest = text;
+        while let Some(start) = rest.find("\\(") {
+            let Some(len) = rest[start + 2..].find("\\)") else {
+                break;
+            };
+            out.push_str(&rest[..start]);
+            out.push_str(&self.notation_text(&rest[start + 2..start + 2 + len], false));
+            rest = &rest[start + 2 + len + 2..];
+        }
+        out.push_str(rest);
+        out
+    }
+
     /// The text of math notation's LaTeX (an `<m>`'s, or with `rows` an
     /// `<md>`'s), as the current core writes it (#4266): a blank to write
     /// on (`\underline{\hspace{2em}}`) read as the blank; with `rows`,

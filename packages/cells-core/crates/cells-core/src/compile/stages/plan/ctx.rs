@@ -2946,6 +2946,20 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.ar.refs[p.index()].prop.map(|rp| rp.name())
     }
 
+    /// The type whose prop reference `p` reads, and that prop's name, with
+    /// no index (`$l.value`: a label's `value`); None for one that reads no
+    /// prop or an entry of it.
+    pub(crate) fn ref_prop_of(
+        &self,
+        p: RefId,
+    ) -> Option<(ComponentType, std::borrow::Cow<'static, str>)> {
+        let plan = &self.p.ar.refs[p.index()];
+        let rp = plan
+            .prop
+            .filter(|_| plan.entries.is_empty() && plan.then.is_none())?;
+        Some((rp.of, rp.name()))
+    }
+
     /// Whether the single-cell prop `p` names is planned so that a 0 can't
     /// be written to it: a style number of what draws in a style's colors,
     /// where a 0 gives way to the style around it (`ZeroTo`, INHERITANCE-1.5,

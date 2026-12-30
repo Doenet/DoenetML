@@ -854,6 +854,11 @@ pub enum SymKind {
     /// value for a missing text. Its inverse writes the text asked, its
     /// delimiters taken off where it has them, to input 0.
     DelimitedLatex,
+    /// The text of input 0 (a string id) with each run of LaTeX between
+    /// `\(` and `\)` written as text, as a `<text>` reads a label
+    /// (INHERITANCE-1.9, #5790); a string id it makes, the missing value
+    /// for a missing text.
+    DelimitedText,
     /// How many characters the text of input 0 (a string id) holds as a
     /// reader sees it, trimmed and each run of spaces and line breaks one
     /// space (VALUES-2.10): a text's `numCharacters`; 0 for a missing
@@ -2102,6 +2107,7 @@ impl SymKind {
                 | SymKind::MathText { .. }
                 | SymKind::NotationText { .. }
                 | SymKind::DelimitedLatex
+                | SymKind::DelimitedText
                 | SymKind::OdeLatex { .. }
                 | SymKind::StyleText { .. }
                 | SymKind::SheetEvaluated
@@ -2196,6 +2202,7 @@ impl SymKind {
                 | SymKind::MathText { .. }
                 | SymKind::NotationText { .. }
                 | SymKind::DelimitedLatex
+                | SymKind::DelimitedText
                 | SymKind::OdeLatex { .. }
         )
     }
@@ -2583,6 +2590,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::LatexAsMath) => 1,
             OpSpec::Sym(SymKind::NotationText { .. }) => 1,
             OpSpec::Sym(SymKind::DelimitedLatex) => 1,
+            OpSpec::Sym(SymKind::DelimitedText) => 1,
             OpSpec::Sym(SymKind::TextLength) => 1,
             OpSpec::Sym(SymKind::HasLatex) => 1,
             OpSpec::Sym(SymKind::Letters) => 2,
@@ -3040,6 +3048,7 @@ mod arity {
             OpSpec::Sym(SymKind::LatexAsMath),
             OpSpec::Sym(SymKind::NotationText { rows: false }),
             OpSpec::Sym(SymKind::DelimitedLatex),
+            OpSpec::Sym(SymKind::DelimitedText),
             OpSpec::Sym(SymKind::TextLength),
             OpSpec::Sym(SymKind::HasLatex),
             OpSpec::Sym(SymKind::LineEquation { coeffs: false }),
@@ -3284,6 +3293,7 @@ mod arity {
                     SymKind::Tuple { .. } => 54,
                     SymKind::FractionPart { .. } => 55,
                     SymKind::FractionOf => 172,
+                    SymKind::DelimitedText => 173,
                     SymKind::RowAnchor => 169,
                     SymKind::TextAsNumber { .. } => 56,
                     SymKind::TextAsMath => 57,
@@ -3399,7 +3409,7 @@ mod arity {
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 201;
+    const N_TAGS: usize = 202;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.
