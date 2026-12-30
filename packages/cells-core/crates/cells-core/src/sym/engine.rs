@@ -3149,6 +3149,15 @@ impl Engine {
         self.push(if den { d } else { n })
     }
 
+    /// The fraction `num` over `den`, a fraction input's value from its
+    /// boxes: a missing one is the blank, and the blank while both are.
+    pub fn fraction_of_parts(&mut self, num: Option<Handle>, den: Option<Handle>) -> Handle {
+        let part = |h: Option<Handle>| h.map_or(Expr::Blank, |h| self.exprs[h.index()].clone());
+        let (n, d) = (part(num), part(den));
+        let h = self.fraction_of(n, d);
+        self.as_fraction(h)
+    }
+
     /// `h` with its numerator (or, with `den`, its denominator) replaced
     /// by `d`: the fraction a fraction input bound to `h` writes when a
     /// student types into that box.

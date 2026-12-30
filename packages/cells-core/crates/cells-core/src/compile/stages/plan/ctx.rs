@@ -9672,20 +9672,6 @@ impl<'a> PlanCtx<'_, 'a> {
         Ok(())
     }
 
-    /// The expression `num / den` over two expressions the owned inputs
-    /// hold (a port each, a math cell): a math cell, never lowered; the
-    /// blank while both are (`Post::Fraction`).
-    pub(crate) fn inner_quotient(&mut self, num: (Inner, Port), den: (Inner, Port)) -> Source {
-        let ((ra, a), (rb, b)) = (self.inner_leaf(num), self.inner_leaf(den));
-        let id = self.p.ar.arena.push(Expr::Div(a, b));
-        // The engine's text, each leaf written `cellN<plan>`, which it
-        // parses when the element expands.
-        let name = |r: RefId| crate::sym::engine::leaf_name(r.get(), false);
-        let text = format!("( {} ) / ( {} )", name(ra), name(rb));
-        self.p.ar.sym_text.insert(id, SymText::Spelled(text));
-        Source::sym_expr(id, crate::program::Post::Fraction)
-    }
-
     /// The DoenetML of the element's children, as the current core's
     /// `doenetML` dependency gives it (a `<codeEditor>`'s, ADR 0118): as
     /// written, invalid markup and comments included, trimmed as a

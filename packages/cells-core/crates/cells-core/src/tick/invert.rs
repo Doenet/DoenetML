@@ -2685,6 +2685,63 @@ impl RequestEngine<'_> {
                     produced.write(input, engine.with_fraction_part(h, den, d).to_value());
                     true
                 }
+                // A fraction input's value (#4905): what is asked split
+                // as its boxes split it, its numerator to the one, its
+                // denominator to the other, each that changes; the
+                // blank's parts are blank.
+                Op::Sym(_, _, s, start)
+                    if self.program.syms[s.index()].kind == SymKind::FractionOf =>
+                {
+                    let inputs = self.program.operands_at(start, 2);
+                    let d = desired[0].expect("the first output is asked: checked above");
+                    // Bound boxes, each a part of one value (`FractionPart`):
+                    // that value takes the fraction whole, once.
+                    let part_of = |c: CellIdx| {
+                        let p = self.program.producer_of(c)?;
+                        match self.program.instrs.get(p.index())?.op {
+                            Op::Sym(_, _, s, start)
+                                if matches!(
+                                    self.program.syms[s.index()].kind,
+                                    SymKind::FractionPart { .. }
+                                ) =>
+                            {
+                                Some(self.program.operands_at(start, 1)[0])
+                            }
+                            _ => None,
+                        }
+                    };
+                    let shared = match (part_of(inputs[0]), part_of(inputs[1])) {
+                        (Some(a), Some(b)) if a == b => Some(a),
+                        _ => None,
+                    };
+                    let engine = &mut *self.sym.engine;
+                    let d = if d.is_nan() {
+                        engine.blank()
+                    } else {
+                        Handle::from_value(d)
+                    };
+                    if let Some(bound) = shared {
+                        let (n, m) = (
+                            engine.fraction_part(d, false),
+                            engine.fraction_part(d, true),
+                        );
+                        let whole = engine.fraction_of_parts(Some(n), Some(m));
+                        produced.write(bound, whole.to_value());
+                    } else {
+                        for (k, &input) in inputs.iter().enumerate() {
+                            let part = engine.fraction_part(d, k == 1);
+                            let have = self.cells[input.index()];
+                            let same = !have.is_nan()
+                                && engine.equals_syntax(Handle::from_value(have), part);
+                            if same {
+                                produced.keep(input, have);
+                            } else {
+                                produced.write(input, part.to_value());
+                            }
+                        }
+                    }
+                    true
+                }
                 // A matrix input's size, read from a value it is bound to
                 // (ADR 0045, ADR 0060): the value resized, written to what
                 // it reads; dropped for a size that is no whole number.

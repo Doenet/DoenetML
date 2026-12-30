@@ -3807,7 +3807,9 @@ mod tests {
         // whose cases may be a tuple is an info at load (#4957).
         // `enclosing_copied_attr`: a pretzel problem reads its pretzel's
         // mode, in a copy too (#5501).
-        const PLAN_CTX_METHODS: usize = 369;
+        // `inner_quotient` removed: a fraction input's value is
+        // `SymKind::FractionOf` of its boxes, which writes each (#4905).
+        const PLAN_CTX_METHODS: usize = 368;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

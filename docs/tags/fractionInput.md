@@ -211,16 +211,13 @@ steps:
 expectedFailures:
     cells:
         ref: "#4905"
-        reason: "an extend of a fraction input is refused, as its boxes aren't shared, and an updateValue of it changes nothing"
+        reason: "an extend of a fraction input is refused, as its boxes aren't shared"
         fails:
             - "after the load: p shows"
-            - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"v\" target=\"$fr\" newValue=\"1/3\"/>"'
             - 'after the load: unexpected error cells-unsupported at "<fractionInput name=\"e\" extend=\"$fr\"/>"'
             - "after step 1 (click): p shows"
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"v\" target=\"$fr\" newValue=\"1/3\"/>"'
             - 'after step 1 (click): unexpected error cells-unsupported at "<fractionInput name=\"e\" extend=\"$fr\"/>"'
             - "after step 2 (click): p shows"
-            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"v\" target=\"$fr\" newValue=\"1/3\"/>"'
             - 'after step 2 (click): unexpected error cells-unsupported at "<fractionInput name=\"e\" extend=\"$fr\"/>"'
 ```
 
