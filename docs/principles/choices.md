@@ -8305,15 +8305,17 @@ expect:
 `numToSelect="1"`, is one shown thing: a reference to it is what it shows, and an index after it
 reaches into that, as after a `<group>` of one (`$cc[2]` of a shown point `(1,2)` is `2`). Through
 a branch holding several components an index is an error at load (CHOICES-1.5); through one
-holding none, it names nothing. It is not a collection, and has no `numItems` of its own: a list it
-shows, or another collection, gives its own, as after a `<group>` holding one (LISTS-2.4), so
-`$cc.numItems` follows what is shown. Where no branch's component has a `numItems`, or a
-branch holds several components, it is an error; where every branch holds one and only some have
-it, a warning, and a blank while one without it is shown (LISTS-2.4). A selection made
-with `extend` or `copy` of one that picks one, writing no `numToSelect` of its own, picks one too.
-A selection with any other `numToSelect`, a literal or a reference, is a collection of its picks
-(LISTS-1.3). Which of these a tag is comes from what is
-written, never from how many things it shows as the document runs.
+holding none, it names nothing. Bare text in a case is what it shows too: with `g` a
+`<conditionalContent>` showing the text `20`, `<math>$g + 1</math>` is `20 + 1` and
+`<when>$mi = $g</when>` compares with 20. It is not a collection, and has no `numItems` of its own:
+a list it shows, or another collection, gives its own, as after a `<group>` holding one
+(LISTS-2.4), so `$cc.numItems` follows what is shown. Where no branch's component has a `numItems`,
+or a branch holds several components, it is an error; where every branch holds one and only some
+have it, a warning, and a blank while one without it is shown (LISTS-2.4). A selection made with
+`extend` or `copy` of one that picks one, writing no `numToSelect` of its own, picks one too. A
+selection with any other `numToSelect`, a literal or a reference, is a collection of its picks
+(LISTS-1.3). Which of these a tag is comes from what is written, never from how many things it shows
+as the document runs.
 
 A selection's options need not agree: a selection between unlike content works, and only a
 reference that needs one type is checked (CHOICES-1.5, REFERENCES-2.2). A `<select>`'s `type`

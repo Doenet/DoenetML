@@ -751,6 +751,49 @@ describe("Spec-file cases", () => {
         );
     });
 
+    it("checks the form of a diagnostic, and refuses any other key", () => {
+        const problems = (diagnostics: unknown) =>
+            caseProblems({ name: "x", doenetML: "", expect: { diagnostics } });
+        const ok = { level: "error", marks: "$x" };
+        expect(problems([])).eqls([]);
+        expect(problems([ok, { ...ok, quotes: ["$x"], code: "e1" }])).eqls([]);
+        expect(problems([{ ...ok, says: "numItems" }])).eqls([
+            'expect: a diagnostic: unknown key "says"',
+        ]);
+        expect(problems([{ ...ok, level: "err" }])).eqls([
+            "expect: a diagnostic's level is not error, warning or info",
+        ]);
+        expect(problems([{ level: "error" }])).eqls([
+            "expect: a diagnostic's marks is not text",
+        ]);
+        expect(problems([{ ...ok, quotes: "$x" }])).eqls([
+            "expect: a diagnostic's quotes is not a list of texts",
+        ]);
+        expect(problems(["$x"])).eqls([
+            "expect: a diagnostic is not { level, marks }",
+        ]);
+        expect(
+            caseProblems({
+                name: "x",
+                doenetML: "",
+                expect: { diagnostics: [ok] },
+                steps: [
+                    {
+                        do: "load",
+                        doenetML: "",
+                        expect: { diagnostics: [{ ...ok, says: "y" }] },
+                    },
+                ],
+            }),
+        ).eqls(['step 1\'s expect: a diagnostic: unknown key "says"']);
+        // A docs example's expectation is checked alike.
+        expect(
+            docsExpectationProblems({
+                expect: { diagnostics: [{ ...ok, says: "y" }] },
+            }),
+        ).eqls(['expect: a diagnostic: unknown key "says"']);
+    });
+
     it("checks the form of flags", () => {
         const problems = (flags: unknown) =>
             caseProblems({ name: "x", doenetML: "", expect: {}, flags });
