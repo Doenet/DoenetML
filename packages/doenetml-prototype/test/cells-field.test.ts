@@ -74,4 +74,28 @@ describe("slope and vector fields (ADR 0092)", () => {
         // 20 points with x ≠ 0, three strokes each.
         expect(dataX.filter(Number.isNaN).length).toBe(60);
     });
+
+    it("draw an upright mark where the slope is infinite, none where it has no value (#5698)", () => {
+        const f = fieldFunction({
+            functionType: "formula",
+            formula: ["/", "y", "x"],
+            variables: ["x", "y"],
+            numInputs: 2,
+            numOutputs: 1,
+            domain: null,
+            component: 0,
+        });
+        expect(f(0, 4)).toBe(Infinity);
+        expect(f(0, -4)).toBe(-Infinity);
+        expect(f(0, 0)).toBeNaN();
+        const at = (x0: number, y0: number) =>
+            slopeFieldData(f, {
+                ...sampling,
+                bounds: { xMin: x0, xMax: x0, yMin: y0, yMax: y0 },
+            });
+        const up = at(0, 2);
+        expect(up.dataX.slice(0, 2)).toEqual([0, 0]);
+        expect(up.dataY.slice(0, 2)).toEqual([1.5, 2.5]);
+        expect(at(0, 0).dataX.length).toBe(0);
+    });
 });
