@@ -16,7 +16,8 @@ with `renders` (`docs/tags/README.md`): its `width`, the CSS length it is drawn 
 **Statement.** An image is drawn at one of five sizes: `tiny` (70px), `small` (255px), `medium`
 (425px, the default), `large` (595px) and `full` (850px). `size` names one; `width`, as a length or
 a percentage of the full width, is drawn at the size nearest it, and one over `100%` is an error at the
-attribute, read as not written (DIAGNOSTICS-2.8).
+attribute, read as not written (DIAGNOSTICS-2.8). A width with no unit is in pixels, and one halfway
+between two sizes is drawn at the smaller, as a graph's is (graph.size).
 
 ```yaml case
 name: an image is drawn at a named size, or at the size nearest its width
@@ -96,6 +97,44 @@ expectedFailures:
             - 'after the load: no error at "width=\"150%\""'
 ```
 
+```yaml case
+name: a width with no unit is in pixels, and one halfway between two sizes is drawn at the smaller, for an image and a video
+principle: [image.size, video.size]
+doenetML: |
+    <image name="a" source="a.png" width="100"><shortDescription>a</shortDescription></image><image name="b" source="a.png" width="40%"><shortDescription>b</shortDescription></image><image name="c" source="a.png" width="60%"><shortDescription>c</shortDescription></image>
+    <video name="v" youtube="B7UmUX68KtE" width="40%"><shortDescription>v</shortDescription></video><video name="w" youtube="B7UmUX68KtE" width="100"><shortDescription>w</shortDescription></video>
+expect: { renders: { a: { width: 70px }, b: { width: 255px }, c: { width: 425px }, v: { width: 255px }, w: { width: 70px } } }
+```
+
+### image.placement: an image is a centered block unless `horizontalAlign` or `displayMode` says otherwise
+
+**Statement.** `horizontalAlign` is `center`, the default, `left` or `right`, and `displayMode` is
+`block`, the default, or `inline`, as for a graph (graph.layout). `$i.horizontalAlign` and `$i.displayMode` read
+them. Another word is an error at the attribute, read as not written (DIAGNOSTICS-2.8). A video's are the same.
+
+```yaml case
+name: horizontalAlign and displayMode of an image and a video are center and block unless written, and another word is an error at the attribute
+doenetML: |
+    <setup><image name="a"/><image name="b" horizontalAlign="left" displayMode="inline"/><image name="c" horizontalAlign="RIGHT" displayMode="block"/><image name="d" horizontalAlign="up" displayMode="wide"/></setup>
+    <setup><video name="v"/><video name="w" horizontalAlign="right" displayMode="inline"/><video name="x" horizontalAlign="down" displayMode="tall"/></setup>
+    <p name="p">$a.horizontalAlign $b.horizontalAlign $c.horizontalAlign $d.horizontalAlign|$a.displayMode $b.displayMode $c.displayMode $d.displayMode</p>
+    <p name="q">$v.horizontalAlign $w.horizontalAlign $x.horizontalAlign|$v.displayMode $w.displayMode $x.displayMode</p>
+expect:
+    showsOf: [{ name: p, shows: "center left right center|block inline block block" }, { name: q, shows: "center right center|block inline block" }]
+    diagnostics: [{ level: error, marks: horizontalAlign="up" }, { level: error, marks: displayMode="wide" }, { level: error, marks: horizontalAlign="down" }, { level: error, marks: displayMode="tall" }]
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "an info at the tag, not an error at the attribute"
+        fails:
+            - 'after the load: no error at "horizontalAlign=\"up\""'
+            - 'after the load: no error at "displayMode=\"wide\""'
+            - 'after the load: no error at "horizontalAlign=\"down\""'
+            - 'after the load: no error at "displayMode=\"tall\""'
+            - 'after the load: unexpected info doenet-i0048 at "<image name=\"d\" horizontalAlign=\"up\" displayMode=\"wide\"/>"'
+            - 'after the load: unexpected info doenet-i0048 at "<video name=\"x\" horizontalAlign=\"down\" displayMode=\"tall\"/>"'
+```
+
 ## Description
 
 ### image.description: an image is described by its `<description>`
@@ -121,8 +160,11 @@ expect:
 (ATTRIBUTES-1.1). From each code, `$i.licenseNames` is the license's name and `$i.licenseUrls` the
 link to its deed: `CC-BY` is "Creative Commons Attribution", `CC0` is "CC0 1.0 Public Domain
 Dedication". A versioned license links to its version 4.0, or to the version `licenseVersion` names;
-what a `licenseVersion` that isn't a version does is open. A code that isn't a license code is an
-error at `licenseCodes`, and the image is made as if the attribute weren't written.
+a license that has no versions (`MIT`, `CC0`) ignores it.
+What a `licenseVersion` that isn't a version does is open. A code that isn't a license code is an
+error at `licenseCodes`, and the image is made as if the attribute weren't written. With no codes,
+`licenseName` and `licenseUrl` give one license, in the same two lists: a name with no link has an empty one, and a link with
+no name is no license. With codes, neither is read.
 
 What `$i.licenseCodes` reads back as, in which case, and the credit sentence the viewer draws in the
 image's description are open: the sentence needs a `renders` field.
@@ -164,4 +206,30 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "licenseCodes=\"CC-BY bogus\""'
             - "after the load: unexpected info doenet-i0021"
+```
+
+```yaml case
+name: two codes give two licenses, a license with no versions ignores licenseVersion, and licenseName and licenseUrl are the one license only with no codes written
+doenetML: |
+    <setup><image name="a" licenseCodes="CC-BY-SA CC0" licenseVersion="3.0"/><image name="b" licenseCodes="MIT" licenseVersion="3.0"/><image name="c" licenseName="Mine" licenseUrl="https://example.com/l"/><image name="d" licenseCodes="CC-BY" licenseName="Mine" licenseUrl="https://example.com/l"/><image name="e" licenseName="Mine"/><image name="f" licenseUrl="https://example.com/l"/></setup>
+    <p name="p">[$a.licenseNames] [$b.licenseNames] [$c.licenseNames] [$d.licenseNames] [$e.licenseNames] [$f.licenseNames]</p>
+    <p name="q">[$a.licenseUrls] [$b.licenseUrls] [$c.licenseUrls] [$d.licenseUrls] [$e.licenseUrls] [$f.licenseUrls]</p>
+expect:
+    showsOf:
+        - { name: p, shows: "[Creative Commons Attribution-ShareAlike, CC0 1.0 Public Domain Dedication] [MIT License] [Mine] [Creative Commons Attribution] [Mine] []" }
+        - { name: q, shows: "[https://creativecommons.org/licenses/by-sa/3.0/, https://creativecommons.org/publicdomain/zero/1.0/] [https://opensource.org/license/mit] [https://example.com/l] [https://creativecommons.org/licenses/by/4.0/] [] []" }
+```
+
+```yaml case
+name: with licenseCodes that aren't license codes, licenseName and licenseUrl are the license
+doenetML: |
+    <setup><image name="a" licenseCodes="bogus" licenseName="Mine" licenseUrl="https://example.com/l"/></setup><p name="p">[$a.licenseNames] [$a.licenseUrls]</p>
+expect: { showsOf: [{ name: p, shows: "[Mine] [https://example.com/l]" }], diagnostics: [{ level: error, marks: licenseCodes="bogus" }] }
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "an info at the tag, not an error at the attribute"
+        fails:
+            - 'after the load: no error at "licenseCodes=\"bogus\""'
+            - 'after the load: unexpected info doenet-i0021 at "<image name=\"a\" licenseCodes=\"bogus\" licenseName=\"Mine\" licenseUrl=\"https://example.com/l\"/>"'
 ```

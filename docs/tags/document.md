@@ -109,6 +109,31 @@ doenetML: <document name="d"><p>[$d.creditAchieved]</p></document>
 expect: { shows: "[1]" }
 ```
 
+```yaml case
+name: a problem of weight 0 counts for nothing in the document, beside answers and problems that weigh
+doenetML: |
+    <document name="d"><answer name="x">1</answer><answer weight="0">1</answer><problem><answer name="y">1</answer></problem><problem name="p0" weight="0"><answer name="b">1</answer></problem><problem><answer>1</answer></problem>
+    <p name="p">$d.creditAchieved $p0.creditAchieved</p></document>
+expect: { showsOf: [{ name: p, shows: "0 0" }] }
+steps:
+    - { do: typeMath, name: b, value: "1", expect: {} }
+    - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "0 1" }] } }
+    - { do: typeMath, name: x, value: "1", expect: {} }
+    - { do: submit, name: x, expect: { showsOf: [{ name: p, shows: "0.333 1" }] } }
+    - { do: typeMath, name: y, value: "1", expect: {} }
+    - { do: submit, name: y, expect: { showsOf: [{ name: p, shows: "0.667 1" }] } }
+```
+
+```yaml case
+name: the document's credit follows an answer beside a group and a setup its award reads from
+doenetML: |
+    <document name="d"><setup><math name="m1">x</math></setup><group><math name="m2">$m1</math></group><answer name="a"><award>$m2</award></answer><p name="p">$d.creditAchieved</p></document>
+expect: { showsOf: [{ name: p, shows: "0" }] }
+steps:
+    - { do: typeMath, name: a, value: x, expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "1" }] } }
+```
+
 ## Content
 
 ### document.short-description: a document takes no `<shortDescription>`

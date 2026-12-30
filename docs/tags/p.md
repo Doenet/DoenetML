@@ -12,7 +12,7 @@ there; a child written in a `<p>` where it can't be is a warning (DIAGNOSTICS-2.
 ### p.content: a paragraph draws its content, and its `text` is that content's text
 
 **Statement.** A `<p>` draws what it holds, in order: text, inline markup, values, inputs, and a
-list. `$p.text` is the text of what it draws.
+list. `$p.text` is the text of what it draws, where a line break (`<br/>`) is a space.
 
 ```yaml case
 name: a paragraph draws its content in order
@@ -42,4 +42,17 @@ expect:
     shows: Hello x
     references:
         - { ref: $p.text, value: Hello x }
+```
+
+```yaml case
+name: a line break in a paragraph is a space in its text
+doenetML: <p name="a">Hello<br/>there</p><p name="p">$a.text</p>
+expect: { showsOf: [{ name: p, shows: Hello there }] }
+expectedFailures:
+    cells:
+        ref: "#3837"
+        reason: "the text isn't known, with a warning"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected warning cells-unsupported at "<p name=\"a\">Hello<br/>there</p>"'
 ```

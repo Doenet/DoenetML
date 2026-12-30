@@ -452,6 +452,24 @@ expectedFailures:
             - "after step 1 (choose): p shows"
 ```
 
+```yaml case
+name: a vector's displacement and a polyline's vertices are a vector and points, also in a case not shown, and a coordinate of a vertex is a math
+doenetML: |
+    <setup><polyline name="pl" vertices="(1,2) (3,4)"/><vector name="v" displacement="(1,2)"/></setup><booleanInput name="b"/>
+    <conditionalContent><case condition="$b"><text extend="$v.displacement"/><text extend="$pl.vertices[1]"/></case></conditionalContent>
+    <p name="p"><point extend="$pl.vertices[2]"/> <math extend="$pl.vertices[2][1]"/></p>
+expect:
+    showsOf: [{ name: p, shows: "(3,4) 3" }]
+    diagnostics: [{ level: error, marks: '<text extend="$v.displacement"/>' }, { level: error, marks: '<text extend="$pl.vertices[1]"/>' }]
+```
+
+```yaml case
+name: a spreadsheet's cells are a block of cells, and one row of them a row, so a text made from either is an error
+doenetML: <spreadsheet name="s" minNumRows="2" minNumColumns="2"><cell>a</cell><cell>b</cell></spreadsheet><p><text extend="$s.cells"/><text extend="$s.cells[1]"/></p>
+expect:
+    diagnostics: [{ level: error, marks: '<text extend="$s.cells"/>' }, { level: error, marks: '<text extend="$s.cells[1]"/>' }]
+```
+
 ### TYPES-2.2: an answer's responses may differ in type, each decided at load
 
 **Rule.** An answer's responses are reached by name, and each has its own type, decided at load:
@@ -940,6 +958,45 @@ steps:
     - { do: submit, name: d, expect: { showsOf: [{ name: s, shows: "false 0" }], diagnostics: *d } }
 ```
 
+```yaml case
+name: a list input's field is a list, held by the answer or by a considerAsResponses, so a math made from it is an error
+principle: [TYPES-2.2, ANSWERS-1.2]
+doenetML: |
+    <answer name="a"><mathInput name="mi" list/><award><when>$mi = <list>1 2</list></when></award></answer>
+    <mathInput name="mj" list/><answer name="b"><considerAsResponses>$mj</considerAsResponses><award><when>$mj = <list>1 2</list></when></award></answer>
+    <p name="p">[$a.currentResponses.mi] [$b.currentResponses.mj]</p>
+    <p><math extend="$a.currentResponses.mi"/><math extend="$b.currentResponse"/></p>
+expect:
+    showsOf: [{ name: p, shows: "[] []" }]
+    diagnostics: [{ level: error, marks: '<math extend="$a.currentResponses.mi"/>' }, { level: error, marks: '<math extend="$b.currentResponse"/>' }]
+steps:
+    - { do: typeMath, name: mi, value: "1,2", expect: {} }
+    - { do: typeMath, name: mj, value: "3,4", expect: { showsOf: [{ name: p, shows: "[1, 2] [3, 4]" }] } }
+expectedFailures:
+    cells:
+        ref: "#5847"
+        reason: "the math is the list, with no error"
+        fails:
+            - 'no error at "<math extend=\"$a.currentResponses.mi\"/>"'
+            - 'no error at "<math extend=\"$b.currentResponse\"/>"'
+```
+
+```yaml case
+name: a vector's displacement, a polygon's and a polyline's vertices, a line's points, a spreadsheet's cells and a matrix input's matrix are responses of their own type, so a text made from one is an error, a point or a math where its type is that
+principle: [TYPES-2.2, TYPES-2.1]
+doenetML: |
+    <setup><vector name="v" displacement="(1,2)"/><polygon name="pg" vertices="(0,0) (1,1) (1,0)"/><polyline name="pl" vertices="(1,2) (3,4)"/><line name="l" through="(5,6) (7,9)"/></setup>
+    <answer name="a"><considerAsResponses>$v.displacement</considerAsResponses><award><when>true</when></award></answer>
+    <answer name="b"><considerAsResponses>$pg.vertices[2]</considerAsResponses><award><when>true</when></award></answer>
+    <answer name="c"><considerAsResponses>$l.points[1]</considerAsResponses><award><when>true</when></award></answer>
+    <answer name="d"><considerAsResponses>$pl.vertices[2][1]</considerAsResponses><award><when>true</when></award></answer>
+    <p name="p"><point extend="$b.currentResponse"/> <point extend="$c.currentResponse"/> <math extend="$d.currentResponse"/></p>
+    <p><text extend="$a.currentResponse"/><text extend="$b.currentResponse"/><text extend="$c.currentResponse"/></p>
+expect:
+    showsOf: [{ name: p, shows: "(1,1) (5,6) 3" }]
+    diagnostics: [{ level: error, marks: '<text extend="$a.currentResponse"/>' }, { level: error, marks: '<text extend="$b.currentResponse"/>' }, { level: error, marks: '<text extend="$c.currentResponse"/>' }]
+```
+
 ### TYPES-2.3: a type that can't be decided is an error at load
 
 **Rule.** Where what is written doesn't decide a type, a reference that needs it is an error at
@@ -1015,6 +1072,30 @@ expect:
     diagnostics:
         - { level: error, marks: <point extend="$a"/>, code: doenet-e0091 }
         - { level: error, marks: <text extend="$a"/>, code: doenet-e0091 }
+```
+
+```yaml case
+name: an answer whose responses aren't typed, as a conditional with no else is among them, grades and records them
+doenetML: |
+    <booleanInput name="b"/><answer name="a"><considerAsResponses><conditionalContent><case condition="$b"><math>x</math></case></conditionalContent><text>a</text></considerAsResponses><award><when>true</when></award></answer>
+    <p name="p">$a.creditAchieved $a.numSubmissions</p><p>$a</p>
+expect: { showsOf: [{ name: p, shows: "0 0" }], diagnostics: [{ level: error, marks: $a }] }
+steps:
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "1 1" }] } }
+```
+
+```yaml case
+name: a reference to responses that aren't typed, in a choice, is the one error, and what the choice input holds is then decided
+doenetML: |
+    <answer name="a"><award><when><repeat for="1 2" valueName="v"><math isResponse>$v</math></repeat><text isResponse>hi</text></when></award></answer>
+    <choiceInput name="ci"><choice>$a.currentResponses</choice><choice><math>x</math></choice></choiceInput><p name="p">$ci</p>
+expect: { diagnostics: [{ level: error, marks: $a.currentResponses }] }
+expectedFailures:
+    cells:
+        ref: "#5848"
+        reason: "an error at the choice input too"
+        fails:
+            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"ci\"><choice>$a.currentResponses</choice><choice><math>x</math></choice></choiceInput>"'
 ```
 
 ### TYPES-2.4: saved state never decides a type

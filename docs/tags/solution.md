@@ -204,3 +204,19 @@ expect: { renders: { sec2.sol: { open: false } } }
 steps:
     - { do: open, name: sec2.sol, expect: { showsOf: [{ name: q, shows: x }] } }
 ```
+
+```yaml case
+name: a solution shown again by a bare reference opens and closes on its own
+doenetML: <section><solution name="s"><p>One</p></solution></section><section>$s</section>
+expect: { shows: "" }
+steps:
+    - { do: open, name: s, expect: { shows: One, renders: { s: { open: true } } } }
+    - { do: reload, expect: { shows: One } }
+expectedFailures:
+    js:
+        ref: "#4132"
+        reason: "the reference opens with its source"
+        fails:
+            - "after step 1 (open): shows"
+            - "after step 2 (reload): shows"
+```

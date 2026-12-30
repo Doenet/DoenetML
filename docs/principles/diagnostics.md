@@ -6489,6 +6489,44 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0104 at "$c[1]"'
 ```
 
+```yaml case
+name: an index into an empty group, or into a group that holds only one, is an error
+doenetML: <group name="e"/><group name="f">$e</group><p>[$e[1]] [$f[1]]</p>
+expect: { shows: "[⟦⟧] [⟦⟧]", diagnostics: [{ level: error, marks: "$e[1]" }, { level: error, marks: "$f[1]" }] }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning, and a blank"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$e[1]"'
+            - 'after the load: no error at "$f[1]"'
+            - 'after the load: unexpected warning doenet-w0188 at "$e[1]"'
+            - 'after the load: unexpected warning doenet-w0188 at "$f[1]"'
+```
+
+```yaml case
+name: an index through a group of a group that holds a conditional is an info at load, which stays once a case is shown
+principle: [DIAGNOSTICS-2.7, CHOICES-1.8]
+doenetML: |
+    <booleanInput name="b"/><conditionalContent name="c" hide><case condition="$b"><math>(1,2)</math></case></conditionalContent><group name="g" hide>$c</group><group name="h" hide>$g</group><p name="p">[$h[1]]</p>
+expect: { showsOf: [{ name: p, shows: "[＿]" }], diagnostics: [{ level: info, marks: "$h[1]" }] }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "[1]" }], diagnostics: [{ level: info, marks: "$h[1]" }] } }
+expectedFailures:
+    js:
+        ref: "#4675"
+        reason: "a warning, which stays once the case is shown"
+        fails:
+            - 'no info at "$h[1]"'
+            - 'unexpected warning doenet-w0104 at "$h[1]"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$h[1]"'
+```
+
 ### DIAGNOSTICS-2.8: an attribute that can't be honored is an error; one that is ignored is a warning
 
 **Rule.**
@@ -7642,6 +7680,14 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0145 at "<sort type=\"bad\">c a b</sort>"'
             - 'after the load: unexpected warning doenet-w0145 at "<sortIndices type=\"bad\">c a b</sortIndices>"'
             - 'after the load: unexpected warning doenet-w0145 at "<shuffle type=\"bad\">a</shuffle>"'
+```
+
+```yaml case
+name: an attribute a document doesn't have is an error at the attribute, and the document is made
+doenetML: <document name="d" foo="bar" uniqueVariants="false"><p name="p">hi</p></document>
+expect:
+    showsOf: [{ name: p, shows: hi }]
+    diagnostics: [{ level: error, marks: foo="bar" }, { level: error, marks: uniqueVariants="false" }]
 ```
 
 ---

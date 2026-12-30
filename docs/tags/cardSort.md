@@ -297,6 +297,33 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0002 at "<response>y</response>"'
 ```
 
+```yaml case
+name: a pile of two cards, one hidden, is no pile of two, and nor are cards all hidden, or an info where an input hides one
+doenetML: |
+    <booleanInput name="h"/>
+    <cardSort name="a"><label>a</label><pile><card>p</card><card hide>q</card></pile><card>r</card></cardSort>
+    <cardSort name="b"><label>b</label><pile><card hide>p</card><card hide>q</card></pile></cardSort>
+    <cardSort name="c"><label>c</label><pile><card>p</card><card hide="$h">q</card></pile></cardSort>
+expect:
+    diagnostics:
+        - { level: warning, marks: <cardSort name="a"><label>a</label><pile><card>p</card><card hide>q</card></pile><card>r</card></cardSort> }
+        - { level: warning, marks: <cardSort name="b"><label>b</label><pile><card hide>p</card><card hide>q</card></pile></cardSort> }
+        - { level: info, marks: <cardSort name="c"><label>c</label><pile><card>p</card><card hide="$h">q</card></pile></cardSort> }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'after the load: no info at "<cardSort name=\"c\"><label>c</label><pile><card>p</card><card hide=\"$h\">q</card></pile></cardSort>"'
+    cells:
+        ref: "#5856, #5180"
+        reason: "no warning, and no info at load"
+        fails:
+            - 'after the load: no warning at "<cardSort name=\"a\"><label>a</label><pile><card>p</card><card hide>q</card></pile><card>r</card></cardSort>"'
+            - 'after the load: no warning at "<cardSort name=\"b\"><label>b</label><pile><card hide>p</card><card hide>q</card></pile></cardSort>"'
+            - 'after the load: no info at "<cardSort name=\"c\"><label>c</label><pile><card>p</card><card hide=\"$h\">q</card></pile></cardSort>"'
+```
+
 ## Open items
 
 - **Every card hidden**: not stated. The JavaScript core warns that every card is hidden (`w0241`),

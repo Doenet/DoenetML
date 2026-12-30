@@ -4189,6 +4189,25 @@ expectedFailures:
             - 'unexpected error cells-banned at "<select><option selectWeight=\"$t.ownNumber\"><section/></option></select>"'
 ```
 
+```yaml case
+name: an index from an input into a repeat in its own template, which could reach the paragraph that holds it, is an error at the reference at load, in a copy too
+principle: [NAMES-1.7, DIAGNOSTICS-1.1]
+doenetML: |
+    <mathInput name="n" prefill="1"/>
+    <group name="g"><repeat name="r" for="1 2" valueName="v"><conditionalContent><case condition="$v=1"><text>one</text></case><else><p>hi [$r[$n]]</p></else></conditionalContent></repeat></group><group copy="$g"/>
+    <p name="end">end</p>
+expect: &e { showsOf: [{ name: end, shows: end }], diagnostics: [{ level: error, marks: "$r[$n]" }] }
+steps:
+    - { do: typeMath, name: n, value: "2", expect: *e }
+expectedFailures:
+    js:
+        ref: "#5850"
+        reason: "no error at load, and a warning once the index names the paragraph"
+        fails:
+            - 'no error at "$r[$n]"'
+            - 'after step 1 (typeMath): unexpected warning doenet-e0005 at "$r[$n]"'
+```
+
 ---
 
 ```yaml case
