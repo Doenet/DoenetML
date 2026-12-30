@@ -22,7 +22,10 @@ fn modes(src: &str) -> Vec<(String, String)> {
                 html_id,
                 properties,
                 ..
-            } => Some((html_id.clone()?, properties.get("renderMode")?.as_str()?.to_string())),
+            } => Some((
+                html_id.clone()?,
+                properties.get("renderMode")?.as_str()?.to_string(),
+            )),
             _ => None,
         })
         .collect();

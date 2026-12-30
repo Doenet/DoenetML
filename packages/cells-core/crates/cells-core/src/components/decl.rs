@@ -1579,7 +1579,7 @@ pub enum ListItemRole {
     /// that renders, its title aside.
     Section,
     /// A wrapper (`<div>`, `<figure>`): forwards a lead to its first child
-    /// that renders, a label or caption aside.
+    /// that renders, a caption aside.
     Wrapper,
     /// An `<answer>`: forwards a lead to its first block choice input.
     Answer,
@@ -1592,7 +1592,7 @@ pub enum ListItemRole {
     Choices,
     /// A lead that asks for its first line (`baseline`): a paragraph.
     Baseline,
-    /// What names its container and never leads (a label, a caption).
+    /// What names its container and never leads (a figure's caption).
     Naming,
     /// A section's title, which never leads it.
     Title,

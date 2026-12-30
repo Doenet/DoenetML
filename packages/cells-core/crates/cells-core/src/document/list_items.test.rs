@@ -67,3 +67,15 @@ fn an_inline_answer_of_choices_leads_no_list_item() {
     assert_eq!(doc.list_item_targets(ans2).len(), 1);
     assert_eq!(doc.list_item_inline_alignment(ans2), "flex-start");
 }
+
+/// A `<label>` that leads a `<div>` labels nothing and is drawn there, so
+/// the number is on its line, not at the graph's top (li.number-place,
+/// #5810); a figure's caption is passed over.
+#[test]
+fn a_label_leading_a_div_puts_the_number_on_its_line() {
+    let doc = load(r#"<ol><li name="a"><div><label>x</label><graph/></div></li><li name="b"><figure><caption>c</caption><graph/></figure></li></ol>"#).unwrap();
+    let a = doc.resolve_path("a").unwrap();
+    let b = doc.resolve_path("b").unwrap();
+    assert_eq!(doc.first_child_list_item_alignment(a), "baseline");
+    assert_eq!(doc.first_child_list_item_alignment(b), "flex-start");
+}

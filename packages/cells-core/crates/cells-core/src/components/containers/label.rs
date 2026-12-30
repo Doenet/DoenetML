@@ -18,7 +18,9 @@ component! {
     flags: [container, copyable],
     reads_as: Text,
     structure: Transparent,
-    list_item: Naming,
+    // No wrapper it may be written in (a `<div>`, a `<figure>`) takes a
+    // label, so one there labels nothing and is drawn, leading it
+    // (li.number-place, #5810).
     default_prop: value,
     props {
         value: by_planner { text },
