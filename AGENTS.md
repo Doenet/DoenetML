@@ -29,7 +29,7 @@ The editor itself is **`packages/doenetml-editor`** (`@doenet/doenetml-editor`, 
 ### Connected Packages
 - **`@doenet/prefigure`** — backend for executing Python/computation-heavy activities
 - **`@doenet/standalone`, `@doenet/doenetml-iframe`** — bundled variants of the main library for different hosting scenarios
-- **`@doenet/doenetml-headless`** — runs a document in plain Node, with no browser: grades a saved state, checks a document, drives its inputs; a CLI too. It depends only on the `HeadlessCore` interface in `@doenet/utils`, which the JavaScript worker implements (`@doenet/doenetml-worker-javascript/headless`). See [`packages/doenetml-headless/README.md`](packages/doenetml-headless/README.md)
+- **`@doenet/doenetml-headless`** — runs a document in plain Node, with no browser: grades a saved state, checks a document, drives its inputs; a CLI too. It depends only on the `HeadlessCore` interface in `@doenet/utils`, and runs the cells core's (`packages/doenetml-worker/src/cells/headless.ts`) unless given another, such as the JavaScript core's (`@doenet/doenetml-worker-javascript/headless`). See [`packages/doenetml-headless/README.md`](packages/doenetml-headless/README.md)
 - **`@doenet/codemirror`** — code editor integration
 - **`@doenet/ui-components`** — reusable UI components (used across doenetml, prefigure, etc.)
 - **`@doenet/i18n`** — message catalogs (Fluent `.ftl`) and the translator/locale-negotiation utilities shared by the viewer, the worker, and the LSP. See [`packages/i18n/README.md`](packages/i18n/README.md); run `npm run lint:i18n` after touching a catalog.

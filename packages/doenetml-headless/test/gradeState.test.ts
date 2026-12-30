@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { gradeState, HeadlessError, loadDefaultCoreFactory } from "../src";
 import { answerIdx, stateAfter, submitAnswerAt, typeMath } from "./helpers";
-import { failsOnCells } from "./knownFailures";
 
 /** The `data_format_version` the default core writes and reads. */
 const data_format_version = (await loadDefaultCoreFactory()).dataFormatVersion;
@@ -303,15 +302,7 @@ describe("gradeState", () => {
             // variant there is.
             const state = await stateAfter(twoAnswers, async () => {});
             const coreInfo = JSON.parse(state.coreInfo as string);
-            // Where each core records the variant (`gradeState` reads both).
-            if (typeof coreInfo.variantIndex === "number") {
-                coreInfo.variantIndex = 2;
-            } else {
-                coreInfo.generatedVariantString = JSON.stringify({
-                    ...JSON.parse(coreInfo.generatedVariantString),
-                    index: 2,
-                });
-            }
+            coreInfo.variantIndex = 2;
             const error = await refusal(
                 gradeState(twoAnswers, 2, {
                     ...state,

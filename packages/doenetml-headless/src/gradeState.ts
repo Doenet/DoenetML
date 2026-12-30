@@ -17,8 +17,7 @@ export type GradeStateOptions = {
      * that records a different attempt is refused.
      */
     attemptNumber?: number;
-    /** The core to run. Defaults to the cells core; pass
-     * `javascriptCoreFactory` for the JavaScript core. */
+    /** The core to run, in place of the cells core. */
     coreFactory?: HeadlessCoreFactory;
 };
 
@@ -233,8 +232,9 @@ async function checkSavedState({
 
     await checkCid(state, doenetML);
 
-    // The JavaScript core records the variant in `generatedVariantString`;
-    // the cells core, as `variantIndex`.
+    // The cells core records the variant as `variantIndex`; the JavaScript
+    // core, which a caller may pass as `coreFactory`, in
+    // `generatedVariantString`.
     let savedVariantIndex: unknown;
     try {
         const coreInfo = JSON.parse(state.coreInfo);

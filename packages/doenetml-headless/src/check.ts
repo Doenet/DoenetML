@@ -10,8 +10,7 @@ export type CheckOptions = {
     variantIndex?: number;
     /** Viewer flags to run the document with. */
     flags?: Record<string, unknown>;
-    /** The core to run. Defaults to the cells core; pass
-     * `javascriptCoreFactory` for the JavaScript core. */
+    /** The core to run, in place of the cells core. */
     coreFactory?: HeadlessCoreFactory;
 };
 
