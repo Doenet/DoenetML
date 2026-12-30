@@ -318,17 +318,6 @@ expect: { showsOf: [{ name: p, shows: "\\frac{2}{3}|\\frac{2}{3}|\\frac{2}{3}|\\
 steps:
     - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "\\frac{4}{3}|\\frac{4}{3}|\\frac{2}{3}|\\frac{2}{3}" }] } }
     - { do: click, name: v, expect: { showsOf: [{ name: p, shows: "\\frac{1}{3}|\\frac{1}{3}|\\frac{2}{3}|\\frac{2}{3}" }] } }
-expectedFailures:
-    cells:
-        ref: "#4905"
-        reason: "an extend of a fraction input is refused, as its boxes aren't shared"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-unsupported at "<fractionInput name=\"e\" extend=\"$fr\"/>"'
-            - "after step 1 (click): p shows"
-            - 'after step 1 (click): unexpected error cells-unsupported at "<fractionInput name=\"e\" extend=\"$fr\"/>"'
-            - "after step 2 (click): p shows"
-            - 'after step 2 (click): unexpected error cells-unsupported at "<fractionInput name=\"e\" extend=\"$fr\"/>"'
 ```
 
 ```yaml case

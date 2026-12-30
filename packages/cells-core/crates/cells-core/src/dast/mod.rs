@@ -1567,6 +1567,117 @@ impl Dast {
         }
     }
 
+    /// Writes each extend of a fraction input that holds nothing of its
+    /// own (`<fractionInput extend="$fr"/>`) as one bound to it
+    /// (`bindValueTo="$fr"`), with each attribute its source writes and it
+    /// doesn't: the same input again (REFERENCES-1.3), with boxes of its
+    /// own, each a part of its source's value, which typing in either
+    /// writes (#4905). Outlining makes no boxes for an extend that writes
+    /// nothing, which would be drawn with none.
+    pub(crate) fn write_fraction_input_extends(&mut self) {
+        let found = self.fraction_input_extends();
+        if found.is_empty() {
+            return;
+        }
+        if self.document.is_none() {
+            self.document = Some(DocumentPart {
+                nodes: self.len(),
+                path: self.path.len(),
+                hash: self.hash_all(),
+            });
+        }
+        let bind = self.intern_late("bindValueTo");
+        for (n, extend, source) in found {
+            let own: Vec<StrId> = self.attrs(n).map(|a| self.attr_name[a.index()]).collect();
+            let taken: Vec<usize> = self
+                .attrs(source)
+                .map(|a| a.index())
+                .filter(|&a| {
+                    let name = self.strings.get(self.attr_name[a]);
+                    !own.contains(&self.attr_name[a])
+                        && !crate::dast::is_extend_attr(name)
+                        && !matches!(
+                            name,
+                            "name"
+                                | "bindValueTo"
+                                | "prefill"
+                                | "prefillNumerator"
+                                | "prefillDenominator"
+                        )
+                })
+                .collect();
+            let i = n.index();
+            let (s, c) = (self.a_start[i] as usize, self.a_count[i] as usize);
+            self.a_start[i] = self.attr_name.len() as u32;
+            self.a_count[i] = (c + taken.len()) as u32;
+            for a in (s..s + c).chain(taken.iter().copied()) {
+                let name = if a == extend.index() {
+                    bind
+                } else {
+                    self.attr_name[a]
+                };
+                self.attr_name.push(name);
+                self.attr_c_start.push(self.attr_c_start[a]);
+                self.attr_c_count.push(self.attr_c_count[a]);
+                self.attr_read.push();
+                if a < s + c && self.attr_read.get(a) {
+                    self.attr_read.mark(self.attr_name.len() - 1);
+                }
+            }
+        }
+    }
+
+    /// What [`Self::write_fraction_input_extends`] writes again: each
+    /// `<fractionInput>` with no content (its label and descriptions
+    /// aside) and no `bindValueTo` whose `extend` is one bare reference
+    /// naming the one `<fractionInput>` written with that name, with that
+    /// attribute and that input.
+    pub(crate) fn fraction_input_extends(&self) -> Vec<(NodeId, AttrId, NodeId)> {
+        let inputs = || {
+            NodeId::below(self.len())
+                .filter(|&n| self.kind(n) == NodeKind::Element && self.str(n) == "fractionInput")
+        };
+        let mut names: crate::fx::HashMap<&str, (usize, NodeId)> = Default::default();
+        for n in inputs() {
+            if let Some(name) = self.written_name(n) {
+                let e = names.entry(name).or_insert((0, n));
+                e.0 += 1;
+            }
+        }
+        if names.is_empty() {
+            return Vec::new();
+        }
+        inputs()
+            .filter(|&n| {
+                self.attr(n, "bindValueTo").is_none()
+                    && self.children(n).iter().all(|&c| {
+                        self.kind(c) == NodeKind::Text && self.str(c).trim().is_empty()
+                            || self.kind(c) == NodeKind::Element
+                                && matches!(
+                                    self.str(c),
+                                    "label" | "shortDescription" | "description"
+                                )
+                    })
+            })
+            .filter_map(|n| {
+                let a = self.attrs(n).find(|&a| self.attr_name(a) == "extend")?;
+                let &[m] = self.attr_children(a) else {
+                    return None;
+                };
+                if self.kind(m) != NodeKind::Macro || self.macro_has_index(m) {
+                    return None;
+                }
+                let [name] = self.macro_path(m) else {
+                    return None;
+                };
+                match names.get(self.strings.get(*name).trim()) {
+                    Some(&(1, source)) if source != n => Some((n, a, source)),
+                    _ => None,
+                }
+            })
+            .collect()
+    }
+
     /// The id of `s` in the string table, written there if it is new: a
     /// walk of the table, for the few strings loading changes.
     fn intern_late(&mut self, s: &str) -> StrId {
