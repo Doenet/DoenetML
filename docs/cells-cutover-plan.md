@@ -331,10 +331,12 @@ doesn't undo what was published ([Rolling back](#rolling-back)).
    from `0.9.0-alpha1` to the group's. Point the paths PR 7 changed in the root
    `package.json`, `publish.yml`, `validate-tag-versions.mjs`, `setup.py` and
    `transform-package-json.test.mjs` back at `packages/doenetml`; otherwise the
-   release builds the legacy package. Leave `test:doenetml-cypress` and its
-   screenshots path in `ci.yml` on the legacy package, which has those specs. The
-   version must change before Changesets sees it: with 0.9 in the fixed group,
-   the whole group became `0.9.0-alpha.0` in my test.
+   release builds the legacy package. Do the same for the wireit dependencies of
+   what now uses the new package, and for `docs-nextra`'s fonts path. Leave
+   `test:doenetml-cypress` and its screenshots path in `ci.yml` on the legacy
+   package, which has those specs. The version must change before Changesets
+   sees it: with 0.9 in the fixed group, the whole group became `0.9.0-alpha.0`
+   in my test.
 2. **Prerelease mode.** In one commit, run `npx changeset pre enter alpha`, set
    every package in the group to `0.8.0-alpha.0`, and update the lockfile
    (`docs/RELEASING.md`, "Cutting a prerelease"). Changesets numbers

@@ -314,7 +314,7 @@ JavaScript core and the legacy viewer are retired, not at the switch:
   `failsOnCells` left (#2952).
 - **The language server** (`@doenet/lsp`): `src/rust-core.ts` and the `doenetWorkerUrl`
   path in `src/features/validate.ts`, used only by hosts that give no `cellsWasmUrl`
-  (the legacy `EditorViewer`, `doenetml-editor/src/EditorViewer/EditorViewer.tsx`, and the dev
+  (the shared `EditorViewer`, `doenetml-editor/src/EditorViewer/EditorViewer.tsx`, and the dev
   sites of `parser`, `v06-to-v07`, `lsp-tools`, `doenetml-to-pretext` and
   `doenetml-print`); `@doenet/codemirror`'s `setDoenetWorkerUrl`; and the VS Code
   extension's worker blob (`vscode-extension/src/extension/index.ts`), which passes
