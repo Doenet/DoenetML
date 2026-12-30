@@ -1065,7 +1065,9 @@ since a tag needs one component.
 An attribute that takes one value, given a reference to a `<group>` or a `<conditionalContent>` that
 holds nothing as the whole of it (`xMin="$e"`), is as if it were written empty: read as not written,
 with a warning at the attribute (DIAGNOSTICS-2.8), or, where it may hold something later, an info
-there, at load (DIAGNOSTICS-2.2). It is so for every such attribute.
+there, at load (DIAGNOSTICS-2.2). It is so for every such attribute, but one that isn't read as not
+written when it is empty: a number a selection needs, such as `numToSelect`, is an error (CHOICES-2.5),
+and the `replacement` of a text `<substitute>` is an empty text (DIAGNOSTICS-2.8).
 
 Whether a `<group>` or a case holds one component is decided at load, so a `<conditionalContent>`
 that could show something counts there also while it shows nothing.

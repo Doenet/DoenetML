@@ -678,18 +678,19 @@ a kind reads a reference the same way:
 `true` and `false` written in the attribute itself are plain text, read as ATTRIBUTES-1.1 says.
 
 **Which attributes take both.** An attribute takes words, and `true` or `false`, when it is a yes-or-no
-choice whose yes comes in several forms: `true` is the usual form, and `false` is no. One with no such
-yes and no, as a size, a position or a line style, takes words only. These take both:
+choice whose yes comes in several forms, one of them the usual one: `true` is that form, and `false` is
+no. Any other takes words only: a size, a position, a line style, or a border in a table, which may be
+`none` but has no usual weight. These take both:
 
 | Attribute | of | `true` | `false` |
 | --- | --- | --- | --- |
-| `simplify` | a `<math>` and the tags that give one, `<function>`, `<substitute>`, `<updateValue>` | `full` | `none` |
-| `simplifyOnCompare` | a `<boolean>`, its operators and tests, `<answer>`, `<award>` | `full` | `none` |
+| `simplify` | `<math>`, `<function>` and the tags that give one, as `<sum>` and `<derivative>` do; `<interval>`, `<subsetOfReals>`, `<periodicSet>`, `<matrix>`, `<evaluate>`, `<substitute>`, `<updateValue>` | `full` | `none` |
+| `simplifyOnCompare` | `<boolean>`, the logical operators and the tests, as `<and>` and `<matchesPattern>`, `<answer>`, `<award>`, `<when>` | `full` | `none` |
 | `sort` | `<selectFromSequence>`, `<selectPrimeNumbers>` | `increasing` | `unsorted` |
 | `grid` | `<graph>` | `medium` | `none` |
 | `displayXAxis`, `displayYAxis` | `<graph>` | `full` | `none` |
 | `addControls` | `<graph>` | `all` | `none` |
-| | `<point>` | `both` | `none` |
+| | `<point>`, `<endpoint>`, `<equilibriumPoint>` | `both` | `none` |
 | | `<vector>` | `displacement` | `none` |
 | | `<lineSegment>` | `endpoints` | `none` |
 | | `<polygon>`, `<triangle>` | `center` | `none` |
@@ -710,9 +711,13 @@ yes and no, as a size, a position or a line style, takes words only. These take 
 - `grid` also takes two numbers, each of which may be a reference (`grid="$a $b"`, graph.grid). A text
   that holds two numbers is none of its words.
 - `displaySmallAsZero` is a yes-or-no choice whose yes is a number: `true` is `1e-14` and `false` is `0`.
-  A boolean stands for these, and any other reference is read as a number attribute reads it.
-- A selection's `sort` takes only a reference the load can read (CHOICES-2.6).
-- An attribute that takes no reference at all is TYPES-2.5's.
+  A boolean stands for these, and any other reference is read as a number attribute reads it. So does
+  one in a `credit`, for `1` and `0` (VALUES-1.4).
+- A `condition` that can't be used isn't read as not written, which would show the case: the case isn't
+  shown (DIAGNOSTICS-2.8).
+- A selection's `sort`, `withReplacement` and `coprime` take only a reference the load can read
+  (CHOICES-2.6).
+- The attributes that take no reference at all, such as `selectMultiple`, are listed in ATTRIBUTES-1.2.
 
 **Why.** An author who knows how one attribute reads a reference knows how all of them do. What a text
 says is what somebody typed, so it is never taken for a boolean by chance.
@@ -720,16 +725,16 @@ says is what somebody typed, so it is never taken for a boolean by chance.
 **Related.** ATTRIBUTES-1.1, ATTRIBUTES-1.2, VALUES-1.4, VALUES-1.7, DIAGNOSTICS-2.2, DIAGNOSTICS-2.8,
 TYPES-2.5.
 
-**Status.** Known violations: #5711 (both cores: a text that says `true` or `false` is read as one, but
-for an axis of a graph), #5712 (the JavaScript core: a text that is none of the words, or a value of
-another type, is an info at the whole tag, or nothing), #5713 (the cells core: it has no diagnostic, or
-an error box in place of the tag), #3311 (both cores: a value of another type in an attribute of true
-or false is a warning), #5714 (the cells core: an attribute's property reads `true`, not the word it
-stands for, and an empty text simplifies in full), #5710 (the cells core: a selection's `sort`, a
-function's `simplify` and a math's `expand` take no reference), #5715 (both cores: `displaySmallAsZero`
-takes no boolean), #5716 (both cores: an empty `<group>`), #5630 (the cells core: `displayXAxis` and
-`displayYAxis` take no words), #5655 (the JavaScript core: a boolean stands for no word in a document
-in another language).
+**Status.** Known violations: #5711 (both cores: a text that says `true` or `false` is read as one,
+but for an axis of a graph), #5712 (the JavaScript core: a text that is none of the words, or a
+value of another type, is an info at the whole tag, or nothing), #5713 (the cells core: it has no
+diagnostic, or an error box in place of the tag), #3311 (both cores: a value of another type in an
+attribute of true or false is a warning), #5714 (the cells core: an attribute's property reads
+`true`, not the word it stands for, and an empty text simplifies in full), #5710, #3010 (the cells
+core: some take no reference, as a selection's `sort`, a function's `simplify` and a math's
+`expand`), #5715 (both cores: `displaySmallAsZero` takes no boolean), #5716 (both cores: an empty
+`<group>`), #5630 (the cells core: `displayXAxis` and `displayYAxis` take no words), #5655 (the
+JavaScript core: a boolean stands for no word in a document in another language).
 
 **Cases.**
 
@@ -822,6 +827,31 @@ expectedFailures:
             - "after the load (variant 3): p shows"
             - 'after the load (variant 3): unexpected error doenet-e0090 at "sort=\"$b\""'
             - 'after the load (variant 3): unexpected error doenet-e0090 at "sort=\"$d\""'
+```
+
+```yaml case
+principle: CHOICES-2.6
+name: a boolean of false and a text of true both leave a selection in the order drawn, the text with a warning at it
+doenetML: |
+    <variantControl uniqueVariants="false"/><setup><boolean name="b">false</boolean><text name="t">true</text></setup>
+    <p name="s">[<selectFromSequence to="8" numToSelect="8" sort/>]</p><p name="p">[<selectFromSequence to="8" numToSelect="8" sort="$b"/>]</p><p name="q">[<selectFromSequence to="8" numToSelect="8" sort="$t"/>]</p>
+expect:
+    showsOf: [{ name: s, shows: "[«a»]" }, { name: p, shows: "[«≠a»]" }, { name: q, shows: "[«≠a»]" }]
+    diagnostics: [{ level: warning, marks: 'sort="$t"' }]
+expectedFailures:
+    js:
+        ref: "#5711"
+        reason: "a text that says true is read as true"
+        fails:
+            - "after the load: q shows"
+            - 'after the load: no warning at "sort=\"$t\""'
+    cells:
+        ref: "#5710"
+        reason: "a selection's sort takes no reference"
+        fails:
+            - 'after the load: no warning at "sort=\"$t\""'
+            - 'after the load: unexpected error doenet-e0090 at "sort=\"$b\""'
+            - 'after the load: unexpected error doenet-e0090 at "sort=\"$t\""'
 ```
 
 ```yaml case
@@ -975,6 +1005,35 @@ expectedFailures:
             - 'after the load: no error at "$t"'
             - 'after the load: unexpected warning doenet-w0203 at "$f"'
             - 'after the load: unexpected warning doenet-w0203 at "$t"'
+```
+
+```yaml case
+principle: [VALUES-1.4, DIAGNOSTICS-2.8]
+name: a text of true, or a number, in a condition is an error at it, and the case isn't shown
+doenetML: |
+    <text name="t">true</text><number name="n">1</number>
+    <conditionalContent><case condition="$t"><p>case</p></case><else><p name="p">else</p></else></conditionalContent>
+    <conditionalContent><case condition="$n"><p>case</p></case><else><p name="q">else</p></else></conditionalContent>
+expect:
+    showsOf: [{ name: p, shows: else }, { name: q, shows: else }]
+    diagnostics: [{ level: error, marks: $t }, { level: error, marks: $n }]
+expectedFailures:
+    js:
+        ref: "#3311, #3210"
+        reason: "a warning, at the whole attribute"
+        fails:
+            - 'after the load: no error at "$t"'
+            - 'after the load: no error at "$n"'
+            - 'after the load: unexpected warning doenet-w0203 at "condition=\"$t\""'
+            - 'after the load: unexpected warning doenet-w0203 at "condition=\"$n\""'
+    cells:
+        ref: "#3311"
+        reason: "a warning"
+        fails:
+            - 'after the load: no error at "$t"'
+            - 'after the load: no error at "$n"'
+            - 'after the load: unexpected warning doenet-w0203 at "$t"'
+            - 'after the load: unexpected warning doenet-w0203 at "$n"'
 ```
 
 ```yaml case
