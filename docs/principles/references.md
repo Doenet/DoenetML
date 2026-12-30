@@ -3750,9 +3750,10 @@ makes, why an extend can't change it, and what to write instead.
   source's measure (`angle.extend`; decided on #3250). `radians` or `degrees` on it is an error at
   the attribute, whatever its value, even the source's; an empty one is read as not written, with a
   warning (DIAGNOSTICS-2.8). The message suggests `inDegrees`, which changes how the measure is
-  shown, or a `copy`, a new angle. `through` and `betweenLines` on it only place it, and a third
-  point, a second line and `chooseReflexAngle` are ignored, with a warning. This is for angles only:
-  a coordinate on an extend of a `<point>`, and the like, replace the source's (REFERENCES-1.5).
+  shown, or a `copy`, a new angle. `through` and `betweenLines` on it only place it; an empty one is
+  as if not written. A third point, a second line and `chooseReflexAngle` are ignored, with a
+  warning. This is for angles only: a coordinate on an extend of a `<point>`, and the like, replace
+  the source's (REFERENCES-1.5).
 - **A starting value on an extend of an input is ignored**, with a warning at the attribute: the
   extend holds what its source holds. Starting values are `prefill`, `prefillLatex` and
   `bindValueTo`, a `<slider>`'s `initialValue` and a `<choiceInput>`'s `preselectChoice`. An input

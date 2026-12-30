@@ -4442,14 +4442,15 @@ where the source sits (INHERITANCE-1.7).
 | `<math name="m" displayDigits="3">1.23456</math><math copy="$m" displayDigits="5"/>` | shows `1.23 1.2346` |
 | `<point name="P" styleNumber="2">(1,2)</point><point name="Q" copy="$P" x="5"/><p>$Q.styleNumber</p>` | shows `(1, 2) (5, 2) 2` |
 
-**Exceptions.** Two spellings of one attribute: COPIES-2.3. A copy of a `<label>` doesn't take its
-`for`, as a reference to one doesn't (REFERENCES-1.5), so that an input keeps one label; a `for`
-written on the copy applies.
+**Exceptions.** Two spellings of one attribute, and an `<angle>`'s measure, points and lines:
+COPIES-2.3. A copy of a `<label>` doesn't take its `for`, as a reference to one doesn't
+(REFERENCES-1.5), so that an input keeps one label; a `for` written on the copy applies.
 
 **Related.** REFERENCES-1.5, COPIES-1.1, COPIES-2.3, INHERITANCE-1.7.
 
-**Status.** Known violation: #5636 (both cores: `degrees` on a copy of an
-angle written with `radians`).
+**Status.** Known violations: #5636 (both cores: `degrees` on a copy of an angle written with
+`radians`), #5684 (both cores: points or lines on a copy of an angle don't always replace its
+source's measure or lines).
 
 **Cases.**
 
@@ -5841,8 +5842,10 @@ expectedFailures:
 **Rule.** When an attribute has an alternative spelling (`displayDigits`/`displayDecimals`,
 `variable`/`variables`, `derivVariable(s)`), writing either one on a copy replaces both of the
 source's. An `<angle>`'s `radians`, `degrees` and content are three ways to write one thing, its
-measure, so writing any of them on a copy replaces the source's, whichever it has, with no warning
-(`angle.extend`).
+measure, so writing any of them on a copy replaces the source's, whichever it has, with no warning.
+Points and lines are two ways to make an angle, so those written on a copy replace the source's, and
+three points or two lines, which give a measure, replace one the source is written with too
+(`angle.extend`; decided on #3250).
 
 **Examples.**
 | Written | Result |
@@ -5852,8 +5855,9 @@ measure, so writing any of them on a copy replaces the source's, whichever it ha
 
 **Related.** REFERENCES-2.5, COPIES-1.9.
 
-**Status.** Known violation: #5636 (both cores: an angle's measure written in another way than its
-source's).
+**Status.** Known violations: #5636 (both cores: an angle's measure written in another way than its
+source's), #5684 (both cores: three points or two lines on a copy of an angle keep its source's
+measure or lines).
 
 **Cases.**
 
