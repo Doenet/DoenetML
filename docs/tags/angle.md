@@ -101,9 +101,10 @@ A copy may have a measure, points or lines of its own. A measure written on it, 
 (COPIES-1.10, COPIES-2.3). On a copy of an angle made by points or lines it is used too, turned from
 the first side they give (angle.partly-placed), with no warning at a point or a line of its source's
 that it then doesn't use. Points or lines written on a copy replace its source's points or lines,
-with no warning. They replace a measure its source is written with only when they give one
-themselves, three points or two lines (COPIES-2.3); one or two points, or one line, only place it
-(angle.partly-placed).
+with no warning, so two points or one line on a copy of an angle made by points or lines leave it
+with no measure (angle.no-measure). They replace a measure its source is written with only when they
+give one themselves, three points or two lines (COPIES-2.3); one or two points, or one line, only
+place it (angle.partly-placed).
 
 ```yaml case
 name: a measure written on an extend is an error at it, in either unit, over a source written in radians, in degrees, as content or by points
@@ -748,6 +749,30 @@ expect:
 ```
 
 ```yaml case
+name: two points on a copy of an angle written with a measure along a line replace the line, and place it
+principle: COPIES-1.9
+doenetML: |
+    <graph><line name="k" through="(0,0) (0,1)"/><angle name="a" degrees="90" betweenLines="$k"/><angle name="e" copy="$a" through="(2,2) (1,1)"/></graph>
+expect:
+    renders: { a: { vertex: [0, 0], arc: [90, 180] }, e: { vertex: [1, 1], arc: [45, 135] } }
+    references: [{ ref: $e.degrees, value: 90 }]
+    diagnostics: []
+expectedFailures:
+    js:
+        ref: "#5684"
+        reason: "the source's line stays, and the points are ignored"
+        fails:
+            - 'renders e: vertex'
+            - 'renders e: arc'
+    cells:
+        ref: "#5684"
+        reason: "the source's line stays, and the points are ignored"
+        fails:
+            - 'renders e: vertex'
+            - 'renders e: arc'
+```
+
+```yaml case
 name: two points or one line on a copy of an angle made by points or lines replace them, and leave it with no measure
 principle: [COPIES-1.9, angle.no-measure]
 doenetML: |
@@ -756,8 +781,10 @@ doenetML: |
       <angle name="a" through="(1,0) (0,0) (0,1)"/><angle name="b" betweenLines="$h $k"/>
       <angle name="a2" copy="$a" through="(2,2) (1,1)"/><angle name="al" copy="$a" betweenLines="$l"/><angle name="b2" copy="$b" through="(2,2) (1,1)"/><angle name="bl" copy="$b" betweenLines="$l"/>
     </graph>
+    <p name="p">$a2.degrees|$al.degrees|$b2.degrees|$bl.degrees</p>
 expect:
     renders: { a2: { vertex: [1, 1], arc: null }, al: { arc: null }, b2: { vertex: [1, 1], arc: null }, bl: { arc: null } }
+    showsOf: [{ name: p, shows: ＿|＿|＿|＿ }]
     diagnostics: []
 expectedFailures:
     js:
@@ -766,12 +793,14 @@ expectedFailures:
         fails:
             - 'renders b2: vertex'
             - 'renders b2: arc'
+            - 'p shows'
     cells:
         ref: "#5684"
         reason: "points on a copy of an angle made by lines are ignored"
         fails:
             - 'renders b2: vertex'
             - 'renders b2: arc'
+            - 'p shows'
 ```
 
 ### angle.no-measure: an angle whose measure nothing gives is blank
@@ -2341,3 +2370,9 @@ expectedFailures:
         fails:
             - "after the load: shows"
 ```
+
+## Open items
+
+- **An empty `through` or `betweenLines` on a copy**: whether it is as if not written, as on an extend
+  (angle.extend), or a list of nothing that replaces its source's points or lines, isn't stated. An empty
+  `through` on a copy of an angle made by points leaves the copy blank, at the origin, on both cores.

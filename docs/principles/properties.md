@@ -1157,8 +1157,8 @@ section 2.10 follows 2.9, but the number 2.10 is less than 2.9.
 
 **Related.** PROPERTIES-2.2, PROPERTIES-1.1, VALUES-1.2, VALUES-1.4.
 
-**Status.** Known violations: #3210 (the type mix's warning marks the whole `<boolean>`), #5683 (both cores: a
-`<proof>` in a list of problems has no number).
+**Status.** Known violations: #3210 (the type mix's warning marks the whole `<boolean>`), #5683
+(both cores: a `<proof>` in a list of problems has no number).
 
 **Cases.**
 

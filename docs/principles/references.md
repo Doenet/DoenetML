@@ -3830,13 +3830,14 @@ makes its content, through a copy or an index into what a case shows), #3075 (th
 written inside a `<spreadsheet>`'s extend are error `e0057`, and a copy's rows replace its
 source's), #5635 (both cores: a measure on an extend of an `<angle>` is no error), #5659 (both
 cores: points, lines or `chooseReflexAngle` on an extend of an `<angle>` made by points or lines
-change its measure), #5544 and #4071 (both cores: no warning at what such an extend doesn't use),
-#4132 (the JavaScript core: an extended solution or collapsible section shares its source's `open`),
-#5425 (the JavaScript core: a `sortByProp` written with a reference on a `<sort>`'s extend has its
-error at the attribute), #4827 (the JavaScript core takes a slider's and a choice input's starting
-value written on an extend, and gives no warning at one on any input), #2825 (the JavaScript core:
-no error box in a case that isn't shown), #5602 (the cells core refuses an extend of a module in
-which a button adds a copy of a list an action writes).
+change its measure or are ignored, and an empty `through` or `betweenLines` leaves it blank), #5544
+and #4071 (both cores: no warning at what such an extend doesn't use), #4132 (the JavaScript core:
+an extended solution or collapsible section shares its source's `open`), #5425 (the JavaScript core:
+a `sortByProp` written with a reference on a `<sort>`'s extend has its error at the attribute),
+#4827 (the JavaScript core takes a slider's and a choice input's starting value written on an
+extend, and gives no warning at one on any input), #2825 (the JavaScript core: no error box in a
+case that isn't shown), #5602 (the cells core refuses an extend of a module in which a button adds a
+copy of a list an action writes).
 
 **Cases.**
 

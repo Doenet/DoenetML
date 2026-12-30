@@ -24,7 +24,7 @@ or it has no answers to weigh. Until then, a step not yet reached that is a divi
 problem) shows only its heading, a nested cascade nothing but, as the next step, its message
 (`cascadeMessage.next`), and any other step nothing. Steps of prose are complete when shown, so all
 of them show. A reload keeps what was shown. In a section with `asList`, such as a `<problems>`, a
-paragraph in a cascade isn't drawn, and what isn't drawn there is no step: it holds nothing back
+paragraph or other content the list doesn't draw is no step, and holds nothing back
 (section.as-list).
 
 ```yaml case

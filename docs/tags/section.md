@@ -246,10 +246,10 @@ a reference to one; for loose text, the warning is at the tag it is in. That hol
 (page.transparent) and in a `<cascade>` there too, and for content that is hidden anyway: the
 warning doesn't depend on `hide`. A tag that may stand in any section and never draws there has no
 warning: a `<setup>`, a `<styleDefinition>`, a `<variantControl>`, an action that something
-triggers. In a `<cascade>` there, what isn't drawn is no step (cascade.steps): a paragraph with an
-answer holds nothing back. A `<cascadeMessage>` in it shows, as in any cascade
-(cascadeMessage.next). `asList` is the section's own attribute, not the one `displayWithCommas`
-replaced (LISTS-1.1), and gives no warning.
+triggers. In a `<cascade>` there, content the list doesn't draw, such as a paragraph with an answer,
+is no step, and holds nothing back (cascade.steps). A `<cascadeMessage>` in it shows, as in any
+cascade (cascadeMessage.next). `asList` is the section's own attribute, not the one
+`displayWithCommas` replaced (LISTS-1.1), and gives no warning.
 
 ```yaml case
 name: a list of problems shows its introduction and its conclusion
