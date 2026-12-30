@@ -524,14 +524,6 @@ steps:
     - { do: submit, name: a2, expect: { showsOf: [{ name: p, shows: "1 0" }] } }
     - { do: setBoolean, name: b, value: true, expect: {} }
     - { do: submit, name: a2, expect: { showsOf: [{ name: p, shows: "1 1" }] } }
-expectedFailures:
-    cells:
-        ref: "#5218"
-        reason: "a conditional there is refused"
-        fails:
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a1\">'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a2\">'
-            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
 ```
 
 ### answer.text-response: a text answer compares the response trimmed, its runs of spaces one space
@@ -940,14 +932,6 @@ expect:
 steps:
     - { do: choose, name: a, text: p, expect: { showsOf: [{ name: p, shows: "p false" }] } }
     - { do: setBoolean, name: z, value: true, expect: { showsOf: [{ name: p, shows: "p true" }] } }
-expectedFailures:
-    cells:
-        ref: "#4874"
-        reason: "a reference or a comparison in a choice's `disabled` is refused"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error doenet-e0090 at "<answer name=\"a\">'
-            - 'after step 1 (choose): Error: "a" is a <_error>: a choose step chooses in a choice input'
 ```
 
 ### answer.when-condition: a `<when>` written in an answer, or in an award alone, is the award's condition
@@ -3308,12 +3292,6 @@ expect: {}
 steps:
     - { do: typeMath, name: i, value: "x*2", expect: {} }
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "1" }] } }
-expectedFailures:
-    cells:
-        ref: "#5220"
-        reason: "a false warning at `simplifyOnCompare`"
-        fails:
-            - 'unexpected warning doenet-w0071 at "simplifyOnCompare=\"normalizeOrder\""'
 ```
 
 ### answer.match-partial: `matchPartial` gives credit for the part of a response that matches
@@ -4671,12 +4649,6 @@ steps:
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "0" }] } }
     - { do: typeMath, name: y, value: "3", expect: {} }
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "0.5" }] } }
-expectedFailures:
-    cells:
-        ref: "#4885"
-        reason: "each reference is an entry of its own"
-        fails:
-            - "after step 2 (submit): p shows"
 ```
 
 ### answer.reading-settings: `splitSymbols` and `parseScientificNotation` say how an answer reads its text
@@ -5908,15 +5880,6 @@ steps:
     - { do: submit, name: b, expect: { showsOf: [{ name: q, shows: "(1, 2), (3, 4) | 1" }] } }
     - { do: submit, name: c, expect: {} }
     - { do: submit, name: d, expect: { showsOf: [{ name: r, shows: "true, false | x, y" }] } }
-expectedFailures:
-    cells:
-        ref: "#3412"
-        reason: "a list of texts or of booleans is refused as a response"
-        fails:
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\">'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"c\">'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"d\">'
-            - "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
 ```yaml case
@@ -7447,14 +7410,6 @@ steps:
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "1 0" }] } }
     - { do: choose, name: c, text: far, expect: {} }
     - { do: submit, name: c, expect: { showsOf: [{ name: p, shows: "1 1" }] } }
-expectedFailures:
-    cells:
-        ref: "#5223"
-        reason: "a false warning at each `<=` and `>=`"
-        fails:
-            - 'unexpected warning cells-bad-math at "<choice credit=\"$d <= 0.25\">'
-            - 'unexpected warning cells-bad-math at "<choice credit=\"$d >= 0.25\">'
-            - 'unexpected warning cells-bad-math at "<choice credit=\"$d &lt;= 0.25\">'
 ```
 
 ### answer.choice-response: a choice answer's response is the text of the choice chosen
@@ -7525,17 +7480,6 @@ expect:
 steps:
     - { do: choose, name: a, text: red, expect: {} }
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "true true true" }, { name: q, shows: "yes" }] } }
-expectedFailures:
-    cells:
-        ref: "#4487"
-        reason: "comparing the response with a text is refused"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - 'unexpected error cells-unsupported at "<boolean>'
-            - 'unexpected error cells-unsupported at "<conditionalContent>'
-            - "after step 2 (submit): p shows"
-            - "after step 2 (submit): q shows"
 ```
 
 ### answer.credit-by-attempt: `creditByAttempt` lowers the credit after incorrect submissions

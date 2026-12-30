@@ -269,12 +269,10 @@ expectedFailures:
         fails:
             - "after step 1 (submit): p shows"
     cells:
-        ref: "#5244"
-        reason: "a parsons inside an answer is refused"
+        ref: "#4330"
+        reason: "before the first submission, a blank, as ANSWERS-1.2 says of every response"
         fails:
             - "after the load: p shows"
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"ans\"><parsons name=\"a\"><label>a</label><block>o</block><block>q</block></parsons><award><when>$a.correct</when></award></answer>"'
-            - "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer that the core API's adapter translates"
 ```
 
 ### parsons.partial-credit: the longest run of blocks in a right order, over the blocks needed

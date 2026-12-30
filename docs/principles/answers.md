@@ -922,13 +922,6 @@ steps:
           showsOf:
               - { name: p, shows: "red, red, red" }
               - { name: q, shows: "true true true" }
-expectedFailures:
-    cells:
-        ref: "#5182"
-        reason: "a bare `$a` isn't the response"
-        fails:
-            - "after step 2 (submit): p shows"
-            - "after step 2 (submit): q shows"
 ```
 
 ```yaml case
@@ -946,15 +939,6 @@ steps:
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "red, true true" }] } }
     - { do: choose, name: b, index: 1, expect: {} }
     - { do: submit, name: b, expect: { showsOf: [{ name: q, shows: "x" }] } }
-expectedFailures:
-    cells:
-        ref: "#5182"
-        reason: "a bare `$a` isn't the response"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - "after step 2 (submit): p shows"
-            - "after step 4 (submit): q shows"
 ```
 
 ```yaml case
