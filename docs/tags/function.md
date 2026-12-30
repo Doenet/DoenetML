@@ -29,8 +29,8 @@ or `variables` names another: written as text, as a `<math>`, or as a reference 
 another function, whose formula it then is. `$f.formula` is the formula. A function with no content
 is the function 0. A function of one variable has `numInputs` 1, and one whose formula is one value
 has `numOutputs` 1. A list among a formula's content (a `<list>`, a `<sequence>`) is a type
-mismatch, an error at it, with a blank there (LISTS-1.7). A function read where a math is read (the content of a `<math>`)
-is its formula (VALUES-1.1).
+mismatch, an error at it, with a blank there (LISTS-1.7). A function read where a math is read (the
+content of a `<math>`) is its formula (VALUES-1.1).
 
 ```yaml case
 name: the formula, the number of inputs and of outputs

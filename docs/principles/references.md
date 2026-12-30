@@ -811,10 +811,10 @@ steps:
 3. **Where a value is read, a wrapper of one stands for its component and an input for its
    value:** in a value tag's content, a list, a sort, an operator or an attribute, `$g` of a group
    holding one `<mathInput>` is the input's value. A wrapper of several, or a container (`$p`), is
-   content there: a type mismatch, an error (VALUES-1.4), except that a `<group>` of several in the content of a
-   `<math>`, a `<number>`, an `<integer>`, a `<text>` or a `<boolean>` is read as its content, and that a wrapper of several as an item of a list, a sort or a shuffle is
-   decided by the exception below. So no linked input lands where a
-   value is read.
+   content there: a type mismatch, an error (VALUES-1.4), except that a `<group>` of several in the
+   content of a `<math>`, a `<number>`, an `<integer>`, a `<text>` or a `<boolean>` is read as its
+   content, and that a wrapper of several as an item of a list, a sort or a shuffle is decided by the
+   exception below. So no linked input lands where a value is read.
 
 **Examples.**
 | Written | Result |

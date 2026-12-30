@@ -2060,9 +2060,10 @@ it is reported, not by its code.
 - **From what the author wrote** (literals, the structure of the document), a condition is a
   mistake: a warning, or an error by DIAGNOSTICS-2.1.
 - **From a value that can change**, it is an info, there at load whatever the value is then
-  (DIAGNOSTICS-2.9). A value's type never changes (TYPES-1.1), so a type mismatch comes from what the
-  author wrote, also where the value can change: it is an error (VALUES-1.4). Finding the condition only as the document runs doesn't make it an info: a `copyWithState` whose nested choices kept the source's is a warning,
-  since the author should write `copy` (COPIES-1.3).
+  (DIAGNOSTICS-2.9). A value's type never changes (TYPES-1.1), so a type mismatch comes from what
+  the author wrote, also where the value can change: it is an error (VALUES-1.4). Finding the
+  condition only as the document runs doesn't make it an info: a `copyWithState` whose nested
+  choices kept the source's is a warning, since the author should write `copy` (COPIES-1.3).
 
 **A value can change** when it is, or reads:
 
@@ -5188,7 +5189,7 @@ a case or iteration not made yet.
 **Exceptions.**
 
 - Wrong content inside a tag that is still made is not covered: an invalid child is a warning
-  (`w0107`), and a reference to a value of the wrong type is an error for that: VALUES-1.4.
+  (`w0107`), and a reference to a value of the wrong type is an error by VALUES-1.4.
 - Where the load can't tell, the reference stays a warning or an info: a false error is worse than
   a missed one.
 - **A `<collect>`'s `from` may name what only some branches hold.** A collect gathers whatever is
@@ -6500,23 +6501,24 @@ expectedFailures:
 | `<mathInput name="mi" prefill="x"/><textInput name="ti" prefill="t"/><answer name="a"><award><when><math extend="$mi" isResponse=" "/> = x and <text isResponse>$ti</text> = t</when></award></answer><p>$a.numResponses</p>` | shows `[x] [t] [answer] 1`: the math is no response; warning at `isResponse=" "`                        |
 
 **Exceptions.** An empty `replacement` of a text `<substitute>` is an empty text, which deletes each
-match, with no warning (`substitute.text`). A value that comes from a reference that can change is
-judged as the document runs: while it is invalid, the attribute is read as not written. That is an
-info at the attribute, at load, wherever a reader could make the value invalid (DIAGNOSTICS-2.9):
-`<number displayDigits="$n">` with `n` from a math input is an info, not an error. A selection's
-parameter that reads a number, and is given none, is an error, and nothing is selected
-(CHOICES-2.5). A `credit` and a
-`condition` that can't be used are errors, but aren't read as not written, which would give full
-credit, or show the case: `credit="abc"` is 0, `credit="2"` is 1 (`answer.credit-formula`), and the
-case with `condition="1"` isn't shown. A `<slider>` whose `step` is 0 or less because of a value
-stays at its `from` instead (`slider.impossible`).
+match, with no warning (`substitute.text`). A value of the right type that comes from a reference
+that can change is judged as the document runs: while it is invalid, the attribute is read as not
+written. That is an info at the attribute, at load, wherever a reader could make the value invalid
+(DIAGNOSTICS-2.9): `<number displayDigits="$n">` with `n` from a math input is an info, not an
+error. One of the wrong type (`hide="$n"` of a number) is an error at the reference, whatever its
+value (VALUES-1.4). A selection's parameter that reads a number, and is given none, is an error, and
+nothing is selected (CHOICES-2.5). A `credit` and a `condition` that can't be used are errors, but
+aren't read as not written, which would give full credit, or show the case: `credit="abc"` is 0,
+`credit="2"` is 1 (`answer.credit-formula`), and the case with `condition="1"` isn't shown. A
+`<slider>` whose `step` is 0 or less because of a value stays at its `from` instead
+(`slider.impossible`).
 
 **Why.** An attribute the tag doesn't have, or a value it can't read, can do nothing reasonable,
 so it is an error: a misspelled keyword is the same mistake as a misspelled attribute, and as easy
 to miss when the tag still works. Making the
 tag without it keeps what can still be shown (DIAGNOSTICS-2.5).
 
-**Related.** DIAGNOSTICS-1.2, DIAGNOSTICS-2.1, DIAGNOSTICS-2.5, REFERENCES-1.9, COPIES-1.9.
+**Related.** VALUES-1.4, DIAGNOSTICS-1.2, DIAGNOSTICS-2.1, DIAGNOSTICS-2.5, REFERENCES-1.9, COPIES-1.9.
 
 **Status.** Known violations: #3072 (an invalid value is error `e0099` only on `<list type>`; `<sort
 type="banana">` is warning `w0145`, `<math simplify="banana">` and a sampler's or slider's `type`

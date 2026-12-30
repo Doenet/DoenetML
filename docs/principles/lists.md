@@ -7378,30 +7378,34 @@ Several values are a `<list>`, and each math in a list is one entry, whatever it
 - **One value compared with a list.** A list of one item equals that item (boolean.lists), and with
   `matchPartial` one right item of several earns part of the credit (ANSWERS-1.8). So what is reported
   where a plain input, or any other one value, is compared with a list (`<when>$i = $l</when>`)
-  follows from what the list holds, by what is written:
+  follows from what the list holds, by what is written. `matchPartial` counts where it gives that
+  comparison partial credit (answer.match-partial).
 
     | The list | `matchPartial` | At load, at the list |
     | --- | --- | --- |
     | holds one value | either | nothing: it works |
     | is written with no items | either | an error: they are never equal |
-    | holds several | no | an error: they are never equal. The message suggests `<mathInput list>` |
-    | holds several | yes | a warning: it can earn part of the credit, never all of it |
-    | holds several | yes, and another `<award>` of the same `<answer>` can give full credit | an info: it may be meant to give a first part of the credit |
+    | holds several, or a number that can change and is never one | no | an error: they are never equal. The message suggests `<mathInput list>` |
+    | holds several, or a number that can change and is never one | yes | a warning: it can earn part of the credit, never all of it |
+    | the same | yes, and another `<award>` of the same `<answer>` can give full credit | an info: it may be meant to give a first part of the credit |
     | holds a number of values that can change, and may be one | either | an info (DIAGNOSTICS-2.9) |
 
   Another `<award>` can give full credit when its `credit` isn't written, is 1 or more, or can change,
   and it isn't itself limited by this table to part of the credit or to none. When every award is
   limited so, each has its own diagnostic. The error stays whatever the other awards give, since the
-  comparison can never hold. A set isn't one value here: what a set, or a `<periodicSet>`, compared
-  with a list gives is ANSWERS-1.6 and `periodicSet.value`. A text compared with a list of texts is
-  open (#3541).
+  comparison can never hold.
 
   The same reasoning decides a comparison that is part of a larger condition. The error is the
-  comparison's own, which can never hold, so it is there wherever the comparison is written: joined by
-  `and` or `or`, under `not`, or with `≠`, which then always holds. The warning and the info with
-  `matchPartial` are about the credit the award can earn: the warning only where the comparison is the
-  whole `<when>` or is joined by `and`; an info where it is joined by `or`, as another part can give full
-  credit; and nothing under `not`.
+  comparison's own, so it is there wherever the comparison is written: joined by `and` or `or`, under
+  `not`, or with `≠`, which then always holds. In content the comparison keeps that value; an attribute
+  that holds one is read as not written, as for any type mismatch (VALUES-1.4). The warning and the
+  info with `matchPartial` are about the credit the award can earn: the warning only where the
+  comparison is the whole `<when>` or is joined by `and`; where it is joined by `or`, an info if another
+  part can give full credit, and the warning if none can; and nothing under `not` or with `≠`.
+
+  A set isn't one value here: what a set, or a `<periodicSet>`, compared with a list gives is
+  ANSWERS-1.6 and `periodicSet.value`. A text compared with a list of texts (#3541), and one value
+  ordered against a list (`$i < $l`), are open.
 - **A function given a list**, or anything else that is many things (`$$f($l)`, `$$f($P.xs)`), takes
   its items as its arguments. An entry, a property of one value, a math, a tuple and a wrapper of
   one are each one argument. A `<group>` of several is not a value: given to a function it is a type
@@ -7456,8 +7460,7 @@ center comes from an input), #5353 (the cells core: too few arguments in a point
 function's formula refuses the point or the function), #5354 (the cells core: no warning where the
 function's `variables` is a reference), #5382 (both cores: a point whose `coords` is a list is a
 blank), #5383 (the cells core refuses
-a `numInputs` read from an input, and doesn't follow one read from a number a reader changes). Open: #3541 (a text compared with a list of
-texts).
+a `numInputs` read from an input, and doesn't follow one read from a number a reader changes). Open: #3541 (a text compared with a list of texts), #3311 (one value ordered against a list).
 
 **Cases.**
 
@@ -7719,22 +7722,59 @@ expectedFailures:
 ```
 
 ```yaml case
-name: one value compared with a list of several with matchPartial is a warning where and joins it, an info where or does, and nothing under not
+name: an attribute that compares one value with a list of several is read as not written, with an error at the list
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <mathInput name="i"/><setup><list name="l">1 2</list></setup>
+    <p hide="$i != $l">a</p><p hide="$i = $l">b</p><p hide="$i = 4">c</p>
+expect:
+    shows: "[] a ⟦⟧ b ⟦⟧ c"
+    diagnostics:
+        - { level: error, marks: $l }
+        - { level: error, marks: $l }
+steps:
+    - { do: typeMath, name: i, value: "4", expect: { shows: "[4] a ⟦⟧ b ⟦⟧" } }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "no error, and no error box: the comparison's value is used"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$l"'
+            - 'after step 1 (typeMath): shows'
+    cells:
+        ref: "#3311"
+        reason: "no error, and no error box: the comparison's value is used"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$l"'
+            - 'after step 1 (typeMath): shows'
+```
+
+```yaml case
+name: one value compared with a list of several with matchPartial is a warning where and joins it, an info where or joins it with a part that can give full credit, and nothing under not or with not equal
 principle: ANSWERS-1.8
 doenetML: |
     <mathInput name="i"/>
     <answer name="a"><award><when matchPartial>$i = <list>1 2</list> and $i = 1</when></award></answer>
     <answer name="b"><award><when matchPartial>$i = <list>1 3</list> or $i = 7</when></award></answer>
     <answer name="c"><award><when matchPartial>not ($i = <list>1 4</list>)</when></award></answer>
-    <p name="p">$b.creditAchieved</p>
+    <answer name="d"><award><when matchPartial>$i != <list>1 5</list></when></award></answer>
+    <answer name="e"><award><when matchPartial>$i = <list>1 6</list> or $i = <list>1 7</list></when></award></answer>
+    <p name="p">$b.creditAchieved $d.creditAchieved $e.creditAchieved</p>
 expect:
-    shows: "[] [answer] [answer] [answer] 0"
+    shows: "[] [answer] [answer] [answer] [answer] [answer] 0 0 0"
     diagnostics:
         - { level: warning, marks: <list>1 2</list> }
         - { level: info, marks: <list>1 3</list> }
+        - { level: warning, marks: <list>1 6</list> }
+        - { level: warning, marks: <list>1 7</list> }
 steps:
     - { do: typeMath, name: i, value: "7", expect: {} }
-    - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "1" }] } }
+    - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "1 0 0" }] } }
+    - { do: submit, name: d, expect: { showsOf: [{ name: p, shows: "1 1 0" }] } }
+    - { do: typeMath, name: i, value: "1", expect: {} }
+    - { do: submit, name: e, expect: { showsOf: [{ name: p, shows: "1 1 0.5" }] } }
 expectedFailures:
     js:
         ref: "#3311"
@@ -7742,12 +7782,17 @@ expectedFailures:
         fails:
             - 'no warning at "<list>1 2</list>"'
             - 'no info at "<list>1 3</list>"'
+            - 'no warning at "<list>1 6</list>"'
+            - 'no warning at "<list>1 7</list>"'
     cells:
         ref: "#3311"
         reason: "no warning, and no info, at the list"
         fails:
             - 'no warning at "<list>1 2</list>"'
             - 'no info at "<list>1 3</list>"'
+            - 'no warning at "<list>1 6</list>"'
+            - 'no warning at "<list>1 7</list>"'
+            - 'after step 5 (submit): p shows'
 ```
 
 ```yaml case
@@ -9939,11 +9984,12 @@ REFERENCES-1.6, REFERENCES-1.9, DIAGNOSTICS-2.8.
 
 **Status.** Known violations: #2825 (a tag with an attribute in error shows no error box), #3263
 (`<point>`, `<vector>` and `<interval>` read an `<atom>`, an `<m>` or a line as one coordinate, so
-their lists refuse one, `e0076`, where it is to be a blank with an error at the entry), #3075 (the cells core:
-`type="math"` on an extend of a list of numbers is no error), #3254 (the JavaScript core leaves a
-vector, and a point written in the list, out of a list of texts, as out of a `<text>`), #3163 (the
-cells core: the `styleNumber` of an entry written as text is a blank), #4509 (the JavaScript core
-reads a list of texts among a list of booleans, or of booleans among one of maths, as one blank),
+their lists refuse one, `e0076`, where it is to be a blank with an error at the entry), #3075 (the
+cells core: `type="math"` on an extend of a list of numbers is no error), #3254 (the JavaScript core
+leaves a vector, and a point written in the list, out of a list of texts, as out of a `<text>`),
+#3163 (the cells core: the `styleNumber` of an entry written as text is a blank), #4509 (the
+JavaScript core reads a list of texts among a list of booleans, or of booleans among one of maths,
+as one blank),
 #4719 (both cores read an entry's property from the tag written, not the list's type: a rectangle's
 `width` in a list of polygons), #4717 (the cells core refuses a `<sort>` of a referenced list of
 objects), #5595 (the cells core refuses `matrix` and some other objects as a type, and takes some

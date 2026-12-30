@@ -11,11 +11,11 @@ their cases; a statement here names the principle:
   negated relation the negation of its relation, and a blank operand of `not`, `and` or `or` isn't
   true (VALUES-1.3); `isblank()` (VALUES-2.5);
 - a number, a math, a text, a point or a vector is not a boolean, nor a boolean a number: where one
-  is read as the other it is a type mix, an error, with a blank there, so the boolean is `false`; a word
-  or a symbol written as its content that isn't `true` or `false` (`hello`, `x`, `ture`) is `false` too,
-  with a warning (VALUES-1.4); `true`, `false`, the operator words and the tests `isblank()`, `isnumber()` and
-  `isinteger()` are keywords, in any case (VALUES-1.4, VALUES-1.6); `isnumber()` reads the
-  expression as written (VALUES-2.9);
+  is read as the other it is a type mix, an error, with a blank there, so the boolean is `false`; a
+  word or a symbol written as its content that isn't `true` or `false` (`hello`, `x`, `ture`) is
+  `false` too, with a warning (VALUES-1.4); `true`, `false`, the operator words and the tests
+  `isblank()`, `isnumber()` and `isinteger()` are keywords, in any case (VALUES-1.4, VALUES-1.6);
+  `isnumber()` reads the expression as written (VALUES-2.9);
 - a reference read in its content acts as its value written there (VALUES-1.1), and what is written
   inside it is part of its value (VALUES-1.5);
 - membership and containment, and sets compared as sets, with a lone value never a set
@@ -50,12 +50,13 @@ spaces around it (VALUES-1.4: they are keywords), or a condition: a comparison (
 logic over booleans (boolean.logic). A `<boolean>` with no content, or only spaces, is `false`. A
 `<boolean>` written as its whole content is its value, and so is a reference to one (VALUES-1.1). A
 `<group>` in it is read as its content (REFERENCES-1.3).
-Content that doesn't parse (`x = `, `and true`, `(true`, `true or`) is `false`, with a warning at the
-`<boolean>`, as a math written that doesn't parse is (VALUES-1.3); it isn't an error. A word or a
-symbol that isn't `true` or `false` (`hello`, `x`, `ture`) is `false`, with a warning (VALUES-1.4). Two booleans with nothing between them, written in place
-(`<boolean>true</boolean><boolean>false</boolean>`) or by reference (`$a$b`), are read as a
-product, and each boolean as an operand is a type mix, so the `<boolean>` is `false`, with an error at
-each of them (VALUES-1.4). Such a pair compared with a value (`$a$b = true`) is no value, so the
+Content that doesn't parse (`x = `, `and true`, `(true`, `true or`) is `false`, with a warning at
+the `<boolean>`, as a math written that doesn't parse is (VALUES-1.3); it isn't an error. A word or
+a symbol that isn't `true` or `false` (`hello`, `x`, `ture`) is `false`, with a warning
+(VALUES-1.4). Two booleans with nothing between them, written in place
+(`<boolean>true</boolean><boolean>false</boolean>`) or by reference (`$a$b`), are read as a product,
+and each boolean as an operand is a type mix, so the `<boolean>` is `false`, with an error at each
+of them (VALUES-1.4). Such a pair compared with a value (`$a$b = true`) is no value, so the
 comparison is `false` (VALUES-1.3), with the same errors.
 
 ```yaml case

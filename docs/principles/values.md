@@ -3197,12 +3197,15 @@ steps:
 ### VALUES-1.4: booleans, numbers and texts don't turn into each other where a value is read
 
 **Rule.** A boolean is not a number, and a number, a math, a text, a point or a vector is not a
-boolean. Nor is a point, a vector or an interval a number, or an interval a point or a vector. Where one
-is read as the other (in a tag's content, an operator, an attribute), it is a type mix.
+boolean. Nor is a point, a vector or an interval a number, or an interval a point or a vector. Where
+one is read as the other (in a tag's content, an operator, an attribute), it is a type mix. So is
+comparing a boolean with a number or a math (`$b = 1`, `$n = true`). Other values of different types
+compared, such as a point with a number, are only not equal.
 
-**A type mix, or type mismatch, is an error.** It is a value of one type where another type is read,
-here or by another principle, as a list in a math is (LISTS-1.7). It is an error at load, at what is
-mismatched, whose message says how to ask for what was meant:
+**A type mix, or type mismatch, is an error.** It is a value of one type where another is read that
+isn't made from it, here or by another principle, as a list in a math is (LISTS-1.7). What is made
+from what is REFERENCES-2.2's, and a text is read as math in a number or a math. The error is at
+load, at what is mismatched. Its message says how to ask for what was meant:
 
 - **In a tag's content or an operator,** the tag is made with a blank in that place, so a `<boolean>`
   holding only the mismatch is `false`.
@@ -3214,22 +3217,25 @@ mismatched, whose message says how to ask for what was meant:
 - **The error box** goes where DIAGNOSTICS-1.2 and DIAGNOSTICS-2.5 put it: after the outermost tag
   that can't show an error inside it.
 
-**It is the type that is mismatched, not the value.** The DoenetML decides every type (TYPES-1.1), so
-a mismatch is known at load, and is an error, also where the value can change: in
+**It is the type that is mismatched, not the value.** The DoenetML decides every type (TYPES-1.1),
+so a mismatch is known at load, and is an error, also where the value can change: in
 `<boolean>$a.creditAchieved</boolean>` the credit changes as the reader works, but it is a number
-whatever they do. What has the right type, and only a value could make unusable, is no mismatch: `[5,6]`
-typed in a math input that a point reads leaves the point undrawn, and is an info, at load
+whatever they do. What has the right type, and only a value could make unusable, is no mismatch:
+`[5,6]` typed in a math input that a point reads leaves the point undrawn, and is an info, at load
 (DIAGNOSTICS-2.9).
 
-A word or a symbol written as a `<boolean>`'s content that isn't `true` or `false` (`hello`, `x`,
-`ture`) is content that can't be read (DIAGNOSTICS-2.1): `false`, with a warning at the `<boolean>`.
-So is a component with no value to show in a text or a math, such as a circle: a blank, with a warning
-at it. `<number convertBoolean>` counts every boolean
-in its expression as `1` or `0`, and a comparison (`$n != 0`, `$t = true`) decides a boolean.
-Ordering a text against a number (`<`, `>`, `≤`, `≥`) can never hold: it is `false`, with a
-warning. `true` and `false` written in a boolean or a boolean attribute are keywords, in any case.
-A boolean shows as the word `true` or `false` in a text. `credit` on an `<award>` or a `<choice>`
-asks for the count: `true` is full credit and `false` none.
+Two things look like a type mix and are warnings. A word or a symbol written as a `<boolean>`'s
+content that isn't `true` or `false`, alone or in an expression (`hello`, `ture`, `x + 1`), is
+content that can't be read (DIAGNOSTICS-2.1): `false`, with a warning at the `<boolean>`. An
+expression of numbers alone (`2*3`) is a number, a type mix. And a component with no value, such as
+a circle, read in a value tag is a blank (`false` in a `<boolean>`), with a warning at it. A
+container, such as a `<p>`, is a type mismatch (REFERENCES-1.3).
+
+`<number convertBoolean>` counts every boolean in its expression as `1` or `0`, and a comparison
+(`$n != 0`, `$t = true`) decides a boolean. Ordering a text against a number (`<`, `>`, `≤`, `≥`)
+can never hold: it is `false`, with a warning. `true` and `false` written in a boolean or a boolean
+attribute are keywords, in any case. A boolean shows as the word `true` or `false` in a text.
+`credit` on an `<award>` or a `<choice>` asks for the count: `true` is full credit and `false` none.
 
 **Examples.**
 | Written | Result |
@@ -3253,7 +3259,8 @@ asks for the count: `true` is full credit and `false` none.
 
 **Exceptions.** A different tag made from a reference (`<math extend="$b"/>`,
 `<boolean extend="$t"/>`) is an error: REFERENCES-2.2. A `newValue` its target can't hold is an
-error at the `<updateValue>`: ACTIONS-1.3.
+error at the `<updateValue>`: ACTIONS-1.3. Award content of another type than its input is a
+warning: ANSWERS-1.3.
 
 **Why.** Reading `true` as `1`, a nonzero number as `true`, or the word "true" as the boolean are
 conversions the author didn't ask for and is unlikely to expect; `<math>$b+1</math>` meaning `2` is
@@ -3465,6 +3472,16 @@ expectedFailures:
             - 'after the load: shows'
             - 'no error at "$n"'
             - 'unexpected warning doenet-w0203 at "$n"'
+```
+
+```yaml case
+name: values of other types compared are only not equal, with no diagnostic, and a word in an expression is read as a letter, a warning
+doenetML: |
+    <setup><point name="P">(1,2)</point><text name="t">hi</text><mathInput name="mi"/></setup>
+    <p name="p"><boolean>$P = 3</boolean>|<boolean>$t = 2</boolean>|<boolean>$P = $mi</boolean>|<boolean>x + 1</boolean></p>
+expect:
+    showsOf: [{ name: p, shows: "false|false|false|false" }]
+    diagnostics: [{ level: warning, marks: <boolean>x + 1</boolean> }]
 ```
 
 ```yaml case

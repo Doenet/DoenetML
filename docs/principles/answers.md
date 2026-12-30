@@ -3008,14 +3008,14 @@ expect:
 ### ANSWERS-1.8: a list answer compares in order, unless told otherwise
 
 **Rule.** An award whose content is a list, by what is written (a `<list>`, a collection, a
-reference to one, whatever its count), compares with a list input: the answer adds a `<mathInput
-list>`, and the reader's list is one response. Lists, and systems of equations, are compared in
-order by default; `unorderedCompare` (or `unordered`) compares them as multisets, and
-`matchPartial` gives per-entry credit, also for another count. A plain input written beside a list award is one value compared with
-a list, reported at the award as LISTS-1.7 says: an error where the list holds several items, which
-suggests `<mathInput list>`, or, with `matchPartial`, a warning, or an info where another award can
-give full credit; an info where the list's count can change and may be one; and nothing where it holds
-one.
+reference to one, whatever its count), compares with a list input: the answer adds a
+`<mathInput list>`, and the reader's list is one response. Lists, and systems of equations, are
+compared in order by default; `unorderedCompare` (or `unordered`) compares them as multisets, and
+`matchPartial` gives per-entry credit, also for another count. A plain input written beside a list
+award is one value compared with a list, reported at the award as LISTS-1.7 says: an error where the
+list is written with no items or holds several, which suggests `<mathInput list>`, or, with
+`matchPartial`, a warning, or an info where another award can give full credit; an info where the
+list's count can change and may be one; and nothing where it holds one.
 
 **Examples.**
 | Written | Result |
@@ -3025,8 +3025,8 @@ one.
 **Related.** ANSWERS-1.3, ANSWERS-1.6, LISTS-1.6, LISTS-1.7.
 
 **Status.** Known violations: #3311 (both cores: a plain input beside a list is a warning, whatever
-the list holds), #2825 (the
-JavaScript core: a `<collect>` with no `componentType` in an award is a warning, not an error).
+the list holds), #2825 (the JavaScript core: a `<collect>` with no `componentType` in an award is a
+warning, not an error).
 
 **Cases.**
 

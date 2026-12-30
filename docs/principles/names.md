@@ -3770,14 +3770,14 @@ expect:
 expectedFailures:
     js:
         ref: "#3311"
-        reason: "a warning, with no error box"
+        reason: "a warning for the boolean, with no error box, and nothing for the number"
         fails:
             - 'no error at "$viaBoolean"'
             - 'no error at "$viaNumber"'
             - 'unexpected warning doenet-w0203 at "$viaBoolean"'
     cells:
         ref: "#3311"
-        reason: "a warning, with no error box"
+        reason: "a warning for the boolean, with no error box, and nothing for the number"
         fails:
             - 'no error at "$viaBoolean"'
             - 'no error at "$viaNumber"'
