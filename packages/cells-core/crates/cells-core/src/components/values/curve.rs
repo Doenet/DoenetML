@@ -1058,6 +1058,36 @@ fn num_outputs(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs, mt: &MathText) -> Resul
         .unwrap_or_else(|| tuple_entries(mt.tokens()).map_or(1, |entries| entries.len().max(1))))
 }
 
+/// An info at load at each setting of a function that a reader can make
+/// one it can't use (DIAGNOSTICS-2.9, #5180): a `numOutputs` read from
+/// what they enter, or written beside a formula they type, whose number
+/// of outputs is theirs to change, is read as not written while it isn't
+/// the formula's count (function.outputs); an `xScale` or a `yScale` read
+/// from what they enter is 1, as unwritten, while it is no number.
+fn info_settings_from_input(ctx: &mut PlanCtx<'_, '_>) {
+    use crate::diagnostics::{Meanwhile, meanwhile_args};
+    if ctx.written_attr_nodes("numOutputs").is_some()
+        && (ctx.attr_reads_an_input("numOutputs")
+            || !ctx.content_refs_reading_an_input().is_empty())
+    {
+        ctx.info_at_attribute(
+            Some("numOutputs"),
+            "cells-setting-default",
+            "`numOutputs` is read from what a reader enters, or beside a formula they enter: while it isn't the formula's count, it is read as not written",
+            &meanwhile_args("numOutputs", Meanwhile::Unwritten),
+        );
+    }
+    for name in ["xScale", "yScale"] {
+        ctx.info_if_reader_decides(
+            name,
+            Meanwhile::Default("1"),
+            &format!(
+                "`{name}` is read from what a reader enters: while that is no number, 1 is used"
+            ),
+        );
+    }
+}
+
 /// A math cell `expr` and, as a curve, its samples over the x-range of
 /// the graph it sits in, else [-10, 10], cut to its domain. Its formula
 /// binds its variables: an evaluation inlined in it brings no free symbol
@@ -1067,6 +1097,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &differentiated: &Differentiated) -> Result<E
     // A point it goes through read from what a reader enters
     // (DIAGNOSTICS-2.9, #5180).
     crate::components::geometry::info_if_position_from_input(ctx, Some("through"));
+    info_settings_from_input(ctx);
     // Points at one x make no function (function.same-x, #5193).
     diagnose_one_x(ctx, None, &attrs)?;
     // A derivative's attributes are no `<function>`'s: made without them,
