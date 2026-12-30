@@ -491,9 +491,9 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a sort's displayWithCommas="false", written asList before, shows its items with nothing between them
-doenetML: <p name="p"><sort name="s">3 1 2</sort>|<sort extend="$s" asList="false"/></p><p name="q"><sort extend="$s" displayWithCommas="false"/></p>
-expect: { showsOf: [{ name: p, shows: "1, 2, 3|123" }, { name: q, shows: "123" }], diagnostics: [{ level: warning, marks: asList="false" }] }
+name: a sort's displayWithCommas="false", written asList before, shows its items with nothing between them, as a cumulativeSum's does its totals
+doenetML: <p name="p"><sort name="s">3 1 2</sort>|<sort extend="$s" asList="false"/>|<cumulativeSum asList="false">30 45 12</cumulativeSum></p><p name="q"><sort extend="$s" displayWithCommas="false"/></p>
+expect: { showsOf: [{ name: p, shows: "1, 2, 3|123|307587" }, { name: q, shows: "123" }], diagnostics: [{ level: warning, marks: asList="false" }, { level: warning, marks: asList="false" }] }
 expectedFailures:
     js:
         ref: "#2845"
@@ -5774,7 +5774,10 @@ JavaScript core finds one by its first coordinate, and the cells core refuses th
 (the cells core: a `<latex>` beside a text, or a reference to an `<m>` beside a paragraph, is a type
 mix), #5690 (the cells core: an item of a `<sort type="number">` or a `<shuffle type="number">`
 written as a formula is a wrong number), #5730 (the cells core: a `<group>` or a `<select>` holding
-one reference is an item of another type in a list with no `type`). Open: which tags are built on
+one reference is an item of another type in a list with no `type`), #5762 (the JavaScript core: two lists beside a written `type` are a blank),
+#5763 (a single number written as text beside a point, a vector or a boolean in a `<sort>`), #5764, #5765 and
+#5769 (the cells core: objects or content of two types with no error, and a shuffle of polygons that is one), #5768
+(an empty `sortByProp` with no warning). Open: which tags are built on
 which (#3867).
 
 **Cases.**
@@ -6981,6 +6984,14 @@ doenetML: |
     <setup><list name="tl" type="text">Zoe Ann Cal</list><list name="n1" type="number">9 2</list><list name="n2" type="number">5</list></setup>
     <p><sort type="text">$tl Bob</sort>|<sort type="number">$n1 $n2</sort></p>
 expect: { shows: "Ann, Bob, Cal, Zoe|2, 5, 9" }
+expectedFailures:
+    js:
+        ref: "#5762"
+        reason: "two lists beside a type are each read as one math, a blank with a warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected warning doenet-w0203 at "$n1"'
+            - 'after the load: unexpected warning doenet-w0203 at "$n2"'
 ```
 
 ```yaml case
@@ -7259,7 +7270,8 @@ orders, finds or counts, such as a `<sort>` or an `<indexOf>`, `$a $b` with text
 item, and `$a$b` with a tag beside them and no text two), #5723 (both cores: a tag inside brackets
 breaks them up, or is refused, and on the JavaScript core so does a reference in an operator), #4704
 and #5724 (the cells core: an entry that is half an expression has no warning, and is an error in an
-operator), #4726 (the cells core refuses a comparison as an operand of a logical operator). Open:
+operator), #4726 (the cells core refuses a comparison as an operand of a logical operator), #5771 (the
+cells core: a point's `xs` with an operator and commas is refused). Open:
 what references to objects with nothing between them are (`<sort>$P$Q</sort>` of points,
 `<intersection>$l$m</intersection>` of lines).
 
@@ -9937,7 +9949,8 @@ function), #5316, #5320 and #5331 (the cells core: a list of objects written in 
 loses an item, an entry of a list of objects or content is refused in another list, and a property
 of an item of a list made from a sort's or a repeat's items is refused), #5225 (the cells core
 refuses a list with an evaluation inside brackets), #5639 (the cells core: a function in a
-list in a graph is drawn as its formula).
+list in a graph is drawn as its formula), #5770 (the cells core: a
+piece that doesn't parse has no warning, and is `NaN` in a list of numbers).
 
 **Cases.**
 

@@ -4339,7 +4339,8 @@ function in error evaluated), #5190 (both cores: a `<sort>` or a `<shuffle>` hol
 cycle loses its place, and on the cells core every item), #5255 (the cells core: the error box of an
 unknown tag inside a list's item stands among the items, or in place of the whole list), #5380 (the
 cells core: no error box after an `<indexOf>`, a `<sum>` or a `<matrix>` holding an input, nor after
-a `<matrix>` holding any item in error).
+a `<matrix>` holding any item in error), #5766 (the cells
+core: a tag made from a list in error has an error of its own).
 
 **Cases.**
 

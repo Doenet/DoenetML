@@ -761,7 +761,8 @@ nothing and appears later; a blank shows where something is expected.
 LISTS-2.4, ANSWERS-1.2.
 
 **Status.** Known violations: #2581 (a `<math>` the author wrote that doesn't parse has no
-diagnostic).
+diagnostic), #5767 (the
+cells core: a math made from an `<m>` whose LaTeX isn't math has no diagnostic).
 
 **Cases.**
 
