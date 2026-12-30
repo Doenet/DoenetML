@@ -456,16 +456,6 @@ expectedFailures:
             - 'after the load: no error at "dy=\"0\""'
             - 'after the load: no error at "dx=\"k\""'
             - 'after the load: no warning at "dx=\"\""'
-    cells:
-        ref: "#5234"
-        reason: "used as written, with no diagnostic"
-        fails:
-            - "after the load: renders a: dx"
-            - "after the load: renders b: dy"
-            - "after the load: renders c: dx"
-            - 'after the load: no error at "dx=\"0\""'
-            - 'after the load: no error at "dy=\"0\""'
-            - 'after the load: no error at "dx=\"k\""'
 ```
 
 ```yaml case
@@ -477,13 +467,6 @@ expect:
     diagnostics: [{ level: error, marks: 'markLength="q"' }]
 expectedFailures:
     js:
-        ref: "#5234"
-        reason: "no diagnostic, and no arrows"
-        fails:
-            - 'after the load: renders a: markLength is null, expected 20'
-            - 'after the load: renders a: marks: at (1, 1) it draws none, expected 1'
-            - 'after the load: no error at "markLength=\"q\""'
-    cells:
         ref: "#5234"
         reason: "no diagnostic, and no arrows"
         fails:
@@ -527,16 +510,6 @@ expectedFailures:
         fails:
             - 'no info at "dx=\"$n\""'
             - 'no info at "dy=\"$n\""'
-            - "after step 1 (typeMath): renders a: dx"
-            - "after step 1 (typeMath): renders b: dy"
-            - "after step 3 (typeMath): renders a: dx"
-            - "after step 3 (typeMath): renders b: dy"
-            - "after step 4 (typeMath): renders a: dx"
-            - "after step 4 (typeMath): renders b: dy"
-    cells:
-        ref: "#5234"
-        reason: "0, k and nothing are used as entered"
-        fails:
             - "after step 1 (typeMath): renders a: dx"
             - "after step 1 (typeMath): renders b: dy"
             - "after step 3 (typeMath): renders a: dx"

@@ -128,11 +128,27 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             };
             // One that is no set is an error at it, and is read as not
             // written (DIAGNOSTICS-2.8, #5234).
-            let parsed = parsed.filter(|tree| {
-                let h = engine.import(tree);
-                engine.names_subset(h, variable_name)
-            });
-            if parsed.is_none() && !text.trim().is_empty() {
+            // Only one written on it, not one an extend reads from its
+            // source, which is read in the source's variable (#5760), and
+            // not one in LaTeX, read apart (#5742). A variable that is no
+            // symbol is read as not written.
+            let own = ctx.written_attr_nodes("prefill").is_some();
+            let symbol = variable_name
+                .chars()
+                .next()
+                .is_some_and(char::is_alphabetic)
+                && variable_name
+                    .chars()
+                    .all(|c| c.is_alphanumeric() || c == '_');
+            let var = if symbol { variable_name } else { "x" };
+            let refused = own
+                && !latex
+                && parsed.as_ref().is_some_and(|tree| {
+                    let h = engine.import(tree);
+                    !engine.names_subset(h, var)
+                });
+            let parsed = parsed.filter(|_| !refused);
+            if own && !latex && parsed.is_none() && !text.trim().is_empty() {
                 let message = format!(
                     "`prefill` can't be `{}`, so it is ignored. It takes a subset of the real numbers.",
                     text.trim()
