@@ -114,6 +114,20 @@ describe("the description of a field", () => {
         expect(marks(got, [[1, 2, "vertical"]])).eqls([
             "marks is not a list of marks [x, y, mark]",
         ]);
+        // No arrow of a vector field is an upright mark, not even one straight up.
+        const arrows = field("vectorField", [
+            formula(["/", 0, "x"]),
+            formula("y"),
+        ]);
+        expect(
+            marks(arrows, [
+                [1, 2, "upright"],
+                [0, 2, "upright"],
+            ]),
+        ).eqls([
+            "marks: at (1, 2) it draws [0,2], expected an upright mark",
+            "marks: at (0, 2) it draws none, expected an upright mark",
+        ]);
     });
 
     it("has no mark to check off its lattice, and none where the lattice has no step", () => {

@@ -34,14 +34,18 @@ expect:
 ```
 
 ```yaml case
-name: where the slope is infinite, of either sign, the mark is upright, and there is none at 0/0
+name: where the slope is infinite, of either sign, the mark is upright, at a domain's end too, and there is none at 0/0
 doenetML: |
-    <graph><slopeField name="a">y/x</slopeField><slopeField name="b">x/y</slopeField><slopeField name="c">ln(|x|)</slopeField></graph>
+    <graph>
+        <slopeField name="a">y/x</slopeField><slopeField name="b">x/y</slopeField><slopeField name="c">ln(|x|)</slopeField>
+        <slopeField name="d"><function domain="[0,3)">1/x + 1/(3-x)</function></slopeField>
+    </graph>
 expect:
     renders:
         a: { marks: [[1, 4, 4], [0, 4, upright], [0, -4, upright], [0, 0, null]] }
         b: { marks: [[6, 0, upright], [-6, 0, upright], [0, 0, null]] }
         c: { marks: [[1, 3, 0], [0, 3, upright]] }
+        d: { marks: [[1, 3, 1.5], [0, 3, upright], [3, 3, null], [-1, 3, null]] }
 expectedFailures:
     js:
         ref: "#5698"
@@ -52,6 +56,7 @@ expectedFailures:
             - "after the load: renders b: marks: at (6, 0) it draws none, expected an upright mark"
             - "after the load: renders b: marks: at (-6, 0) it draws none, expected an upright mark"
             - "after the load: renders c: marks: at (0, 3) it draws none, expected an upright mark"
+            - "after the load: renders d: marks: at (0, 3) it draws none, expected an upright mark"
     cells:
         ref: "#5698"
         reason: "no mark there"
@@ -61,6 +66,7 @@ expectedFailures:
             - "after the load: renders b: marks: at (6, 0) it draws none, expected an upright mark"
             - "after the load: renders b: marks: at (-6, 0) it draws none, expected an upright mark"
             - "after the load: renders c: marks: at (0, 3) it draws none, expected an upright mark"
+            - "after the load: renders d: marks: at (0, 3) it draws none, expected an upright mark"
 ```
 
 ```yaml case

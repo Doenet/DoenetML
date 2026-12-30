@@ -5222,13 +5222,19 @@ expectedFailures:
 **Statement.** Objects in a graph that overlap are painted over each other in one order, whichever renderer
 draws the graph (decided on #3250):
 - Text is painted over everything else, whatever the `layer` of either: a text, a math, a number, and a
-  label.
-- Of the rest, one with a larger `layer` (0 unless written) is painted over one with a smaller.
+  label, one that an object has too.
+- Of two texts at an anchor, or of two of the rest, one with a larger `layer` (0 unless written) is painted
+  over one with a smaller.
 - In one layer, points are painted over lines, curves and shapes, whose fills are painted with them.
 - Of those of one kind in one layer, a later one is over an earlier, in the order written, wherever a
   function or a repeat makes it.
 
-The cases are under graph.prefigure-order, where a picture's order can be checked.
+Not stated yet: where an object's label comes among other text, and where an image, a pegboard, a legend, a
+button, an input, the axes, and the handles a reader drags a shape by come in this order; and what a `layer`
+below 0 does.
+
+The cases are under graph.prefigure-order, where a picture's order can be checked, but for a label that an
+object has: a check doesn't say what that is painted over.
 
 ### graph.placement: a graph may be written in a figure, a table, a cell or a list item
 
@@ -5828,6 +5834,27 @@ expectedFailures:
             - "after the load: renders g: draws[2].kind"
             - "after the load: renders g: draws[5].kind"
             - "after the load: renders g: draws[6].kind"
+```
+
+```yaml case
+name: a text in a larger layer is painted over a math in a smaller
+doenetML: <graph name="g" renderer="prefigure"><text layer="1">t</text><math>x</math></graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ kind: text, text: '\(x\)' }, { kind: text, text: t }] }
+expectedFailures:
+    js:
+        ref: "#5680"
+        reason: "layer isn't read"
+        fails:
+            - 'after the load: renders g: draws[1].text'
+            - 'after the load: renders g: draws[2].text'
+    cells:
+        ref: "#5680"
+        reason: "layer isn't read"
+        fails:
+            - 'after the load: renders g: draws[1].text'
+            - 'after the load: renders g: draws[2].text'
 ```
 
 ```yaml case
@@ -6843,6 +6870,27 @@ doenetML: <graph name="g" renderer="prefigure"><slopeField>y/x</slopeField></gra
 expect:
     renders:
         g: { kind: prefigure, draws: [{ kind: slopeField, marks: [[1, 4, 4], [0, 4, upright], [0, -4, upright], [0, 0, null]] }] }
+```
+
+```yaml case
+name: a slope field has an upright mark where a logarithm is infinite, and what is after it is drawn
+principle: slopeField.marks
+doenetML: <graph name="g" renderer="prefigure"><slopeField>ln(|x|)</slopeField><point>(1,2)</point></graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ kind: slopeField, marks: [[1, 4, 0], [0, 4, upright]] }, { kind: point }] }
+expectedFailures:
+    js:
+        ref: "#5673"
+        reason: "PreFigure stops at the field, and there is a warning at it"
+        fails:
+            - 'after the load: renders g: its drawing can''t be read: PreFigure draws nothing from a field on: no value at [0,-10]'
+            - 'after the load: unexpected warning doenet-w0172 at "<slopeField>ln(|x|)</slopeField>"'
+    cells:
+        ref: "#5673"
+        reason: "PreFigure stops at the field"
+        fails:
+            - 'after the load: renders g: its drawing can''t be read: PreFigure draws nothing from a field on: no value at [0,-10]'
 ```
 
 ```yaml case
