@@ -322,8 +322,9 @@ pub(crate) mod hint {
             open: by_planner { interactive, rendered },
             // Its title as its heading shows it: its `<title>`'s text,
             // else the host's word for a hint ("Hint"), as the current
-            // core's (#4116); made only where read (ADR 0127).
-            title: by_planner { text, derived },
+            // core's (#4116); drawn in its heading where it has no
+            // `<title>`, in the document's language (#5573).
+            title: by_planner { text, rendered },
             // Shown or not, a display setting (ADR 0071, #2982).
             hide: display,
         }

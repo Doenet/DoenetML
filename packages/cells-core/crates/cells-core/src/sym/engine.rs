@@ -39,6 +39,13 @@ pub struct Engine {
     /// The words for true and false in the document's language, where that
     /// isn't English (#3537).
     boolean_words: Option<std::sync::Arc<[String; 2]>>,
+    /// The words a piecewise expression's cases are written with, `if`,
+    /// `or` and `otherwise`, in the document's language, where that isn't
+    /// English (#5573).
+    piecewise_words: Option<std::sync::Arc<[String; 3]>>,
+    /// The document's words, where its language isn't English: the
+    /// chemistry tags' names read them (#5573).
+    words: Option<std::sync::Arc<crate::Words>>,
 }
 
 /// The state of reclaiming handles (ADR 0142): every handle below
@@ -91,6 +98,8 @@ impl Clone for Engine {
             wide_kinds: self.wide_kinds.clone(),
             reclaim: self.reclaim.clone(),
             boolean_words: self.boolean_words.clone(),
+            piecewise_words: self.piecewise_words.clone(),
+            words: self.words.clone(),
         }
     }
 }
@@ -492,6 +501,22 @@ impl Engine {
                 yes.unwrap_or_else(|| "true".to_string()),
             ])
         });
+        self.words = (!words.is_empty()).then(|| std::sync::Arc::new(words.clone()));
+        // A piecewise function's cases (`piecewise-condition-*`, #5573).
+        let cases = [
+            "piecewise-condition-if",
+            "piecewise-condition-or",
+            "piecewise-condition-otherwise",
+        ]
+        .map(word);
+        self.piecewise_words = cases.iter().any(Option::is_some).then(|| {
+            let [a, b, c] = cases;
+            std::sync::Arc::new([
+                a.unwrap_or_else(|| "if".to_string()),
+                b.unwrap_or_else(|| "or".to_string()),
+                c.unwrap_or_else(|| "otherwise".to_string()),
+            ])
+        });
     }
 
     /// The word for `value`: DoenetML's, `true` or `false`, or with `local`
@@ -538,6 +563,8 @@ impl Engine {
             odes: super::ode::Cache::default(),
             wide_kinds: Vec::new(),
             boolean_words: None,
+            piecewise_words: None,
+            words: None,
             reclaim: Reclaim {
                 stress: option_env!("CELLS_RECLAIM_STRESS").is_some(),
                 ..Reclaim::default()
@@ -3793,12 +3820,33 @@ impl Engine {
 
     /// `h` as LaTeX.
     pub fn latex(&self, h: Handle) -> String {
-        super::piecewise::to_latex(&self.exprs[h.index()], &LatexOpts::default())
+        let e = &self.exprs[h.index()];
+        if let Some(latex) = self.local_cases(e, &|x| me::to_latex(x, &LatexOpts::default())) {
+            return latex;
+        }
+        super::piecewise::to_latex(e, &LatexOpts::default())
+    }
+
+    /// The document's words, where its language isn't English.
+    pub(crate) fn words(&self) -> Option<std::sync::Arc<crate::Words>> {
+        self.words.clone()
+    }
+
+    /// A piecewise expression `e` as LaTeX, each part written by `latex`,
+    /// its cases in the document's words where it isn't English (#5573).
+    fn local_cases(&self, e: &Expr, latex: &dyn Fn(&Expr) -> String) -> Option<String> {
+        let words = self.piecewise_words.as_deref()?;
+        let rows = super::piecewise::rows(e)?;
+        Some(super::piecewise::cases_latex_in(rows, latex, words))
     }
 
     /// `h` as LaTeX, rounded and written as `display` asks.
     pub fn display_latex(&self, h: Handle, display: &super::Display) -> String {
-        display.latex(&self.exprs[h.index()])
+        let e = &self.exprs[h.index()];
+        if let Some(latex) = self.local_cases(e, &|x| display.latex(x)) {
+            return latex;
+        }
+        display.latex(e)
     }
 
     /// `h` as text, rounded and written as `display` asks, numbers as

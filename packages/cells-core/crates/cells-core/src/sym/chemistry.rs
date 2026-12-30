@@ -307,13 +307,15 @@ pub(crate) fn run(f: Chem, engine: &mut Engine, texts: Option<&mut Texts>, v: &[
         }
         texts.as_deref().and_then(|t| t.get(x)).map(str::to_string)
     };
+    let words = engine.words();
+    let local = Local(words.as_deref());
     let made: Made = match f {
         Chem::NumberOfSymbol => {
             return text_of(&texts, v[0]).map_or(f64::NAN, |s| number_of_symbol(&s));
         }
-        Chem::Datum(c) => datum(c, element(v[0])),
-        Chem::Ion(p) => ion(p, element(v[0]), v[1]),
-        Chem::Compound(p) => compound(p, (element(v[0]), v[1]), (element(v[2]), v[3])),
+        Chem::Datum(c) => datum(c, element(v[0]), &local),
+        Chem::Ion(p) => ion(p, element(v[0]), v[1], &local),
+        Chem::Compound(p) => compound(p, (element(v[0]), v[1]), (element(v[2]), v[3]), &local),
         Chem::ConfigLatex | Chem::ConfigText => {
             let h = (!v[0].is_nan()).then(|| Handle::from_value(v[0]));
             let text = match h {
@@ -379,6 +381,66 @@ fn from_ast(ast: &Value) -> Expr {
     me::expr::serde::try_from_js(ast).unwrap_or(Expr::Blank)
 }
 
+/// The words the chemistry tags show in the document's language, from the
+/// host's (`element-name.*`, `element-anion-name.*`,
+/// `ion-name-oxidation-state`, `chemistry-invalid-*`, #5573); English
+/// without them.
+struct Local<'a>(Option<&'a crate::Words>);
+
+impl Local<'_> {
+    fn word(&self, id: &str) -> Option<&str> {
+        self.0.and_then(|w| w.get(id))
+    }
+
+    /// Whether the host gave the chemistry words.
+    fn given(&self) -> bool {
+        self.word("element-name.h").is_some()
+    }
+
+    /// The element's name.
+    fn name(&self, e: &Element) -> String {
+        let id = format!("element-name.{}", e.symbol.to_ascii_lowercase());
+        self.word(&id)
+            .map_or_else(|| e.name.clone(), str::to_string)
+    }
+
+    /// The name of an anion of the element: one of its own, where the
+    /// language has one, else the element's.
+    fn anion(&self, e: &Element) -> String {
+        if self.given() {
+            let id = format!("element-anion-name.{}", e.symbol.to_ascii_lowercase());
+            return self.word(&id).map_or_else(|| self.name(e), str::to_string);
+        }
+        anion_name(&e.symbol).map_or_else(|| e.name.clone(), str::to_string)
+    }
+
+    /// A metal's ion named with its oxidation state, `numeral`.
+    fn oxidation(&self, name: &str, numeral: &str) -> String {
+        use crate::words::Piece;
+        match self.word("ion-name-oxidation-state[name-numeral]") {
+            Some(t) => crate::words::pieces(t)
+                .into_iter()
+                .map(|p| match p {
+                    Piece::Text(t) => t,
+                    Piece::Name => name,
+                    Piece::Number => numeral,
+                })
+                .collect(),
+            None => format!("{name} ({numeral})"),
+        }
+    }
+
+    fn invalid_symbol(&self) -> &str {
+        self.word("chemistry-invalid-symbol")
+            .unwrap_or(INVALID_SYMBOL)
+    }
+
+    fn invalid_compound(&self) -> &str {
+        self.word("chemistry-invalid-ionic-compound")
+            .unwrap_or(INVALID_COMPOUND)
+    }
+}
+
 /// `[\text{what}]`, `[what]`: what an invalid atom, ion or compound shows.
 fn invalid(what: &str, latex: bool) -> String {
     if latex {
@@ -388,7 +450,7 @@ fn invalid(what: &str, latex: bool) -> String {
     }
 }
 
-fn datum(c: Column, e: Option<&Element>) -> Made {
+fn datum(c: Column, e: Option<&Element>, local: &Local<'_>) -> Made {
     // What the table has nothing for is a blank, a number and a text
     // alike (VALUES-2.3, #5523).
     let text = |f: fn(&Element) -> &str| {
@@ -401,7 +463,7 @@ fn datum(c: Column, e: Option<&Element>) -> Made {
             let at = elements().iter().position(|x| std::ptr::eq(x, e));
             at.map_or(MISSING, |k| (k + 1) as f64)
         })),
-        Column::Name => text(|e| &e.name),
+        Column::Name => Made::Text(e.map(|e| local.name(e)).filter(|t| !t.is_empty())),
         Column::Symbol => text(|e| &e.symbol),
         Column::PhaseAtStp => text(|e| &e.phase_at_stp),
         Column::MetalCategory => text(|e| &e.metal_category),
@@ -428,11 +490,11 @@ fn datum(c: Column, e: Option<&Element>) -> Made {
         })),
         Column::Latex => Made::Text(Some(match e {
             Some(e) => format!("\\text{{{}}}", e.symbol),
-            None => invalid(INVALID_SYMBOL, true),
+            None => invalid(local.invalid_symbol(), true),
         })),
         Column::Text => Made::Text(Some(match e {
             Some(e) => e.symbol.clone(),
-            None => invalid(INVALID_SYMBOL, false),
+            None => invalid(local.invalid_symbol(), false),
         })),
     }
 }
@@ -733,11 +795,11 @@ fn anion_name(symbol: &str) -> Option<&'static str> {
     })
 }
 
-fn ion(p: IonPart, e: Option<&Element>, charge: f64) -> Made {
+fn ion(p: IonPart, e: Option<&Element>, charge: f64, local: &Local<'_>) -> Made {
     let Some(e) = e else {
         return match p {
-            IonPart::Text => Made::Text(Some(invalid(INVALID_SYMBOL, false))),
-            IonPart::Latex => Made::Text(Some(invalid(INVALID_SYMBOL, true))),
+            IonPart::Text => Made::Text(Some(invalid(local.invalid_symbol(), false))),
+            IonPart::Latex => Made::Text(Some(invalid(local.invalid_symbol(), true))),
             IonPart::Name => Made::Text(None),
             IonPart::Math => Made::Math(Some(Expr::Blank)),
         };
@@ -760,7 +822,7 @@ fn ion(p: IonPart, e: Option<&Element>, charge: f64) -> Made {
         })),
         IonPart::Name => {
             let name = if charge < 0.0 {
-                anion_name(&e.symbol).map_or_else(|| e.name.clone(), str::to_string)
+                local.anion(e)
             } else {
                 let number = number_of_symbol(&e.symbol);
                 let metal = (3.0..=12.0).contains(&e.group)
@@ -768,8 +830,8 @@ fn ion(p: IonPart, e: Option<&Element>, charge: f64) -> Made {
                     || e.group == 102.0
                     || [13.0, 31.0, 49.0, 50.0, 81.0, 82.0, 83.0, 84.0].contains(&number);
                 match numeral(charge) {
-                    Some(n) if charge > 0.0 && metal => format!("{} ({n})", e.name),
-                    _ => e.name.clone(),
+                    Some(n) if charge > 0.0 && metal => local.oxidation(&local.name(e), n),
+                    _ => local.name(e),
                 }
             };
             Made::Text(Some(name))
@@ -777,7 +839,12 @@ fn ion(p: IonPart, e: Option<&Element>, charge: f64) -> Made {
     }
 }
 
-fn compound(p: CompoundPart, a: (Option<&Element>, f64), b: (Option<&Element>, f64)) -> Made {
+fn compound(
+    p: CompoundPart,
+    a: (Option<&Element>, f64),
+    b: (Option<&Element>, f64),
+    local: &Local<'_>,
+) -> Made {
     let pieces = match (a, b) {
         ((Some(ea), ca), (Some(eb), cb)) if ca * cb < 0.0 => {
             let (n1, n2) = (cb.abs(), ca.abs());
@@ -788,8 +855,8 @@ fn compound(p: CompoundPart, a: (Option<&Element>, f64), b: (Option<&Element>, f
     };
     let Some(pieces) = pieces else {
         return match p {
-            CompoundPart::Text => Made::Text(Some(invalid(INVALID_COMPOUND, false))),
-            CompoundPart::Latex => Made::Text(Some(invalid(INVALID_COMPOUND, true))),
+            CompoundPart::Text => Made::Text(Some(invalid(local.invalid_compound(), false))),
+            CompoundPart::Latex => Made::Text(Some(invalid(local.invalid_compound(), true))),
             CompoundPart::Math => Made::Math(Some(Expr::Blank)),
         };
     };
