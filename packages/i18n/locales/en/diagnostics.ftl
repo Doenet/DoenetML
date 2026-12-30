@@ -4100,6 +4100,9 @@ constraint-has-no-object =
 # lists more points than are used, which are the first $used (a number, 2 or
 # 3); `coordinates`, the attributes $attributes (an "and" list such as
 # "`x` and `y`", each in backticks) give every coordinate $attribute lists;
+# `measureWritten`, an angle's `chooseReflexAngle` beside a measure written;
+# `measureGiven`, an angle's `through` of three points or `betweenLines` of
+# two lines, whose second side the measure in $because places instead;
 # `sized`, a regular polygon's measure, which the points written (`vertices`
 # and `center`) already size it by; `extendedAngle`, an angle's
 # `chooseReflexAngle` on an extend, which is its source's angle; `extendPlaces`,
@@ -4121,6 +4124,8 @@ attribute-does-nothing =
         [overspecified] The `{ $attribute }` attribute is ignored, because the `from`, `to` and `step` written already say which values the sequence has.
         [coordinates] The `{ $attribute }` attribute is ignored, because { $attributes } give every coordinate it lists.
         [sized] The `{ $attribute }` attribute is ignored, because the points written already place and size the polygon.
+        [measureWritten] The `{ $attribute }` attribute is ignored, because the angle's measure is written, which is kept as it is.
+        [measureGiven] Only the first side `{ $attribute }` gives is used, because `{ $because }` gives the measure, which places the second. The rest is ignored.
         [extendedAngle] The `{ $attribute }` attribute is ignored: an extend is its source's angle, as its source has chosen it. Write a `copy` for an angle of its own.
         [extendPlaces] { $attribute ->
             [through] Only the first { $used } points written in `{ $attribute }` are used: an extend is its source's angle, which they only place.
@@ -4262,8 +4267,10 @@ radius-from-dragged-point = `radius` is read from a point a reader can drag. Whi
 # both stay as written.
 point-blank-coordinate = `{ $attribute }` writes the point `{ $point }`, which has a blank coordinate, so that point is blank.
 
-# $componentType is the tag, such as `point`.
-coords-overridden-now = `x` and `y` give every coordinate of this `<{ $componentType }>` now, so `coords`, which is read from what a reader enters, isn't used unless it gives more coordinates.
+# $componentType is the tag, such as `point`, and $attribute the attribute
+# that gives its coordinates whole, `coords`, or a vector's `displacement`;
+# both stay in English.
+coords-overridden-now = `x` and `y` give every coordinate of this `<{ $componentType }>` now, so `{ $attribute }`, which is read from what a reader enters, isn't used unless it gives more coordinates.
 
 # $reference is the reference as written, such as `$mi`.
 chart-value-from-input =

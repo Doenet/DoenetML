@@ -114,3 +114,34 @@ fn an_empty_measure_is_not_written() {
             .is_empty()
     );
 }
+
+#[test]
+fn a_displacement_a_reader_decides_that_x_and_y_override_is_an_info() {
+    let doc = load(
+        r#"<mathInput name="mi"/><setup><list name="l">$mi 2</list></setup><graph><vector name="D" x="3" y="4" displacement="$l[1]"/><vector name="E" x="3" displacement="$mi"/></graph>"#,
+    )
+    .unwrap();
+    let overridden: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "cells-coords-overridden-now")
+        .map(|d| d.attribute.clone().unwrap_or_default())
+        .collect();
+    assert_eq!(overridden, ["displacement"]);
+}
+
+#[test]
+fn a_reflex_choice_beside_a_measure_written_is_a_warning() {
+    let doc = load(
+        r#"<graph><angle name="d" degrees="60" chooseReflexAngle="always"/><angle name="e" chooseReflexAngle="always">1</angle><angle name="f" through="(1,0) (0,0) (0,1)" chooseReflexAngle="always"/></graph>"#,
+    )
+    .unwrap();
+    let n = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.attribute.as_deref() == Some("chooseReflexAngle"))
+        .count();
+    assert_eq!(n, 2);
+    assert_eq!(doc.value("d", "degrees"), Some(60.0));
+    assert_eq!(doc.value("f", "degrees"), Some(270.0));
+}

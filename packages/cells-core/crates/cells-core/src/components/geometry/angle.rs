@@ -168,6 +168,14 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // An extend is its source's angle, placed by what it writes itself
     // (angle.extend, #5659): see [`Extending`].
     let extending = ctx.extended_whole().map(|(p, ty)| extending(ctx, p, ty));
+    if extending.is_none() {
+        warn_unused(
+            ctx,
+            attrs.through.len(),
+            attrs.betweenLines.len(),
+            attrs.children.is_some(),
+        );
+    }
     let mut attrs = attrs;
     let mut source_place = None;
     let mut source_radians = None;
@@ -410,18 +418,94 @@ struct Extending {
     own_lines: bool,
 }
 
+/// Whether attribute `name` is written on the element, and not empty: an
+/// empty one is as if not written (angle.empty-attribute).
+fn written(ctx: &PlanCtx<'_, '_>, name: &str) -> bool {
+    ctx.written_attr_nodes(name)
+        .is_some_and(|nodes| !nodes.is_empty())
+        && ctx
+            .written_attr_text(name)
+            .is_none_or(|t| !t.trim().is_empty())
+}
+
+/// A warning at what an angle, not an extend, of `points` points and
+/// `lines` lines doesn't use (angle.overspecified, DIAGNOSTICS-2.8, #4071):
+/// points past the third; `degrees` beside `radians`; `through` beside
+/// `betweenLines`; and the second side three points or two lines give,
+/// beside a measure, which gives it instead; and `chooseReflexAngle`
+/// beside a measure written, in an attribute or as its `content`.
+fn warn_unused(ctx: &mut PlanCtx<'_, '_>, points: usize, lines: usize, content: bool) {
+    use crate::diagnostics::{IGNORED, ignored, ignored_beside};
+    let has_radians = written(ctx, "radians");
+    let measure = if has_radians {
+        Some("radians")
+    } else if written(ctx, "degrees") {
+        Some("degrees")
+    } else {
+        None
+    };
+    // A measure written is kept as it is: `chooseReflexAngle` beside it
+    // does nothing (angle.reflex).
+    if (measure.is_some() || content) && ctx.written_attr_nodes("chooseReflexAngle").is_some() {
+        ctx.warn_at_attribute(
+            "chooseReflexAngle",
+            IGNORED,
+            "The `chooseReflexAngle` attribute is ignored, because the angle's measure is written, which is kept as it is.",
+            &ignored("chooseReflexAngle", "measureWritten"),
+        );
+    }
+    if has_radians && written(ctx, "degrees") {
+        ctx.warn_at_attribute(
+            "degrees",
+            IGNORED,
+            "The `degrees` attribute is ignored, because `radians` takes its place.",
+            &ignored_beside("degrees", "radians"),
+        );
+    }
+    let has_lines = written(ctx, "betweenLines");
+    let has_points = written(ctx, "through");
+    if has_lines && has_points {
+        ctx.warn_at_attribute(
+            "through",
+            IGNORED,
+            "The `through` attribute is ignored, because `betweenLines` takes its place.",
+            &ignored_beside("through", "betweenLines"),
+        );
+    } else if has_points && points > 3 {
+        let mut args = ignored("through", "extra");
+        args.push(("used", "3".to_string()));
+        ctx.warn_at_attribute(
+            "through",
+            IGNORED,
+            "Only the first 3 points written in `through` are used. The rest are ignored.",
+            &args,
+        );
+    }
+    // The side a measure gives in place of the one the points or the lines
+    // would (angle.partly-placed).
+    let side = match (has_lines, has_points) {
+        (true, _) if lines == 2 => Some("betweenLines"),
+        (false, true) if points >= 3 => Some("through"),
+        _ => None,
+    };
+    if let (Some(name), Some(by)) = (side, measure) {
+        let mut args = ignored(name, "measureGiven");
+        args.push(("because", by.to_string()));
+        ctx.warn_at_attribute(
+            name,
+            IGNORED,
+            &format!("Only the first side `{name}` gives is used, because `{by}` gives the measure, which places the second. The rest is ignored."),
+            &args,
+        );
+    }
+}
+
 /// [`Extending`] for an extend of `p`, of type `ty`, with a warning at what
 /// it writes that it doesn't use (DIAGNOSTICS-2.8): a third point, a second
 /// line, and `chooseReflexAngle`, as its source has chosen.
 fn extending(ctx: &mut PlanCtx<'_, '_>, p: RefId, ty: Option<ComponentType>) -> Extending {
     use crate::diagnostics::{IGNORED, ignored};
-    let written = |ctx: &PlanCtx<'_, '_>, name: &str| {
-        ctx.written_attr_nodes(name)
-            .is_some_and(|nodes| !nodes.is_empty())
-            && ctx
-                .written_attr_text(name)
-                .is_none_or(|t| !t.trim().is_empty())
-    };
+    let written = written;
     if ctx.written_attr_nodes("chooseReflexAngle").is_some() {
         ctx.warn_at_attribute(
             "chooseReflexAngle",

@@ -75,3 +75,38 @@ fn a_copy_chooses_its_own() {
     assert_eq!(doc.value("rc", "degrees"), Some(90.0));
     assert!(ignored(&doc).is_empty());
 }
+
+#[test]
+fn an_angle_warns_at_what_it_does_not_use() {
+    let doc = load(
+        r#"<graph><line name="l1" through="(0,0) (1,0)"/><line name="l2" through="(0,0) (0,1)"/>
+        <angle name="a" radians="pi/2" degrees="45"/>
+        <angle name="b" through="(0,1) (0,0) (-1,0)" degrees="60"/>
+        <angle name="c" betweenLines="$l1 $l2" through="(1,1) (5,5) (0,1)"/>
+        <angle name="d" betweenLines="$l1 $l2" degrees="60"/>
+        <angle name="e" through="(1,0) (0,0) (0,1) (3,3)"/>
+        <angle name="f" through="(1,0) (0,0)" degrees="60"/><angle name="g" betweenLines="$l1" radians="1"/>
+        <angle name="h" through="(1,0) (0,0) (0,1)" degrees=""/></graph>"#,
+    )
+    .unwrap();
+    let mut at: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "cells-attribute-ignored")
+        .map(|d| d.attribute.clone().unwrap_or_default())
+        .collect();
+    at.sort();
+    assert_eq!(
+        at,
+        ["betweenLines", "degrees", "through", "through", "through"]
+    );
+    for (n, deg) in [
+        ("a", 90.0),
+        ("b", 60.0),
+        ("c", 90.0),
+        ("d", 60.0),
+        ("e", 90.0),
+    ] {
+        assert_eq!(doc.value(n, "degrees"), Some(deg), "{n}");
+    }
+}

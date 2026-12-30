@@ -229,7 +229,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 &format!(
                     "`x` and `y` give every coordinate of this `<{tag}>` now, so `coords`, which is read from what a reader enters, isn't used unless it gives more coordinates."
                 ),
-                &[("componentType", tag.to_string())],
+                &[
+                    ("attribute", "coords".to_string()),
+                    ("componentType", tag.to_string()),
+                ],
             );
         }
         for attr in reading.into_iter().filter(|&a| !placed && !overridden(a)) {
