@@ -246,6 +246,18 @@ pub(crate) fn info_if_items_may_be_none(
     ctx: &mut PlanCtx<'_, '_>,
     pieces: &[crate::compile::api::ListEntry],
 ) {
+    let tag = ctx.component_type().tag().to_string();
+    info_if_items_may_be_none_then(ctx, pieces, &format!("`<{tag}>` is a blank"));
+}
+
+/// [`info_if_items_may_be_none`], saying what the operator is while it
+/// holds none as `meanwhile` (a `<summaryStatistics>`'s count 0 and its
+/// other statistics blank).
+pub(crate) fn info_if_items_may_be_none_then(
+    ctx: &mut PlanCtx<'_, '_>,
+    pieces: &[crate::compile::api::ListEntry],
+    meanwhile: &str,
+) {
     use crate::compile::api::ListEntry;
     let all_live = !pieces.is_empty()
         && pieces.iter().all(
@@ -257,7 +269,7 @@ pub(crate) fn info_if_items_may_be_none(
             None,
             "cells-items-may-be-none",
             &format!(
-                "what `<{tag}>` computes from is read from what a reader enters: while it holds no items, `<{tag}>` is a blank"
+                "what `<{tag}>` computes from is read from what a reader enters: while it holds no items, {meanwhile}"
             ),
             &[("component", tag.clone())],
         );

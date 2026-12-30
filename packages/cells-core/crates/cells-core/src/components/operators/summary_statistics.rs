@@ -111,6 +111,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let mut wiring = ElemWiring::of(ty);
     let pieces = ctx.list_entries(attrs.children, f64::INFINITY)?;
+    // Items a reader can leave none: an info at load (DIAGNOSTICS-2.9,
+    // #3798).
+    super::info_if_items_may_be_none_then(
+        ctx,
+        &pieces,
+        "its count is 0 and its other statistics are blank",
+    );
     // The items of a repeat or a collect among them are data each.
     let joined = over_math::joined_items(ctx, &mut wiring, &pieces)?;
     let args = match joined {
