@@ -36,6 +36,15 @@ export default defineConfig({
                     ),
                     dest: "doenetml-worker/",
                 },
+                // The cells core's worker and WASM, which the prototype's
+                // viewer and editor look for there, as in `test-cypress`.
+                {
+                    src: path.join(
+                        require.resolve("@doenet/doenetml-worker/dist-cells/cells-worker.js"),
+                        "../*",
+                    ),
+                    dest: "doenetml-worker/",
+                },
             ],
         }),
         suppressLogPlugin(),
