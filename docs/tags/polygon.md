@@ -524,6 +524,12 @@ expect:
 ```
 
 ```yaml case
+name: the center keeps the symbols in the vertices
+doenetML: <graph><polygon name="x" vertices="(0,0) (4,0) (a,3)"/><polygon name="y" vertices="(0,0) (b,0) (a,c)"/></graph>
+expect: { references: [{ ref: $x.center, value: "((a+4)/3,1)" }, { ref: $y.center, value: "((a+b)/3,c/3)" }] }
+```
+
+```yaml case
 name: a point extending a vertex is drawn there
 doenetML: |
     <graph>
@@ -1000,7 +1006,8 @@ vertex lies toward where it was dropped, and one with `preserveSimilarity` turns
 uniformly about its center until that vertex is where it was dropped. `allowTranslation="false"`
 refuses the whole drag; `allowRotation="false"` keeps it from turning, so a polygon with
 `preserveSimilarity` only scales; `allowDilation="false"` keeps it from scaling, so
-`preserveSimilarity` with it is `rigid`. `rotateAround="vertex"` turns it about the vertex
+`preserveSimilarity` with it is `rigid`. Beside `rigid`, `preserveSimilarity="false"` and
+`allowDilation` do nothing, with a warning at each (DIAGNOSTICS-2.1). `rotateAround="vertex"` turns it about the vertex
 `rotationVertex` names instead of its center, and `rotateAround="point"` about the point `rotationCenter` names. A scale stops where the dragged vertex is `minShrink`
 from the center, and vertices written from constrained points make the drag end at the nearest
 allowed move they all accept, or, when there is none, leave it where it was (INTERACTION-1.4). Which vertices of such a polygon are drawn with a
@@ -1029,6 +1036,44 @@ steps:
       expect:
           renders:
               pg: { vertices: [[3, 3], [1, 3], [2, 0]] }
+```
+
+```yaml case
+name: beside rigid, preserveSimilarity="false" and allowDilation do nothing, with a warning at each
+principle: [polygon.rigid, DIAGNOSTICS-2.1]
+doenetML: <graph><polygon name="pg" rigid preserveSimilarity="false" allowDilation vertices="(0,0) (2,0) (1,3)"/></graph>
+expect: { diagnostics: [{ level: warning, marks: preserveSimilarity="false" }, { level: warning, marks: allowDilation }] }
+steps:
+    - { do: drag, name: pg, part: 1, to: [4, 4], expect: { renders: { pg: { vertices: [[2, 2], [0, 2], [1, -1]] } } } }
+expectedFailures:
+    js:
+        ref: "#5843"
+        reason: "no warning"
+        fails:
+            - 'no warning at "preserveSimilarity=\"false\""'
+            - 'no warning at "allowDilation"'
+    cells:
+        ref: "#5843"
+        reason: "no warning"
+        fails:
+            - 'no warning at "preserveSimilarity=\"false\""'
+            - 'no warning at "allowDilation"'
+```
+
+```yaml case
+name: a rigid polygon with a symbol for a vertex can't be turned, and stays
+principle: [polygon.rigid, INTERACTION-1.4]
+doenetML: <graph><polygon name="pg" vertices="(1,2) (a,b) (3,4)" rigid rotateAround="vertex" rotationVertex="3"/></graph>
+expect: { references: [{ ref: "$pg.vertices[1]", value: "(1,2)" }, { ref: "$pg.vertices[3]", value: "(3,4)" }] }
+steps:
+    - { do: drag, name: pg, part: 1, to: [5, 5], expect: { references: [{ ref: "$pg.vertices[1]", value: "(1,2)" }, { ref: "$pg.vertices[3]", value: "(3,4)" }] } }
+expectedFailures:
+    js:
+        ref: "#5842"
+        reason: "every vertex becomes NaN"
+        fails:
+            - "after step 1 (drag): $pg.vertices[1] is"
+            - "after step 1 (drag): $pg.vertices[3] is"
 ```
 
 ```yaml case
