@@ -58,6 +58,51 @@ describe("a cells diagnostic's position", () => {
     });
 });
 
+describe("a cells diagnostic's attribute, written in two cases", () => {
+    // `<p name="a" NAME="b">Hello</p>`: `name` and an unknown `NAME`.
+    const p = {
+        type: "element",
+        name: "p",
+        attributes: {
+            name: {
+                type: "attribute",
+                name: "name",
+                children: [],
+                position: position(3, 11),
+            },
+            NAME: {
+                type: "attribute",
+                name: "NAME",
+                children: [],
+                position: position(12, 20),
+            },
+        },
+        children: [],
+        position: position(0, 30),
+    };
+    const at = (attribute: string) =>
+        cellsDiagnosticRecord(
+            {
+                kind: "error",
+                code: "cells-unsupported-attribute",
+                message: "m",
+                node: 0,
+                attribute,
+            },
+            [p],
+            undefined,
+        ).position;
+
+    it("marks the one written as it names it (#5094)", () => {
+        expect(at("NAME")).toEqual(position(12, 20));
+        expect(at("name")).toEqual(position(3, 11));
+    });
+
+    it("marks one written in another case when none is written as it names it", () => {
+        expect(at("Name")).toEqual(position(3, 11));
+    });
+});
+
 describe("a cells diagnostic's args", () => {
     it("keeps a list as a list, for the viewer to join in its language (CORE-REQUESTS row 94)", () => {
         const record = cellsDiagnosticRecord(
