@@ -46,7 +46,9 @@
                 "../standalone/src/resize-watcher.ts",
                 "postcss.config.js",
                 "tailwind.config.js",
-                "vite.standalone.config.ts"
+                "vite.standalone.config.ts",
+                "package.json",
+                "../../scripts/vite-plugins.ts"
             ],
             "output": [
                 "dist-standalone/**"
@@ -76,7 +78,10 @@
                 "postcss.config.js",
                 "tailwind.config.js",
                 "standalone/modern-fonts.ts",
-                "README.npm.md"
+                "README.npm.md",
+                "package.json",
+                "../../scripts/transform-package-json.ts",
+                "../../scripts/vite-plugins.ts"
             ],
             "output": [
                 "dist/**/*.js",
