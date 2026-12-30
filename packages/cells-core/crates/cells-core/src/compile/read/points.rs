@@ -975,10 +975,33 @@ impl<'a> SourceReader<'a> {
             let (ft, fe) = self.static_target(ar, t, from)?;
             let mut found = Vec::new();
             self.found_under(ar, ft, fe, component_type, &mut found)?;
+            // A list of values written as words (`<list type="number">7 2
+            // 9</list>`) makes its entries of that type, none of them an
+            // element here: what it gathers the load can't name (#5884).
+            if found.is_empty() && self.words_of_type(ft, fe, component_type) {
+                return None;
+            }
             Some(found)
         })?;
         found.truncate(max);
         Some(found).filter(|found| found.len() <= crate::limits::MAX_VEC_IN)
+    }
+
+    /// Whether element `e` of template `t` is a list whose entries are of
+    /// `component_type`, with words written among its content.
+    fn words_of_type(&self, t: TemplateId, e: ElemId, component_type: ComponentType) -> bool {
+        let d = self.dast;
+        let el = &self.outlined(t).elems[e.index()];
+        el.node != NodeId::NONE
+            && d.kind(el.node) == NodeKind::Element
+            && d.str(el.node) == "list"
+            && match d.attr_peek(el.node, "type").and_then(|a| self.attr_text(a)) {
+                Some(ty) => ty.trim().eq_ignore_ascii_case(component_type.tag()),
+                None => component_type.tag() == "math",
+            }
+            && d.children(el.node)
+                .iter()
+                .any(|&k| d.kind(k) == NodeKind::Text && !d.str(k).trim().is_empty())
     }
 
     /// The capped type of the lists collect `e` of template `t` gathers,
