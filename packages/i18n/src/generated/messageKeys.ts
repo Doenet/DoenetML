@@ -972,6 +972,8 @@ export type MessageKey =
     | "change-can-never-land"
     | "change-reaches-source-twice"
     | "matrix-default-entry-from-input"
+    | "best-fit-line-data-point-left-out"
+    | "matrix-input-size-from-input"
     | "coordinate-third-dropped"
     | "coordinate-third-zero"
     | "legend-label-not-drawn"
@@ -2041,6 +2043,8 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "change-can-never-land",
     "change-reaches-source-twice",
     "matrix-default-entry-from-input",
+    "best-fit-line-data-point-left-out",
+    "matrix-input-size-from-input",
     "coordinate-third-dropped",
     "coordinate-third-zero",
     "legend-label-not-drawn",

@@ -3608,11 +3608,6 @@ expectedFailures:
         fails:
             - 'after the load: no error at "$S"'
             - 'after the load: unexpected error doenet-e0005 at "<section name=\"T\" copy=\"$S\"/>"'
-    cells:
-        ref: "#5233, #5414"
-        reason: "the error is at the tag, not at the reference; the repeat is a second error"
-        fails:
-            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$T.r\"/>"'
 ```
 
 ```yaml case

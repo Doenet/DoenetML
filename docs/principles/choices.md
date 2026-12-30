@@ -2805,15 +2805,12 @@ expectedFailures:
         ref: "#5426, #5396"
         reason: "a text another selection picks is refused, a letters sequence's `to` keeps the module's own text, and one whose length reads an index is refused"
         fails:
-            - "after the load (variant 1): ps shows"
-            - "after the load (variant 1): w2.p shows"
+            - 'after the load (variant 1): ps shows'
             - 'unexpected error doenet-e0073 at "<selectFromSequence name=\"s\" to=\"5\" numToSelect=\"$a\" exclude=\"$a\"/>"'
             - 'unexpected error doenet-e0074 at "to=\"$k+$a\""'
             - 'unexpected error cells-unsupported at "<selectFromSequence name=\"u\" type=\"letters\" from=\"$b\" length=\"$i+2\"/>"'
-            - "after the load (variant 2): ps shows"
-            - "after the load (variant 2): w2.p shows"
-            - "after the load (variant 3): ps shows"
-            - "after the load (variant 3): w2.p shows"
+            - 'after the load (variant 2): ps shows'
+            - 'after the load (variant 3): ps shows'
 ```
 
 ```yaml case

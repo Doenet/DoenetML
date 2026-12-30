@@ -157,13 +157,6 @@ expect: { showsOf: [{ name: p, shows: "(0,1) (0,1)" }] }
 steps:
     - { do: typeMath, name: a, value: "[2,5]", expect: { showsOf: [{ name: p, shows: "[2,5] [2,5]" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "[2,5] [2,5]" }] } }
-expectedFailures:
-    cells:
-        ref: "#5493"
-        reason: "a change to a subsetOfReals written in place is refused"
-        fails:
-            - 'after step 1 (typeMath): p shows'
-            - 'after step 2 (reload): p shows'
 ```
 
 ```yaml case

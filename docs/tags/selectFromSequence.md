@@ -136,13 +136,6 @@ doenetML: |
     <p name="p">$s.value|$s.text|$s.latex|$s.math|$l.value|$l.text</p>
 expect:
     showsOf: [{ name: p, shows: "4|4|4|4|c|c" }]
-expectedFailures:
-    cells:
-        ref: "#5224"
-        reason: "the properties name nothing"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-e0106 at "$l.text"'
 ```
 
 ## How many
