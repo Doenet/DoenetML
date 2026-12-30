@@ -18,10 +18,10 @@ component! {
     /// Bound to a value (a `$ref` child, else `bindValueTo`), each box is
     /// that value's numerator or denominator, which typing writes back,
     /// and `expr` the value as a fraction. A value that is a number (a
-    /// numeric `<math>`) shows over 1, and typing into it is dropped: a
-    /// number cell holds no expression (ADR 0005).
+    /// numeric `<math>`) shows over 1, and typing into a box makes it a
+    /// fraction, `6/1` (#5246).
     tags: ["fractionInput"],
-    flags: [copyable, not_extendable, worked],
+    flags: [copyable, worked],
     reads_as: Math,
     response: Math(expr),
     text: Math(expr, value),

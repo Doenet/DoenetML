@@ -2066,6 +2066,23 @@ impl<'a> Planning<'a> {
                 self.plan_copy_of_clone(t, e, r);
                 Ok(())
             }
+            // An extend of one whose boxes are inputs it owns (a fraction
+            // input's): those it would share are not made, so it would be
+            // drawn with none. Refused; a copy has its own (#4905).
+            ElemShape::ByType(Some(_))
+                if component_type.inner().iter().any(|decl| {
+                    !self
+                        .rd
+                        .elem_children(t, e)
+                        .into_iter()
+                        .any(|x| self.rd.owned_row(t, e, x).component_type == decl.ty)
+                }) =>
+            {
+                Err(Error::Unsupported(format!(
+                    "an extend of a <{}>, whose boxes it would share: copy it, or reference its value",
+                    component_type.tag()
+                )))
+            }
             ElemShape::ByType(Some(_)) if let Some(p) = self.copied_value(t, e) => {
                 self.plan_extend_prop(t, e, p)?;
                 self.extended_on_blank(t, e, p)?;
