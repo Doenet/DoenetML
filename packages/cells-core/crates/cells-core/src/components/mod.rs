@@ -2876,7 +2876,8 @@ pub(crate) fn attr_is_flag(tag: &str, attr: &str) -> bool {
     !attr.eq_ignore_ascii_case("hide")
         && ComponentType::from_tag(tag).is_some_and(|ty| {
             ty.def().attributes.iter().any(|a| {
-                matches!(a.kind, AttrKind::Flag { .. }) && crate::dast::same_attr(attr, a.name)
+                matches!(a.kind, AttrKind::Flag { .. } | AttrKind::FlagOrWords(_))
+                    && crate::dast::same_attr(attr, a.name)
             })
         })
 }
@@ -3816,7 +3817,9 @@ mod tests {
         // choice, through copies of copies, and an extend adding one, are
         // errors at the input or the copy (REFERENCES-1.11, #5340);
         // `extend_input_in` is gone, as `source_input_in` covers it.
-        const PLAN_CTX_METHODS: usize = 373;
+        // `choice_input_always_holds`: a graph's axis read from a choice
+        // input that always holds one of its words has no info (#5630).
+        const PLAN_CTX_METHODS: usize = 374;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

@@ -5434,6 +5434,27 @@ impl<'a> PlanCtx<'_, 'a> {
         (!texts.is_empty()).then_some(texts)
     }
 
+    /// Whether reference `p` names a `<choiceInput>` that always holds a
+    /// text `ok` takes: each of its choices written as such a text, one
+    /// chosen at load (`preselectChoice`, or a choice's `preSelect`), and
+    /// none a reader's binding writes (graph.half-axis, DIAGNOSTICS-2.9).
+    pub(crate) fn choice_input_always_holds(&self, p: RefId, ok: impl Fn(&str) -> bool) -> bool {
+        let Some(texts) = self.ref_written_choice_texts(p) else {
+            return false;
+        };
+        let Some(node) = self.ref_written_row(p).map(|row| row.node) else {
+            return false;
+        };
+        let d = self.p.rd.dast;
+        let chosen = d.attr_peek(node, "preselectChoice").is_some()
+            || d.children(node)
+                .iter()
+                .any(|&k| d.kind(k) == NodeKind::Element && d.attr_peek(k, "preSelect").is_some());
+        chosen
+            && d.attr_peek(node, "bindValueTo").is_none()
+            && texts.iter().all(|t| t.as_deref().is_some_and(&ok))
+    }
+
     /// The count of coordinates of each entry of the list that reference
     /// `p` names whole, as its content writes it (`<list>$P (3,4)
     /// <point>(5,6)</point></list>`): a piece of text its tuple's, a point

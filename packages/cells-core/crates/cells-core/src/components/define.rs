@@ -2579,6 +2579,7 @@ macro_rules! component {
     (@kind Choice($c:expr)) => { $crate::components::AttrKind::Choice($c) };
     (@kind Length) => { $crate::components::AttrKind::Length };
     (@kind ChoiceOrRef($c:expr)) => { $crate::components::AttrKind::ChoiceOrRef($c) };
+    (@kind FlagOrWords($c:expr)) => { $crate::components::AttrKind::FlagOrWords($c) };
     (@kind LengthOrRef) => { $crate::components::AttrKind::LengthOrRef };
     (@kind Math) => { $crate::components::AttrKind::Math };
     (@kind Ref) => { $crate::components::AttrKind::Ref };
@@ -2616,6 +2617,7 @@ macro_rules! component {
     (@field Choice($c:expr)) => { Option<&'static str> };
     (@field Length) => { Option<$crate::components::Length> };
     (@field ChoiceOrRef($c:expr)) => { Option<$crate::components::OrRef<&'static str>> };
+    (@field FlagOrWords($c:expr)) => { Option<$crate::components::WordFlag> };
     (@field LengthOrRef) => { Option<$crate::components::OrRef<$crate::components::Length>> };
     (@field Math) => { Option<Box<[$crate::dast::NodeId]>> };
     (@field Ref) => { Option<$crate::compile::ir::RefId> };
@@ -2647,6 +2649,7 @@ macro_rules! component {
     (@get Choice($c:expr), $r:ident, $a:expr) => { $r.choice($a) };
     (@get Length, $r:ident, $a:expr) => { $r.length($a) };
     (@get ChoiceOrRef($c:expr), $r:ident, $a:expr) => { $r.choice_or_ref($a) };
+    (@get FlagOrWords($c:expr), $r:ident, $a:expr) => { $r.word_flag($a) };
     (@get LengthOrRef, $r:ident, $a:expr) => { $r.length_or_ref($a) };
     (@get Math, $r:ident, $a:expr) => { $r.math($a) };
     (@get Ref, $r:ident, $a:expr) => { $r.reference($a) };

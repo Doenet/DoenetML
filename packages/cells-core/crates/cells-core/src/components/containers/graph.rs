@@ -78,6 +78,12 @@ component! {
         // the math written, which the renderer reads; blank with none.
         xTickScaleFactor: by_planner { expr_of: xTickScaleFactor, rendered },
         yTickScaleFactor: by_planner { expr_of: yTickScaleFactor, rendered },
+        // How much of each axis is drawn, when it is (graph.half-axis,
+        // #5630): 1 all of it, 2 its positive half, 3 its negative half; 0
+        // none. Its `displayXAxis` is whether it is drawn. The view's alone,
+        // as the current core's portion, which the renderer reads.
+        xAxisPortion: by_planner { rendered, private },
+        yAxisPortion: by_planner { rendered, private },
         // Read by the view, no property (a reference to it is unknown, as
         // on the current core).
         grid: choice(&["none", "medium", "dense", "true=medium", "false=none", "=medium", "#numbers=xGridSpacing,yGridSpacing"]) { rendered, private },
@@ -113,8 +119,8 @@ component! {
         identicalAxisScales: LiteralFlag,
         size: ChoiceOrRef(MEDIUM),
         width: LengthOrRef,
-        displayXAxis: OptFlag,
-        displayYAxis: OptFlag,
+        displayXAxis: FlagOrWords(AXIS_WORDS),
+        displayYAxis: FlagOrWords(AXIS_WORDS),
         displayXAxisTicks: OptFlag,
         displayYAxisTicks: OptFlag,
         displayXAxisTickLabels: OptFlag,
@@ -230,8 +236,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let shows = Shows {
         size: l.size,
         width: l.width,
-        x_axis: flag(&a.displayXAxis, attr::displayXAxis),
-        y_axis: flag(&a.displayYAxis, attr::displayYAxis),
+        x_axis: Wire::absent(),
+        y_axis: Wire::absent(),
+        x_portion: Wire::absent(),
+        y_portion: Wire::absent(),
         x_ticks: flag(&a.displayXAxisTicks, attr::displayXAxisTicks),
         y_ticks: flag(&a.displayYAxisTicks, attr::displayYAxisTicks),
         x_labels: labels(
@@ -254,6 +262,27 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         x_tick_scale: tick_scale(ctx, &mut wiring, a.xTickScaleFactor.as_deref())?,
         y_tick_scale: tick_scale(ctx, &mut wiring, a.yTickScaleFactor.as_deref())?,
     };
+    let mut shows = shows;
+    for (value, id, own, x) in [
+        (&a.displayXAxis, attr::displayXAxis, at.displayXAxis, true),
+        (&a.displayYAxis, attr::displayYAxis, at.displayYAxis, false),
+    ] {
+        let (shown, portion) = match value {
+            None => {
+                let shown = match ctx.names_part(id.name()) {
+                    true => Wire::given_by(id, 1.0),
+                    false => Wire::constant(1.0),
+                };
+                (shown, Wire::own(own))
+            }
+            Some(value) => axis(ctx, &mut wiring, value, id, own)?,
+        };
+        if x {
+            (shows.x_axis, shows.x_portion) = (shown, portion);
+        } else {
+            (shows.y_axis, shows.y_portion) = (shown, portion);
+        }
+    }
     // Bounds a reader sets can come to be reversed or equal: an info at
     // the graph, at load (graph.crossed-bounds, DIAGNOSTICS-2.9, #5180).
     let reads = |ctx: &mut PlanCtx<'_, '_>, b: &Option<Source>| {
@@ -357,6 +386,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             width: shows.width,
             displayXAxis: shows.x_axis,
             displayYAxis: shows.y_axis,
+            xAxisPortion: shows.x_portion,
+            yAxisPortion: shows.y_portion,
             displayXAxisTicks: shows.x_ticks,
             displayYAxisTicks: shows.y_ticks,
             displayXAxisTickLabels: shows.x_labels,
@@ -396,6 +427,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             width: shows.width,
             displayXAxis: shows.x_axis,
             displayYAxis: shows.y_axis,
+            xAxisPortion: shows.x_portion,
+            yAxisPortion: shows.y_portion,
             displayXAxisTicks: shows.x_ticks,
             displayYAxisTicks: shows.y_ticks,
             displayXAxisTickLabels: shows.x_labels,
@@ -518,6 +551,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         width: shows.width,
         displayXAxis: shows.x_axis,
         displayYAxis: shows.y_axis,
+        xAxisPortion: shows.x_portion,
+        yAxisPortion: shows.y_portion,
         displayXAxisTicks: shows.x_ticks,
         displayYAxisTicks: shows.y_ticks,
         displayXAxisTickLabels: shows.x_labels,
@@ -544,6 +579,8 @@ struct Shows {
     width: Wire,
     x_axis: Wire,
     y_axis: Wire,
+    x_portion: Wire,
+    y_portion: Wire,
     x_ticks: Wire,
     y_ticks: Wire,
     x_labels: Wire,
@@ -555,6 +592,147 @@ struct Shows {
     y_label: Wire,
     x_tick_scale: Wire,
     y_tick_scale: Wire,
+}
+
+/// The words `displayXAxis` and `displayYAxis` take, beside `true` and
+/// `false`, the first two (graph.half-axis, #5630).
+const AXIS_WORDS: &[&str] = &[
+    "true",
+    "false",
+    "full",
+    "none",
+    "positiveOnly",
+    "negativeOnly",
+];
+
+/// The portion of an axis word `word` draws: 0 none, 1 all, 2 the
+/// positive half, 3 the negative half.
+fn portion_of(word: &str) -> f64 {
+    match word.to_ascii_lowercase().as_str() {
+        "none" | "false" => 0.0,
+        "positiveonly" => 2.0,
+        "negativeonly" => 3.0,
+        _ => 1.0,
+    }
+}
+
+/// An axis given by `value`, attribute `id` written: whether it is drawn,
+/// and how much of it ([`portion_of`]), from the element's port `own`
+/// (graph.half-axis, #5630). A word is held as its portion, which a
+/// change to whether the axis is drawn writes: turned off, none; turned
+/// on, all of it, unless some already is. A text a reference gives is read
+/// as the words, in any case, trimmed; one that is none of them is the
+/// whole axis, with a warning at the attribute, or an info at load where
+/// the text can change (`doenet-w0279`).
+fn axis(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    value: &crate::components::WordFlag,
+    id: Attr,
+    own: Port,
+) -> Result<(Wire, Wire)> {
+    use crate::components::WordFlag;
+    let one = || Wire::constant(1.0);
+    Ok(match value {
+        WordFlag::Flag(source) => (
+            Wire::scalar(source.clone(), GivenId::Attr(id, 0)),
+            Wire::own(own),
+        ),
+        WordFlag::Word(word) => {
+            let held = wiring.hidden_wire(Wire::scalar(
+                Source::given(portion_of(word)),
+                GivenId::Attr(id, 0),
+            ));
+            (Wire::computed(OpSpec::Drawn, vec![held]), Wire::own(held))
+        }
+        WordFlag::Text(p) => {
+            say_text_not_a_word(ctx, *p, id.name());
+            let text = wiring.hidden(Source::reference(*p));
+            let equals = OpSpec::Sym(crate::program::SymKind::TextEquals {
+                case_insensitive: true,
+                matching: crate::program::TextMatch::Whole,
+                blanks: false,
+            });
+            // 1, and for each word that draws other than all of it, the
+            // difference while the text is that word.
+            let mut portion = wiring.hidden_wire(one());
+            for word in &AXIS_WORDS[2..] {
+                let by = portion_of(word) - 1.0;
+                if by == 0.0 {
+                    continue;
+                }
+                let key = ctx.intern(word);
+                let key = wiring.hidden(Source::Leaf(crate::compile::api::Leaf::GivenText(Some(
+                    key,
+                ))));
+                let is = wiring.hidden(Source::computed(equals, vec![text, key]));
+                let at = wiring.hidden(Source::computed_k(OpSpec::Mul, is, by));
+                portion = wiring.hidden(Source::computed(OpSpec::Add, vec![portion, at]));
+            }
+            (
+                Wire::computed(OpSpec::Drawn, vec![portion]),
+                Wire::own(portion),
+            )
+        }
+    })
+}
+
+/// `doenet-w0279` at attribute `attr`, read from the text reference `p`
+/// gives, where that is written on the element: a warning where the text is
+/// fixed and none of [`AXIS_WORDS`]' words (`true` and `false` among them,
+/// as a text is no boolean); an info at load where it can change, unless
+/// it is a choice input that always holds one of them.
+fn say_text_not_a_word(ctx: &mut PlanCtx<'_, '_>, p: RefId, attr: &str) {
+    if ctx.written_attr_nodes(attr).is_none() {
+        return;
+    }
+    let is_word = |text: &str| {
+        AXIS_WORDS[2..]
+            .iter()
+            .any(|w| w.eq_ignore_ascii_case(text.trim()))
+    };
+    let words = AXIS_WORDS[2..]
+        .iter()
+        .map(|w| format!("`{w}`"))
+        .collect::<Vec<_>>();
+    let words = match words.split_last() {
+        Some((last, rest)) => format!("{} or {last}", rest.join(", ")),
+        None => String::new(),
+    };
+    let fixed = ctx.attr_fixed_text(attr);
+    let can_change = fixed.is_none();
+    if can_change && ctx.choice_input_always_holds(p, is_word) {
+        return;
+    }
+    let value = fixed.unwrap_or_default();
+    if !can_change && is_word(&value) {
+        return;
+    }
+    let is_empty = value.trim().is_empty();
+    let message = match can_change {
+        true => format!(
+            "`{attr}` is read from a text that can change. While that text is not {words}, `{attr}` is read as if it weren't written. To test a text for true or false, write a comparison such as `$t = true`."
+        ),
+        false => format!(
+            "`{attr}` is read from {}, which is not {words}, so `{attr}` is read as if it weren't written. To test a text for true or false, write a comparison such as `$t = true`.",
+            match is_empty {
+                true => "an empty text".to_string(),
+                false => format!("the text `{value}`"),
+            }
+        ),
+    };
+    let args = [
+        ("attribute", attr.to_string()),
+        ("canChange", can_change.to_string()),
+        ("isEmpty", is_empty.to_string()),
+        ("value", value),
+        ("words", words),
+    ];
+    if can_change {
+        ctx.info_at_attribute(Some(attr), "doenet-w0279", &message, &args);
+    } else {
+        ctx.warn_at_attribute(attr, "doenet-w0279", &message, &args);
+    }
 }
 
 /// A tick scale factor's math, as written (`pi`); the blank with none,

@@ -3156,6 +3156,8 @@ impl<'a> SourceReader<'a> {
                     if el.node == NodeId::NONE
                         || el.extend.is_some()
                         || el.component_type.is_input()
+                        // A button's `<updateValue>` changes it.
+                        || self.action_writes(self.template_up(t, hops), e)
                         // `fixed` keeps the text it writes.
                         || d.attrs(el.node).any(|a| !matches!(d.attr_name(a), "name" | "fixed"))
                     {

@@ -379,6 +379,12 @@ pub enum AttrKind {
     /// A [`Length`](AttrKind::Length) as written, or one reference (a
     /// graph's `width`): [`OrRef`].
     LengthOrRef,
+    /// A [`Flag`](AttrKind::Flag) that also takes words (`true` and
+    /// `false` among them, the first two): a word written, in any case;
+    /// one reference to a text, which the planner reads as words as the
+    /// document runs; or a flag as [`Flag`](AttrKind::Flag) is one (a
+    /// graph's `displayXAxis`): [`WordFlag`]. None when absent.
+    FlagOrWords(&'static [&'static str]),
     /// Math text, kept as the nodes it is written in for the planner to
     /// parse as it needs (a line's equation).
     Math,
@@ -396,6 +402,17 @@ pub enum AttrKind {
     /// presses the element (`triggerWith="$a $b"`, ADR 0042). The compile
     /// records them on the element's plan and the build resolves them.
     After(Event),
+}
+
+/// What an [`AttrKind::FlagOrWords`] attribute gives.
+#[derive(Debug, Clone)]
+pub(crate) enum WordFlag {
+    /// A word written, other than `true` and `false`, as declared.
+    Word(&'static str),
+    /// One reference to a text, read as words as the document runs.
+    Text(crate::compile::ir::RefId),
+    /// A flag: `true` or `false` written, or a boolean.
+    Flag(crate::compile::ir::Source),
 }
 
 /// What an [`AttrKind::Limit`] attribute gives.

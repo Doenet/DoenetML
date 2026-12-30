@@ -389,6 +389,13 @@ fn schema_attr(name: &str, kind: Option<AttrKind>) -> Value {
             "defaultValue": values.first(),
             "values": values,
         }),
+        // A boolean that takes words too, as the current core's keyword.
+        Some(AttrKind::FlagOrWords(values)) => json!({
+            "name": name,
+            "type": "keyword",
+            "defaultValue": true,
+            "values": values,
+        }),
         Some(AttrKind::Length | AttrKind::LengthOrRef) => {
             json!({ "name": name, "type": "componentSize" })
         }

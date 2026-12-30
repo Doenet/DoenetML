@@ -649,6 +649,18 @@ scalar_ops! {
         drops,
         range: Range::UNIT,
     }
+    /// 1 while `a`, how much of an axis is drawn (0 none, 1 all, 2 or 3 a
+    /// half), draws some (graph.half-axis, #5630). Asked to draw, it keeps
+    /// what is drawn, all of it where none is; asked not to, none.
+    Drawn(a) {
+        eval: bit(a > 0.0),
+        exact |d| (!d.is_nan()).then(|| (A, match holds(d) {
+            true if a > 0.0 => a,
+            true => 1.0,
+            false => 0.0,
+        })),
+        range: Range::UNIT,
+    }
     /// 1 when `a` does not hold.
     Not(a) {
         // `not ＿` is true (VALUES-1.3).

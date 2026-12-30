@@ -416,6 +416,17 @@ impl Record {
         }
     }
 
+    /// A `FlagOrWords`: the word written, the text referenced, or the flag.
+    pub(crate) fn word_flag(&self, attr: Attr) -> Option<crate::components::WordFlag> {
+        use crate::components::WordFlag;
+        match self.get(attr) {
+            AttrValue::Choice(c) => Some(WordFlag::Word(c)),
+            AttrValue::Ref(p) => Some(WordFlag::Text(*p)),
+            AttrValue::Scalar(s) => Some(WordFlag::Flag(s.clone())),
+            _ => None,
+        }
+    }
+
     /// A `ChoiceOrRef`: the choice written, or the reference.
     pub(crate) fn choice_or_ref(
         &self,
@@ -2312,7 +2323,7 @@ impl Reader<'_> {
         }
         // An expression is the `<boolean>` the load wrote of it
         // (`Dast::write_conditions`, ATTRIBUTES-1.3).
-        if matches!(decl.kind, AttrKind::Flag { .. })
+        if matches!(decl.kind, AttrKind::Flag { .. } | AttrKind::FlagOrWords(_))
             && let &[made] = d.attr_children(a)
             && let Some(x) = self.value_elem(t, made)
         {
@@ -2322,7 +2333,7 @@ impl Reader<'_> {
         }
         // A flag is else a literal or exactly one reference; an expression
         // was read as a bare attribute, so always true.
-        if matches!(decl.kind, AttrKind::Flag { .. })
+        if matches!(decl.kind, AttrKind::Flag { .. } | AttrKind::FlagOrWords(_))
             && self.attr_text(a).is_none()
             && self.single_macro(a).is_none()
         {
@@ -2652,6 +2663,50 @@ impl Reader<'_> {
                     0.0
                 }),
             }),
+            // A word, or one reference to a text, read as words; else a
+            // flag, as a `Flag` is one.
+            AttrKind::FlagOrWords(words) => match self.single_macro(a) {
+                Some(_) => {
+                    let source = self.plan_scalar_as_held(ar, t, scope, d.attr_children(a))?;
+                    match source {
+                        Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole)))
+                            if self.ref_value_kind(ar, t, p) == Some(ValueKind::Text)
+                                || matches!(self.ref_type(ar, t, p), Typed::Is(have)
+                                    if have.allows(ValueKind::Text)
+                                        && !have.allows(ValueKind::Boolean)) =>
+                        {
+                            AttrValue::Ref(p)
+                        }
+                        source => AttrValue::Scalar(self.fitted(ar, t, decl, source)),
+                    }
+                }
+                None => {
+                    let text = self.attr_text(a).unwrap_or_default();
+                    let text = text.trim();
+                    let word = (words.iter().skip(2)).find(|w| w.eq_ignore_ascii_case(text));
+                    match word {
+                        Some(&w) => AttrValue::Choice(w),
+                        None if text.is_empty()
+                            || text.eq_ignore_ascii_case("true")
+                            || text.eq_ignore_ascii_case("false") =>
+                        {
+                            // Written empty: a warning at it, as a flag's.
+                            if !self.literal_boolean(ar, node, a) {
+                                return Ok(AttrValue::Absent);
+                            }
+                            AttrValue::Scalar(Source::given(if self.attr_flag(node, decl.name) {
+                                1.0
+                            } else {
+                                0.0
+                            }))
+                        }
+                        None => {
+                            self.invalid_value(ar, node, a, InvalidKind::Keyword(words));
+                            AttrValue::Absent
+                        }
+                    }
+                }
+            },
             AttrKind::Bool { .. } if !self.literal_boolean(ar, node, a) => AttrValue::Absent,
             AttrKind::Bool { .. } => AttrValue::Bool(self.attr_flag(node, decl.name)),
             AttrKind::On => AttrValue::Bool(self.attr_on(node, decl.name)),

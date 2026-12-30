@@ -1391,6 +1391,22 @@ fn graph_display(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     ] {
         out.insert(name.into(), r.bool(c, name).into());
     }
+    // How much of each axis is drawn (graph.half-axis, #5630), as the
+    // current core's portion: all of it unless half is asked.
+    for (name, prop) in [
+        ("xAxisPortion", "xAxisPortion"),
+        ("yAxisPortion", "yAxisPortion"),
+    ] {
+        if prop_cell(r.doc, c, prop).is_none() {
+            continue;
+        }
+        let portion = match r.num(c, prop) as i64 {
+            2 => "positiveOnly",
+            3 => "negativeOnly",
+            _ => "full",
+        };
+        out.insert(name.into(), portion.into());
+    }
     out.insert("grid".into(), grid);
     axis_labels(r, c, out);
 }
