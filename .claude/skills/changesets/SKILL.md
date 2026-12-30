@@ -11,17 +11,16 @@ Configuration lives in `.changeset/config.json`. The version-packages PR (`chang
 
 ## Fixed Group (synchronized versioning)
 
-Seven packages version together:
+Six packages version together:
 
 - `@doenet/doenetml`
 - `@doenet/standalone`
 - `@doenet/doenetml-iframe`
-- `@doenet/v06-to-v07`
 - `@doenet/doenetml-headless`
 - `@doenet/vscode-extension`
 - `doenet-vscode-extension`
 
-Bump any one of these and Changesets bumps all seven. Listing or omitting a fixed-group member only controls which package's CHANGELOG the entry lands in — not whether it gets a version bump.
+Bump any one of these and Changesets bumps all six. Listing or omitting a fixed-group member only controls which package's CHANGELOG the entry lands in — not whether it gets a version bump.
 
 ## Independent Versioning
 
@@ -34,28 +33,30 @@ following the instructions in `packages/prefigure/README.md`.
 
 ## Never Versioned
 
-Most `@doenet/*` packages are **internal**: their source is bundled into `@doenet/doenetml`, so a change to any of them rides out under `@doenet/doenetml`'s version. **Never list an internal package in a changeset** — not even when the files that changed are its own.
+Most `@doenet/*` packages are **internal**: the source of most of them is bundled into `@doenet/doenetml`, so a change to one of those rides out under `@doenet/doenetml`'s version. **Never list an internal package in a changeset** — not even when the files that changed are its own.
 
-Rather than enumerate them — the list grows — invert it. **Exactly seven packages are published**, and every other `@doenet/*` package is internal:
+Rather than enumerate them — the list grows — invert it. **Exactly six packages are published from `main`**, and every other `@doenet/*` package is internal:
 
 - `@doenet/doenetml`
 - `@doenet/standalone`
 - `@doenet/doenetml-iframe`
-- `@doenet/v06-to-v07`
 - `@doenet/doenetml-headless` (bundles the JavaScript core to run it in Node)
 - `@doenet/vscode-extension` / `doenet-vscode-extension`
 - `@doenet/prefigure` (published, but never listed in a changeset — see above)
 
-So `@doenet/i18n`, `@doenet/utils`, `@doenet/parser`, `@doenet/ui-components`, `@doenet/static-assets`, `@doenet/lsp-tools`, `@doenet/lsp`, `@doenet/codemirror`, `@doenet/virtual-keyboard`, `@doenet/doenetml-worker`, `@doenet/doenetml-worker-javascript`, `@doenet/debug-hooks` and the rest never appear in a changeset. A change to any of them is a change to `@doenet/doenetml` — and, when it is a change to what the core computes (credit, diagnostics, saved state), to `@doenet/doenetml-headless` as well, which bundles the core; list it when its users would notice.
+So `@doenet/i18n`, `@doenet/utils`, `@doenet/parser`, `@doenet/ui-components`, `@doenet/static-assets`, `@doenet/lsp-tools`, `@doenet/lsp`, `@doenet/codemirror`, `@doenet/virtual-keyboard`, `@doenet/doenetml-worker`, `@doenet/doenetml-worker-javascript`, `@doenet/debug-hooks` and the rest never appear in a changeset. A change to any that `@doenet/doenetml` bundles is a change to `@doenet/doenetml` — and, when it is a change to what the core computes (credit, diagnostics, saved state), to `@doenet/doenetml-headless` as well, which bundles the core; list it when its users would notice.
 
-Don't infer "never published" from `"private": true` alone, and don't infer "published" from its absence. Most packages in this repo — including every published one (`@doenet/doenetml`, `@doenet/standalone`, `@doenet/doenetml-iframe`, `@doenet/v06-to-v07`, `@doenet/doenetml-headless`, `@doenet/prefigure`) — carry `"private": true` at the root and are published anyway, because their Vite build runs `scripts/transform-package-json.ts` to emit a `dist/package.json` with no `private` flag at all.
+Don't infer "never published" from `"private": true` alone, and don't infer "published" from its absence. Most packages in this repo — including every published npm one (`@doenet/doenetml`, `@doenet/standalone`, `@doenet/doenetml-iframe`, `@doenet/doenetml-headless`, `@doenet/prefigure`) — carry `"private": true` at the root and are published anyway, because their Vite build runs `scripts/transform-package-json.ts` to emit a `dist/package.json` with no `private` flag at all.
 
-**The two reliable signals**, either of which settles it:
+**The reliable signal** is where the package is published from. It appears in the publish targets in `.github/workflows/publish.yml` (`npm run build -w packages/doenetml -w packages/standalone -w packages/doenetml-iframe -w packages/doenetml-headless`, plus `@doenet/vscode-extension`, which publishes `doenet-vscode-extension`), or has a publish workflow of its own (`publish-prefigure.yml`).
 
-1. The package's `vite.config.ts` runs `scripts/transform-package-json.ts`. Internal packages have no such step.
-2. The package appears in the publish targets in `.github/workflows/publish.yml` (`npm run build -w packages/doenetml -w packages/standalone -w packages/doenetml-iframe -w packages/v06-to-v07 -w packages/doenetml-headless`, plus `@doenet/vscode-extension`), or has a publish workflow of its own (`publish-prefigure.yml`).
+`publish-doenetml-to-pretext-python.yml` is the exception. It publishes a Python wheel to PyPI, versioned from `@doenet/doenetml`, so `doenetml-to-pretext-python` is never listed.
 
-Check one of those before adding an unfamiliar package to a changeset — the enumeration above is a convenience, and new packages land as internal by default.
+A build step isn't a signal. Every published npm package's `vite.config.ts` runs `scripts/transform-package-json.ts`, but so does that of `@doenet/v06-to-v07`, which `main` no longer publishes.
+
+Check the workflows before adding an unfamiliar package to a changeset — the enumeration above is a convenience, and new packages land as internal by default.
+
+`@doenet/v06-to-v07` is no longer published from `main` and is not in the group. The `0.7` branch still publishes it, so a converter fix needs a changeset only there. Nothing on `main` bundles it, so don't list `@doenet/doenetml` for one either.
 
 ## Which packages to list
 
@@ -75,7 +76,7 @@ This applies whether the change is to `packages/doenetml/src` directly or to som
 
 Do **not** include a package just because the changed code imports from it. `@doenet/doenetml` depends on `@doenet/lsp-tools` and `@doenet/static-assets`, which makes them tempting to add to an editor changeset — but they're covered by the rule above: never listed.
 
-Fixed-group members all version together regardless of whether they're listed, but listing controls which package's CHANGELOG the entry lands in — list a fixed-group member only when its users would care to read the entry. Editor/viewer changes typically skip `@doenet/v06-to-v07` for this reason, even though v06-to-v07 versions along with the group.
+Fixed-group members all version together regardless of whether they're listed, but listing controls which package's CHANGELOG the entry lands in — list a fixed-group member only when its users would care to read the entry. For example, a change only to the editor skips `@doenet/doenetml-headless`, even though it versions along with the group.
 
 ## Bump type
 
