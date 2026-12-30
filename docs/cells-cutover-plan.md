@@ -270,8 +270,8 @@ Needs PR 3: until then the built package imports `@doenet/doenetml`.
 
 Directory only; it keeps its npm name until PR 9. Update the path references:
 the root `package.json` (workspaces and scripts), wireit dependencies,
-`publish.yml`, `validate-tag-versions.mjs`, `setup.py` in
-the Python package, `standalone`'s `transform-package-json.test.mjs`, and the
+`publish.yml`, the screenshots path in `ci.yml`, `validate-tag-versions.mjs`,
+`setup.py` in the Python package, `standalone`'s `transform-package-json.test.mjs`, and the
 relative imports in `doenetml-worker-javascript`, `benchmark`, `test-cypress`,
 `docs-nextra` and `doenetml-iframe`.
 
@@ -303,9 +303,10 @@ doesn't undo what was published ([Rolling back](#rolling-back)).
    (private, no `publish` script). `packages/doenetml-prototype` moves to
    `packages/doenetml` and becomes `@doenet/doenetml`, with its version changed
    from `0.9.0-alpha1` to the group's. Point the paths PR 7 changed in the root
-   `package.json`, `publish.yml`, `validate-tag-versions.mjs` and `setup.py` back
-   at `packages/doenetml`; otherwise the release builds the legacy package. Leave
-   `test:doenetml-cypress` on the legacy package, which has those specs. The
+   `package.json`, `publish.yml`, `validate-tag-versions.mjs`, `setup.py` and
+   `transform-package-json.test.mjs` back at `packages/doenetml`; otherwise the
+   release builds the legacy package. Leave `test:doenetml-cypress` and its
+   screenshots path in `ci.yml` on the legacy package, which has those specs. The
    version must change before Changesets sees it: with 0.9 in the fixed group,
    the whole group became `0.9.0-alpha.0` in my test.
 2. **Prerelease mode.** In one commit, run `npx changeset pre enter alpha`, set
@@ -327,18 +328,29 @@ doesn't undo what was published ([Rolling back](#rolling-back)).
    the iframe's `iframe-viewer-index.ts`. Any left out gets a 404. Keep
    `packages/standalone` as the shipped bundle, since it has the version pinning,
    shared pool and locale handling. Delete the prototype's own `standalone/`
-   build afterwards, and update what uses its `dist-standalone/`: `ci.yml`, `benchmark`,
-   `docs-nextra`, `test-cypress` and the iframe's tests. Update the size budgets.
+   build afterwards, and update what uses it: `ci.yml`,
+   `scripts/typecheck.mjs`, `benchmark`, `docs-nextra`, `docs-cypress`,
+   `test-cypress` and the iframe's tests. Update the size budgets.
 4. **`doenetml-iframe`.** In the test server, serve the cells worker as
    `index.js`, where the JS worker is now. Keep the pool's `index.js`
    default, which 0.7 bundles need.
 5. **`docs-nextra`, `vscode-extension`, `test-viewer`, `test-cypress`,
    `demos`.** Remove the opt-ins. The old viewer's Cypress specs move to the
-   legacy package. `test-viewer`, `test-cypress` and `benchmark` serve the JS
-   worker as `/doenetml-worker/index.js`, which the new viewer would now load:
-   serve the cells worker and its WASM there instead. `test-viewer` also shows
-   the legacy viewer, so serve the JS worker from another directory, and set
-   `doenetWorkerUrl` to it before either viewer loads.
+   legacy package.
+
+    The development pages need more care. Both viewers now ask for
+    `/doenetml-worker/index.js`, and where a page serves the JS worker there, the
+    new viewer loads it with no error. Serve the cells worker and its WASM there
+    instead in `test-viewer`, `test-cypress` (also at
+    `standalone/doenetml-worker/`), `benchmark` (`browser/serve.mjs` and
+    `browser/tti/serve.mjs`) and `memory-benchmark`. `test-viewer` and
+    `test-cypress` (its parity lock) also show the legacy viewer, so serve the JS
+    worker from another directory, and set `doenetWorkerUrl` to it before either
+    viewer loads. The CI job `viewer-perf` takes its JS side from
+    `packages/standalone/dist`, which becomes cells: give it a page that mounts
+    the legacy package, or drop the job. `chunkUrlPinning.cy.js` expects
+    `lib_doenetml_worker_bg.wasm`, which is no longer there.
+
 6. **CI guard**, as described under [Bundling](#where-the-js-core-would-still-get-in).
 7. **ADRs.** Mark ADR 0020's split as ended and record the `index.js` name.
 
