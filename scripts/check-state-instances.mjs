@@ -7,8 +7,9 @@
  *
  * The two are drawn from separate packages, and each copy of such a module has
  * its own state: a second one compiles, and draws, and then the keyboard types
- * nowhere, or the editor's controls stay in English. `@doenet/i18n` has a
- * check of its own (`npm run check:i18n-instances`), over every package.
+ * nowhere, or the editor's controls stay in English. `@doenet/i18n` also has
+ * a check of its own (`npm run check:i18n-instances`), over each package's
+ * `dist/`, which the prototype's standalone bundle is not in.
  *
  * Copies are counted by a string that survives minifying, over all the chunks
  * of one bundle together, since two copies can sit in two chunks.
@@ -46,6 +47,12 @@ const MODULES = [
         name: "the editor's language contexts (utils/i18n)",
         source: "packages/doenetml-editor/src/utils/i18n.tsx",
         marker: "DoenetChromeI18nContext",
+    },
+    {
+        name: "the locale loaders (@doenet/i18n)",
+        source: "packages/i18n/src/load.ts",
+        // `CATALOG_PATH_PATTERN`, which `check:i18n-instances` counts as well.
+        marker: String.raw`/\/locales\/([^/]+)\/([^/]+)\.ftl$/`,
     },
     {
         name: "the MathJax queue (DynamicMath)",

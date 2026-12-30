@@ -221,8 +221,9 @@ jobs:
             - name: Check for duplicate i18n instances
               run: npm run check:i18n-instances
 
-            # The same for the other modules whose state the viewer and the
-            # editor share: contexts, stores and queues.
+            # The same for every module whose state the viewer and the editor
+            # share (contexts, stores, queues), in the prototype's standalone
+            # bundle too.
             - name: Check for duplicate stateful modules
               run: npm run check:state-instances
 

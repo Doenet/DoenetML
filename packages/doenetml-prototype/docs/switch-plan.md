@@ -212,7 +212,7 @@ package imports nothing from `@doenet/doenetml`:
 
 `@doenet/i18n` is imported by its own name. Both packages' builds leave it
 external, so the bundle that takes them in holds one copy;
-`npm run check:i18n-instances` checks it.
+`npm run check:state-instances` checks the standalone one.
 
 At the switch this package is published, and `@doenet/doenetml-editor` is not:
 bundle it (out of `EXTERNAL_DEPS` and `EXTERNAL_WITH_SUBPATHS` in
