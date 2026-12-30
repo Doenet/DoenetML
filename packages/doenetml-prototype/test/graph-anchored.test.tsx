@@ -2,8 +2,10 @@
 /**
  * What a graph places at an anchor: one that is `fixed` or has
  * `fixLocation` can't be dragged, whatever kind it is; a text of a larger
- * `layer` is stacked over one of a smaller (graph.painting-order); and a
- * cobweb polyline draws its `<label>`. From the cells core's view.
+ * `layer` is stacked over one of a smaller (graph.painting-order), as an
+ * image is, and under a control; and an object's label is over an image or
+ * a shape of any layer. A cobweb polyline draws its `<label>`. From the
+ * cells core's view.
  */
 import "../src/index";
 import React, { act } from "react";

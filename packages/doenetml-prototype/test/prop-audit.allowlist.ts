@@ -85,7 +85,7 @@ export const UNREAD: Record<string, string> = {
     "image.renderInlineForListItem":
         "read only in a list item: the list item passes it through context, and the corpus's case for this element is not in a list",
     "legend.madeByReference":
-        "internal to the core, and DoenetViewer does not read it either",
+        "sent for the order PreFigure draws in, and PreFigure's picture leaves a legend out; DoenetViewer does not read it",
     "li.label":
         'DoenetViewer does not draw it either (list.tsx: "TODO: incorporate label")',
     "li.numSubmissions":
@@ -95,7 +95,7 @@ export const UNREAD: Record<string, string> = {
     "matrixInput.answerJustSubmitted":
         "DoenetViewer doesn't color a matrix's boxes or describe its table by its credit (matrixInput.tsx reads it only for its check-work button, which the prototype's answer draws)",
     "matrixInput.colorCorrectness":
-        "DoenetViewer doesn't color a matrix's boxes or describe its table by its credit (matrixInput.tsx reads it only for its check-work button, which the prototype's answer draws)",
+        "DoenetViewer's matrixInput.tsx does not read it either: it never colors a matrix's boxes, and its check-work button shows the credit whatever colorCorrectness says",
     "matrixInput.creditAchieved":
         "DoenetViewer doesn't color a matrix's boxes or describe its table by its credit (matrixInput.tsx reads it only for its check-work button, which the prototype's answer draws)",
     "matrixInput.externalLabel":
