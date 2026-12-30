@@ -23,12 +23,21 @@ impl Planning<'_> {
                 for e in ElemId::below(self.rd.elem_count(t)) {
                     // One drawn at an anchor of its own, the source's.
                     let row = self.rd.own_row(t, e);
+                    if row.component_type.anchor_props().is_none() || !self.rd.under_graph(t, e) {
+                        continue;
+                    }
                     if let Some(p) = row.extend
-                        && row.component_type.anchor_props().is_some()
-                        && self.rd.under_graph(t, e)
                         && let Some(target) = self.rd.static_target(&self.ar, t, p)
                     {
                         drawn.insert(target);
+                    }
+                    // A clone in a copied container, or a row of a repeat
+                    // rebuilt for an extend, shares its original's.
+                    if let Some((origin, _)) = self.clones.origin(t, e) {
+                        drawn.insert(origin);
+                    }
+                    if let Some(&linked) = self.clones.linked.get(&(t, e)) {
+                        drawn.insert(linked);
                     }
                 }
                 let d = self.rd.dast;

@@ -45,3 +45,22 @@ fn a_math_and_a_number_from_a_setup_drawn_by_a_reference_are_at_their_anchors() 
     assert_eq!(anchors(src, "math"), [json!([3.0, 4.0])]);
     assert_eq!(anchors(src, "number"), [json!([5.0, 6.0])]);
 }
+
+#[test]
+fn a_text_in_a_container_copied_into_a_graph_is_at_its_anchor() {
+    let src = r#"<setup>
+        <group name="g"><text name="a" anchor="(1,2)">a</text></group>
+        <repeat name="r" for="1 2" valueName="v"><text name="b" anchor="($v,3)">b</text></repeat>
+        <conditionalContent name="c"><case condition="true"><text name="d" anchor="(4,5)">d</text></case></conditionalContent>
+    </setup>
+    <graph><group extend="$g"/><repeat extend="$r"/><conditionalContent extend="$c"/></graph>"#;
+    assert_eq!(
+        anchors(src, "text"),
+        [
+            json!([1.0, 2.0]),
+            json!([1.0, 3.0]),
+            json!([2.0, 3.0]),
+            json!([4.0, 5.0])
+        ]
+    );
+}

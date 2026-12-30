@@ -4962,17 +4962,6 @@ expect:
         c2.d: { anchor: [4, 5] }
         m2.e: { anchor: [8, 9] }
         m3.e: { anchor: [6, 7] }
-expectedFailures:
-    cells:
-        ref: "#5828"
-        reason: "its anchor isn't sent, so it isn't drawn"
-        fails:
-            - "after the load: renders g2.a: anchor"
-            - "after the load: renders r2[1].b: anchor"
-            - "after the load: renders r2[2].b: anchor"
-            - "after the load: renders c2.d: anchor"
-            - "after the load: renders m2.e: anchor"
-            - "after the load: renders m3.e: anchor"
 ```
 
 ```yaml case
