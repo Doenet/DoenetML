@@ -5692,8 +5692,10 @@ allowed pairs:
 - **from a composite the DoenetML guarantees stands for one component, of one type:** a
   `<conditionalContent>` each of whose cases and `<else>` holds at most one, all of one type; a
   selection with `numToSelect` left out or written `1`; a `<group>`, `<sort>` or `<shuffle>` holding
-  at most one. A part's type is its tag (TYPES-2.1); a `<number>` beside a `<math>` is one type, the
-  math. While it holds none, the tag is missing (REFERENCES-1.1);
+  at most one. A tag that is a value as an item of a list (LISTS-2.5: a
+  `<number>`, a `<sum>`, a `<latex>`, an `<and>`) has its value's type, and any other part, an object
+  such as an `<angle>` among them, its tag (TYPES-2.1): a `<number>` or a `<sum>` beside a `<math>` is
+  one type, the math. While it holds none, the tag is missing (REFERENCES-1.1);
 - **a list from what holds any number of components:** a `<group>`, a `<collect>`, a selection of
   several, a `<conditionalContent>` with no `<else>`. Its items are found as when the source is
   written in the list (LISTS-2.5): `<list extend="$g"/>` is `<list>$g</list>`, so a `<group>` of

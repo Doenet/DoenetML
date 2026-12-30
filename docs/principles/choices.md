@@ -1456,8 +1456,10 @@ expectedFailures:
 ### CHOICES-2.4: a selection never fails by chance
 
 **Rule.** If a valid choice exists, the selection finds one, drawing among the valid choices
-rather than retrying up to a limit. Which values a variant gets may change for this. A choice
-with no valid combination at all (a `coprime` request whose values all share a factor) is an error
+rather than retrying up to a limit. Each valid combination, in the order picked, is equally
+likely, whatever `exclude`, `excludeCombinations` and `coprime` leave out; the options of a `<select>`
+go by their `selectWeight` (select.option-select-weight). Which values a variant gets may change for this. A
+choice with no valid combination at all (a `coprime` request whose values all share a factor) is an error
 at load (CHOICES-2.5).
 
 **Examples.**
@@ -1583,6 +1585,16 @@ expectedFailures:
             - 'after the load (variant 2): q shows'
             - 'unexpected error doenet-e0044 at "<selectFromSequence to=\"$a\" numToSelect=\"2\" excludeCombinations=\"(1 2) (2 1) (1 3) (3 1) (2 3)\"/>"'
             - 'unexpected error doenet-e0051 at "<selectPrimeNumbers to=\"$b\" numToSelect=\"2\" excludeCombinations=\"(2 3) (3 2) (2 5) (5 2) (3 5)\"/>"'
+```
+
+```yaml case
+name: "each valid combination is equally likely, with coprime, with replacement too, excludeCombinations and exclude: counted over 300 draws of each (by chance outside these ranges less than once in 100,000)"
+doenetML: |
+    <variantControl uniqueVariants="false"/>
+    <setup><repeatForSequence name="r" length="300"><selectFromSequence name="a" from="1" to="6" exclude="3 5" numToSelect="2" coprime/><selectFromSequence name="d" from="1" to="6" exclude="3 5" numToSelect="2" withReplacement coprime/><selectFromSequence name="b" from="1" to="4" numToSelect="2" excludeCombinations="(1 2) (1 3)"/><selectFromSequence name="c" from="1" to="5" exclude="2 4" numToSelect="2"/></repeatForSequence>
+    <sum name="na"><repeatForSequence length="300" indexName="i"><number convertBoolean>$r[$i].a[1] = 1</number></repeatForSequence></sum><sum name="nd"><repeatForSequence length="300" indexName="i"><number convertBoolean>$r[$i].d[1] = 1</number></repeatForSequence></sum><sum name="nb"><repeatForSequence length="300" indexName="i"><number convertBoolean>$r[$i].b[1] = 1</number></repeatForSequence></sum><sum name="nc"><repeatForSequence length="300" indexName="i"><number convertBoolean>$r[$i].c[1] = 1 and $r[$i].c[2] = 3</number></repeatForSequence></sum></setup>
+    <p name="p"><boolean>107 &lt; $na &lt; 193</boolean> <boolean>4 &lt; $nb &lt; 58</boolean> <boolean>18 &lt; $nc &lt; 83</boolean> <boolean>128 &lt; $nd &lt; 215</boolean></p>
+expect: { showsOf: [{ name: p, shows: "true true true true" }] }
 ```
 
 ### CHOICES-2.5: that a selection can be made is proven at load, over every value its parameters can take
@@ -4061,7 +4073,9 @@ with one type. "Every branch" is each `<case>` and the `<else>` if there is one,
   reader could leave no case shown, there is an info at the reference, at load, as there is at a tag
   made from it (DIAGNOSTICS-2.9).
 - **Branches declaring `x` with different types** make `$x` an error at the reference, bare or on
-  a tag (REFERENCES-1.2), decided at load. A `<number>` and a `<math>` are one type, the math; a
+  a tag (REFERENCES-1.2), decided at load. Tags whose values are of one type are of one type, as they
+  are in a list (LISTS-2.5): a `<number>`, a `<sum>` and a `<math>` are maths, and a `<latex>` and a
+  `<text>` texts. A property after the name must still be one that every branch's tag has; a
   `<group>` of one component is that component, so a selection whose options are each a `<group>` of one
   `<boolean>` is a selection of booleans; a collection's type is "a collection of T", not
   its tag, so a `<repeat>` of maths and a `<select>` of several maths match. A `<group>` of
@@ -4113,7 +4127,9 @@ JavaScript core takes a group of several and a group made from an iteration hold
 type), #3949 and #5180 (the JavaScript core and the cells core: no info at load at a name in a case
 that may not be shown), #5514 (the cells core: an index after a choice, a branch of which holds
 nothing), #5627, #5518 and #4506 (the cells core refuses a reference to a graph, a span, a
-paragraph, a div or a table every option names).
+paragraph, a div or a table every option names), #5615 (the JavaScript core takes a `<sum>` and a
+`<math>` as two types, and the cells core a `<latex>` and a `<text>`). Open: whether an input in one
+branch and a value of its type in another are one type.
 
 **Cases.**
 
@@ -8169,13 +8185,131 @@ expectedFailures:
             - 'after step 4 (load): unexpected error doenet-e0095 at "$s[1]"'
 ```
 
+```yaml case
+name: a name whose tags have values of one type, as in a list, is of that type, bare, in a list and on a tag, through a reload
+principle: [REFERENCES-2.2, TYPES-2.1]
+doenetML: |
+    <booleanInput name="b"/><setup><conditionalContent><case condition="$b"><sum name="m">1 2</sum><round name="n">2.4</round><pluralize name="t">cat</pluralize><not name="o">false</not><sum name="u">1 2</sum></case><else><math name="m">y</math><number name="n">7</number><text name="t">dog</text><boolean name="o">false</boolean><mean name="u">4 6</mean></else></conditionalContent></setup>
+    <p name="p">$m|$n|$t|$o|$u</p><p name="q"><math>$m+1</math>|<list>$m 3</list></p><p name="r"><math extend="$m"/>|<number extend="$n"/>|<text extend="$t"/>|<boolean extend="$o"/></p>
+expect: { showsOf: [{ name: p, shows: "y|7|dog|false|5" }, { name: q, shows: "y+1|y, 3" }, { name: r, shows: "y|7|dog|false" }] }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "3|2|cats|true|3" }, { name: q, shows: "3+1|3, 3" }, { name: r, shows: "3|2|cats|true" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "3|2|cats|true|3" }, { name: q, shows: "3+1|3, 3" }, { name: r, shows: "3|2|cats|true" }] } }
+expectedFailures:
+    js:
+        ref: "#5615"
+        reason: "tags of two names are two types: an error at each"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+            - 'after the load: r shows'
+            - 'unexpected error doenet-e0094 at "$m"'
+            - 'unexpected error doenet-e0094 at "$n"'
+            - 'unexpected error doenet-e0094 at "$t"'
+            - 'unexpected error doenet-e0094 at "$o"'
+            - 'unexpected error doenet-e0094 at "$u"'
+            - 'unexpected error doenet-e0094 at "<number extend=\"$n\"/>"'
+            - 'after step 1 (setBoolean): p shows'
+            - 'after step 1 (setBoolean): q shows'
+            - 'after step 1 (setBoolean): r shows'
+            - 'after step 2 (reload): p shows'
+            - 'after step 2 (reload): q shows'
+            - 'after step 2 (reload): r shows'
+```
+
+```yaml case
+name: a latex and a text in the branches are one type, a text, by name and for a text made from the choice
+principle: REFERENCES-2.2
+doenetML: |
+    <booleanInput name="b"/><setup><conditionalContent name="cc"><case condition="$b"><latex name="x">a</latex></case><else><text name="x">b</text></else></conditionalContent></setup>
+    <p name="p">$x</p><p name="q"><text extend="$x"/></p><p name="r"><text extend="$cc"/></p>
+expect: { showsOf: [{ name: p, shows: b }, { name: q, shows: b }, { name: r, shows: b }] }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: a }, { name: q, shows: a }, { name: r, shows: a }] } }
+expectedFailures:
+    js:
+        ref: "#5615"
+        reason: "two types: an error by name"
+        fails:
+            - 'after the load: p shows'
+            - 'unexpected error doenet-e0094 at "$x"'
+            - 'after step 1 (setBoolean): p shows'
+    cells:
+        ref: "#5615"
+        reason: "two types: an error at each"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+            - 'after the load: r shows'
+            - 'unexpected error doenet-e0094 at "$x"'
+            - 'unexpected error doenet-e0065 at "<text extend=\"$cc\"/>"'
+            - 'after step 1 (setBoolean): p shows'
+            - 'after step 1 (setBoolean): q shows'
+            - 'after step 1 (setBoolean): r shows'
+```
+
+```yaml case
+name: a sum in one option of a select and a math in another are one type, by name in one pick and in one of several, and for a math made from the select
+principle: REFERENCES-2.2
+doenetML: |
+    <setup><select name="s"><option><sum name="x">1 2</sum></option><option><math name="x">3</math></option></select><select name="k" numToSelect="2"><option><sum name="z">1 2</sum></option><option><math name="z">3</math></option></select></setup>
+    <p name="p">$x|$s.x|$k[1].z|<math extend="$s"/></p>
+variants: [1, 2]
+expect: { showsOf: [{ name: p, shows: "3|3|3|3" }] }
+expectedFailures:
+    js:
+        ref: "#5615"
+        reason: "two types: an error at each name"
+        fails:
+            - 'after the load (variant 1): p shows'
+            - 'unexpected error doenet-e0094 at "$x"'
+            - 'unexpected error doenet-e0094 at "$s.x"'
+            - 'unexpected error doenet-e0094 at "$k[1].z"'
+            - 'after the load (variant 2): p shows'
+```
+
+```yaml case
+name: a property that only one of the tags has is an error after the name, though their values are of one type, and one they share works
+doenetML: |
+    <booleanInput name="b"/><setup><conditionalContent><case condition="$b"><pluralize name="t" basedOnNumber="2">cat</pluralize><round name="n" numDecimals="1">2.44</round></case><else><text name="t">mouse</text><number name="n">7</number></else></conditionalContent></setup>
+    <p name="p">$t.numCharacters $n.value</p><p name="q">$t.basedOnNumber</p><p name="r">$n.numDecimals</p>
+expect:
+    showsOf: [{ name: p, shows: "5 7" }, { name: q, shows: "⟦⟧" }, { name: r, shows: "⟦⟧" }]
+    diagnostics: [{ level: error, marks: $t.basedOnNumber }, { level: error, marks: $n.numDecimals }]
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "4 2.4" }, { name: q, shows: "⟦⟧" }, { name: r, shows: "⟦⟧" }] } }
+expectedFailures:
+    js:
+        ref: "#5615"
+        reason: "two types: an error at the shared properties too"
+        fails:
+            - 'after the load: p shows'
+            - 'unexpected error doenet-e0094 at "$t.numCharacters"'
+            - 'unexpected error doenet-e0094 at "$n.value"'
+            - 'after step 1 (setBoolean): p shows'
+```
+
+```yaml case
+name: a sum in one branch and a text or an angle in the other are two types, an error at the name
+doenetML: |
+    <booleanInput name="b"/><setup><conditionalContent><case condition="$b"><sum name="x">1 2</sum><sum name="y">1 2</sum></case><else><text name="x">a</text><angle name="y">1</angle></else></conditionalContent></setup>
+    <p name="p">$x|$y</p>
+expect:
+    showsOf: [{ name: p, shows: "⟦⟧|⟦⟧" }]
+    diagnostics: [{ level: error, marks: $x }, { level: error, marks: $y }]
+```
+
 ### CHOICES-1.8: a `<conditionalContent>` and a selection that picks one stand for what they show
 
 **Rule.** A `<conditionalContent>`, and a selection written with no `numToSelect` or with
 `numToSelect="1"`, is one shown thing: a reference to it is what it shows, and an index after it
 reaches into that, as after a `<group>` of one (`$cc[2]` of a shown point `(1,2)` is `2`). Through
 a branch holding several components an index is an error at load (CHOICES-1.5); through one
-holding none, it names nothing. It is not a collection, and has no `numItems`. A selection made
+holding none, it names nothing. It is not a collection, and has no `numItems` of its own: a list it
+shows, or another collection, gives its own, as after a `<group>` holding one (LISTS-2.4), so
+`$cc.numItems` follows what is shown. Where no branch's component has a `numItems`, or a
+branch holds several components, it is an error; where every branch holds one and only some have
+it, a warning, and a blank while one without it is shown (LISTS-2.4). A selection made
 with `extend` or `copy` of one that picks one, writing no `numToSelect` of its own, picks one too.
 A selection with any other `numToSelect`, a literal or a reference, is a collection of its picks
 (LISTS-1.3). Which of these a tag is comes from what is
@@ -8199,14 +8333,15 @@ only says how bare text becomes options.
 
 **Related.** CHOICES-1.5, LISTS-1.3, LISTS-2.4, REFERENCES-2.2, VALUES-1.2.
 
-**Status.** Known violations: #2674 (`$cc.numItems` is a warning and a blank), #5628 (the cells
+**Status.** Known violations: #2674 (`$cc.numItems` is a warning and a blank), #5613 (the cells core:
+`numItems` of a one-pick select that shows a list is an error; the JavaScript core: where only some
+options hold one, the warning is only in the variants that pick another), #5628 (the cells
 core: a reference to a conditional of written text has no value), #5217 (the cells core: an input
 doesn't follow a conditional written in it), #5218 (the cells core refuses a conditional written in
 an answer or an award), #5626 (the cells core refuses a conditional in a math when a case holds an
 evaluation in an expression, or another conditional), #4876 (the cells core refuses a number that is
 a `copy` of a sampler of one value), #5224 (the cells core: a selection from a sequence that picks
-one has no `text`, `latex` or `math`). Open: whether one that shows a list has the list's `numItems`
-(#5613).
+one has no `text`, `latex` or `math`).
 
 **Cases.**
 
@@ -9250,6 +9385,99 @@ expectedFailures:
             - 'after step 7 (load): no error at "$s[4].n"'
             - 'after step 8 (load): p shows'
             - 'after step 8 (load): no error at "$g[5]"'
+```
+
+```yaml case
+name: numItems after a one-pick select, or after an extend or a copy of it, that shows a list is the list's, through a reload
+doenetML: |
+    <setup><select name="s"><option><list>1 2</list></option><option><list>3 4</list></option></select><select name="e" extend="$s"/><select name="c" copy="$s"/><select name="k"><option><select numToSelect="3"><option>a</option><option>b</option><option>c</option></select></option></select></setup>
+    <p name="p">$s.numItems $e.numItems $c.numItems $k.numItems</p>
+variants: [1, 2]
+expect: { showsOf: [{ name: p, shows: "2 2 2 3" }] }
+steps:
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "2 2 2 3" }] } }
+expectedFailures:
+    cells:
+        ref: "#5613"
+        reason: "an error at each"
+        fails:
+            - 'after the load (variant 1): p shows'
+            - 'unexpected error doenet-e0106 at "$s.numItems"'
+            - 'unexpected error doenet-e0106 at "$e.numItems"'
+            - 'unexpected error doenet-e0106 at "$c.numItems"'
+            - 'unexpected error doenet-e0106 at "$k.numItems"'
+            - 'after step 1 (reload) (variant 1): p shows'
+            - 'after the load (variant 2): p shows'
+            - 'after step 1 (reload) (variant 2): p shows'
+```
+
+```yaml case
+name: numItems after a conditional that shows a list, of any type, written there or by reference, or another collection, is that of what is shown, through a reload
+principle: LISTS-2.4
+doenetML: |
+    <booleanInput name="b"/><setup><list name="l">1 2 3 4</list>
+    <conditionalContent name="cc"><case condition="$b"><list>5 6</list></case><else><list type="text">a b c</list></else></conditionalContent>
+    <conditionalContent name="dd"><case condition="$b"><repeat for="1 2" valueName="v"><math>$v</math></repeat></case><else><sequence length="5"/></else></conditionalContent>
+    <conditionalContent name="ee"><case condition="$b">$l</case><else><list>7</list></else></conditionalContent></setup>
+    <p name="p">$cc.numItems $dd.numItems</p><p name="q">$ee.numItems</p>
+expect: { showsOf: [{ name: p, shows: "3 5" }, { name: q, shows: "1" }] }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "2 2" }, { name: q, shows: "4" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "2 2" }, { name: q, shows: "4" }] } }
+expectedFailures:
+    cells:
+        ref: "#5613"
+        reason: "an error where a case holds a reference to a list"
+        fails:
+            - 'after the load: q shows'
+            - 'unexpected error doenet-w0104 at "$ee.numItems"'
+            - 'after step 1 (setBoolean): q shows'
+            - 'after step 2 (reload): q shows'
+```
+
+```yaml case
+name: numItems where only some branches hold a list is a warning, and a blank while another is shown; after an iteration that holds a list it is the list's
+principle: LISTS-2.4
+doenetML: |
+    <booleanInput name="b"/><setup><conditionalContent name="cc"><case condition="$b"><list>5 6</list></case><else><math>7</math></else></conditionalContent>
+    <repeat name="r" for="1" valueName="v"><list>1 2 3</list></repeat></setup>
+    <p name="p">$cc.numItems</p><p name="q">$r.numItems $r[1].numItems</p>
+expect:
+    showsOf: [{ name: p, shows: "＿" }, { name: q, shows: "1 3" }]
+    diagnostics: [{ level: warning, marks: $cc.numItems }]
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "2" }, { name: q, shows: "1 3" }] } }
+```
+
+```yaml case
+name: numItems after a one-pick select, only some options of which hold a list, is a warning in every variant, and a blank where another is picked
+principle: [LISTS-2.4, DIAGNOSTICS-1.1]
+doenetML: |
+    <variantControl uniqueVariants="false" numVariants="2" variantNames="a b"/><setup><select name="s"><option selectForVariants="a"><list>1 2</list></option><option selectForVariants="b"><math>3</math></option></select></setup>
+    <p name="p">$s.numItems</p>
+expect:
+    showsOf: [{ name: p, shows: "2" }]
+    diagnostics: [{ level: warning, marks: $s.numItems }]
+steps:
+    - do: load
+      variant: 2
+      expect:
+          showsOf: [{ name: p, shows: "＿" }]
+          diagnostics: [{ level: warning, marks: $s.numItems }]
+expectedFailures:
+    js:
+        ref: "#5613"
+        reason: "no warning in the variant that picks the list"
+        fails:
+            - 'no warning at "$s.numItems"'
+    cells:
+        ref: "#5613"
+        reason: "an error, whichever is picked"
+        fails:
+            - 'after the load: p shows'
+            - 'no warning at "$s.numItems"'
+            - 'unexpected error doenet-e0106 at "$s.numItems"'
+            - 'after step 1 (load): p shows'
 ```
 
 ---
