@@ -70,6 +70,13 @@ describe("a formula in a PreFigure diagram", () => {
         expect(value("x^(1/3)", -8)).toBeNaN();
     });
 
+    it("takes the first of max and min, and powers of 1, as Python does", () => {
+        // `x/x` is `NaN` at 0.
+        expect(value("max(2, x/x) + min(3, x/x)")).toBe(5);
+        expect(value("max(x/x, 2)")).toBeNaN();
+        expect(value("1^(1/x) + (-1)^(1/x) + 1^(x/x)")).toBe(3);
+    });
+
     it("has vectors, by numbers, and calls the functions defined before it", () => {
         const f = readFunction("f(x,y)=(3*x,4*y)");
         const unit = readFunction("u(v)=normalize(v/max(abs(v)))");
@@ -85,15 +92,24 @@ describe("a formula in a PreFigure diagram", () => {
         ]);
         // One of no length has no direction.
         expect(at("u(f(0,0))")).toEqual([NaN, NaN]);
+        // Nor has one whose squares are 0 or infinite.
+        expect(at("normalize((1e200,1))")).toEqual([0, 0]);
+        expect(at("normalize((1e-200,0))")).toEqual([Infinity, NaN]);
         expect(() => at("h(x)")).toThrow(/can't read/);
     });
 
-    it.each(["sqrt(x)", "ln(x + 1)", "log10(x)", "asin(2*x)", "exp(-1000*x)"])(
-        "has no value where Python's function raises an error: %s",
-        (text) => {
-            expect(() => value(text, -1)).toThrow(NoValue);
-        },
-    );
+    it.each([
+        "sqrt(x)",
+        "ln(x + 1)",
+        "log10(x)",
+        "asin(2*x)",
+        "exp(-1000*x)",
+        "csc(x + 1)",
+        "floor(1/(x + 1))",
+        "round((x + 1)/(x + 1))",
+    ])("has no value where Python's function raises an error: %s", (text) => {
+        expect(() => value(text, -1)).toThrow(NoValue);
+    });
 
     it.each([
         "1 +",

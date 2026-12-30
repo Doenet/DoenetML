@@ -9,6 +9,9 @@ import me from "math-expressions";
 /** Thrown for a function with no value at a number, where Python's raises an
  * error: `sqrt(-1)`, `ln(0)`, `exp(1000)`. */
 export class NoValue extends Error {}
+/** That error where a function divides by 0, such as `csc(0)`: PreFigure draws
+ * an upright mark for it in a slope field. */
+export class DividesByZero extends NoValue {}
 
 /** A number, or a pair of them. A power that has no real value, such as
  * `(-8)^(1/3)`, is a complex number in Python: `NaN` here. */
@@ -34,33 +37,69 @@ function each(
     return by(a, b);
 }
 
+/** One over `value`, which a function of Python's worked out. */
+function oneOver(value: number): number {
+    if (value === 0) throw new DividesByZero("1/0");
+    return 1 / value;
+}
+
+/** Python's `max` and `min`: the first number, or a later one that `isPast` it.
+ * None is past `NaN`, nor `NaN` past any, so that `max(0, NaN)` is 0. */
+const furthest =
+    (isPast: (a: number, b: number) => boolean) =>
+    (...values: number[]) =>
+        values.reduce((most, value) => (isPast(value, most) ? value : most));
+const max = furthest((a, b) => a > b);
+const min = furthest((a, b) => a < b);
+
+/** A function that makes whole numbers, which Python has none of for an
+ * infinity or `NaN`. */
+const whole = (by: (x: number) => number) => (x: number) => {
+    if (!Number.isFinite(x)) throw new NoValue(`a whole number of ${x}`);
+    return by(x);
+};
+
+/** A power, which is 1 of 1 whatever the exponent, and of -1 to an infinity. */
+const power = (base: number, exponent: number): number =>
+    base === 1 || (base === -1 && Math.abs(exponent) === Infinity)
+        ? 1
+        : base ** exponent;
+
+/** The length NumPy has for a vector: 0 or infinite for one whose square is. */
+export const lengthOf = (v: number[]): number =>
+    Math.sqrt(v.reduce((sum, part) => sum + part * part, 0));
+
 /** What NumPy's functions are of a vector, those a diagram gives one to. */
 const OF_VECTORS: Record<string, (v: number[]) => FormulaValue> = {
     abs: (v) => v.map(Math.abs),
-    max: (v) => Math.max(...v),
-    normalize: (v) => v.map((part) => part / Math.hypot(...v)),
+    max: (v) => max(...v),
+    normalize: (v) => v.map((part) => (1 / lengthOf(v)) * part),
 };
 
 const FUNCTIONS: Record<string, (...args: number[]) => number> = {
     ...Object.fromEntries(
         (
             "sin cos tan asin acos atan sinh cosh tanh asinh acosh atanh " +
-            "exp log10 sqrt cbrt abs floor ceil max min atan2"
+            "exp log10 sqrt cbrt abs atan2"
         )
             .split(" ")
             .map((name) => [name, (Math as any)[name]]),
     ),
     ln: Math.log,
     // A half goes to the even number.
-    round: (x) => {
+    round: whole((x) => {
         const near = Math.round(x);
         return near - x === 0.5 && near % 2 !== 0 ? near - 1 : near;
-    },
+    }),
+    floor: whole(Math.floor),
+    ceil: whole(Math.ceil),
+    max,
+    min,
     log: (x, base) =>
         base === undefined ? Math.log(x) : Math.log(x) / Math.log(base),
     sec: (x) => 1 / Math.cos(x),
-    csc: (x) => 1 / Math.sin(x),
-    cot: (x) => 1 / Math.tan(x),
+    csc: (x) => oneOver(Math.sin(x)),
+    cot: (x) => oneOver(Math.tan(x)),
     copysign: (size, sign) =>
         Math.abs(size) * (sign < 0 || Object.is(sign, -0) ? -1 : 1),
     gamma: (x) => (me as any).math.gamma(x),
@@ -115,7 +154,7 @@ export function readFormula(
         if (!take("^")) return base;
         // A power binds tighter than a sign before it, and not one after it.
         const exponent = signed();
-        return (names) => number(base(names)) ** number(exponent(names));
+        return (names) => power(number(base(names)), number(exponent(names)));
     }
     /** What parentheses hold, after the first of them. */
     function listed(): Formula[] {

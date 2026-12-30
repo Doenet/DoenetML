@@ -6515,7 +6515,7 @@ doenetML: |
         <slopeField dx="-2" dy="-0.5" xOffset="1" yOffset="0.25">y</slopeField>
         <slopeField><function variables="x y" domain="[0,5) (-2,2]">x y</function></slopeField>
         <slopeField><function domain="[1.5,3]">x</function></slopeField>
-        <vectorField dx="5"><function variables="x y" domain="(-infinity,infinity) [0,infinity)">(1, sqrt(y))</function></vectorField>
+        <vectorField normalize dx="5"><function variables="x y" domain="(-infinity,infinity) [0,infinity)">(1, sqrt(y))</function></vectorField>
     </graph>
 expect:
     renders:
@@ -6526,7 +6526,7 @@ expect:
                 - { kind: slopeField, marks: [[1, 0.25, 0.25], [-9, 9.75, 9.75], [0, 0.25, null], [1, 0, null]] }
                 - { kind: slopeField, marks: [[0, 2, 0], [4, -1, -4], [5, 1, null], [-1, 1, null], [1, -2, null], [1, 3, null]] }
                 - { kind: slopeField, marks: [[2, 9, 2], [3, -9, 3], [1, 0, null], [4, 0, null]] }
-                - { kind: vectorField, marks: [[5, -1, null], [1, 0, null]] }
+                - { kind: vectorField, marks: [[5, 0, [24, 0]], [5, -1, null], [1, 0, null]] }
 ```
 
 ```yaml case
@@ -6582,7 +6582,7 @@ expect:
 ```
 
 ```yaml case
-name: a field with no function, no value, no length or no width isn't drawn, nor a hidden one
+name: a field with no point in its domain, no value, no length or no width isn't drawn, nor a hidden one
 doenetML: |
     <graph name="g" renderer="prefigure">
         <slopeField><function domain="[20,30]">x</function></slopeField><slopeField>ln(-1 - x^2)</slopeField>
@@ -6741,7 +6741,7 @@ name: a field has no mark where its function has no value, and has the others, a
 principle: slopeField.marks
 doenetML: |
     <graph name="g" renderer="prefigure">
-        <slopeField>sqrt(y)</slopeField><vectorField>(1, ln(y))</vectorField><point>(1,2)</point>
+        <slopeField>sqrt(y)</slopeField><vectorField normalize>(1, ln(y))</vectorField><point>(1,2)</point>
     </graph>
 expect:
     renders:
@@ -6749,7 +6749,7 @@ expect:
             kind: prefigure
             draws:
                 - { kind: slopeField, marks: [[1, 4, 2], [1, -4, null]] }
-                - { kind: vectorField, marks: [[1, -4, null], [1, 0, null]] }
+                - { kind: vectorField, marks: [[1, 1, [24, 0]], [1, -4, null], [1, 0, null]] }
                 - { kind: point }
 expectedFailures:
     js:
@@ -6758,7 +6758,7 @@ expectedFailures:
         fails:
             - 'after the load: renders g: its drawing can''t be read: PreFigure draws nothing from a field on: no value at [-10,-10]'
             - 'after the load: unexpected warning doenet-w0172 at "<slopeField>sqrt(y)</slopeField>"'
-            - 'after the load: unexpected warning doenet-w0172 at "<vectorField>(1, ln(y))</vectorField>"'
+            - 'after the load: unexpected warning doenet-w0172 at "<vectorField normalize>(1, ln(y))</vectorField>"'
     cells:
         ref: "#5673"
         reason: "PreFigure stops at the field"

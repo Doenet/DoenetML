@@ -35,6 +35,8 @@ import {
 } from "./graphics";
 import { isMarkList, marksDifferences, type FieldMarks } from "./fields";
 import {
+    DividesByZero,
+    lengthOf,
     NoValue,
     readFunction,
     type DefinedFunction,
@@ -471,9 +473,17 @@ function marksOf({ name, attributes }: Tag, drawing: Drawing): FieldMarks {
     const spacings = numbersIn(attributes.spacings);
     const across = steppedThrough(spacings.slice(0, 3));
     const up = steppedThrough(spacings.slice(3));
+    const isSlope = name === "slope-field";
     const drawn = across.map((x) =>
         up.map((y) => {
-            const value = valueOr(() => f(x, y));
+            const value = valueOr(() => {
+                try {
+                    return f(x, y);
+                } catch (e) {
+                    if (isSlope && e instanceof DividesByZero) return Infinity;
+                    throw e;
+                }
+            });
             if (value === null) throw stops("a field", written([x, y]));
             return value;
         }),
@@ -485,7 +495,7 @@ function marksOf({ name, attributes }: Tag, drawing: Drawing): FieldMarks {
         ];
         return i < 0 || j < 0 ? null : drawn[i][j];
     };
-    if (name === "slope-field") {
+    if (isSlope) {
         return (x, y) => {
             const slope = valueAt(x, y) as number | null;
             if (slope === null || Number.isNaN(slope)) return null;
@@ -497,11 +507,18 @@ function marksOf({ name, attributes }: Tag, drawing: Drawing): FieldMarks {
     if (exponent !== undefined && exponent !== "0") {
         throw Error(`a field's arrows scaled by a power, ${exponent}`);
     }
+    // PreFigure draws none this short, or too long for it to square, and stops
+    // at a field with no others.
+    const isDrawn = (length: number) => length >= 1e-10 && length < Infinity;
+    if (!drawn.flat().some((vector) => isDrawn(lengthOf(vector as Pair)))) {
+        throw Error(
+            "PreFigure draws nothing from a field on: it has no vector that isn't 0",
+        );
+    }
     return (x, y) => {
         const vector = valueAt(x, y) as Pair | null;
-        // One this short is nothing to PreFigure.
-        const length = vector ? Math.hypot(...vector) : 0;
-        if (!vector || !(length >= 1e-10 && length < Infinity)) return null;
+        const length = vector ? lengthOf(vector) : 0;
+        if (!vector || !isDrawn(length)) return null;
         const by = exponent === "0" ? scale / length : scale;
         const [right, above] = vector.map((n, i) => n * by * drawing.unit[i]);
         return Math.hypot(right, above) < 2 ? null : [right, above];

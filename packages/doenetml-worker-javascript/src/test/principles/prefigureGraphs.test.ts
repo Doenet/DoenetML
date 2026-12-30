@@ -641,6 +641,17 @@ describe("what a graph's diagram draws", () => {
                 [0, 3, null],
             ]),
         ).toEqual(["draws[1].marks: at (0, 3): it draws an upright mark"]);
+        // A function that divides by 0 is an upright mark too, but an error in
+        // a vector field, which PreFigure stops at.
+        expect(marks(field("slope", "csc(x)"), [[0, 3, null]])).toEqual([
+            "draws[1].marks: at (0, 3): it draws an upright mark",
+        ]);
+        expect(() =>
+            describeOf(field("vector", "(1,cot(x))", 'scale="1"')),
+        ).toThrow(/nothing from a field on: no value at \[0,-9\]/);
+        expect(() => describeOf(field("slope", "floor(1/x)"))).toThrow(
+            /nothing from a field on: no value at \[0,-9\]/,
+        );
 
         const arrows = field("vector", "(x,2*y)", 'scale="0.5"');
         expect(
@@ -665,8 +676,18 @@ describe("what a graph's diagram draws", () => {
             ]),
         ).toEqual([]);
         expect(
-            marks(field("vector", "(1e-12,0)", 'scale="1e12"'), [[1, 0, null]]),
+            marks(field("vector", "(2e-11*x,0)", 'scale="1e11"'), [
+                [1, 0, null],
+                [10, 0, [425, 0]],
+            ]),
         ).toEqual([]);
+        // It stops at a field with no other arrows, or none but ones whose
+        // squares are too large.
+        for (const f of ["(1e-12,0)", "(0*x,0)", "(0*x/0,1)", "(1e200,0)"]) {
+            expect(() => describeOf(field("vector", f, 'scale="1"'))).toThrow(
+                /nothing from a field on: it has no vector/,
+            );
+        }
         expect(
             marks(field("vector", "(3*y,4*y)", 'exponent="0" scale="1"'), [
                 [1, 3, [12.75, 17]],
