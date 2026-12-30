@@ -326,6 +326,12 @@ changeset text. The page lists what was checked to differ between the published
 
 Headless's JS options are left out: that package only ever had dev builds.
 
+Settle these two before the release. If either is still open then, the guide's
+section for embedding sites has to say so:
+
+- The new viewer accepts `initializeCounters` and does nothing with it (#3996).
+- It doesn't call `generatedVariantCallback` for many documents (#3995).
+
 ### PR 9. The switch
 
 Needs PRs 1–7. Everything here lands together, so one revert undoes the code. It

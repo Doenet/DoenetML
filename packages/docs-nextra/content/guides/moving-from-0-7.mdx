@@ -95,6 +95,7 @@ These load without complaint and give a different result.
 - **A reference to something hidden is hidden too**, now also when it is a group, a list, a repeat or a select. If you hid `$l{:dn}` to show it elsewhere, define it in a `<setup>{:dn}`, or show it with `hide="false"{:dn}` on a tag that extends it.
 - **Sections and blocks are numbered separately.** An aside, a section and a problem were Aside 1, Section 2 and Problem 3. Now sections have their own count, and the blocks (asides, problems, examples, theorems and so on) share another: Aside 1, Section 1 and Problem 2.
 - **Labels in a graph take the color of their object**, so the label of a point with no `styleNumber{:dn}` is blue rather than black. Text with `styleNumber="1"{:dn}` is colored too. Text with no style is still black.
+- **An item in a list keeps its own rounding.** In a `<mathList displayDigits="3">{:dn}`, a number with its own `displayDigits="5"{:dn}` shows `3.1416`. It showed `3.14`, rounded as the list says.
 - **Braces after a reference are text.** `$m{simplify}{:dn}` shows `{simplify}`, which 0.7 dropped. Write `<math extend="$m" simplify/>{:dn}`.
 
 ### Values
