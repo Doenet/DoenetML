@@ -239,17 +239,20 @@ jobs:
             - name: Publish production release
               id: publish-npm
               if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
-              # Always names its tag: a publish without one goes to `latest`,
-              # prerelease or not.
+              # A prerelease's tag reaches each package's script as
+              # `npm_config_tag`. `latest` doesn't: it is npm's default, and npm
+              # passes on only other values. A stable release is therefore
+              # published with no tag, which npm takes as `latest`.
               run: npm run publish -- --tag "${DIST_TAG}"
               env:
                   WIREIT_CACHE: "local"
                   DIST_TAG: ${{ steps.channel.outputs.dist_tag }}
 
-            # The two extension steps are for stable releases only. Both
-            # registries accept only `X.Y.Z`, so `0.8.0-alpha.1` can't be
-            # published there; `vscode-prerelease.yml` ships `main` to them as
-            # a pre-release every day instead.
+            # The two extension steps are for stable releases only. The
+            # Marketplace accepts only `X.Y.Z`, so `0.8.0-alpha.1` can't be
+            # published there, and Open VSX is kept the same.
+            # `vscode-prerelease.yml` ships `main` to both as a pre-release
+            # every day instead.
             - name: Publish VS Code extension
               if: ${{ steps.channel.outputs.prerelease == 'false' && !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
               run: npm run publish -w @doenet/vscode-extension
@@ -330,7 +333,7 @@ jobs:
               run: |
                   # No line range tracks a prerelease: `@0.7` is the npm range
                   # `>=0.7.0 <0.8.0`, and a semver range never matches a
-                  # version with a prerelease part, so `0.8.0-beta1` is served
+                  # version with a prerelease part, so `0.8.0-beta.1` is served
                   # by no range URL and has nothing cached under one. Asking
                   # for it anyway would verify the range against a version it
                   # cannot serve and fail a release that is perfectly fine, so

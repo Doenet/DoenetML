@@ -134,8 +134,9 @@ The steps are those of a stable release, with these differences:
 3. **The dist-tag comes from the version.** `release-channel.mjs` turns
    `0.8.0-alpha.1` into `alpha`, and accepts only `alpha`, `beta` and `rc`.
    `latest` doesn't move.
-4. **The VS Code extension isn't published**, because both registries accept only
-   `X.Y.Z`. The daily pre-release already ships `main`.
+4. **The VS Code extension isn't published**, because the Marketplace accepts only
+   `X.Y.Z`. Open VSX is kept the same. The daily pre-release already ships `main`
+   to both.
 5. **The PyPI wheel is published**, as `0.8.0a1`. `pip` skips it unless asked for
    a prerelease.
 
@@ -160,7 +161,7 @@ it gives a patch release to every package it otherwise skips. An ignored
 `@doenet/prefigure` would go up a version, and `publish-prefigure.yml` publishes
 any new version that reaches `main`. A package with no version at all would get
 `null`, so give each one a version. Changesets 3 has the fix
-(`@changesets/assemble-release-plan` 7.1.0).
+(`@changesets/assemble-release-plan` 7.0.0).
 
 ## Backporting to the maintenance line
 

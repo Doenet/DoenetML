@@ -2,10 +2,11 @@
  * Work out which npm dist-tag a release goes out under, from its version.
  *
  * A stable version takes `latest`. A prerelease takes the tag named by its
- * first identifier (`0.8.0-alpha.1` -> `alpha`), and never `latest`: a publish
- * that names no tag would move `latest` to it. Any other prerelease identifier
- * is refused, so that a mistyped version stops here, before anything is
- * published, rather than creating a new dist-tag.
+ * first identifier (`0.8.0-alpha.1` -> `alpha`), and never `latest`. It has to
+ * be named: a publish without a tag aims at `latest`, which npm 11 refuses for a
+ * prerelease and older versions of npm allow. Any other prerelease identifier is
+ * refused, so that a mistyped version stops here, before anything is published,
+ * rather than creating a new dist-tag.
  *
  * Required environment variables:
  *   RELEASE_VERSION  - The version being released (e.g. "0.8.0-alpha.1")
