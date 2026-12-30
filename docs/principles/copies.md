@@ -848,17 +848,6 @@ steps:
     - { do: reload, expect: { shows: "[2] other: [] other: [] [true] one: [5] one: [6]" } }
     - { do: typeMath, name: n, value: "1", expect: { shows: "[1] one: [] one: [] [true] one: [5] one: [6]" } }
     - { do: reload, expect: { shows: "[1] one: [] one: [] [true] one: [5] one: [6]" } }
-expectedFailures:
-    cells:
-        ref: "#3840"
-        reason: "a copy of a name in a case of a conditional's extend shares its inputs with the conditional it extends, so what is typed in one shows in all"
-        fails:
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
-            - "after step 4 (typeMath): shows"
-            - "after step 5 (reload): shows"
-            - "after step 6 (typeMath): shows"
-            - "after step 7 (reload): shows"
 ```
 
 ```yaml case
@@ -890,25 +879,6 @@ steps:
     - { do: typeMath, name: m, value: "1", expect: { shows: "[1] [1] one one one one [true] one other" } }
     - { do: typeMath, name: n, value: "2", expect: { shows: "[2] [1] other one one [true] one other" } }
     - { do: reload, expect: { shows: "[2] [1] other one one [true] one other" } }
-expectedFailures:
-    cells:
-        ref: "#4598, #3840"
-        reason: "a name a nested conditional holds isn't counted for the case holding it, and a copy of it written in a case of another conditional is refused"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error doenet-e0093 at "$o.t"'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 1 (typeMath): unexpected error doenet-e0093 at "$o.t"'
-            - 'after step 2 (reload): shows'
-            - 'after step 2 (reload): unexpected error doenet-e0093 at "$o.t"'
-            - 'after step 3 (setBoolean): shows'
-            - 'after step 3 (setBoolean): unexpected error doenet-e0093 at "$o.t"'
-            - 'after step 4 (typeMath): shows'
-            - 'after step 4 (typeMath): unexpected error doenet-e0093 at "$o.t"'
-            - 'after step 5 (typeMath): shows'
-            - 'after step 5 (typeMath): unexpected error doenet-e0093 at "$o.t"'
-            - 'after step 6 (reload): shows'
-            - 'after step 6 (reload): unexpected error doenet-e0093 at "$o.t"'
 ```
 
 ```yaml case

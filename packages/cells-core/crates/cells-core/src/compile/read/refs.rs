@@ -11711,7 +11711,7 @@ impl<'a> SourceReader<'a> {
         match self.names().at_path(b, path) {
             NameHit::One(x) => NameHit::One(x),
             other => self
-                .through_unnamed_choice(b, path)
+                .through_held_choice(b, path)
                 .or_else(|| self.through_named_choice(b, path))
                 .map_or(other, NameHit::One),
         }
@@ -12119,7 +12119,7 @@ impl<'a> SourceReader<'a> {
     /// The choice at `path` less its last name in branch `b`, when each of
     /// its branches holds one component of that last name (`[s, cc]`,
     /// #3894): an interface member standing for those components, as
-    /// [`Self::through_unnamed_choice`]'s is.
+    /// [`Self::through_held_choice`]'s is.
     fn through_named_choice(&self, b: TemplateId, path: &[NameId]) -> Option<ElemId> {
         let (&last, prefix) = path.split_last()?;
         if prefix.is_empty() {
@@ -12439,11 +12439,11 @@ impl<'a> SourceReader<'a> {
         Some((*cid, xs?))
     }
 
-    /// The unnamed choice branch `b` holds as its one element, when the one
-    /// element of each of its branches is named `path` (#3840): the outer
+    /// The choice branch `b` holds as its one element, named or not, when
+    /// the one element of each of its branches is named `path` (#3840): the outer
     /// interface name is the one component it shows (CHOICES-1.5), as the
     /// inner choice is a member that stands for its cases' components.
-    fn through_unnamed_choice(&self, b: TemplateId, path: &[NameId]) -> Option<ElemId> {
+    fn through_held_choice(&self, b: TemplateId, path: &[NameId]) -> Option<ElemId> {
         let [_] = path else {
             return None;
         };
@@ -12452,9 +12452,6 @@ impl<'a> SourceReader<'a> {
         let Body::Choice(icid) = el.body else {
             return None;
         };
-        if el.name != StrId::NONE {
-            return None;
-        }
         let def = self.choice(icid);
         let every = !def.branches.is_empty()
             && def.branches.iter().all(|&ib| {

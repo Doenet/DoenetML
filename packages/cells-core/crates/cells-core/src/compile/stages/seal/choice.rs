@@ -85,7 +85,7 @@ impl Seal<'_> {
                         .iter()
                         .map(|&b| match self.names.at(b, ROOT_SCOPE, name) {
                             NameHit::One(x) => Some(self.stands_for(b, x).1),
-                            _ => self.through_unnamed_choice(b, name),
+                            _ => self.through_held_choice(b, name),
                         })
                         .collect();
                     // A group that stands for no one component (a group of
@@ -176,7 +176,7 @@ impl Seal<'_> {
                             .iter()
                             .map(|&b| match self.names.at(b, ROOT_SCOPE, &name) {
                                 NameHit::One(x) => Some(self.stands_for(b, x).1),
-                                _ => self.through_unnamed_choice(b, &name),
+                                _ => self.through_held_choice(b, &name),
                             })
                             .collect();
                         let joined = per_branch.as_ref().and_then(|elems| {
@@ -734,18 +734,15 @@ impl Seal<'_> {
         }
     }
 
-    /// The unnamed choice branch `b` holds as its one component, when the
-    /// one component of each of its branches is named `name` (#3840): an
-    /// interface member standing for its cases' components.
-    pub(super) fn through_unnamed_choice(&self, b: TemplateId, name: &str) -> Option<ElemId> {
+    /// The choice branch `b` holds as its one component, named or not,
+    /// when the one component of each of its branches is named `name`
+    /// (#3840): an interface member standing for its cases' components.
+    pub(super) fn through_held_choice(&self, b: TemplateId, name: &str) -> Option<ElemId> {
         let y = self.one_child(b)?;
         let row = self.view(b).row(y);
         let Body::Choice(icid) = row.body else {
             return None;
         };
-        if row.name != StrId::NONE {
-            return None;
-        }
         let def = &self.choices[icid.index()];
         let every = !def.branches.is_empty()
             && def.branches.iter().all(|&ib| {
@@ -981,7 +978,7 @@ impl Seal<'_> {
     /// The choice at `path` less its last name in branch `b`, a conditional
     /// or a select of one pick, when each of its branches holds one
     /// component of that last name (#3894): an interface member standing
-    /// for those components, as [`Self::through_unnamed_choice`]'s is.
+    /// for those components, as [`Self::through_held_choice`]'s is.
     fn through_named_choice(&self, b: TemplateId, path: &[NameId]) -> Option<ElemId> {
         let (&last, prefix) = path.split_last()?;
         if prefix.is_empty() {
@@ -1203,7 +1200,7 @@ impl Seal<'_> {
             Some(_) => None,
             None => match self.names.at(b, ROOT_SCOPE, name) {
                 NameHit::One(x) => Some(self.stands_for(b, x).1),
-                _ => self.through_unnamed_choice(b, name),
+                _ => self.through_held_choice(b, name),
             },
         };
         let def = &self.choices[cid.index()];
@@ -1370,7 +1367,17 @@ impl Seal<'_> {
                     Some(path) if path.is_empty() => self
                         .one_shown(tpl)
                         .map_or(NameHit::None, |(_, x)| NameHit::One(x)),
-                    Some(path) => self.names.at_path(tpl, path),
+                    Some(path) => match self.names.at_path(tpl, path) {
+                        // A name each case of a conditional there holds.
+                        NameHit::None if path.len() == 1 => self
+                            .through_held_choice(tpl, name)
+                            .filter(|&y| {
+                                matches!(self.view(tpl).row(y).body,
+                                    Body::Choice(c) if self.choices[c.index()].reactive)
+                            })
+                            .map_or(NameHit::None, NameHit::One),
+                        hit => hit,
+                    },
                     None => self.names.at(tpl, ROOT_SCOPE, name),
                 };
                 // A name in each option of a select there, of types that

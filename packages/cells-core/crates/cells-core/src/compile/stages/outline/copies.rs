@@ -288,6 +288,45 @@ impl Outlining<'_> {
         })
     }
 
+    /// Reference `p` of template `t`, `$e.n` naming whole an interface
+    /// name of conditional `e` that is an extend adding nothing to another
+    /// (`<conditionalContent extend="$cc" name="e"/>`), as that name of the
+    /// one it extends (`$cc.n`). None for any other.
+    fn through_linked_extend(&mut self, t: TemplateId, p: RefId) -> Option<RefId> {
+        let plan = self.ar.refs[p.index()].clone();
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let [Step::Elem(x), Step::Iface(_, path)] = &plan.steps[..] else {
+            return None;
+        };
+        let xt = self.rd().template_up(t, plan.hops);
+        let el = &self.outlined(xt).elems[x.index()];
+        let q = el.extend?;
+        if el.node == NodeId::NONE || !self.only_links(el.node) {
+            return None;
+        }
+        let mut via = self.ar.refs[q.index()].clone();
+        if via.prop.is_some()
+            || !via.entries.is_empty()
+            || !via.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+        {
+            return None;
+        }
+        let (ct, ce) = self.rd().static_target(&self.ar, xt, q)?;
+        let Body::Choice(cid) = self.outlined(ct).elems[ce.index()].body else {
+            return None;
+        };
+        if !self.settled.choices[cid.index()].reactive {
+            return None;
+        }
+        via.hops += plan.hops;
+        via.steps.push(Step::Iface(cid, path.clone()));
+        via.display = plan.display;
+        via.node = plan.node;
+        Some(self.ar.push_ref(via))
+    }
+
     fn expand_container_copy_inner(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
         if self.awaiting_extends.contains(&(t, e)) {
             return self.make_awaiting_extend(t, e);
@@ -319,6 +358,23 @@ impl Outlining<'_> {
         if self.ar.refs[p.index()].names_nothing() {
             return Ok(());
         }
+        // A copy of a name in a case of a conditional's extend that adds
+        // nothing (`copy="$e.p"`, `e` extending `cc`) is one of that name
+        // in the conditional it extends: the extend is that one again, its
+        // inputs that one's, and the copy's are its own (COPIES-1.2,
+        // #3840).
+        let p = match self.outlined(t).elems[e.index()].copy.unlinked() {
+            true => match self.through_linked_extend(t, p) {
+                Some(q) => {
+                    // The name written reads the extend no more.
+                    self.ar.ref_mut(p).steps.pop();
+                    self.outlined_mut(t).elems[e.index()].extend = Some(q);
+                    q
+                }
+                None => p,
+            },
+            false => p,
+        };
         // A copy of a value with content of its own, by an index a value
         // gives (`<text copy="$r[$n]">!</text>`): the iteration it names
         // at load, with that content ([`Self::copy_value_by_index`]).
@@ -3729,6 +3785,7 @@ impl Outlining<'_> {
                     .into(),
             )
         })?;
+        self.hold_inner_cases(held, of, cid, &path, 0);
         let q = self.ar.push_ref(RefPlan::made(
             0,
             vec![Step::Elem(x), Step::Iface(held, path)],
@@ -3740,6 +3797,56 @@ impl Outlining<'_> {
         el.copy = CopyKind::Extend;
         el.extend = Some(q);
         Ok(Some(q))
+    }
+
+    /// Conditional `held`, conditional `cid` written again holding the case
+    /// shown when it was made (reference `of` names `cid`): where interface
+    /// path `path` names a conditional in a case, the one written again
+    /// there holds that conditional's case too, and so on down, as what a
+    /// copy holds is what was shown when it was made (COPIES-1.1, #3840).
+    fn hold_inner_cases(
+        &mut self,
+        held: ChoiceId,
+        of: RefId,
+        cid: ChoiceId,
+        path: &[NameId],
+        depth: u32,
+    ) {
+        let reactive =
+            |s: &Self, b: TemplateId, x: ElemId| match s.outlined(b).elems[x.index()].body {
+                Body::Choice(c) if s.settled.choices[c.index()].reactive => Some(c),
+                _ => None,
+            };
+        let theirs = self.settled.choices[cid.index()].branches.clone();
+        let ours = self.settled.choices[held.index()].branches.clone();
+        if depth >= 8 || theirs.len() != ours.len() {
+            return;
+        }
+        let plan = self.ar.refs[of.index()].clone();
+        for (k, (&b, &ob)) in theirs.iter().zip(&ours).enumerate() {
+            let (NameHit::One(x), NameHit::One(y)) =
+                (self.rd().iface_hit(b, path), self.rd().iface_hit(ob, path))
+            else {
+                continue;
+            };
+            let (Some(ic), Some(oc)) = (reactive(self, b, x), reactive(self, ob, y)) else {
+                continue;
+            };
+            // Case k of the one written, its conditional x, from where the
+            // one written again is: a level down.
+            let mut through = self.ar.plan_down(&plan, 1);
+            through.steps.push(Step::Item(
+                Collection::Picks,
+                IndexPlan::constant(k as i64 + 1),
+            ));
+            through.steps.push(Step::InOption(b));
+            through.steps.push(Step::Elem(x));
+            let q = self.ar.push_ref(through);
+            let def = &mut self.settled.choices[oc.index()];
+            def.follows = Some(q);
+            def.follow_held = true;
+            self.hold_inner_cases(oc, q, ic, path, depth + 1);
+        }
     }
 
     /// An info at a point or a vector `e` copied from what each case of
