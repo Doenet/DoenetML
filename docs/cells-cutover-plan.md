@@ -7,7 +7,7 @@ cells core. `packages/doenetml-prototype` becomes `@doenet/doenetml`.
 and the legacy viewer ship in nothing, and still run locally.
 
 **Status.** The five [decisions](#decisions) were made on 2026-12-29. PR 1
-(#5641) and PR 2 (#5642) are merged. PR 3 is next.
+(#5641) and PR 2 (#5642) are merged. PR 3 is #5702.
 
 **Starting points.** Issues #2862, #2875, #2868, #2953 and #1962;
 [ADR 0147](../packages/cells-core/docs/adr/0147-the-prototype-viewer-is-the-product-viewer.md);
@@ -232,6 +232,8 @@ Needs PR 3.
   `global-config.ts`, not a key of `window.doenetGlobalConfig`, so the shared
   editor has to be passed the URL. The legacy package passes it
   `doenetWorkerUrl` instead, as its language server still runs on the JS core.
+  Today `EditorHostProps` (`packages/doenetml-editor`) requires
+  `getDoenetWorkerUrl` of both: make it take either URL.
   The existing `cellsWasmUrl()` helper
   in `editor-viewer.tsx` resolves against the worker's URL, which fails when
   that is a `blob:` (a CDN page or the single-file build).
@@ -256,6 +258,27 @@ Needs PR 3.
 
 Needs PR 3: until then the built package imports `@doenet/doenetml`.
 
+- **Bundle the two private packages.** After PR 3 the prototype's library build
+  leaves `@doenet/doenetml-editor` and `@doenet/i18n` external. Both are private,
+  so nobody could install the published package. It has to hold both:
+    - _Code._ Take them out of `EXTERNAL_DEPS` and `EXTERNAL_WITH_SUBPATHS` in
+      `vite.config.ts`. Keep the editor a lazy chunk of its own.
+    - _Types._ The declarations name both packages. Copy the editor's into
+      `dist/` and point the rest at the copy, as `useCopiedEditorTypes` in
+      `packages/doenetml/vite.config.ts` does. The other private packages they
+      name are #4001.
+    - _Stylesheet._ A host is now told to load `@doenet/doenetml-editor/style.css`
+      beside the package's own `style.css` (the comment on `DoenetEditor` in
+      `doenet-editor.tsx`). Import it in the package, so that `style.css` holds
+      both, as the legacy package's does, and change that comment and
+      `dev/main.tsx`. Copy its fonts into `dist/fonts/`: the build doesn't, and
+      their URLs would be 404s.
+    - _The i18n check._ `test-viewer` and `test-cypress` draw both viewers, and
+      share the legacy package's copy of `@doenet/i18n` through an alias. With
+      another copy inside the prototype they hold two, and
+      `npm run check:i18n-instances` fails (tried with `test-viewer`). These
+      development apps install no locale loaders, so exempt them, and remove the
+      aliases.
 - `package.json`: use the shared `createPackageJsonTransformer`. The
   prototype's own copy writes externals to `devDependencies`, and would publish
   `math-expressions` as `file:../math`. Publish it as a peer dependency with
@@ -272,8 +295,10 @@ Needs PR 3: until then the built package imports `@doenet/doenetml`.
 Directory only; it keeps its npm name until PR 9. Update the path references:
 the root `package.json` (workspaces and scripts), wireit dependencies,
 `publish.yml`, the screenshots path in `ci.yml`, `validate-tag-versions.mjs`,
-`setup.py` in the Python package, `standalone`'s `transform-package-json.test.mjs`, and the
-relative imports in `doenetml-worker-javascript`, `benchmark`, `test-cypress`,
+`setup.py` in the Python package, `standalone`'s `transform-package-json.test.mjs`,
+the sources and the bundle named in `scripts/check-state-instances.mjs` (and its
+npm script), the fonts path in `docs-nextra`'s `package.json`, and the relative
+imports in `doenetml-worker-javascript`, `benchmark`, `test-cypress`,
 `docs-nextra` and `doenetml-iframe`.
 
 **Do not combine it with PR 9's rename.** In a test repository, moving both
@@ -332,6 +357,9 @@ doesn't undo what was published ([Rolling back](#rolling-back)).
    build afterwards, and update what uses it: `ci.yml`,
    `scripts/typecheck.mjs`, `benchmark`, `docs-nextra`, `docs-cypress`,
    `test-cypress` and the iframe's tests. Update the size budgets.
+   In `check:state-instances`, drop that build, and require the modules marked
+   `legacyOnly` of the legacy package only: `standalone` and the new
+   `packages/doenetml` won't hold them.
 4. **`doenetml-iframe`.** In the test server, serve the cells worker as
    `index.js`, where the JS worker is now. Keep the pool's `index.js`
    default, which 0.7 bundles need.

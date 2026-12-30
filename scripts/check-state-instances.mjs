@@ -2,7 +2,8 @@
 /**
  * Fail if a built bundle holds two copies of a module that keeps state the
  * viewer and the editor share. Run with `npm run check:state-instances`,
- * after a build.
+ * which first brings the bundles below up to date (no work when they are), so
+ * that it can't pass on an old build.
  *
  * The two are drawn from separate packages, and each copy of such a module has
  * its own state: a second one compiles, and draws, and then the keyboard types
