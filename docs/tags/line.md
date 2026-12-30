@@ -1865,7 +1865,7 @@ steps:
 
 ```yaml case
 name: a line made from another's points or equation follows a point of the other that is dragged
-principle: PROPERTIES-1.1
+principle: [PROPERTIES-1.1, PROPERTIES-1.2]
 doenetML: |
     <graph><line name="l" through="(1,2) (3,6)"/><point name="p1" extend="$l.points[1]"/></graph>
     <graph><line name="a" through="$l.points"/><point name="q2" extend="$a.points[2]"/><line name="b" equation="$l.equation"/></graph>

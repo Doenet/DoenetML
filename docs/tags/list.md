@@ -737,9 +737,10 @@ expectedFailures:
 ### list.values-in-graph: a list of values in a graph draws each entry where the component it came from is
 
 **Statement.** A list of maths, numbers, texts or booleans in a graph draws each entry as a value of that type, at the `anchor` of the
-component it came from (LISTS-1.4): one written in the list, one a reference in it reads, or one of a list in it, of the list's type
+component it came from (LISTS-1.4): one written in the list, one that a reference in it reads, or one of a list in it, of the list's type
 or another (a `<number>` in a list of maths). An entry written
-as text has no component, nor has a coordinate or another part of a component (`$P.x`), which is a value (LISTS-1.4), so it is at (0, 0) and isn't dragged. A reader's drag of an entry is a drag of its component, wherever the
+as text, or read from a coordinate or another property of a component (`$P.x`), which is a value and not the component (LISTS-1.4), has no
+anchor written, so it is at the origin (graph.anchor). Whether a reader can drag one is open, and no case checks it. A reader's drag of an entry is a drag of its component, wherever the
 entry is drawn: in the list, or where a graph reads the list. A component or a list with `fixed` or `fixLocation` holds
 its entries (INHERITANCE-1.1, INHERITANCE-1.2), and so does `draggable="false"` on the component (INHERITANCE-1.3). A list of points or vectors draws them (LISTS-2.8), each in the style of its component.
 
@@ -799,16 +800,15 @@ expectedFailures:
 ```
 
 ```yaml case
-name: an entry with no component isn't dragged, nor one whose component is fixed or not draggable, nor one a fixed list reads by a reference
+name: an entry whose component is fixed or not draggable isn't dragged, nor one that a fixed list reads by a reference, and one with no component is at the origin
 principle: [LISTS-1.4, INHERITANCE-1.1, INHERITANCE-1.2, INHERITANCE-1.3]
 doenetML: |
     <graph><math name="a" anchor="(5,5)">v</math><math name="b" anchor="(6,6)">u</math><math name="free" anchor="(7,7)">t</math><point name="P">(8,9)</point></graph>
     <graph name="g"><list type="math"><math anchor="(1,1)" fixed>x</math> <math anchor="(4,4)" draggable="false">w</math> 3 $P.x</list><list type="math" fixed>$a</list><list type="math" fixLocation>$b</list><list type="math">$free</list></graph>
-expect: { renders: { "g/math[1]": { anchor: [1, 1], movable: false }, "g/math[2]": { anchor: [4, 4], movable: false }, "g/math[3]": { anchor: [0, 0], movable: false }, "g/math[4]": { anchor: [0, 0], movable: false }, "g/math[5]": { anchor: [5, 5], movable: false }, "g/math[6]": { anchor: [6, 6], movable: false }, "g/math[7]": { anchor: [7, 7], movable: true } } }
+expect: { renders: { "g/math[1]": { anchor: [1, 1], movable: false }, "g/math[2]": { anchor: [4, 4], movable: false }, "g/math[3]": { anchor: [0, 0] }, "g/math[4]": { anchor: [0, 0] }, "g/math[5]": { anchor: [5, 5], movable: false }, "g/math[6]": { anchor: [6, 6], movable: false }, "g/math[7]": { anchor: [7, 7], movable: true } } }
 steps:
     - { do: drag, name: "g/math[1]", to: [9, 9], expect: { renders: { "g/math[1]": { anchor: [1, 1] } } } }
     - { do: drag, name: "g/math[2]", to: [9, 9], expect: { renders: { "g/math[2]": { anchor: [4, 4] } } } }
-    - { do: drag, name: "g/math[3]", to: [9, 9], expect: { renders: { "g/math[3]": { anchor: [0, 0] } } } }
     - { do: drag, name: "g/math[5]", to: [9, 9], expect: { references: [{ ref: $a.anchor, value: "(5,5)" }] } }
     - { do: drag, name: "g/math[6]", to: [9, 9], expect: { references: [{ ref: $b.anchor, value: "(6,6)" }] } }
     - { do: drag, name: "g/math[7]", to: [9, 9], expect: { references: [{ ref: $free.anchor, value: "(9,9)" }] } }
@@ -823,17 +823,14 @@ expectedFailures:
         reason: "an entry not written in the list as a component has no anchor, and a drag of it does nothing"
         fails:
             - 'after the load: renders g/math[3]: it is drawn as a math, which has no description yet: no anchor to check'
-            - 'after the load: renders g/math[3]: it is drawn as a math, which has no description yet: no movable to check'
             - 'after the load: renders g/math[4]: it is drawn as a math, which has no description yet: no anchor to check'
-            - 'after the load: renders g/math[4]: it is drawn as a math, which has no description yet: no movable to check'
             - 'after the load: renders g/math[5]: it is drawn as a math, which has no description yet: no anchor to check'
             - 'after the load: renders g/math[5]: it is drawn as a math, which has no description yet: no movable to check'
             - 'after the load: renders g/math[6]: it is drawn as a math, which has no description yet: no anchor to check'
             - 'after the load: renders g/math[6]: it is drawn as a math, which has no description yet: no movable to check'
             - 'after the load: renders g/math[7]: it is drawn as a math, which has no description yet: no anchor to check'
             - 'after the load: renders g/math[7]: it is drawn as a math, which has no description yet: no movable to check'
-            - 'after step 3 (drag): renders g/math[3]: it is drawn as a math, which has no description yet: no anchor to check'
-            - 'after step 6 (drag): $free.anchor is'
+            - 'after step 5 (drag): $free.anchor is'
 ```
 
 ```yaml case

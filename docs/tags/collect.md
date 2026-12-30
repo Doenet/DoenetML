@@ -759,7 +759,7 @@ doenetML: |
 expect: { renders: { "g/math[2]": { anchor: [5, 5] }, "h/text[1]": { anchor: [1, 3] }, "i/math[2]": { anchor: [5, 5] } } }
 expectedFailures:
     cells:
-        ref: "#5799"
+        ref: "#5799, #5828"
         reason: "a value read by a reference has no anchor"
         fails:
             - 'after the load: renders g/math[2]: it is drawn as a math, which has no description yet: no anchor to check'
@@ -789,7 +789,7 @@ expectedFailures:
 
 ```yaml case
 name: an extend or a copy of an entry has its source's fixLocation, or its list's, and a vector's extend in a fixed graph is held
-principle: [INHERITANCE-1.2, INHERITANCE-1.5, INHERITANCE-1.6]
+principle: [INHERITANCE-1.2, INHERITANCE-1.5, INHERITANCE-1.6, INHERITANCE-1.7]
 doenetML: |
     <graph name="g"><point name="F" fixLocation>(5,6)</point><point name="B">(3,4)</point><vector name="v" head="(1,2)"/><vector name="w" fixLocation head="(1,3)"/></graph>
     <collect name="c" componentType="point" from="$g"/><collect name="cv" componentType="vector" from="$g"/><list type="point" name="l"><point fixLocation>(7,8)</point> (9,10)</list><list type="point" name="k" fixLocation>(1,2) <point>(3,4)</point></list>
