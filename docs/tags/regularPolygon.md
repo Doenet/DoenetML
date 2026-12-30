@@ -137,8 +137,8 @@ expectedFailures:
             - 'after step 2 (typeMath): no info at "numSides=\"$n\""'
             - 'after step 3 (typeMath): Error: The core refused the action "updateValue": Invalid array length'
     cells:
-        ref: "#5180, #5448"
-        reason: "no info at load where a reader could cause it, and a count that is no number is NaN"
+        ref: "#5448"
+        reason: "a count that is no number is NaN"
         fails:
             - "after step 3 (typeMath): p shows"
 ```
@@ -724,8 +724,8 @@ expectedFailures:
             - "after step 5 (typeMath): p shows"
             - "after step 5 (typeMath): ar shows"
     cells:
-        ref: "#5485, #5180"
-        reason: "a negative measure is its size, turned, and no info at load where a reader could cause it"
+        ref: "#5485"
+        reason: "a negative measure is its size, turned"
         fails:
             - 'after step 1 (typeMath): p shows'
             - 'after step 1 (typeMath): renders a: vertices'

@@ -2136,8 +2136,8 @@ expectedFailures:
         fails:
             - 'no info at "dx=\"$d\""'
     cells:
-        ref: "#5332, #5180"
-        reason: "a drag through an extend writes the drop point, not where the constraint puts it; no info at load where a reader could cause it"
+        ref: "#5332"
+        reason: "a drag through an extend writes the drop point, not where the constraint puts it"
         fails:
             - 'after step 3 (drag): p shows'
             - 'after step 4 (typeMath): p shows'

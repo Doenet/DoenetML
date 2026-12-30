@@ -119,6 +119,16 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             );
         }
     }
+    // A point there whose coordinate a reader enters, which they can make
+    // no number: left out of the fit meanwhile (DIAGNOSTICS-2.9, #5180).
+    if ctx.position_reads_an_input(Some("data")) {
+        ctx.info_at_attribute(
+            Some("data"),
+            "cells-fit-data-from-input",
+            "`data` is read from what a reader enters. While a point there has a coordinate that is no number, it is left out of the fit.",
+            &[],
+        );
+    }
     let data = attrs.data;
     // A point written with a coordinate that is no number (`(a, 5)`,
     // `(, 4)`) is left out of the fit (bestFitLine.not-points, #5463).

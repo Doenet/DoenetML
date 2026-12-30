@@ -192,10 +192,22 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         .collect();
     if !reading.is_empty() {
         let attrs = Attrs::of(ctx.record());
-        let placed = attrs
-            .constraints
-            .iter()
-            .any(|c| c.component_type == ComponentType::ConstrainTo);
+        // Only a function's graph places a blank coordinate (its `x` is
+        // where it is on it); a region, a shape, leaves it blank.
+        let placed = attrs.constraints.iter().any(|c| {
+            c.component_type == ComponentType::ConstrainTo && {
+                let children = super::constrain_to::Attrs::of(&c.record).children;
+                match targets(ctx, &children, c.component_type.tag()) {
+                    Ok(Targets { fixed, cases: None }) => fixed.into_iter().all(|p| {
+                        matches!(
+                            ctx.constrain_target(p),
+                            Ok(ConstrainTarget::Graph { .. }) | Err(_)
+                        )
+                    }),
+                    _ => true,
+                }
+            }
+        });
         // Where `x` and `y` are written they place it: `coords` or the
         // content gives no coordinate it is drawn by (values.md). A
         // `coords` they override entirely now is an info at it instead,

@@ -318,8 +318,8 @@ expectedFailures:
             - 'no info at "direction=\"$d\""'
             - 'after step 1 (typeMath): unexpected info doenet-w0006 at "<ray name=\"r\" endpoint=\"(1,2)\" direction=\"$d\"/>"'
     cells:
-        ref: "#5458, #5180"
-        reason: "it is still drawn in the plane, and there is no info at load where a reader could cause it"
+        ref: "#5458"
+        reason: "it is still drawn in the plane"
         fails:
             - "after step 1 (typeMath): renders r: endpoint"
             - "after step 1 (typeMath): renders r: through"

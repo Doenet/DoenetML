@@ -4221,6 +4221,13 @@ shape-reader-can-unmake =
             }
     }
 
+# An input bound to a graph's bound or scale, where the graph's `fixAxes` is
+# read from a value that can change (`fixAxes="$b"`).
+input-may-be-held = This input changes nothing while the graph's `fixAxes` holds what it is bound to, which a value that can change decides: what a reader enters then snaps back.
+
+# A <bestFitLine>'s data read a point a coordinate of which a reader enters.
+fit-data-from-input = `data` is read from what a reader enters. While a point there has a coordinate that is no number, it is left out of the fit.
+
 # A circle's radius reads its own center or through points, which a reader
 # can drag; $through is `true` where it has points to go through.
 radius-follows-drag =

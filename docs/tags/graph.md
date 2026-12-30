@@ -749,12 +749,6 @@ expectedFailures:
         fails:
             - 'no info at "<mathInput name=\"mi\" bindValueTo=\"$g.xMin\"/>"'
             - 'no info at "<mathInput name=\"ms\" bindValueTo=\"$g.yScale\"/>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<mathInput name=\"mi\" bindValueTo=\"$g.xMin\"/>"'
-            - 'no info at "<mathInput name=\"ms\" bindValueTo=\"$g.yScale\"/>"'
 ```
 
 ```yaml case

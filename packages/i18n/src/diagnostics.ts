@@ -576,6 +576,8 @@ export const CELLS_DIAGNOSTIC_CODES = {
     "cells-region-extra-function": "region-between-curves-function-ignored",
     "cells-region-needs-two-functions":
         "region-between-curves-needs-two-functions",
+    "cells-fit-data-from-input": "fit-data-from-input",
+    "cells-input-may-be-held": "input-may-be-held",
     "cells-renamed-prop": "reference-renamed-property",
     "cells-radius-follows-drag": "radius-follows-drag",
     "cells-repeat-count-reads-iterations": "repeat-count-reads-iterations",

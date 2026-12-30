@@ -605,8 +605,8 @@ expectedFailures:
             - "after step 2 (typeMath): p shows"
             - "after step 3 (typeMath): p shows"
     cells:
-        ref: "#5302, #5180"
-        reason: "the point keeps its x past the end drawn, and no info"
+        ref: "#5302"
+        reason: "the point keeps its x past the end drawn"
         fails:
             - "after step 1 (drag): p shows"
             - "after step 2 (typeMath): p shows"
