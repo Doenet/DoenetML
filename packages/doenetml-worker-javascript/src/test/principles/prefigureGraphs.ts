@@ -33,7 +33,15 @@ import {
     type CurveHeights,
     type CurvePath,
 } from "./graphics";
-import { NoValue, readFunction, type FormulaValue } from "./pythonFormulas";
+import { isMarkList, marksDifferences, type FieldMarks } from "./fields";
+import {
+    DividesByZero,
+    lengthOf,
+    NoValue,
+    readFunction,
+    type DefinedFunction,
+    type FormulaValue,
+} from "./pythonFormulas";
 
 type Pair = [number, number];
 
@@ -94,6 +102,10 @@ export type PrefigureObject = {
     /** What a region covers at an `x`: from one height to another, `null`
      * for nothing. */
     covers?: (x: number) => Pair | null;
+    /** What a field draws at a point: a slope field's mark, as its slope, or
+     * a vector field's arrow, as how many pixels it goes to the right and up;
+     * `null` for none. */
+    marks?: FieldMarks;
 };
 
 /** What a screen reader says at one step of a graph's annotations. */
@@ -174,6 +186,7 @@ const OBJECT_FIELDS: Record<string, (value: unknown) => boolean> = {
     arc: isPair,
     passesThrough: isPlaces(2),
     covers: isPlaces(3),
+    marks: isMarkList,
 };
 
 const SPOKEN_FIELDS: Record<string, (value: unknown) => boolean> = {
@@ -351,7 +364,7 @@ function valueOr<T>(value: () => T): T | null {
 /** An error for a formula with no value at a place PreFigure 0.7.6 works it
  * out at with nothing to catch that: it stops there, so that nothing after it
  * is drawn either. */
-const stops = (what: string, at: number) =>
+const stops = (what: string, at: number | string) =>
     Error(`PreFigure draws nothing from ${what} on: no value at ${at}`);
 
 /** Where a curve in `pieces` goes: its height at each `x`, or, for pieces
@@ -442,12 +455,91 @@ function coveredBy(
     };
 }
 
+/** The numbers PreFigure comes to from the first of a field's `(first, step,
+ * last)`, adding steps until it is past the last. They drift from the lattice
+ * as it adds, unless the field's function rounds them back to it. */
+function steppedThrough([first, step, last]: number[]): number[] {
+    const count = Math.floor((last - first) / step) + 1;
+    if (!(step > 0 && count >= 1 && count <= 1e6)) {
+        throw Error(`a field's marks at ${written([first, step, last])}`);
+    }
+    const numbers: number[] = [];
+    for (let n = first; n <= last; n += step) {
+        // One too large for the step to change it, it adds to forever.
+        if (n + step === n) throw Error(`a field's marks from ${n} by ${step}`);
+        numbers.push(n);
+    }
+    return numbers;
+}
+
+/** What a field draws at each point, by its tag: PreFigure stops at a point
+ * where its function has no value, as at a region. */
+function marksOf({ name, attributes }: Tag, drawing: Drawing): FieldMarks {
+    const f = drawing.defined.get(attributes.function);
+    if (!f) throw Error(`a field of ${attributes.function}, not defined`);
+    const spacings = numbersIn(attributes.spacings);
+    const across = steppedThrough(spacings.slice(0, 3));
+    const up = steppedThrough(spacings.slice(3));
+    const isSlope = name === "slope-field";
+    const drawn = across.map((x) =>
+        up.map((y) => {
+            const value = valueOr(() => {
+                try {
+                    return f(x, y);
+                } catch (e) {
+                    if (isSlope && e instanceof DividesByZero) return Infinity;
+                    throw e;
+                }
+            });
+            if (value === null) throw stops("a field", written([x, y]));
+            return value;
+        }),
+    );
+    const valueAt = (x: number, y: number) => {
+        const [i, j] = [
+            across.findIndex((n) => Math.abs(n - x) <= 1e-6 * spacings[1]),
+            up.findIndex((n) => Math.abs(n - y) <= 1e-6 * spacings[4]),
+        ];
+        return i < 0 || j < 0 ? null : drawn[i][j];
+    };
+    if (isSlope) {
+        return (x, y) => {
+            const slope = valueAt(x, y) as number | null;
+            if (slope === null || Number.isNaN(slope)) return null;
+            return Number.isFinite(slope) ? slope : "it draws an upright mark";
+        };
+    }
+    const scale = numbersIn(attributes.scale)[0];
+    const { exponent } = attributes;
+    if (exponent !== undefined && exponent !== "0") {
+        throw Error(`a field's arrows scaled by a power, ${exponent}`);
+    }
+    // PreFigure draws none this short, or too long for it to square, and stops
+    // at a field with no others.
+    const isDrawn = (length: number) => length >= 1e-10 && length < Infinity;
+    if (!drawn.flat().some((vector) => isDrawn(lengthOf(vector as Pair)))) {
+        throw Error(
+            "PreFigure draws nothing from a field on: it has no vector that isn't 0",
+        );
+    }
+    return (x, y) => {
+        const vector = valueAt(x, y) as Pair | null;
+        const length = vector ? lengthOf(vector) : 0;
+        if (!vector || !isDrawn(length)) return null;
+        const by = exponent === "0" ? scale / length : scale;
+        const [right, above] = vector.map((n, i) => n * by * drawing.unit[i]);
+        return Math.hypot(right, above) < 2 ? null : [right, above];
+    };
+}
+
 /** What the drawing's tags are read with: the functions defined before them,
  * and what the graph shows. */
 type Drawing = {
-    defined: Map<string, Piece["at"]>;
+    defined: Map<string, DefinedFunction>;
     xRange: Pair;
     yRange: Pair;
+    /** Pixels to the right and up for a unit of each axis. */
+    unit: Pair;
 };
 
 /** What one tag of the drawing draws: an object, or `null` for what draws
@@ -565,6 +657,19 @@ function objectOf(tag: Tag, drawing: Drawing): PrefigureObject | null {
             ...line,
             ...noFill,
             passesThrough: wayOf([pieceOf(tag)], drawing),
+        };
+    }
+
+    if (name === "slope-field" || name === "vector-field") {
+        return {
+            kind: name === "slope-field" ? "slopeField" : "vectorField",
+            marks: marksOf(tag, drawing),
+            // Of its style, PreFigure draws a field's marks in no more.
+            color: attributes.stroke,
+            lineWidth: number("thickness"),
+            opacity: 1,
+            lineStyle: "solid",
+            ...noFill,
         };
     }
 
@@ -700,11 +805,11 @@ export function describePrefigureDiagram(xml: string): PrefigureDescription {
     const numberOf = new Map<string, number | null>();
     let lastIsEmpty = false;
     const defined: Drawing["defined"] = new Map();
-    const drawn: Drawing = { defined, xRange, yRange };
+    const unit: Pair = [across / (xMax - xMin), up / (yMax - yMin)];
+    const drawn: Drawing = { defined, xRange, yRange, unit };
     for (const tag of tags) {
         if (tag.name === "definition") {
-            const { name, at } = readFunction(textOf(tag));
-            valueOr(() => at(0));
+            const { name, at } = readFunction(textOf(tag), defined);
             defined.set(name, at);
             continue;
         }
@@ -853,6 +958,11 @@ function objectDifferences(
             }
             if (field === "covers" && object.covers) {
                 return coversDifferences(where, value as any, object.covers);
+            }
+            if (field === "marks" && object.marks) {
+                return marksDifferences(value, object.marks).map(
+                    (difference) => `${where}.${difference}`,
+                );
             }
             if (field === "through" && object.through) {
                 return sameLine(value as Pair[], object.through)

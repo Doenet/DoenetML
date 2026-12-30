@@ -605,6 +605,134 @@ describe("what a graph's diagram draws", () => {
         );
     });
 
+    it("has a field's marks as they are seen: slopes, and arrows in pixels", () => {
+        const field = (
+            kind: string,
+            f: string,
+            more = "",
+            spacings = "((-10.0,1.0,10.5),(-9.0,3.0,10.5))",
+        ) =>
+            `<definition>h(x,y)=${f}</definition><definition>f(x,y)=h(0*x+round(x),y)</definition><${kind}-field at="v" function="f" spacings="${spacings}" ${more} stroke="red" thickness="3" />`;
+        const marks = (xml: string, want: unknown[], bbox?: string) =>
+            prefigureDifferences(
+                { draws: [{ marks: want }] },
+                describeOf(xml, "", bbox),
+            );
+        const slopes = field("slope", "x*y");
+        expect(describeOf(slopes).draws).toMatchObject([
+            { kind: "slopeField", color: "red", lineWidth: 3, opacity: 1 },
+        ]);
+        expect(
+            marks(slopes, [
+                [2, -9, -18],
+                [10, 9, 90],
+                // Not a line it draws, or out of its lattice.
+                [2, 1, null],
+                [2.5, 0, null],
+                [2, 12, null],
+            ]),
+        ).toEqual([]);
+        expect(marks(slopes, [[2, 3, 5]])).toEqual([
+            "draws[1].marks: at (2, 3) it draws 6, expected 5",
+        ]);
+        expect(
+            marks(field("slope", "y/x"), [
+                [0, 0, null],
+                [0, 3, null],
+            ]),
+        ).toEqual(["draws[1].marks: at (0, 3): it draws an upright mark"]);
+        // A function that divides by 0 is an upright mark too, but an error in
+        // a vector field, which PreFigure stops at.
+        expect(marks(field("slope", "csc(x)"), [[0, 3, null]])).toEqual([
+            "draws[1].marks: at (0, 3): it draws an upright mark",
+        ]);
+        expect(() =>
+            describeOf(field("vector", "(1,cot(x))", 'scale="1"')),
+        ).toThrow(/nothing from a field on: no value at \[0,-9\]/);
+        expect(() => describeOf(field("slope", "floor(1/x)"))).toThrow(
+            /nothing from a field on: no value at \[0,-9\]/,
+        );
+
+        const arrows = field("vector", "(x,2*y)", 'scale="0.5"');
+        expect(
+            marks(arrows, [
+                [4, 3, [42.5, 63.75]],
+                [-4, 0, [-42.5, 0]],
+                [0, 0, null],
+            ]),
+        ).toEqual([]);
+        // Twice as many pixels to a unit up, and a reversed axis.
+        expect(marks(arrows, [[4, 3, [42.5, 127.5]]], "(-10,-5,10,5)")).toEqual(
+            [],
+        );
+        expect(
+            marks(arrows, [[4, 3, [-42.5, 63.75]]], "(10,-10,-10,10)"),
+        ).toEqual([]);
+        // PreFigure leaves out one under 2 pixels, or shorter than 1e-10.
+        expect(
+            marks(field("vector", "(x,0)", 'scale="0.05"'), [
+                [1, 0, null],
+                [2, 0, [2.125, 0]],
+            ]),
+        ).toEqual([]);
+        expect(
+            marks(field("vector", "(2e-11*x,0)", 'scale="1e11"'), [
+                [1, 0, null],
+                [10, 0, [425, 0]],
+            ]),
+        ).toEqual([]);
+        // It stops at a field with no other arrows, or none but ones whose
+        // squares are too large.
+        for (const f of ["(1e-12,0)", "(0*x,0)", "(0*x/0,1)", "(1e200,0)"]) {
+            expect(() => describeOf(field("vector", f, 'scale="1"'))).toThrow(
+                /nothing from a field on: it has no vector/,
+            );
+        }
+        expect(
+            marks(field("vector", "(3*y,4*y)", 'exponent="0" scale="1"'), [
+                [1, 3, [12.75, 17]],
+                [1, -9, [-12.75, -17]],
+                [1, 0, null],
+            ]),
+        ).toEqual([]);
+        expect(
+            marks(field("vector", "(1/x,0)", 'scale="1"'), [[0, 3, null]]),
+        ).toEqual([]);
+
+        // It adds up its steps, which come to more than 2 here, where the
+        // function has no value, unless the function rounds them back.
+        const tenths = (f: string) =>
+            `<definition>f(x,y)=${f}</definition><slope-field at="v" function="f" spacings="((0.0,0.1,2.05),(0.0,1.0,1.5))" stroke="red" thickness="3" />`;
+        expect(() => describeOf(tenths("sqrt(2-x)"))).toThrow(
+            /no value at \[2.0000000000000004,0\]/,
+        );
+        expect(marks(tenths("sqrt(2-round(x/0.1)*0.1)"), [[1, 0, 1]])).toEqual(
+            [],
+        );
+        expect(() =>
+            describeOf(field("slope", "1", "", "((1e17,1,1e17),(1,1,2))")),
+        ).toThrow(/marks from 100000000000000000 by 1/);
+
+        // PreFigure stops at a point where the function raises an error.
+        expect(() => describeOf(field("slope", "sqrt(y)"))).toThrow(
+            /nothing from a field on: no value at \[-10,-9\]/,
+        );
+        expect(() => describeOf(field("vector", "(1,ln(x))"))).toThrow(
+            /nothing from a field on/,
+        );
+        expect(() =>
+            describeOf(field("vector", "(1,2)", 'exponent="2" scale="1"')),
+        ).toThrow(/a power/);
+        expect(() =>
+            describeOf(field("slope", "1", "", "((1,0,2),(1,1,2))")),
+        ).toThrow(/marks at \[1,0,2\]/);
+        expect(() =>
+            describeOf(
+                `<slope-field at="v" function="g" spacings="((1,1,2),(1,1,2))" />`,
+            ),
+        ).toThrow(/not defined/);
+    });
+
     it("has an object drawn in pieces once, and refuses what isn't described", () => {
         const curve = (handle: string, more = LINE) =>
             `<graph at="${handle}" function="f(x)=x" domain="(0,1)" ${more} />`;
@@ -642,8 +770,8 @@ describe("what a graph's diagram draws", () => {
                 `<point at="p" p="(1,2)" style="circle" fill="red" stroke="red" fill-opacity="0.1" stroke-opacity="0.7" />`,
             ),
         ).toThrow(/inside/);
-        expect(() => describeOf(`<slope-field at="v" />`)).toThrow(
-            /<slope-field>, which isn't described yet/,
+        expect(() => describeOf(`<riemann-sum at="v" />`)).toThrow(
+            /<riemann-sum>, which isn't described yet/,
         );
         expect(() => describeOf(point("p") + point("p"))).toThrow(
             /two objects called p/,
@@ -865,6 +993,13 @@ describe("a check of a graph drawn by PreFigure", () => {
                     { kind: "text", at: [1, 2], side: null },
                     { passesThrough: [[1, null]], covers: [[1, 2, 3]] },
                     {
+                        marks: [
+                            [1, 2, 3],
+                            [1, 2, [3, 4]],
+                            [1, 2, null],
+                        ],
+                    },
+                    {
                         ends: [
                             [1, 2],
                             [3, 4],
@@ -886,6 +1021,7 @@ describe("a check of a graph drawn by PreFigure", () => {
                 draws: [
                     { at: 3, colour: "red" },
                     { passesThrough: [[1]], covers: [[1, 2]], ends: [1, 2] },
+                    { marks: [1, 2] },
                 ],
                 spoken: { about: "P", parts: [{ said: "a" }, 1] },
             }),
@@ -899,6 +1035,7 @@ describe("a check of a graph drawn by PreFigure", () => {
             "draws[2]: passesThrough is not what it is written as",
             "draws[2]: covers is not what it is written as",
             "draws[2]: ends is not what it is written as",
+            "draws[3]: marks is not what it is written as",
             "spoken: about is not what it is written as",
             'spoken.parts[1]: unknown field "said"',
             "spoken.parts[2] is not a mapping",

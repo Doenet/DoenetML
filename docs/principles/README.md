@@ -1074,8 +1074,8 @@ An `expect` has any of:
   PreFigure draws it from on both cores, as a chart is read. It says nothing of how the diagram is
   written. It is what PreFigure is given to draw, but for some of what PreFigure 0.7.6, the version the viewer uses, doesn't draw of it: a
   curve up a y-axis whose bounds are reversed, and one from where a power in it has no real value on. The check doesn't know
-  the rest of what it doesn't draw, such as grid lines across an axis with reversed bounds, and a region from a
-  whole number to another with a power of `x` in it. (Without `kind: prefigure`, a graph's check reads what the core sends for it, whatever draws
+  the rest of what it doesn't draw, such as grid lines across an axis with reversed bounds, a region from a
+  whole number to another with a power of `x` in it, and a vector field that divides by a function's 0 (`1/sin(x)`), nor what it draws where a slope or a part of a vector is a complex number (`sin(y)^(1/3)`), or a region's function compares one (`max(0, sin(x)^(1/3))`), or where a slope is a function's 0 divided by another's (an upright mark, for `sin(y)/sin(x)`). (Without `kind: prefigure`, a graph's check reads what the core sends for it, whatever draws
   it.) Its fields:
     - `width` (`425px`) and `aspectRatio`; `xRange` and `yRange`, `[-10, 10]`; `xAxis` and `yAxis`,
       whether each is drawn, and `xAxisPortion` and `yAxisPortion`, how much of one that is (`full`, as
@@ -1101,6 +1101,9 @@ An `expect` has any of:
           where it isn't drawn, compared as a graph's curve is.
         - a `regionBetweenCurves`: `covers`, a list of `[x, low, high]`, the heights it is between at `x`, or
           `[x, null, null]` where it isn't.
+        - a `slopeField` and a `vectorField`: `marks`, a list of `[x, y, mark]`, as a field's are: `null` where it
+          draws none, as at a point that isn't in its lattice. A slope field's is the mark's slope; a vector
+          field's is how far its arrow goes on the screen, `[right, up]` in pixels.
 
       All but a point and a text have their line's `color`, `opacity`, `lineWidth`, in pixels, and `lineStyle`
       (`solid`, `dashed` or `dotted`), and `fillColor`, `fillOpacity` and `fillStyle`, `null` with no fill, as a
@@ -1118,7 +1121,7 @@ An `expect` has any of:
   line that isn't at a multiple of its spacing, or a multiple with none; a grid or an axis over an
   object; an annotation of something not drawn; two objects with one name; a curve in pieces that aren't
   alike; a point whose inside isn't in the color of its outline; a number that isn't finite; a line's label upside down; a formula that
-  PreFigure can't read; a region, or a curve of two functions, with a place where one has no value, at which PreFigure stops; an object that isn't described yet (a slope field, a vector field). A mismatch names the field and the entry, from 1: `renders g:
+  PreFigure can't read; a region, a curve of two functions or a field with a place where one has no value, or a vector field whose vectors are all 0, at which PreFigure stops; an object that isn't described yet. A mismatch names the field and the entry, from 1: `renders g:
   draws[2].at is [3,4], expected [3,5]`.
 
   ```yaml
