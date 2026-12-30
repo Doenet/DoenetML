@@ -790,7 +790,8 @@ reorders; once it is let go, `$s[1]` is whichever point is now first.
 | `<sort name="s">5 3 1</sort><mathInput name="mi">$s[1]</mathInput>`             | shows `1, 3, 5 [1]`. Type `7` in `mi`: `3, 5, 7 [3]` |
 
 **Exceptions.** An index past the end: VALUES-1.2. An index after a tag that is one thing:
-LISTS-1.3.
+LISTS-1.3. A list in a `<considerAsResponses>` is one response, not one for each entry:
+answer.consider-as-responses.
 
 **Related.** LISTS-1.3, LISTS-2.3, LISTS-1.4, INTERACTION-1.2.
 

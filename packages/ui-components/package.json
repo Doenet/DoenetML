@@ -2,7 +2,7 @@
     "name": "@doenet/ui-components",
     "type": "module",
     "description": "Buttons for the UI",
-    "version": "*",
+    "version": "0.0.0",
     "license": "AGPL-3.0-or-later",
     "homepage": "https://github.com/Doenet/DoenetML#readme",
     "private": true,

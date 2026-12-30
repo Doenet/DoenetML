@@ -563,6 +563,8 @@ An `expect` has any of:
       it**: which code a situation gets, and a message's wording, can change without failing a
       case.
 
+  Any other key is refused as not well formed.
+
   Left out after the load, or empty, the document must report none. **A step leaves them out:** every
   diagnostic is there at load and stays (DIAGNOSTICS-1.1, DIAGNOSTICS-2.9), so a step that writes
   none is checked for the ones its document was loaded with, and one that writes others than those

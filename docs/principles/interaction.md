@@ -58,14 +58,15 @@ the change (#3620). An input bound to nothing keeps what the reader enters, star
   so does an `<integer>`, and a `<boolean>` refuses a text that isn't one of its words (`true` or
   `false` in any case, or their words in the document's language: [its spec](../tags/boolean.md)):
   the input snaps back, and nothing changes. A `<number>` or an `<integer>` refuses a blank entry
-  too: a bound input writes a number or nothing. There is no diagnostic: the reader's entry decided
-  it. An `<integer>` takes a number that isn't an integer rounded to the nearest integer, as it
-  rounds its content, and the input shows it rounded. An entry is read as the value's content would
-  be written: a `<textInput>` bound to a number takes `2/4` as `0.5`, and refuses an entry that
-  doesn't parse, and one in LaTeX, which is a math input's notation (#3624). A `<booleanInput>`
-  bound by its content to a type mix (`<booleanInput>$n</booleanInput>` of a `<number>`, VALUES-1.4)
-  is bound to a blank and can't write it, so checking it snaps back (#3623). A `bindValueTo` that is
-  one is read as not written, so the input is bound to nothing.
+  too: a bound input writes a number or nothing. One entry of a list of numbers, `$l[2]`, refuses
+  what a `<number>` does. There is no diagnostic: the reader's entry decided it. An `<integer>`
+  takes a number that isn't an integer rounded to the nearest integer, as it rounds its content, and
+  the input shows it rounded. An entry is read as the value's content would be written: a
+  `<textInput>` bound to a number takes `2/4` as `0.5`, and refuses an entry that doesn't parse, and
+  one in LaTeX, which is a math input's notation (#3624). A `<booleanInput>` bound by
+  its content to a type mix (`<booleanInput>$n</booleanInput>` of a `<number>`, VALUES-1.4) is bound
+  to a blank and can't write it, so checking it snaps back (#3623). A `bindValueTo` that is one is
+  read as not written, so the input is bound to nothing.
 - **A math takes any math.** A `<math>` holding a number takes `x` typed into an input bound to it.
   A point's coordinate is a math, so it takes an entry that isn't a number as that math: `b` typed
   into an input bound to `$P.x` makes the point `(b, 2)`.
@@ -120,7 +121,9 @@ type mix); #3648 (the JavaScript core: an entry equal to the value the input alr
 the following of its prefill); #4075 (the JavaScript core: an entry that isn't a number, typed into
 an input bound to a graph's bound, makes the bound `NaN`); #5299 (the cells core: no warning for an
 input bound to the radius of a circle that can never have one); #5337 (both cores: an entry in a
-text input bound to a math's `format` stays, with no warning at the input).
+text input bound to a math's `format` stays, with no warning at the input); #5669 (an input bound to
+one entry of a list of numbers: both cores take a blank, and the JavaScript core takes an entry that
+isn't a number, as `NaN`).
 
 **Cases.**
 
@@ -338,6 +341,29 @@ expectedFailures:
         reason: "the number takes the blank as NaN"
         fails:
             - "after step 1 (typeMath): shows"
+```
+
+```yaml case
+name: "one entry of a list of numbers refuses what isn't a number, and a blank: the input snaps back"
+principle: LISTS-1.2
+doenetML: <list name="l" type="number">1 2 3</list><mathInput name="mi">$l[2]</mathInput>
+expect: { shows: "1, 2, 3 [2]" }
+steps:
+    - { do: typeMath, name: mi, value: x, expect: { shows: "1, 2, 3 [2]" } }
+    - { do: typeMath, name: mi, value: "", expect: { shows: "1, 2, 3 [2]" } }
+    - { do: typeMath, name: mi, value: "7", expect: { shows: "1, 7, 3 [7]" } }
+expectedFailures:
+    js:
+        ref: "#5669"
+        reason: "the entry becomes `NaN`, and the input goes blank"
+        fails:
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+    cells:
+        ref: "#5669"
+        reason: "cleared, the entry becomes a blank, and the input stays empty"
+        fails:
+            - "after step 2 (typeMath): shows"
 ```
 
 ```yaml case
