@@ -113,6 +113,27 @@ describe("Steps into the boxes of an input", () => {
                 await made.terminate();
             });
 
+            it("leaves the box an edit is in, at the round trip a case ends with", async () => {
+                // What the reload keeps of the edit is the core's (#5820).
+                const found = await runCase(
+                    {
+                        doenetML: `<fractionInput name="fi"/>`,
+                        expect: {},
+                        steps: [
+                            {
+                                do: "editMath",
+                                name: "fi",
+                                box: "denominator",
+                                value: "3",
+                                expect: {},
+                            },
+                        ],
+                    } as any,
+                    core,
+                );
+                expect(found.filter((f) => f.includes("leaving"))).toEqual([]);
+            });
+
             it("types into the box of an answer's own input", async () => {
                 const made = await load(
                     core,
@@ -143,6 +164,10 @@ describe("Steps into the boxes of an input", () => {
                     [
                         { do: "typeMath", name: "mi", box: [3, 1] },
                         `"mi" has no box [3,1]: it is 2 by 1`,
+                    ],
+                    [
+                        { do: "typeMath", name: "mi", box: [1, 2] },
+                        `"mi" has no box [1,2]: it is 2 by 1`,
                     ],
                     [
                         { do: "typeMath", name: "mi", box: "numerator" },
@@ -233,7 +258,7 @@ describe("Steps into the boxes of an input", () => {
                 expect(
                     await runCase(
                         {
-                            doenetML: `<matrixInput name="mi" numColumns="2" minComponentWidth="30"/><matrixInput name="none" showSizeControls="false"/><answer name="a"><fractionInput name="fi" prefillNumerator="1" prefillDenominator="2"/><award><math>1/2</math></award></answer>`,
+                            doenetML: `<matrixInput name="mi" numColumns="2" minComponentWidth="30"/><matrixInput name="none" showSizeControls="false" minComponentWidth="-5"/><answer name="a"><fractionInput name="fi" prefillNumerator="1" prefillDenominator="2"/><award><math>1/2</math></award></answer>`,
                             expect: {
                                 renders: {
                                     mi: {
@@ -242,7 +267,11 @@ describe("Steps into the boxes of an input", () => {
                                         boxCorrectness: ["none", "none"],
                                     },
                                     fi: { boxCorrectness: ["none", "none"] },
-                                    none: { sizeControls: false },
+                                    // None is drawn narrower than 0.
+                                    none: {
+                                        sizeControls: false,
+                                        boxWidths: ["0px"],
+                                    },
                                 },
                             },
                             steps: [
@@ -306,6 +335,26 @@ describe("Steps into the boxes of an input", () => {
             }),
         ).toEqual([
             "step 1 (click): only a typeMath or an editMath step has a box",
+        ]);
+        expect(
+            caseProblems({
+                name: "n",
+                doenetML: "<p/>",
+                expect: { shows: "" },
+                steps: [
+                    {
+                        do: "typeMath",
+                        name: "a",
+                        value: "1",
+                        box: [0, 1],
+                        expect: { shows: "" },
+                    },
+                ],
+            }),
+        ).toEqual([
+            expect.stringContaining(
+                "step 1 (typeMath): box is not [row, column]",
+            ),
         ]);
     });
 });

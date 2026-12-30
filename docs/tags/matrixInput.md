@@ -1601,9 +1601,8 @@ expectedFailures:
   as before it; the cells core refuses a prefill written as a reference (#4936).
 - **`$mi.defaultEntry`**: not stated. The cells core gives the attribute; the JavaScript core has
   no such property, an error at the reference.
-- **`padZeros` and `avoidScientificNotation`** on its value: not stated. With
-  `prefill="0.0000000007"`, the JavaScript core shows `0.0000000007000000000`, the cells core
-  `0.000000000700`.
+- **`padZeros` and `avoidScientificNotation`** on its value: not stated. With both
+  and `prefill="0.0000000007"`, each core shows `0.0000000007000000000`.
 - **An entry in the one box of an input bound to a math that is no matrix or tuple**: not stated. With
   `<math name="m">x</math><matrixInput bindValueTo="$m"/>`, entering `y` makes `m` the 1×1 matrix of `y` on
   the JavaScript core, and `y` on the cells core (#2581).
