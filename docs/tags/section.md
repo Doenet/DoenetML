@@ -238,17 +238,18 @@ expect:
 **Statement.** A section with `asList`, which a `<problems>` is, shows the sections and problems in
 it as the items of a list, with its title, its `<introduction>` and its `<conclusion>`. Another
 titled block, such as an `<aside>`, a `<definition>` or an `<objectives>`, is an item too, numbered
-with the problems (PROPERTIES-2.2). So is a section or a block that a `<group>`, a `<repeat>`, a
-`<select>` or a `<conditionalContent>` puts there, or one in a `<page>` or a `<cascade>` there.
-Other content in it isn't drawn, with a warning at it (DIAGNOSTICS-2.1), such as a paragraph, a
-graph, a list, a math or a reference to one; for loose text, the warning is at the tag it is in.
-That holds on a `<page>` (page.transparent) and in a `<cascade>` there too, and for content that is
-hidden anyway: the warning doesn't depend on `hide`. A tag that may stand in any section and never
-draws there has no warning: a `<setup>`, a `<styleDefinition>`, a `<variantControl>`, an action that
-something triggers. Not stated yet: whether a `<proof>` in the list is a numbered item, whether a
-step of a `<cascade>` there that isn't drawn, such as a paragraph with an answer, still holds back
-the next one, and whether a `<cascadeMessage>` in such a cascade shows. `asList` is the section's
-own attribute, not the one `displayWithCommas` replaced (LISTS-1.1), and gives no warning.
+with the problems (PROPERTIES-2.2), and so is a `<proof>`, which has no number elsewhere
+(PROPERTIES-1.4). So is a section or a block that a `<group>`, a `<repeat>`, a `<select>` or a
+`<conditionalContent>` puts there, or one in a `<page>` or a `<cascade>` there. Other content in it
+isn't drawn, with a warning at it (DIAGNOSTICS-2.1), such as a paragraph, a graph, a list, a math or
+a reference to one; for loose text, the warning is at the tag it is in. That holds on a `<page>`
+(page.transparent) and in a `<cascade>` there too, and for content that is hidden anyway: the
+warning doesn't depend on `hide`. A tag that may stand in any section and never draws there has no
+warning: a `<setup>`, a `<styleDefinition>`, a `<variantControl>`, an action that something
+triggers. In a `<cascade>` there, content the list doesn't draw, such as a paragraph with an answer,
+is no step, and holds nothing back (cascade.steps). A `<cascadeMessage>` in it shows, as in any
+cascade (cascadeMessage.next). `asList` is the section's own attribute, not the one
+`displayWithCommas` replaced (LISTS-1.1), and gives no warning.
 
 ```yaml case
 name: a list of problems shows its introduction and its conclusion
@@ -381,6 +382,84 @@ doenetML: |
     <problems name="s"><definition><p>d</p></definition><example><p>e</p></example><theorem><p>t</p></theorem><note><p>n</p></note><objectives><p>o</p></objectives><problem name="z"><p>a</p></problem></problems>
     <p name="p">$z.sectionNumber</p>
 expect: { showsOf: [{ name: s, shows: d e t n o a }, { name: p, shows: "6" }] }
+```
+
+```yaml case
+name: a proof in a list of problems is a numbered item, which opens
+principle: [PROPERTIES-1.4, PROPERTIES-2.2]
+doenetML: |
+    <problems name="s"><problem><p>a</p></problem><proof name="w"><title>T</title><p>h</p></proof><problem name="z"><p>b</p></problem></problems>
+    <p name="p">$w.sectionNumber $w.ownNumber $z.sectionNumber</p>
+expect: { showsOf: [{ name: s, shows: a T b }, { name: p, shows: 2 2 3 }], renders: { w: { heading: "2. T" }, z: { heading: "3." } } }
+steps:
+    - { do: open, name: w, expect: { showsOf: [{ name: s, shows: a T h b }] } }
+expectedFailures:
+    js:
+        ref: "#5683"
+        reason: "the proof has no number"
+        fails:
+            - 'p shows'
+            - 'renders w: heading'
+    cells:
+        ref: "#5683, #4091"
+        reason: "the proof is not drawn, and an item has no number"
+        fails:
+            - 's shows'
+            - 'p shows'
+            - 'renders w'
+            - 'renders z: heading'
+            - 'step 1'
+```
+
+```yaml case
+name: what isn't drawn in a cascade in a list is no step, and holds nothing back
+principle: [DIAGNOSTICS-2.1, cascade.steps]
+doenetML: |
+    <problems name="s"><cascade><p><answer>1</answer></p><problem><title>S</title><p>a</p></problem></cascade></problems>
+    <problems name="t"><cascade><problem><p>c</p><answer name="q"><mathInput name="mi"/><award>x</award></answer></problem><p><answer>2</answer></p><problem><title>T</title><p>b</p></problem></cascade></problems>
+expect:
+    showsOf: [{ name: s, shows: S a }, { name: t, shows: "c [answer] T" }]
+    diagnostics:
+        - { level: warning, marks: '<p><answer>1</answer></p>' }
+        - { level: warning, marks: '<p><answer>2</answer></p>' }
+steps:
+    - { do: typeMath, name: mi, value: x, expect: { showsOf: [{ name: t, shows: "c [answer] T" }] } }
+    - { do: submit, name: q, expect: { showsOf: [{ name: t, shows: "c [answer] T b" }] } }
+expectedFailures:
+    js:
+        ref: "#5681, #5558"
+        reason: "a paragraph that is not drawn holds back the next problem, with no warning at it"
+        fails:
+            - 's shows'
+            - 'no warning at "<p><answer>1</answer></p>"'
+            - 'no warning at "<p><answer>2</answer></p>"'
+            - 'after step 2 (submit): t shows'
+    cells:
+        ref: "#5658, #5558"
+        reason: "the paragraphs are drawn, as steps, with no warning"
+        fails:
+            - 's shows'
+            - 'no warning at "<p><answer>1</answer></p>"'
+            - 'no warning at "<p><answer>2</answer></p>"'
+            - 'after step 2 (submit): t shows'
+```
+
+```yaml case
+name: a cascadeMessage in a cascade in a list shows, as in any cascade
+principle: cascadeMessage.next
+doenetML: |
+    <problems name="s"><cascade><problem><p>a</p><answer name="q"><mathInput name="mi"/><award>x</award></answer></problem><cascadeMessage>m</cascadeMessage><problem><title>T</title><p>b</p></problem></cascade></problems>
+    <problems name="t"><cascade><problem><p>c</p><answer name="r"><mathInput name="mr"/><award>x</award></answer></problem><problem><title>U</title><cascadeMessage>n</cascadeMessage><p>d</p></problem></cascade></problems>
+expect: { showsOf: [{ name: s, shows: "a [answer] m T" }, { name: t, shows: "c [answer] U n" }], diagnostics: [] }
+steps:
+    - { do: typeMath, name: mi, value: x, expect: {} }
+    - { do: submit, name: q, expect: { showsOf: [{ name: s, shows: "a [answer] T b" }] } }
+expectedFailures:
+    js:
+        ref: "#5682"
+        reason: "the message between the problems is not shown"
+        fails:
+            - 's shows'
 ```
 
 ```yaml case
