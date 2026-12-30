@@ -312,12 +312,6 @@ expect:
     renders:
         f: { passesThrough: [[4, 2], [4, -2], [-1, null]] }
         c: { passesThrough: [[4, 2], [4, -2], [-1, null]] }
-expectedFailures:
-    cells:
-        ref: "#5257"
-        reason: "the function itself is drawn nowhere"
-        fails:
-            - "after the load: renders f: passesThrough"
 ```
 
 ```yaml case
