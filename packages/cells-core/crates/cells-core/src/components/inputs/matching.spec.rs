@@ -227,4 +227,15 @@ spec! {
                   </matching>"#;
         diagnostics ["cells-unsupported"]
     }
+
+    // A response's text is its content's joined, as a premise's, in a
+    // match or not.
+    case "a premise's and a response's text" {
+        doenet r#"<matching name="m"><label>L</label>
+                    <match><premise name="pa">a <text>cat</text></premise><response name="r">red <text>dog</text></response></match>
+                    <response name="r2"/><premise name="p2">b <text>cow</text></premise>
+                  </matching>
+                  <text name="t">$pa.text|$p2.text|$r.text|$r2.text</text>"#;
+        expect { "t.value" = "a cat|b cow|red dog|" }
+    }
 }
