@@ -7439,7 +7439,8 @@ and #5724 (the cells core: an entry that is half an expression has no warning, a
 operator), #4726 (the cells core refuses a comparison as an operand of a logical operator), #5771 (the
 cells core: a point's `xs` with an operator and commas is refused). Open:
 what references to objects with nothing between them are (`<sort>$P$Q</sort>` of points,
-`<intersection>$l$m</intersection>` of lines).
+`<intersection>$l$m</intersection>` of lines),
+#5845 (the cells core: a list used in an expression among a `<constrainToAngles>`'s angles removes the point).
 
 **Cases.**
 
@@ -10972,7 +10973,8 @@ as one blank),
 #4719 (both cores read an entry's property from the tag written, not the list's type: a rectangle's
 `width` in a list of polygons), #4717 (the cells core refuses a `<sort>` of a referenced list of
 objects), #5595 (the cells core refuses `matrix` and some other objects as a type, and takes some
-inputs). Open: which tags are built on which (#3867).
+inputs). Open: which tags are built on which (#3867),
+#5862 (the JavaScript core: `draggable` of an entry written as text is false).
 
 **Cases.**
 
@@ -13659,6 +13661,35 @@ expect:
         - { level: error, marks: <list copy="$pl">$f</list> }
         - { level: error, marks: <list copy="$vl"><function>x</function></list> }
         - { level: error, marks: <list copy="$il">$f</list> }
+```
+
+```yaml case
+principle: [LISTS-2.8, LISTS-1.4]
+name: an entry written as text in a list drawn in a graph is at the origin, can be dragged and isn't fixed, as one in the tag is
+doenetML: |
+    <graph><list name="nl" type="number">3 <number>4</number></list></graph><graph><number name="e" extend="$nl[1]"/></graph>
+    <p name="p">$nl[1].anchor $nl[1].draggable $nl[1].fixed|$nl[2].anchor $nl[2].draggable $nl[2].fixed</p>
+expect: { showsOf: [{ name: p, shows: "(0, 0) true false|(0, 0) true false" }], renders: { e: { anchor: [0, 0] } } }
+steps:
+    - { do: drag, name: e, to: [2, 3], expect: { showsOf: [{ name: p, shows: "(2, 3) true false|(0, 0) true false" }] } }
+expectedFailures:
+    js:
+        ref: "#5862, #5865"
+        reason: "draggable is false, and a drag of an extend of the entry doesn't move the entry"
+        fails:
+            - "after the load: p shows"
+            - "after step 1 (drag): p shows"
+    cells:
+        ref: "#4378"
+        reason: "each is refused"
+        fails:
+            - "after the load: p shows"
+            - 'unexpected error cells-path-too-deep at "$nl[1].anchor"'
+            - 'unexpected error cells-path-too-deep at "$nl[1].draggable"'
+            - 'unexpected error cells-path-too-deep at "$nl[2].anchor"'
+            - 'unexpected error cells-path-too-deep at "$nl[2].draggable"'
+            - 'unexpected error cells-path-too-deep at "$nl[2].fixed"'
+            - "after step 1 (drag): p shows"
 ```
 
 ### LISTS-2.9: a list in brackets is its items written there

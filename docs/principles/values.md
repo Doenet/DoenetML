@@ -2671,7 +2671,8 @@ DIAGNOSTICS-2.2 says when it is an info.
 one-dimensional in the JavaScript core), #4569 (the JavaScript core: a vector's attributes are lost
 beside an invalid tag in its content), #4071 (both cores: no warning at a point's `xs` that `coords`
 overrides, or at a vector's that `displacement` does), #5234 (both cores: a warning, or nothing, where the
-diagnostic is an error at the attribute).
+diagnostic is an error at the attribute),
+#5844 (both cores: no diagnostic at a shape's attribute that a fixed math gives an array).
 
 **Cases.**
 
