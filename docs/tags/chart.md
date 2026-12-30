@@ -840,9 +840,9 @@ whole, however near the edge. A value of a bar, a scatter or a line chart whose 
 fixes isn't seen: an info at it, or at the tag it is in for text, as for a value outside a histogram's
 cut points (chart.bins). For a value a reader can take past the bound, it is there at load, whatever
 the value is then (DIAGNOSTICS-2.9). An outlier (chart.boxes) wholly past a bound has one too, at it, or at the tag it is in for text. So have a box with
-its whiskers and a histogram's bar that holds values (chart.bins): as each is of several values, one info at the
-tag that holds the chart's data, the series or, with none, the chart, whether they are written as text or as
-tags (decided on #3250). What is only cut off has none. Where a reader could set a bound so that a value
+its whiskers and a histogram's bar that holds values (chart.bins). Each of these is of several values, so its one
+info is at the tag that holds them, the series or, with none, the chart, whether they are written as text or as
+tags (decided on #3250); several bars past the bound are one info there (DIAGNOSTICS-2.4). What is only cut off has none. Where a reader could set a bound so that a value
 is left out, there is one info at the bound's attribute, at load, and none at the values.
 
 A bound that isn't a number, or is infinite, is an error at it, read as not written (DIAGNOSTICS-2.8).
@@ -1602,7 +1602,7 @@ principle: [chart.axes, chart.bins, DIAGNOSTICS-2.4]
 doenetML: |
     <chart name="a" type="box" yMax="50"><series>1 2 3 4</series><series><number>61</number><number>62</number><number>63</number></series></chart>
     <chart name="b" type="box" yMin="0" yMax="10"><number>61</number><number>62</number><number>63</number></chart>
-    <chart name="d" type="histogram" bins="0 5 10 15" xMax="9"><number>1</number><number>7</number><number>12</number><number>13</number></chart>
+    <chart name="d" type="histogram" bins="0 5 10 15 20" xMax="9"><number>1</number><number>7</number><number>12</number><number>17</number></chart>
 expect:
     renders:
         a: { kind: chart, boxes: [{ over: 1 }] }
@@ -1611,7 +1611,7 @@ expect:
     diagnostics:
         - { level: info, marks: "<series><number>61</number><number>62</number><number>63</number></series>" }
         - { level: info, marks: '<chart name="b" type="box" yMin="0" yMax="10"><number>61</number><number>62</number><number>63</number></chart>' }
-        - { level: info, marks: '<chart name="d" type="histogram" bins="0 5 10 15" xMax="9"><number>1</number><number>7</number><number>12</number><number>13</number></chart>' }
+        - { level: info, marks: '<chart name="d" type="histogram" bins="0 5 10 15 20" xMax="9"><number>1</number><number>7</number><number>12</number><number>17</number></chart>' }
 expectedFailures:
     js:
         ref: "#5585"
@@ -1619,14 +1619,14 @@ expectedFailures:
         fails:
             - 'after the load: no info at "<series><number>61</number><number>62</number><number>63</number></series>"'
             - 'after the load: no info at "<chart name=\"b\" type=\"box\" yMin=\"0\" yMax=\"10\"><number>61</number><number>62</number><number>63</number></chart>"'
-            - 'after the load: no info at "<chart name=\"d\" type=\"histogram\" bins=\"0 5 10 15\" xMax=\"9\"><number>1</number><number>7</number><number>12</number><number>13</number></chart>"'
+            - 'after the load: no info at "<chart name=\"d\" type=\"histogram\" bins=\"0 5 10 15 20\" xMax=\"9\"><number>1</number><number>7</number><number>12</number><number>17</number></chart>"'
     cells:
         ref: "#5585"
         reason: "no info"
         fails:
             - 'after the load: no info at "<series><number>61</number><number>62</number><number>63</number></series>"'
             - 'after the load: no info at "<chart name=\"b\" type=\"box\" yMin=\"0\" yMax=\"10\"><number>61</number><number>62</number><number>63</number></chart>"'
-            - 'after the load: no info at "<chart name=\"d\" type=\"histogram\" bins=\"0 5 10 15\" xMax=\"9\"><number>1</number><number>7</number><number>12</number><number>13</number></chart>"'
+            - 'after the load: no info at "<chart name=\"d\" type=\"histogram\" bins=\"0 5 10 15 20\" xMax=\"9\"><number>1</number><number>7</number><number>12</number><number>17</number></chart>"'
 ```
 
 ```yaml case

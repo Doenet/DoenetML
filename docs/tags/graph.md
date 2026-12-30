@@ -5379,11 +5379,15 @@ expect:
 
 ### graph.prefigure-order: PreFigure paints objects over each other as an interactive graph does
 
-**Statement.** Where objects overlap, one with a larger `layer` is painted over one with a smaller. Of
-those in one layer (0 unless written), points are painted over lines, curves and shapes, whose fills are
-painted with them, and text over points; and of those of one kind, a later one over an earlier, in the
-order written, wherever a function or a repeat makes it. An interactive graph paints them so, and
-PreFigure's picture of the graph is the same (decided on #3250).
+**Statement.** PreFigure's picture has the objects that overlap painted over each other as an
+interactive graph has them (decided on #3250). A point, a line, a curve or a shape with a larger `layer` is
+painted over one with a smaller. Of those in one layer (0 unless written), points are painted over lines,
+curves and shapes, whose fills are painted with them. Text (a text, a math, a number or a label placed in the
+graph) is painted over all of these in its layer. Of those of one kind, a later one is over an earlier, in the
+order written, wherever a function or a repeat makes it.
+
+Whether an object in a larger layer than a text is painted over it is open: by `layer` it would be, and an
+interactive graph paints text over everything.
 
 ```yaml case
 name: in a layer, points are painted over lines and text over points, whatever the order written
@@ -5433,7 +5437,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: an object in a larger layer is painted over one in a smaller, whatever each is
+name: a shape in a larger layer is painted over a point and a line in a smaller
 doenetML: |
     <graph name="g" renderer="prefigure">
         <circle layer="1"/><point>(1,0)</point><line/>
@@ -5982,13 +5986,13 @@ doenetML: |
         <regionBetweenCurves boundaryValues="-1 1"><function>sqrt(1-x^2)</function><function>0</function></regionBetweenCurves><point>(1,2)</point>
     </graph>
     <graph name="g3" renderer="prefigure">
-        <curve><function>sqrt(x)</function><function>x</function></curve><function>x^2</function>
+        <curve><function>sqrt(x)</function><function>x</function></curve><function>x-5</function>
     </graph>
 expect:
     renders:
         g1: { kind: prefigure, draws: [{ kind: regionBetweenCurves, covers: [[0.25, 0.25, 0.5]] }, { kind: point }] }
         g2: { kind: prefigure, draws: [{ kind: regionBetweenCurves, covers: [[0, 0, 1]] }, { kind: point }] }
-        g3: { kind: prefigure, draws: [{ kind: curve, passesThrough: [[2, 4]] }, { kind: curve }] }
+        g3: { kind: prefigure, draws: [{ kind: curve, passesThrough: [[2, 4]] }, { kind: curve, passesThrough: [[0, -5]] }] }
 expectedFailures:
     js:
         ref: "#5673"
