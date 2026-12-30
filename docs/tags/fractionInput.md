@@ -114,12 +114,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "5 5 1" }] }
 steps:
     - { do: click, name: u, expect: { showsOf: [{ name: p, shows: '\frac{6}{1} 6 1' }] } }
-expectedFailures:
-    cells:
-        ref: "#5246"
-        reason: "the change is refused, with an info"
-        fails:
-            - "after step 1 (click): p shows"
 ```
 
 ## Properties
