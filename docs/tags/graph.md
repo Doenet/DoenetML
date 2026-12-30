@@ -5228,6 +5228,27 @@ expectedFailures:
             - 'no info at "positionFromAnchor=\"$w\""'
 ```
 
+### graph.painting-order: objects that overlap are painted by kind and `layer`, with text over everything
+
+**Statement.** Objects in a graph that overlap are painted over each other in one order, whichever renderer
+draws the graph (decided on #3250):
+- Text is painted over everything else, whatever the `layer` of either: a text, a math, a number, a label, and
+  the label of an object.
+- Among texts placed at an anchor, and among the rest, a larger `layer` (0 unless written) is painted over a
+  smaller.
+- In one layer, points are painted over lines, curves and shapes, whose fills are painted with them.
+- Otherwise a later one is painted over an earlier, in the order written. A function's curve, and what a repeat
+  makes, come where the function or the repeat is written.
+
+Not stated yet:
+- where an object's label comes among other text;
+- where an image, a pegboard, a legend and the axes come among what isn't text;
+- where a button, an input, and the handles a reader drags a shape by come;
+- what a `layer` below 0 does.
+
+The cases are under graph.prefigure-order, as a check reads the order of a picture only. None covers an
+object's label: a check doesn't say what that is painted over.
+
 ### graph.placement: a graph may be written in a figure, a table, a cell or a list item
 
 **Statement.** A graph is drawn where it is written (PLACEMENT-1.1), and may be written in a
@@ -5725,15 +5746,8 @@ expect:
 
 ### graph.prefigure-order: PreFigure paints objects over each other as an interactive graph does
 
-**Statement.** PreFigure's picture has the objects that overlap painted over each other as an
-interactive graph has them (decided on #3250). A point, a line, a curve or a shape with a larger `layer` is
-painted over one with a smaller. Of those in one layer (0 unless written), points are painted over lines,
-curves and shapes, whose fills are painted with them. Text (a text, a math, a number or a label placed in the
-graph) is painted over all of these in its layer. Of those of one kind, a later one is over an earlier, in the
-order written, wherever a function or a repeat makes it.
-
-Whether an object in a larger layer than a text is painted over it is open: by `layer` it would be, and an
-interactive graph paints text over everything.
+**Statement.** PreFigure's picture has the objects that overlap painted over each other in the order of
+graph.painting-order.
 
 ```yaml case
 name: in a layer, points are painted over lines and text over points, whatever the order written
@@ -5804,6 +5818,95 @@ expectedFailures:
         fails:
             - 'after the load: renders g: draws[1].kind is "circle", expected "line"'
             - 'after the load: renders g: draws[3].kind is "line", expected "circle"'
+```
+
+```yaml case
+name: a text, a math, a number and a label are painted over a shape and a point in a larger layer
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <text>t</text><math>x</math><number>3</number><label>L</label><circle layer="2" filled/><point layer="1">(1,0)</point>
+    </graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ kind: point }, { kind: circle }, { kind: text }, { kind: text }, { kind: text }, { kind: text }] }
+expectedFailures:
+    js:
+        ref: "#5680"
+        reason: "they are painted in the order written"
+        fails:
+            - "after the load: renders g: draws[1].kind"
+            - "after the load: renders g: draws[2].kind"
+            - "after the load: renders g: draws[5].kind"
+            - "after the load: renders g: draws[6].kind"
+    cells:
+        ref: "#5680"
+        reason: "they are painted in the order written"
+        fails:
+            - "after the load: renders g: draws[1].kind"
+            - "after the load: renders g: draws[2].kind"
+            - "after the load: renders g: draws[5].kind"
+            - "after the load: renders g: draws[6].kind"
+```
+
+```yaml case
+name: a text in a larger layer is painted over a math in a smaller
+doenetML: <graph name="g" renderer="prefigure"><text layer="1">t</text><math>x</math></graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ kind: text, text: '\(x\)' }, { kind: text, text: t }] }
+expectedFailures:
+    js:
+        ref: "#5680"
+        reason: "layer isn't read"
+        fails:
+            - 'after the load: renders g: draws[1].text'
+            - 'after the load: renders g: draws[2].text'
+    cells:
+        ref: "#5680"
+        reason: "layer isn't read"
+        fails:
+            - 'after the load: renders g: draws[1].text'
+            - 'after the load: renders g: draws[2].text'
+```
+
+```yaml case
+name: in a layer, points are painted over a curve and a filled shape, and points, and texts, in the order written
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <text>t</text><math>x</math><point>(1,1)</point><point>(2,2)</point><function>x^2</function><circle filled/>
+    </graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws:
+                - { kind: curve }
+                - { kind: circle }
+                - { kind: point, at: [1, 1] }
+                - { kind: point, at: [2, 2] }
+                - { kind: text, text: t }
+                - { kind: text, text: '\(x\)' }
+expectedFailures:
+    js:
+        ref: "#5680"
+        reason: "they are painted in the order written, but a function's curve after the shapes"
+        fails:
+            - "after the load: renders g: draws[1].kind"
+            - "after the load: renders g: draws[2].kind"
+            - "after the load: renders g: draws[5].kind"
+            - "after the load: renders g: draws[5].text"
+            - "after the load: renders g: draws[6].kind"
+            - "after the load: renders g: draws[6].text"
+    cells:
+        ref: "#5680"
+        reason: "they are painted in the order written, but a function's curve after the shapes"
+        fails:
+            - "after the load: renders g: draws[1].kind"
+            - "after the load: renders g: draws[2].kind"
+            - "after the load: renders g: draws[5].kind"
+            - "after the load: renders g: draws[5].text"
+            - "after the load: renders g: draws[6].kind"
+            - "after the load: renders g: draws[6].text"
 ```
 
 ```yaml case
@@ -6813,23 +6916,33 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a slope field has no mark where its function divides by 0
+name: a slope field has an upright mark where its slope is infinite, of either sign, and none at 0/0
 principle: slopeField.marks
 doenetML: <graph name="g" renderer="prefigure"><slopeField>y/x</slopeField></graph>
 expect:
     renders:
-        g: { kind: prefigure, draws: [{ kind: slopeField, marks: [[1, 4, 4], [0, 0, null], [0, 4, null]] }] }
+        g: { kind: prefigure, draws: [{ kind: slopeField, marks: [[1, 4, 4], [0, 4, upright], [0, -4, upright], [0, 0, null]] }] }
+```
+
+```yaml case
+name: a slope field has an upright mark where a logarithm is infinite, and what is after it is drawn
+principle: slopeField.marks
+doenetML: <graph name="g" renderer="prefigure"><slopeField>ln(|x|)</slopeField><point>(1,2)</point></graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ kind: slopeField, marks: [[1, 4, 0], [0, 4, upright]] }, { kind: point }] }
 expectedFailures:
     js:
-        ref: "#5698"
-        reason: "an upright mark there"
+        ref: "#5673"
+        reason: "PreFigure stops at the field, and there is a warning at it"
         fails:
-            - 'after the load: renders g: draws[1].marks: at (0, 4): it draws an upright mark'
+            - 'after the load: renders g: its drawing can''t be read: PreFigure draws nothing from a field on: no value at [0,-10]'
+            - 'after the load: unexpected warning doenet-w0172 at "<slopeField>ln(|x|)</slopeField>"'
     cells:
-        ref: "#5698"
-        reason: "an upright mark there"
+        ref: "#5673"
+        reason: "PreFigure stops at the field"
         fails:
-            - 'after the load: renders g: draws[1].marks: at (0, 4): it draws an upright mark'
+            - 'after the load: renders g: its drawing can''t be read: PreFigure draws nothing from a field on: no value at [0,-10]'
 ```
 
 ```yaml case
