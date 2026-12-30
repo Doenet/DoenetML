@@ -217,4 +217,11 @@ export default defineConfig({
     server: {
         port: 8012,
     },
+    // Listen on 127.0.0.1 and ::1 both. By default only the one `localhost`
+    // resolves to is served, which differs between machines, and
+    // e2e/prototype/standaloneCrossOrigin.cy.js loads a bundle from the page's
+    // server under the other name.
+    preview: {
+        host: true,
+    },
 });

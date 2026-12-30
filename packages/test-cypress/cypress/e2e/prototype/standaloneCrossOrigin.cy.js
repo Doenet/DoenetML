@@ -16,6 +16,11 @@ describe(
                 requested.push(req.url);
                 req.continue();
             });
+            // Says why, if the server isn't reached by the other name
+            // (`preview.host` in `vite.config.ts`).
+            cy.request(
+                "http://127.0.0.1:4173/prototype-standalone/doenet-standalone.js",
+            );
             cy.clearIndexedDB();
             cy.visit("/prototype-cross-origin-page.html");
             cy.window().should(
