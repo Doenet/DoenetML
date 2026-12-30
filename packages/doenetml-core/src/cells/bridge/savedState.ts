@@ -2,10 +2,11 @@
  * Which core, and which release of it, wrote a saved state: what a host
  * reads to decide where a resumed attempt runs (#2940).
  *
- * Saved state is never migrated across DoenetML releases, nor between cores
- * (ADR 0017 §6 in `packages/cells-core`): an attempt stays on the core and
- * release it started with. The cells worker refuses a state written by
- * another core or by another release of the cells core. A JavaScript-core
+ * Saved state is never migrated between cores, nor across minor releases of
+ * the cells core (ADR 0148 in `packages/cells-core`, superseding ADR 0017
+ * §6): an attempt stays on the core and minor release it started with, and
+ * a patch of that release restores it. The cells worker refuses a state
+ * written by another core or by another minor release of the cells core. A JavaScript-core
  * state names no release, so `DoenetViewer` refuses it only when its format
  * (`data_format_version`) is not its own; it cannot tell another release's
  * state in the same format, which is why the host has to keep each attempt
@@ -75,15 +76,37 @@ export type SnapshotMismatch =
     | "notAState"
     /** Another core wrote it. */
     | "otherCore"
-    /** Another release of the core wrote it. */
+    /** Another minor release of the core wrote it (ADR 0148). */
     | "otherRelease"
     /** It is in a format this release does not read. */
     | "otherFormat";
 
 /**
+ * The major and minor version of a release id (`0.1.0+rev`: `[0, 1]`), or
+ * `null` when it starts with no version.
+ */
+export function releaseMinor(release: string): [number, number] | null {
+    const m = /^(\d+)\.(\d+)(?:[.+-]|$)/.exec(release);
+    return m ? [Number(m[1]), Number(m[2])] : null;
+}
+
+/**
+ * Whether a core of release `core` restores state release `saved` wrote:
+ * the same major and minor version, a patch or a build apart or none (ADR
+ * 0148, step 4). An id with no version restores only under the same id.
+ * As the cells core's `restores_release`.
+ */
+export function restoresRelease(saved: string, core: string): boolean {
+    const a = releaseMinor(saved);
+    const b = releaseMinor(core);
+    return a && b ? a[0] === b[0] && a[1] === b[1] : saved === core;
+}
+
+/**
  * Why `state` cannot be restored by the core `expected` describes, or
  * `null` when nothing stands in the way. A field `expected` leaves out is
- * not compared. Such a state is refused, never migrated.
+ * not compared; a release is compared by its minor release (ADR 0148).
+ * Such a state is refused, never migrated.
  */
 export function snapshotMismatch(
     state: unknown,
@@ -96,7 +119,11 @@ export function snapshotMismatch(
     const origin = savedStateOrigin(state);
     if (origin === null) return "notAState";
     if (origin.coreKind !== expected.coreKind) return "otherCore";
-    if (expected.release !== undefined && origin.release !== expected.release) {
+    if (
+        expected.release !== undefined &&
+        (origin.release === null ||
+            !restoresRelease(origin.release, expected.release))
+    ) {
         return "otherRelease";
     }
     if (

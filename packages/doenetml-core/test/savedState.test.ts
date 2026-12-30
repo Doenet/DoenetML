@@ -75,9 +75,23 @@ describe("saved state's core and release", () => {
         expect(snapshotMismatch(JS, js)).toBeNull();
         expect(snapshotMismatch(JS, cells)).toBe("otherCore");
         expect(snapshotMismatch(CELLS, js)).toBe("otherCore");
+        // Another patch or build of its minor release restores it; another
+        // minor release doesn't (ADR 0148).
         expect(
             snapshotMismatch({ ...CELLS, release: "0.1.0+def" }, cells),
+        ).toBeNull();
+        expect(
+            snapshotMismatch({ ...CELLS, release: "0.1.7+def" }, cells),
+        ).toBeNull();
+        expect(
+            snapshotMismatch({ ...CELLS, release: "0.2.0+abc" }, cells),
         ).toBe("otherRelease");
+        expect(
+            snapshotMismatch({ ...CELLS, release: "1.1.0+abc" }, cells),
+        ).toBe("otherRelease");
+        expect(snapshotMismatch({ ...CELLS, release: "custom" }, cells)).toBe(
+            "otherRelease",
+        );
         expect(
             snapshotMismatch({ ...JS, data_format_version: "0.7.0" }, js),
         ).toBe("otherFormat");

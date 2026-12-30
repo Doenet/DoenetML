@@ -332,7 +332,7 @@ export class CellsCoreWorker implements DoenetCoreWorker {
     /**
      * Whether the load restored a saved state: `"none"` when there was
      * none, else `"restored"` or why the host's `initialState` was refused
-     * (another core's, another release's, not a report, or one the core
+     * (another core's, another minor release's, not a report, or one the core
      * could not follow into the document as it now is), for the viewer to
      * tell the reader their saved work could not be loaded. A local state
      * that cannot be restored is ignored, as the JavaScript viewer ignores

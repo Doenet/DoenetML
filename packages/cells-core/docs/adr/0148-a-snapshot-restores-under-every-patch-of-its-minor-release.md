@@ -1,8 +1,8 @@
 # A snapshot restores under every patch of its minor release
 
 Status: accepted 2026-12-30. Every decision is the maintainer's, made in
-the core-API discussion of 2026-12-29 and 2026-12-30. Nothing is
-implemented yet; see Migration. It supersedes ADR 0017's step 6 ("State
+the core-API discussion of 2026-12-29 and 2026-12-30. Migration steps 1
+and 3 are done; step 2 is not yet; see Migration. It supersedes ADR 0017's step 6 ("State
 never crosses core releases") and corrects ADR 0017's statement that an
 answer's credit is derived. It leaves the rest of ADR 0017 as it is:
 what a *document edit* may change, starting values included, is not

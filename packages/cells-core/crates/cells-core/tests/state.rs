@@ -43,15 +43,33 @@ fn a_save_names_the_version_it_was_made_in() {
     assert_ne!(version(DOC), version(&format!("<p>Intro</p>{DOC}")));
 }
 
-// State stays with the release that made it (ADR 0017, step 6): another
-// release's is refused before any entry is read, as is another format's.
+// State stays with the minor release that made it (ADR 0148, step 4):
+// another minor release's is refused before any entry is read, as is
+// another format's, and another patch's, or another build's, restores.
 #[test]
-fn state_from_another_release_or_format_is_refused() {
+fn state_from_another_minor_release_or_format_is_refused() {
     let mut doc = load(DOC).unwrap();
     set(&mut doc, "p", "x", 3.5);
     let saved = doc.save_state();
-    let other = saved.replace(RELEASE, "0.0.0+elsewhere");
+    let (major, minor) = cells_core::release_minor(RELEASE).unwrap();
+    for patch in [
+        format!("{major}.{minor}.99+elsewhere"),
+        format!("{major}.{minor}.0"),
+    ] {
+        let mut fresh = load(DOC).unwrap();
+        fresh
+            .restore_state(&saved.replace(RELEASE, &patch))
+            .unwrap();
+        assert_eq!(v(&fresh, "p", "x"), 3.5, "{patch}");
+    }
+    let other = saved.replace(RELEASE, &format!("{major}.{}.0+elsewhere", minor + 1));
     let mut fresh = load(DOC).unwrap();
+    assert!(matches!(
+        fresh.restore_state(&other),
+        Err(Error::OtherRelease { .. })
+    ));
+    assert_eq!(v(&fresh, "p", "x"), 1.0);
+    let other = saved.replace(RELEASE, &format!("{}.{minor}.0+elsewhere", major + 1));
     assert!(matches!(
         fresh.restore_state(&other),
         Err(Error::OtherRelease { .. })
@@ -60,6 +78,19 @@ fn state_from_another_release_or_format_is_refused() {
     let v2 = r#"{"v":2,"state":[[[],[9,0],0,"n",3.5]]}"#;
     assert!(fresh.restore_state(v2).is_err());
     assert_eq!(v(&fresh, "p", "x"), 1.0);
+}
+
+#[test]
+fn a_release_id_reads_its_major_and_minor() {
+    use cells_core::{release_minor, restores_release};
+    assert_eq!(release_minor("0.1.0+abc"), Some((0, 1)));
+    assert_eq!(release_minor("1.12.3-alpha.1+abc.dirty"), Some((1, 12)));
+    assert_eq!(release_minor("custom"), None);
+    assert!(restores_release("0.1.0+a", "0.1.7+b"));
+    assert!(!restores_release("0.1.0+a", "0.2.0+a"));
+    assert!(!restores_release("0.1.0+a", "1.1.0+a"));
+    assert!(restores_release("custom", "custom"));
+    assert!(!restores_release("custom", "0.1.0+a"));
 }
 
 #[test]

@@ -171,5 +171,26 @@ pub use tick::{Failure, Refusal, RefusalReason, Request, TickOutcome};
 pub use words::Words;
 
 /// This build's release id: the crate version and the source revision.
-/// Saved state records it, and only a core with the same id restores it.
+/// Saved state records it in full, and a core of the same minor release
+/// restores it (ADR 0148).
 pub const RELEASE: &str = env!("CELLS_CORE_RELEASE");
+
+/// The major and minor version of release id `release` (`0.1.0+rev`:
+/// `(0, 1)`), or None where it starts with no version.
+pub fn release_minor(release: &str) -> Option<(u64, u64)> {
+    let version = release.split(['+', '-']).next()?;
+    let mut parts = version.split('.');
+    let major = parts.next()?.parse().ok()?;
+    let minor = parts.next()?.parse().ok()?;
+    Some((major, minor))
+}
+
+/// Whether a core of release `core` restores state that release `saved`
+/// wrote: the same major and minor version, a patch apart or none (ADR
+/// 0148, step 4). An id with no version restores only under the same id.
+pub fn restores_release(saved: &str, core: &str) -> bool {
+    match (release_minor(saved), release_minor(core)) {
+        (Some(a), Some(b)) => a == b,
+        _ => saved == core,
+    }
+}
