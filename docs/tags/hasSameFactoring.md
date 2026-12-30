@@ -12,9 +12,9 @@ error (REFERENCES-1.9).
 
 **Statement.** A hasSameFactoring holds two maths, and is `true` when they are equal and both are products of as
 many factors of the first degree and as many of the second in `variable`, which is `x` unless written; or when they
-are equal and neither is a product. A power is as many factors as its exponent, so `(x+1)^2` is two. The order of the
-factors doesn't matter, nor which of them have a minus sign or a number taken out of them: `(2x-2)(x+1)/2` is
-factored as `(x-1)(x+1)` is, and `x^2-1` isn't. It follows its maths as they change.
+are equal and neither is a product. A power is as many factors as its exponent, so `(x+1)^2` is two, and a power of a
+product is that product as many times. The order of the factors doesn't matter, nor which of them have a minus sign or
+a number taken out of them: `(2x-2)(x+1)/2` is factored as `(x-1)(x+1)` is, and `x^2-1` isn't. It follows its maths as they change.
 
 A factor that has other variables but not `variable` counts as one of the first degree, so `y(x+1)` is two factors.
 One factor over a number isn't a product, though a number times one is: `(x+1)/2` isn't factored as `1/2(x+1)` is.
@@ -50,6 +50,18 @@ expect: { shows: "true|true|true|false|false true|true|true|false" }
 name: a factoring in part is one of a first-degree factor and one of a second-degree one, whichever they are
 doenetML: <p><hasSameFactoring><math>(x^2-1)(x+2)</math> <math>(x-1)(x^2+3x+2)</math></hasSameFactoring>|<hasSameFactoring><math>(x^2+x-2)(x+1)</math> <math>(x-1)(x^2+3x+2)</math></hasSameFactoring>|<hasSameFactoring><math>(x-1)(x+1)(x+2)</math> <math>(x-1)(x^2+3x+2)</math></hasSameFactoring></p>
 expect: { shows: "true|true|false" }
+```
+
+```yaml case
+name: a power of a product has the factors of the product
+doenetML: <p><hasSameFactoring><math>((x-1)(x+1))^2</math> <math>(x-1)^2(x+1)^2</math></hasSameFactoring>|<hasSameFactoring><math>((x-1)(x+1))^2</math> <math>(x^2-1)^2</math></hasSameFactoring></p>
+expect: { shows: "true|false" }
+expectedFailures:
+    cells:
+        ref: "#5733"
+        reason: "the product is counted as one factor"
+        fails:
+            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -191,6 +203,53 @@ expect: { shows: "false|true|true false|true|false" }
 ```
 
 ```yaml case
+# Pinning: as above, the product's number written each time isn't side by side with itself.
+name: a power of a product has the product's number each time, apart
+doenetML: <p><hasSameFactoring monomialFactorMustMatch><math>(2(x+2))^2</math> <math>(2x+4)^2</math></hasSameFactoring>|<hasSameFactoring monomialFactorMustMatch><math>(2(x+2))^2</math> <math>4(x+2)^2</math></hasSameFactoring></p>
+expect: { shows: "false|false" }
+expectedFailures:
+    cells:
+        ref: "#5733"
+        reason: "the product is counted as one factor"
+        fails:
+            - 'after the load: shows'
+```
+
+```yaml case
+name: what isn't factored alike without an attribute isn't with one
+doenetML: <p><hasSameFactoring><math>(x^2-1)/2</math> <math>(x-1)(x+1)/2</math></hasSameFactoring>|<hasSameFactoring restrictDivision><math>(x^2-1)/2</math> <math>(x-1)(x+1)/2</math></hasSameFactoring>|<hasSameFactoring monomialFactorMustMatch><math>(x^2-1)/2</math> <math>(x-1)(x+1)/2</math></hasSameFactoring>|<hasSameFactoring allowOnlySignDifferences><math>(x^2-1)/2</math> <math>(x-1)(x+1)/2</math></hasSameFactoring></p>
+expect: { shows: "false|false|false|false" }
+expectedFailures:
+    js:
+        ref: "#5732"
+        reason: "it is with one"
+        fails:
+            - 'after the load: shows'
+    cells:
+        ref: "#5732"
+        reason: "it is with one"
+        fails:
+            - 'after the load: shows'
+```
+
+```yaml case
+name: allowOnlySignDifferences allows any factor's sign to differ
+doenetML: <p><hasSameFactoring allowOnlySignDifferences><math>(1-x)^2</math> <math>(x-1)^2</math></hasSameFactoring>|<hasSameFactoring allowOnlySignDifferences><math>(1-x)(1-x)</math> <math>(x-1)(x-1)</math></hasSameFactoring>|<hasSameFactoring allowOnlySignDifferences><math>(-x)(x+1)</math> <math>-x(x+1)</math></hasSameFactoring>|<hasSameFactoring allowOnlySignDifferences><math>(1-x)(x+1)(-1)</math> <math>(x-1)(x+1)</math></hasSameFactoring></p>
+expect: { shows: "true|true|true|true" }
+expectedFailures:
+    js:
+        ref: "#5732"
+        reason: "it is false for some"
+        fails:
+            - 'after the load: shows'
+    cells:
+        ref: "#5732"
+        reason: "it is false for some"
+        fails:
+            - 'after the load: shows'
+```
+
+```yaml case
 name: one follows a reference
 principle: ATTRIBUTES-1.2
 doenetML: <booleanInput name="b"/><p name="p"><hasSameFactoring restrictDivision="$b"><math>(2x-2)(x+1)/2</math> <math>(x-1)(x+1)</math></hasSameFactoring></p>
@@ -244,13 +303,6 @@ steps:
   math twice: `(x^3+2)(x+1)` and `(x^3+2)(x+1)`, or `sin(x)(x+1)` and `(x+1)sin(x)`. With `allowOnlySignDifferences`
   these are `true`. Two quotients are `true` too, `(x-1)(x+1)/x` and `(x^2-1)/x`, as neither is a product. No statement
   says so, and no case checks it.
-- **Both maths over a number, with an attribute.** `(x^2-1)/2` and `(x-1)(x+1)/2` are `false` with no attribute, and
-  `true` with any of the three on both cores, though each attribute is to ask for more. No case checks it yet.
-- **Signs that `allowOnlySignDifferences` doesn't allow.** `(1-x)^2` and `(x-1)^2`, or `(-x)(x+1)` and `-x(x+1)`, differ
-  only by signs, and are `false` with it on both cores. No case checks it yet.
-- **A power of a product.** The cores differ. The JavaScript core counts the factors in it, so `((x-1)(x+1))^2` is factored
-  as `(x-1)^2(x+1)^2` is; the cells core counts the product as one factor, so it is factored as `(x^2-1)^2` is. With
-  `monomialFactorMustMatch`, `(2(x+2))^2` is factored as `(2x+4)^2` is on the cells core alone. No case checks it yet.
 - **`pi` as a factor.** Both cores count it as a variable, so `pi(x-1)(x+1)` isn't factored as `(x-1)(pi x+pi)` is. No case
   checks it yet.
 - **Text written in it.** `<hasSameFactoring>(x-1)(x+1) x^2-1</hasSameFactoring>` is `false` on both cores, with a
