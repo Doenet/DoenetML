@@ -6912,7 +6912,11 @@ expect: { shows: "0 0" }
 
 **Rule.** Every list written as text (a `<list>`, an attribute made as a list such as `vertices`
 or `exclude`, a `<select>`'s options, a repeat's `for`, the operands of an operator, a grid,
-variant names) is split the same way:
+variant names) is split the same way. An operator, and every tag that computes over several items
+(`<sum>`, `<max>`, `<count>`, `<and>`, `<sort>`, `<tally>`, `<indexOf>`, `<sortIndices>`, …), splits
+what is written in it exactly as a `<list>` does: `<sum>$a $b</sum>` adds two operands, `<sum>$a$b
+7</sum>` the product `$a$b` and 7, and `<sum>$a $b, 2</sum>`, with its comma, the product and 2. The
+rule:
 
 - **the separator:** if the text has a comma outside brackets, commas separate the entries and the
   spaces around each are trimmed. Otherwise spaces separate them, a run of spaces counting as one.
@@ -6927,11 +6931,14 @@ variant names) is split the same way:
   (DIAGNOSTICS-2.3);
 - **empty entries:** with commas, every comma separates two entries, so `a,,b` has an empty entry
   in the middle. Spaces never make one;
-- **only written text counts.** A comma in a reference's value never chooses commas, and in an
-  operator each reference is an operand of its own (`<sum>$a$b$c</sum>` adds three). A space beside
+- **only written text counts.** A comma in a reference's value never chooses commas. A space beside
   a reference decides the entries as it does beside text: `2$a` is one entry, `2 $a` two (the
-  editor hints at it). A `<sort>` and a `<shuffle>` aren't operators here: they split as a `<list>`
-  does, so `<sort type="number">$a$b 7</sort>` sorts two items, the product `$a$b` and 7;
+  editor hints at it);
+- **references with nothing between them are one entry,** read as the list's type reads them: in
+  maths or numbers `$a$b` is the product, in texts the two texts joined, and in booleans no
+  boolean, so `false`, with an error at each (boolean.content);
+- **a tag written in the list is an entry of its own,** with or without a space beside it:
+  `<math>x</math><math>y</math>` is two entries, and so is `$a<math>y</math>`;
 - **an entry that can't be a value on its own is a warning** at load, at the entry: in a list of
   maths or numbers split by spaces, an entry that is only an operator (`/`, `+`, `=`) or otherwise
   half an expression. The warning says the spaces split one expression and suggests writing it
@@ -6956,6 +6963,7 @@ angle comes from a value that can change).
 | `<repeat for="(1, 2" valueName="v"><p>$v</p></repeat>`                    | shows an error box; an error at `for="(1, 2"`               |
 | `<list name="l" type="text">a) apple, b) banana</list><p>$l.numItems</p>` | shows `a) apple, b) banana 2`, with an info at the `<list>` |
 | `<math name="a">2</math><list name="l">2$a 2 $a</list><p>$l.numItems</p>` | shows `2 2 2, 2, 2 3`                                       |
+| `<number name="a">3</number><number name="b">5</number><p><sum>$a $b</sum> <sum>$a$b 7</sum> <sum>$a $b, 2</sum> <sum>2$a 7</sum></p>` | shows `3 5 8 22 17 13` |
 | `<list name="l">3 / 4</list><p>$l.numItems</p>`                           | shows `3, \frac{＿}{＿}, 4 3`, with a warning at `/`      |
 | `<graph grid="(1 2"/>`                                                    | draws no grid; an error at `grid="(1 2"`, and nothing else  |
 
@@ -6973,8 +6981,12 @@ another elsewhere before.
 #4690 (a value the ignored brackets leave unusable is a warning, not an error, beside the bracket
 warning, a grid's at the whole graph), #5045 (the cells core splits the lists of a
 `<variantControl>` at spaces, also when they have commas), #5234 (both cores: a warning, or nothing,
-where the diagnostic is an error at the attribute), #4885 (the cells core: references written side
-by side in a list, `$a$b`, are an entry each), #5686 (and in a sort or a shuffle).
+where the diagnostic is an error at the attribute), #4885, #5686 and #5718 (the cells
+core: with no comma, references with nothing between them, `$a$b`, are an entry each, in a list, in
+a sort or a shuffle, and in an operator), #5717 (the JavaScript core takes each reference in an
+operator as an operand of its own), #4726 (the cells core refuses a comparison as an operand of a
+logical operator). Open: what references to objects with nothing between them are
+(`<sort>$P$Q</sort>` of points, `<intersection>$l$m</intersection>` of lines).
 
 **Cases.**
 
@@ -7262,18 +7274,149 @@ expect: { shows: "x, hello world x, hello world|x, hello world x, hello world x,
 ```
 
 ```yaml case
-name: an operator's operands are split by the list rule, and two references side by side are two operands
+name: an operator's operands are split by the list rule, at a comma or at spaces
 doenetML: |
     <setup><number name="a">3</number><number name="b">4</number></setup>
-    <p><sum simplify>1 + 1, 3</sum>|<sum>1 2 3</sum>|<sum>$a$b, 1</sum>|<max simplify>1 + 5, 3</max>|<and>1 < 2, 3 > 2</and></p>
-expect: { shows: "5|6|8|6|true" }
+    <p><sum simplify>1 + 1, 3</sum>|<sum>1 2 3</sum>|<sum>$a $b</sum>|<sum>$a, $b, 1</sum>|<max simplify>1 + 5, 3</max>|<and>1 < 2, 3 > 2</and></p>
+expect: { shows: "5|6|7|8|6|true" }
 expectedFailures:
     cells:
         ref: "#4726"
-        reason: "two references side by side are one operand, their product, and comparisons in an <and>'s text are refused"
+        reason: "comparisons in an <and>'s text are refused"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unsupported at "<and>1 < 2, 3 > 2</and>"'
+```
+
+```yaml case
+name: in a math operator, references with nothing between them are one operand, their product
+doenetML: |
+    <setup><number name="x">3</number><number name="y">5</number></setup>
+    <p name="p"><sum>$x$y 7</sum>|<sum>$x $y, 2</sum>|<sum>2$x 7</sum></p>
+    <p name="q"><max>$x$y 7</max>|<count>$x$y 7</count>|<median>$x$y 7</median>|<mod>$x$y 4</mod></p>
+    <p name="r"><cumulativeSum>$x$y 7</cumulativeSum>|<sum><list type="number">1 2</list> $x$y</sum></p>
+expect:
+    showsOf:
+        - { name: p, shows: "22|17|13" }
+        - { name: q, shows: "15|2|11|3" }
+        - { name: r, shows: "15, 22|18" }
+expectedFailures:
+    js:
+        ref: "#5717"
+        reason: "each reference is an operand of its own"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+            - 'after the load: r shows'
+    cells:
+        ref: "#5718"
+        reason: "with no comma, each reference is an operand of its own"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+            - 'after the load: r shows'
+```
+
+```yaml case
+name: in a tag that finds, counts or orders, references with nothing between them are one item, their product
+doenetML: |
+    <setup><number name="x">3</number><number name="y">5</number></setup>
+    <p name="p"><tally>$x$y 15 7</tally>|<indexOf target="15">$x$y 7</indexOf>|<searchSorted target="16">$x$y 17</searchSorted></p>
+    <p name="q"><sortIndices>$x$y 7</sortIndices>|<argMin>$x$y 7 4</argMin>|<argMax>$x$y 7</argMax></p>
+expect:
+    showsOf: [{ name: p, shows: "1, 2|1|2" }, { name: q, shows: "2, 1|3|1" }]
+expectedFailures:
+    cells:
+        ref: "#5718"
+        reason: "each reference is an item of its own"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+```
+
+```yaml case
+name: in a tag that finds, counts or orders texts, references with nothing between them are one text
+doenetML: |
+    <setup><text name="a">hi</text><text name="b">yo</text></setup>
+    <p name="p"><sortIndices type="text">$a$b c</sortIndices>|<indexOf type="text" target="hiyo">$a$b c</indexOf>|<tally type="text">$a$b c hiyo</tally></p>
+expect: { showsOf: [{ name: p, shows: "2, 1|1|1, 2" }] }
+expectedFailures:
+    cells:
+        ref: "#5718"
+        reason: "each reference is an item of its own"
+        fails:
+            - 'after the load: p shows'
+```
+
+```yaml case
+name: a comparison is one operand of a logical operator, the references in it included
+principle: ANSWERS-1.3
+doenetML: |
+    <setup><number name="x">3</number><number name="y">5</number><boolean name="t">true</boolean></setup>
+    <p name="p"><or>false, $x = 3</or>|<and>$x$y = 15, $t</and>|<xor>$x = 3, $y = 5</xor></p>
+expect: { showsOf: [{ name: p, shows: "true|true|false" }] }
+expectedFailures:
+    js:
+        ref: "#5717"
+        reason: "each reference is an operand of its own, a type mix"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: unexpected warning doenet-w0203 at "$x"'
+            - 'after the load: unexpected warning doenet-w0203 at "$y"'
+    cells:
+        ref: "#4726"
+        reason: "a comparison is refused"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: unexpected error cells-unsupported at "<or>false, $x = 3</or>"'
+            - 'after the load: unexpected error cells-unsupported at "<and>$x$y = 15, $t</and>"'
+            - 'after the load: unexpected error cells-unsupported at "<xor>$x = 3, $y = 5</xor>"'
+```
+
+```yaml case
+name: booleans by reference with nothing between them are one entry, false with an error at each, in a list and in an operator
+principle: VALUES-1.4
+doenetML: |
+    <setup><boolean name="t">true</boolean><boolean name="f">false</boolean></setup>
+    <p name="p"><list type="boolean">$t$t true</list></p>
+    <p name="q"><and>$t$t true</and></p>
+    <p name="r"><xor>$t$f true</xor></p>
+expect:
+    showsOf: [{ name: p, shows: "false, true ⟦⟧ ⟦⟧" }, { name: q, shows: "false ⟦⟧ ⟦⟧" }, { name: r, shows: "true ⟦⟧ ⟦⟧" }]
+    diagnostics:
+        - { level: error, marks: $t }
+        - { level: error, marks: $t }
+        - { level: error, marks: $t }
+        - { level: error, marks: $t }
+        - { level: error, marks: $t }
+        - { level: error, marks: $f }
+expectedFailures:
+    js:
+        ref: "#5717, #3311, #2854"
+        reason: "each is an operand of its own in an operator, and in a list the entry has no error"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+            - 'after the load: r shows'
+            - 'after the load: no error at "$t"'
+            - 'after the load: no error at "$f"'
+    cells:
+        ref: "#5718, #4885"
+        reason: "each is an entry of its own"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+            - 'after the load: r shows'
+            - 'after the load: no error at "$t"'
+            - 'after the load: no error at "$f"'
+```
+
+```yaml case
+name: tags written with nothing between them, or beside a reference, are an entry each
+doenetML: |
+    <setup><number name="x">3</number></setup>
+    <p name="p"><list><math>a</math><math>b</math></list>|<list>$x<number>2</number></list>|<sum><number>3</number><number>5</number></sum>|<count>$x<math>a</math>$x</count></p>
+expect: { showsOf: [{ name: p, shows: "a, b|3, 2|8|3" }] }
 ```
 
 ```yaml case

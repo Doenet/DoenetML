@@ -72,10 +72,10 @@ expectedFailures:
 
 ```yaml case
 principle: [LISTS-1.6, LISTS-2.5, REFERENCES-2.4]
-name: items written as text or as references side by side, a list or a count among them, whatever the count's attributes, and an extend
+name: items written as text or as references, a list or a count among them, whatever the count's attributes, and an extend
 doenetML: |
     <setup><number name="a">3</number><number name="b">17</number><number name="c">5-4</number></setup>
-    <p><count name="t">3 17 1</count>|<count>6/2 17 5-4</count>|<count>$a$b$c</count>|<count>$a $b $c</count>|<count name="xc">x x+y x+y+z</count>|<count><list type="number">3 17 5-4</list></count>|<count><list type="math">x x+y x+y+z</list></count>|<count name="o"><math>3</math><count><number>17</number><number>1</number></count></count>|<count name="k" forceSymbolic simplify><math>6/2</math><math>x</math><number>1</number></count>|<count name="f" forceNumeric>x y z</count>|<count name="ek" extend="$k"/></p>
+    <p><count name="t">3 17 1</count>|<count>6/2 17 5-4</count>|<count>$a $b $c</count>|<count>$a, $b, $c</count>|<count name="xc">x x+y x+y+z</count>|<count><list type="number">3 17 5-4</list></count>|<count><list type="math">x x+y x+y+z</list></count>|<count name="o"><math>3</math><count><number>17</number><number>1</number></count></count>|<count name="k" forceSymbolic simplify><math>6/2</math><math>x</math><number>1</number></count>|<count name="f" forceNumeric>x y z</count>|<count name="ek" extend="$k"/></p>
 expect:
     shows: "3|3|3|3|3|3|3|2|3|3|3"
     references:

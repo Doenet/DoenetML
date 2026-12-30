@@ -18,10 +18,10 @@ are (LISTS-2.5); whether it is a number or an expression, and what `forceSymboli
 
 ```yaml case
 principle: [LISTS-1.6, REFERENCES-2.4]
-name: numbers written as text, references side by side, a mod among them, and an extend
+name: numbers written as text, references, a mod among them, and an extend
 doenetML: |
     <setup><number name="s">17</number><number name="t">3</number><math name="u">3</math></setup>
-    <p><mod>17 3</mod>|<mod name="mn"><number>17</number><number>3</number></mod>|<mod>$s$t</mod>|<mod>$s $t</mod>|<mod>$s$u</mod>|<mod name="o"><math>17</math><mod><number>16</number><number>9</number></mod></mod>|<mod name="em" extend="$mn"/></p>
+    <p><mod>17 3</mod>|<mod name="mn"><number>17</number><number>3</number></mod>|<mod>$s $t</mod>|<mod>$s, $t</mod>|<mod>$s $u</mod>|<mod name="o"><math>17</math><mod><number>16</number><number>9</number></mod></mod>|<mod name="em" extend="$mn"/></p>
 expect:
     shows: "2|2|2|2|2|3|2"
     references:

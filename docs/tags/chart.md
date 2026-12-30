@@ -32,10 +32,10 @@ and the legend go, isn't stated, nor is what `shows` gives for the chart itself 
 what it is (a `<title>`, a `<shortDescription>`, a `<description>`, an `<xLabel>` and a
 `<yLabel>`): numbers written as text, split at spaces (a fraction such as `1/2` is its value), a
 `<number>` or a `<math>` child, and references to numbers or to lists of numbers, each entry of a
-list one value. Several references written side by side are each one value, in the order
-written. In a bar chart a value that isn't a number, or is infinite, draws no bar, with a warning at
-that value, or at the chart for text; from a value that can change, it is an info at the value, at
-load (DIAGNOSTICS-2.9).
+list one value. Several references with spaces between them are each one value, in the order
+written. In a bar chart a value that isn't a number, or is infinite, draws no bar, with a warning
+at that value, or at the chart for text; from a value that can change, it is an info at the value,
+at load (DIAGNOSTICS-2.9).
 `$c.values` is the values in order, and `$c.values[2]` the second (PROPERTIES-1.5). The values
 follow what they are made from as it changes: a reference to a list whose entries change, or that
 grows, gives the chart the new values.

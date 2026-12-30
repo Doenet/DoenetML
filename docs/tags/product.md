@@ -21,10 +21,10 @@ and nothing when a value leaves it none, since `1` is a product.
 
 ```yaml case
 principle: [LISTS-1.6, LISTS-2.5, REFERENCES-2.4, VALUES-2.11]
-name: numbers written as text, references side by side, a list or a product among them, and an extend
+name: numbers written as text, references, a list or a product among them, and an extend
 doenetML: |
     <setup><number name="a">3</number><number name="b">17</number><number name="c">5-4</number><math name="m">3</math></setup>
-    <p><product name="t">3 17 1</product>|<product name="pn"><number>3</number><number>17</number><number>5-4</number></product>|<product>$a$b$c</product>|<product>$a $b $c</product>|<product>$m$b$c</product>|<product><list type="number">3 17 5-4</list></product>|<product name="w"><math>3</math><product><number>17</number><number>5-4</number></product></product>|<product name="en" extend="$pn"/></p>
+    <p><product name="t">3 17 1</product>|<product name="pn"><number>3</number><number>17</number><number>5-4</number></product>|<product>$a $b $c</product>|<product>$a, $b, $c</product>|<product>$m $b $c</product>|<product><list type="number">3 17 5-4</list></product>|<product name="w"><math>3</math><product><number>17</number><number>5-4</number></product></product>|<product name="en" extend="$pn"/></p>
 expect:
     shows: "51|51|51|51|51|51|51|51"
     references:
