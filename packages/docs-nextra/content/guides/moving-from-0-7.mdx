@@ -59,6 +59,7 @@ A name you use from a `<conditionalContent>{:dn}`, such as `$cc.x{:dn}`, must be
 | `<sequence extend="$s" to="5"/>{:dn}` | `<sequence copy="$s" to="5"/>{:dn}` | An `extend{:dn}` can't change what a component is made of. A `copy{:dn}` can. |
 | `<award extend="$aw"/>{:dn}`, `<choice extend="$c"/>{:dn}` | `<award copy="$aw"/>{:dn}`, `<choice copy="$c"/>{:dn}` | An award or a choice belongs to one question. |
 | `<mathInput extend="$m"/>{:dn}` | `<mathInput bindValueTo="$m"/>{:dn}`, or `<mathInput prefill="$m"/>{:dn}` to only start from the value | An input isn't the value it holds. |
+| `<sum><mathInput/> 3</sum>{:dn}` | `<mathInput name="x"/><sum>$x 3</sum>{:dn}` | An input is shown where you write it, so it can't be inside a tag that shows only a result. |
 | `<boolean extend="$t"/>{:dn}`, where `t` is a text | `<boolean>$t = true</boolean>{:dn}` | A text isn't true or false. |
 
 ### Answers and random values
@@ -84,6 +85,10 @@ A random selection is also checked for every variant at once. One that would fai
 
 These load without complaint and give a different result.
 
+### Copies
+
+**A `copy{:dn}` makes its own random choices.** In 0.7, a copy kept the random choices of what it copied. Now it is written again from scratch, with new ones: with `s` being `<selectFromSequence to="100" />{:dn}`, `<selectFromSequence copy="$s" />{:dn}` picks a number of its own, and a `copy{:dn}` of a problem has different numbers from the original. To keep the same choices, as in 0.7, write `copyWithState{:dn}` instead of `copy{:dn}`.
+
 ### Scoring
 
 - **An empty answer earns no credit.** In 0.7, an award with the condition `$mi != 1{:dn}` gave credit when the reader submitted without typing anything. If an empty answer should be able to earn credit, add `matchBlanks{:dn}` to the `<answer>{:dn}`.
@@ -94,12 +99,15 @@ These load without complaint and give a different result.
 
 - **A reference to something hidden is hidden too**, now also when it is a group, a list, a repeat or a select. If you hid `$l{:dn}` to show it elsewhere, define it in a `<setup>{:dn}`, or show it with `hide="false"{:dn}` on a tag that extends it.
 - **Sections and blocks are numbered separately.** An aside, a section and a problem were Aside 1, Section 2 and Problem 3. Now sections have their own count, and the blocks (asides, problems, examples, theorems and so on) share another: Aside 1, Section 1 and Problem 2.
+- **An extended solution or collapsible section opens on its own.** With `<solution extend="$s" />{:dn}`, opening one of the two opened both. Now each opens and closes separately, and what is inside is still shared.
+- **The heading of an aside, a proof, an objectives or a paragraphs follows where it is written**, one level below the division it is in, as a section's does. It was always at the same level, so its size may change. A `level{:dn}` written on it, which 0.7 ignored, now sets it.
 - **Labels in a graph take the color of their object**, so the label of a point with no `styleNumber{:dn}` is blue rather than black. Text with `styleNumber="1"{:dn}` is colored too. Text with no style is still black.
 - **An item in a list keeps its own rounding.** In a `<mathList displayDigits="3">{:dn}`, a number with its own `displayDigits="5"{:dn}` shows `3.1416`. It showed `3.14`, rounded as the list says.
 - **Braces after a reference are text.** `$m{simplify}{:dn}` shows `{simplify}`, which 0.7 dropped. Write `<math extend="$m" simplify/>{:dn}`.
 
 ### Values
 
+- **A math's settings apply to a text it reads.** With `t` being the text `abc`, `<math splitSymbols="false">$t</math>{:dn}` is the single symbol `abc`. It was the product of `a`, `b` and `c`. `functionSymbols{:dn}` applies in the same way.
 - **`<sort>{:dn}` and its relatives read their text as math.** To sort words, write `<sort type="text">{:dn}`. This is also true of `<shuffle>{:dn}`, `<sortIndices>{:dn}`, `<tally>{:dn}`, `<indexOf>{:dn}`, `<argMin>{:dn}`, `<argMax>{:dn}` and `<searchSorted>{:dn}`.
 - **Children of a `copy{:dn}` of a value replace its content.** With `m` being `x`, `<math copy="$m">y</math>{:dn}` is `y`. It was `xy`.
 - **`<updateValue>{:dn}` sets a list as a whole.** `newValue="0"{:dn}` makes the list the single entry 0, where it set every entry to 0. Write `newValue="0 0 0"{:dn}` for three zeros.
