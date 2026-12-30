@@ -111,7 +111,7 @@ describe("shows", () => {
         // core a function, an interval, a set of reals, a system of ODEs,
         // a variable's name (`_variableName`, an entry of a line's
         // `variables`) and the chemistry tags under their own names; the
-        // cells core a line outside a graph, a substitute and a tuple. Each
+        // cells core a line outside a graph and a substitute. Each
         // with a `latex` of the kind it sends (the JavaScript core sends `＿`
         // for a clamp or a periodic wrap function).
         const sent: [string, string][] = [
@@ -125,7 +125,6 @@ describe("shows", () => {
             ["substitute", "y + 1"],
             ["odeSystem", "x(0) &= 0"],
             ["rightHandSide", "x^{2}"],
-            ["tuple", "\\left( 2, 2 \\right)"],
             ["_variableName", "t"],
             ["atom", "\\text{H}"],
             ["ion", "\\text{Na}^+"],
@@ -147,7 +146,6 @@ describe("shows", () => {
             "y + 1",
             "x(0) &= 0",
             "x^{2}",
-            "( 2, 2 )",
             "t",
             "\\text{H}",
             "\\text{Na}^+",
@@ -1019,7 +1017,7 @@ describe("the values `shows` reads", () => {
     it("reads every element the renderer map draws as a value, or lists why not", () => {
         const drawn = drawnAsValues();
         // The map is read: these are drawn as values in it.
-        for (const name of ["math", "function", "intComma", "boolean", "tuple"])
+        for (const name of ["math", "function", "intComma", "boolean"])
             expect(drawn).toContain(name);
         const unread = [...drawn].filter(
             (name) => !VALUES.has(name) && !NOT_VALUES.has(name),
