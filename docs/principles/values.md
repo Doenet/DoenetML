@@ -1754,11 +1754,15 @@ steps:
     - { do: drag, name: "g/point[2]", to: [9, 9], expect: { showsOf: [{ name: p, shows: "(1,2), (9,9), (-1,-2), (-3,-4)|(1,2), (9,9)" }], diagnostics: *i } }
 expectedFailures:
     js:
-        ref: "#3316, #3949"
-        reason: "the headless adapter takes no action on a list's entry; no info where a reader could leave something missing"
+        ref: "#3949"
+        reason: "no info where a reader could leave something missing"
         fails:
             - 'after the load: no info at "$s[$i]"'
-            - 'after step 1 (drag): Error: No component with index'
+            - 'after step 1 (drag): no info at "$s[$i]"'
+            - 'after step 2 (drag): no info at "$s[$i]"'
+            - 'after step 3 (drag): no info at "$s[$i]"'
+            - 'after step 4 (typeMath): no info at "$s[$i]"'
+            - 'after step 5 (drag): no info at "$s[$i]"'
 ```
 
 ```yaml case

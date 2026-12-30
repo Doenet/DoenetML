@@ -265,13 +265,8 @@ describe("an entry of a list in a graph", () => {
             },
         ],
     };
-    it("is read, and dragged on the cells core", async () => {
+    it("is read, and dragged, on both cores", async () => {
+        expect(await failures(c, "js")).toBe("");
         expect(await failures(c, "cells")).toBe("");
-    });
-    // The JavaScript core's headless adapter takes no action on one (#3316).
-    it("is read, and refused a drag on the JavaScript core", async () => {
-        expect(await failures(c, "js")).toMatch(
-            /^after step 1 \(drag\): .*No component with index/,
-        );
     });
 });

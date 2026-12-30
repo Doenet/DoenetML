@@ -488,8 +488,8 @@ button adds, and what a bare reference draws. In `renders`, write it in quotes: 
   counted by the inner graph's name.
 - **A place past the last** fails the check or the step, and says how many there are: `"g" draws 2 of kind point (it draws
   point, polygon, point, text)`.
-- **An action on an entry of a list** (a `<list>`, a `<pointList>`, a `<collect>` or a `<sort>`) isn't taken by the JavaScript core's
-  headless adapter (#3316), so a step on one is an expected failure there. What the entry renders is read on both cores.
+- **An entry of a list** (a `<list>`, a `<pointList>`, a `<collect>` or a `<sort>`) is read and acted on so on both cores. By a
+  path (`l[2]`), only the cells core finds one (#3316).
 
 Use it only for what can't be named: a point that extends one of an object's points or
 vertices, with a name, is dragged as the object's own is.

@@ -29,10 +29,9 @@ the diagnostics they check (`getDiagnosticsBesideTypedListTagDeprecations`), so 
 `listentrytargets.test.ts` tests an entry of a list (`$pl[2]`) as a target (LISTS-2.6): of a
 trigger, a legend's label, a `<ref>`, a `<callAction>` and a PreFigure annotation. Most of its
 tests click or focus an entry as its renderer is drawn. A case clicks an entry that is a point so, by its place in
-the graph (`g/point[2]`, the principles' README, "A name for what a graph draws"), an expected failure on the JavaScript core, whose
-headless adapter takes no action on an entry (#3316). A click on a vector, an interval, a math, a number or a text, and a focus, are
-steps the format doesn't have. The test file writes the typed list
-tags; the cases write `<list type="…">`.
+the graph (`g/point[2]`, the principles' README, "A name for what a graph draws"). A click on a
+vector, an interval, a math, a number or a text, and a focus, are steps the format doesn't have.
+The test file writes the typed list tags; the cases write `<list type="…">`.
 
 ## [`listEntryReadsOneEntry.test.ts`](../../../packages/doenetml-worker-javascript/src/test/tagSpecific/listEntryReadsOneEntry.test.ts)
 

@@ -651,12 +651,6 @@ steps:
     - { do: drag, name: "i/point[2]", to: [0, 4], expect: { renders: { A: { coords: [0, 4] }, "i/point[1]": { coords: [0, 4] } } } }
     - { do: drag, name: "j/vector[1]", part: tail, to: [0, 0], expect: { renders: { v: { tail: [0, 0], head: [2, 3] } } } }
     - { do: drag, name: "j/vector[1]", part: head, to: [4, 4], expect: { renders: { v: { tail: [0, 0], head: [4, 4] } } } }
-expectedFailures:
-    js:
-        ref: "#3316"
-        reason: "the headless adapter takes no action on a list's entry"
-        fails:
-            - 'after step 1 (drag): Error: No component with index'
 ```
 
 ```yaml case
@@ -694,12 +688,6 @@ steps:
     - { do: drag, name: "i/point[2]", to: [9, 9], expect: { renders: { C: { coords: [5, 5] } } } }
     - { do: drag, name: "h/point[2]", to: [9, 9], expect: { renders: { C: { coords: [5, 5] } } } }
     - { do: drag, name: "h/point[1]", to: [9, 9], expect: { renders: { A: { coords: [9, 9] } } } }
-expectedFailures:
-    js:
-        ref: "#3316"
-        reason: "the headless adapter takes no action on a list's entry"
-        fails:
-            - 'after step 3 (drag): Error: No component with index'
 ```
 
 ```yaml case
@@ -717,11 +705,6 @@ steps:
     - { do: drag, name: "h/vector[1]", part: whole, to: [[1, 1], [5, 5]], expect: { showsOf: [{ name: p, shows: "(1,1) (5,5) (0,0) (1,1)" }] } }
     - { do: drag, name: "s1/vector[1]", part: whole, to: [[1, 0], [5, 4]], expect: { showsOf: [{ name: p, shows: "(1,0) (5,4) (0,0) (1,1)" }] } }
 expectedFailures:
-    js:
-        ref: "#3316"
-        reason: "the headless adapter takes no action on a list's entry"
-        fails:
-            - 'after step 4 (drag): Error: No component with index'
     cells:
         ref: "#5818"
         reason: "a vector read by a reference in a sort or a shuffle is drawn as a point, with no tail"

@@ -786,12 +786,6 @@ steps:
     - { do: drag, name: "g/text[1]", to: [0, 9], expect: { references: [{ ref: $t.anchor, value: "(0,9)" }] } }
     - { do: drag, name: "g/math[2]", to: [6, 6], expect: { renders: { "g/math[2]": { anchor: [2, 2] } } } }
     - { do: drag, name: "g/math[3]", to: [6, 6], expect: { renders: { "g/math[3]": { anchor: [3, 3] } } } }
-expectedFailures:
-    js:
-        ref: "#3316"
-        reason: "the headless adapter takes no action on a list's entry"
-        fails:
-            - 'after step 1 (drag): Error: No component with index'
 ```
 
 ```yaml case
@@ -829,11 +823,6 @@ steps:
     - { do: drag, name: "g/math[6]", to: [9, 9], expect: { references: [{ ref: $b.anchor, value: "(6,6)" }] } }
     - { do: drag, name: "g/math[7]", to: [9, 9], expect: { references: [{ ref: $free.anchor, value: "(9,9)" }] } }
 expectedFailures:
-    js:
-        ref: "#3316"
-        reason: "the headless adapter takes no action on a list's entry"
-        fails:
-            - 'after step 1 (drag): Error: No component with index'
     cells:
         ref: "#5799"
         reason: "an entry not written in the list as a component has no anchor, and a drag of it does nothing"
@@ -868,11 +857,6 @@ steps:
     - { do: drag, name: "o/number[1]", to: [-6, 7], expect: { references: [{ ref: $b.anchor, value: "(-6,7)" }], renders: { "o/number[1]": { anchor: [-6, 7] } } } }
     - { do: drag, name: "f/number[1]", to: [8, 8], expect: { references: [{ ref: $a.anchor, value: "(8,8)" }] } }
 expectedFailures:
-    js:
-        ref: "#3316"
-        reason: "the headless adapter takes no action on a list's entry"
-        fails:
-            - 'after step 1 (drag): Error: No component with index'
     cells:
         ref: "#5799"
         reason: "an entry read by a reference, or from a component of another type, has no anchor, and a drag of it does nothing"

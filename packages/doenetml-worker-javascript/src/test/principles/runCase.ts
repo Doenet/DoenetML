@@ -1434,10 +1434,10 @@ async function resolve(
     const { component, graphIdx } = drawn;
     // The cells core takes an action on a component it has given out, by a
     // path or as a child, as this one is given out by the graph. An entry of a
-    // list is no component on the JavaScript core (#3316), and is no child
-    // there. One not found among the children isn't an error here: the action
-    // itself then says that the core has no such component. A core that throws
-    // as its children are read does fail the step.
+    // list is no component on the JavaScript core, and is no child there. One
+    // not found among the children isn't an error here: the action itself then
+    // says that the core has no such component. A core that throws as its
+    // children are read does fail the step.
     if (graphIdx !== undefined) {
         await isBelow(core, graphIdx, component.componentIdx);
     }

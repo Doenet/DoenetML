@@ -15729,12 +15729,6 @@ expect: { showsOf: [{ name: p, shows: "0 0 0 0" }] }
 steps:
     - { do: click, name: "g/point[2]", expect: { showsOf: [{ name: p, shows: "1 1 0 1" }] } }
     - { do: click, name: "g/point[1]", expect: { showsOf: [{ name: p, shows: "1 2 1 2" }] } }
-expectedFailures:
-    js:
-        ref: "#3316"
-        reason: "the headless adapter takes no action on a list's entry"
-        fails:
-            - 'after step 1 (click): Error: No component with index'
 ```
 
 ```yaml case
@@ -15750,11 +15744,14 @@ steps:
     - { do: click, name: "g/point[3]", expect: { showsOf: [{ name: p, shows: "1" }], diagnostics: *i } }
 expectedFailures:
     js:
-        ref: "#3316, #1499"
-        reason: "the headless adapter takes no action on a list's entry, and there is no info at load"
+        ref: "#1499"
+        reason: "no info at load"
         fails:
             - 'after the load: no info at "$l[3]"'
-            - 'after step 1 (click): Error: No component with index'
+            - 'after step 1 (click): no info at "$l[3]"'
+            - 'after step 2 (click): no info at "$l[3]"'
+            - 'after step 3 (drag): no info at "$l[3]"'
+            - 'after step 4 (click): no info at "$l[3]"'
     cells:
         ref: "#5180"
         reason: "no info at load where a reader could cause it"
@@ -15780,11 +15777,6 @@ steps:
     - { do: click, name: "g/point[2]", expect: { showsOf: [{ name: p, shows: "1" }] } }
     - { do: click, name: "g/point[1]", expect: { showsOf: [{ name: p, shows: "2" }] } }
 expectedFailures:
-    js:
-        ref: "#3316"
-        reason: "the headless adapter takes no action on a list's entry"
-        fails:
-            - 'after step 1 (click): Error: No component with index'
     cells:
         ref: "#5801"
         reason: "the trigger never fires"
@@ -15807,11 +15799,6 @@ steps:
     - { do: click, name: "g/point[1]", expect: { showsOf: [{ name: p, shows: "0 0 1" }], diagnostics: *e } }
     - { do: click, name: "g/point[2]", expect: { showsOf: [{ name: p, shows: "0 0 1" }], diagnostics: *e } }
 expectedFailures:
-    js:
-        ref: "#3316"
-        reason: "the headless adapter takes no action on a list's entry"
-        fails:
-            - 'after step 1 (click): Error: No component with index'
     cells:
         ref: "#5308"
         reason: "an entry written as text doesn't have the list's fixed"
