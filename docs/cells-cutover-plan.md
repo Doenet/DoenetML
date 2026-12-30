@@ -323,19 +323,29 @@ these two directories.
 
 ### PR 8. Notes for people moving from 0.7
 
-A docs page and the changeset text. Include:
+A docs page (`packages/docs-nextra/content/guides/moving-from-0-7.mdx`) and the
+changeset text. The page lists what was checked to differ between the published
+0.7 and the cells core. It covers:
 
 - Saved work from 0.7 doesn't load in 0.8 (#2940).
 - A variant number shows different values than in 0.7 (see
   [Decisions](#decisions)).
-- Headless's `gradeState` reads only states that its own release's cells core
-  saved. For some answers it returns the credit the state holds, unless that has
-  changed by then
-  ([PR 5](#pr-5-take-the-js-core-out-of-headless-the-pretext-export-and-vs-code)).
-- What was removed: headless's JS options, `doenetWorkerUrl`, the tags and
-  attributes in
-  [`removed-in-0.8.md`](../packages/cells-core/docs/removed-in-0.8.md), and
-  `postponeRendering` (#4057, C57).
+- What was removed: `doenetWorkerUrl` and the tags in
+  [`removed-in-0.8.md`](../packages/cells-core/docs/removed-in-0.8.md).
+  `postponeRendering` is deprecated, not removed (#4057, C57).
+- What authors have to rewrite, and what gives a different result with no
+  error, from the changesets marked breaking.
+
+Headless's changes are left out, both its JS options and what `gradeState` reads
+and returns
+([PR 5](#pr-5-take-the-js-core-out-of-headless-the-pretext-export-and-vs-code)):
+that package only ever had dev builds, and its README covers them.
+
+Settle these two before the release. If either is still open then, the guide's
+section for embedding sites has to say so:
+
+- The new viewer accepts `initializeCounters` and does nothing with it (#3996).
+- It doesn't call `generatedVariantCallback` for many documents (#3995).
 
 ### PR 9. The switch
 
