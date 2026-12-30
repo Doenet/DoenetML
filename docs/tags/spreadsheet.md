@@ -700,6 +700,73 @@ expectedFailures:
             - "after the load: p shows"
 ```
 
+### spreadsheet.column-width: a `<column>`'s `width` is its column's
+
+**Statement.** A `<column>` with a `width` above 0, a number of pixels or a percentage, draws its column that
+wide, with cells or with none. A column with no `width`, or a `width` of 0, takes its width
+from the spreadsheet's; a negative one is an error at the attribute, read as not written (DIAGNOSTICS-2.8). Of two `<column>`s at one column, the later width holds, and one with no width
+leaves the earlier one's. A `<column>` with a width makes its column, as one without does
+(spreadsheet.size), and one past the last column a spreadsheet can have sets nothing.
+
+```yaml case
+name: each column written has its width, with cells or with none, at the place it is written for
+doenetML: |
+    <spreadsheet name="s" minNumColumns="3"><column width="30%"/><column/><column width="120px"/><row><cell>a</cell><cell>b</cell></row></spreadsheet>
+    <spreadsheet name="t" minNumColumns="2"><column width="10%"/><column width="40%"><cell>a</cell></column><column colNum="D" width="50%"><cell>d</cell></column><column width="60%"><cell>e</cell></column></spreadsheet>
+expect: { renders: { s: { columnWidths: ["30%", null, "120px"] }, t: { columnWidths: ["10%", "40%", null, "50%", "60%"] } } }
+```
+
+```yaml case
+name: of two columns at one place the later width holds, and none leaves the earlier one's
+doenetML: |
+    <spreadsheet name="s" minNumColumns="1"><column width="10%"/><column colNum="1" width="30%"><cell>a</cell></column><column colNum="1"><cell rowNum="2">b</cell></column><column colNum="3" width="25%"/><column colNum="C" width="15%"/></spreadsheet>
+expect: { renders: { s: { columnWidths: ["30%", null, "15%"] } } }
+```
+
+```yaml case
+name: a column with a width is made while it is empty
+doenetML: <spreadsheet name="s" minNumColumns="1"><row><cell>a</cell></row><column colNum="2" width="60%"/></spreadsheet><p>$s.numColumns</p>
+expect: { renders: { s: { columnWidths: [null, "60%"] } }, references: [{ ref: $s.numColumns, value: 2 }] }
+```
+
+```yaml case
+name: a column with no width, or past the last a spreadsheet can have, sets none
+doenetML: |
+    <spreadsheet name="s" minNumColumns="1"><column colNum="6"/></spreadsheet><spreadsheet name="t" minNumColumns="2"><column colNum="2000000" width="40%"/><column width="20%"/><column colNum="1" width="10%"/></spreadsheet>
+expect: { renders: { s: { columnWidths: [] }, t: { columnWidths: ["10%"] } }, references: [{ ref: $t.numColumns, value: 2 }] }
+```
+
+```yaml case
+name: a width of 0 is no width, and leaves an earlier one
+doenetML: |
+    <spreadsheet name="s" minNumColumns="4"><column width="0"/><column width="0%"/><column width="20%"/><column colNum="3" width="0px"/></spreadsheet>
+expect: { renders: { s: { columnWidths: [null, null, "20%"] } } }
+```
+
+```yaml case
+name: a negative width is an error at it, and the column has no width
+principle: DIAGNOSTICS-2.8
+doenetML: <spreadsheet name="s"><column width="-10%"/><column width="20%"/><column colNum="2" width="-5px"/></spreadsheet>
+expect:
+    renders: { s: { columnWidths: [null, "20%"] } }
+    diagnostics: [{ level: error, marks: 'width="-10%"' }, { level: error, marks: 'width="-5px"' }]
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "a warning at each, not an error"
+        fails:
+            - 'after the load: no error at "width=\"-10%\""'
+            - 'after the load: no error at "width=\"-5px\""'
+            - 'after the load: unexpected warning doenet-w0218 at "width=\"-10%\""'
+            - 'after the load: unexpected warning doenet-w0218 at "width=\"-5px\""'
+    cells:
+        ref: "#5092"
+        reason: "no diagnostic"
+        fails:
+            - 'after the load: no error at "width=\"-10%\""'
+            - 'after the load: no error at "width=\"-5px\""'
+```
+
 ### spreadsheet.cell-block: a `<cellBlock>` places its cells, rows and columns from its own corner
 
 **Statement.** A `<cellBlock>` in a spreadsheet holds cells, rows, columns and other cell blocks,

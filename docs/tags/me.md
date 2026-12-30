@@ -18,6 +18,12 @@ A result reads as [`m.md`](m.md)'s do: `shows` reads the equation as text from i
 number. `$e.latex` is its LaTeX.
 
 ```yaml case
+name: an me, a men and an md are set on lines of their own, and an m in the line
+doenetML: <p name="p"><m>x</m> <me>x</me> <men>x</men> <md><mrow>x</mrow><mrow>y</mrow></md></p>
+expect: { renders: { p: { values: [inline, display, numbered, aligned] } } }
+```
+
+```yaml case
 name: an me draws its LaTeX, with no number
 doenetML: <p>a</p><me name="e">x^2 + \frac{1}{2}</me><men name="f">y</men><p>{$e.latex} {$e.text} {$f.equationTag}</p>
 expect: { shows: "a x^2 + \\frac{1}{2} y {x^2 + \\frac{1}{2}} {x² + 1/2} {1}" }

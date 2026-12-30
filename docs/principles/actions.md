@@ -272,6 +272,79 @@ steps:
 ```
 
 ```yaml case
+name: a text an action names is drawn as one to click, and a click on it acts; one no action names, or that triggerWith names, isn't
+doenetML: |
+    <number name="n">0</number><number name="m">0</number><number name="k">0</number><p><text name="t">a</text> <text name="u">b</text> <text name="v">c</text></p>
+    <updateValue target="$n" newValue="$n+1" triggerWhenObjectsClicked="$t"/><triggerSet triggerWhenObjectsClicked="$t"><updateValue target="$m" newValue="$m+2"/></triggerSet><updateValue target="$k" newValue="$k+1" triggerWith="$v"/>
+expect: { shows: 000 a b c, renders: { t: { clickable: true }, u: { clickable: false }, v: { clickable: false } } }
+steps:
+    - { do: click, name: t, expect: { shows: 120 a b c } }
+    - { do: click, name: t, expect: { shows: 240 a b c } }
+```
+
+```yaml case
+name: a number and an image are drawn as ones to click too, the image when it has a short description
+doenetML: |
+    <p><number name="num">5</number></p><image name="img" source="a.png"><shortDescription>an anteater</shortDescription></image><image name="bare" source="b.png" decorative/>
+    <number name="n">0</number><updateValue target="$n" newValue="$n+1" triggerWhenObjectsClicked="$num $img $bare"/>
+expect: { shows: 5 0, renders: { num: { clickable: true }, img: { clickable: true }, bare: { clickable: false } } }
+steps:
+    - { do: click, name: num, expect: { shows: 5 1 } }
+    - { do: click, name: img, expect: { shows: 5 2 } }
+```
+
+```yaml case
+name: a label an action names is drawn as one to click, with the warning that it labels nothing
+doenetML: <p><label name="lab">a label</label></p><number name="n">0</number><updateValue target="$n" newValue="$n+1" triggerWhenObjectsClicked="$lab"/>
+expect: { shows: a label 0, renders: { lab: { clickable: true } }, diagnostics: [{ level: warning, marks: <label name="lab">a label</label> }] }
+steps:
+    - { do: click, name: lab, expect: { shows: a label 1 } }
+expectedFailures:
+    js:
+        ref: "#4127"
+        reason: "no warning"
+        fails:
+            - 'no warning at "<label name=\"lab\">a label</label>"'
+```
+
+```yaml case
+name: a text named only by a trigger that is ignored isn't drawn as one to click
+doenetML: |
+    <p><text name="a">a</text> <text name="b">b</text> <text name="c">c</text></p><number name="n">0</number><boolean name="on" hide>false</boolean>
+    <triggerSet triggerWhenObjectsClicked="$c"><updateValue target="$n" newValue="$n+1" triggerWhenObjectsClicked="$a"/></triggerSet><updateValue target="$n" newValue="$n+10" triggerWhen="$on" triggerWhenObjectsClicked="$b"/>
+expect:
+    shows: a b c 0
+    renders: { a: { clickable: false }, b: { clickable: false }, c: { clickable: true } }
+    diagnostics: [{ level: warning, marks: triggerWhenObjectsClicked="$b" }]
+steps:
+    - { do: click, name: c, expect: { shows: a b c 1 } }
+expectedFailures:
+    js:
+        ref: "#4114"
+        reason: "the ignored trigger is silent: no warning"
+        fails:
+            - 'no warning at "triggerWhenObjectsClicked=\"$b\""'
+```
+
+```yaml case
+name: a text is drawn as one to click only while the action that names it is shown
+doenetML: |
+    <booleanInput name="on"/><p><text name="t">a</text></p><number name="n">0</number><conditionalContent condition="$on"><updateValue target="$n" newValue="$n+1" triggerWhenObjectsClicked="$t"/></conditionalContent>
+expect: { renders: { t: { clickable: false } } }
+steps:
+    - { do: setBoolean, name: on, value: true, expect: { renders: { t: { clickable: true } } } }
+    - { do: click, name: t, expect: { references: [{ ref: $n, value: 1 }] } }
+    - { do: setBoolean, name: on, value: false, expect: { renders: { t: { clickable: false } }, references: [{ ref: $n, value: 1 }] } }
+expectedFailures:
+    cells:
+        ref: "#5809"
+        reason: "it is drawn as one to click throughout"
+        fails:
+            - 'after the load: renders t: clickable'
+            - 'after step 3 (setBoolean): renders t: clickable'
+```
+
+```yaml case
 name: an action in a case not shown doesn't act, and acts again once shown
 doenetML: <booleanInput name="show" prefill="true"/><number name="n">1</number><updateValue name="a" target="$n" newValue="$n+1"/><conditionalContent><case condition="$show"><updateValue triggerWith="$a" target="$n" newValue="$n+10"/></case></conditionalContent>
 expect: { shows: "[true] 1" }

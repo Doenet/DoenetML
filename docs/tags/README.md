@@ -528,8 +528,6 @@ The features of the case format a row may name, as `open: needs a format feature
   `shortDescription.math`); the rows that still name this wait on what no spec states yet, not on
   the format.
 - `a drag with a third coordinate`: a drag that gives a point a `z`.
-- `a spreadsheet's column widths`: the width each column of a spreadsheet is drawn with, which `renders`
-  reads for a tabular alone.
 - `a drag of an <endpoint>`: a drag step for that tag, which today drags only a `<point>` and the
   other objects it lists.
 - `a renders field`: a field of a drawn component's description that `renders` doesn't compare yet.
@@ -538,8 +536,6 @@ The features of the case format a row may name, as `open: needs a format feature
   which no renderer sends (a reader drags a ray whole).
 - `a step that opens a hint`: opening a `<hint>`, as a reader does, which its `open` reports and a
   read-only document still allows.
-- `how a value is typeset`: whether a value is drawn as text or typeset as a math, which `shows`
-  reads alike.
 - `a step for <matrixInput>`: entering a matrix input's entries.
 - `a step that drags a point a circle goes through`: a reader's drag of one of a circle's `through` points
   by itself, which turns or resizes the circle.
@@ -556,8 +552,6 @@ The features of the case format a row may name, as `open: needs a format feature
 - `a path to an unnamed list entry`: a step's or a check's `name` that reaches an entry a list
   made without a name (an entry of a `<collect>` or `<sort>` holding a point), to drag it or read
   what it renders.
-- `the style of a value outside a graph`: the text color a value drawn outside a graph takes
-  from its `styleNumber`, and how it is drawn (its `renderMode`), which `shows` doesn't read.
 - `a check of a value's type`: which type a value has where nothing shown or read tells it
   apart (a number typed `math`), which a reference check compares by value.
 - `a load with a host's initial counters`: a load with the counters a hosting page starts the
@@ -586,8 +580,8 @@ The features of the case format a row may name, as `open: needs a format feature
   made `readOnly` after the reader worked in it); a case's `flags` are the same at every load.
 - `a drag of a <boolean> in a graph`: a drag of a `<boolean>` drawn in a graph, by its anchor,
   which the `drag` step doesn't take.
-- `a click on a text, or on a bare reference`: a click on a `<text>`, or on what a bare reference draws,
-  which has no name for a step to give; the `click` step takes only buttons, points and shapes.
+- `a click on a text, or on a bare reference`: a click on what a bare reference draws outside a graph, which
+  has no name for a step to give; the `click` step takes a text, a number, a label or an image by its name.
 - `the whitespace between a container's children`: a space written between two children of a
   container that has no `text` to read (a `<blockQuote>`), which the core sends the renderer as a
   string between them; `shows` reads whitespace alike, space or none, and no `renders` field

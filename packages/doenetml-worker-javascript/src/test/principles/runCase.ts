@@ -90,6 +90,11 @@ import {
     statisticsTableDifferences,
 } from "./statisticsTables";
 import { TABLE_KINDS, describeTableLike, tableDifferences } from "./tables";
+import {
+    CLICK_TARGETS,
+    drawnFieldsFailures,
+    splitDrawnFields,
+} from "./drawnFields";
 import { splitTextStyle, textStyleFailures } from "./textStyles";
 import {
     expectedDiagnostics,
@@ -132,7 +137,9 @@ type ComponentStep = Exclude<
  * as the JavaScript renderers send it (`polygon.tsx`, `lineSegment.tsx`,
  * `polyline.tsx`, `line.tsx`, `circle.tsx`): `polygonClicked` for a polygon
  * and each kind drawn by its renderer, `lineSegmentClicked`,
- * `polylineClicked`, `lineClicked`, `circleClicked`. A line's renderer
+ * `polylineClicked`, `lineClicked`, `circleClicked`; that of what is drawn
+ * as a button around its content (`CLICK_TARGETS`), `textClicked`,
+ * `numberClicked`, `labelClicked`, `imageClicked`. A line's renderer
  * sends `switchLine` first only when the line is `switchable`, which only
  * an `<equilibriumLine>` is, so a `<line>`'s click is `lineClicked`
  * alone. The cells
@@ -161,6 +168,11 @@ function clickAction(componentType: string): string {
             return "lineClicked";
         case "circle":
             return "circleClicked";
+        case "text":
+        case "number":
+        case "label":
+        case "image":
+            return `${componentType}Clicked`;
         default:
             throw Error(`no click for a <${componentType}>`);
     }
@@ -222,6 +234,7 @@ const CLICKED_OBJECTS = new Set([
     "polyline",
     "line",
     "circle",
+    ...CLICK_TARGETS,
 ]);
 
 /** What `coreName`'s renderer sends when a reader opens (`open`) or closes
@@ -1101,8 +1114,16 @@ async function check(
                 continue;
             }
             const idx = resolved.component.componentIdx;
-            // A text's colors (`./textStyles.ts`), apart from the rest.
-            const { textStyle, rest: want } = splitTextStyle(checked);
+            // The fields read on their own (`./drawnFields.ts`), and a text's
+            // colors (`./textStyles.ts`), apart from the rest.
+            const { drawn, rest } = splitDrawnFields(checked);
+            const { textStyle, rest: want } = splitTextStyle(rest);
+            if (drawn) {
+                for (const f of drawnFieldsFailures(flatDast, idx, drawn)) {
+                    failures.push(`${when}: renders ${name}: ${f}`);
+                }
+                if (Object.keys(rest).length === 0) continue;
+            }
             if (textStyle) {
                 for (const f of textStyleFailures(flatDast, idx, textStyle)) {
                     failures.push(`${when}: renders ${name}: ${f}`);
@@ -1875,6 +1896,15 @@ export async function takeStep(
     }
     if (step.do === "open" || step.do === "close") {
         await checkDisclosable(core, idx, step.do, step.name);
+    }
+    if (checkDrag && step.do === "click" && CLICK_TARGETS.has(componentType)) {
+        // A reader can click it only where it is drawn as a button.
+        const [problem] = drawnFieldsFailures(await core.getFlatDast(), idx, {
+            clickable: true,
+        });
+        if (problem) {
+            throw Error(`no click on the ${componentType}: ${problem}`);
+        }
     }
     if (checkDrag && step.do === "typeCell") {
         await checkTypeable(core, idx, componentType, step.name, step.cell);

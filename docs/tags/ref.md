@@ -9,6 +9,33 @@ A result reads as the principle cases do: `shows` is what the document shows, a 
 where it is written. `shows` leaves out the heading a section draws for itself ("Section 1"), so a
 case reads a section's title where it has one.
 
+## Where it leads
+
+### ref.link: a ref leads to what its `to` names, a component, a web address or another activity
+
+**Statement.** A `<ref>` whose `to` is a reference leads to what the reference names, in the document:
+following it scrolls there. That may be an entry of a list. One whose `to` is a web address leads to that
+address, and one whose `to` is `doenet:` and an activity's id leads to that activity, with what is written
+after the id, a hash or parameters. What it leads to doesn't depend on its content.
+
+```yaml case
+name: a ref leads to the component named, a list's entry too
+doenetML: <p name="p">x</p><p><list type="point" name="pl">(1,2) (3,4)</list></p><p><ref name="r" to="$p">here</ref> <ref name="s" to="$pl[2]">there</ref></p>
+expect: { renders: { r: { link: "#p" }, s: { link: "#pl:2" } } }
+```
+
+```yaml case
+name: a ref leads to the web address written, with content or none
+doenetML: <p><ref name="r" to="https://doenet.org">Doenet</ref> <ref name="s" to="https://doenet.org"/></p>
+expect: { shows: Doenet https://doenet.org, renders: { r: { link: "https://doenet.org" }, s: { link: "https://doenet.org" } } }
+```
+
+```yaml case
+name: a ref leads to another activity, with the hash or the parameters written
+doenetML: <p><ref name="r" to="doenet:abc">a</ref> <ref name="s" to="doenet:abc#p">b</ref> <ref name="t" to="doenet:abc?cid=def">c</ref></p>
+expect: { shows: a b c, renders: { r: { link: "doenet:abc" }, s: { link: "doenet:abc#p" }, t: { link: "doenet:abc?cid=def" } } }
+```
+
 ## Link text
 
 ### ref.text: a ref with no content shows what the reader sees on its target

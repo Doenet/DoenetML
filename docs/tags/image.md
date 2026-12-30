@@ -113,6 +113,20 @@ expect:
         i: { description: Long, shortDescription: d }
 ```
 
+## Source
+
+### image.uploaded: a `source` of `doenet:` and an id draws the image uploaded to Doenet with that id
+
+**Statement.** An image whose `source` is `doenet:` and an id, the prefix read in any case of letters, draws the
+image uploaded to Doenet with that id. Any other `source` is the address of the image, as written.
+
+```yaml case
+name: a doenet source names an uploaded image, and another is an address
+doenetML: |
+    <image name="a" source="doenet:abcDEF123" decorative/><image name="b" source="DOENET:xyz789" decorative/><image name="c" source="doenet:" decorative/><image name="d" source="./some.png" decorative/>
+expect: { renders: { a: { imageId: abcDEF123 }, b: { imageId: xyz789 }, c: { imageId: null }, d: { imageId: null } } }
+```
+
 ## License
 
 ### image.license: `licenseCodes` gives an image's license names and links

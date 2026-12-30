@@ -207,6 +207,27 @@ expectedFailures:
             - "after the load: shows"
 ```
 
+```yaml case
+name: a reference is drawn in its source's color and typeset as it is, and one to its value isn't
+doenetML: |
+    <number name="n" renderAsMath styleNumber="2">5</number><math name="m" renderMode="display" styleNumber="2">x</math>
+    <p name="p">$n $n.value $m $m.value</p>
+expect:
+    renders:
+        p:
+            values:
+                - { as: inline, textColor: "#D4042D" }
+                - { as: text, textColor: black }
+                - { as: display, textColor: "#D4042D" }
+                - { as: inline, textColor: black }
+expectedFailures:
+    cells:
+        ref: "#5812"
+        reason: "a number with renderAsMath is drawn as text"
+        fails:
+            - 'after the load: renders p: values'
+```
+
 ### PROPERTIES-1.2: a change to `$x.prop` changes x
 
 **Rule.** A value written to `$x.prop`, from an input bound to it or by a drag, changes x so that

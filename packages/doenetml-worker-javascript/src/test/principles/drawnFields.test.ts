@@ -1,0 +1,343 @@
+/**
+ * The fields of a drawn component read on their own (`./drawnFields.ts`):
+ * what each core sends for them is read alike, a check of one says what is
+ * drawn, and a value of the wrong form is refused before a case runs.
+ */
+import { describe, expect, it } from "vitest";
+import { CORES, headlessFactory, type CoreName } from "../utils/headless-cores";
+import { takeStep } from "./runCase";
+import {
+    controlsDrawn,
+    drawnFieldsFailures,
+    drawnFieldsProblems,
+    splitDrawnFields,
+} from "./drawnFields";
+
+/** The failures of each check of `checks`, by name, in `doenetML`. */
+async function failuresOf(
+    coreName: CoreName,
+    doenetML: string,
+    checks: Record<string, Record<string, unknown>>,
+    flags?: Record<string, unknown>,
+): Promise<Record<string, string[]>> {
+    const factory = await headlessFactory(coreName);
+    const core = await factory.create({ doenetML, flags } as any);
+    try {
+        const flatDast = await core.getFlatDast();
+        const failures: Record<string, string[]> = {};
+        for (const [name, drawn] of Object.entries(checks)) {
+            const resolved = await core.resolvePath(name);
+            if (resolved.status !== "resolved") {
+                throw Error(`${name} does not resolve`);
+            }
+            const found = drawnFieldsFailures(
+                flatDast,
+                resolved.component.componentIdx,
+                drawn,
+            );
+            if (found.length > 0) failures[name] = found;
+        }
+        return failures;
+    } finally {
+        await core.terminate();
+    }
+}
+
+describe("The fields read on their own @group5", () => {
+    for (const core of CORES) {
+        describe(core, () => {
+            it("reads what is drawn as a button to click", async () => {
+                const doenetML = `
+<setup><number name="n">1</number></setup>
+<updateValue target="$n" newValue="$n+1" triggerWhenObjectsClicked="$t $fixed $blank $num $lab $lab2 $img $bare"/>
+<p><text name="t">a</text> <text name="u">b</text> <text name="fixed" fixed>c</text> <text name="blank"> </text>
+<number name="num">5</number> <label name="lab">x</label> <label name="lab2"><m>x</m></label></p>
+<image name="img" source="a.png"><shortDescription>a cat</shortDescription></image>
+<image name="bare" source="a.png"/>
+<text name="hidden" hide>d</text>`;
+                expect(
+                    await failuresOf(core, doenetML, {
+                        t: { clickable: true },
+                        u: { clickable: false },
+                        fixed: { clickable: false },
+                        blank: { clickable: false },
+                        num: { clickable: true },
+                        lab: { clickable: true },
+                        lab2: { clickable: true },
+                        img: { clickable: true },
+                        bare: { clickable: false },
+                    }),
+                ).toEqual({});
+                expect(
+                    await failuresOf(core, doenetML, {
+                        t: { clickable: false },
+                        hidden: { clickable: false },
+                        lab: { link: "#a" },
+                    }),
+                ).toEqual({
+                    t: ["clickable is true, expected false"],
+                    hidden: [
+                        "it is not drawn (it is hidden, or inside something hidden)",
+                    ],
+                    lab: ["a <label> has no link"],
+                });
+            });
+
+            it("clicks only what is drawn as a button", async () => {
+                const factory = await headlessFactory(core);
+                const made = await factory.create({
+                    doenetML: `<text name="t">a</text> <text name="u">b</text> <number name="n">0</number><updateValue target="$n" newValue="$n+1" triggerWhenObjectsClicked="$t"/>`,
+                } as any);
+                await takeStep(made, core, { do: "click", name: "t" });
+                expect(JSON.stringify(await made.getFlatDast())).toContain(
+                    `"text":"1"`,
+                );
+                await expect(
+                    takeStep(made, core, { do: "click", name: "u" }),
+                ).rejects.toThrow(
+                    "no click on the text: clickable is false, expected true",
+                );
+                await made.terminate();
+            });
+
+            it("reads each value drawn, with a name or not", async () => {
+                const doenetML = `
+<setup><number name="n">1</number><text name="t">a</text></setup>
+<updateValue target="$n" newValue="2" triggerWhenObjectsClicked="$t"/>
+<p name="p" styleNumber="3"><text>a</text> <em><number>1</number></em> <math styleNumber="2">x</math> <text hide>b</text> $t <foo/><mathInput/> c <boolean>true</boolean></p>
+<p name="q"><math renderMode="display">x</math> <me>x</me> <men>x</men> <md><mrow>x</mrow><mrow>y</mrow></md></p>
+<p name="r"><list type="number">4 5</list> <point>(1,2)</point></p><p name="e"/>`;
+                expect(
+                    await failuresOf(core, doenetML, {
+                        p: {
+                            values: [
+                                { as: "text", clickable: false },
+                                "text",
+                                { as: "inline", textColor: "#d4042d" },
+                                { as: "text", clickable: true },
+                                "text",
+                            ],
+                        },
+                        q: {
+                            values: [
+                                "display",
+                                "display",
+                                "numbered",
+                                "aligned",
+                            ],
+                        },
+                        r: { values: ["text", "text", "inline"] },
+                        e: { values: [] },
+                    }),
+                ).toEqual({});
+                expect(
+                    (
+                        await failuresOf(core, doenetML, {
+                            r: { values: ["text", "inline", "inline"] },
+                        })
+                    ).r[0],
+                ).toContain(`expected ["text","inline","inline"]`);
+            });
+
+            it("reads the lines an error's box names, and an uploaded image's id", async () => {
+                expect(
+                    await failuresOf(
+                        core,
+                        `<foo name="f"/>
+<foo name="g">
+</foo><graph><foo name="h"/></graph><p name="p">x</p>
+<image name="i" source="doenet:abc"/><image name="j" source="a.png"/>`,
+                        {
+                            f: { foundOn: [1, 1] },
+                            g: { foundOn: [2, 3] },
+                            h: { foundOn: [3, 3], link: "#a" },
+                            p: { foundOn: [3, 3] },
+                            i: { imageId: "abc" },
+                            j: { imageId: null },
+                        },
+                    ),
+                ).toEqual({
+                    h: ["an error has no link"],
+                    p: ["a <p> has no foundOn"],
+                });
+            });
+
+            it("reads where a link leads", async () => {
+                expect(
+                    await failuresOf(
+                        core,
+                        `<p name="p">x</p><ref name="here" to="$p">a</ref><ref name="web" to="https://doenet.org">b</ref><ref name="other" to="doenet:abc?v=2#p">c</ref>`,
+                        {
+                            here: { link: "#p" },
+                            web: { link: "https://doenet.org" },
+                            other: { link: "doenet:abc?v=2#p" },
+                        },
+                    ),
+                ).toEqual({});
+            });
+
+            it("counts the inputs drawn in a math", async () => {
+                expect(
+                    await failuresOf(
+                        core,
+                        `<m name="none">x</m><m name="one">x + <mathInput/></m><m name="hidden">x + <mathInput hide/></m><md name="rows"><mrow>a + <mathInput/></mrow><mrow><mathInput/></mrow></md>`,
+                        {
+                            none: { inputsDrawn: 0 },
+                            one: { inputsDrawn: 1 },
+                            hidden: { inputsDrawn: 0 },
+                            rows: { inputsDrawn: 2 },
+                        },
+                    ),
+                ).toEqual({});
+            });
+
+            it("reads where an item's number is", async () => {
+                expect(
+                    await failuresOf(
+                        core,
+                        `<ol><li name="text">x</li><li name="p"><p>x</p></li><li name="g"><graph/></li></ol><section asList><problem name="q"><graph/></problem></section><problem name="alone"><graph/></problem>`,
+                        {
+                            text: { markerAt: "firstLine" },
+                            p: { markerAt: "firstLine" },
+                            g: { markerAt: "top" },
+                            q: { markerAt: "top" },
+                            alone: { markerAt: "top" },
+                        },
+                    ),
+                ).toEqual({
+                    alone: [`markerAt is not sent, expected "top"`],
+                });
+            });
+
+            it("reads the widths of a spreadsheet's columns", async () => {
+                expect(
+                    await failuresOf(
+                        core,
+                        `<spreadsheet name="s"><column width="200px"/><column colNum="3" width="30%"/></spreadsheet><spreadsheet name="t"/>`,
+                        {
+                            s: { columnWidths: ["200px", null, "30%"] },
+                            t: { columnWidths: [] },
+                        },
+                    ),
+                ).toEqual({});
+            });
+
+            it("reads a graph's controls in the order drawn", async () => {
+                expect(
+                    await failuresOf(
+                        core,
+                        `<graph name="g" addControls="all"><point/><circle addControls="center" controlOrder="1"/><point addControls="none"/></graph>`,
+                        { g: { controls: ["circle center", "point both"] } },
+                    ),
+                ).toEqual({});
+            });
+
+            it("reads the page a paginator is on", async () => {
+                expect(
+                    await failuresOf(
+                        core,
+                        `<paginatorControls name="c" paginator="$g"/><paginator name="g"><section/><section/></paginator>`,
+                        { c: { page: [1, 2] } },
+                    ),
+                ).toEqual({});
+            });
+
+            it("reads whether a solution can be closed", async () => {
+                const doenetML = `<solution name="s"><p>a</p></solution>`;
+                expect(
+                    await failuresOf(core, doenetML, {
+                        s: { canBeClosed: true },
+                    }),
+                ).toEqual({});
+                expect(
+                    await failuresOf(
+                        core,
+                        doenetML,
+                        { s: { canBeClosed: false } },
+                        { solutionDisplayMode: "displayed" },
+                    ),
+                ).toEqual({});
+            });
+
+            it("reads a shape's pattern and a button's color", async () => {
+                expect(
+                    await failuresOf(
+                        core,
+                        `<setup><styleDefinition styleNumber="4" fillStyle="dots" fillPatternOpacity="0.5"/></setup><number name="n">1</number><updateValue name="b" styleNumber="2" target="$n" newValue="2"/><graph><circle name="c" filled styleNumber="4"/><circle name="d"/></graph>`,
+                        {
+                            c: { fillPattern: "dots", fillPatternOpacity: 0.5 },
+                            d: { fillPattern: "none" },
+                            b: {
+                                buttonColor: "#d4042d",
+                                buttonColorDarkMode: "#FF7A7A",
+                            },
+                        },
+                    ),
+                ).toEqual({});
+            });
+        });
+    }
+
+    it("marks a nested document's language, on the core that draws one", async () => {
+        expect(
+            await failuresOf(
+                "js",
+                `<document lang="en"><document name="es" lang="es"/><document name="same"/></document>`,
+                { es: { markedLang: "es" }, same: { markedLang: null } },
+            ),
+        ).toEqual({});
+    });
+
+    it("orders controls as the viewer does", () => {
+        const control = (controlType: string, controlOrder: number) => ({
+            controlType,
+            addControls: "both",
+            controlOrder,
+        });
+        expect(
+            controlsDrawn([
+                control("a", 0),
+                control("b", 2),
+                control("c", 0),
+                control("d", 9),
+                control("e", 2),
+            ]),
+        ).toEqual(["a", "b", "e", "c", "d"].map((k) => `${k} both`));
+        expect(controlsDrawn(undefined)).toBeUndefined();
+    });
+
+    it("splits its fields from the rest, and checks their form", () => {
+        expect(splitDrawnFields({ kind: "ref", link: "#a" })).toEqual({
+            drawn: { link: "#a" },
+            rest: { kind: "ref" },
+        });
+        expect(splitDrawnFields({ kind: "ref" }).drawn).toBeNull();
+        expect(
+            drawnFieldsProblems({
+                values: [{ color: "red" }],
+                foundOn: 3,
+                imageId: 4,
+                clickable: "yes",
+                link: "",
+                inputsDrawn: -1,
+                markerAt: "bottom",
+                columnWidths: ["a", 2],
+                controls: "point both",
+                page: [1],
+                canBeClosed: null,
+                markedLang: "",
+                fillPattern: 1,
+                fillPatternOpacity: "1",
+                buttonColor: 3,
+                buttonColorDarkMode: "",
+            }).length,
+        ).toBe(16);
+        expect(
+            drawnFieldsProblems({
+                markedLang: null,
+                columnWidths: [null],
+                values: ["text", { as: "inline" }],
+            }),
+        ).toEqual([]);
+    });
+});

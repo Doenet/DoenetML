@@ -59,6 +59,7 @@ import { failsProblem, type NamedFailure } from "./namedFailures";
 import { chartFieldsProblems, isChartCheck } from "./charts";
 import { isPrefigureCheck, prefigureFieldsProblems } from "./prefigureGraphs";
 import { isSpreadsheetCheck, spreadsheetFieldsProblems } from "./spreadsheets";
+import { drawnFieldsProblems, splitDrawnFields } from "./drawnFields";
 import { splitTextStyle, textStyleProblems } from "./textStyles";
 
 type Level = "error" | "warning" | "info";
@@ -1033,8 +1034,15 @@ function rendersProblems(renders: unknown, where: string): string[] {
             problems.push(`${where}: renders ${name} is not a mapping`);
             continue;
         }
-        // A text's colors (`./textStyles.ts`), apart from the rest.
-        const { textStyle, rest: fields } = splitTextStyle(checked);
+        // The fields read on their own (`./drawnFields.ts`), and a text's
+        // colors (`./textStyles.ts`), apart from the rest.
+        const { drawn, rest } = splitDrawnFields(checked);
+        const { textStyle, rest: fields } = splitTextStyle(rest);
+        problems.push(
+            ...drawnFieldsProblems(drawn ?? {}).map(
+                (p) => `${where}: renders ${name}: ${p}`,
+            ),
+        );
         problems.push(
             ...textStyleProblems(textStyle ?? {}).map(
                 (p) => `${where}: renders ${name}: ${p}`,

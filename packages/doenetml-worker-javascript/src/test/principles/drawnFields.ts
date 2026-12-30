@@ -1,0 +1,513 @@
+/**
+ * Fields of what a few components draw that no description of a whole
+ * component holds, as the cases check them (`renders` in
+ * `docs/principles/README.md`, "Fields read on their own"). Each is one
+ * thing a reader sees or can use, read from the props both cores send the
+ * component's renderer, with the condition the renderers put on them, and
+ * may be named beside a component's other fields, in a graph and outside
+ * one. Both cores' renderers read the same props, spelled alike unless said
+ * here.
+ *
+ * Each field is read by `FIELDS`: the kinds that have it, the form of the
+ * value a case writes, and its reading from the element drawn.
+ */
+import type { HeadlessFlatDast } from "@doenet/utils";
+import { SECTIONING } from "./divisions";
+import { textStyleOf } from "./textStyles";
+
+/** An element of the flat DAST, or an error in its place. */
+type Drawn = {
+    type: string;
+    name?: string;
+    children?: (string | { id: number })[];
+    data?: {
+        id?: number;
+        props?: Record<string, any>;
+        position?: { start?: { line?: number }; end?: { line?: number } };
+    };
+};
+
+type Field = {
+    /** The elements that draw it, by name; any, when not given. */
+    kinds?: Set<string>;
+    /** What a case writes for it, for the message of a wrong form. */
+    form: string;
+    /** Whether a case's value has the form. */
+    isForm: (value: unknown) => boolean;
+    /** What is drawn; `undefined` when the core sends nothing it can be read
+     * from. */
+    read: (
+        props: Record<string, any>,
+        element: Drawn,
+        flatDast: HeadlessFlatDast,
+    ) => unknown;
+    /** Whether what is drawn is what a case writes; else, whether the two
+     * are written alike. */
+    same?: (want: any, got: any) => boolean;
+};
+
+/** An error's box: the JavaScript core's `_error` element, the cells core's
+ * element of the type `error`, which has no name. */
+const ERROR = "_error";
+const kindOf = (element: Drawn) =>
+    element.type === "error" ? ERROR : (element.name ?? "");
+
+const isBoolean = (v: unknown) => typeof v === "boolean";
+const isText = (v: unknown) => typeof v === "string" && v !== "";
+const isCount = (v: unknown) => Number.isInteger(v) && (v as number) >= 0;
+const isListOf = (is: (v: unknown) => boolean) => (v: unknown) =>
+    Array.isArray(v) && v.every(is);
+
+/** What is drawn as a button around its content when a click on it fires
+ * something, and plain otherwise. */
+export const CLICK_TARGETS = new Set(["text", "number", "label", "image"]);
+
+/** What is drawn filled: always a region and an angle, the others only with
+ * `filled`. */
+const FILLED = new Set([
+    "angle",
+    "circle",
+    "polygon",
+    "triangle",
+    "rectangle",
+    "regularPolygon",
+    "regionBetweenCurves",
+    "regionBetweenCurveXAxis",
+    "regionHalfPlane",
+]);
+
+/** A color is compared without case. */
+const sameColor = (want: string, got: string) =>
+    want.toLowerCase() === String(got).toLowerCase();
+
+const MATHS = new Set(["m", "me", "men", "md", "mdn", "mrow"]);
+const BUTTONS = new Set(["updateValue", "callAction", "triggerSet"]);
+
+/** Whether a text or a label has no words to name a button by. */
+function isBlank(props: Record<string, any>, element: Drawn): boolean {
+    const words = props.text ?? props.value;
+    if (typeof words === "string") return words.trim() === "";
+    // The cells core sends a label's words as its children alone.
+    return (element.children ?? []).every(
+        (c) => typeof c === "string" && c.trim() === "",
+    );
+}
+
+/** Whether it is drawn as a button around its content
+ * (`ClickTargetButton`): something fires when it is clicked, it isn't
+ * `fixed`, and the button would have a name: a text or a label that isn't
+ * blank, an image with a short description. (The renderers also draw it
+ * plain in a control, as a link or a choice, which no core sends.) */
+function isClickable(props: Record<string, any>, element: Drawn) {
+    if (props.clickTarget === undefined) return undefined;
+    if (props.clickTarget !== true || props.fixed === true) return false;
+    if (element.name === "image") {
+        return String(props.shortDescription ?? "").trim() !== "";
+    }
+    return element.name === "number" || !isBlank(props, element);
+}
+
+/** Where a link leads: a web address as written; `#` and the id of the
+ * element it scrolls to, its name; `doenet:` and another activity's id, with
+ * what follows the id. The JavaScript core sends the id of the element
+ * (`targetRendererId`), the cells core its index (`targetId`). */
+function linkOf(
+    props: Record<string, any>,
+    _element: Drawn,
+    flatDast: HeadlessFlatDast,
+): string | undefined {
+    if (props.targetRendererId) return `#${props.targetRendererId}`;
+    if (typeof props.targetId === "number") {
+        const target = (flatDast.elements as any)[props.targetId];
+        const id = target?.data?.htmlId;
+        return id === undefined ? undefined : `#${id}`;
+    }
+    if (props.activityId) {
+        return `doenet:${props.activityId}${props.activityUrlPostfix ?? ""}`;
+    }
+    return typeof props.url === "string" ? props.url : undefined;
+}
+
+/** Where the number of a list item is: `top`, at the top of the item, which
+ * starts with a block that has no first line of text (a graph, an image, a
+ * tabular, …), or `firstLine`, on the item's first line of text, where a
+ * browser draws it (`firstChildListItemAlignment`: `flex-start`, else
+ * `baseline` or `none`). */
+function markerAt(
+    props: Record<string, any>,
+    element: Drawn,
+): string | undefined {
+    if (element.name !== "li" && props.isListItem !== true) return undefined;
+    if (typeof props.firstChildListItemAlignment !== "string") return undefined;
+    return props.firstChildListItemAlignment === "flex-start"
+        ? "top"
+        : "firstLine";
+}
+
+/** A CSS length, `200px` or `30%`. */
+function width(sent: unknown): string | null {
+    const { size, isAbsolute } = (sent ?? {}) as Record<string, unknown>;
+    return typeof size === "number"
+        ? `${size}${isAbsolute ? "px" : "%"}`
+        : null;
+}
+
+/** The parts each kind has controls for when its core sends none, as the
+ * viewer reads it (`normalize…ControlsMode` in `graphControls/model.ts`):
+ * the JavaScript core sends none for an entry of a list. */
+const CONTROLS_UNSENT: Record<string, string> = {
+    point: "both",
+    vector: "displacement",
+    lineSegment: "endpoints",
+    circle: "centerandradius",
+    regularPolygon: "centerandradius",
+    polygon: "center",
+    triangle: "center",
+    rectangle: "centerwidthandheight",
+};
+
+/** The controls a graph adds beside it for what is in it, each its kind and
+ * which of its parts it controls (`circle center`, `point both`), in the
+ * order drawn: at the `n`th place, the lowest `controlOrder` from 1 to `n`
+ * left, else the next with none, else the lowest left
+ * (`sortGraphControlsForDisplay` in `graphControls/model.ts`). */
+export function controlsDrawn(sent: unknown): string[] | undefined {
+    if (!Array.isArray(sent)) return undefined;
+    const left = sent.map((c) => ({
+        order: Number(c?.controlOrder ?? 0),
+        drawn: `${c?.controlType} ${c?.addControls ?? CONTROLS_UNSENT[c?.controlType]}`,
+    }));
+    const drawn: string[] = [];
+    const lowest = (from: typeof left) =>
+        from.reduce<(typeof left)[number] | undefined>(
+            (a, b) => (a && a.order <= b.order ? a : b),
+            undefined,
+        );
+    while (left.length > 0) {
+        const n = drawn.length + 1;
+        const next =
+            lowest(left.filter((c) => c.order >= 1 && c.order <= n)) ??
+            left.find((c) => c.order === 0) ??
+            lowest(left)!;
+        left.splice(left.indexOf(next), 1);
+        drawn.push(next.drawn);
+    }
+    return drawn;
+}
+
+/** What is drawn as a control, a picture or a box, not as a value among the
+ * words: what is in one isn't listed. */
+const NOT_VALUES =
+    /^(graph|chart|image|video|answer|slider|\w*Input|prefigure)$/;
+
+/** How a value is set, for a reader: as `text`, or typeset as math,
+ * `inline` in the line, `display` on a line of its own, `numbered` there with
+ * a number, or `aligned`, a display of several rows. `null` for what is no
+ * value: a container, a button. */
+function setAs(element: Drawn): string | null {
+    const props = element.data?.props ?? {};
+    if (typeof (props.latex ?? props.coordsLatex) === "string") {
+        return props.renderMode === "align"
+            ? "aligned"
+            : (props.renderMode ?? "inline");
+    }
+    if (props.renderAsMath === true) return "inline";
+    // A container can send its text too (a `<cell>`), beside what it holds.
+    return element.name === "text" ||
+        element.name === "boolean" ||
+        (typeof props.text === "string" && !element.children?.length)
+        ? "text"
+        : null;
+}
+
+/** One value a component draws: how it is set, the color it is drawn in, and
+ * whether it is drawn as a button. */
+type ValueDrawn = {
+    as: string;
+    textColor?: string;
+    textColorDarkMode?: string;
+    clickable?: boolean;
+};
+const VALUE_FIELDS = new Set([
+    "as",
+    "textColor",
+    "textColorDarkMode",
+    "clickable",
+]);
+
+/** Each value drawn in `element`, in the order drawn, with a name or not:
+ * the entries of a list, what a reference draws, a value written there. */
+function valuesDrawn(element: Drawn, flatDast: HeadlessFlatDast): ValueDrawn[] {
+    if (element.data?.props?.hidden === true) return [];
+    const as = setAs(element);
+    if (as !== null) {
+        const style = textStyleOf(flatDast, (e) => (e as Drawn) === element);
+        const clickable = isClickable(element.data?.props ?? {}, element);
+        return [
+            {
+                as,
+                ...(style && typeof style === "object"
+                    ? {
+                          textColor: style.textColor,
+                          textColorDarkMode: style.textColorDarkMode,
+                      }
+                    : {}),
+                ...(clickable === undefined ? {} : { clickable }),
+            },
+        ];
+    }
+    // The cells core sends a button's label apart from its children.
+    const label = element.data?.props?.labelElementId;
+    const children =
+        typeof label === "number"
+            ? [{ id: label }, ...(element.children ?? [])]
+            : (element.children ?? []);
+    return children.flatMap((child) => {
+        if (typeof child === "string") return [];
+        const inner = (flatDast.elements as any)[child.id] as Drawn | undefined;
+        return inner?.type === "element" && !NOT_VALUES.test(inner.name ?? "")
+            ? valuesDrawn(inner, flatDast)
+            : [];
+    });
+}
+
+/** Whether what a case writes for a value, a word or its fields, is what is
+ * drawn: only the fields written are compared. */
+function sameValueDrawn(want: unknown, got: ValueDrawn): boolean {
+    if (typeof want === "string") return want === got.as;
+    return Object.entries(want as Record<string, unknown>).every(
+        ([field, value]) =>
+            String(value).toLowerCase() ===
+            String(got[field as keyof ValueDrawn]).toLowerCase(),
+    );
+}
+
+const FIELDS: Record<string, Field> = {
+    values: {
+        form: "a list of values, each text, inline, display, numbered or aligned, or a mapping of its as, textColor, textColorDarkMode and clickable",
+        isForm: isListOf(
+            (v) =>
+                isText(v) ||
+                (typeof v === "object" &&
+                    v !== null &&
+                    !Array.isArray(v) &&
+                    Object.keys(v).every((k) => VALUE_FIELDS.has(k))),
+        ),
+        read: (_props, element, flatDast) => valuesDrawn(element, flatDast),
+        same: (want: unknown[], got: ValueDrawn[]) =>
+            want.length === got.length &&
+            want.every((w, i) => sameValueDrawn(w, got[i])),
+    },
+    clickable: {
+        kinds: CLICK_TARGETS,
+        form: "true or false",
+        isForm: isBoolean,
+        read: isClickable,
+    },
+    link: {
+        kinds: new Set(["ref"]),
+        form: "an address, or # and the name of what it leads to",
+        isForm: isText,
+        read: linkOf,
+    },
+    // How many inputs are drawn as boxes in the math.
+    inputsDrawn: {
+        kinds: MATHS,
+        form: "a number of inputs",
+        isForm: isCount,
+        // The cells core sends none for a math with no input. A row of an
+        // aligned display is drawn by the display, which holds its inputs.
+        read: (props) => {
+            if (typeof props.latex !== "string") return undefined;
+            const inputs =
+                props.embeddedInputComponentIndices ?? props.embeddedInputs;
+            return Array.isArray(inputs) ? inputs.length : 0;
+        },
+    },
+    markerAt: {
+        // A division is an item too, in one whose parts are a list.
+        kinds: new Set(["li", ...SECTIONING]),
+        form: "firstLine or top",
+        isForm: (v) => v === "firstLine" || v === "top",
+        read: markerAt,
+    },
+    columnWidths: {
+        kinds: new Set(["spreadsheet"]),
+        form: 'a list of widths, each like "200px" or "30%", or null',
+        isForm: isListOf((v) => v === null || isText(v)),
+        // To the last column with a width: the rest have none.
+        read: (props) => {
+            if (!Array.isArray(props.columnWidths)) return undefined;
+            const widths = props.columnWidths.map(width);
+            while (widths.length > 0 && widths[widths.length - 1] === null) {
+                widths.pop();
+            }
+            return widths;
+        },
+    },
+    controls: {
+        kinds: new Set(["graph"]),
+        form: 'a list of controls, each like "point both"',
+        isForm: isListOf(isText),
+        read: (props) => controlsDrawn(props.graphicalDescendantsForControls),
+    },
+    // The page a paginator's controls say it is on, of how many.
+    page: {
+        kinds: new Set(["paginatorControls"]),
+        form: "two numbers, the page and how many there are",
+        isForm: (v) => isListOf(isCount)(v) && (v as unknown[]).length === 2,
+        read: (props) =>
+            typeof props.currentPage === "number"
+                ? [props.currentPage, props.numPages]
+                : undefined,
+    },
+    // Whether a reader can close it, once open.
+    canBeClosed: {
+        kinds: new Set(["solution"]),
+        form: "true or false",
+        isForm: isBoolean,
+        read: (props) => props.canBeClosed,
+    },
+    // The language a nested document is marked as being in, when it isn't the
+    // one around it: `null` for none marked.
+    markedLang: {
+        kinds: new Set(["document"]),
+        form: "a language's code, or null",
+        isForm: (v) => v === null || isText(v),
+        read: (props) => props.renderedLang,
+    },
+    // What a shape is filled with: `solid`, or the pattern drawn over its
+    // fill (`none` for one that isn't filled), and how opaque the pattern is.
+    fillPattern: {
+        kinds: FILLED,
+        form: "the name of a pattern, or solid",
+        isForm: isText,
+        read: (props, element) =>
+            props.filled !== true && !/^(region|angle)/.test(element.name ?? "")
+                ? "none"
+                : (props.selectedStyle?.fillStyle ?? "solid"),
+    },
+    fillPatternOpacity: {
+        kinds: FILLED,
+        form: "a number",
+        isForm: (v) => typeof v === "number",
+        read: (props) => props.selectedStyle?.fillPatternOpacity,
+    },
+    // The lines of the document an error box says its error is on, the first
+    // and the last ("Found on line 2.", "Found on lines 2–4.").
+    foundOn: {
+        kinds: new Set([ERROR]),
+        form: "two line numbers, the first and the last",
+        isForm: (v) => isListOf(isCount)(v) && (v as unknown[]).length === 2,
+        // The JavaScript core sends the lines, the cells core the error's
+        // place, from which its viewer takes them.
+        read: (props, element) => {
+            const place = element.data?.position;
+            const first = props.rangeArgs?.startLine ?? place?.start?.line;
+            const last = props.rangeArgs?.endLine ?? place?.end?.line ?? first;
+            return first === undefined
+                ? undefined
+                : [Number(first), Number(last)];
+        },
+    },
+    // The file uploaded to Doenet that an image draws, `null` for one from
+    // elsewhere.
+    imageId: {
+        kinds: new Set(["image"]),
+        form: "an id, or null",
+        isForm: (v) => v === null || isText(v),
+        read: (props) => props.imageId,
+    },
+    buttonColor: {
+        kinds: BUTTONS,
+        form: 'a color, written as a string ("#D4042D", "black")',
+        isForm: isText,
+        read: (props) => props.selectedStyle?.highContrastColor,
+        same: sameColor,
+    },
+    buttonColorDarkMode: {
+        kinds: BUTTONS,
+        form: 'a color, written as a string ("#D4042D", "black")',
+        isForm: isText,
+        read: (props) => props.selectedStyle?.highContrastColorDarkMode,
+        same: sameColor,
+    },
+};
+
+/** The fields a `renders` check may name for these. */
+export const DRAWN_FIELDS = new Set(Object.keys(FIELDS));
+
+/** The fields of `want` read here, `null` for none, and the rest. */
+export function splitDrawnFields(want: Record<string, unknown>): {
+    drawn: Record<string, unknown> | null;
+    rest: Record<string, unknown>;
+} {
+    const drawn: Record<string, unknown> = {};
+    const rest: Record<string, unknown> = {};
+    for (const [field, value] of Object.entries(want)) {
+        (DRAWN_FIELDS.has(field) ? drawn : rest)[field] = value;
+    }
+    return { drawn: Object.keys(drawn).length > 0 ? drawn : null, rest };
+}
+
+/** What is wrong with the form of the values of these fields. */
+export function drawnFieldsProblems(drawn: Record<string, unknown>): string[] {
+    return Object.entries(drawn)
+        .filter(([field, value]) => !FIELDS[field].isForm(value))
+        .map(([field]) => `${field} is not ${FIELDS[field].form}`);
+}
+
+/** The element drawn for the component `idx`, in a graph or not; `null` for
+ * none, or one hidden or in something hidden. */
+function drawnElement(flatDast: HeadlessFlatDast, idx: number): Drawn | null {
+    const search = (children: unknown[]): Drawn | null => {
+        for (const child of children) {
+            if (typeof child === "string") continue;
+            const element = (flatDast.elements as any)[
+                (child as { id: number }).id
+            ] as Drawn | undefined;
+            if (!element) continue;
+            if (element.data?.props?.hidden === true) continue;
+            if (element.data?.id === idx) return element;
+            const inside = search(element.children ?? []);
+            if (inside) return inside;
+        }
+        return null;
+    };
+    return search(flatDast.children);
+}
+
+/** Each way what the component `idx` draws differs from `drawn`, as a
+ * sentence, or why it can't be checked. */
+export function drawnFieldsFailures(
+    flatDast: HeadlessFlatDast,
+    idx: number,
+    drawn: Record<string, unknown>,
+): string[] {
+    const element = drawnElement(flatDast, idx);
+    if (!element) {
+        return ["it is not drawn (it is hidden, or inside something hidden)"];
+    }
+    const failures: string[] = [];
+    for (const [field, want] of Object.entries(drawn)) {
+        const { kinds, read, same: sameAs } = FIELDS[field];
+        if (kinds && !kinds.has(kindOf(element))) {
+            failures.push(
+                `${kindOf(element) === ERROR ? "an error" : `a <${element.name}>`} has no ${field}`,
+            );
+            continue;
+        }
+        const got = read(element.data?.props ?? {}, element, flatDast);
+        const same =
+            got !== undefined &&
+            (sameAs
+                ? sameAs(want, got)
+                : JSON.stringify(got) === JSON.stringify(want));
+        if (!same) {
+            failures.push(
+                `${field} is ${got === undefined ? "not sent" : JSON.stringify(got)}, expected ${JSON.stringify(want)}`,
+            );
+        }
+    }
+    return failures;
+}

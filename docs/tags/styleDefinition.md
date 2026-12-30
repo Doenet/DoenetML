@@ -757,7 +757,3 @@ expectedFailures:
 
 - What a style's text color draws outside a graph, and a style's descriptions and the words they
   use (the `…Word` attributes, such as `lineColorWord` and `markerStyleWord`), are for a later spec.
-- `highContrastColor`, `fillStyle` and `fillPatternOpacity`, and the `…DarkMode` partners of
-  `highContrastColor` and `backgroundColor`, are in styleDefinition.changes with no case: what a
-  graph draws doesn't give them, and no property reads them (a style's descriptions name its fill
-  style, and are for the later spec).
