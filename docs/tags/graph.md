@@ -4722,6 +4722,16 @@ place. An `xLabelPosition="left"` or a `yLabelPosition="bottom"` does nothing th
 the attribute (DIAGNOSTICS-2.8).
 
 ```yaml case
+name: a graph is drawn by PreFigure only where it says so
+doenetML: <graph name="g1"/><graph name="g2" renderer="doenet"/><graph name="g3" renderer="prefigure"/>
+expect:
+    renders:
+        g1: { kind: graph, renderer: doenet }
+        g2: { kind: graph, renderer: doenet }
+        g3: { kind: graph, renderer: prefigure }
+```
+
+```yaml case
 name: a graph with nothing written has the size, region and axes any graph has
 doenetML: <graph name="g" renderer="prefigure"/>
 expect:
@@ -4801,7 +4811,7 @@ doenetML: |
     <graph name="h" extend="$g" renderer="prefigure"/>
 expect:
     renders:
-        g: { kind: graph }
+        g: { kind: graph, renderer: doenet }
         h: { kind: prefigure, draws: [{ kind: point, at: [1, 2], marker: square, size: 16, color: green, opacity: 0.4 }] }
 ```
 
@@ -4810,8 +4820,9 @@ expect:
 **Statement.** PreFigure draws the grid `grid` asks for (graph.grid), behind the axes and the objects. A
 `medium` grid has the spacing PreFigure picks from the graph's bounds. A `dense` one has five spaces to each of
 those. Two numbers are the spacings across and up, and each line is at a multiple of its spacing, not
-counted from the graph's edge; a spacing with no multiple within the bounds draws no line. A grid too
-fine to draw is left out, with a warning (graph.grid).
+counted from the graph's edge; a spacing with no multiple within the bounds draws no line. It is drawn
+between reversed bounds too (graph.crossed-bounds). A grid too fine to draw is left out, with a warning
+(graph.grid).
 
 ```yaml case
 name: no grid unless written, and the one that PreFigure spaces
@@ -4856,6 +4867,74 @@ expect:
 ```
 
 ```yaml case
+name: a grid too fine to draw is left out, with a warning at grid
+principle: graph.grid
+doenetML: <graph name="g" renderer="prefigure" grid="0.001 1"/>
+expect:
+    renders:
+        g: { kind: prefigure, grid: none }
+    diagnostics:
+        - { level: warning, marks: 'grid="0.001 1"' }
+expectedFailures:
+    js:
+        ref: "#5409"
+        reason: "the warning is at the graph"
+        fails:
+            - 'after the load: no warning at "grid=\"0.001 1\""'
+            - 'after the load: unexpected warning doenet-w0118 at "<graph name=\"g\" renderer=\"prefigure\" grid=\"0.001 1\"/>"'
+    cells:
+        ref: "#5409"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "grid=\"0.001 1\""'
+```
+
+```yaml case
+name: a grid between reversed bounds is drawn
+principle: graph.crossed-bounds
+doenetML: <graph name="g" renderer="prefigure" grid="2 2" xMin="5" xMax="-5"/>
+expect:
+    renders:
+        g: { kind: prefigure, xRange: [5, -5], grid: [2, 2] }
+    diagnostics:
+        - { level: info, marks: '<graph name="g" renderer="prefigure" grid="2 2" xMin="5" xMax="-5"/>' }
+expectedFailures:
+    js:
+        ref: "#5649, #4079"
+        reason: "no grid, and no info"
+        fails:
+            - 'after the load: renders g: grid is "none", expected [2,2]'
+            - 'after the load: no info at "<graph name=\"g\" renderer=\"prefigure\" grid=\"2 2\" xMin=\"5\" xMax=\"-5\"/>"'
+    cells:
+        ref: "#5649, #4079"
+        reason: "no grid, and a warning, not an info"
+        fails:
+            - 'after the load: renders g: grid is "none", expected [2,2]'
+            - 'after the load: no info at "<graph name=\"g\" renderer=\"prefigure\" grid=\"2 2\" xMin=\"5\" xMax=\"-5\"/>"'
+            - 'after the load: unexpected warning cells-graph-bounds-cross at "<graph name=\"g\" renderer=\"prefigure\" grid=\"2 2\" xMin=\"5\" xMax=\"-5\"/>"'
+```
+
+```yaml case
+name: a spacing near the largest number, with no multiple in the graph, draws no line, and the other its own
+doenetML: <graph name="g" renderer="prefigure" grid="10^308 1" xMin="1.7e308" xMax="1.75e308"/>
+expect:
+    renders:
+        g: { kind: prefigure, grid: [null, 1] }
+expectedFailures:
+    js:
+        ref: "#5649"
+        reason: "no grid, and a warning that it is too fine"
+        fails:
+            - 'after the load: renders g: grid is "none", expected [null,1]'
+            - 'after the load: unexpected warning doenet-w0118 at "<graph name=\"g\" renderer=\"prefigure\" grid=\"10^308 1\" xMin=\"1.7e308\" xMax=\"1.75e308\"/>"'
+    cells:
+        ref: "#5649"
+        reason: "no grid"
+        fails:
+            - 'after the load: renders g: grid is "none", expected [null,1]'
+```
+
+```yaml case
 name: a graph whose ends are further apart than the largest number has no grid
 # Pinning: no principle says what such a graph draws; both cores leave its grid out.
 doenetML: |
@@ -4872,7 +4951,8 @@ expect:
 **Statement.** PreFigure draws the objects a graph draws (graph.children), each in the style it has. One
 that is hidden isn't drawn. A point is its marker, of its shape, size, color and opacity, not filled when
 it is open (an open `<endpoint>`, an unstable `<equilibriumPoint>`), and its label is on the side its
-`labelPosition` says (point.label-position), math typeset. PreFigure has no triangle: it draws a point
+`labelPosition` says (point.label-position) where it fits there, math typeset. A label stays inside the
+graph: one that would run past an edge is on another side of its point, where it fits. PreFigure has no triangle: it draws a point
 whose marker is one as a diamond, with a warning at the point. A closed shape that is `filled` has its
 fill's color, opacity and pattern (`fillStyle`), a pattern as opaque as its `fillPatternOpacity` says.
 
@@ -4939,6 +5019,20 @@ expect:
                 - { kind: point, at: [1, 2], label: A, side: upperleft }
                 - { kind: point, at: [3, 4], label: '\(x^2\)', side: top }
                 - { kind: point, at: [5, 6], label: C, side: upperright }
+```
+
+```yaml case
+name: a point's label that would run past the edges is on the side where it fits
+# At a corner of the graph, only the side toward its middle is inside it.
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <point>(10,10)<label>A</label></point><point labelPosition="left">(-10,-10)<label>B</label></point>
+    </graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws: [{ at: [10, 10], label: A, side: lowerleft }, { at: [-10, -10], label: B, side: upperright }]
 ```
 
 ```yaml case

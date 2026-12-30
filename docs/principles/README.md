@@ -757,6 +757,7 @@ An `expect` has any of:
       or `bottom`) and `yLabelAlignment` (`left`, the default, or `right`): where the labels are
       drawn, in lowercase.
     - `grid`: `none`, `medium`, `dense`, or the spacings `[dx, dy]`, two numbers.
+    - `renderer`: what draws it, `doenet` or `prefigure`.
     - `border`: whether its border is drawn.
     - `navigable`: whether a reader can pan and zoom it: not when `fixAxes` (or `fixed`) holds.
       `navigationBar`: whether the zoom buttons are drawn: with `showNavigation`, and not when
@@ -1079,7 +1080,8 @@ An `expect` has any of:
       label at its anchor), or a shape's (`line`, `polyline`, `polygon`, `circle`, `curve`). A point has
       `at`, `marker`, `size`, `filled`, `color`, `opacity`, `label` and the `side` its label is on
       (`null` with none). A text has `at`, `text`, `side` and `color`. A shape has its line's `color` and
-      `opacity`, and `fillColor`, `fillOpacity` and `fillStyle`, `null` with no fill. A side is as
+      `opacity`, and `fillColor`, `fillOpacity` and `fillStyle`, `null` with no fill; where it is isn't
+      described yet. A side is as
       `positionFromAnchor` says it, in lowercase, and a marker and a pattern as `markerStyle` and
       `fillStyle` do. The page's text color is `black`.
     - `spoken`: what a screen reader says as a reader steps through the picture, from the graph's

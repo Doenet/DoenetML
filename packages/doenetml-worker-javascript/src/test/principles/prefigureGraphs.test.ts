@@ -185,7 +185,14 @@ describe("what a graph's diagram draws", () => {
             fillStyle: null,
         });
         expect(shape("", "graph").kind).toBe("curve");
-        expect(shape("", "line").kind).toBe("line");
+        // The converter gives a line a fill, which nothing shows.
+        expect(shape(`fill="blue" fill-opacity="0.3"`, "line")).toMatchObject({
+            kind: "line",
+            fillColor: null,
+            fillOpacity: null,
+            fillStyle: null,
+        });
+        expect(shape("", "parametric-curve").kind).toBe("curve");
     });
 
     it("has an object drawn in pieces once, and refuses what isn't described", () => {
@@ -199,8 +206,23 @@ describe("what a graph's diagram draws", () => {
         expect(spoken?.about).toBe(2);
         expect(() =>
             describeOf(`<group at="g">${curve("c")}${point("p")}</group>`),
-        ).toThrow(/a group of curve, point/);
+        ).toThrow(/pieces that aren't alike/);
+        expect(() =>
+            describeOf(
+                `<group at="g">${curve("c")}<graph at="d" stroke="red" /></group>`,
+            ),
+        ).toThrow(/pieces that aren't alike/);
         expect(() => describeOf(`<group at="g"></group>`)).toThrow(/a group/);
+        expect(() =>
+            describeOf(
+                `<point at="p" p="(1,2)" style="circle" fill="red" stroke="blue" />`,
+            ),
+        ).toThrow(/inside/);
+        expect(() =>
+            describeOf(
+                `<point at="p" p="(1,2)" style="circle" fill="red" stroke="red" fill-opacity="0.1" stroke-opacity="0.7" />`,
+            ),
+        ).toThrow(/inside/);
         expect(() => describeOf(`<vector at="v" />`)).toThrow(
             /<vector>, which isn't described yet/,
         );
@@ -321,6 +343,17 @@ describe("a check of a graph drawn by PreFigure", () => {
         expect(
             differences({ draws: [{ label: "\\(a&=\\alphab\\)" }] }),
         ).toHaveLength(1);
+        // Spaces that show are compared, in math too.
+        const alike = (a: string, b: string) =>
+            prefigureDifferences(
+                { xLabel: `\\(${a}\\)` },
+                { ...got, xLabel: `\\(${b}\\)` },
+            ).length === 0;
+        expect(alike("\\text{a b}", "\\text{ab}")).toBe(false);
+        expect(alike("a\\ b", "a\\b")).toBe(false);
+        expect(alike("a\\\\b c", "a\\\\bc")).toBe(true);
+        expect(alike("\\alpha + 1", "\\alpha+1")).toBe(true);
+        expect(alike("\\alpha  x", "\\alpha x")).toBe(true);
         // Outside math a space counts.
         expect(
             prefigureDifferences({ xLabel: "ab" }, { ...got, xLabel: "a b" }),

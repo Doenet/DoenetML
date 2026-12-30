@@ -338,6 +338,9 @@ export type GraphDescription = {
     yLabelAlignment: string;
     /** `none`, `medium`, `dense`, or the spacings `[dx, dy]`. */
     grid?: string | (number | null)[];
+    /** What draws it, `doenet` or `prefigure` (what PreFigure draws of it is
+     * `./prefigureGraphs.ts`'s). */
+    renderer: string;
     border?: boolean;
     /** Whether a reader can pan and zoom it, and whether the zoom buttons
      * are drawn. */
@@ -590,6 +593,7 @@ export const GRAPH_FIELDS = new Set([
     "yLabelPosition",
     "yLabelAlignment",
     "grid",
+    "renderer",
     "border",
     "navigable",
     "navigationBar",
@@ -1508,6 +1512,7 @@ export function describeGraph(
         yLabelPosition: lowercase(props.yLabelPosition, "top"),
         yLabelAlignment: lowercase(props.yLabelAlignment, "left"),
         grid,
+        renderer: props.renderer === "prefigure" ? "prefigure" : "doenet",
         border: booleanSent(props.showBorder),
         navigable: !fixAxes,
         navigationBar: props.showNavigation !== false && !fixAxes,

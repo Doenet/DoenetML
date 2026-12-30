@@ -186,9 +186,10 @@ function objectOf(tag: Tag): PrefigureObject | null {
     if (name === "group") {
         // An object drawn in pieces, such as a curve.
         const pieces = tagsOf(tag).map(objectOf);
-        const kinds = new Set(pieces.map((piece) => piece?.kind));
-        if (kinds.size !== 1 || !pieces[0]) {
-            throw Error(`a group of ${[...kinds].join(", ")}`);
+        if (new Set(pieces.map((piece) => written(piece))).size !== 1) {
+            throw Error(
+                `a group of pieces that aren't alike: ${written(pieces)}`,
+            );
         }
         return pieces[0];
     }
@@ -204,6 +205,14 @@ function objectOf(tag: Tag): PrefigureObject | null {
     if (name === "point") {
         const marker = MARKERS[attributes.style] ?? attributes.style;
         const label = textOf(tag);
+        const { fill, stroke } = attributes;
+        if (
+            fill !== undefined &&
+            (fill !== stroke ||
+                attributes["fill-opacity"] !== attributes["stroke-opacity"])
+        ) {
+            throw Error("a point's inside isn't as its outline");
+        }
         return {
             kind: "point",
             at: pairIn(attributes.p),
@@ -214,7 +223,7 @@ function objectOf(tag: Tag): PrefigureObject | null {
                 attributes.fill !== undefined &&
                 marker !== "cross" &&
                 marker !== "plus",
-            color: attributes.stroke,
+            color: stroke,
             opacity: number("stroke-opacity"),
             label,
             side: label === "" ? null : sideOf(attributes.alignment),
@@ -225,7 +234,7 @@ function objectOf(tag: Tag): PrefigureObject | null {
             ? attributes.closed === "yes"
                 ? "polygon"
                 : "polyline"
-            : name === "graph"
+            : name === "graph" || name === "parametric-curve"
               ? "curve"
               : name === "circle"
                 ? "circle"
@@ -235,7 +244,8 @@ function objectOf(tag: Tag): PrefigureObject | null {
     if (kind === null) {
         throw Error(`the graph draws a <${name}>, which isn't described yet`);
     }
-    const { fill } = attributes;
+    // A line has no inside, though the converter gives it a fill.
+    const fill = kind === "line" ? undefined : attributes.fill;
     const pattern = attributes["fill-pattern"];
     return {
         kind,
@@ -349,11 +359,14 @@ export function describePrefigureDiagram(xml: string): PrefigureDescription {
 // ---- The comparison ---------------------------------------------------------
 
 /** `text` with the spaces that change nothing left out of its math: all but
- * the one that ends a command before a letter (`\alpha x`). */
+ * those in `\text{…}`, one written `\ `, and the one that ends a command
+ * before a letter (`\alpha x`). */
 function tidy(text: string): string {
     return text.replace(/\\\(.*?\\\)/gs, (math) =>
-        math.replace(/(\\[a-zA-Z]+)\s+(?=[a-zA-Z])|\s+/g, (_, command) =>
-            command ? `${command} ` : "",
+        math.replace(
+            /(\\(?:text\w*|mbox)\{[^{}]*\}|\\[^a-zA-Z])|(\\[a-zA-Z]+)\s+(?=[a-zA-Z])|\\[a-zA-Z]+|\s+/g,
+            (whole, kept, command) =>
+                kept ?? (command ? `${command} ` : whole.trim()),
         ),
     );
 }

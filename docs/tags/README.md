@@ -169,7 +169,7 @@ one per label drawn, each with its `swatch` (`line`, `marker` or `rectangle`), `
 `<graph>` drawn outside a graph is described itself: `kind`, its
 bounds `xMin`, `xMax`, `yMin`, `yMax`, `xAxis`, `yAxis`, `xTicks`, `yTicks`, `xTickLabels`,
 `yTickLabels`, `xLabel`, `yLabel` (`""` on an axis not drawn) with `xLabelHasLatex`,
-`yLabelHasLatex`, `xLabelPosition`, `yLabelPosition`, `yLabelAlignment`, `grid`, `border`,
+`yLabelHasLatex`, `xLabelPosition`, `yLabelPosition`, `yLabelAlignment`, `grid`, `renderer`, `border`,
 `navigable` (not with `fixAxes`), `navigationBar`, `width` (`425px`), `aspectRatio`,
 `displayMode`, `horizontalAlign`, `description`, `shortDescription` and `decorative` (below); a
 graph drawn in a graph, by its `kind` alone. A

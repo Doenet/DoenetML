@@ -839,7 +839,10 @@ though a bar is still measured from 0; a point past it is left out whole, and on
 whole, however near the edge. A value of a bar, a scatter or a line chart whose bar or point lies wholly past a bound the DoenetML
 fixes isn't seen: an info at it, or at the tag it is in for text, as for a value outside a histogram's
 cut points (chart.bins). For a value a reader can take past the bound, it is there at load, whatever
-the value is then (DIAGNOSTICS-2.9). A bar only cut off has none.
+the value is then (DIAGNOSTICS-2.9). An outlier, a box with
+its whiskers (chart.boxes) and a histogram's bar that holds values (chart.bins) have one too when they lie
+wholly past a bound: at the outlier, or at the tag the values are in for text. What is only cut off has none. Where a reader could set a bound so that a value
+is left out, there is one info at the bound's attribute, at load, and none at the values.
 
 A bound that isn't a number, or is infinite, is an error at it, read as not written (DIAGNOSTICS-2.8).
 Two bounds that are reversed or equal are an error at the chart, as neither alone is wrong, and the
@@ -1280,6 +1283,42 @@ expectedFailures:
             - 'after step 1 (slide): no info at "$m"'
 ```
 
+```yaml case
+name: a bound a reader can set past a value is one info at the bound, at load, and none at the values; one that can only cut a bar off, or never reaches a value, has none
+principle: DIAGNOSTICS-2.9
+doenetML: |
+    <slider name="m" from="3" to="10" initialValue="10"/><slider name="k" from="3" to="10" initialValue="5"/><slider name="n" from="10" to="20" initialValue="10"/>
+    <chart name="a" type="scatter" yMin="0" yMax="$m"><series x="1 2 3"><number>4</number><number>8</number><number>9</number></series></chart>
+    <chart name="b" type="bar" yMax="$k"><number>4</number><number>9</number></chart>
+    <chart name="d" type="scatter" yMin="0" yMax="$n"><series x="1 2">4 9</series></chart>
+expect:
+    renders:
+        a: { kind: chart, yRange: [0, 10], points: [{ at: [1, 4] }, { at: [2, 8] }, { at: [3, 9] }] }
+        b: { kind: chart, yRange: [0, 5], bars: [{ y: [0, 4] }, { y: [0, 5] }] }
+    diagnostics:
+        - { level: info, marks: 'yMax="$m"' }
+steps:
+    - do: slide
+      name: m
+      to: 5
+      expect:
+          renders:
+              a: { kind: chart, yRange: [0, 5], points: [{ at: [1, 4] }] }
+expectedFailures:
+    js:
+        ref: "#5585"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "yMax=\"$m\""'
+            - 'after step 1 (slide): no info at "yMax=\"$m\""'
+    cells:
+        ref: "#5585"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "yMax=\"$m\""'
+            - 'after step 1 (slide): no info at "yMax=\"$m\""'
+```
+
 ### chart.slices: a pie draws the values of its one series as shares of a circle, clockwise from the top
 
 **Statement.** A pie draws each value as a slice, the value's share of their total: the first starts
@@ -1501,6 +1540,59 @@ expect:
         a: { kind: chart, yRange: [150, 190] }
         b: { kind: chart, yRange: [60, 90], boxes: [{ box: [60, 69], median: 63.5, whiskers: [60, 72], outliers: [] }] }
         d: { kind: chart, yRange: [0, 10], boxes: [] }
+    diagnostics:
+        - { level: info, marks: '<chart name="b" type="box" yMin="60" yMax="90">44 55 58 60 62 65 66 70 72 96</chart>' }
+        - { level: info, marks: '<chart name="d" type="box" yMin="0" yMax="10">44 55 58 60 62 65 66 70 72 96</chart>' }
+expectedFailures:
+    js:
+        ref: "#5585"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "<chart name=\"b\" type=\"box\" yMin=\"60\" yMax=\"90\">44 55 58 60 62 65 66 70 72 96</chart>"'
+            - 'after the load: no info at "<chart name=\"d\" type=\"box\" yMin=\"0\" yMax=\"10\">44 55 58 60 62 65 66 70 72 96</chart>"'
+    cells:
+        ref: "#5585"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "<chart name=\"b\" type=\"box\" yMin=\"60\" yMax=\"90\">44 55 58 60 62 65 66 70 72 96</chart>"'
+            - 'after the load: no info at "<chart name=\"d\" type=\"box\" yMin=\"0\" yMax=\"10\">44 55 58 60 62 65 66 70 72 96</chart>"'
+```
+
+```yaml case
+name: an outlier, a box and a bar of a histogram past a bound are an info at the value, or at the tag that holds the text, and one cut off has none
+principle: [chart.axes, chart.bins, DIAGNOSTICS-2.2]
+doenetML: |
+    <chart name="a" type="box" yMax="80">44 55 58 60 62 65 66 70 72 <number>96</number></chart>
+    <chart name="b" type="box" yMin="56">52 55 58 60 62 65 66 70 72</chart>
+    <chart name="d" type="box" yMax="50"><series>1 2 3 4</series><series>61 62 63 64</series></chart>
+    <chart name="e" type="histogram" bins="0 5 10 15" xMax="9">1 2 7 12</chart>
+    <chart name="f" type="histogram" bins="0 5 10" xMax="8">1 2 7 9</chart>
+expect:
+    renders:
+        a: { kind: chart, boxes: [{ outliers: [] }] }
+        b: { kind: chart, boxes: [{ whiskers: [56, 72], outliers: [] }] }
+        d: { kind: chart, boxes: [{ over: 1 }] }
+        e: { kind: chart, bars: [{ y: [0, 2] }, { y: [0, 1] }] }
+        f: { kind: chart, bars: [{ x: [0, 5], y: [0, 2] }, { x: [5, 8], y: [0, 2] }] }
+    diagnostics:
+        - { level: info, marks: "<number>96</number>" }
+        - { level: info, marks: "<series>61 62 63 64</series>" }
+        - { level: info, marks: '<chart name="e" type="histogram" bins="0 5 10 15" xMax="9">1 2 7 12</chart>' }
+expectedFailures:
+    js:
+        ref: "#5585"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "<number>96</number>"'
+            - 'after the load: no info at "<series>61 62 63 64</series>"'
+            - 'after the load: no info at "<chart name=\"e\" type=\"histogram\" bins=\"0 5 10 15\" xMax=\"9\">1 2 7 12</chart>"'
+    cells:
+        ref: "#5585"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "<number>96</number>"'
+            - 'after the load: no info at "<series>61 62 63 64</series>"'
+            - 'after the load: no info at "<chart name=\"e\" type=\"histogram\" bins=\"0 5 10 15\" xMax=\"9\">1 2 7 12</chart>"'
 ```
 
 ```yaml case
@@ -2269,17 +2361,27 @@ expectedFailures:
 name: a box wholly past a bound isn't said
 principle: chart.boxes
 doenetML: <chart name="c" type="box" yMin="0" yMax="10">44 55 58 60 62 65 66 70 72 96</chart>
-expect: { renders: { c: { kind: chart, boxes: [], spoken: [] } } }
+expect:
+    renders: { c: { kind: chart, boxes: [], spoken: [] } }
+    diagnostics:
+        [
+            {
+                level: info,
+                marks: '<chart name="c" type="box" yMin="0" yMax="10">44 55 58 60 62 65 66 70 72 96</chart>',
+            },
+        ]
 expectedFailures:
     js:
         ref: "#5585"
-        reason: "it is said"
+        reason: "it is said, and there is no info"
         fails:
+            - 'after the load: no info at "<chart name=\"c\" type=\"box\" yMin=\"0\" yMax=\"10\">44 55 58 60 62 65 66 70 72 96</chart>"'
             - 'after the load: renders c: spoken is ["1: minimum 44, first quartile 58.5, median 63.5, third quartile 69, maximum 96"], expected []'
     cells:
         ref: "#5585"
-        reason: "it is said"
+        reason: "it is said, and there is no info"
         fails:
+            - 'after the load: no info at "<chart name=\"c\" type=\"box\" yMin=\"0\" yMax=\"10\">44 55 58 60 62 65 66 70 72 96</chart>"'
             - 'after the load: renders c: spoken is ["1: minimum 44, first quartile 58.5, median 63.5, third quartile 69, maximum 96"], expected []'
 ```
 
@@ -2943,9 +3045,8 @@ expectedFailures:
 - **An axis whose ends aren't among its numbers**: not stated. The ends of a bar chart of -4 and 4 are
   -5 and 5, and its numbers are -4, -2, 0, 2 and 4, on both cores: the round step its ends are
   multiples of is 5, and the one it is numbered with 2.
-- **A bound a reader can change**: where the info for a value past it goes isn't stated.
-- **The values of a box plot's box or outlier, or of a histogram's bar, that lie past a bound**: whether
-  they have an info isn't stated. The cases have none, as both cores do now.
+- **A box, or a histogram's bar, wholly past a bound whose values are tags**: it is of several values, so
+  where its one info goes isn't stated. For text it is at the tag the values are in.
 - **A pie's shares**: whether a slice prints or says its percentage is #1892.
 - **A label's math in what a screen reader says**: it is said as its LaTeX (#1899).
 - **Whether a drawing fits its picture**: the room left for the numbers, the names, the title and a

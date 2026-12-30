@@ -409,6 +409,28 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0098 at "$P"'
 ```
 
+```yaml case
+name: an annotation of what a value hides is read only while it is shown
+doenetML: |
+    <booleanInput name="b"/>
+    <graph name="g" renderer="prefigure">
+        <point name="P" hide="$b">(1,2)</point>
+        <annotations><annotation text="all"><annotation ref="$P" text="a point"/></annotation></annotations>
+    </graph>
+expect:
+    renders:
+        g: { kind: prefigure, spoken: { text: all, parts: [{ about: 1, text: a point }] } }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { renders: { g: { kind: prefigure, spoken: { text: all, parts: [] } } } } }
+    - { do: setBoolean, name: b, value: false, expect: { renders: { g: { kind: prefigure, spoken: { text: all, parts: [{ about: 1 }] } } } } }
+expectedFailures:
+    js:
+        ref: "#5643"
+        reason: "a warning once the object is hidden"
+        fails:
+            - 'after step 1 (setBoolean): unexpected warning doenet-w0098 at "$P"'
+```
+
 ### annotations.renderer: only a graph that PreFigure draws reads its annotations
 
 **Statement.** In a graph that PreFigure doesn't draw, an `<annotations>` does nothing: a warning at it
@@ -420,7 +442,7 @@ principle: DIAGNOSTICS-2.1
 doenetML: <graph name="g"><annotations><annotation text="a"/></annotations></graph>
 expect:
     renders:
-        g: { kind: graph }
+        g: { kind: graph, renderer: doenet }
     diagnostics:
         - { level: warning, marks: '<annotations><annotation text="a"/></annotations>' }
 expectedFailures:
@@ -439,5 +461,7 @@ expectedFailures:
 
 ## Open items
 
-- **An annotation of an object a value hides** (`hide="$b"`): whether it has a diagnostic isn't stated.
+- **An annotation of an object a value hides** (`hide="$b"`): whether it has an info at load isn't stated.
+  The case has none. A warning that comes only once the object is hidden is wrong either way
+  (DIAGNOSTICS-2.9).
 - **Math in what is read**: whether it warns, as math in a `<shortDescription>` does, is #1898.
