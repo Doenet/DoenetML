@@ -140,6 +140,24 @@ pub(crate) fn check_element(ctx: &mut PlanCtx<'_, '_>, tag: &str, child: bool) -
     Ok(symbol)
 }
 
+/// Content of a `<{tag}>` it doesn't use (text in an atom, or beside an
+/// ion's atom or a compound's ions): ignored, a warning at the tag
+/// (#5525, DIAGNOSTICS-2.8), as the current core's invalid children.
+pub(crate) fn warn_content_ignored(ctx: &mut PlanCtx<'_, '_>, tag: &str) {
+    let children = "text".to_string();
+    ctx.warn_with(
+        "doenet-w0107",
+        &format!(
+            "Invalid children for `<{tag}>`: Found invalid children: {children}. It is ignored."
+        ),
+        &[
+            ("componentType", tag.into()),
+            ("children", children.clone()),
+            ("rowOfTabular", "false".into()),
+        ],
+    );
+}
+
 /// What a child of an ion or a compound names: an atom or an ion (by a
 /// reference, or written there), with its atomic number and, for an ion,
 /// its charge; `None` for anything else.

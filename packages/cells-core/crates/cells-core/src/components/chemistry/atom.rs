@@ -61,6 +61,11 @@ component! {
 fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let mut wiring = ElemWiring::of(ComponentType::Atom);
+    // It keeps no children: what is written in it is read from the
+    // DoenetML.
+    if !ctx.children_source().trim().is_empty() {
+        super::warn_content_ignored(ctx, "atom");
+    }
     let read_symbol = super::check_element(ctx, "atom", false)?;
     let by_symbol = match &attrs.symbol {
         Some(symbol) if read_symbol => super::of_symbol(ctx, &mut wiring, symbol)?,

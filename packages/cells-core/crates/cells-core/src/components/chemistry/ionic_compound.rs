@@ -45,7 +45,12 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let mut wiring = ElemWiring::of(ComponentType::IonicCompound);
     let mut ions = Vec::new();
+    let mut stray = false;
     for piece in &attrs.children {
+        if matches!(piece, ListPiece::Text(_) | ListPiece::Math(_)) {
+            stray = true;
+            continue;
+        }
         match super::chemical_child(ctx, piece)? {
             Some(child) => ions.push(child),
             None => {
@@ -54,6 +59,9 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 ));
             }
         }
+    }
+    if stray {
+        super::warn_content_ignored(ctx, "ionicCompound");
     }
     let mut inputs = Vec::with_capacity(4);
     if ions.len() == 2 {

@@ -304,12 +304,6 @@ expect:
         - { name: p, shows: "\\text{He}" }
     diagnostics:
         - { level: warning, marks: <atom symbol="He">Li</atom> }
-expectedFailures:
-    cells:
-        ref: "#5525"
-        reason: "text in the atom has no warning"
-        fails:
-            - 'after the load: no warning at "<atom symbol=\"He\">'
 ```
 
 ## What it shows

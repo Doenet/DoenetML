@@ -241,14 +241,6 @@ expect:
         - { name: p, shows: "\\text{Li}_{2} \\text{O}" }
     diagnostics:
         - { level: warning, marks: <ionicCompound><ion symbol="Li"/> and <ion symbol="O"/></ionicCompound> }
-expectedFailures:
-    cells:
-        ref: "#5525"
-        reason: "the compound is refused"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no warning at "<ionicCompound>'
-            - 'after the load: unexpected error cells-unsupported at "<ionicCompound>'
 ```
 
 ```yaml case

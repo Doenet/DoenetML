@@ -49,7 +49,12 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let mut wiring = ElemWiring::of(ComponentType::Ion);
     let mut child = None;
+    let mut stray = false;
     for piece in &attrs.children {
+        if matches!(piece, ListPiece::Text(_) | ListPiece::Math(_)) {
+            stray = true;
+            continue;
+        }
         match super::chemical_child(ctx, piece)? {
             Some((ComponentType::Atom, number, _)) => {
                 child.get_or_insert(number);
@@ -60,6 +65,9 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 ));
             }
         }
+    }
+    if stray {
+        super::warn_content_ignored(ctx, "ion");
     }
     let read_symbol = super::check_element(ctx, "ion", child.is_some())?;
     let by_symbol = match (&child, &attrs.symbol) {

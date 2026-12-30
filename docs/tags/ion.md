@@ -148,14 +148,6 @@ expect:
         - { name: p, shows: "\\text{Na}^+" }
     diagnostics:
         - { level: warning, marks: <ion symbol="Na">Cl</ion> }
-expectedFailures:
-    cells:
-        ref: "#5525"
-        reason: "the ion is refused"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no warning at "<ion symbol=\"Na\">'
-            - 'after the load: unexpected error cells-unsupported at "<ion symbol=\"Na\">'
 ```
 
 ### ion.no-element: with no element named it is no ion
