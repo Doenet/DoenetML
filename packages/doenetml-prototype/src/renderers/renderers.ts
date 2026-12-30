@@ -244,8 +244,8 @@ function renderAs(
 }
 
 /**
- * A sectioning component other than `section` itself, which the core sends
- * as `division`: drawn as a division under its own name.
+ * A sectioning component: the core sends each as a `division`, but a
+ * `<proof>` under its own name.
  */
 const Section: ComponentWithPassthroughChildren = {
     component: Division,
@@ -307,11 +307,7 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     convertSetToList: { component: M },
     count: { component: M },
     derivative: { component: M },
-    division: {
-        component: Division,
-        passthroughChildren: true,
-        monitorVisibility: true,
-    },
+    division: Section,
     div: passThroughWithRenamedTag("div"),
     document: { component: Document, passthroughChildren: true },
     electronConfiguration: { component: M },
@@ -608,7 +604,7 @@ const VALUES_AT_AN_ANCHOR = [
 
 /**
  * The values a graph does not draw, as in production: a boolean and the
- * boolean operators, and a tuple.
+ * boolean operators.
  */
 const VALUES_NOT_IN_A_GRAPH = [
     "and",
@@ -624,7 +620,6 @@ const VALUES_NOT_IN_A_GRAPH = [
     "isNumber",
     "not",
     "or",
-    "tuple",
     "xor",
 ];
 
