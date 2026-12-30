@@ -1227,20 +1227,28 @@ principle: VALUES-1.4
 name: every relation and logic over a blank
 doenetML: <mathInput name="mi"/><p><boolean>$mi != $mi</boolean>|<boolean>$mi elementof {1,2}</boolean>|<boolean>$mi notelementof {1,2}</boolean>|<boolean>$mi >= 2</boolean>|<boolean>$mi &lt;= 2</boolean>|<boolean>not $mi</boolean>|<boolean>$mi and true</boolean>|<boolean>$mi or true</boolean></p>
 expect:
-    shows: "[] true|false|true|false|false|true|false|true"
+    shows: "[] true|false|true|false|false|true ⟦⟧|false ⟦⟧|true ⟦⟧"
     diagnostics:
-        - { level: warning, marks: $mi, code: doenet-w0203 }
-        - { level: warning, marks: $mi, code: doenet-w0203 }
-        - { level: warning, marks: $mi, code: doenet-w0203 }
+        - { level: error, marks: $mi }
+        - { level: error, marks: $mi }
+        - { level: error, marks: $mi }
 expectedFailures:
     js:
-        ref: "#3210"
-        reason: "the warnings mark the whole <boolean>"
+        ref: "#3311, #3210"
+        reason: "a warning, with no error box; the warnings mark the whole <boolean>"
         fails:
-            - 'after the load: no warning at "$mi"'
-            - 'after the load: unexpected warning doenet-w0203 at "<boolean>not $mi</boolean>"'
-            - 'after the load: unexpected warning doenet-w0203 at "<boolean>$mi and true</boolean>"'
-            - 'after the load: unexpected warning doenet-w0203 at "<boolean>$mi or true</boolean>"'
+            - 'after the load: shows'
+            - 'no error at "$mi"'
+            - 'unexpected warning doenet-w0203 at "<boolean>not $mi</boolean>"'
+            - 'unexpected warning doenet-w0203 at "<boolean>$mi and true</boolean>"'
+            - 'unexpected warning doenet-w0203 at "<boolean>$mi or true</boolean>"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$mi"'
+            - 'unexpected warning doenet-w0203 at "$mi"'
 ```
 
 ```yaml case
@@ -1843,11 +1851,24 @@ expect: { shows: "＿|＿|＿" }
 ```
 
 ```yaml case
-name: a blank math in a list of booleans is false, with a warning
+name: a blank math in a list of booleans is false, with an error
 principle: VALUES-1.4
 doenetML: |
     <mathInput name="mi"/><setup><list name="B" type="boolean">true $mi</list></setup><p name="p">$B</p>
-expect: { showsOf: [{ name: p, shows: "true, false" }], diagnostics: [{ level: warning, marks: $mi }] }
+expect: { showsOf: [{ name: p, shows: "true, false" }], diagnostics: [{ level: error, marks: $mi }] }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'no error at "$mi"'
+            - 'unexpected warning doenet-w0203 at "$mi"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'no error at "$mi"'
+            - 'unexpected warning doenet-w0203 at "$mi"'
 ```
 
 ```yaml case
@@ -3176,48 +3197,84 @@ steps:
 ### VALUES-1.4: booleans, numbers and texts don't turn into each other where a value is read
 
 **Rule.** A boolean is not a number, and a number, a math, a text, a point or a vector is not a
-boolean. Where one is
-read as the other (in a tag's content, an operator, an attribute), it is a type mix: a blank in its
-place, with a warning at it that says how to ask. Written so in a boolean attribute (`hide="1"`,
-`condition="not 1"`), it is a value the attribute can't use, an error at the attribute
-(DIAGNOSTICS-2.8). A word or a symbol written as a `<boolean>`'s
-content that isn't `true` or `false` (`hello`, `x`, `ture`) is read as a math, so it is a type mix
-too, `false`, with the warning at the `<boolean>`. `<number convertBoolean>` counts every boolean
-in its expression as `1` or `0`, and a comparison (`$n != 0`, `$t = true`) decides a boolean.
-Ordering a text against a number (`<`, `>`, `≤`, `≥`) can never hold: it is `false`, with a
-warning. `true` and `false` written in a boolean or a boolean attribute are keywords, in any case.
-A boolean shows as the word `true` or `false` in a text. `credit` on an `<award>` or a `<choice>`
-asks for the count: `true` is full credit and `false` none.
+boolean. Nor is a point, a vector or an interval a number, or an interval a point or a vector. Where
+one is read as the other (in a tag's content, an operator, an attribute), it is a type mix. So is
+comparing a boolean with a number or a math (`$b = 1`, `$n = true`). Other values of different types
+compared, such as a point with a number, are only not equal.
+
+**A type mix, or type mismatch, is an error.** It is a value of one type where another is read that
+isn't made from it, here or by another principle, as a list in a math is (LISTS-1.7). What is made
+from what is REFERENCES-2.2's, and a text is read as math in a number or a math. The error is at
+load, at what is mismatched. Its message says how to ask for what was meant:
+
+- **In a tag's content or an operator,** the tag is made with a blank in that place, so a `<boolean>`
+  holding only the mismatch is `false`.
+- **In an attribute that takes one value,** the attribute is read as not written (DIAGNOSTICS-2.8,
+  which says what a `condition` and a `credit` do instead). In a list attribute, only the entry is bad:
+  each tag says what it makes of one (ATTRIBUTES-1.1). An argument in an `<evaluate>`'s `input` is a
+  blank, as in a function call (LISTS-1.7). A literal (`hide="1"`, `condition="not 1"`) is marked at the
+  attribute, and a reference at itself.
+- **The error box** goes where DIAGNOSTICS-1.2 and DIAGNOSTICS-2.5 put it: after the outermost tag
+  that can't show an error inside it.
+
+**It is the type that is mismatched, not the value.** The DoenetML decides every type (TYPES-1.1),
+so a mismatch is known at load, and is an error, also where the value can change: in
+`<boolean>$a.creditAchieved</boolean>` the credit changes as the reader works, but it is a number
+whatever they do. What has the right type, and only a value could make unusable, is no mismatch:
+`[5,6]` typed in a math input that a point reads leaves the point undrawn, and is an info, at load
+(DIAGNOSTICS-2.9).
+
+Two things look like a type mix and are warnings. A word or a symbol written as a `<boolean>`'s
+content that isn't `true` or `false`, alone or in an expression (`hello`, `ture`, `x + 1`), is
+content that can't be read (DIAGNOSTICS-2.1): `false`, with a warning at the `<boolean>`. An
+expression of numbers alone (`2*3`) is a number, a type mix. And a component with no value, such as
+a circle, read in a value tag is a blank (`false` in a `<boolean>`), with a warning at it. A
+container, such as a `<p>`, is a type mismatch (REFERENCES-1.3).
+
+`<number convertBoolean>` counts every boolean in its expression as `1` or `0`, and a comparison
+(`$n != 0`, `$t = true`) decides a boolean. Ordering a text against a number (`<`, `>`, `≤`, `≥`)
+can never hold: it is `false`, with a warning. `true` and `false` written in a boolean or a boolean
+attribute are keywords, in any case. A boolean shows as the word `true` or `false` in a text.
+`credit` on an `<award>` or a `<choice>` asks for the count: `true` is full credit and `false` none.
 
 **Examples.**
 | Written | Result |
 |---|---|
-| `<boolean name="b">true</boolean><math>$b + 1</math>` | shows `true ＿ + 1`, a warning at `$b` |
-| `<boolean name="b">true</boolean><number>$b</number>` | shows `true ＿`, a warning at `$b` |
+| `<boolean name="b">true</boolean><math>$b + 1</math>` | shows `true ＿ + 1`, then an error box; an error at `$b` |
+| `<boolean name="b">true</boolean><number>$b</number>` | shows `true ＿`, then an error box; an error at `$b` |
 | `<boolean name="b">true</boolean><number convertBoolean>$b + 1</number>` | shows `true 2` |
-| `<number name="n">1</number><boolean>$n</boolean>` | shows `1 false`, a warning at `$n` |
-| `<boolean>1</boolean>` | shows `false`, a warning at the `<boolean>` |
+| `<number name="n">1</number><boolean>$n</boolean>` | shows `1 false`, then an error box; an error at `$n` |
+| `<answer name="a"><mathInput name="mi"/>x</answer><p><boolean>$a.creditAchieved</boolean></p>` | shows `[answer] false`, then an error box, before and after a submission; an error at `$a.creditAchieved`, which suggests `$a.creditAchieved = 1` |
+| `<boolean>1</boolean>` | shows `false`, then an error box; an error at the `<boolean>` |
 | `<boolean>hello</boolean>` | shows `false`, a warning at the `<boolean>` |
 | `<p hide="1">hi</p>` | shows `hi`, then an error box; an error at `hide="1"` |
-| `<point name="P">(1,2)</point><boolean>$P</boolean>` | shows `(1, 2) false`, a warning at `$P` |
-| `<text name="t">true</text><boolean>$t</boolean><boolean>$t = true</boolean>` | shows `true false true`, a warning at the first `$t` |
-| `<text name="t">true</text><p hide="$t">hi</p>` | shows `true hi`, a warning at `$t` |
-| `<number name="n">1</number><booleanInput>$n</booleanInput>` | shows `1 [false]`, a warning at `$n` |
+| `<point name="P">(1,2)</point><boolean>$P</boolean>` | shows `(1, 2) false`, then an error box; an error at `$P` |
+| `<text name="t">true</text><boolean>$t</boolean><boolean>$t = true</boolean>` | shows `true false`, an error box, then `true`; an error at the first `$t` |
+| `<text name="t">true</text><p hide="$t">hi</p>` | shows `true hi`, then an error box; an error at `$t` |
+| `<number name="n">1</number><booleanInput>$n</booleanInput>` | shows `1 [false]`, then an error box; an error at `$n` |
 | `<text name="t">3</text><boolean>$t > 2</boolean>` | shows `3 false`, a warning at `$t` |
 | `<p hide="TRUE">hi</p><p>shown</p>` | shows `shown` |
 | `<boolean name="b">true</boolean><text>$b</text>` | shows `true true` |
 | `<answer name="a"><mathInput name="mi"/><award credit="$mi > 2"><when>$mi > 0</when></award></answer><p>$a.creditAchieved</p>` | shows `[answer] 0`. Type `3` in `mi`, submit `a`: `[answer] 1` |
 
 **Exceptions.** A different tag made from a reference (`<math extend="$b"/>`,
-`<boolean extend="$t"/>`) is an error: REFERENCES-2.2.
+`<boolean extend="$t"/>`) is an error: REFERENCES-2.2. A `newValue` its target can't hold is an
+error at the `<updateValue>`: ACTIONS-1.3. Award content of another type than its input is a
+warning: ANSWERS-1.3.
 
 **Why.** Reading `true` as `1`, a nonzero number as `true`, or the word "true" as the boolean are
 conversions the author didn't ask for and is unlikely to expect; `<math>$b+1</math>` meaning `2` is
 programming notation, not math.
 
-**Related.** VALUES-1.1, VALUES-2.3, REFERENCES-2.2, DIAGNOSTICS-2.2, TYPES-1.1.
+A value of the wrong type can't be honored as written, whatever it is, so it is an error as any such
+DoenetML is (DIAGNOSTICS-2.1). A warning would leave a blank, a `false` or a hidden part that only the
+author's list of diagnostics explains.
 
-**Status.** Known violations: #3210 (the JavaScript core marks the whole `<boolean>` or attribute,
+**Related.** VALUES-1.1, VALUES-2.3, REFERENCES-1.3, REFERENCES-2.2, LISTS-1.7, DIAGNOSTICS-1.2,
+DIAGNOSTICS-2.1, DIAGNOSTICS-2.2, DIAGNOSTICS-2.5, DIAGNOSTICS-2.8, DIAGNOSTICS-2.9, TYPES-1.1.
+
+**Status.** Known violations: #3311 (both cores: a type mismatch is a warning, with no error box);
+#3210 (the JavaScript core marks the whole `<boolean>` or attribute,
 not the reference, and shows `NaN` for `<number>$b</number>`); #2854 (some mixes aren't reported:
 `$b $c`, a group reached by reference); #3540 (a word or a symbol written in a `<boolean>` gives no
 warning); #3553 (the JavaScript core reads a number written as an expression in a `<boolean>`, such
@@ -3232,100 +3289,153 @@ the diagnostic is an error at the attribute), #5596 (the cells core reads a numb
 name: a boolean in a math is a type mix
 doenetML: <boolean name="b">true</boolean><math>$b + 1</math>
 expect:
-    shows: true ＿ + 1
+    shows: "true ＿ + 1 ⟦⟧"
     diagnostics:
-        - { level: warning, marks: $b, code: doenet-w0203 }
+        - { level: error, marks: $b }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$b"'
+            - 'unexpected warning doenet-w0203 at "$b"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$b"'
+            - 'unexpected warning doenet-w0203 at "$b"'
 ```
 
 ```yaml case
-name: a boolean input bound to a number or a text is bound to a type mix, with a warning, and checking it snaps back
+name: a boolean input bound to a number or a text is bound to a type mix, an error, and checking it snaps back
 principle: INTERACTION-1.1
 doenetML: <number name="n">1</number><booleanInput name="bi">$n</booleanInput><text name="t">true</text><booleanInput name="bt">$t</booleanInput><booleanInput name="free"/>
 expect:
-    shows: "1 [false] true [false] [false]"
+    shows: "1 [false] ⟦⟧ true [false] ⟦⟧ [false]"
     diagnostics:
-        - { level: warning, marks: $n }
-        - { level: warning, marks: $t }
+        - { level: error, marks: $n }
+        - { level: error, marks: $t }
 steps:
     - do: setBoolean
       name: bi
       value: true
       expect:
-          shows: "1 [false] true [false] [false]"
+          shows: "1 [false] ⟦⟧ true [false] ⟦⟧ [false]"
           diagnostics:
-              - { level: warning, marks: $n }
-              - { level: warning, marks: $t }
+              - { level: error, marks: $n }
+              - { level: error, marks: $t }
     - do: setBoolean
       name: free
       value: true
       expect:
-          shows: "1 [false] true [false] [true]"
+          shows: "1 [false] ⟦⟧ true [false] ⟦⟧ [true]"
           diagnostics:
-              - { level: warning, marks: $n }
-              - { level: warning, marks: $t }
+              - { level: error, marks: $n }
+              - { level: error, marks: $t }
     - do: setBoolean
       name: bt
       value: true
       expect:
-          shows: "1 [false] true [false] [true]"
+          shows: "1 [false] ⟦⟧ true [false] ⟦⟧ [true]"
           diagnostics:
-              - { level: warning, marks: $n }
-              - { level: warning, marks: $t }
+              - { level: error, marks: $n }
+              - { level: error, marks: $t }
 expectedFailures:
     js:
-        ref: "#3633"
-        reason: "the input keeps the check, though the number or the text is unchanged"
+        ref: "#3311, #3633"
+        reason: "a warning, with no error box; the input keeps the check, though the number or the text is unchanged"
         fails:
-            - "after step 1 (setBoolean): shows"
-            - "after step 2 (setBoolean): shows"
-            - "after step 3 (setBoolean): shows"
+            - 'after the load: shows'
+            - 'no error at "$n"'
+            - 'no error at "$t"'
+            - 'unexpected warning doenet-w0203 at "$n"'
+            - 'unexpected warning doenet-w0203 at "$t"'
+            - 'after step 1 (setBoolean): shows'
+            - 'after step 2 (setBoolean): shows'
+            - 'after step 3 (setBoolean): shows'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$n"'
+            - 'no error at "$t"'
+            - 'unexpected warning doenet-w0203 at "$n"'
+            - 'unexpected warning doenet-w0203 at "$t"'
+            - 'after step 1 (setBoolean): shows'
+            - 'after step 2 (setBoolean): shows'
+            - 'after step 3 (setBoolean): shows'
 ```
 
 ```yaml case
-name: a boolean input bound to a math is bound to a type mix, with a warning, and checking it snaps back
+name: a boolean input bound to a math is bound to a type mix, an error, and checking it snaps back
 principle: INTERACTION-1.1
 doenetML: <math name="m">x</math><booleanInput name="bi">$m</booleanInput><booleanInput name="free"/>
 expect:
-    shows: "x [false] [false]"
+    shows: "x [false] ⟦⟧ [false]"
     diagnostics:
-        - { level: warning, marks: $m }
+        - { level: error, marks: $m }
 steps:
     - do: setBoolean
       name: bi
       value: true
       expect:
-          shows: "x [false] [false]"
+          shows: "x [false] ⟦⟧ [false]"
           diagnostics:
-              - { level: warning, marks: $m }
+              - { level: error, marks: $m }
     - do: setBoolean
       name: free
       value: true
       expect:
-          shows: "x [false] [true]"
+          shows: "x [false] ⟦⟧ [true]"
           diagnostics:
-              - { level: warning, marks: $m }
+              - { level: error, marks: $m }
 expectedFailures:
     js:
-        ref: "#3633"
-        reason: "the input keeps the check, though the math is unchanged"
+        ref: "#3311, #3633"
+        reason: "a warning, with no error box; the input keeps the check, though the math is unchanged"
         fails:
-            - "after step 1 (setBoolean): shows"
-            - "after step 2 (setBoolean): shows"
+            - 'after the load: shows'
+            - 'no error at "$m"'
+            - 'unexpected warning doenet-w0203 at "$m"'
+            - 'after step 1 (setBoolean): shows'
+            - 'after step 2 (setBoolean): shows'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$m"'
+            - 'unexpected warning doenet-w0203 at "$m"'
+            - 'after step 1 (setBoolean): shows'
+            - 'after step 2 (setBoolean): shows'
 ```
 
 ```yaml case
 name: a boolean in a number is a type mix
 doenetML: <boolean name="b">true</boolean><number>$b</number>
 expect:
-    shows: true ＿
+    shows: "true ＿ ⟦⟧"
     diagnostics:
-        - { level: warning, marks: $b, code: doenet-w0203 }
+        - { level: error, marks: $b }
 expectedFailures:
     js:
-        ref: "#3210"
-        reason: "the number is NaN"
+        ref: "#3311, #3210"
+        reason: "a warning, with no error box; the number is NaN"
         fails:
-            - "after the load: shows"
+            - 'after the load: shows'
+            - 'no error at "$b"'
+            - 'unexpected warning doenet-w0203 at "$b"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$b"'
+            - 'unexpected warning doenet-w0203 at "$b"'
 ```
 
 ```yaml case
@@ -3344,47 +3454,180 @@ expect: { shows: "1|0|4" }
 name: a number in a boolean is a type mix
 doenetML: <number name="n">1</number><boolean>$n</boolean>
 expect:
-    shows: 1 false
+    shows: "1 false ⟦⟧"
     diagnostics:
-        - { level: warning, marks: $n, code: doenet-w0203 }
+        - { level: error, marks: $n }
 expectedFailures:
     js:
-        ref: "#3210"
-        reason: "the warning marks the whole <boolean>"
+        ref: "#3311, #3210"
+        reason: "a warning, with no error box; the warning marks the whole <boolean>"
         fails:
-            - 'after the load: no warning at "$n"'
-            - 'after the load: unexpected warning doenet-w0203 at "<boolean>$n</boolean>"'
+            - 'after the load: shows'
+            - 'no error at "$n"'
+            - 'unexpected warning doenet-w0203 at "<boolean>$n</boolean>"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$n"'
+            - 'unexpected warning doenet-w0203 at "$n"'
+```
+
+```yaml case
+name: values of other types compared are only not equal, with no diagnostic, and a word in an expression is read as a letter, a warning
+doenetML: |
+    <setup><point name="P">(1,2)</point><text name="t">hi</text><mathInput name="mi"/></setup>
+    <p name="p"><boolean>$P = 3</boolean>|<boolean>$t = 2</boolean>|<boolean>$P = $mi</boolean>|<boolean>x + 1</boolean></p>
+expect:
+    showsOf: [{ name: p, shows: "false|false|false|false" }]
+    diagnostics: [{ level: warning, marks: <boolean>x + 1</boolean> }]
+```
+
+```yaml case
+name: a value that can change is a type mix by its type, not its value, before and after it changes
+doenetML: |
+    <answer name="a"><mathInput name="mi"/>x</answer><booleanInput name="bi"/>
+    <p name="p"><boolean>$a.creditAchieved</boolean>|<boolean>$a.creditAchieved = 1</boolean>|<math>$bi + 1</math></p>
+expect:
+    showsOf: [{ name: p, shows: "false ⟦⟧|false|＿ + 1 ⟦⟧" }]
+    diagnostics:
+        - { level: error, marks: $a.creditAchieved, quotes: [$a.creditAchieved] }
+        - { level: error, marks: $bi }
+steps:
+    - { do: typeMath, name: mi, value: "x", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "false ⟦⟧|true|＿ + 1 ⟦⟧" }] } }
+    - { do: setBoolean, name: bi, value: true, expect: { showsOf: [{ name: p, shows: "false ⟦⟧|true|＿ + 1 ⟦⟧" }] } }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: p shows'
+            - 'no error at "$a.creditAchieved"'
+            - 'no error at "$bi"'
+            - 'unexpected warning doenet-w0203 at "<boolean>$a.creditAchieved</boolean>"'
+            - 'unexpected warning doenet-w0203 at "$bi"'
+            - 'after step 2 (submit): p shows'
+            - 'after step 3 (setBoolean): p shows'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: p shows'
+            - 'no error at "$a.creditAchieved"'
+            - 'no error at "$bi"'
+            - 'unexpected warning doenet-w0203 at "$a.creditAchieved"'
+            - 'unexpected warning doenet-w0203 at "$bi"'
+            - 'after step 2 (submit): p shows'
+            - 'after step 3 (setBoolean): p shows'
+```
+
+```yaml case
+name: a type mix is an error where a value that a reader makes unusable is an info
+principle: DIAGNOSTICS-2.9
+doenetML: |
+    <setup><boolean name="b">true</boolean></setup><mathInput name="mi" prefill="(1,2)"/>
+    <graph><point name="P" coords="$mi"/><point name="Q" coords="$b"/></graph><p name="p">end</p>
+expect:
+    renders: { P: { coords: [1, 2] }, Q: { coords: [0, 0] } }
+    showsOf: [{ name: p, shows: end }]
+    diagnostics:
+        - { level: info, marks: coords="$mi" }
+        - { level: error, marks: $b }
+expectedFailures:
+    js:
+        ref: "#3311, #3949"
+        reason: "the mix is a warning, with no error box, and the attribute is read as a blank, not as not written; there is no info at the other"
+        fails:
+            - 'after the load: renders Q: coords'
+            - 'no info at "coords=\"$mi\""'
+            - 'no error at "$b"'
+            - 'unexpected warning doenet-w0203 at "$b"'
+    cells:
+        ref: "#3311, #3949"
+        reason: "the point is refused for its count of coordinates, with no error at the reference; there is no info at the other"
+        fails:
+            - 'after the load: renders Q: it'
+            - 'no info at "coords=\"$mi\""'
+            - 'no error at "$b"'
+            - 'unexpected error cells-arity-mismatch at "<point name=\"Q\" coords=\"$b\"/>"'
 ```
 
 ```yaml case
 name: a point in a boolean is a type mix
 doenetML: <point name="P">(1,2)</point><boolean>$P</boolean>
 expect:
-    shows: (1, 2) false
+    shows: "(1, 2) false ⟦⟧"
     diagnostics:
-        - { level: warning, marks: $P, code: doenet-w0203 }
+        - { level: error, marks: $P }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$P"'
+            - 'unexpected warning doenet-w0203 at "$P"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$P"'
+            - 'unexpected warning doenet-w0203 at "$P"'
 ```
 
 ```yaml case
 name: a vector in a boolean is a type mix
 doenetML: <vector name="v" tail="(1,1)" head="(2,4)"/><boolean>$v</boolean>
 expect:
-    shows: (1, 3) false
+    shows: "(1, 3) false ⟦⟧"
     diagnostics:
-        - { level: warning, marks: $v, code: doenet-w0203 }
+        - { level: error, marks: $v }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$v"'
+            - 'unexpected warning doenet-w0203 at "$v"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$v"'
+            - 'unexpected warning doenet-w0203 at "$v"'
 ```
 
 ```yaml case
 name: a literal number in a boolean is a type mix
 doenetML: <boolean>1</boolean>
 expect:
-    shows: "false"
+    shows: "false ⟦⟧"
     diagnostics:
-        - { level: warning, marks: <boolean>1</boolean>, code: doenet-w0203 }
+        - { level: error, marks: <boolean>1</boolean> }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "<boolean>1</boolean>"'
+            - 'unexpected warning doenet-w0203 at "<boolean>1</boolean>"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "<boolean>1</boolean>"'
+            - 'unexpected warning doenet-w0203 at "<boolean>1</boolean>"'
 ```
 
 ```yaml case
-name: a word or a symbol in a boolean is a type mix
+name: a word or a symbol in a boolean can't be read, so it is false, with a warning
 doenetML: <p><boolean>hello</boolean>|<boolean>x</boolean>|<boolean>ture</boolean>|<boolean>not x</boolean>|<boolean>x and true</boolean>|<boolean>true</boolean>|<boolean>x = x</boolean></p>
 expect:
     shows: "false|false|false|true|false|true|true"
@@ -3408,7 +3651,7 @@ expectedFailures:
 
 ```yaml case
 principle: INTERACTION-2.2
-name: a word beside texts in a boolean is a type mix, and an input bound to it snaps back
+name: a word beside texts in a boolean can't be read, so it is false, with a warning, and an input bound to it snaps back
 doenetML: <boolean name="b1">can't <text>update</text> <text>me</text></boolean><booleanInput name="bi" bindValueTo="$b1"/>
 expect:
     shows: "false [false]"
@@ -3438,71 +3681,112 @@ expectedFailures:
 name: a number written as an expression in a boolean is a type mix
 doenetML: <p><boolean>abs(-2)</boolean>|<boolean>sqrt(4)</boolean>|<boolean>2*3</boolean>|<boolean>not abs(-2)</boolean>|<boolean>abs(-2) and true</boolean></p>
 expect:
-    shows: "false|false|false|true|false"
+    shows: "false ⟦⟧|false ⟦⟧|false ⟦⟧|true ⟦⟧|false ⟦⟧"
     diagnostics:
-        - { level: warning, marks: <boolean>abs(-2)</boolean> }
-        - { level: warning, marks: <boolean>sqrt(4)</boolean> }
-        - { level: warning, marks: <boolean>2*3</boolean> }
-        - { level: warning, marks: <boolean>not abs(-2)</boolean> }
-        - { level: warning, marks: <boolean>abs(-2) and true</boolean> }
+        - { level: error, marks: <boolean>abs(-2)</boolean> }
+        - { level: error, marks: <boolean>sqrt(4)</boolean> }
+        - { level: error, marks: <boolean>2*3</boolean> }
+        - { level: error, marks: <boolean>not abs(-2)</boolean> }
+        - { level: error, marks: <boolean>abs(-2) and true</boolean> }
 expectedFailures:
     js:
-        ref: "#3553"
-        reason: "a number made by a function is true when it isn't zero, with no warning: true|true|false|false|true"
+        ref: "#3311, #3553"
+        reason: "a warning at a product, with no error box; a number made by a function is true when it isn't zero, with no warning: true|true|false|false|true"
         fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<boolean>abs(-2)</boolean>"'
-            - 'after the load: no warning at "<boolean>sqrt(4)</boolean>"'
-            - 'after the load: no warning at "<boolean>not abs(-2)</boolean>"'
-            - 'after the load: no warning at "<boolean>abs(-2) and true</boolean>"'
+            - 'after the load: shows'
+            - 'no error at "<boolean>abs(-2)</boolean>"'
+            - 'no error at "<boolean>sqrt(4)</boolean>"'
+            - 'no error at "<boolean>2*3</boolean>"'
+            - 'no error at "<boolean>not abs(-2)</boolean>"'
+            - 'no error at "<boolean>abs(-2) and true</boolean>"'
+            - 'unexpected warning doenet-w0203 at "<boolean>2*3</boolean>"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "<boolean>abs(-2)</boolean>"'
+            - 'no error at "<boolean>sqrt(4)</boolean>"'
+            - 'no error at "<boolean>2*3</boolean>"'
+            - 'no error at "<boolean>not abs(-2)</boolean>"'
+            - 'no error at "<boolean>abs(-2) and true</boolean>"'
+            - 'unexpected warning doenet-w0203 at "<boolean>abs(-2)</boolean>"'
+            - 'unexpected warning doenet-w0203 at "<boolean>sqrt(4)</boolean>"'
+            - 'unexpected warning doenet-w0203 at "<boolean>2*3</boolean>"'
+            - 'unexpected warning doenet-w0203 at "<boolean>not abs(-2)</boolean>"'
+            - 'unexpected warning doenet-w0203 at "<boolean>abs(-2) and true</boolean>"'
 ```
 
 ```yaml case
 name: a text in a boolean is a type mix; a comparison decides one
 doenetML: <text name="t">true</text><boolean>$t</boolean><boolean>$t = true</boolean>
 expect:
-    shows: true false true
+    shows: "true false ⟦⟧ true"
     diagnostics:
-        - { level: warning, marks: $t, code: doenet-w0203 }
+        - { level: error, marks: $t }
 expectedFailures:
     js:
-        ref: "#3210"
-        reason: "the warning marks the whole <boolean>"
+        ref: "#3311, #3210"
+        reason: "a warning, with no error box; the warning marks the whole <boolean>"
         fails:
-            - 'after the load: no warning at "$t"'
-            - 'after the load: unexpected warning doenet-w0203 at "<boolean>$t</boolean>"'
+            - 'after the load: shows'
+            - 'no error at "$t"'
+            - 'unexpected warning doenet-w0203 at "<boolean>$t</boolean>"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$t"'
+            - 'unexpected warning doenet-w0203 at "$t"'
 ```
 
 ```yaml case
 name: a text in a boolean attribute is a type mix
 doenetML: <text name="t">true</text><p hide="$t">hi</p>
 expect:
-    shows: true hi
+    shows: "true hi ⟦⟧"
     diagnostics:
-        - { level: warning, marks: $t, code: doenet-w0203 }
+        - { level: error, marks: $t }
 expectedFailures:
     js:
-        ref: "#3210"
-        reason: "the warning marks the whole attribute"
+        ref: "#3311, #3210"
+        reason: "a warning, with no error box; the warning marks the whole attribute"
         fails:
-            - 'after the load: no warning at "$t"'
-            - 'after the load: unexpected warning doenet-w0203 at "hide=\"$t\""'
+            - 'after the load: shows'
+            - 'no error at "$t"'
+            - 'unexpected warning doenet-w0203 at "hide=\"$t\""'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$t"'
+            - 'unexpected warning doenet-w0203 at "$t"'
 ```
 
 ```yaml case
 name: a number in a boolean attribute is a type mix
 doenetML: <number name="n">1</number><p hide="$n">hi</p>
 expect:
-    shows: 1 hi
+    shows: "1 hi ⟦⟧"
     diagnostics:
-        - { level: warning, marks: $n, code: doenet-w0203 }
+        - { level: error, marks: $n }
 expectedFailures:
     js:
-        ref: "#3210"
-        reason: "the warning marks the whole attribute"
+        ref: "#3311, #3210"
+        reason: "a warning, with no error box; the warning marks the whole attribute"
         fails:
-            - 'after the load: no warning at "$n"'
-            - 'after the load: unexpected warning doenet-w0203 at "hide=\"$n\""'
+            - 'after the load: shows'
+            - 'no error at "$n"'
+            - 'unexpected warning doenet-w0203 at "hide=\"$n\""'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$n"'
+            - 'unexpected warning doenet-w0203 at "$n"'
 ```
 
 ```yaml case
@@ -3551,53 +3835,77 @@ steps:
 name: a math in a boolean is a type mix; a comparison decides one
 doenetML: <mathInput name="mi" prefill="0"/><boolean>$mi</boolean><boolean>$mi != 0</boolean>
 expect:
-    shows: "[0] false false"
+    shows: "[0] false ⟦⟧ false"
     diagnostics:
-        - { level: warning, marks: $mi, code: doenet-w0203 }
+        - { level: error, marks: $mi }
 steps:
     - do: typeMath
       name: mi
       value: "3"
       expect:
-          shows: "[3] false true"
+          shows: "[3] false ⟦⟧ true"
           diagnostics:
-              - { level: warning, marks: $mi, code: doenet-w0203 }
+              - { level: error, marks: $mi }
     - do: typeMath
       name: mi
       value: "2x"
       expect:
-          shows: "[2x] false true"
+          shows: "[2x] false ⟦⟧ true"
           diagnostics:
-              - { level: warning, marks: $mi, code: doenet-w0203 }
+              - { level: error, marks: $mi }
 expectedFailures:
     js:
-        ref: "#3210"
-        reason: "the warning marks the whole <boolean>"
+        ref: "#3311, #3210"
+        reason: "a warning, with no error box; the warning marks the whole <boolean>"
         fails:
-            - 'no warning at "$mi"'
+            - 'after the load: shows'
+            - 'no error at "$mi"'
             - 'unexpected warning doenet-w0203 at "<boolean>$mi</boolean>"'
+            - 'after step 1 (typeMath): shows'
+            - 'after step 2 (typeMath): shows'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$mi"'
+            - 'unexpected warning doenet-w0203 at "$mi"'
+            - 'after step 1 (typeMath): shows'
+            - 'after step 2 (typeMath): shows'
 ```
 
 ```yaml case
 name: a boolean compared with a number or a math is a type mix
 doenetML: <boolean name="b">true</boolean><number name="n">1</number><math name="m">x</math><p><boolean>$b = 1</boolean>|<boolean>$n = true</boolean>|<boolean>$m + 1 = true</boolean>|<boolean>$b = true</boolean>|<boolean>$n = 1</boolean></p>
 expect:
-    shows: "true 1 x false|false|false|true|true"
+    shows: "true 1 x false ⟦⟧|false ⟦⟧|false ⟦⟧|true|true"
     diagnostics:
-        - { level: warning, marks: $b, code: doenet-w0203 }
-        - { level: warning, marks: $n, code: doenet-w0203 }
-        - { level: warning, marks: $m, code: doenet-w0203 }
+        - { level: error, marks: $b }
+        - { level: error, marks: $n }
+        - { level: error, marks: $m }
 expectedFailures:
     js:
-        ref: "#3210"
-        reason: "the warnings mark the whole <boolean>"
+        ref: "#3311, #3210"
+        reason: "a warning, with no error box; the warnings mark the whole <boolean>"
         fails:
-            - 'after the load: no warning at "$b"'
-            - 'after the load: no warning at "$n"'
-            - 'after the load: unexpected warning doenet-w0203 at "<boolean>$b = 1</boolean>"'
-            - 'after the load: unexpected warning doenet-w0203 at "<boolean>$n = true</boolean>"'
-            - 'after the load: no warning at "$m"'
-            - 'after the load: unexpected warning doenet-w0203 at "<boolean>$m + 1 = true</boolean>"'
+            - 'after the load: shows'
+            - 'no error at "$b"'
+            - 'no error at "$n"'
+            - 'no error at "$m"'
+            - 'unexpected warning doenet-w0203 at "<boolean>$b = 1</boolean>"'
+            - 'unexpected warning doenet-w0203 at "<boolean>$n = true</boolean>"'
+            - 'unexpected warning doenet-w0203 at "<boolean>$m + 1 = true</boolean>"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$b"'
+            - 'no error at "$n"'
+            - 'no error at "$m"'
+            - 'unexpected warning doenet-w0203 at "$b"'
+            - 'unexpected warning doenet-w0203 at "$n"'
+            - 'unexpected warning doenet-w0203 at "$m"'
 ```
 
 ```yaml case
@@ -3612,57 +3920,71 @@ doenetML: |
     <answer name="a6"><award><when>not ($b = 1)</when></award></answer>
     <p>$a1.creditAchieved $a2.creditAchieved $a3.creditAchieved $a5.creditAchieved $a6.creditAchieved</p>
 expect:
-    shows: "true 2 [answer] [answer] [answer] [answer] [answer] 0 0 0 0 0"
+    shows: "true 2 [answer] ⟦⟧ [answer] ⟦⟧ [answer] ⟦⟧ [answer] [answer] ⟦⟧ 0 0 0 0 0"
     diagnostics:
-        - { level: warning, marks: $b }
-        - { level: warning, marks: $n }
-        - { level: warning, marks: $n }
-        - { level: warning, marks: $b }
+        - { level: error, marks: $b }
+        - { level: error, marks: $n }
+        - { level: error, marks: $n }
+        - { level: error, marks: $b }
 steps:
-    - { do: setBoolean, name: bi1, value: true, expect: { diagnostics: [{ level: warning, marks: $b }, { level: warning, marks: $n }, { level: warning, marks: $n }, { level: warning, marks: $b }] } }
-    - { do: setBoolean, name: bi2, value: true, expect: { diagnostics: [{ level: warning, marks: $b }, { level: warning, marks: $n }, { level: warning, marks: $n }, { level: warning, marks: $b }] } }
-    - { do: setBoolean, name: bi3, value: true, expect: { diagnostics: [{ level: warning, marks: $b }, { level: warning, marks: $n }, { level: warning, marks: $n }, { level: warning, marks: $b }] } }
-    - { do: setBoolean, name: bi5, value: true, expect: { diagnostics: [{ level: warning, marks: $b }, { level: warning, marks: $n }, { level: warning, marks: $n }, { level: warning, marks: $b }] } }
-    - { do: submit, name: a1, expect: { diagnostics: [{ level: warning, marks: $b }, { level: warning, marks: $n }, { level: warning, marks: $n }, { level: warning, marks: $b }] } }
-    - { do: submit, name: a2, expect: { diagnostics: [{ level: warning, marks: $b }, { level: warning, marks: $n }, { level: warning, marks: $n }, { level: warning, marks: $b }] } }
-    - { do: submit, name: a3, expect: { diagnostics: [{ level: warning, marks: $b }, { level: warning, marks: $n }, { level: warning, marks: $n }, { level: warning, marks: $b }] } }
-    - { do: submit, name: a5, expect: { diagnostics: [{ level: warning, marks: $b }, { level: warning, marks: $n }, { level: warning, marks: $n }, { level: warning, marks: $b }] } }
+    - { do: setBoolean, name: bi1, value: true, expect: { diagnostics: [{ level: error, marks: $b }, { level: error, marks: $n }, { level: error, marks: $n }, { level: error, marks: $b }] } }
+    - { do: setBoolean, name: bi2, value: true, expect: { diagnostics: [{ level: error, marks: $b }, { level: error, marks: $n }, { level: error, marks: $n }, { level: error, marks: $b }] } }
+    - { do: setBoolean, name: bi3, value: true, expect: { diagnostics: [{ level: error, marks: $b }, { level: error, marks: $n }, { level: error, marks: $n }, { level: error, marks: $b }] } }
+    - { do: setBoolean, name: bi5, value: true, expect: { diagnostics: [{ level: error, marks: $b }, { level: error, marks: $n }, { level: error, marks: $n }, { level: error, marks: $b }] } }
+    - { do: submit, name: a1, expect: { diagnostics: [{ level: error, marks: $b }, { level: error, marks: $n }, { level: error, marks: $n }, { level: error, marks: $b }] } }
+    - { do: submit, name: a2, expect: { diagnostics: [{ level: error, marks: $b }, { level: error, marks: $n }, { level: error, marks: $n }, { level: error, marks: $b }] } }
+    - { do: submit, name: a3, expect: { diagnostics: [{ level: error, marks: $b }, { level: error, marks: $n }, { level: error, marks: $n }, { level: error, marks: $b }] } }
+    - { do: submit, name: a5, expect: { diagnostics: [{ level: error, marks: $b }, { level: error, marks: $n }, { level: error, marks: $n }, { level: error, marks: $b }] } }
     - do: submit
       name: a6
       expect:
-          shows: "true 2 [answer] [answer] [answer] [answer] [answer] 0 0 0 1 1"
+          shows: "true 2 [answer] ⟦⟧ [answer] ⟦⟧ [answer] ⟦⟧ [answer] [answer] ⟦⟧ 0 0 0 1 1"
           diagnostics:
-              - { level: warning, marks: $b }
-              - { level: warning, marks: $n }
-              - { level: warning, marks: $n }
-              - { level: warning, marks: $b }
-    - { do: setBoolean, name: bi1, value: false, expect: { diagnostics: [{ level: warning, marks: $b }, { level: warning, marks: $n }, { level: warning, marks: $n }, { level: warning, marks: $b }] } }
-    - { do: setBoolean, name: bi2, value: false, expect: { diagnostics: [{ level: warning, marks: $b }, { level: warning, marks: $n }, { level: warning, marks: $n }, { level: warning, marks: $b }] } }
-    - { do: setBoolean, name: bi3, value: false, expect: { diagnostics: [{ level: warning, marks: $b }, { level: warning, marks: $n }, { level: warning, marks: $n }, { level: warning, marks: $b }] } }
-    - { do: setBoolean, name: bi5, value: false, expect: { diagnostics: [{ level: warning, marks: $b }, { level: warning, marks: $n }, { level: warning, marks: $n }, { level: warning, marks: $b }] } }
-    - { do: submit, name: a1, expect: { diagnostics: [{ level: warning, marks: $b }, { level: warning, marks: $n }, { level: warning, marks: $n }, { level: warning, marks: $b }] } }
-    - { do: submit, name: a2, expect: { diagnostics: [{ level: warning, marks: $b }, { level: warning, marks: $n }, { level: warning, marks: $n }, { level: warning, marks: $b }] } }
-    - { do: submit, name: a3, expect: { diagnostics: [{ level: warning, marks: $b }, { level: warning, marks: $n }, { level: warning, marks: $n }, { level: warning, marks: $b }] } }
+              - { level: error, marks: $b }
+              - { level: error, marks: $n }
+              - { level: error, marks: $n }
+              - { level: error, marks: $b }
+    - { do: setBoolean, name: bi1, value: false, expect: { diagnostics: [{ level: error, marks: $b }, { level: error, marks: $n }, { level: error, marks: $n }, { level: error, marks: $b }] } }
+    - { do: setBoolean, name: bi2, value: false, expect: { diagnostics: [{ level: error, marks: $b }, { level: error, marks: $n }, { level: error, marks: $n }, { level: error, marks: $b }] } }
+    - { do: setBoolean, name: bi3, value: false, expect: { diagnostics: [{ level: error, marks: $b }, { level: error, marks: $n }, { level: error, marks: $n }, { level: error, marks: $b }] } }
+    - { do: setBoolean, name: bi5, value: false, expect: { diagnostics: [{ level: error, marks: $b }, { level: error, marks: $n }, { level: error, marks: $n }, { level: error, marks: $b }] } }
+    - { do: submit, name: a1, expect: { diagnostics: [{ level: error, marks: $b }, { level: error, marks: $n }, { level: error, marks: $n }, { level: error, marks: $b }] } }
+    - { do: submit, name: a2, expect: { diagnostics: [{ level: error, marks: $b }, { level: error, marks: $n }, { level: error, marks: $n }, { level: error, marks: $b }] } }
+    - { do: submit, name: a3, expect: { diagnostics: [{ level: error, marks: $b }, { level: error, marks: $n }, { level: error, marks: $n }, { level: error, marks: $b }] } }
     - do: submit
       name: a5
       expect:
-          shows: "true 2 [answer] [answer] [answer] [answer] [answer] 1 1 1 0 1"
+          shows: "true 2 [answer] ⟦⟧ [answer] ⟦⟧ [answer] ⟦⟧ [answer] [answer] ⟦⟧ 1 1 1 0 1"
           diagnostics:
-              - { level: warning, marks: $b }
-              - { level: warning, marks: $n }
-              - { level: warning, marks: $n }
-              - { level: warning, marks: $b }
+              - { level: error, marks: $b }
+              - { level: error, marks: $n }
+              - { level: error, marks: $n }
+              - { level: error, marks: $b }
 expectedFailures:
     js:
-        ref: "#3210"
-        reason: "the warnings mark the whole award, <boolean> or <when>"
+        ref: "#3311, #3210"
+        reason: "a warning, with no error box; the warnings mark the whole award, <boolean> or <when>"
         fails:
-            - 'no warning at "$b'
-            - 'no warning at "$n'
-            - 'unexpected warning doenet-w0203 at "<award>$b = 1</award>'
-            - 'unexpected warning doenet-w0203 at "<award>$n + 0</award>'
-            - 'unexpected warning doenet-w0203 at "<boolean>$n + 0</boolean>'
-            - 'unexpected warning doenet-w0203 at "<when>not ($b = 1)</when>'
+            - 'after the load: shows'
+            - 'no error at "$b"'
+            - 'no error at "$n"'
+            - 'unexpected warning doenet-w0203 at "<award>$b = 1</award>"'
+            - 'unexpected warning doenet-w0203 at "<award>$n + 0</award>"'
+            - 'unexpected warning doenet-w0203 at "<boolean>$n + 0</boolean>"'
+            - 'unexpected warning doenet-w0203 at "<when>not ($b = 1)</when>"'
+            - 'after step 9 (submit): shows'
+            - 'after step 17 (submit): shows'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$b"'
+            - 'no error at "$n"'
+            - 'unexpected warning doenet-w0203 at "$b"'
+            - 'unexpected warning doenet-w0203 at "$n"'
+            - 'after step 9 (submit): shows'
+            - 'after step 17 (submit): shows'
 ```
 
 ```yaml case
@@ -3673,32 +3995,43 @@ doenetML: |
     <answer name="a"><booleanInput name="bi"/><award><when>$bi = not ($b = 1)</when></award></answer>
     <p>$a.creditAchieved</p>
 expect:
-    shows: "true [answer] 0"
+    shows: "true [answer] ⟦⟧ 0"
     diagnostics:
-        - { level: warning, marks: $b }
+        - { level: error, marks: $b }
 steps:
-    - { do: setBoolean, name: bi, value: true, expect: { diagnostics: [{ level: warning, marks: $b }] } }
+    - { do: setBoolean, name: bi, value: true, expect: { diagnostics: [{ level: error, marks: $b }] } }
     - do: submit
       name: a
       expect:
-          shows: "true [answer] 1"
+          shows: "true [answer] ⟦⟧ 1"
           diagnostics:
-              - { level: warning, marks: $b }
-    - { do: setBoolean, name: bi, value: false, expect: { diagnostics: [{ level: warning, marks: $b }] } }
+              - { level: error, marks: $b }
+    - { do: setBoolean, name: bi, value: false, expect: { diagnostics: [{ level: error, marks: $b }] } }
     - do: submit
       name: a
       expect:
-          shows: "true [answer] 0"
+          shows: "true [answer] ⟦⟧ 0"
           diagnostics:
-              - { level: warning, marks: $b }
+              - { level: error, marks: $b }
 expectedFailures:
     js:
-        ref: "#3565"
-        reason: "a boolean compared with logic in brackets is never equal; the warning marks the whole <when> (#3210)"
+        ref: "#3311, #3565"
+        reason: "a warning, with no error box; a boolean compared with logic in brackets is never equal; the warning marks the whole <when> (#3210)"
         fails:
-            - 'no warning at "$b'
-            - 'unexpected warning doenet-w0203 at "<when>$bi = not ($b = 1)</when>'
-            - "after step 2 (submit): shows"
+            - 'after the load: shows'
+            - 'no error at "$b"'
+            - 'unexpected warning doenet-w0203 at "<when>$bi = not ($b = 1)</when>"'
+            - 'after step 2 (submit): shows'
+            - 'after step 4 (submit): shows'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$b"'
+            - 'unexpected warning doenet-w0203 at "$b"'
+            - 'after step 2 (submit): shows'
+            - 'after step 4 (submit): shows'
 ```
 
 ```yaml case
@@ -3707,18 +4040,37 @@ doenetML: |
     <setup><boolean name="b">true</boolean><boolean name="f">false</boolean><function name="fn">$b x</function></setup>
     <p><isNumber>$b</isNumber>|<count>$b $f</count>|<max>$b 3</max>|<mean>$b 3</mean>|<interval>($f, $b)</interval>|<matrix><row>$b $f</row></matrix>|$fn.formula</p>
 expect:
-    shows: 'false|2|\operatorname{max}(＿, 3)|\frac{＿ + 3}{2}|(＿, ＿)|\begin{bmatrix} ＿ & ＿ \end{bmatrix}|＿ x'
+    shows: '⟦⟧ false ⟦⟧|2 ⟦⟧ ⟦⟧|\operatorname{max}(＿, 3) ⟦⟧|\frac{＿ + 3}{2} ⟦⟧|(＿, ＿) ⟦⟧ ⟦⟧|\begin{bmatrix} ＿ & ＿ \end{bmatrix} ⟦⟧ ⟦⟧|＿ x'
     diagnostics:
-        - { level: warning, marks: $b, code: doenet-w0203 }
-        - { level: warning, marks: $b, code: doenet-w0203 }
-        - { level: warning, marks: $b, code: doenet-w0203 }
-        - { level: warning, marks: $b, code: doenet-w0203 }
-        - { level: warning, marks: $b, code: doenet-w0203 }
-        - { level: warning, marks: $b, code: doenet-w0203 }
-        - { level: warning, marks: $b, code: doenet-w0203 }
-        - { level: warning, marks: $f, code: doenet-w0203 }
-        - { level: warning, marks: $f, code: doenet-w0203 }
-        - { level: warning, marks: $f, code: doenet-w0203 }
+        - { level: error, marks: $b }
+        - { level: error, marks: $b }
+        - { level: error, marks: $b }
+        - { level: error, marks: $b }
+        - { level: error, marks: $b }
+        - { level: error, marks: $b }
+        - { level: error, marks: $b }
+        - { level: error, marks: $f }
+        - { level: error, marks: $f }
+        - { level: error, marks: $f }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$b"'
+            - 'no error at "$f"'
+            - 'unexpected warning doenet-w0203 at "$b"'
+            - 'unexpected warning doenet-w0203 at "$f"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$b"'
+            - 'no error at "$f"'
+            - 'unexpected warning doenet-w0203 at "$b"'
+            - 'unexpected warning doenet-w0203 at "$f"'
 ```
 
 ```yaml case
@@ -3726,10 +4078,10 @@ name: an entry of a list of booleans in a math is a type mix, and a math input b
 principle: INTERACTION-1.1
 doenetML: <p name="q"><list name="bl" type="boolean">true false true</list></p><p name="p"><math>$bl[1]</math></p><mathInput name="i" bindValueTo="$bl[1]"/><mathInput name="free"/>
 expect:
-    showsOf: [{ name: q, shows: "true, false, true" }, { name: p, shows: ＿ }]
+    showsOf: [{ name: q, shows: "true, false, true" }, { name: p, shows: "＿ ⟦⟧" }]
     diagnostics:
-        - { level: warning, marks: "$bl[1]", code: doenet-w0203 }
-        - { level: warning, marks: "$bl[1]", code: doenet-w0203 }
+        - { level: error, marks: "$bl[1]" }
+        - { level: error, marks: "$bl[1]" }
 steps:
     - do: typeMath
       name: i
@@ -3737,8 +4089,8 @@ steps:
       expect:
           showsOf: [{ name: q, shows: "true, false, true" }]
           diagnostics:
-              - { level: warning, marks: "$bl[1]", code: doenet-w0203 }
-              - { level: warning, marks: "$bl[1]", code: doenet-w0203 }
+              - { level: error, marks: "$bl[1]" }
+              - { level: error, marks: "$bl[1]" }
     - do: typeMath
       name: free
       value: "5"
@@ -3746,12 +4098,27 @@ steps:
           references: [{ ref: $free, value: 5 }]
           showsOf: [{ name: q, shows: "true, false, true" }]
           diagnostics:
-              - { level: warning, marks: "$bl[1]", code: doenet-w0203 }
-              - { level: warning, marks: "$bl[1]", code: doenet-w0203 }
+              - { level: error, marks: "$bl[1]" }
+              - { level: error, marks: "$bl[1]" }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: p shows'
+            - 'no error at "$bl[1]"'
+            - 'unexpected warning doenet-w0203 at "$bl[1]"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: p shows'
+            - 'no error at "$bl[1]"'
+            - 'unexpected warning doenet-w0203 at "$bl[1]"'
 ```
 
 ```yaml case
-name: logic over a type mix in a boolean, a hide and a condition has a blank in its place
+name: logic over a type mix has a blank in its place in a boolean; a hide holding one is read as not written, and a case whose condition holds one isn't shown
 principle: VALUES-1.3
 doenetML: |
     <setup><boolean name="b">true</boolean><number name="n">2</number></setup>
@@ -3759,29 +4126,39 @@ doenetML: |
     <p hide="not ($b = 1)">x1</p><p hide="$b = 1">x2</p><p hide="not $n">x3</p><p hide="$n">x4</p>
     <conditionalContent><case condition="not ($b = 1)">A</case><else>B</else></conditionalContent>
 expect:
-    shows: "true|true x2 x4 A"
+    shows: "true ⟦⟧|true ⟦⟧ x1 ⟦⟧ x2 ⟦⟧ x3 ⟦⟧ x4 ⟦⟧ B ⟦⟧"
     diagnostics:
-        - { level: warning, marks: $b }
-        - { level: warning, marks: $n }
-        - { level: warning, marks: $b }
-        - { level: warning, marks: $b }
-        - { level: warning, marks: $n }
-        - { level: warning, marks: $n }
-        - { level: warning, marks: $b }
+        - { level: error, marks: $b }
+        - { level: error, marks: $n }
+        - { level: error, marks: $b }
+        - { level: error, marks: $b }
+        - { level: error, marks: $n }
+        - { level: error, marks: $n }
+        - { level: error, marks: $b }
 expectedFailures:
     js:
-        ref: "#3210"
-        reason: "the warnings mark the whole <boolean> or attribute"
+        ref: "#3311, #3210"
+        reason: "a warning, with no error box; the warnings mark the whole <boolean> or attribute"
         fails:
-            - 'after the load: no warning at "$b"'
-            - 'after the load: no warning at "$n"'
-            - 'after the load: unexpected warning doenet-w0203 at "<boolean>not ($b = 1)</boolean>"'
-            - 'after the load: unexpected warning doenet-w0203 at "<boolean>not $n</boolean>"'
-            - 'after the load: unexpected warning doenet-w0203 at "hide=\"not ($b = 1)\""'
-            - 'after the load: unexpected warning doenet-w0203 at "hide=\"$b = 1\""'
-            - 'after the load: unexpected warning doenet-w0203 at "hide=\"not $n\""'
-            - 'after the load: unexpected warning doenet-w0203 at "hide=\"$n\""'
-            - 'after the load: unexpected warning doenet-w0203 at "condition=\"not ($b = 1)\""'
+            - 'after the load: shows'
+            - 'no error at "$b"'
+            - 'no error at "$n"'
+            - 'unexpected warning doenet-w0203 at "<boolean>not ($b = 1)</boolean>"'
+            - 'unexpected warning doenet-w0203 at "<boolean>not $n</boolean>"'
+            - 'unexpected warning doenet-w0203 at "hide=\"not ($b = 1)\""'
+            - 'unexpected warning doenet-w0203 at "hide=\"$b = 1\""'
+            - 'unexpected warning doenet-w0203 at "hide=\"not $n\""'
+            - 'unexpected warning doenet-w0203 at "hide=\"$n\""'
+            - 'unexpected warning doenet-w0203 at "condition=\"not ($b = 1)\""'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$b"'
+            - 'no error at "$n"'
+            - 'unexpected warning doenet-w0203 at "$b"'
+            - 'unexpected warning doenet-w0203 at "$n"'
 ```
 
 ```yaml case
@@ -3792,55 +4169,79 @@ doenetML: |
     <conditionalContent><case condition="1">A</case><else>B</else></conditionalContent>
     <answer name="a"><award><when>not 1</when></award></answer><p name="c">$a.creditAchieved</p>
 expect:
-    shows: "true|true|true|false|false x1 ⟦⟧ x2 ⟦⟧ B ⟦⟧ [answer] 0"
+    shows: "true ⟦⟧|true ⟦⟧|true ⟦⟧|false ⟦⟧|false ⟦⟧ x1 ⟦⟧ x2 ⟦⟧ B ⟦⟧ [answer] ⟦⟧ 0"
     diagnostics:
-        - { level: warning, marks: <boolean>not 1</boolean> }
-        - { level: warning, marks: <boolean>not 0</boolean> }
-        - { level: warning, marks: <boolean>1 or true</boolean> }
-        - { level: warning, marks: <boolean>1 and true</boolean> }
-        - { level: warning, marks: <boolean>2</boolean> }
+        - { level: error, marks: <boolean>not 1</boolean> }
+        - { level: error, marks: <boolean>not 0</boolean> }
+        - { level: error, marks: <boolean>1 or true</boolean> }
+        - { level: error, marks: <boolean>1 and true</boolean> }
+        - { level: error, marks: <boolean>2</boolean> }
         - { level: error, marks: 'hide="not 1"' }
         - { level: error, marks: 'hide="1"' }
         - { level: error, marks: 'condition="1"' }
-        - { level: warning, marks: <when>not 1</when> }
+        - { level: error, marks: <when>not 1</when> }
 steps:
     - do: submit
       name: a
       expect:
           showsOf: [{ name: c, shows: "1" }]
           diagnostics:
-              - { level: warning, marks: <boolean>not 1</boolean> }
-              - { level: warning, marks: <boolean>not 0</boolean> }
-              - { level: warning, marks: <boolean>1 or true</boolean> }
-              - { level: warning, marks: <boolean>1 and true</boolean> }
-              - { level: warning, marks: <boolean>2</boolean> }
+              - { level: error, marks: <boolean>not 1</boolean> }
+              - { level: error, marks: <boolean>not 0</boolean> }
+              - { level: error, marks: <boolean>1 or true</boolean> }
+              - { level: error, marks: <boolean>1 and true</boolean> }
+              - { level: error, marks: <boolean>2</boolean> }
               - { level: error, marks: 'hide="not 1"' }
               - { level: error, marks: 'hide="1"' }
               - { level: error, marks: 'condition="1"' }
-              - { level: warning, marks: <when>not 1</when> }
+              - { level: error, marks: <when>not 1</when> }
 expectedFailures:
     js:
-        ref: "#5234"
-        reason: "a warning at hide and condition, with no error box"
+        ref: "#3311, #5234"
+        reason: "a warning, with no error box; a warning at hide and condition, with no error box"
         fails:
-            - "after the load: shows"
+            - 'after the load: shows'
+            - 'no error at "<boolean>not 1</boolean>"'
+            - 'no error at "<boolean>not 0</boolean>"'
+            - 'no error at "<boolean>1 or true</boolean>"'
+            - 'no error at "<boolean>1 and true</boolean>"'
+            - 'no error at "<boolean>2</boolean>"'
             - 'no error at "hide=\"not 1\""'
             - 'no error at "hide=\"1\""'
             - 'no error at "condition=\"1\""'
+            - 'no error at "<when>not 1</when>"'
+            - 'unexpected warning doenet-w0203 at "<boolean>not 1</boolean>"'
+            - 'unexpected warning doenet-w0203 at "<boolean>not 0</boolean>"'
+            - 'unexpected warning doenet-w0203 at "<boolean>1 or true</boolean>"'
+            - 'unexpected warning doenet-w0203 at "<boolean>1 and true</boolean>"'
+            - 'unexpected warning doenet-w0203 at "<boolean>2</boolean>"'
             - 'unexpected warning doenet-w0203 at "hide=\"not 1\""'
             - 'unexpected warning doenet-w0203 at "hide=\"1\""'
             - 'unexpected warning doenet-w0203 at "condition=\"1\""'
+            - 'unexpected warning doenet-w0203 at "<when>not 1</when>"'
     cells:
-        ref: "#5234"
-        reason: "a warning at hide and condition, with no error box"
+        ref: "#3311, #5234"
+        reason: "a warning, with no error box; a warning at hide and condition, with no error box"
         fails:
-            - "after the load: shows"
+            - 'after the load: shows'
+            - 'no error at "<boolean>not 1</boolean>"'
+            - 'no error at "<boolean>not 0</boolean>"'
+            - 'no error at "<boolean>1 or true</boolean>"'
+            - 'no error at "<boolean>1 and true</boolean>"'
+            - 'no error at "<boolean>2</boolean>"'
             - 'no error at "hide=\"not 1\""'
             - 'no error at "hide=\"1\""'
             - 'no error at "condition=\"1\""'
+            - 'no error at "<when>not 1</when>"'
+            - 'unexpected warning doenet-w0203 at "<boolean>not 1</boolean>"'
+            - 'unexpected warning doenet-w0203 at "<boolean>not 0</boolean>"'
+            - 'unexpected warning doenet-w0203 at "<boolean>1 or true</boolean>"'
+            - 'unexpected warning doenet-w0203 at "<boolean>1 and true</boolean>"'
+            - 'unexpected warning doenet-w0203 at "<boolean>2</boolean>"'
             - 'unexpected warning doenet-w0203 at "hide=\"not 1\""'
             - 'unexpected warning doenet-w0203 at "hide=\"1\""'
             - 'unexpected warning doenet-w0203 at "condition=\"1\""'
+            - 'unexpected warning doenet-w0203 at "<when>not 1</when>"'
 ```
 
 ```yaml case
@@ -3869,24 +4270,24 @@ doenetML: |
     <p name="p">$a.creditAchieved</p>
 expect:
     showsOf: [{ name: p, shows: "0" }]
-    diagnostics: [{ level: warning, marks: $b }]
+    diagnostics: [{ level: error, marks: $b }]
 steps:
-    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "1" }], diagnostics: [{ level: warning, marks: $b }] } }
-    - { do: setBoolean, name: bi, value: true, expect: { diagnostics: [{ level: warning, marks: $b }] } }
-    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "0" }], diagnostics: [{ level: warning, marks: $b }] } }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "1" }], diagnostics: [{ level: error, marks: $b }] } }
+    - { do: setBoolean, name: bi, value: true, expect: { diagnostics: [{ level: error, marks: $b }] } }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "0" }], diagnostics: [{ level: error, marks: $b }] } }
 expectedFailures:
     js:
-        ref: "#3210"
-        reason: "the warning marks the whole <boolean>"
+        ref: "#3311, #3210"
+        reason: "a warning, with no error box; the warning marks the whole <boolean>"
         fails:
-            - 'after the load: no warning at "$b"'
-            - 'after the load: unexpected warning doenet-w0203 at "<boolean name=\"c\">$b = 1</boolean>"'
-            - 'after step 1 (submit): no warning at "$b"'
-            - 'after step 1 (submit): unexpected warning doenet-w0203 at "<boolean name=\"c\">$b = 1</boolean>"'
-            - 'after step 2 (setBoolean): no warning at "$b"'
-            - 'after step 2 (setBoolean): unexpected warning doenet-w0203 at "<boolean name=\"c\">$b = 1</boolean>"'
-            - 'after step 3 (submit): no warning at "$b"'
-            - 'after step 3 (submit): unexpected warning doenet-w0203 at "<boolean name=\"c\">$b = 1</boolean>"'
+            - 'no error at "$b"'
+            - 'unexpected warning doenet-w0203 at "<boolean name=\"c\">$b = 1</boolean>"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'no error at "$b"'
+            - 'unexpected warning doenet-w0203 at "$b"'
 ```
 
 ```yaml case
@@ -3895,25 +4296,39 @@ doenetML: |
     <setup><text name="t">true</text><label name="lb">true</label></setup><textInput name="ti" prefill="true"/>
     <p name="p"><boolean>$t and true</boolean>|<boolean><text>true</text></boolean>|<boolean>$ti</boolean>|<boolean>$lb</boolean>|<boolean>not ($t = true)</boolean></p>
 expect:
-    showsOf: [{ name: p, shows: "false|false|false|false|false" }]
+    showsOf: [{ name: p, shows: "false ⟦⟧|false ⟦⟧|false ⟦⟧|false ⟦⟧|false" }]
     diagnostics:
-        - { level: warning, marks: $t }
-        - { level: warning, marks: <text>true</text> }
-        - { level: warning, marks: $ti }
-        - { level: warning, marks: $lb }
+        - { level: error, marks: $t }
+        - { level: error, marks: <text>true</text> }
+        - { level: error, marks: $ti }
+        - { level: error, marks: $lb }
 expectedFailures:
     js:
-        ref: "#3210"
-        reason: "the warning marks the whole <boolean>"
+        ref: "#3311, #3210"
+        reason: "a warning, with no error box; the warning marks the whole <boolean>"
         fails:
-            - 'after the load: no warning at "$t"'
-            - 'after the load: no warning at "<text>true</text>"'
-            - 'after the load: no warning at "$ti"'
-            - 'after the load: no warning at "$lb"'
-            - 'after the load: unexpected warning doenet-w0203 at "<boolean>$t and true</boolean>"'
-            - 'after the load: unexpected warning doenet-w0203 at "<boolean><text>true</text></boolean>"'
-            - 'after the load: unexpected warning doenet-w0203 at "<boolean>$ti</boolean>"'
-            - 'after the load: unexpected warning doenet-w0203 at "<boolean>$lb</boolean>"'
+            - 'after the load: p shows'
+            - 'no error at "$t"'
+            - 'no error at "<text>true</text>"'
+            - 'no error at "$ti"'
+            - 'no error at "$lb"'
+            - 'unexpected warning doenet-w0203 at "<boolean>$t and true</boolean>"'
+            - 'unexpected warning doenet-w0203 at "<boolean><text>true</text></boolean>"'
+            - 'unexpected warning doenet-w0203 at "<boolean>$ti</boolean>"'
+            - 'unexpected warning doenet-w0203 at "<boolean>$lb</boolean>"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: p shows'
+            - 'no error at "$t"'
+            - 'no error at "<text>true</text>"'
+            - 'no error at "$ti"'
+            - 'no error at "$lb"'
+            - 'unexpected warning doenet-w0203 at "$t"'
+            - 'unexpected warning doenet-w0203 at "<text>true</text>"'
+            - 'unexpected warning doenet-w0203 at "$ti"'
+            - 'unexpected warning doenet-w0203 at "$lb"'
 ```
 
 ```yaml case
@@ -3925,27 +4340,25 @@ doenetML: |
     <p name="p">$a.creditAchieved $b.creditAchieved</p>
 expect:
     showsOf: [{ name: p, shows: "0 0" }]
-    diagnostics: [{ level: warning, marks: $t }]
+    diagnostics: [{ level: error, marks: $t }]
 steps:
-    - { do: typeMath, name: mi, value: "1", expect: { diagnostics: [{ level: warning, marks: $t }] } }
-    - { do: typeMath, name: mj, value: "1", expect: { diagnostics: [{ level: warning, marks: $t }] } }
-    - { do: submit, name: a, expect: { diagnostics: [{ level: warning, marks: $t }] } }
-    - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "0 1" }], diagnostics: [{ level: warning, marks: $t }] } }
+    - { do: typeMath, name: mi, value: "1", expect: { diagnostics: [{ level: error, marks: $t }] } }
+    - { do: typeMath, name: mj, value: "1", expect: { diagnostics: [{ level: error, marks: $t }] } }
+    - { do: submit, name: a, expect: { diagnostics: [{ level: error, marks: $t }] } }
+    - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "0 1" }], diagnostics: [{ level: error, marks: $t }] } }
 expectedFailures:
     js:
-        ref: "#3210"
-        reason: "the warning marks the whole <when>"
+        ref: "#3311, #3210"
+        reason: "a warning, with no error box; the warning marks the whole <when>"
         fails:
-            - 'after the load: no warning at "$t"'
-            - 'after the load: unexpected warning doenet-w0203 at "<when>$t</when>"'
-            - 'after step 1 (typeMath): no warning at "$t"'
-            - 'after step 1 (typeMath): unexpected warning doenet-w0203 at "<when>$t</when>"'
-            - 'after step 2 (typeMath): no warning at "$t"'
-            - 'after step 2 (typeMath): unexpected warning doenet-w0203 at "<when>$t</when>"'
-            - 'after step 3 (submit): no warning at "$t"'
-            - 'after step 3 (submit): unexpected warning doenet-w0203 at "<when>$t</when>"'
-            - 'after step 4 (submit): no warning at "$t"'
-            - 'after step 4 (submit): unexpected warning doenet-w0203 at "<when>$t</when>"'
+            - 'no error at "$t"'
+            - 'unexpected warning doenet-w0203 at "<when>$t</when>"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'no error at "$t"'
+            - 'unexpected warning doenet-w0203 at "$t"'
 ```
 
 ```yaml case
@@ -3957,35 +4370,39 @@ steps:
 ```
 
 ```yaml case
-name: a boolean input bound to a text or a number by bindValueTo is bound to a type mix, with a warning, and checking it snaps back
+name: a boolean input bound to a text or a number by bindValueTo is a type mix, an error, and is bound to nothing, so it keeps what is checked
 principle: INTERACTION-1.1
 doenetML: <setup><text name="t">true</text><number name="n">1</number></setup><booleanInput name="a" bindValueTo="$t"/><booleanInput name="b" bindValueTo="$n"/><booleanInput name="free"/><p>$t $n</p>
-expect: { shows: "[false] [false] [false] true 1", diagnostics: [{ level: warning, marks: $t }, { level: warning, marks: $n }] }
+expect: { shows: "[false] ⟦⟧ [false] ⟦⟧ [false] true 1", diagnostics: [{ level: error, marks: $t }, { level: error, marks: $n }] }
 steps:
-    - { do: setBoolean, name: free, value: true, expect: { shows: "[false] [false] [true] true 1", diagnostics: [{ level: warning, marks: $t }, { level: warning, marks: $n }] } }
-    - { do: setBoolean, name: a, value: true, expect: { shows: "[false] [false] [true] true 1", diagnostics: [{ level: warning, marks: $t }, { level: warning, marks: $n }] } }
-    - { do: setBoolean, name: b, value: true, expect: { shows: "[false] [false] [true] true 1", diagnostics: [{ level: warning, marks: $t }, { level: warning, marks: $n }] } }
+    - { do: setBoolean, name: free, value: true, expect: { shows: "[false] ⟦⟧ [false] ⟦⟧ [true] true 1", diagnostics: [{ level: error, marks: $t }, { level: error, marks: $n }] } }
+    - { do: setBoolean, name: a, value: true, expect: { shows: "[true] ⟦⟧ [false] ⟦⟧ [true] true 1", diagnostics: [{ level: error, marks: $t }, { level: error, marks: $n }] } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] ⟦⟧ [true] ⟦⟧ [true] true 1", diagnostics: [{ level: error, marks: $t }, { level: error, marks: $n }] } }
 expectedFailures:
     js:
-        ref: "#3210"
-        reason: "the warnings mark the whole attribute"
+        ref: "#3311, #3210"
+        reason: "a warning, with no error box; the warnings mark the whole attribute"
         fails:
-            - 'after the load: no warning at "$t"'
-            - 'after the load: no warning at "$n"'
-            - 'after the load: unexpected warning doenet-w0203 at "bindValueTo=\"$t\""'
-            - 'after the load: unexpected warning doenet-w0203 at "bindValueTo=\"$n\""'
-            - 'after step 1 (setBoolean): no warning at "$t"'
-            - 'after step 1 (setBoolean): no warning at "$n"'
-            - 'after step 1 (setBoolean): unexpected warning doenet-w0203 at "bindValueTo=\"$t\""'
-            - 'after step 1 (setBoolean): unexpected warning doenet-w0203 at "bindValueTo=\"$n\""'
-            - 'after step 2 (setBoolean): no warning at "$t"'
-            - 'after step 2 (setBoolean): no warning at "$n"'
-            - 'after step 2 (setBoolean): unexpected warning doenet-w0203 at "bindValueTo=\"$t\""'
-            - 'after step 2 (setBoolean): unexpected warning doenet-w0203 at "bindValueTo=\"$n\""'
-            - 'after step 3 (setBoolean): no warning at "$t"'
-            - 'after step 3 (setBoolean): no warning at "$n"'
-            - 'after step 3 (setBoolean): unexpected warning doenet-w0203 at "bindValueTo=\"$t\""'
-            - 'after step 3 (setBoolean): unexpected warning doenet-w0203 at "bindValueTo=\"$n\""'
+            - 'after the load: shows'
+            - 'no error at "$t"'
+            - 'no error at "$n"'
+            - 'unexpected warning doenet-w0203 at "bindValueTo=\"$t\""'
+            - 'unexpected warning doenet-w0203 at "bindValueTo=\"$n\""'
+            - 'after step 1 (setBoolean): shows'
+            - 'after step 2 (setBoolean): shows'
+            - 'after step 3 (setBoolean): shows'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$t"'
+            - 'no error at "$n"'
+            - 'unexpected warning doenet-w0203 at "$t"'
+            - 'unexpected warning doenet-w0203 at "$n"'
+            - 'after step 1 (setBoolean): shows'
+            - 'after step 2 (setBoolean): shows'
+            - 'after step 3 (setBoolean): shows'
 ```
 
 ```yaml case
@@ -3996,22 +4413,45 @@ doenetML: |
     <p name="r"><repeat for="$bl" valueName="v"><math>$v + 1</math></repeat></p>
 expect:
     showsOf:
-        - { name: p, shows: '＿|＿|＿ + 2|＿, 3|＿|false' }
-        - { name: r, shows: '＿ + 1, ＿ + 1' }
+        - { name: p, shows: '＿ ⟦⟧|＿ ⟦⟧|＿ + 2 ⟦⟧|＿, 3 ⟦⟧|＿ ⟦⟧|false ⟦⟧' }
+        - { name: r, shows: '＿ + 1 ⟦⟧, ＿ + 1 ⟦⟧' }
     diagnostics:
-        - { level: warning, marks: '$b' }
-        - { level: warning, marks: '$b' }
-        - { level: warning, marks: '$b' }
-        - { level: warning, marks: '$b' }
-        - { level: warning, marks: '$f' }
-        - { level: warning, marks: '$bl' }
-        - { level: warning, marks: '$v' }
+        - { level: error, marks: '$b' }
+        - { level: error, marks: '$b' }
+        - { level: error, marks: '$b' }
+        - { level: error, marks: '$b' }
+        - { level: error, marks: '$f' }
+        - { level: error, marks: '$bl' }
+        - { level: error, marks: '$v' }
 expectedFailures:
     js:
-        ref: "#3210"
-        reason: "a number computed from a blank is NaN"
+        ref: "#3311, #3210"
+        reason: "a warning, with no error box; a number computed from a blank is NaN"
         fails:
-            - "after the load: p shows"
+            - 'after the load: p shows'
+            - 'after the load: r shows'
+            - 'no error at "$b"'
+            - 'no error at "$f"'
+            - 'no error at "$bl"'
+            - 'no error at "$v"'
+            - 'unexpected warning doenet-w0203 at "$b"'
+            - 'unexpected warning doenet-w0203 at "$f"'
+            - 'unexpected warning doenet-w0203 at "$bl"'
+            - 'unexpected warning doenet-w0203 at "$v"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: r shows'
+            - 'no error at "$b"'
+            - 'no error at "$f"'
+            - 'no error at "$bl"'
+            - 'no error at "$v"'
+            - 'unexpected warning doenet-w0203 at "$b"'
+            - 'unexpected warning doenet-w0203 at "$f"'
+            - 'unexpected warning doenet-w0203 at "$bl"'
+            - 'unexpected warning doenet-w0203 at "$v"'
 ```
 
 ```yaml case
@@ -4022,15 +4462,32 @@ doenetML: |
     <p name="p"><point>$b</point>|<list type="point">(1,2) ($b, 1)</list>|<list type="point">(1,2) $b</list>|$pg.vertices[2]</p>
 expect:
     showsOf:
-        - { name: p, shows: '＿|(1,2), (＿,1)|(1,2), ＿|(＿,1)' }
-    renders: { P: { coords: [null, 2] }, Q: { coords: [null, 3] } }
+        - { name: p, shows: '＿ ⟦⟧|(1,2), (＿,1) ⟦⟧|(1,2), ＿ ⟦⟧|(＿,1)' }
+    renders: { P: { coords: [null, 2] }, Q: { coords: [0, 3] } }
     diagnostics:
-        - { level: warning, marks: '$b' }
-        - { level: warning, marks: '$b' }
-        - { level: warning, marks: '$b' }
-        - { level: warning, marks: '$b' }
-        - { level: warning, marks: '$b' }
-        - { level: warning, marks: '$b' }
+        - { level: error, marks: '$b' }
+        - { level: error, marks: '$b' }
+        - { level: error, marks: '$b' }
+        - { level: error, marks: '$b' }
+        - { level: error, marks: '$b' }
+        - { level: error, marks: '$b' }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box; an attribute that is one is read as a blank, not as not written"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: renders Q: coords'
+            - 'no error at "$b"'
+            - 'unexpected warning doenet-w0203 at "$b"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box; an attribute that is one is read as a blank, not as not written"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: renders Q: coords'
+            - 'no error at "$b"'
+            - 'unexpected warning doenet-w0203 at "$b"'
 ```
 
 ```yaml case
@@ -4039,24 +4496,33 @@ doenetML: |
     <setup><boolean name="b">true</boolean><number name="n">2</number></setup>
     <p><and>$n $b</and>|<or>$n $b</or>|<not>$n</not>|<boolean>$b and $n</boolean>|<boolean>$b and $n = 2</boolean>|<boolean><text>true</text> = true</boolean></p>
 expect:
-    shows: 'false|true|true|false|true|true'
+    shows: 'false ⟦⟧|true ⟦⟧|true ⟦⟧|false ⟦⟧|true|true'
     diagnostics:
-        - { level: warning, marks: '$n' }
-        - { level: warning, marks: '$n' }
-        - { level: warning, marks: '$n' }
-        - { level: warning, marks: '$n' }
+        - { level: error, marks: '$n' }
+        - { level: error, marks: '$n' }
+        - { level: error, marks: '$n' }
+        - { level: error, marks: '$n' }
 expectedFailures:
     js:
-        ref: "#3210"
-        reason: "the warnings mark the whole tag or attribute"
+        ref: "#3311, #3210"
+        reason: "a warning, with no error box; the warnings mark the whole tag or attribute"
         fails:
-            - 'after the load: no warning at "$n"'
-            - 'after the load: unexpected warning doenet-w0203 at "<not>$n</not>"'
-            - 'after the load: unexpected warning doenet-w0203 at "<boolean>$b and $n</boolean>"'
+            - 'after the load: shows'
+            - 'no error at "$n"'
+            - 'unexpected warning doenet-w0203 at "$n"'
+            - 'unexpected warning doenet-w0203 at "<not>$n</not>"'
+            - 'unexpected warning doenet-w0203 at "<boolean>$b and $n</boolean>"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$n"'
+            - 'unexpected warning doenet-w0203 at "$n"'
 ```
 
 ```yaml case
-name: a comparison of a boolean with a number, written there or by reference, is false, with a warning at what is mixed, and what the warning suggests works
+name: a comparison of a boolean with a number, written there or by reference, is false, with an error at what is mixed, and what the message suggests works
 principle: VALUES-1.3
 doenetML: |
     <setup><boolean name="b">true</boolean><number name="n">1</number><boolean name="c">$b = 1</boolean><number name="nb" convertBoolean>$b</number></setup>
@@ -4065,29 +4531,45 @@ doenetML: |
     <p name="q"><boolean><number convertBoolean>$b</number> = 1</boolean>|<boolean><number convertBoolean><boolean>true</boolean></number> = 1</boolean></p><p hide="$nb = 1">hidden</p>
 expect:
     showsOf:
-        - { name: p, shows: 'false|false|false|false|true' }
+        - { name: p, shows: 'false ⟦⟧|false ⟦⟧|false ⟦⟧|false ⟦⟧|true ⟦⟧' }
         - { name: c1, shows: 'false|false|false|false|true' }
         - { name: q, shows: 'true|true' }
     diagnostics:
-        - { level: warning, marks: '$b' }
-        - { level: warning, marks: '<boolean>1 = true</boolean>' }
-        - { level: warning, marks: '$b' }
-        - { level: warning, marks: '<number>1</number>' }
-        - { level: warning, marks: '<boolean>true</boolean>' }
-        - { level: warning, marks: '$b' }
+        - { level: error, marks: '$b' }
+        - { level: error, marks: '<boolean>1 = true</boolean>' }
+        - { level: error, marks: '$b' }
+        - { level: error, marks: '<number>1</number>' }
+        - { level: error, marks: '<boolean>true</boolean>' }
+        - { level: error, marks: '$b' }
 expectedFailures:
     js:
-        ref: "#3210"
-        reason: "the warnings mark the whole tag or attribute"
+        ref: "#3311, #3210"
+        reason: "a warning, with no error box; the warnings mark the whole tag or attribute"
         fails:
-            - 'after the load: no warning at "$b"'
-            - 'after the load: no warning at "<number>1</number>"'
-            - 'after the load: no warning at "<boolean>true</boolean>"'
-            - 'after the load: unexpected warning doenet-w0203 at "<boolean name=\"c\">$b = 1</boolean>"'
-            - 'after the load: unexpected warning doenet-w0203 at "<boolean>$b + 1 = 2</boolean>"'
-            - 'after the load: unexpected warning doenet-w0203 at "<boolean><number>1</number> = false</boolean>"'
-            - 'after the load: unexpected warning doenet-w0203 at "<boolean><boolean>true</boolean> = 1</boolean>"'
-            - 'after the load: unexpected warning doenet-w0203 at "<boolean>$b = 1 or true</boolean>"'
+            - 'after the load: p shows'
+            - 'no error at "$b"'
+            - 'no error at "<boolean>1 = true</boolean>"'
+            - 'no error at "<number>1</number>"'
+            - 'no error at "<boolean>true</boolean>"'
+            - 'unexpected warning doenet-w0203 at "<boolean name=\"c\">$b = 1</boolean>"'
+            - 'unexpected warning doenet-w0203 at "<boolean>1 = true</boolean>"'
+            - 'unexpected warning doenet-w0203 at "<boolean>$b + 1 = 2</boolean>"'
+            - 'unexpected warning doenet-w0203 at "<boolean><number>1</number> = false</boolean>"'
+            - 'unexpected warning doenet-w0203 at "<boolean><boolean>true</boolean> = 1</boolean>"'
+            - 'unexpected warning doenet-w0203 at "<boolean>$b = 1 or true</boolean>"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: p shows'
+            - 'no error at "$b"'
+            - 'no error at "<boolean>1 = true</boolean>"'
+            - 'no error at "<number>1</number>"'
+            - 'no error at "<boolean>true</boolean>"'
+            - 'unexpected warning doenet-w0203 at "$b"'
+            - 'unexpected warning doenet-w0203 at "<boolean>1 = true</boolean>"'
+            - 'unexpected warning doenet-w0203 at "<number>1</number>"'
+            - 'unexpected warning doenet-w0203 at "<boolean>true</boolean>"'
 ```
 
 ```yaml case
@@ -4099,25 +4581,49 @@ doenetML: |
     <p name="s"><math><number convertBoolean><boolean>true</boolean></number> + 1</math>|<boolean><math>3</math> != 0</boolean></p>
 expect:
     showsOf:
-        - { name: p, shows: '＿ + 1|false|false' }
-        - { name: g, shows: '＿ x|＿ y + 1' }
+        - { name: p, shows: '＿ + 1 ⟦⟧|false ⟦⟧|false ⟦⟧' }
+        - { name: g, shows: '＿ x ⟦⟧|＿ y + 1 ⟦⟧' }
         - { name: r, shows: 'true|3|2|true' }
         - { name: s, shows: '1 + 1|true' }
     diagnostics:
-        - { level: warning, marks: '<boolean name="q">true</boolean>' }
-        - { level: warning, marks: '<math name="w">3</math>' }
-        - { level: warning, marks: '<number name="z">2</number>' }
-        - { level: warning, marks: '<boolean name="h">true</boolean>' }
-        - { level: warning, marks: '<boolean>false</boolean>' }
+        - { level: error, marks: '<boolean name="q">true</boolean>' }
+        - { level: error, marks: '<math name="w">3</math>' }
+        - { level: error, marks: '<number name="z">2</number>' }
+        - { level: error, marks: '<boolean name="h">true</boolean>' }
+        - { level: error, marks: '<boolean>false</boolean>' }
 expectedFailures:
     js:
-        ref: "#3210"
-        reason: "the warnings mark the whole tag or attribute"
+        ref: "#3311, #3210"
+        reason: "a warning, with no error box; the warnings mark the whole tag or attribute"
         fails:
-            - 'after the load: no warning at "<math name=\"w\">3</math>"'
-            - 'after the load: no warning at "<number name=\"z\">2</number>"'
-            - 'after the load: unexpected warning doenet-w0203 at "<boolean><math name=\"w\">3</math></boolean>"'
-            - 'after the load: unexpected warning doenet-w0203 at "<boolean><number name=\"z\">2</number> = true</boolean>"'
+            - 'after the load: p shows'
+            - 'after the load: g shows'
+            - 'no error at "<boolean name=\"q\">true</boolean>"'
+            - 'no error at "<math name=\"w\">3</math>"'
+            - 'no error at "<number name=\"z\">2</number>"'
+            - 'no error at "<boolean name=\"h\">true</boolean>"'
+            - 'no error at "<boolean>false</boolean>"'
+            - 'unexpected warning doenet-w0203 at "<boolean name=\"q\">true</boolean>"'
+            - 'unexpected warning doenet-w0203 at "<boolean><math name=\"w\">3</math></boolean>"'
+            - 'unexpected warning doenet-w0203 at "<boolean><number name=\"z\">2</number> = true</boolean>"'
+            - 'unexpected warning doenet-w0203 at "<boolean name=\"h\">true</boolean>"'
+            - 'unexpected warning doenet-w0203 at "<boolean>false</boolean>"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: g shows'
+            - 'no error at "<boolean name=\"q\">true</boolean>"'
+            - 'no error at "<math name=\"w\">3</math>"'
+            - 'no error at "<number name=\"z\">2</number>"'
+            - 'no error at "<boolean name=\"h\">true</boolean>"'
+            - 'no error at "<boolean>false</boolean>"'
+            - 'unexpected warning doenet-w0203 at "<boolean name=\"q\">true</boolean>"'
+            - 'unexpected warning doenet-w0203 at "<math name=\"w\">3</math>"'
+            - 'unexpected warning doenet-w0203 at "<number name=\"z\">2</number>"'
+            - 'unexpected warning doenet-w0203 at "<boolean name=\"h\">true</boolean>"'
+            - 'unexpected warning doenet-w0203 at "<boolean>false</boolean>"'
 ```
 
 ```yaml case
@@ -4128,21 +4634,40 @@ doenetML: |
     <p name="q"><number convertBoolean>$bl[1]</number>|<boolean>$ml[1] != 0</boolean>|<boolean>$pl = $pm</boolean></p>
 expect:
     showsOf:
-        - { name: p, shows: '＿, ＿|false|false|false' }
+        - { name: p, shows: '＿, ＿ ⟦⟧|false ⟦⟧|false ⟦⟧|false ⟦⟧' }
         - { name: q, shows: '1|true|true' }
     diagnostics:
-        - { level: warning, marks: '$bl' }
-        - { level: warning, marks: '$ml' }
-        - { level: warning, marks: '$pl' }
-        - { level: warning, marks: '$vl' }
+        - { level: error, marks: '$bl' }
+        - { level: error, marks: '$ml' }
+        - { level: error, marks: '$pl' }
+        - { level: error, marks: '$vl' }
 expectedFailures:
     js:
-        ref: "#3210, #4509"
-        reason: "a warning marks the whole boolean, and a list of booleans among the items is one blank entry"
+        ref: "#3311, #3210, #4509"
+        reason: "a warning, with no error box; a warning marks the whole boolean, and a list of booleans among the items is one blank entry"
         fails:
-            - "after the load: p shows"
-            - 'after the load: no warning at "$ml"'
-            - 'after the load: unexpected warning doenet-w0203 at "<boolean>$ml</boolean>"'
+            - 'after the load: p shows'
+            - 'no error at "$bl"'
+            - 'no error at "$ml"'
+            - 'no error at "$pl"'
+            - 'no error at "$vl"'
+            - 'unexpected warning doenet-w0203 at "$bl"'
+            - 'unexpected warning doenet-w0203 at "<boolean>$ml</boolean>"'
+            - 'unexpected warning doenet-w0203 at "$pl"'
+            - 'unexpected warning doenet-w0203 at "$vl"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: p shows'
+            - 'no error at "$bl"'
+            - 'no error at "$ml"'
+            - 'no error at "$pl"'
+            - 'no error at "$vl"'
+            - 'unexpected warning doenet-w0203 at "$bl"'
+            - 'unexpected warning doenet-w0203 at "$ml"'
+            - 'unexpected warning doenet-w0203 at "$pl"'
+            - 'unexpected warning doenet-w0203 at "$vl"'
 ```
 
 ```yaml case
@@ -4155,20 +4680,28 @@ doenetML: |
     <p name="p"><boolean>$g0</boolean>|<math>$g0 + 1</math></p>
 expect:
     showsOf:
-        - { name: p, shows: 'false|x + 1' }
+        - { name: p, shows: 'false ⟦⟧|x + 1' }
     diagnostics: &d
-        - { level: warning, marks: '$g0' }
+        - { level: error, marks: '$g0' }
 steps:
-    - { do: setBoolean, name: bi, value: true, expect: { showsOf: [{ name: p, shows: 'false|x + 1' }], diagnostics: *d } }
+    - { do: setBoolean, name: bi, value: true, expect: { showsOf: [{ name: p, shows: 'false ⟦⟧|x + 1' }], diagnostics: *d } }
 expectedFailures:
     js:
-        ref: "#3210"
-        reason: "the warnings mark the whole tag or attribute"
+        ref: "#3311, #3210"
+        reason: "a warning, with no error box; the warnings mark the whole tag or attribute"
         fails:
-            - 'after the load: no warning at "$g0"'
-            - 'after the load: unexpected warning doenet-w0203 at "<boolean>$g0</boolean>"'
-            - 'after step 1 (setBoolean): no warning at "$g0"'
-            - 'after step 1 (setBoolean): unexpected warning doenet-w0203 at "<boolean>$g0</boolean>"'
+            - 'after the load: p shows'
+            - 'no error at "$g0"'
+            - 'unexpected warning doenet-w0203 at "<boolean>$g0</boolean>"'
+            - 'after step 1 (setBoolean): p shows'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: p shows'
+            - 'no error at "$g0"'
+            - 'unexpected warning doenet-w0203 at "$g0"'
+            - 'after step 1 (setBoolean): p shows'
 ```
 
 ```yaml case
@@ -4211,26 +4744,38 @@ doenetML: |
     <p name="q"><boolean copy="$c">$n</boolean>|<boolean copy="$c">$n > 1</boolean></p>
     <p name="r"><number copy="$k">$b</number>|<number copy="$k">$f</number>|<number copy="$e" convertBoolean>$b</number>|<number copy="$e" convertBoolean="TRUE">$f</number>|<number copy="$e">$b</number>|<number copy="$k" convertBoolean="false">$b</number></p>
 expect:
-    shows: 'hello hello hello [graph] false|true 1|0|1|0|＿|＿'
-    renders: { Q: { coords: [null, 2] }, R: { coords: [3, 2] } }
+    shows: 'hello hello ⟦⟧ hello ⟦⟧ [graph] ⟦⟧ false ⟦⟧|true 1|0|1|0|＿ ⟦⟧|＿ ⟦⟧'
+    renders: { Q: { coords: [1, 2] }, R: { coords: [3, 2] } }
     diagnostics:
-        - { level: warning, marks: '$n' }
-        - { level: warning, marks: '$b' }
-        - { level: warning, marks: '$b' }
-        - { level: warning, marks: '$n' }
-        - { level: warning, marks: '$b' }
-        - { level: warning, marks: '$b' }
+        - { level: error, marks: '$n' }
+        - { level: error, marks: '$b' }
+        - { level: error, marks: '$b' }
+        - { level: error, marks: '$n' }
+        - { level: error, marks: '$b' }
+        - { level: error, marks: '$b' }
 expectedFailures:
     js:
-        ref: "#3210"
-        reason: "the warnings mark the whole tag or attribute, and a number of a blank is NaN"
+        ref: "#3311, #3210"
+        reason: "a warning, with no error box, at the whole tag or attribute; an attribute that is one is read as a blank, not as not written, and a number of a blank is NaN"
         fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "$n"'
-            - 'after the load: no warning at "$b"'
-            - 'after the load: unexpected warning doenet-w0203 at "hide=\"$n\""'
-            - 'after the load: unexpected warning doenet-w0203 at "hide=\"$b = 1\""'
-            - 'after the load: unexpected warning doenet-w0203 at "<boolean copy=\"$c\">$n</boolean>"'
+            - 'after the load: shows'
+            - 'after the load: renders Q: coords'
+            - 'no error at "$n"'
+            - 'no error at "$b"'
+            - 'unexpected warning doenet-w0203 at "hide=\"$n\""'
+            - 'unexpected warning doenet-w0203 at "hide=\"$b = 1\""'
+            - 'unexpected warning doenet-w0203 at "$b"'
+            - 'unexpected warning doenet-w0203 at "<boolean copy=\"$c\">$n</boolean>"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box; an attribute that is one is read as a blank, not as not written"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: renders Q: coords'
+            - 'no error at "$n"'
+            - 'no error at "$b"'
+            - 'unexpected warning doenet-w0203 at "$n"'
+            - 'unexpected warning doenet-w0203 at "$b"'
 ```
 
 ```yaml case
@@ -4243,36 +4788,68 @@ expect: { shows: "1|0|1|2|1" }
 name: a number holding a boolean is a blank, in a paragraph, a text and a math that read it, and in its text
 principle: [VALUES-1.2, VALUES-2.3]
 doenetML: <setup><number name="n"><boolean>true</boolean></number></setup><p>$n|$n.text|<text>$n</text>|<math>$n</math></p>
-expect: { shows: ＿|＿|＿|＿, diagnostics: [{ level: warning, marks: <boolean>true</boolean> }] }
+expect: { shows: "⟦⟧ ＿|＿|＿|＿", diagnostics: [{ level: error, marks: <boolean>true</boolean> }] }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "<boolean>true</boolean>"'
+            - 'unexpected warning doenet-w0203 at "<boolean>true</boolean>"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "<boolean>true</boolean>"'
+            - 'unexpected warning doenet-w0203 at "<boolean>true</boolean>"'
 ```
 
 ```yaml case
-name: a literal number in an and, an or, a not, an xor, an iff or an implies is a blank, with a warning
+name: a literal number in an and, an or, a not, an xor, an iff or an implies is an error, with a blank there
 principle: VALUES-1.3
 doenetML: |
     <setup><boolean name="t">true</boolean><boolean name="n">false</boolean></setup>
     <p><and>1 $t</and>|<or>1 $n</or>|<not>1</not>|<xor>1 $t</xor>|<iff>1 $t</iff>|<implies>$t 1</implies></p>
 expect:
-    shows: "false|false|true|true|false|false"
+    shows: "false ⟦⟧|false ⟦⟧|true ⟦⟧|true ⟦⟧|false ⟦⟧|false ⟦⟧"
     diagnostics:
-        - { level: warning, marks: <and>1 $t</and>, code: doenet-w0203 }
-        - { level: warning, marks: <or>1 $n</or>, code: doenet-w0203 }
-        - { level: warning, marks: <not>1</not>, code: doenet-w0203 }
-        - { level: warning, marks: <xor>1 $t</xor>, code: doenet-w0203 }
-        - { level: warning, marks: <iff>1 $t</iff>, code: doenet-w0203 }
-        - { level: warning, marks: <implies>$t 1</implies>, code: doenet-w0203 }
+        - { level: error, marks: <and>1 $t</and> }
+        - { level: error, marks: <or>1 $n</or> }
+        - { level: error, marks: <not>1</not> }
+        - { level: error, marks: <xor>1 $t</xor> }
+        - { level: error, marks: <iff>1 $t</iff> }
+        - { level: error, marks: <implies>$t 1</implies> }
 expectedFailures:
-    cells:
-        ref: "#5596"
-        reason: "a number counts as true, with no warning"
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
         fails:
             - 'after the load: shows'
-            - 'after the load: no warning at "<and>1 $t</and>"'
-            - 'after the load: no warning at "<or>1 $n</or>"'
-            - 'after the load: no warning at "<not>1</not>"'
-            - 'after the load: no warning at "<xor>1 $t</xor>"'
-            - 'after the load: no warning at "<iff>1 $t</iff>"'
-            - 'after the load: no warning at "<implies>$t 1</implies>"'
+            - 'no error at "<and>1 $t</and>"'
+            - 'no error at "<or>1 $n</or>"'
+            - 'no error at "<not>1</not>"'
+            - 'no error at "<xor>1 $t</xor>"'
+            - 'no error at "<iff>1 $t</iff>"'
+            - 'no error at "<implies>$t 1</implies>"'
+            - 'unexpected warning doenet-w0203 at "<and>1 $t</and>"'
+            - 'unexpected warning doenet-w0203 at "<or>1 $n</or>"'
+            - 'unexpected warning doenet-w0203 at "<not>1</not>"'
+            - 'unexpected warning doenet-w0203 at "<xor>1 $t</xor>"'
+            - 'unexpected warning doenet-w0203 at "<iff>1 $t</iff>"'
+            - 'unexpected warning doenet-w0203 at "<implies>$t 1</implies>"'
+    cells:
+        ref: "#3311, #5596"
+        reason: "no error, and no error box; a number counts as true, with no warning"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "<and>1 $t</and>"'
+            - 'no error at "<or>1 $n</or>"'
+            - 'no error at "<not>1</not>"'
+            - 'no error at "<xor>1 $t</xor>"'
+            - 'no error at "<iff>1 $t</iff>"'
+            - 'no error at "<implies>$t 1</implies>"'
 ```
 
 ---

@@ -7,5 +7,4 @@
 copying/external_references.test.ts
 prefigure/formula-utils.test.ts
 prefigure/graph-prefigure-field.test.ts
-prefigure/graph-prefigure-geometry.test.ts
 prefigure/graph-prefigure-live-validation.test.ts

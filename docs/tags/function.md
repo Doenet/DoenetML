@@ -28,9 +28,9 @@ shows. A function written outside a graph draws its formula; most cases put the 
 or `variables` names another: written as text, as a `<math>`, or as a reference to a math or to
 another function, whose formula it then is. `$f.formula` is the formula. A function with no content
 is the function 0. A function of one variable has `numInputs` 1, and one whose formula is one value
-has `numOutputs` 1. A list among a formula's content (a `<list>`, a `<sequence>`) is a blank there,
-with a warning at it (LISTS-1.7). A function read where a math is read (the content of a `<math>`)
-is its formula (VALUES-1.1).
+has `numOutputs` 1. A list among a formula's content (a `<list>`, a `<sequence>`) is a type
+mismatch, an error at it, with a blank there (LISTS-1.7). A function read where a math is read (the
+content of a `<math>`) is its formula (VALUES-1.1).
 
 ```yaml case
 name: the formula, the number of inputs and of outputs
@@ -129,7 +129,7 @@ expectedFailures:
 
 ```yaml case
 principle: [LISTS-1.7, DIAGNOSTICS-2.1]
-name: a list written in a formula is a blank there, with a warning, and the function has no extrema
+name: a list written in a formula is an error, with a blank there, and the function has no extrema
 doenetML: |
     <setup><function name="f"><math>1</math><list type="number">3 1 2</list></function><function name="g"><math>1</math><sequence to="3"/></function><function name="h"><math>1</math><shuffle>1 2 3</shuffle></function><function name="k"><math>1</math><repeat for="1 2" valueName="v">$v</repeat></function></setup>
     <p name="p">$f.formula|$g.formula|$h.formula|$k.formula</p>
@@ -137,20 +137,32 @@ doenetML: |
 expect:
     showsOf: [{ name: p, shows: "1 ＿|1 ＿|1 ＿|1 ＿" }, { name: q, shows: "0 0 0 0" }]
     diagnostics:
-        - { level: warning, marks: '<list type="number">3 1 2</list>' }
-        - { level: warning, marks: '<sequence to="3"/>' }
-        - { level: warning, marks: '<shuffle>1 2 3</shuffle>' }
-        - { level: warning, marks: '<repeat for="1 2" valueName="v">$v</repeat>' }
+        - { level: error, marks: '<list type="number">3 1 2</list>' }
+        - { level: error, marks: '<sequence to="3"/>' }
+        - { level: error, marks: '<shuffle>1 2 3</shuffle>' }
+        - { level: error, marks: '<repeat for="1 2" valueName="v">$v</repeat>' }
 expectedFailures:
-    cells:
-        ref: "#5208"
-        reason: "read as a tuple, with no warning"
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
         fails:
-            - "after the load: p shows"
-            - 'after the load: no warning at "<list type=\"number\">3 1 2</list>"'
-            - 'after the load: no warning at "<sequence to=\"3\"/>"'
-            - 'after the load: no warning at "<shuffle>1 2 3</shuffle>"'
-            - 'after the load: no warning at "<repeat for=\"1 2\" valueName=\"v\">$v</repeat>"'
+            - 'no error at "<list type=\"number\">3 1 2</list>"'
+            - 'no error at "<sequence to=\"3\"/>"'
+            - 'no error at "<shuffle>1 2 3</shuffle>"'
+            - 'no error at "<repeat for=\"1 2\" valueName=\"v\">$v</repeat>"'
+            - 'unexpected warning doenet-w0203 at "<list type=\"number\">3 1 2</list>"'
+            - 'unexpected warning doenet-w0203 at "<sequence to=\"3\"/>"'
+            - 'unexpected warning doenet-w0203 at "<shuffle>1 2 3</shuffle>"'
+            - 'unexpected warning doenet-w0203 at "<repeat for=\"1 2\" valueName=\"v\">$v</repeat>"'
+    cells:
+        ref: "#3311, #5208"
+        reason: "no error, and no error box; read as a tuple, with no warning"
+        fails:
+            - 'after the load: p shows'
+            - 'no error at "<list type=\"number\">3 1 2</list>"'
+            - 'no error at "<sequence to=\"3\"/>"'
+            - 'no error at "<shuffle>1 2 3</shuffle>"'
+            - 'no error at "<repeat for=\"1 2\" valueName=\"v\">$v</repeat>"'
 ```
 
 ```yaml case
