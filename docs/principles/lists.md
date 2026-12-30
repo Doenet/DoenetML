@@ -10973,8 +10973,8 @@ as one blank),
 #4719 (both cores read an entry's property from the tag written, not the list's type: a rectangle's
 `width` in a list of polygons), #4717 (the cells core refuses a `<sort>` of a referenced list of
 objects), #5595 (the cells core refuses `matrix` and some other objects as a type, and takes some
-inputs). Open: which tags are built on which (#3867),
-#5862 (the JavaScript core: `draggable` of an entry written as text is false).
+inputs), #5862 (the JavaScript core: `draggable` of an entry written as text is false). Open: which
+tags are built on which (#3867).
 
 **Cases.**
 
