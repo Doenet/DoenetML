@@ -2541,7 +2541,9 @@ fn stray_labels_and_descriptions(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -
 ///   or a tag (#4024, #4137), and the `<cell>`s of a tabular's `<column>`,
 ///   at the column (`doenet-w0266`);
 /// - a `<cell>` or a `<row>` outside a table, and a `<table>`, a
-///   `<tabular>` or a `<spreadsheet>` in a paragraph (#4036);
+///   `<tabular>` or a `<spreadsheet>` in a paragraph (#4036), and so a
+///   `<chart>`, an `<orbitalDiagram>`, an `<orbitalDiagramInput>` or a
+///   `<subsetOfRealsInput>` (#5587);
 /// - a `<shortDescription>` in a paragraph, a `<div>`, a division or the
 ///   document (#4093);
 /// - a `<label>` in a paragraph or a `<div>`, which labels nothing there
@@ -2562,11 +2564,24 @@ fn misplaced_tables_and_descriptions(
         "tabular",
         "spreadsheet",
         "chart",
+        "orbitalDiagram",
+        "orbitalDiagramInput",
+        "subsetOfRealsInput",
         "shortDescription",
         "label",
     ];
     let el = |n: NodeId| (d.kind(n) == NodeKind::Element && !shown.contains(&n)).then(|| d.str(n));
-    if !NodeId::below(d.len()).any(|n| el(n).is_some_and(|t| WATCHED.contains(&t))) {
+    // An atom's diagram a reference puts in a paragraph (`$n.orbitalDiagram`),
+    // a block of its own as one written there is (orbitalDiagram.in-paragraph,
+    // #5587): the warning at the reference.
+    let diagram_ref = |n: NodeId| {
+        d.kind(n) == NodeKind::Macro
+            && !d.macro_has_index(n)
+            && matches!(d.macro_path(n), &[_, prop] if d.strings.get(prop) == "orbitalDiagram")
+    };
+    if !NodeId::below(d.len())
+        .any(|n| el(n).is_some_and(|t| WATCHED.contains(&t)) || diagram_ref(n))
+    {
         return Vec::new();
     }
     let parent = parents(d);
@@ -2616,6 +2631,22 @@ fn misplaced_tables_and_descriptions(
             )
         });
     };
+    let names = Names::default();
+    for n in NodeId::below(d.len()).filter(|&n| diagram_ref(n)) {
+        let &[name, _] = d.macro_path(n) else {
+            continue;
+        };
+        let atom = names
+            .only(d, d.strings.get(name))
+            .is_some_and(|x| d.str(x) == "atom");
+        if atom
+            && !in_setup(n)
+            && let Some(o) = owner(n)
+            && el(o) == Some("p")
+        {
+            invalid(n, o, &["`<orbitalDiagram>`".to_string()]);
+        }
+    }
     let mut others = Vec::new();
     for n in NodeId::below(d.len()) {
         let Some(t) = el(n) else { continue };
@@ -2670,8 +2701,17 @@ fn misplaced_tables_and_descriptions(
         let at_top = o.is_none() || o_tag == Some("document");
         match t {
             // A block of its own, drawn in a `<p>` with a warning at it
-            // (chart.diagnostics, #5250).
-            "table" | "tabular" | "spreadsheet" | "chart" if o_tag == Some("p") => {
+            // (chart.diagnostics, #5250; orbitalDiagram.in-paragraph,
+            // subsetOfRealsInput's, #5587).
+            "table"
+            | "tabular"
+            | "spreadsheet"
+            | "chart"
+            | "orbitalDiagram"
+            | "orbitalDiagramInput"
+            | "subsetOfRealsInput"
+                if o_tag == Some("p") =>
+            {
                 invalid(n, o.unwrap_or(n), &[format!("`<{t}>`")]);
             }
             // At the tag itself at the top level (#4036). One made from
