@@ -26,8 +26,9 @@ no `function` is (functionIterates.function). An iterate at which the function
 isn't defined (outside its `domain`, function.domain) is a blank (VALUES-1.2), and the iterates
 after it are the function applied to that blank, which VALUES-2.3 decides: a function's formula
 holds the blank as a part (`2 ＿` for `2x`), and a numerical function (`symbolic="false"`) gives a
-blank. From an initial value with a symbol in it, a numerical function's iterates are `NaN` (evaluate.symbolic).
-Read as numbers, in a number list or a `<number>`, each of them is a blank (VALUES-2.3).
+blank. Read as numbers, in a number list or a `<number>`, each of them is a blank (VALUES-2.3). From an
+initial value with a symbol in it, a numerical function's iterate, or each entry of one that is a tuple, is `NaN`
+where the symbol is left in it (evaluate.symbolic).
 
 ```yaml case
 name: the iterates, the final iterate, and with the initial value

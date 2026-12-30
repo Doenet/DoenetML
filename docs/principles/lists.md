@@ -10207,7 +10207,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a number, a point and a vector written with a comma in a graph, or a point holding such a math, aren't drawn, with a box each below the graph, and the rest is drawn
+name: a number, a point and a vector written with a comma in a graph, or a point holding such a math, are each an error and a blank, and the rest is drawn
 principle: [LISTS-1.7, DIAGNOSTICS-2.5]
 doenetML: |
     <graph name="g"><integer name="i">3,4</integer><point name="P">1, 2</point><vector name="v">1, 2</vector><point name="R">(1,2),(3,4)</point><point name="M"><math>1, 2</math></point><point name="Q">(3,4)</point></graph>

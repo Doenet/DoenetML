@@ -1171,7 +1171,7 @@ straight below its first, writes back the slope `Infinity` too, and the dragged 
 not placed again from the slope, through a reload as well. A point extending an endpoint (`<point extend="$s.endpoints[1]"/>`) is
 that endpoint, so dragging it is dragging that endpoint's handle: the endpoint moves alone and the
 other holds, also for a segment placed by a `slope`, a `length` or a `midpoint`. A `midpoint` that leaves the
-other endpoint blank (a `midpointOffset` of -1 or 1) stays as written through such a drag. A whole drag of a
+other endpoint blank (a `midpointOffset` of -1) stays as written through such a drag. A whole drag of a
 segment whose endpoint is written from a point that is constrained moves the segment by where that
 point lands, and one whose endpoint is written from a fixed point doesn't move (INTERACTION-1.4);
 its other endpoint can still be dragged alone. A point written from the segment's `midpoint`,

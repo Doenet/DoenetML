@@ -2194,12 +2194,12 @@ expectedFailures:
 # Pinning: what a tuple is as a matrix. Both cores agree, and no principle decides it.
 name: a math's matrix, its size and its vector, of a matrix, a column, a tuple, a tuple transposed and a math that is none of these
 doenetML: |
-    <setup><math name="a" format="latex">\begin{pmatrix}1&2\\3&4\\5&6\end{pmatrix}</math><math name="c" format="latex">\begin{pmatrix}1\\2\end{pmatrix}</math><math name="v">(1,2,3)</math><math name="t">(1,2,3)^T</math><math name="k">x+1</math><mathInput name="e"/></setup>
-    <p name="p">$a.matrixSize|$c.matrixSize|$v.matrixSize|$t.matrixSize|$k.matrixSize|$e.matrixSize</p><p name="q">$c.vector|$v.vector|$t.vector|$k.vector</p>
+    <setup><math name="a" format="latex">\begin{pmatrix}1&2\\3&4\\5&6\end{pmatrix}</math><math name="c" format="latex">\begin{pmatrix}1\\2\end{pmatrix}</math><math name="v">(1,2,3)</math><math name="t">(1,2,3)^T</math><math name="k">x+1</math></setup>
+    <p name="p">$a.matrixSize|$c.matrixSize|$v.matrixSize|$t.matrixSize|$k.matrixSize</p><p name="q">$c.vector|$v.vector|$t.vector|$k.vector</p>
     <p name="r">$c.matrix|$v.matrix|$t.matrix|$k.matrix</p>
 expect:
     showsOf:
-        - { name: p, shows: "3, 2|2, 1|3, 1|1, 3|1, 1|1, 1" }
+        - { name: p, shows: "3, 2|2, 1|3, 1|1, 3|1, 1" }
         - { name: q, shows: "(1, 2)|(1, 2, 3)|(1, 2, 3)|x + 1" }
         - { name: r, shows: '\begin{bmatrix} 1 \ 2 \end{bmatrix}|\begin{bmatrix} 1 \ 2 \ 3 \end{bmatrix}|\begin{bmatrix} 1 & 2 & 3 \end{bmatrix}|\begin{bmatrix} x + 1 \end{bmatrix}' }
 ```

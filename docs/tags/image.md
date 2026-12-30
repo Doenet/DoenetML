@@ -160,11 +160,12 @@ expect:
 (ATTRIBUTES-1.1). From each code, `$i.licenseNames` is the license's name and `$i.licenseUrls` the
 link to its deed: `CC-BY` is "Creative Commons Attribution", `CC0` is "CC0 1.0 Public Domain
 Dedication". A versioned license links to its version 4.0, or to the version `licenseVersion` names;
-a license that has no versions (`MIT`, `CC0`) ignores it.
+with only licenses that have no versions (`MIT`, `CC0`) it does nothing, with a warning at it (DIAGNOSTICS-2.8).
 What a `licenseVersion` that isn't a version does is open. A code that isn't a license code is an
 error at `licenseCodes`, and the image is made as if the attribute weren't written. With no codes,
 `licenseName` and `licenseUrl` give one license, in the same two lists: a name with no link has an empty one, and a link with
-no name is no license. With codes, neither is read.
+no name is no license, with a warning at the link. With codes, neither is used, with a warning at each
+(DIAGNOSTICS-2.8).
 
 What `$i.licenseCodes` reads back as, in which case, and the credit sentence the viewer draws in the
 image's description are open: the sentence needs a `renders` field.
@@ -209,15 +210,42 @@ expectedFailures:
 ```
 
 ```yaml case
-name: two codes give two licenses, a license with no versions ignores licenseVersion, and licenseName and licenseUrl are the one license only with no codes written
+name: two codes give two licenses, and with no codes licenseName and licenseUrl are the one license, its link empty with no licenseUrl
 doenetML: |
-    <setup><image name="a" licenseCodes="CC-BY-SA CC0" licenseVersion="3.0"/><image name="b" licenseCodes="MIT" licenseVersion="3.0"/><image name="c" licenseName="Mine" licenseUrl="https://example.com/l"/><image name="d" licenseCodes="CC-BY" licenseName="Mine" licenseUrl="https://example.com/l"/><image name="e" licenseName="Mine"/><image name="f" licenseUrl="https://example.com/l"/></setup>
-    <p name="p">[$a.licenseNames] [$b.licenseNames] [$c.licenseNames] [$d.licenseNames] [$e.licenseNames] [$f.licenseNames]</p>
-    <p name="q">[$a.licenseUrls] [$b.licenseUrls] [$c.licenseUrls] [$d.licenseUrls] [$e.licenseUrls] [$f.licenseUrls]</p>
+    <setup><image name="a" licenseCodes="CC-BY-SA CC0" licenseVersion="3.0"/><image name="b" licenseName="Mine" licenseUrl="https://example.com/l"/><image name="c" licenseName="Mine"/></setup>
+    <p name="p">[$a.licenseNames] [$b.licenseNames] [$c.licenseNames]</p><p name="q">[$a.licenseUrls] [$b.licenseUrls] [$c.licenseUrls]</p>
 expect:
     showsOf:
-        - { name: p, shows: "[Creative Commons Attribution-ShareAlike, CC0 1.0 Public Domain Dedication] [MIT License] [Mine] [Creative Commons Attribution] [Mine] []" }
-        - { name: q, shows: "[https://creativecommons.org/licenses/by-sa/3.0/, https://creativecommons.org/publicdomain/zero/1.0/] [https://opensource.org/license/mit] [https://example.com/l] [https://creativecommons.org/licenses/by/4.0/] [] []" }
+        - { name: p, shows: "[Creative Commons Attribution-ShareAlike, CC0 1.0 Public Domain Dedication] [Mine] [Mine]" }
+        - { name: q, shows: "[https://creativecommons.org/licenses/by-sa/3.0/, https://creativecommons.org/publicdomain/zero/1.0/] [https://example.com/l] []" }
+```
+
+```yaml case
+name: a licenseVersion with a license that has no versions, a licenseName and a licenseUrl beside a code, and a licenseUrl with no name do nothing, with a warning at each
+principle: [image.license, DIAGNOSTICS-2.8]
+doenetML: |
+    <setup><image name="a" licenseCodes="MIT" licenseVersion="3.0"/><image name="b" licenseCodes="CC-BY" licenseName="Mine" licenseUrl="https://example.com/b"/><image name="c" licenseUrl="https://example.com/c"/></setup>
+    <p name="p">[$a.licenseNames] [$b.licenseNames] [$c.licenseNames]</p><p name="q">[$a.licenseUrls] [$b.licenseUrls] [$c.licenseUrls]</p>
+expect:
+    showsOf: [{ name: p, shows: "[MIT License] [Creative Commons Attribution] []" }, { name: q, shows: "[https://opensource.org/license/mit] [https://creativecommons.org/licenses/by/4.0/] []" }]
+    diagnostics: [{ level: warning, marks: licenseVersion="3.0" }, { level: warning, marks: licenseName="Mine" }, { level: warning, marks: licenseUrl="https://example.com/b" }, { level: warning, marks: licenseUrl="https://example.com/c" }]
+expectedFailures:
+    js:
+        ref: "#3250"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "licenseVersion=\"3.0\""'
+            - 'after the load: no warning at "licenseName=\"Mine\""'
+            - 'after the load: no warning at "licenseUrl=\"https://example.com/b\""'
+            - 'after the load: no warning at "licenseUrl=\"https://example.com/c\""'
+    cells:
+        ref: "#3250"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "licenseVersion=\"3.0\""'
+            - 'after the load: no warning at "licenseName=\"Mine\""'
+            - 'after the load: no warning at "licenseUrl=\"https://example.com/b\""'
+            - 'after the load: no warning at "licenseUrl=\"https://example.com/c\""'
 ```
 
 ```yaml case

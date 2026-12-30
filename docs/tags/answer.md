@@ -9161,12 +9161,21 @@ expect:
 ```
 
 ```yaml case
-name: with submitLabel and submitLabelNoCorrectness both written, submitLabel is the label, on an answer, a container and the document, with the one warning
+name: with submitLabel and submitLabelNoCorrectness both written on the document, submitLabel is the label, with the one warning
 doenetML: |
     <document name="d" sectionWideCheckWork submitLabel="Go" submitLabelNoCorrectness="Guess"><answer>x</answer></document>
 expect:
     renders: { d: { checkWork: { label: Go } } }
     diagnostics: [{ level: warning, marks: submitLabelNoCorrectness="Guess" }]
+```
+
+```yaml case
+name: with submitLabel and submitLabelNoCorrectness both written on an answer or a problem, submitLabel is the label, with the one warning at each
+doenetML: |
+    <document name="d"><answer name="a" submitLabel="Go" submitLabelNoCorrectness="Guess">x</answer><problem name="q" sectionWideCheckWork submitLabel="Go on" submitLabelNoCorrectness="No"><answer>x</answer></problem></document>
+expect:
+    renders: { a: { checkWork: { label: Go } }, q: { checkWork: { label: Go on } } }
+    diagnostics: [{ level: warning, marks: submitLabelNoCorrectness="Guess" }, { level: warning, marks: submitLabelNoCorrectness="No" }]
 ```
 
 ### answer.label: an answer's `<label>` labels the answer, and its one input

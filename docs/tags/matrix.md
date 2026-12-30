@@ -25,7 +25,7 @@ several `<math>`s with nothing around them the last is used, with an info at eac
 (DIAGNOSTICS-2.1). A matrix with nothing in it and no size has no rows and no columns. Rows or
 columns in a `<group>`, or that a selection or a conditional shows, are the matrix's as if written
 in its place (PLACEMENT-1.1), and one in a `<setup>` isn't (PLACEMENT-1.4). A reference to a row in the matrix's
-own `<setup>` is that row (REFERENCES-1.5). A `<row>` in a `<setup>` outside a matrix is a `<tabular>`'s row, by where it is
+own `<setup>` is that row (REFERENCES-1.2). A `<row>` in a `<setup>` outside a matrix is a `<tabular>`'s row, by where it is
 written, so a reference to one in a matrix is ignored, with a warning at the reference (DIAGNOSTICS-2.1); a row
 of a matrix is written in a `<matrix>` there.
 
