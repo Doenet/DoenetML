@@ -2899,12 +2899,14 @@ describe("an open or a close step", () => {
         const step = (d: "open" | "close") =>
             ({ do: d, name: "x" }) as Extract<Step, { do: "open" | "close" }>;
         for (const core of ["js", "cells"] as const) {
-            expect(stepActions(core, step("open"), 3, "solution")).toEqual([
-                { componentIdx: 3, actionName: "revealSolution", args: {} },
-            ]);
-            expect(stepActions(core, step("close"), 3, "solution")).toEqual([
-                { componentIdx: 3, actionName: "closeSolution", args: {} },
-            ]);
+            for (const type of ["solution", "givenAnswer"]) {
+                expect(stepActions(core, step("open"), 3, type)).toEqual([
+                    { componentIdx: 3, actionName: "revealSolution", args: {} },
+                ]);
+                expect(stepActions(core, step("close"), 3, type)).toEqual([
+                    { componentIdx: 3, actionName: "closeSolution", args: {} },
+                ]);
+            }
             expect(stepActions(core, step("open"), 3, "section")).toEqual([
                 { componentIdx: 3, actionName: "revealSection", args: {} },
             ]);

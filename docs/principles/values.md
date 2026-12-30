@@ -3203,7 +3203,8 @@ steps:
 boolean. Nor is a point, a vector or an interval a number, or an interval a point or a vector. Where
 one is read as the other (in a tag's content, an operator, an attribute), it is a type mix. So is
 comparing a boolean with a number or a math (`$b = 1`, `$n = true`). Other values of different types
-compared, such as a point with a number, are only not equal.
+compared, such as a point with a number, are only not equal: `=` is `false` and `!=` is `true`, with
+no diagnostic.
 
 **A type mix, or type mismatch, is an error.** It is a value of one type where another is read that
 isn't made from it, here or by another principle, as a list in a math is (LISTS-1.7). What is made
@@ -3227,16 +3228,33 @@ whatever they do. What has the right type, and only a value could make unusable,
 `[5,6]` typed in a math input that a point reads leaves the point undrawn, and is an info, at load
 (DIAGNOSTICS-2.9).
 
-Two things look like a type mix and are warnings. A word or a symbol written as a `<boolean>`'s
-content that isn't `true` or `false`, alone or in an expression (`hello`, `ture`, `x + 1`), is
-content that can't be read (DIAGNOSTICS-2.1): `false`, with a warning at the `<boolean>`. An
-expression of numbers alone (`2*3`) is a number, a type mix. And a component with no value, such as
-a circle, read in a value tag is a blank (`false` in a `<boolean>`), with a warning at it. A
-container, such as a `<p>`, is a type mismatch (REFERENCES-1.3).
+**What can never work, whatever the values, is an error too** (DIAGNOSTICS-2.1). A type mix is one
+case of it. These are others, each an error at load at what can't work, with the blank, the `false` or
+the attribute read as not written that a type mix has:
+
+- **a component with no value,** such as a circle or a polyline, read where a value is: in a value
+  tag, a side of a comparison among them, or a label, or as a function's argument (among the items of
+  a list or an operator: LISTS-2.5 and LISTS-2.8). It is marked at the reference, or at the component
+  written there. A container, such as a `<p>`, is a type mismatch (REFERENCES-1.3);
+- **a word or a symbol that isn't `true` or `false`, read as a boolean:** in a `<boolean>`, a `<when>`,
+  a logic tag such as `<and>` or an entry of a list of booleans, alone or in an expression (`hello`,
+  `not x`, `x + 1`). It isn't true, so `hello` is `false` and `not x` is `true`. It is marked at the
+  tag. An expression of numbers alone (`2*3`) is a number, a type mix;
+- **ordering a text against a number or a math** (`<`, `>`, `≤`, `≥`), marked at the text;
+- **award content of another type than its input,** which can never earn credit: ANSWERS-1.3;
+- **one value compared with, or ordered against, a list of several:** LISTS-1.7.
+
+Content that can't be read stays a warning where it leaves a blank, as `<math>@</math>` does: the
+blank shows that something is missing. A word in a `<boolean>` leaves no blank. It shows `false`, as
+if it worked. Content that doesn't parse in a `<boolean>` or a `<when>` (`(true`, `true or`) is `false`
+with a warning (boolean.content); whether it should be an error is open (#3540).
+A blank in a side of a comparison (`2+ = 3`), or in the math an award holds (`x^`), is a math's, and
+follows the `<math>` rule: a warning (boolean.written-blanks, answer.compare). Unbalanced brackets
+among the operands of a logic tag, or the entries of a list of booleans, are ignored, a warning
+(LISTS-1.6).
 
 `<number convertBoolean>` counts every boolean in its expression as `1` or `0`, and a comparison
-(`$n != 0`, `$t = true`) decides a boolean. Ordering a text against a number (`<`, `>`, `≤`, `≥`)
-can never hold: it is `false`, with a warning. `true` and `false` written in a boolean or a boolean
+(`$n != 0`, `$t = true`) decides a boolean. `true` and `false` written in a boolean or a boolean
 attribute are keywords, in any case. A boolean shows as the word `true` or `false` in a text.
 `credit` on an `<award>` or a `<choice>` asks for the count: `true` is full credit and `false` none.
 
@@ -3249,21 +3267,21 @@ attribute are keywords, in any case. A boolean shows as the word `true` or `fals
 | `<number name="n">1</number><boolean>$n</boolean>` | shows `1 false`, then an error box; an error at `$n` |
 | `<answer name="a"><mathInput name="mi"/>x</answer><p><boolean>$a.creditAchieved</boolean></p>` | shows `[answer] false`, then an error box, before and after a submission; an error at `$a.creditAchieved`, which suggests `$a.creditAchieved = 1` |
 | `<boolean>1</boolean>` | shows `false`, then an error box; an error at the `<boolean>` |
-| `<boolean>hello</boolean>` | shows `false`, a warning at the `<boolean>` |
+| `<boolean>hello</boolean>` | shows `false`, then an error box; an error at the `<boolean>` |
+| `<setup><circle name="c"/></setup><p><math>$c + 1</math></p>` | shows `＿ + 1`, then an error box; an error at `$c` |
 | `<p hide="1">hi</p>` | shows `hi`, then an error box; an error at `hide="1"` |
 | `<point name="P">(1,2)</point><boolean>$P</boolean>` | shows `(1, 2) false`, then an error box; an error at `$P` |
 | `<text name="t">true</text><boolean>$t</boolean><boolean>$t = true</boolean>` | shows `true false`, an error box, then `true`; an error at the first `$t` |
 | `<text name="t">true</text><p hide="$t">hi</p>` | shows `true hi`, then an error box; an error at `$t` |
 | `<number name="n">1</number><booleanInput>$n</booleanInput>` | shows `1 [false]`, then an error box; an error at `$n` |
-| `<text name="t">3</text><boolean>$t > 2</boolean>` | shows `3 false`, a warning at `$t` |
+| `<text name="t">3</text><boolean>$t > 2</boolean>` | shows `3 false`, then an error box; an error at `$t` |
 | `<p hide="TRUE">hi</p><p>shown</p>` | shows `shown` |
 | `<boolean name="b">true</boolean><text>$b</text>` | shows `true true` |
 | `<answer name="a"><mathInput name="mi"/><award credit="$mi > 2"><when>$mi > 0</when></award></answer><p>$a.creditAchieved</p>` | shows `[answer] 0`. Type `3` in `mi`, submit `a`: `[answer] 1` |
 
 **Exceptions.** A different tag made from a reference (`<math extend="$b"/>`,
 `<boolean extend="$t"/>`) is an error: REFERENCES-2.2. A `newValue` its target can't hold is an
-error at the `<updateValue>`: ACTIONS-1.3. Award content of another type than its input is a
-warning: ANSWERS-1.3.
+error at the `<updateValue>`: ACTIONS-1.3.
 
 **Why.** Reading `true` as `1`, a nonzero number as `true`, or the word "true" as the boolean are
 conversions the author didn't ask for and is unlikely to expect; `<math>$b+1</math>` meaning `2` is
@@ -3276,15 +3294,18 @@ author's list of diagnostics explains.
 **Related.** VALUES-1.1, VALUES-2.3, REFERENCES-1.3, REFERENCES-2.2, LISTS-1.7, DIAGNOSTICS-1.2,
 DIAGNOSTICS-2.1, DIAGNOSTICS-2.2, DIAGNOSTICS-2.5, DIAGNOSTICS-2.8, DIAGNOSTICS-2.9, TYPES-1.1.
 
-**Status.** Known violations: #3311 (both cores: a type mismatch is a warning, with no error box);
+**Status.** Known violations: #3311 (both cores: a type mismatch, and what else can never work, is a
+warning, with no error box);
 #3210 (the JavaScript core marks the whole `<boolean>` or attribute,
 not the reference, and shows `NaN` for `<number>$b</number>`); #2854 (some mixes aren't reported:
-`$b $c`, a group reached by reference); #3540 (a word or a symbol written in a `<boolean>` gives no
-warning); #3553 (the JavaScript core reads a number written as an expression in a `<boolean>`, such
-as `abs(-2)`, as `true` when it isn't zero, with no warning), #4513 (the cells core: a component a
-value tag can't read is an error or has no warning), #5234 (both cores: a warning, or nothing, where
+`$b $c`, a group reached by reference); #3540 (the JavaScript core: a word or a symbol written in a `<boolean>` has no diagnostic); #3553 (the JavaScript core reads a number written as an expression in a `<boolean>`, such
+as `abs(-2)`, as `true` when it isn't zero, with no warning), #4513 (the cells core: some components
+a value tag can't read are an error at the whole tag, not at the reference, have no diagnostic, or
+give `NaN`, not a blank), #5734 (the cells core refuses an `<and>` or an `<or>` holding a word beside
+a boolean, and says nothing of a word in a list of booleans), #5234 (both cores: a warning, or nothing, where
 the diagnostic is an error at the attribute), #5596 (the cells core reads a number written in an
-`<and>`, a `<not>` or another logical tag as `true`, with no warning).
+`<and>`, a `<not>` or another logical tag as `true`, with no warning). Open: which orderings of other
+types (two texts, a point, two lists of several) can never work (#3250).
 
 **Cases.**
 
@@ -3478,13 +3499,28 @@ expectedFailures:
 ```
 
 ```yaml case
-name: values of other types compared are only not equal, with no diagnostic, and a word in an expression is read as a letter, a warning
+name: values of other types compared are only not equal, with no diagnostic, and a word in an expression is read as a letter, which is no boolean
 doenetML: |
     <setup><point name="P">(1,2)</point><text name="t">hi</text><mathInput name="mi"/></setup>
     <p name="p"><boolean>$P = 3</boolean>|<boolean>$t = 2</boolean>|<boolean>$P = $mi</boolean>|<boolean>x + 1</boolean></p>
 expect:
-    showsOf: [{ name: p, shows: "false|false|false|false" }]
-    diagnostics: [{ level: warning, marks: <boolean>x + 1</boolean> }]
+    showsOf: [{ name: p, shows: "false|false|false|false ⟦⟧" }]
+    diagnostics: [{ level: error, marks: <boolean>x + 1</boolean> }]
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: p shows'
+            - 'no error at "<boolean>x + 1</boolean>"'
+            - 'unexpected warning doenet-w0203 at "<boolean>x + 1</boolean>"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: p shows'
+            - 'no error at "<boolean>x + 1</boolean>"'
+            - 'unexpected warning doenet-w0203 at "<boolean>x + 1</boolean>"'
 ```
 
 ```yaml case
@@ -3630,54 +3666,190 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a word or a symbol in a boolean can't be read, so it is false, with a warning
-doenetML: <p><boolean>hello</boolean>|<boolean>x</boolean>|<boolean>ture</boolean>|<boolean>not x</boolean>|<boolean>x and true</boolean>|<boolean>true</boolean>|<boolean>x = x</boolean></p>
+name: a component with no value read as one is an error in each value tag, by reference or written there, and stays one whatever a reader does
+doenetML: |
+    <graph><circle name="c" radius="1" center="(0,0)"/><polyline name="pl" vertices="(0,0) (1,1)"/></graph>
+    <p name="p"><math>$c + 1</math>|<number>$c</number>|<boolean>$c</boolean>|<text>a $pl</text>|<point>$c</point>|<math><circle/> + 1</math>|<math>$c.radius + 1</math>|<boolean>$c = 1</boolean></p>
 expect:
-    shows: "false|false|false|true|false|true|true"
+    showsOf: [{ name: p, shows: "＿ + 1 ⟦⟧|＿ ⟦⟧|false ⟦⟧|a ＿ ⟦⟧|＿ ⟦⟧|＿ + 1 ⟦⟧|1 + 1|false ⟦⟧" }]
     diagnostics:
-        - { level: warning, marks: <boolean>hello</boolean> }
-        - { level: warning, marks: <boolean>x</boolean> }
-        - { level: warning, marks: <boolean>ture</boolean> }
-        - { level: warning, marks: <boolean>not x</boolean> }
-        - { level: warning, marks: <boolean>x and true</boolean> }
+        - { level: error, marks: $c, quotes: [$c] }
+        - { level: error, marks: $c }
+        - { level: error, marks: $c }
+        - { level: error, marks: $c }
+        - { level: error, marks: $c }
+        - { level: error, marks: $pl }
+        - { level: error, marks: <circle/> }
+steps:
+    - { do: drag, name: c, to: [3, 4], expect: { showsOf: [{ name: p, shows: "＿ + 1 ⟦⟧|＿ ⟦⟧|false ⟦⟧|a ＿ ⟦⟧|＿ ⟦⟧|＿ + 1 ⟦⟧|1 + 1|false ⟦⟧" }] } }
 expectedFailures:
     js:
-        ref: "#3540"
-        reason: "no warning: the word is read as a math, with no diagnostic"
+        ref: "#3311, #5187"
+        reason: "a warning, with no error box; each warning is at the tag that reads the component, not at it; nothing is shown in a text"
         fails:
-            - 'after the load: no warning at "<boolean>hello</boolean>"'
-            - 'after the load: no warning at "<boolean>x</boolean>"'
-            - 'after the load: no warning at "<boolean>ture</boolean>"'
-            - 'after the load: no warning at "<boolean>not x</boolean>"'
-            - 'after the load: no warning at "<boolean>x and true</boolean>"'
+            - 'after the load: p shows'
+            - 'no error at "$c"'
+            - 'no error at "$pl"'
+            - 'no error at "<circle/>"'
+            - 'unexpected warning doenet-w0107 at "<math>$c + 1</math>"'
+            - 'unexpected warning doenet-w0107 at "<number>$c</number>"'
+            - 'unexpected warning doenet-w0107 at "<boolean>$c</boolean>"'
+            - 'unexpected warning doenet-w0107 at "<text>a $pl</text>"'
+            - 'unexpected warning doenet-w0107 at "<math><circle/> + 1</math>"'
+            - 'unexpected warning doenet-w0107 at "<boolean>$c = 1</boolean>"'
+            - 'unexpected warning doenet-w0107 at "$c"'
+            - 'after step 1 (drag): p shows'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: p shows'
+            - 'no error at "$c"'
+            - 'no error at "$pl"'
+            - 'no error at "<circle/>"'
+            - 'unexpected warning doenet-w0203 at "$c"'
+            - 'unexpected warning doenet-w0203 at "$pl"'
+            - 'unexpected warning doenet-w0203 at "<circle/>"'
+            - 'after step 1 (drag): p shows'
+```
+
+```yaml case
+name: a math that can't be read is a warning, as its blank shows, and a word in a boolean or a when is an error
+principle: DIAGNOSTICS-2.1
+doenetML: |
+    <p name="p"><math>@</math>|<boolean>hello</boolean></p>
+    <answer name="a"><award><when>hello</when></award></answer>
+expect:
+    shows: "＿|false ⟦⟧ [answer] ⟦⟧"
+    diagnostics:
+        - { level: warning, marks: <math>@</math> }
+        - { level: error, marks: <boolean>hello</boolean> }
+        - { level: error, marks: <when>hello</when> }
+expectedFailures:
+    js:
+        ref: "#3311, #3540, #2581"
+        reason: "no error, and no error box: the content is read as a math, with no diagnostic; nor a warning at the math"
+        fails:
+            - 'after the load: shows'
+            - 'no warning at "<math>@</math>"'
+            - 'no error at "<boolean>hello</boolean>"'
+            - 'no error at "<when>hello</when>"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "<boolean>hello</boolean>"'
+            - 'no error at "<when>hello</when>"'
+            - 'unexpected warning doenet-w0203 at "<boolean>hello</boolean>"'
+            - 'unexpected warning doenet-w0203 at "<when>hello</when>"'
+```
+
+```yaml case
+name: a word or a symbol in a boolean can't be read, so it isn't true, with an error
+doenetML: <p><boolean>hello</boolean>|<boolean>x</boolean>|<boolean>ture</boolean>|<boolean>not x</boolean>|<boolean>x and true</boolean>|<boolean>true</boolean>|<boolean>x = x</boolean></p>
+expect:
+    shows: "false ⟦⟧|false ⟦⟧|false ⟦⟧|true ⟦⟧|false ⟦⟧|true|true"
+    diagnostics:
+        - { level: error, marks: <boolean>hello</boolean> }
+        - { level: error, marks: <boolean>x</boolean> }
+        - { level: error, marks: <boolean>ture</boolean> }
+        - { level: error, marks: <boolean>not x</boolean> }
+        - { level: error, marks: <boolean>x and true</boolean> }
+expectedFailures:
+    js:
+        ref: "#3311, #3540"
+        reason: "no error, and no error box: the content is read as a math, with no diagnostic"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "<boolean>hello</boolean>"'
+            - 'no error at "<boolean>x</boolean>"'
+            - 'no error at "<boolean>ture</boolean>"'
+            - 'no error at "<boolean>not x</boolean>"'
+            - 'no error at "<boolean>x and true</boolean>"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "<boolean>hello</boolean>"'
+            - 'no error at "<boolean>x</boolean>"'
+            - 'no error at "<boolean>ture</boolean>"'
+            - 'no error at "<boolean>not x</boolean>"'
+            - 'no error at "<boolean>x and true</boolean>"'
+            - 'unexpected warning doenet-w0203 at "<boolean>hello</boolean>"'
+            - 'unexpected warning doenet-w0203 at "<boolean>x</boolean>"'
+            - 'unexpected warning doenet-w0203 at "<boolean>ture</boolean>"'
+            - 'unexpected warning doenet-w0203 at "<boolean>not x</boolean>"'
+            - 'unexpected warning doenet-w0203 at "<boolean>x and true</boolean>"'
+```
+
+```yaml case
+name: a word in a logic tag or a list of booleans can't be read, so it isn't true, with an error at the tag
+principle: LISTS-2.8
+doenetML: <boolean name="b">true</boolean> <p><and>hello $b</and>|<not>hello</not>|<or>hello $b</or>|<list type="boolean">hello true</list></p>
+expect:
+    shows: "true false ⟦⟧|true ⟦⟧|true ⟦⟧|false, true ⟦⟧"
+    diagnostics:
+        - { level: error, marks: <and>hello $b</and> }
+        - { level: error, marks: <not>hello</not> }
+        - { level: error, marks: <or>hello $b</or> }
+        - { level: error, marks: <list type="boolean">hello true</list> }
+expectedFailures:
+    js:
+        ref: "#3311, #3540"
+        reason: "no error, and no error box: the content is read as a math, with no diagnostic"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "<and>hello $b</and>"'
+            - 'no error at "<not>hello</not>"'
+            - 'no error at "<or>hello $b</or>"'
+            - 'no error at "<list type=\"boolean\">hello true</list>"'
+    cells:
+        ref: "#3311, #5734"
+        reason: "a warning, or nothing in a list, with no error box; an `<and>` or an `<or>` holding a word beside a boolean is refused, so it shows no value"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "<not>hello</not>"'
+            - 'no error at "<list type=\"boolean\">hello true</list>"'
+            - 'unexpected warning doenet-w0203 at "<not>hello</not>"'
 ```
 
 ```yaml case
 principle: INTERACTION-2.2
-name: a word beside texts in a boolean can't be read, so it is false, with a warning, and an input bound to it snaps back
+name: a word beside texts in a boolean can't be read, so it is false, with an error, and an input bound to it snaps back
 doenetML: <boolean name="b1">can't <text>update</text> <text>me</text></boolean><booleanInput name="bi" bindValueTo="$b1"/>
 expect:
-    shows: "false [false]"
+    shows: "false ⟦⟧ [false]"
     diagnostics:
-        - { level: warning, marks: <boolean name="b1">can't <text>update</text> <text>me</text></boolean> }
+        - { level: error, marks: <boolean name="b1">can't <text>update</text> <text>me</text></boolean> }
         - { level: warning, marks: '<booleanInput name="bi" bindValueTo="$b1"/>' }
 steps:
     - do: setBoolean
       name: bi
       value: true
       expect:
-          shows: "false [false]"
+          shows: "false ⟦⟧ [false]"
           diagnostics:
-              - { level: warning, marks: <boolean name="b1">can't <text>update</text> <text>me</text></boolean> }
+              - { level: error, marks: <boolean name="b1">can't <text>update</text> <text>me</text></boolean> }
               - { level: warning, marks: '<booleanInput name="bi" bindValueTo="$b1"/>' }
 expectedFailures:
     js:
-        ref: "#3540, #3178"
-        reason: "no warning at the boolean, whose content is read as a math, nor at the binding"
+        ref: "#3311, #3540, #3178"
+        reason: "no error, and no error box: the content is read as a math, with no diagnostic; nor a warning at the binding"
         fails:
-            - 'after the load: no warning at "<boolean name=\"b1\">can''t <text>update</text> <text>me</text></boolean>"'
-            - 'after step 1 (setBoolean): no warning at "<boolean name=\"b1\">can''t <text>update</text> <text>me</text></boolean>"'
+            - 'after the load: shows'
+            - 'no error at "<boolean name=\"b1\">can''t <text>update</text> <text>me</text></boolean>"'
             - 'no warning at "<booleanInput name=\"bi\" bindValueTo=\"$b1\"/>"'
+            - 'after step 1 (setBoolean): shows'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "<boolean name=\"b1\">can''t <text>update</text> <text>me</text></boolean>"'
+            - 'unexpected warning doenet-w0203 at "<boolean name=\"b1\">can''t <text>update</text> <text>me</text></boolean>"'
+            - 'after step 1 (setBoolean): shows'
 ```
 
 ```yaml case
@@ -3793,19 +3965,98 @@ expectedFailures:
 ```
 
 ```yaml case
+name: ordering a text against a math, on either side, and in an attribute or a when, is an error at the text
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <text name="t">3</text> <mathInput name="mi" prefill="5"/>
+    <p name="p"><boolean>$t &lt; $mi</boolean>|<boolean>2 &lt; $t</boolean>|<boolean>$mi >= $t</boolean></p>
+    <p hide="$t > 2">a</p>
+    <answer name="a"><award><when>$t &lt; $mi</when></award></answer>
+expect:
+    shows: "3 [5] false ⟦⟧|false ⟦⟧|false ⟦⟧ a ⟦⟧ [answer] ⟦⟧"
+    diagnostics:
+        - { level: error, marks: $t }
+        - { level: error, marks: $t }
+        - { level: error, marks: $t }
+        - { level: error, marks: $t }
+        - { level: error, marks: $t }
+expectedFailures:
+    js:
+        ref: "#3311, #3210"
+        reason: "a warning, with no error box; the warning marks the whole tag or attribute"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$t"'
+            - 'unexpected warning doenet-w0204 at "<boolean>$t &lt; $mi</boolean>"'
+            - 'unexpected warning doenet-w0204 at "<boolean>2 &lt; $t</boolean>"'
+            - 'unexpected warning doenet-w0204 at "<boolean>$mi >= $t</boolean>"'
+            - 'unexpected warning doenet-w0204 at "hide=\"$t > 2\""'
+            - 'unexpected warning doenet-w0204 at "<when>$t &lt; $mi</when>"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$t"'
+            - 'unexpected warning doenet-w0204 at "$t"'
+```
+
+```yaml case
+name: a component with no value read in an attribute or a when is an error at it, and the attribute is read as not written
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <setup><circle name="c"/></setup>
+    <p hide="$c">a</p><p><math displayDigits="$c">1.234</math></p>
+    <answer name="a"><award><when>$c</when></award></answer>
+expect:
+    shows: "a ⟦⟧ 1.234 ⟦⟧ [answer] ⟦⟧"
+    diagnostics:
+        - { level: error, marks: $c }
+        - { level: error, marks: $c }
+        - { level: error, marks: $c }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box; each warning is at the tag or the attribute that reads the component"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$c"'
+            - 'unexpected warning doenet-w0107 at "<when>$c</when>"'
+            - 'unexpected warning doenet-w0106 at "hide=\"$c\""'
+            - 'unexpected warning doenet-w0106 at "displayDigits=\"$c\""'
+    cells:
+        ref: "#3311, #4513"
+        reason: "for `hide` and a `<when>`, an error at the whole tag, not at the reference; for a number attribute, a warning with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$c"'
+            - 'unexpected error cells-no-default-prop at "<p hide=\"$c\">a</p>"'
+            - 'unexpected warning doenet-w0203 at "$c"'
+            - 'unexpected error cells-no-default-prop at "<when>$c</when>"'
+```
+
+```yaml case
 name: ordering a text against a number never holds
 doenetML: <text name="t">3</text><boolean>$t > 2</boolean>
 expect:
-    shows: 3 false
+    shows: "3 false ⟦⟧"
     diagnostics:
-        - { level: warning, marks: $t, code: doenet-w0204 }
+        - { level: error, marks: $t }
 expectedFailures:
     js:
-        ref: "#3210"
-        reason: "the warning marks the whole <boolean>"
+        ref: "#3311, #3210"
+        reason: "a warning, with no error box; the warning marks the whole <boolean>"
         fails:
-            - 'after the load: no warning at "$t"'
-            - 'after the load: unexpected warning doenet-w0204 at "<boolean>$t > 2</boolean>"'
+            - 'after the load: shows'
+            - 'no error at "$t"'
+            - 'unexpected warning doenet-w0204 at "<boolean>$t > 2</boolean>"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$t"'
+            - 'unexpected warning doenet-w0204 at "$t"'
 ```
 
 ```yaml case
@@ -4714,16 +4965,24 @@ doenetML: |
     <p name="p"><boolean>1 &lt; $t &lt;= 3</boolean>|<boolean>$s.sectionNumber = 1</boolean></p>
 expect:
     showsOf:
-        - { name: p, shows: 'false|true' }
+        - { name: p, shows: 'false ⟦⟧|true' }
     diagnostics:
-        - { level: warning, marks: '$t' }
+        - { level: error, marks: '$t' }
 expectedFailures:
     js:
-        ref: "#3210"
-        reason: "a warning for each of the two relations, at the whole boolean"
+        ref: "#3311, #3210"
+        reason: "a warning, with no error box; a warning for each of the two relations, at the whole boolean"
         fails:
-            - 'after the load: no warning at "$t"'
-            - 'after the load: unexpected warning doenet-w0204 at "<boolean>1 &lt; $t &lt;= 3</boolean>"'
+            - 'after the load: p shows'
+            - 'no error at "$t"'
+            - 'unexpected warning doenet-w0204 at "<boolean>1 &lt; $t &lt;= 3</boolean>"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: p shows'
+            - 'no error at "$t"'
+            - 'unexpected warning doenet-w0204 at "$t"'
 ```
 
 ```yaml case
@@ -5281,16 +5540,16 @@ expect:
 name: forceSymbolic keeps the result an expression of the items, and a count a number
 doenetML: |
     <setup><number name="a">3</number><number name="b">17</number><number name="c">5-4</number><math name="m">3</math><math name="q">6/2</math><number name="s">17</number><number name="t">3</number><math name="u">3</math><math name="w">6/2</math></setup>
-    <p name="psum"><sum name="fsum" forceSymbolic>3 17 1</sum>|<sum forceSymbolic><math>3</math><number>17</number><number>5-4</number></sum>|<sum forceSymbolic>$a$b$c</sum>|<sum forceSymbolic>$m$b$c</sum>|<sum name="gsum" forceSymbolic simplify>3 17 1</sum>|<sum forceSymbolic simplify>$m$b$c</sum>|<sum name="nsum">$m$b$c</sum>|<sum forceSymbolic><list type="number">3 17 5-4</list></sum>|<sum forceSymbolic simplify><math>3</math><list type="number">17 5-4</list></sum></p>
-    <p name="pproduct"><product name="fproduct" forceSymbolic>3 17 1</product>|<product forceSymbolic><math>3</math><number>17</number><number>5-4</number></product>|<product forceSymbolic>$a$b$c</product>|<product forceSymbolic>$m$b$c</product>|<product name="gproduct" forceSymbolic simplify>3 17 1</product>|<product forceSymbolic simplify>$m$b$c</product>|<product name="nproduct">$m$b$c</product>|<product forceSymbolic><list type="number">3 17 5-4</list></product>|<product forceSymbolic simplify><math>3</math><list type="number">17 5-4</list></product></p>
-    <p name="pmean"><mean name="fmean" forceSymbolic>3 17 1</mean>|<mean forceSymbolic><math>3</math><number>17</number><number>5-4</number></mean>|<mean forceSymbolic>$a$b$c</mean>|<mean forceSymbolic>$m$b$c</mean>|<mean name="gmean" forceSymbolic simplify>3 17 1</mean>|<mean forceSymbolic simplify>$m$b$c</mean>|<mean name="nmean">$m$b$c</mean></p>
-    <p name="pvariance"><variance name="fvariance" forceSymbolic>3 17 1</variance>|<variance forceSymbolic><math>3</math><number>17</number><number>5-4</number></variance>|<variance forceSymbolic>$a$b$c</variance>|<variance forceSymbolic>$m$b$c</variance>|<variance name="gvariance" forceSymbolic simplify>3 17 1</variance>|<variance forceSymbolic simplify>$m$b$c</variance>|<variance name="nvariance">$m$b$c</variance></p>
-    <p name="pvariancep"><variance population name="fvariancep" forceSymbolic>3 17 1</variance>|<variance population forceSymbolic><math>3</math><number>17</number><number>5-4</number></variance>|<variance population forceSymbolic>$a$b$c</variance>|<variance population forceSymbolic>$m$b$c</variance>|<variance population name="gvariancep" forceSymbolic simplify>3 17 1</variance>|<variance population forceSymbolic simplify>$m$b$c</variance>|<variance population name="nvariancep">$m$b$c</variance>|<variance population name="hvariancep" forceSymbolic simplify>4 16 1</variance></p>
-    <p name="psd"><standardDeviation name="fsd" forceSymbolic>3 17 1</standardDeviation>|<standardDeviation forceSymbolic><math>3</math><number>17</number><number>5-4</number></standardDeviation>|<standardDeviation forceSymbolic>$a$b$c</standardDeviation>|<standardDeviation forceSymbolic>$m$b$c</standardDeviation>|<standardDeviation name="gsd" forceSymbolic simplify>3 17 1</standardDeviation>|<standardDeviation forceSymbolic simplify>$m$b$c</standardDeviation>|<standardDeviation name="nsd">$m$b$c</standardDeviation></p>
-    <p name="psdp"><standardDeviation population name="fsdp" forceSymbolic>3 17 1</standardDeviation>|<standardDeviation population forceSymbolic><math>3</math><number>17</number><number>5-4</number></standardDeviation>|<standardDeviation population forceSymbolic>$a$b$c</standardDeviation>|<standardDeviation population forceSymbolic>$m$b$c</standardDeviation>|<standardDeviation population name="gsdp" forceSymbolic simplify>3 17 1</standardDeviation>|<standardDeviation population forceSymbolic simplify>$m$b$c</standardDeviation>|<standardDeviation population name="nsdp">$m$b$c</standardDeviation></p>
-    <p name="pmin"><min name="fmin" forceSymbolic>3 17 1</min>|<min forceSymbolic><math>3</math><number>17</number><number>5-4</number></min>|<min forceSymbolic>$a$b$c</min>|<min forceSymbolic>$m$b$c</min>|<min name="gmin" forceSymbolic simplify>3 17 1</min>|<min forceSymbolic simplify>$m$b$c</min>|<min name="nmin">$m$b$c</min></p>
-    <p name="pmax"><max name="fmax" forceSymbolic>3 17 1</max>|<max forceSymbolic><math>3</math><number>17</number><number>5-4</number></max>|<max forceSymbolic>$a$b$c</max>|<max forceSymbolic>$m$b$c</max>|<max name="gmax" forceSymbolic simplify>3 17 1</max>|<max forceSymbolic simplify>$m$b$c</max>|<max name="nmax">$m$b$c</max></p>
-    <p name="pmod"><mod name="fmod" forceSymbolic>17 3</mod>|<mod forceSymbolic><number>17</number><math>3</math></mod>|<mod forceSymbolic>$s$t</mod>|<mod forceSymbolic>$s$u</mod>|<mod name="gmod" forceSymbolic simplify>17 3</mod>|<mod forceSymbolic simplify>$s$u</mod>|<mod name="nmod">$s$u</mod></p>
+    <p name="psum"><sum name="fsum" forceSymbolic>3 17 1</sum>|<sum forceSymbolic><math>3</math><number>17</number><number>5-4</number></sum>|<sum forceSymbolic>$a $b $c</sum>|<sum forceSymbolic>$m $b $c</sum>|<sum name="gsum" forceSymbolic simplify>3 17 1</sum>|<sum forceSymbolic simplify>$m $b $c</sum>|<sum name="nsum">$m $b $c</sum>|<sum forceSymbolic><list type="number">3 17 5-4</list></sum>|<sum forceSymbolic simplify><math>3</math><list type="number">17 5-4</list></sum></p>
+    <p name="pproduct"><product name="fproduct" forceSymbolic>3 17 1</product>|<product forceSymbolic><math>3</math><number>17</number><number>5-4</number></product>|<product forceSymbolic>$a $b $c</product>|<product forceSymbolic>$m $b $c</product>|<product name="gproduct" forceSymbolic simplify>3 17 1</product>|<product forceSymbolic simplify>$m $b $c</product>|<product name="nproduct">$m $b $c</product>|<product forceSymbolic><list type="number">3 17 5-4</list></product>|<product forceSymbolic simplify><math>3</math><list type="number">17 5-4</list></product></p>
+    <p name="pmean"><mean name="fmean" forceSymbolic>3 17 1</mean>|<mean forceSymbolic><math>3</math><number>17</number><number>5-4</number></mean>|<mean forceSymbolic>$a $b $c</mean>|<mean forceSymbolic>$m $b $c</mean>|<mean name="gmean" forceSymbolic simplify>3 17 1</mean>|<mean forceSymbolic simplify>$m $b $c</mean>|<mean name="nmean">$m $b $c</mean></p>
+    <p name="pvariance"><variance name="fvariance" forceSymbolic>3 17 1</variance>|<variance forceSymbolic><math>3</math><number>17</number><number>5-4</number></variance>|<variance forceSymbolic>$a $b $c</variance>|<variance forceSymbolic>$m $b $c</variance>|<variance name="gvariance" forceSymbolic simplify>3 17 1</variance>|<variance forceSymbolic simplify>$m $b $c</variance>|<variance name="nvariance">$m $b $c</variance></p>
+    <p name="pvariancep"><variance population name="fvariancep" forceSymbolic>3 17 1</variance>|<variance population forceSymbolic><math>3</math><number>17</number><number>5-4</number></variance>|<variance population forceSymbolic>$a $b $c</variance>|<variance population forceSymbolic>$m $b $c</variance>|<variance population name="gvariancep" forceSymbolic simplify>3 17 1</variance>|<variance population forceSymbolic simplify>$m $b $c</variance>|<variance population name="nvariancep">$m $b $c</variance>|<variance population name="hvariancep" forceSymbolic simplify>4 16 1</variance></p>
+    <p name="psd"><standardDeviation name="fsd" forceSymbolic>3 17 1</standardDeviation>|<standardDeviation forceSymbolic><math>3</math><number>17</number><number>5-4</number></standardDeviation>|<standardDeviation forceSymbolic>$a $b $c</standardDeviation>|<standardDeviation forceSymbolic>$m $b $c</standardDeviation>|<standardDeviation name="gsd" forceSymbolic simplify>3 17 1</standardDeviation>|<standardDeviation forceSymbolic simplify>$m $b $c</standardDeviation>|<standardDeviation name="nsd">$m $b $c</standardDeviation></p>
+    <p name="psdp"><standardDeviation population name="fsdp" forceSymbolic>3 17 1</standardDeviation>|<standardDeviation population forceSymbolic><math>3</math><number>17</number><number>5-4</number></standardDeviation>|<standardDeviation population forceSymbolic>$a $b $c</standardDeviation>|<standardDeviation population forceSymbolic>$m $b $c</standardDeviation>|<standardDeviation population name="gsdp" forceSymbolic simplify>3 17 1</standardDeviation>|<standardDeviation population forceSymbolic simplify>$m $b $c</standardDeviation>|<standardDeviation population name="nsdp">$m $b $c</standardDeviation></p>
+    <p name="pmin"><min name="fmin" forceSymbolic>3 17 1</min>|<min forceSymbolic><math>3</math><number>17</number><number>5-4</number></min>|<min forceSymbolic>$a $b $c</min>|<min forceSymbolic>$m $b $c</min>|<min name="gmin" forceSymbolic simplify>3 17 1</min>|<min forceSymbolic simplify>$m $b $c</min>|<min name="nmin">$m $b $c</min></p>
+    <p name="pmax"><max name="fmax" forceSymbolic>3 17 1</max>|<max forceSymbolic><math>3</math><number>17</number><number>5-4</number></max>|<max forceSymbolic>$a $b $c</max>|<max forceSymbolic>$m $b $c</max>|<max name="gmax" forceSymbolic simplify>3 17 1</max>|<max forceSymbolic simplify>$m $b $c</max>|<max name="nmax">$m $b $c</max></p>
+    <p name="pmod"><mod name="fmod" forceSymbolic>17 3</mod>|<mod forceSymbolic><number>17</number><math>3</math></mod>|<mod forceSymbolic>$s $t</mod>|<mod forceSymbolic>$s $u</mod>|<mod name="gmod" forceSymbolic simplify>17 3</mod>|<mod forceSymbolic simplify>$s $u</mod>|<mod name="nmod">$s $u</mod></p>
     <p name="pcount"><count name="fcount" forceSymbolic>3 17 1</count>|<count name="gcount" forceSymbolic simplify>x x+y x+y+z</count></p>
 expect:
     showsOf:
@@ -5345,16 +5604,16 @@ expect:
 name: simplify simplifies the result as a math's simplify does, and a count stays a number
 doenetML: |
     <setup><number name="a">3</number><number name="b">17</number><number name="c">5-4</number><math name="m">3</math><math name="q">6/2</math><number name="s">17</number><number name="t">3</number><math name="u">3</math><math name="w">6/2</math></setup>
-    <p name="psum"><sum name="ssum" simplify>x x+y x+y+z</sum>|<sum simplify><math>x</math><math>x+y</math><math>x+y+z</math></sum>|<sum name="tsum" simplify><math>6/2</math><number>17</number><number>5-4</number></sum>|<sum simplify>6/2 17 5-4</sum>|<sum simplify>$q$b$c</sum>|<sum simplify><list type="math">x x+y x+y+z</list></sum>|<sum simplify><math>6/2</math><list type="number">17 5-4</list></sum></p>
-    <p name="pproduct"><product name="sproduct" simplify>x x+y x+y+z</product>|<product simplify><math>x</math><math>x+y</math><math>x+y+z</math></product>|<product name="tproduct" simplify><math>6/2</math><number>17</number><number>5-4</number></product>|<product simplify>6/2 17 5-4</product>|<product simplify>$q$b$c</product>|<product simplify><list type="math">x x+y x+y+z</list></product>|<product simplify><math>6/2</math><list type="number">17 5-4</list></product></p>
-    <p name="pmean"><mean name="smean" simplify>x x+y x+y+z</mean>|<mean simplify><math>x</math><math>x+y</math><math>x+y+z</math></mean>|<mean name="tmean" simplify><math>6/2</math><number>17</number><number>5-4</number></mean>|<mean simplify>6/2 17 5-4</mean>|<mean simplify>$q$b$c</mean></p>
-    <p name="pvariance"><variance name="svariance" simplify>x x+y x+y+z</variance>|<variance simplify><math>x</math><math>x+y</math><math>x+y+z</math></variance>|<variance name="tvariance" simplify><math>6/2</math><number>17</number><number>5-4</number></variance>|<variance simplify>6/2 17 5-4</variance>|<variance simplify>$q$b$c</variance></p>
-    <p name="pvariancep"><variance population name="svariancep" simplify>x x+y x+y+z</variance>|<variance population simplify><math>x</math><math>x+y</math><math>x+y+z</math></variance>|<variance population name="tvariancep" simplify><math>6/2</math><number>17</number><number>5-4</number></variance>|<variance population simplify>6/2 17 5-4</variance>|<variance population simplify>$q$b$c</variance>|<variance population name="rvariancep" simplify><math>8/2</math><number>16</number><number>5-4</number></variance></p>
-    <p name="psd"><standardDeviation name="ssd" simplify>x x+y x+y+z</standardDeviation>|<standardDeviation simplify><math>x</math><math>x+y</math><math>x+y+z</math></standardDeviation>|<standardDeviation name="tsd" simplify><math>6/2</math><number>17</number><number>5-4</number></standardDeviation>|<standardDeviation simplify>6/2 17 5-4</standardDeviation>|<standardDeviation simplify>$q$b$c</standardDeviation></p>
-    <p name="psdp"><standardDeviation population name="ssdp" simplify>x x+y x+y+z</standardDeviation>|<standardDeviation population simplify><math>x</math><math>x+y</math><math>x+y+z</math></standardDeviation>|<standardDeviation population name="tsdp" simplify><math>6/2</math><number>17</number><number>5-4</number></standardDeviation>|<standardDeviation population simplify>6/2 17 5-4</standardDeviation>|<standardDeviation population simplify>$q$b$c</standardDeviation></p>
-    <p name="pmin"><min name="smin" simplify>x x+y x+y+z</min>|<min simplify><math>x</math><math>x+y</math><math>x+y+z</math></min>|<min name="tmin" simplify><math>6/2</math><number>17</number><number>5-4</number></min>|<min simplify>6/2 17 5-4</min>|<min simplify>$q$b$c</min></p>
-    <p name="pmax"><max name="smax" simplify>x x+y x+y+z</max>|<max simplify><math>x</math><math>x+y</math><math>x+y+z</math></max>|<max name="tmax" simplify><math>6/2</math><number>17</number><number>5-4</number></max>|<max simplify>6/2 17 5-4</max>|<max simplify>$q$b$c</max></p>
-    <p name="pmod"><mod name="tmod" simplify><number>17</number><math>6/2</math></mod>|<mod simplify>17 6/2</mod>|<mod simplify>$s$w</mod>|<mod name="smod" simplify>x 3</mod></p>
+    <p name="psum"><sum name="ssum" simplify>x x+y x+y+z</sum>|<sum simplify><math>x</math><math>x+y</math><math>x+y+z</math></sum>|<sum name="tsum" simplify><math>6/2</math><number>17</number><number>5-4</number></sum>|<sum simplify>6/2 17 5-4</sum>|<sum simplify>$q $b $c</sum>|<sum simplify><list type="math">x x+y x+y+z</list></sum>|<sum simplify><math>6/2</math><list type="number">17 5-4</list></sum></p>
+    <p name="pproduct"><product name="sproduct" simplify>x x+y x+y+z</product>|<product simplify><math>x</math><math>x+y</math><math>x+y+z</math></product>|<product name="tproduct" simplify><math>6/2</math><number>17</number><number>5-4</number></product>|<product simplify>6/2 17 5-4</product>|<product simplify>$q $b $c</product>|<product simplify><list type="math">x x+y x+y+z</list></product>|<product simplify><math>6/2</math><list type="number">17 5-4</list></product></p>
+    <p name="pmean"><mean name="smean" simplify>x x+y x+y+z</mean>|<mean simplify><math>x</math><math>x+y</math><math>x+y+z</math></mean>|<mean name="tmean" simplify><math>6/2</math><number>17</number><number>5-4</number></mean>|<mean simplify>6/2 17 5-4</mean>|<mean simplify>$q $b $c</mean></p>
+    <p name="pvariance"><variance name="svariance" simplify>x x+y x+y+z</variance>|<variance simplify><math>x</math><math>x+y</math><math>x+y+z</math></variance>|<variance name="tvariance" simplify><math>6/2</math><number>17</number><number>5-4</number></variance>|<variance simplify>6/2 17 5-4</variance>|<variance simplify>$q $b $c</variance></p>
+    <p name="pvariancep"><variance population name="svariancep" simplify>x x+y x+y+z</variance>|<variance population simplify><math>x</math><math>x+y</math><math>x+y+z</math></variance>|<variance population name="tvariancep" simplify><math>6/2</math><number>17</number><number>5-4</number></variance>|<variance population simplify>6/2 17 5-4</variance>|<variance population simplify>$q $b $c</variance>|<variance population name="rvariancep" simplify><math>8/2</math><number>16</number><number>5-4</number></variance></p>
+    <p name="psd"><standardDeviation name="ssd" simplify>x x+y x+y+z</standardDeviation>|<standardDeviation simplify><math>x</math><math>x+y</math><math>x+y+z</math></standardDeviation>|<standardDeviation name="tsd" simplify><math>6/2</math><number>17</number><number>5-4</number></standardDeviation>|<standardDeviation simplify>6/2 17 5-4</standardDeviation>|<standardDeviation simplify>$q $b $c</standardDeviation></p>
+    <p name="psdp"><standardDeviation population name="ssdp" simplify>x x+y x+y+z</standardDeviation>|<standardDeviation population simplify><math>x</math><math>x+y</math><math>x+y+z</math></standardDeviation>|<standardDeviation population name="tsdp" simplify><math>6/2</math><number>17</number><number>5-4</number></standardDeviation>|<standardDeviation population simplify>6/2 17 5-4</standardDeviation>|<standardDeviation population simplify>$q $b $c</standardDeviation></p>
+    <p name="pmin"><min name="smin" simplify>x x+y x+y+z</min>|<min simplify><math>x</math><math>x+y</math><math>x+y+z</math></min>|<min name="tmin" simplify><math>6/2</math><number>17</number><number>5-4</number></min>|<min simplify>6/2 17 5-4</min>|<min simplify>$q $b $c</min></p>
+    <p name="pmax"><max name="smax" simplify>x x+y x+y+z</max>|<max simplify><math>x</math><math>x+y</math><math>x+y+z</math></max>|<max name="tmax" simplify><math>6/2</math><number>17</number><number>5-4</number></max>|<max simplify>6/2 17 5-4</max>|<max simplify>$q $b $c</max></p>
+    <p name="pmod"><mod name="tmod" simplify><number>17</number><math>6/2</math></mod>|<mod simplify>17 6/2</mod>|<mod simplify>$s $w</mod>|<mod name="smod" simplify>x 3</mod></p>
     <p name="pcount"><count name="scount" simplify>x x+y x+y+z</count></p>
     <p name="pmath"><math simplify>x + (x+y) + (x+y+z)</math></p>
 expect:
@@ -5400,16 +5659,16 @@ expect:
 name: forceNumeric gives a number, NaN when an item has no numerical value, and a count stays a count
 doenetML: |
     <setup><number name="a">3</number><number name="b">17</number><number name="c">5-4</number><math name="m">3</math><math name="q">6/2</math><number name="s">17</number><number name="t">3</number><math name="u">3</math><math name="w">6/2</math></setup>
-    <p name="psum"><sum name="usum" forceNumeric>x x+y x+y+z</sum>|<sum forceNumeric><math>x</math><math>x+y</math><math>x+y+z</math></sum>|<sum name="wsum" forceNumeric><math>6/2</math><number>17</number><number>5-4</number></sum>|<sum forceNumeric>6/2 17 5-4</sum>|<sum forceNumeric>$q$b$c</sum>|<sum forceNumeric><list type="math">x x+y x+y+z</list></sum>|<sum forceNumeric><math>6/2</math><list type="number">17 5-4</list></sum></p>
-    <p name="pproduct"><product name="uproduct" forceNumeric>x x+y x+y+z</product>|<product forceNumeric><math>x</math><math>x+y</math><math>x+y+z</math></product>|<product name="wproduct" forceNumeric><math>6/2</math><number>17</number><number>5-4</number></product>|<product forceNumeric>6/2 17 5-4</product>|<product forceNumeric>$q$b$c</product>|<product forceNumeric><list type="math">x x+y x+y+z</list></product>|<product forceNumeric><math>6/2</math><list type="number">17 5-4</list></product></p>
-    <p name="pmean"><mean name="umean" forceNumeric>x x+y x+y+z</mean>|<mean forceNumeric><math>x</math><math>x+y</math><math>x+y+z</math></mean>|<mean name="wmean" forceNumeric><math>6/2</math><number>17</number><number>5-4</number></mean>|<mean forceNumeric>6/2 17 5-4</mean>|<mean forceNumeric>$q$b$c</mean></p>
-    <p name="pvariance"><variance name="uvariance" forceNumeric>x x+y x+y+z</variance>|<variance forceNumeric><math>x</math><math>x+y</math><math>x+y+z</math></variance>|<variance name="wvariance" forceNumeric><math>6/2</math><number>17</number><number>5-4</number></variance>|<variance forceNumeric>6/2 17 5-4</variance>|<variance forceNumeric>$q$b$c</variance></p>
-    <p name="pvariancep"><variance population name="uvariancep" forceNumeric>x x+y x+y+z</variance>|<variance population forceNumeric><math>x</math><math>x+y</math><math>x+y+z</math></variance>|<variance population name="wvariancep" forceNumeric><math>6/2</math><number>17</number><number>5-4</number></variance>|<variance population forceNumeric>6/2 17 5-4</variance>|<variance population forceNumeric>$q$b$c</variance></p>
-    <p name="psd"><standardDeviation name="usd" forceNumeric>x x+y x+y+z</standardDeviation>|<standardDeviation forceNumeric><math>x</math><math>x+y</math><math>x+y+z</math></standardDeviation>|<standardDeviation name="wsd" forceNumeric><math>6/2</math><number>17</number><number>5-4</number></standardDeviation>|<standardDeviation forceNumeric>6/2 17 5-4</standardDeviation>|<standardDeviation forceNumeric>$q$b$c</standardDeviation></p>
-    <p name="psdp"><standardDeviation population name="usdp" forceNumeric>x x+y x+y+z</standardDeviation>|<standardDeviation population forceNumeric><math>x</math><math>x+y</math><math>x+y+z</math></standardDeviation>|<standardDeviation population name="wsdp" forceNumeric><math>6/2</math><number>17</number><number>5-4</number></standardDeviation>|<standardDeviation population forceNumeric>6/2 17 5-4</standardDeviation>|<standardDeviation population forceNumeric>$q$b$c</standardDeviation></p>
-    <p name="pmin"><min name="umin" forceNumeric>x x+y x+y+z</min>|<min forceNumeric><math>x</math><math>x+y</math><math>x+y+z</math></min>|<min name="wmin" forceNumeric><math>6/2</math><number>17</number><number>5-4</number></min>|<min forceNumeric>6/2 17 5-4</min>|<min forceNumeric>$q$b$c</min></p>
-    <p name="pmax"><max name="umax" forceNumeric>x x+y x+y+z</max>|<max forceNumeric><math>x</math><math>x+y</math><math>x+y+z</math></max>|<max name="wmax" forceNumeric><math>6/2</math><number>17</number><number>5-4</number></max>|<max forceNumeric>6/2 17 5-4</max>|<max forceNumeric>$q$b$c</max></p>
-    <p name="pmod"><mod name="umod" forceNumeric>x 3</mod>|<mod name="wmod" forceNumeric><number>17</number><math>6/2</math></mod>|<mod forceNumeric>17 6/2</mod>|<mod forceNumeric>$s$w</mod></p>
+    <p name="psum"><sum name="usum" forceNumeric>x x+y x+y+z</sum>|<sum forceNumeric><math>x</math><math>x+y</math><math>x+y+z</math></sum>|<sum name="wsum" forceNumeric><math>6/2</math><number>17</number><number>5-4</number></sum>|<sum forceNumeric>6/2 17 5-4</sum>|<sum forceNumeric>$q $b $c</sum>|<sum forceNumeric><list type="math">x x+y x+y+z</list></sum>|<sum forceNumeric><math>6/2</math><list type="number">17 5-4</list></sum></p>
+    <p name="pproduct"><product name="uproduct" forceNumeric>x x+y x+y+z</product>|<product forceNumeric><math>x</math><math>x+y</math><math>x+y+z</math></product>|<product name="wproduct" forceNumeric><math>6/2</math><number>17</number><number>5-4</number></product>|<product forceNumeric>6/2 17 5-4</product>|<product forceNumeric>$q $b $c</product>|<product forceNumeric><list type="math">x x+y x+y+z</list></product>|<product forceNumeric><math>6/2</math><list type="number">17 5-4</list></product></p>
+    <p name="pmean"><mean name="umean" forceNumeric>x x+y x+y+z</mean>|<mean forceNumeric><math>x</math><math>x+y</math><math>x+y+z</math></mean>|<mean name="wmean" forceNumeric><math>6/2</math><number>17</number><number>5-4</number></mean>|<mean forceNumeric>6/2 17 5-4</mean>|<mean forceNumeric>$q $b $c</mean></p>
+    <p name="pvariance"><variance name="uvariance" forceNumeric>x x+y x+y+z</variance>|<variance forceNumeric><math>x</math><math>x+y</math><math>x+y+z</math></variance>|<variance name="wvariance" forceNumeric><math>6/2</math><number>17</number><number>5-4</number></variance>|<variance forceNumeric>6/2 17 5-4</variance>|<variance forceNumeric>$q $b $c</variance></p>
+    <p name="pvariancep"><variance population name="uvariancep" forceNumeric>x x+y x+y+z</variance>|<variance population forceNumeric><math>x</math><math>x+y</math><math>x+y+z</math></variance>|<variance population name="wvariancep" forceNumeric><math>6/2</math><number>17</number><number>5-4</number></variance>|<variance population forceNumeric>6/2 17 5-4</variance>|<variance population forceNumeric>$q $b $c</variance></p>
+    <p name="psd"><standardDeviation name="usd" forceNumeric>x x+y x+y+z</standardDeviation>|<standardDeviation forceNumeric><math>x</math><math>x+y</math><math>x+y+z</math></standardDeviation>|<standardDeviation name="wsd" forceNumeric><math>6/2</math><number>17</number><number>5-4</number></standardDeviation>|<standardDeviation forceNumeric>6/2 17 5-4</standardDeviation>|<standardDeviation forceNumeric>$q $b $c</standardDeviation></p>
+    <p name="psdp"><standardDeviation population name="usdp" forceNumeric>x x+y x+y+z</standardDeviation>|<standardDeviation population forceNumeric><math>x</math><math>x+y</math><math>x+y+z</math></standardDeviation>|<standardDeviation population name="wsdp" forceNumeric><math>6/2</math><number>17</number><number>5-4</number></standardDeviation>|<standardDeviation population forceNumeric>6/2 17 5-4</standardDeviation>|<standardDeviation population forceNumeric>$q $b $c</standardDeviation></p>
+    <p name="pmin"><min name="umin" forceNumeric>x x+y x+y+z</min>|<min forceNumeric><math>x</math><math>x+y</math><math>x+y+z</math></min>|<min name="wmin" forceNumeric><math>6/2</math><number>17</number><number>5-4</number></min>|<min forceNumeric>6/2 17 5-4</min>|<min forceNumeric>$q $b $c</min></p>
+    <p name="pmax"><max name="umax" forceNumeric>x x+y x+y+z</max>|<max forceNumeric><math>x</math><math>x+y</math><math>x+y+z</math></max>|<max name="wmax" forceNumeric><math>6/2</math><number>17</number><number>5-4</number></max>|<max forceNumeric>6/2 17 5-4</max>|<max forceNumeric>$q $b $c</max></p>
+    <p name="pmod"><mod name="umod" forceNumeric>x 3</mod>|<mod name="wmod" forceNumeric><number>17</number><math>6/2</math></mod>|<mod forceNumeric>17 6/2</mod>|<mod forceNumeric>$s $w</mod></p>
     <p name="pcount"><count name="ucount" forceNumeric>x x+y x+y+z</count></p>
 expect:
     showsOf:
@@ -5452,16 +5711,16 @@ expect:
 name: an exact item or one with no numerical value gives an expression
 doenetML: |
     <setup><number name="a">3</number><number name="b">17</number><number name="c">5-4</number><math name="m">3</math><math name="q">6/2</math><number name="s">17</number><number name="t">3</number><math name="u">3</math><math name="w">6/2</math></setup>
-    <p name="psum"><sum name="esum"><math>6/2</math><number>17</number><number>5-4</number></sum>|<sum>6/2 17 5-4</sum>|<sum>$q$b$c</sum>|<sum name="vsum"><math>x</math><math>x+y</math><math>x+y+z</math></sum>|<sum>x x+y x+y+z</sum>|<sum name="xsum" extend="$vsum"/>|<sum><math>6/2</math><list type="number">17 5-4</list></sum>|<sum><list type="math">x x+y x+y+z</list></sum></p>
-    <p name="pproduct"><product name="eproduct"><math>6/2</math><number>17</number><number>5-4</number></product>|<product>6/2 17 5-4</product>|<product>$q$b$c</product>|<product name="vproduct"><math>x</math><math>x+y</math><math>x+y+z</math></product>|<product>x x+y x+y+z</product>|<product name="xproduct" extend="$vproduct"/>|<product><math>6/2</math><list type="number">17 5-4</list></product>|<product><list type="math">x x+y x+y+z</list></product></p>
-    <p name="pmean"><mean name="emean"><math>6/2</math><number>17</number><number>5-4</number></mean>|<mean>6/2 17 5-4</mean>|<mean>$q$b$c</mean>|<mean name="vmean"><math>x</math><math>x+y</math><math>x+y+z</math></mean>|<mean>x x+y x+y+z</mean>|<mean name="xmean" extend="$vmean"/></p>
-    <p name="pvariance"><variance name="evariance"><math>6/2</math><number>17</number><number>5-4</number></variance>|<variance>6/2 17 5-4</variance>|<variance>$q$b$c</variance>|<variance name="vvariance"><math>x</math><math>x+y</math><math>x+y+z</math></variance>|<variance>x x+y x+y+z</variance>|<variance name="xvariance" extend="$vvariance"/></p>
-    <p name="pvariancep"><variance population name="evariancep"><math>6/2</math><number>17</number><number>5-4</number></variance>|<variance population>6/2 17 5-4</variance>|<variance population>$q$b$c</variance>|<variance population name="vvariancep"><math>x</math><math>x+y</math><math>x+y+z</math></variance>|<variance population>x x+y x+y+z</variance>|<variance name="xvariancep" extend="$vvariancep"/></p>
-    <p name="psd"><standardDeviation name="esd"><math>6/2</math><number>17</number><number>5-4</number></standardDeviation>|<standardDeviation>6/2 17 5-4</standardDeviation>|<standardDeviation>$q$b$c</standardDeviation>|<standardDeviation name="vsd"><math>x</math><math>x+y</math><math>x+y+z</math></standardDeviation>|<standardDeviation>x x+y x+y+z</standardDeviation>|<standardDeviation name="xsd" extend="$vsd"/></p>
-    <p name="psdp"><standardDeviation population name="esdp"><math>6/2</math><number>17</number><number>5-4</number></standardDeviation>|<standardDeviation population>6/2 17 5-4</standardDeviation>|<standardDeviation population>$q$b$c</standardDeviation>|<standardDeviation population name="vsdp"><math>x</math><math>x+y</math><math>x+y+z</math></standardDeviation>|<standardDeviation population>x x+y x+y+z</standardDeviation>|<standardDeviation name="xsdp" extend="$vsdp"/></p>
+    <p name="psum"><sum name="esum"><math>6/2</math><number>17</number><number>5-4</number></sum>|<sum>6/2 17 5-4</sum>|<sum>$q $b $c</sum>|<sum name="vsum"><math>x</math><math>x+y</math><math>x+y+z</math></sum>|<sum>x x+y x+y+z</sum>|<sum name="xsum" extend="$vsum"/>|<sum><math>6/2</math><list type="number">17 5-4</list></sum>|<sum><list type="math">x x+y x+y+z</list></sum></p>
+    <p name="pproduct"><product name="eproduct"><math>6/2</math><number>17</number><number>5-4</number></product>|<product>6/2 17 5-4</product>|<product>$q $b $c</product>|<product name="vproduct"><math>x</math><math>x+y</math><math>x+y+z</math></product>|<product>x x+y x+y+z</product>|<product name="xproduct" extend="$vproduct"/>|<product><math>6/2</math><list type="number">17 5-4</list></product>|<product><list type="math">x x+y x+y+z</list></product></p>
+    <p name="pmean"><mean name="emean"><math>6/2</math><number>17</number><number>5-4</number></mean>|<mean>6/2 17 5-4</mean>|<mean>$q $b $c</mean>|<mean name="vmean"><math>x</math><math>x+y</math><math>x+y+z</math></mean>|<mean>x x+y x+y+z</mean>|<mean name="xmean" extend="$vmean"/></p>
+    <p name="pvariance"><variance name="evariance"><math>6/2</math><number>17</number><number>5-4</number></variance>|<variance>6/2 17 5-4</variance>|<variance>$q $b $c</variance>|<variance name="vvariance"><math>x</math><math>x+y</math><math>x+y+z</math></variance>|<variance>x x+y x+y+z</variance>|<variance name="xvariance" extend="$vvariance"/></p>
+    <p name="pvariancep"><variance population name="evariancep"><math>6/2</math><number>17</number><number>5-4</number></variance>|<variance population>6/2 17 5-4</variance>|<variance population>$q $b $c</variance>|<variance population name="vvariancep"><math>x</math><math>x+y</math><math>x+y+z</math></variance>|<variance population>x x+y x+y+z</variance>|<variance name="xvariancep" extend="$vvariancep"/></p>
+    <p name="psd"><standardDeviation name="esd"><math>6/2</math><number>17</number><number>5-4</number></standardDeviation>|<standardDeviation>6/2 17 5-4</standardDeviation>|<standardDeviation>$q $b $c</standardDeviation>|<standardDeviation name="vsd"><math>x</math><math>x+y</math><math>x+y+z</math></standardDeviation>|<standardDeviation>x x+y x+y+z</standardDeviation>|<standardDeviation name="xsd" extend="$vsd"/></p>
+    <p name="psdp"><standardDeviation population name="esdp"><math>6/2</math><number>17</number><number>5-4</number></standardDeviation>|<standardDeviation population>6/2 17 5-4</standardDeviation>|<standardDeviation population>$q $b $c</standardDeviation>|<standardDeviation population name="vsdp"><math>x</math><math>x+y</math><math>x+y+z</math></standardDeviation>|<standardDeviation population>x x+y x+y+z</standardDeviation>|<standardDeviation name="xsdp" extend="$vsdp"/></p>
     <p name="pmin"><min name="vmin"><math>x</math><math>x+y</math><math>x+y+z</math></min>|<min>x x+y x+y+z</min>|<min name="xmin" extend="$vmin"/></p>
     <p name="pmax"><max name="vmax"><math>x</math><math>x+y</math><math>x+y+z</math></max>|<max>x x+y x+y+z</max>|<max name="xmax" extend="$vmax"/></p>
-    <p name="pmod"><mod name="emod"><number>17</number><math>6/2</math></mod>|<mod>17 6/2</mod>|<mod>$s$w</mod>|<mod name="vmod">x 3</mod>|<mod name="xmod" extend="$vmod"/></p>
+    <p name="pmod"><mod name="emod"><number>17</number><math>6/2</math></mod>|<mod>17 6/2</mod>|<mod>$s $w</mod>|<mod name="vmod">x 3</mod>|<mod name="xmod" extend="$vmod"/></p>
 expect:
     showsOf:
         - { name: psum, shows: "\\frac{6}{2} + 17 + 1|\\frac{6}{2} + 17 + 5 - 4|\\frac{6}{2} + 17 + 1|x + x + y + x + y + z|x + x + y + x + y + z|x + x + y + x + y + z|\\frac{6}{2} + 17 + 1|x + x + y + x + y + z" }

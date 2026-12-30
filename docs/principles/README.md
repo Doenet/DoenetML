@@ -890,12 +890,17 @@ An `expect` has any of:
       then its title); `depth`, its heading's level; `boxed` (a collapsible division is drawn in a
       box too); `collapsible`; and `open` (a division that isn't collapsible is always open). A
       `<solution>`'s and a `<hint>`'s, `kind: solution` or `kind: hint`: `heading` (a solution's
-      "Solution", a hint's title, else "Hint") and `open`.
+      "Solution", a hint's title, else "Hint") and `open`. A `<givenAnswer>` is a solution headed "Answer".
 
   Outside a graph, `renders` also describes the rows an `<orbitalDiagram>` draws
   (`orbitalDiagrams.ts`, beside `graphics.ts`), `kind: orbitalDiagram`: `orbitals`, its rows whole,
   from the bottom up, each `{ label, boxes }`: the label at its left, and what each box holds, its
   arrows from left to right as `U` and `D` (`UD`), `""` for an empty one.
+
+  Outside a graph, `renders` also describes the table a `<summaryStatistics>` draws
+  (`statisticsTables.ts`, beside `graphics.ts`), `kind: summaryStatistics`: `statistics`, its columns
+  whole, from left to right, each `[name, value]`, the value as it is written there (`"1.50"`), `""`
+  for an empty cell. Its caption, in the reader's language, isn't described.
 
   Outside a graph, `renders` also describes what a `<tabular>` and a `<table>` draw, as their
   renderers draw it from what each core sends (`tables.ts`, beside `graphics.ts`):
@@ -1203,7 +1208,7 @@ The rendered document as one line of text, in document order:
   `<hint>` shows its `<title>`, if it has one, and its content after it only while it is open; a
   hint the host hides shows nothing. (The "Section 2" or "Hint" heading drawn for an untitled one
   isn't read by `shows`; `renders` reads it.) A
-  `<solution>` shows its content only while it is open, its heading not at all.
+  `<solution>` or a `<givenAnswer>` shows its content only while it is open, its heading not at all.
 - A character entity shows the character both viewers draw: `<mdash/>` `—`, `<ndash/>` `–`,
   `<ellipsis/>` `…`, `<lq/>` `“`, `<rq/>` `”`, `<lsq/>` `‘`, `<rsq/>` `’`, `<nbsp/>` a no-break
   space (kept when compared, unlike other whitespace), `<br/>` a line break (compared as

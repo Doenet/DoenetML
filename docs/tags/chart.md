@@ -32,10 +32,10 @@ and the legend go, isn't stated, nor is what `shows` gives for the chart itself 
 what it is (a `<title>`, a `<shortDescription>`, a `<description>`, an `<xLabel>` and a
 `<yLabel>`): numbers written as text, split at spaces (a fraction such as `1/2` is its value), a
 `<number>` or a `<math>` child, and references to numbers or to lists of numbers, each entry of a
-list one value. Several references written side by side are each one value, in the order
-written. In a bar chart a value that isn't a number, or is infinite, draws no bar, with a warning at
-that value, or at the chart for text; from a value that can change, it is an info at the value, at
-load (DIAGNOSTICS-2.9).
+list one value. Several references with spaces between them are each one value, in the order
+written. In a bar chart a value that isn't a number, or is infinite, draws no bar, with a warning
+at that value, or at the chart for text; from a value that can change, it is an info at the value,
+at load (DIAGNOSTICS-2.9).
 `$c.values` is the values in order, and `$c.values[2]` the second (PROPERTIES-1.5). The values
 follow what they are made from as it changes: a reference to a list whose entries change, or that
 grows, gives the chart the new values.
@@ -1825,8 +1825,8 @@ smaller than the one before it. One, a whole number from 1 to 1000, is how many 
 cut the range of the values into (one alone for values too close together to cut), or, when they are all the same, a range between round numbers that
 holds the value. With no `bins`, the chart picks round numbers to cut at. Unless `bins` says the cut
 points, every value is in a bin, however close the values are to each other. A value on a cut point
-is in the bin that starts there, and with `closed="right"` in the one that ends there; the first and
-the last cut point are in the first and the last bin either way.
+is in the bin that starts there, or in the last bin when none does; with `closed="right"` it is in the
+one that ends there, or in the first (binCounts.counts).
 
 The vertical axis starts at 0, unless `yMin` is written, and counts in whole numbers, unless a bound written isn't whole (chart.axes). The horizontal
 one runs from the first cut point to the last, or around them when they are all the same, unless
@@ -1843,7 +1843,7 @@ infinite, isn't counted, a warning at it, or at the tag it is in for text (DIAGN
 bins that isn't a whole number from 1 to 1000, cut points that decrease or that aren't numbers) is
 an error at it, read as not written (DIAGNOSTICS-2.8). A value outside the cut points written is in no
 bin, an info at it, or at the tag it is in for text: an author may mean to show only the main part of
-the data, and a warning is for what can never be right. `categories` and `barWidth` do nothing, a
+the data. `categories` and `barWidth` do nothing, a
 warning at each, and `$c.categories` is empty.
 
 ```yaml case
@@ -1917,10 +1917,14 @@ name: a value on a cut point is in the bin that starts there, or with closed rig
 doenetML: |
     <chart name="l" type="histogram" bins="0 5 10">0 5 10</chart>
     <chart name="r" type="histogram" bins="0 5 10" closed="right">0 5 10</chart>
+    <chart name="e" type="histogram" bins="0 5 5">5</chart>
+    <chart name="f" type="histogram" bins="0 0 5" closed="right">0</chart>
 expect:
     renders:
         l: { kind: chart, bars: [{ y: [0, 1] }, { y: [0, 2] }] }
         r: { kind: chart, bars: [{ y: [0, 2] }, { y: [0, 1] }] }
+        e: { kind: chart, bars: [{ y: [0, 0] }, { y: [0, 1] }] }
+        f: { kind: chart, bars: [{ y: [0, 1] }, { y: [0, 0] }] }
 ```
 
 ```yaml case

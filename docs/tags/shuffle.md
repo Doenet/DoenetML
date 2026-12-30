@@ -128,7 +128,7 @@ name: an item dragged shows in its place, and the order of the others is kept
 variants: [1, 2]
 doenetML: |
     <graph><point name="A">(0,1)</point><point name="B">(-2,1)</point><point name="C">(7,1)</point></graph>
-    <setup><shuffle name="sh">$A$B$C</shuffle></setup>
+    <setup><shuffle name="sh">$A $B $C</shuffle></setup>
     <p>start [$sh[1]] [$sh[2]] [$sh[3]] end</p>
 expect: { shows: "[graph: point, point, point] «x»[(0, 1)]«y»" }
 steps:

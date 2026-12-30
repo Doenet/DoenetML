@@ -80,11 +80,15 @@ import {
 import { describeMade, describeValue, valueMatches } from "./values";
 import { describeCorrectness, elementDrawn } from "./correctness";
 import { descriptionOf } from "./descriptions";
-import { SECTIONING } from "./divisions";
+import { SECTIONING, SOLUTIONS } from "./divisions";
 import {
     describeOrbitalDiagram,
     orbitalDiagramDifferences,
 } from "./orbitalDiagrams";
+import {
+    describeStatisticsTable,
+    statisticsTableDifferences,
+} from "./statisticsTables";
 import { TABLE_KINDS, describeTableLike, tableDifferences } from "./tables";
 import { splitTextStyle, textStyleFailures } from "./textStyles";
 import {
@@ -234,7 +238,7 @@ function disclose(
 ): HeadlessAction[] {
     let actionName: string;
     let args: Record<string, unknown> = {};
-    if (componentType !== "solution" && componentType !== "hint") {
+    if (!SOLUTIONS.has(componentType) && componentType !== "hint") {
         // A division, by the tag written (`section`, `aside`) or as the
         // cells core names it.
         if (!SECTIONING.has(componentType) && componentType !== "section") {
@@ -243,7 +247,7 @@ function disclose(
             );
         }
     }
-    if (componentType === "solution") {
+    if (SOLUTIONS.has(componentType)) {
         actionName = open ? "revealSolution" : "closeSolution";
     } else if (componentType === "hint") {
         if (coreName === "cells") {
@@ -1177,6 +1181,19 @@ async function check(
                 }
                 continue;
             }
+            // A statistics table: its columns (`./statisticsTables.ts`).
+            const statistics = outside
+                ? describeStatisticsTable(outside)
+                : null;
+            if (statistics) {
+                for (const difference of statisticsTableDifferences(
+                    want,
+                    statistics,
+                )) {
+                    failures.push(`${when}: renders ${name}: ${difference}`);
+                }
+                continue;
+            }
             const described = element
                 ? describeDrawn(
                       element,
@@ -1776,7 +1793,7 @@ async function checkDisclosable(
         );
     }
     if (
-        element.name === "solution" &&
+        SOLUTIONS.has(element.name) &&
         what === "close" &&
         props.canBeClosed === false
     ) {
