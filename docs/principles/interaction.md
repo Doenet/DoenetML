@@ -48,8 +48,8 @@ the change (#3620). An input bound to nothing keeps what the reader enters, star
   (INTERACTION-2.2), a property that never takes a change (`$m.latex`). The message quotes what was
   written and says why, and offers both ways forward: bind to something that can change, or make the
   input `disabled` or `fixed` to only show the value. There is no warning when the input itself is
-  `disabled` or `fixed`, written on it or inherited. A `<booleanInput>` bound to a type mix (a
-  `<number>` or a `<text>`, VALUES-1.4) can never write either, and its one diagnostic is the type
+  `disabled` or `fixed`, written on it or inherited. A `<booleanInput>` bound by
+  its content to a type mix (a `<number>` or a `<text>`, VALUES-1.4) can never write either, and its one diagnostic is the type
   mix's error, at the reference (`$n`): there is no warning at the input (#3623).
 - **An edit applies or snaps back, never half.** An entry the value can take only in part (another
   dimension, INTERACTION-1.6; another count, INTERACTION-1.7) snaps back whole, with no diagnostic:

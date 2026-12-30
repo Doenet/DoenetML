@@ -3752,7 +3752,7 @@ expect:
 ```
 
 ```yaml case
-name: a reference to a point inside a boolean, a number or a point in its own label is no cycle; the boolean is an error, as for any point
+name: a reference to a point inside a boolean, a number or a point in its own label is no cycle; the boolean and the number are errors, as for any point
 doenetML: |
     <graph>
       <point name="viaBoolean">(2,3)<label><boolean>$viaBoolean</boolean></label></point>
@@ -3766,19 +3766,7 @@ expect:
         viaInnerPoint: { coords: [2, 3] }
     diagnostics:
         - { level: error, marks: $viaBoolean }
-expectedFailures:
-    js:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'no error at "$viaBoolean"'
-            - 'unexpected warning doenet-w0203 at "$viaBoolean"'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'no error at "$viaBoolean"'
-            - 'unexpected warning doenet-w0203 at "$viaBoolean"'
+        - { level: error, marks: $viaNumber }
 ```
 
 ```yaml case
@@ -6578,7 +6566,7 @@ principle: VALUES-1.4
 doenetML: <div name="q">Q<point>(1,2)<label>$s</label></point></div><setup><sort name="s" sortByProp="text"><text>$q</text><text>b</text></sort></setup><p name="end">end</p>
 expect: { showsOf: [{ name: end, shows: end }], diagnostics: [{ level: error, marks: $q }] }
 steps:
-    - { do: load, doenetML: '<div name="r">R<point>(1,2)<label>$s $c</label></point></div><setup name="w"><text name="u">$r</text></setup><setup><sort name="s">$u<text>b</text></sort><collect name="c" from="$w" componentType="text"/></setup><p name="end">end</p>', expect: { showsOf: [{ name: end, shows: end }], diagnostics: [{ level: warning, marks: $r }] } }
+    - { do: load, doenetML: '<div name="r">R<point>(1,2)<label>$s $c</label></point></div><setup name="w"><text name="u">$r</text></setup><setup><sort name="s">$u<text>b</text></sort><collect name="c" from="$w" componentType="text"/></setup><p name="end">end</p>', expect: { showsOf: [{ name: end, shows: end }], diagnostics: [{ level: error, marks: $r }] } }
 expectedFailures:
     js:
         ref: "#3311, #5516"

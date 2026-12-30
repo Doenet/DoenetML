@@ -3197,8 +3197,8 @@ steps:
 ### VALUES-1.4: booleans, numbers and texts don't turn into each other where a value is read
 
 **Rule.** A boolean is not a number, and a number, a math, a text, a point or a vector is not a
-boolean. Where one is read as the other (in a tag's content, an operator, an attribute), it is a type
-mix.
+boolean. Nor is a point, a vector or an interval a number, or an interval a point or a vector. Where one
+is read as the other (in a tag's content, an operator, an attribute), it is a type mix.
 
 **A type mix, or type mismatch, is an error.** It is a value of one type where another type is read,
 here or by another principle, as a list in a math is (LISTS-1.7). It is an error at load, at what is
@@ -3206,8 +3206,10 @@ mismatched, whose message says how to ask for what was meant:
 
 - **In a tag's content or an operator,** the tag is made with a blank in that place, so a `<boolean>`
   holding only the mismatch is `false`.
-- **In an attribute,** the attribute is read as not written (DIAGNOSTICS-2.8, which says what a
-  `condition` and a `credit` do instead). A literal (`hide="1"`, `condition="not 1"`) is marked at the
+- **In an attribute that takes one value,** the attribute is read as not written (DIAGNOSTICS-2.8,
+  which says what a `condition` and a `credit` do instead). In a list attribute, only the entry is bad:
+  each tag says what it makes of one (ATTRIBUTES-1.1). An argument in an `<evaluate>`'s `input` is a
+  blank, as in a function call (LISTS-1.7). A literal (`hide="1"`, `condition="not 1"`) is marked at the
   attribute, and a reference at itself.
 - **The error box** goes where DIAGNOSTICS-1.2 and DIAGNOSTICS-2.5 put it: after the outermost tag
   that can't show an error inside it.
@@ -3250,7 +3252,8 @@ asks for the count: `true` is full credit and `false` none.
 | `<answer name="a"><mathInput name="mi"/><award credit="$mi > 2"><when>$mi > 0</when></award></answer><p>$a.creditAchieved</p>` | shows `[answer] 0`. Type `3` in `mi`, submit `a`: `[answer] 1` |
 
 **Exceptions.** A different tag made from a reference (`<math extend="$b"/>`,
-`<boolean extend="$t"/>`) is an error: REFERENCES-2.2.
+`<boolean extend="$t"/>`) is an error: REFERENCES-2.2. A `newValue` its target can't hold is an
+error at the `<updateValue>`: ACTIONS-1.3.
 
 **Why.** Reading `true` as `1`, a nonzero number as `true`, or the word "true" as the boolean are
 conversions the author didn't ask for and is unlikely to expect; `<math>$b+1</math>` meaning `2` is

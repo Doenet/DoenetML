@@ -505,8 +505,8 @@ expectedFailures:
 - an empty item and a hidden item are skipped, so no comma is doubled;
 - whitespace between items becomes the comma;
 - a reference to a list keeps its commas;
-- inside a `<math>`, a list in brackets is its items (LISTS-2.9); outside them it is a blank with a
-  warning (LISTS-1.7).
+- inside a `<math>`, a list in brackets is its items (LISTS-2.9); outside them it is an error,
+  with a blank there (LISTS-1.7).
 
 `hide` decides what is shown, never what a list holds (LISTS-1.5).
 
@@ -7285,7 +7285,10 @@ Several values are a `<list>`, and each math in a list is one entry, whatever it
   Another `<award>` can give full credit when its `credit` isn't written, is 1 or more, or can change,
   and it isn't itself limited by this table to part of the credit or to none. When every award is
   limited so, each has its own diagnostic. The error stays whatever the other awards give, since its
-  award can never earn anything. A text compared with a list of texts is open (#3541).
+  award can never earn anything. A set isn't one value here: what a set, or a
+  `<periodicSet>`, compared with a list gives is ANSWERS-1.6 and `periodicSet.value`. A comparison with
+  `≠`, under `not` or joined by `or`, a list written with no items, and a text compared with a list of
+  texts are open (#3311, #3541).
 - **A function given a list**, or anything else that is many things (`$$f($l)`, `$$f($P.xs)`), takes
   its items as its arguments. An entry, a property of one value, a math, a tuple and a wrapper of
   one are each one argument. A `<group>` of several is not a value: given to a function it is a type
@@ -7341,7 +7344,8 @@ function's formula refuses the point or the function), #5354 (the cells core: no
 function's `variables` is a reference), #5382 (both cores: a point whose `coords` is a list is a
 blank), #5383 (the cells core refuses
 a `numInputs` read from an input, and doesn't follow one read from a number a reader changes). Open: #3311
-(one value compared with a list in part of a condition, joined by `or` or under `not`), #3541 (a text
+(one value compared with a list with `≠`, under `not` or joined by `or`, or with a list written with no
+items), #3541 (a text
 compared with a list of texts).
 
 **Cases.**
@@ -7494,12 +7498,12 @@ steps:
 
 ```yaml case
 name: one value compared with a list whose count can change, and may be one, is an info at the list, with matchPartial or without
-principle: DIAGNOSTICS-2.9
+principle: [DIAGNOSTICS-2.9, ANSWERS-1.8]
 doenetML: |
     <mathInput name="i"/><mathInput name="n" prefill="2"/><setup><sequence name="s" length="$n"/><sequence name="t" length="$n"/></setup>
-    <p name="p"><boolean>$i = $s</boolean>|<boolean matchPartial>$i = $t</boolean></p>
+    <p name="p"><boolean>$i = $s</boolean></p><answer name="a"><award><when matchPartial>$i = $t</when></award></answer><p name="c">$a.creditAchieved</p>
 expect:
-    showsOf: [{ name: p, shows: "false|false" }]
+    showsOf: [{ name: p, shows: "false" }, { name: c, shows: "0" }]
     diagnostics:
         - { level: info, marks: $s }
         - { level: info, marks: $t }
@@ -7507,7 +7511,8 @@ expect:
         - { level: info, marks: 'length="$n"' }
 steps:
     - { do: typeMath, name: n, value: "1", expect: {} }
-    - { do: typeMath, name: i, value: "1", expect: { showsOf: [{ name: p, shows: "true|true" }] } }
+    - { do: typeMath, name: i, value: "1", expect: { showsOf: [{ name: p, shows: "true" }] } }
+    - { do: submit, name: a, expect: { showsOf: [{ name: c, shows: "1" }] } }
 ```
 
 ```yaml case
@@ -11433,7 +11438,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: an interval in a copy of a list of points is a blank with a warning, written there or by reference, as beside a reference to it in a list
+name: an interval in a copy of a list of points is an error, with a blank there, written there or by reference, as beside a reference to it in a list
 doenetML: |
     <setup><list name="l" type="point">(1,2) (5,6)</list><interval name="rInterval">(7,8)</interval></setup>
     <p name="c"><list type="point" copy="$l"><interval>(7,8)</interval></list></p>
@@ -11442,24 +11447,15 @@ doenetML: |
     <p name="wr"><list type="point">$l $rInterval</list></p>
 expect:
     showsOf:
-        - { name: c, shows: "(1, 2), (5, 6), ＿" }
-        - { name: w, shows: "(1, 2), (5, 6), ＿" }
-        - { name: cr, shows: "(1, 2), (5, 6), ＿" }
-        - { name: wr, shows: "(1, 2), (5, 6), ＿" }
+        - { name: c, shows: "(1, 2), (5, 6), ＿ ⟦⟧" }
+        - { name: w, shows: "(1, 2), (5, 6), ＿ ⟦⟧" }
+        - { name: cr, shows: "(1, 2), (5, 6), ＿ ⟦⟧" }
+        - { name: wr, shows: "(1, 2), (5, 6), ＿ ⟦⟧" }
     diagnostics:
-        - { level: warning, marks: '<list type="point" copy="$l"><interval>(7,8)</interval></list>', code: doenet-i0053 }
-        - { level: warning, marks: '<list type="point">$l <interval>(7,8)</interval></list>', code: doenet-i0053 }
-        - { level: warning, marks: '<list type="point" copy="$l">$rInterval</list>', code: doenet-i0053 }
-        - { level: warning, marks: '<list type="point">$l $rInterval</list>', code: doenet-i0053 }
-expectedFailures:
-    cells:
-        ref: "#4971, #4972"
-        reason: "an interval is (NaN, ＿) with no warning, and what is written in the copy is left out"
-        fails:
-            - 'after the load: no warning at "<list type=\"point\" copy=\"$l\"><interval>(7,8)</interval></list>"'
-            - 'after the load: no warning at "<list type=\"point\">$l <interval>(7,8)</interval></list>"'
-            - 'after the load: no warning at "<list type=\"point\" copy=\"$l\">$rInterval</list>"'
-            - 'after the load: no warning at "<list type=\"point\">$l $rInterval</list>"'
+        - { level: error, marks: "<interval>(7,8)</interval>" }
+        - { level: error, marks: "<interval>(7,8)</interval>" }
+        - { level: error, marks: $rInterval }
+        - { level: error, marks: $rInterval }
 ```
 
 ```yaml case
@@ -11602,7 +11598,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: an interval in a copy of a list of vectors is a blank with a warning, written there or by reference, as beside a reference to it in a list
+name: an interval in a copy of a list of vectors is an error, with a blank there, written there or by reference, as beside a reference to it in a list
 doenetML: |
     <setup><list name="l" type="vector">(1,2) (5,6)</list><interval name="rInterval">(7,8)</interval></setup>
     <p name="c"><list type="vector" copy="$l"><interval>(7,8)</interval></list></p>
@@ -11611,24 +11607,15 @@ doenetML: |
     <p name="wr"><list type="vector">$l $rInterval</list></p>
 expect:
     showsOf:
-        - { name: c, shows: "(1, 2), (5, 6), ＿" }
-        - { name: w, shows: "(1, 2), (5, 6), ＿" }
-        - { name: cr, shows: "(1, 2), (5, 6), ＿" }
-        - { name: wr, shows: "(1, 2), (5, 6), ＿" }
+        - { name: c, shows: "(1, 2), (5, 6), ＿ ⟦⟧" }
+        - { name: w, shows: "(1, 2), (5, 6), ＿ ⟦⟧" }
+        - { name: cr, shows: "(1, 2), (5, 6), ＿ ⟦⟧" }
+        - { name: wr, shows: "(1, 2), (5, 6), ＿ ⟦⟧" }
     diagnostics:
-        - { level: warning, marks: '<list type="vector" copy="$l"><interval>(7,8)</interval></list>', code: doenet-i0053 }
-        - { level: warning, marks: '<list type="vector">$l <interval>(7,8)</interval></list>', code: doenet-i0053 }
-        - { level: warning, marks: '<list type="vector" copy="$l">$rInterval</list>', code: doenet-i0053 }
-        - { level: warning, marks: '<list type="vector">$l $rInterval</list>', code: doenet-i0053 }
-expectedFailures:
-    cells:
-        ref: "#4971, #4972"
-        reason: "an interval is (NaN, ＿) with no warning, and what is written in the copy is left out"
-        fails:
-            - 'after the load: no warning at "<list type=\"vector\" copy=\"$l\"><interval>(7,8)</interval></list>"'
-            - 'after the load: no warning at "<list type=\"vector\">$l <interval>(7,8)</interval></list>"'
-            - 'after the load: no warning at "<list type=\"vector\" copy=\"$l\">$rInterval</list>"'
-            - 'after the load: no warning at "<list type=\"vector\">$l $rInterval</list>"'
+        - { level: error, marks: "<interval>(7,8)</interval>" }
+        - { level: error, marks: "<interval>(7,8)</interval>" }
+        - { level: error, marks: $rInterval }
+        - { level: error, marks: $rInterval }
 ```
 
 ```yaml case

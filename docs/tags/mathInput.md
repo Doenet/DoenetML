@@ -1752,7 +1752,8 @@ item, `$mi.numItems` counts them, `$mi.list` is the list itself, and an empty in
 no items. A leading or trailing
 ellipsis, `...` (spaces between the dots allowed) or `\ldots`, with or without a comma beside it, is an item `…`. `list` is written
 literally: written with a reference, it is an error at the attribute (TYPES-2.5). Bound to a list, it sets the list as a whole (INTERACTION-1.7). A plain input bound to
-a list is bound to a blank, with an error at the reference that suggests `list` (LISTS-1.7).
+a list is a type mismatch, an error at the reference that suggests `list` (LISTS-1.7): bound by its
+content, it is bound to a blank, and by `bindValueTo` to nothing.
 
 ```yaml case
 name: a list input splits an entry at commas outside brackets

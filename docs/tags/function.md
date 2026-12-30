@@ -28,8 +28,8 @@ shows. A function written outside a graph draws its formula; most cases put the 
 or `variables` names another: written as text, as a `<math>`, or as a reference to a math or to
 another function, whose formula it then is. `$f.formula` is the formula. A function with no content
 is the function 0. A function of one variable has `numInputs` 1, and one whose formula is one value
-has `numOutputs` 1. A list among a formula's content (a `<list>`, a `<sequence>`) is a blank there,
-with a warning at it (LISTS-1.7). A function read where a math is read (the content of a `<math>`)
+has `numOutputs` 1. A list among a formula's content (a `<list>`, a `<sequence>`) is a type
+mismatch, an error at it, with a blank there (LISTS-1.7). A function read where a math is read (the content of a `<math>`)
 is its formula (VALUES-1.1).
 
 ```yaml case

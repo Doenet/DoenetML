@@ -1695,7 +1695,7 @@ component, and the attribute is ignored (DIAGNOSTICS-2.8): what each iteration h
 name: in an award, isResponse designates each iteration
 doenetML: |
     <mathInput name="mi"/>
-    <answer name="a"><award><when><repeat isResponse for="1 2" valueName="v"><math>$v$mi</math></repeat> = (x, 2x)</when></award></answer>
+    <answer name="a"><award><when>(<repeat isResponse for="1 2" valueName="v"><math>$v$mi</math></repeat>) = (x, 2x)</when></award></answer>
     <p>$a.numSubmittedResponses</p>
 expect: { shows: "[] [answer] 0" }
 steps:

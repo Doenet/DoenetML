@@ -1150,14 +1150,14 @@ come after `2.9`.
 
 **Exceptions.**
 - What a section is numbered among: PROPERTIES-2.2.
-- Ordering a text against a number is a type mix: VALUES-1.4.
+- Ordering a text against a number is `false`, with a warning: VALUES-1.4.
 
 **Why.** The number shown joins the numbers of the sections around it, so it can't be a number:
 section 2.10 follows 2.9, but the number 2.10 is less than 2.9.
 
 **Related.** PROPERTIES-2.2, PROPERTIES-1.1, VALUES-1.2, VALUES-1.4.
 
-**Status.** Known violation: #3210 (the type mix's warning marks the whole `<boolean>`).
+**Status.** Known violation: #3210 (the warning marks the whole `<boolean>`).
 
 **Cases.**
 
@@ -1186,7 +1186,7 @@ expect: { shows: "3" }
 ```
 
 ```yaml case
-name: ordering sectionNumber against a number is a type mix
+name: ordering sectionNumber against a number is false, with a warning
 doenetML: <section name="s"/><section name="t"/><p><boolean>$t.sectionNumber > 1</boolean></p>
 expect:
     shows: "false"
