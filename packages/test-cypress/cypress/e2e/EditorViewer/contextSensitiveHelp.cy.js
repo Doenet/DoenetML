@@ -2,7 +2,7 @@ import { isMacPlatform } from "@doenet/utils";
 
 // End-to-end smoke tests for the context-sensitive help panel.
 //
-// Unit tests in packages/doenetml/src/EditorViewer/contextHelp/
+// Unit tests in packages/doenetml-editor/src/EditorViewer/contextHelp/
 // computeContextHelp.test.ts cover the cursor-position branching exhaustively.
 // These tests exercise the rest of the pipeline: schema bundling, the
 // `onCursorChange` debounce in EditorViewer, the Help tab rendering in

@@ -33,7 +33,7 @@ import {
 import { clickToToggleLabel } from "./utils/disclosure";
 import { NoClickTargetContext } from "./utils/ClickTarget";
 import { DisclosureButton } from "./utils/DisclosureButton";
-import "./section.css";
+import "@doenet/doenetml-editor/styles/renderers/section.css";
 
 interface SectionSVs {
     [key: string]: any;

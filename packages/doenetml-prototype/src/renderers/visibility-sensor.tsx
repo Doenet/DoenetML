@@ -83,7 +83,7 @@ export const RECORDS_VISIBILITY: ReadonlySet<string> = new Set([
 
 /**
  * How far beyond the viewport a block still counts as near it, as
- * `DoenetViewer`'s (`doenetml/src/utils/visibility.ts`).
+ * `DoenetViewer`'s (`doenetml-editor/src/utils/visibility.ts`).
  */
 const NEAR_VIEWPORT_MARGIN = "50% 0px";
 

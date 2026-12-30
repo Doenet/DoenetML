@@ -41,6 +41,27 @@ const EXTERNAL_DEPS = ["react", "react-dom", "math-expressions"];
 // `3.0.0`, this becomes `^3.0.0`.
 const MATH_EXPRESSIONS_PUBLISHED_RANGE = "^3.0.0-alpha.2";
 
+// `@doenet/doenetml-editor` is private and bundled, so its types ship here too:
+// its declarations are copied into this directory of `dist/`, and this
+// package's own refer to them there instead of by a name nobody can install.
+const EDITOR_TYPES_DIR = "editor-types";
+const editorDist = path.dirname(require.resolve("@doenet/doenetml-editor"));
+
+/** Point a declaration file's `@doenet/doenetml-editor` imports at the copy. */
+function useCopiedEditorTypes(filePath: string, content: string) {
+    const fromFile = path.relative(
+        path.dirname(filePath),
+        path.join(import.meta.dirname, "dist", EDITOR_TYPES_DIR),
+    );
+    const dir = fromFile.split(path.sep).join("/");
+    const prefix = dir.startsWith(".") ? dir : `./${dir}`;
+    return content.replace(
+        /(["'])@doenet\/doenetml-editor(?:\/([\w-]+\.js))?\1/g,
+        (_match, quote: string, entry = "index.js") =>
+            `${quote}${prefix}/${entry}${quote}`,
+    );
+}
+
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
     // If we call vite build --mode="development", we want to deactivate `lib` mode so that html assets get built.
@@ -60,6 +81,10 @@ export default defineConfig(({ mode }) => {
                 // which don't exist from `dist/`, nor for anyone installing
                 // the package: `dist/i18n.d.ts` then exported nothing.
                 pathsToAliases: false,
+                beforeWriteFile: (filePath, content) => ({
+                    filePath,
+                    content: useCopiedEditorTypes(filePath, content),
+                }),
             }),
             viteStaticCopy({
                 targets: [
@@ -83,6 +108,16 @@ export default defineConfig(({ mode }) => {
                             },
                         }),
                     },
+                    // The fonts `style.css` loads, and the editor's types.
+                    {
+                        src: path.join(editorDist, "fonts/*"),
+                        dest: "fonts/",
+                    },
+                    // Folder by folder, since a `**` pattern would flatten them.
+                    ...["*.d.ts", "EditorViewer", "utils"].map((types) => ({
+                        src: path.join(editorDist, types),
+                        dest: EDITOR_TYPES_DIR,
+                    })),
                     // Ship the README in the published package (`dist/` is
                     // the publish root) so npm displays it.
                     { src: "README.md", dest: "./" },

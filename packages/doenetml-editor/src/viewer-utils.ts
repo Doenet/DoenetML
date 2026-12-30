@@ -1,0 +1,12 @@
+/**
+ * What a viewer shares with the editor drawn around it, for the viewer to
+ * import rather than keep a second copy of: some of it is state a page must
+ * hold once (the chrome's language context, `DynamicMath`'s typeset queue).
+ */
+export * from "./utils/diagnostics";
+export * from "./utils/DynamicMath";
+export * from "./utils/i18n";
+export * from "./utils/lazyChunk";
+export * from "./utils/theme";
+export * from "./utils/variants";
+export * from "./utils/visibility";

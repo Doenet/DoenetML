@@ -3,7 +3,7 @@ import type { EditorViewer } from "./EditorViewer";
 import {
     ChunkLoadErrorBoundary,
     importRendererWithRetry,
-} from "../Viewer/renderersLoadComponent";
+} from "../utils/lazyChunk";
 
 type EditorViewerProps = React.ComponentPropsWithoutRef<typeof EditorViewer>;
 type EditorViewerHandle = React.ComponentRef<typeof EditorViewer>;

@@ -6,7 +6,7 @@ import useDoenetRenderer, {
 import { Button } from "@doenet/ui-components";
 import { BoardContext } from "./graph";
 import { useRenderedLabel } from "./utils/inputLabel";
-import "./button.css";
+import "@doenet/doenetml-editor/styles/renderers/button.css";
 import me from "math-expressions";
 import {
     getPositionFromAnchorByCoordinate,

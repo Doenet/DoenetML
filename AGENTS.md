@@ -24,6 +24,8 @@ The **main component** (`packages/doenetml/src/doenetml.tsx`) exports two top-le
 
 Both use Redux for state management (`packages/doenetml/src/state/`) and share a Web Worker instance.
 
+The editor itself is **`packages/doenetml-editor`** (`@doenet/doenetml-editor`, internal), which `DoenetEditor` draws around `DocViewer`, and the prototype's `DoenetEditor` around its own viewer. It holds no viewer and starts no core. What both viewers share with it lives there too: the chrome's language (`utils/i18n.tsx`), theme, click-to-navigate, and the renderers' shared stylesheets (`src/styles/`), so a change to those reaches both viewers. See [`packages/doenetml-editor/README.md`](packages/doenetml-editor/README.md).
+
 ### Connected Packages
 - **`@doenet/prefigure`** — backend for executing Python/computation-heavy activities
 - **`@doenet/standalone`, `@doenet/doenetml-iframe`** — bundled variants of the main library for different hosting scenarios

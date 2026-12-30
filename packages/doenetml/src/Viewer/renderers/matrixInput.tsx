@@ -7,8 +7,8 @@ import { ActionButton } from "@doenet/ui-components";
 import { ActionButtonGroup } from "@doenet/ui-components";
 import { MathJax } from "better-react-mathjax";
 
-import "./matrixInput.css";
-import "./mathInput.css";
+import "@doenet/doenetml-editor/styles/renderers/matrixInput.css";
+import "@doenet/doenetml-editor/styles/renderers/mathInput.css";
 import {
     calculateValidationState,
     createCheckWorkComponent,

@@ -1,0 +1,76 @@
+{
+    "name": "@doenet/doenetml-editor",
+    "type": "module",
+    "description": "The DoenetML editor, and what the DoenetML viewers share with it",
+    "version": "*",
+    "license": "AGPL-3.0-or-later",
+    "homepage": "https://github.com/Doenet/DoenetML#readme",
+    "private": true,
+    "repository": "github:Doenet/DoenetML",
+    "files": [
+        "/dist"
+    ],
+    "sideEffects": [
+        "**/*.css"
+    ],
+    "exports": {
+        ".": {
+            "import": "./dist/index.js",
+            "require": "./dist/index.js"
+        },
+        "./styles/*": "./src/styles/*",
+        "./*": {
+            "import": "./dist/*",
+            "require": "./dist/*"
+        }
+    },
+    "scripts": {
+        "test": "vitest",
+        "build": "wireit"
+    },
+    "wireit": {
+        "build": {
+            "command": "vite build",
+            "files": [
+                "src/**/*.ts",
+                "src/**/*.tsx",
+                "src/**/*.css",
+                "public/**/*",
+                "package.json",
+                "tsconfig.json",
+                "vite-env.d.ts",
+                "vite.config.ts"
+            ],
+            "output": [
+                "dist/**/*.js",
+                "dist/**/*.map",
+                "dist/**/*.css",
+                "dist/**/*.d.ts",
+                "dist/fonts/**/*"
+            ],
+            "dependencies": [
+                "../codemirror:build",
+                "../i18n:build",
+                "../lsp-tools:build",
+                "../math:build",
+                "../parser:build",
+                "../ui-components:build",
+                "../utils:build"
+            ]
+        }
+    },
+    "peerDependencies": {
+        "react": "^19.2.3",
+        "react-dom": "^19.2.3"
+    },
+    "dependencies": {
+        "@doenet/codemirror": "*",
+        "@doenet/i18n": "*",
+        "@doenet/lsp-tools": "*",
+        "@doenet/parser": "*",
+        "@doenet/static-assets": "*",
+        "@doenet/ui-components": "*",
+        "@doenet/utils": "*",
+        "math-expressions": "file:../math"
+    }
+}

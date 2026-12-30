@@ -1,17 +1,20 @@
-import type { DiagnosticRecord, ReaderStyleOverrides } from "@doenet/utils";
-import type { DoenetMLFlags } from "../flags";
+import type {
+    DiagnosticRecord,
+    DoenetMLFlags,
+    ReaderStyleOverrides,
+} from "@doenet/utils";
 import type { ResolvedTheme } from "../utils/theme";
-import type { SourcePosition } from "../Viewer/sourcePosition";
+import type { SourcePosition } from "../utils/sourcePosition";
 
 /**
  * The props the editor (`EditorViewer`) hands the viewer it mounts beside the
- * code — `DocViewer` by default, or whatever component a host passes as
- * `viewerComponent` (the prototype's viewer on the cells core, for one).
+ * code, the `viewerComponent` it is given: `@doenet/doenetml`'s `DocViewer`,
+ * or the prototype's viewer on the cells core.
  *
  * This is exactly what the editor passes today, no more: a viewer typed
  * against it can rely on every prop marked required being there. Each type is
- * one `DocViewer` accepts — `EditorViewer.tsx` checks at compile time that
- * `DocViewer` is a `React.ComponentType<EditorEmbeddedViewerProps>`, so the
+ * one `DocViewer` accepts — `@doenet/doenetml`'s `editorHostProps.ts` checks at
+ * compile time that `DocViewer` is a `React.ComponentType<EditorEmbeddedViewerProps>`, so the
  * two cannot drift apart. Where `DocViewer` takes a bare `Function`, the
  * argument is given here as `unknown` so a viewer with a narrower callback
  * type can still accept it.

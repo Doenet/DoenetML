@@ -1,37 +1,43 @@
 import React from "react";
 import {
-    DoenetEditor as LegacyDoenetEditor,
+    DoenetEditor as Editor,
     type DoenetEditorHandle,
-} from "@doenet/doenetml";
+    type DoenetEditorProps as EditorProps,
+    type EditorHostProps,
+} from "@doenet/doenetml-editor";
 import { DoenetML } from "./DoenetML";
+import { doenetGlobalConfig } from "./global-config";
+
+declare const DOENETML_VERSION: string;
 
 /**
  * The props of `@doenet/doenetml`'s `DoenetEditor`, but the viewer, which
  * is always the prototype's `DoenetML`.
  */
 export type DoenetEditorProps = Omit<
-    React.ComponentPropsWithoutRef<typeof LegacyDoenetEditor>,
-    "viewerComponent"
+    EditorProps,
+    keyof EditorHostProps | "frame"
 >;
 
 export type { DoenetEditorHandle };
 
+/** The core worker the editor's language server runs. */
+const getDoenetWorkerUrl = () => doenetGlobalConfig.doenetWorkerUrl;
+
 /**
- * The legacy editor (`@doenet/doenetml`'s `DoenetEditor`: source editor,
+ * The editor both viewers share (`@doenet/doenetml-editor`: source editor,
  * diagnostics, responses and accessibility panels, context help, variant
  * picker) around the prototype's `DoenetML`, which runs the document on
- * the cells core. It takes every prop of the legacy `DoenetEditor` but
- * `viewerComponent`, and its ref (`DoenetEditorHandle`).
+ * the cells core. It takes every prop of `@doenet/doenetml`'s `DoenetEditor`
+ * but `viewerComponent`, and its ref (`DoenetEditorHandle`).
  *
  * This is the stopgap from #3967, in place of a full editor of the
  * prototype's own (`EditorViewer`). It is called `DoenetEditor` because,
  * when the prototype becomes `@doenet/doenetml` (0.8), this is the name
  * hosts (`@doenet/standalone`'s `renderDoenetEditorToContainer`) call.
  *
- * `@doenet/doenetml` is external to this library's build, and its
- * stylesheet is not imported here: the host loads
- * `@doenet/doenetml/style.css` beside this library's `style.css`, as it
- * already does to show the legacy editor.
+ * The editor's stylesheet is not imported here: the host loads
+ * `@doenet/doenetml-editor/style.css` beside this library's `style.css`.
  */
 export const DoenetEditor = React.forwardRef<
     DoenetEditorHandle,
@@ -45,12 +51,11 @@ export const DoenetEditor = React.forwardRef<
     ref,
 ) {
     // One virtual keyboard, the prototype viewer's, which its math inputs
-    // type with. The legacy editor would mount its own as well (it passes
-    // its viewer no keyboard props, so the viewer's default is on), and
-    // the two share the page's one tray: the one drawn second takes it
-    // over, and the first one's keys, taken away while MathJax is still
-    // starting, made its MathJax typeset `null` and throw an uncaught
-    // "Typesetting failed".
+    // type with. The editor draws none of its own: it has a keyboard only
+    // in a `frame`, and is given none here, because two would share the
+    // page's one tray. The one drawn second would take it over, and the
+    // first one's keys, taken away while MathJax is still starting, made
+    // its MathJax typeset `null` and throw an uncaught "Typesetting failed".
     const Viewer = React.useMemo(
         () =>
             function EditorViewerDoenetML(
@@ -69,11 +74,13 @@ export const DoenetEditor = React.forwardRef<
         [addVirtualKeyboard, externalVirtualKeyboardProvided],
     );
     return (
-        <LegacyDoenetEditor
+        <Editor
             {...props}
             ref={ref}
             addVirtualKeyboard={false}
             viewerComponent={Viewer}
+            getDoenetWorkerUrl={getDoenetWorkerUrl}
+            doenetmlVersion={DOENETML_VERSION}
         />
     );
 });

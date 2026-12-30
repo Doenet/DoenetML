@@ -15,7 +15,7 @@ import { renderingOnServerSelector } from "../../state/redux-slices/global";
 import { suffixedId } from "../utils";
 import { useContentT, type Translator } from "../../i18n";
 // `DoenetViewer`'s own stylesheet for the button, so the two can't drift.
-import "../../../../doenetml/src/Viewer/renderers/utils/checkWork.css";
+import "@doenet/doenetml-editor/styles/renderers/utils/checkWork.css";
 import { useCoreAction } from "./_core-action";
 
 /** What the cells bridge sends of a container's section-wide check work

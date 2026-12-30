@@ -1,0 +1,10 @@
+{
+    "extends": "../../tsconfig.build.json",
+    "compilerOptions": {
+        "outDir": "./dist/",
+        "rootDir": "./src",
+        "lib": ["ES2021.String", "WebWorker", "DOM"]
+    },
+    "include": ["./src/**/*.ts", "./src/**/*.tsx", "./vite-env.d.ts"],
+    "references": []
+}

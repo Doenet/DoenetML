@@ -11,7 +11,7 @@ import {
     DisclosedContent,
     DisclosureButton,
 } from "./_disclosure";
-import "../../../../doenetml/src/Viewer/renderers/hint.css";
+import "@doenet/doenetml-editor/styles/renderers/hint.css";
 import { useCoreAction } from "./_core-action";
 
 type HintData = {

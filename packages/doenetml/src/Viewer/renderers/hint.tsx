@@ -11,7 +11,7 @@ import { addCommasForCompositeRanges } from "./utils/composites";
 import { useChromeLangDir, useT } from "../../utils/i18n";
 import { clickToToggleLabel } from "./utils/disclosure";
 import { DisclosureButton } from "./utils/DisclosureButton";
-import "./hint.css";
+import "@doenet/doenetml-editor/styles/renderers/hint.css";
 import { NoClickTargetContext } from "./utils/ClickTarget";
 
 interface HintSVs {

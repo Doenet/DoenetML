@@ -9,7 +9,7 @@ import {
     DisclosedContent,
     DisclosureButton,
 } from "./_disclosure";
-import "../../../../doenetml/src/Viewer/renderers/solution.css";
+import "@doenet/doenetml-editor/styles/renderers/solution.css";
 import { useCoreAction } from "./_core-action";
 
 type SolutionData = {

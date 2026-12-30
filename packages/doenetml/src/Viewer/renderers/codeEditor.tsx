@@ -8,8 +8,11 @@ import { useInView } from "framer-motion";
 // The lazy wrapper, not `EditorViewer` itself: a static import here would
 // hoist the whole editor stack into every bundle that can render a document,
 // defeating the code-splitting boundary. See `EditorViewerLazy.tsx`.
-import { EditorViewerLazy } from "../../EditorViewer/EditorViewerLazy";
-import type { DiagnosticsTabId } from "../../EditorViewer/DiagnosticsResponseTabs";
+import {
+    EditorViewerLazy,
+    type DiagnosticsTabId,
+} from "@doenet/doenetml-editor";
+import { editorHostProps } from "../../editorHostProps";
 import { DocContext } from "../DocViewer";
 
 interface CodeEditorSVs {
@@ -112,6 +115,7 @@ export default React.memo(function CodeEditor(props: UseDoenetRendererProps) {
     return (
         <div ref={ref}>
             <EditorViewerLazy
+                {...editorHostProps}
                 id={id}
                 activityId={id}
                 prefixForIds={id + "::"}

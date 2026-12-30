@@ -2,7 +2,7 @@ import { useElementId } from "../utils";
 import React from "react";
 import { useDescription } from "./_description";
 import { GraphErrorsContext } from "./_graph-errors";
-import { useMathJaxOutOfTabOrder } from "@doenet/doenetml/mathjax-tab-order.js";
+import { useMathJaxOutOfTabOrder } from "@doenet/doenetml-editor/mathjax-tab-order.js";
 import { createPortal } from "react-dom";
 import { type DrawnLabel, syncAxisLabel } from "./jsxgraph/label";
 import {
