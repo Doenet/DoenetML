@@ -333,7 +333,8 @@ the attribute, read as not written, and one written empty is read as not written
 (DIAGNOSTICS-2.8). A `dx` or a `dy` that a reader could make 0, or
 not a number, has an info at it, at load (DIAGNOSTICS-2.9), and is read as not written while it is 0 or
 holds something that isn't a number, as `k`, or nothing, once it is cleared
-(DIAGNOSTICS-2.8).
+(DIAGNOSTICS-2.8). A `markLength` that isn't a number is an error at
+it, read as not written.
 
 ```yaml case
 name: the settings when nothing is written, and as written
@@ -411,6 +412,30 @@ expectedFailures:
             - 'after the load: no error at "dx=\"0\""'
             - 'after the load: no error at "dy=\"0\""'
             - 'after the load: no error at "dx=\"k\""'
+```
+
+```yaml case
+name: a markLength that isn't a number is an error at it, and the marks are as long as with none
+principle: DIAGNOSTICS-2.8
+doenetML: <graph><slopeField name="a" markLength="q">x</slopeField></graph>
+expect:
+    renders: { a: { markLength: 20, marks: [[1, 1, 1]] } }
+    diagnostics: [{ level: error, marks: 'markLength="q"' }]
+expectedFailures:
+    js:
+        ref: "#5234"
+        reason: "no diagnostic, and no arrows"
+        fails:
+            - 'after the load: renders a: markLength is null, expected 20'
+            - 'after the load: renders a: marks: at (1, 1) it draws none, expected 1'
+            - 'after the load: no error at "markLength=\"q\""'
+    cells:
+        ref: "#5234"
+        reason: "no diagnostic, and no arrows"
+        fails:
+            - 'after the load: renders a: markLength is null, expected 20'
+            - 'after the load: renders a: marks: at (1, 1) it draws none, expected 1'
+            - 'after the load: no error at "markLength=\"q\""'
 ```
 
 ```yaml case

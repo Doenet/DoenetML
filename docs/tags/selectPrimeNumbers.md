@@ -299,6 +299,25 @@ variants: [1, 2, 3]
 expect: { shows: "19, 19, 19" }
 ```
 
+```yaml case
+name: one that selects or samples one prime has the properties of its number
+principle: [CHOICES-1.8, LISTS-1.3]
+doenetML: |
+    <selectPrimeNumbers name="s" from="3" to="4"/><samplePrimeNumbers name="w" from="3" to="4"/>
+    <p name="p">$s.value $s.text|$w.value $w.text</p>
+expect: { showsOf: [{ name: p, shows: "3 3|3 3" }] }
+expectedFailures:
+    cells:
+        ref: "#5687"
+        reason: "neither property names anything"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error doenet-e0106 at "$s.value"'
+            - 'after the load: unexpected error doenet-e0106 at "$s.text"'
+            - 'after the load: unexpected error doenet-e0106 at "$w.value"'
+            - 'after the load: unexpected error doenet-e0106 at "$w.text"'
+```
+
 ### selectPrimeNumbers.sample-redraws: a sampler draws again when what it reads changes, or when resampled
 
 **Statement.** A `<samplePrimeNumbers>` is a sampler, not a selection (CHOICES-1.1): its

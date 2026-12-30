@@ -3357,6 +3357,11 @@ export function convertUnresolvedAttributesForComponentType({
                 }
 
                 if (newAttributes[attrName].type === "component") {
+                    if (attribute.givenText) {
+                        newAttributes[
+                            attrName
+                        ].component.doenetAttributes.givenText = true;
+                    }
                     // give the children of the component new component indices
                     for (const child of newAttributes[attrName].component
                         .children) {

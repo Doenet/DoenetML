@@ -44,7 +44,8 @@ expect:
 
 **Statement.** The settings of its lattice are a slope field's (slopeField.lattice). A `dx` or a `dy` that
 a reader could make 0, not a number, or clear has an info at it, at load, and is read as not written while
-it is, so its arrows are 1 apart (DIAGNOSTICS-2.8, DIAGNOSTICS-2.9).
+it is, so its arrows are 1 apart (DIAGNOSTICS-2.8, DIAGNOSTICS-2.9). A `markLength` that isn't a number is
+an error at it, read as not written.
 
 ```yaml case
 name: a dx and a dy a reader clears are read as not written, with an info at each, at load
@@ -77,6 +78,30 @@ expectedFailures:
             - 'no info at "dy=\"$n\""'
             - "after step 1 (typeMath): renders a: dx"
             - "after step 1 (typeMath): renders a: dy"
+```
+
+```yaml case
+name: a markLength that isn't a number is an error at it, and the arrows are as long as with none
+principle: DIAGNOSTICS-2.8
+doenetML: <graph><vectorField name="a" markLength="q">(1, 0)</vectorField></graph>
+expect:
+    renders: { a: { markLength: 24, marks: [[1, 1, [1, 0]]] } }
+    diagnostics: [{ level: error, marks: 'markLength="q"' }]
+expectedFailures:
+    js:
+        ref: "#5234"
+        reason: "no diagnostic, and no arrows"
+        fails:
+            - 'after the load: renders a: markLength is null, expected 24'
+            - 'after the load: renders a: marks: at (1, 1) it draws none, expected [1,0]'
+            - 'after the load: no error at "markLength=\"q\""'
+    cells:
+        ref: "#5234"
+        reason: "no diagnostic, and no arrows"
+        fails:
+            - 'after the load: renders a: markLength is null, expected 24'
+            - 'after the load: renders a: marks: at (1, 1) it draws none, expected [1,0]'
+            - 'after the load: no error at "markLength=\"q\""'
 ```
 
 ### vectorField.not-its-function: it needs one function, with two outputs

@@ -5,7 +5,3 @@
 # files that need no record, are in docs/tags/README.md ("Every test is
 # screened").
 copying/external_references.test.ts
-prefigure/formula-utils.test.ts
-prefigure/graph-prefigure-field.test.ts
-prefigure/graph-prefigure-geometry.test.ts
-prefigure/graph-prefigure-live-validation.test.ts

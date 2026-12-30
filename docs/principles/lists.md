@@ -459,21 +459,35 @@ doenetML: |
     <setup><list type="math" name="l" asList="false">3 4</list><function name="f" variables="a b">a - b</function></setup>
     <p><math>(<sequence length="3" asList="false"/>)</math>|<math simplify>sum(<sequence length="3" asList="false"/>)</math>|<math>($l)</math>|<math>$$f($l)</math>|<math>$l + 1</math>|<math><sequence length="2" asList="false"/> + 1</math>|<math>(<repeatForSequence length="2" valueName="v" asList="false">$v</repeatForSequence>)</math>|$l</p>
 expect:
-    shows: "(1, 2, 3)|6|(3, 4)|-1|＿ + 1|＿ + 1|(1, 2)|34"
+    shows: "(1, 2, 3)|6|(3, 4)|-1|＿ + 1 ⟦⟧|＿ + 1 ⟦⟧|(1, 2)|34"
     diagnostics:
         - { level: warning, marks: asList="false" }
         - { level: warning, marks: asList="false" }
         - { level: warning, marks: asList="false" }
         - { level: warning, marks: asList="false" }
         - { level: warning, marks: asList="false" }
-        - { level: warning, marks: $l, code: doenet-w0203 }
-        - { level: warning, marks: <sequence length="2" asList="false"/>, code: doenet-w0203 }
+        - { level: error, marks: $l }
+        - { level: error, marks: <sequence length="2" asList="false"/> }
 expectedFailures:
     js:
-        ref: "#2845"
-        reason: "asList is read with no warning"
+        ref: "#3311, #2845"
+        reason: "a warning, with no error box; asList is read with no warning"
         fails:
+            - 'after the load: shows'
             - 'no warning at "asList=\"false\""'
+            - 'no error at "$l"'
+            - 'no error at "<sequence length=\"2\" asList=\"false\"/>"'
+            - 'unexpected warning doenet-w0203 at "$l"'
+            - 'unexpected warning doenet-w0203 at "<sequence length=\"2\" asList=\"false\"/>"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$l"'
+            - 'no error at "<sequence length=\"2\" asList=\"false\"/>"'
+            - 'unexpected warning doenet-w0203 at "$l"'
+            - 'unexpected warning doenet-w0203 at "<sequence length=\"2\" asList=\"false\"/>"'
 ```
 
 ### LISTS-2.1: in nested lists the innermost decides its commas, and each item of the outer list is one item
@@ -491,8 +505,8 @@ expectedFailures:
 - an empty item and a hidden item are skipped, so no comma is doubled;
 - whitespace between items becomes the comma;
 - a reference to a list keeps its commas;
-- inside a `<math>`, a list in brackets is its items (LISTS-2.9); outside them it is a blank with a
-  warning (LISTS-1.7).
+- inside a `<math>`, a list in brackets is its items (LISTS-2.9); outside them it is an error,
+  with a blank there (LISTS-1.7).
 
 `hide` decides what is shown, never what a list holds (LISTS-1.5).
 
@@ -976,17 +990,34 @@ doenetML: |
     <p>$cm[2]|$cn[2]|$ct[1]|$cm</p>
     <math>$cm[1]^2</math>
 expect:
-    shows: "[x] x + 1 3 apple 3.1416 true 4.5 fig false x + 1, 3.1416 3, 4.5 apple, fig true, false (x + 1, 3.14) ＿ + 1 7.5|2|apple, fig 3, 4.5, 7|x + 1, 3.1416, z|apple, fig, kiwi|true, false, true 3.1416|4.5|apple|x + 1, 3.1416 (x + 1)^{2}"
+    shows: "[x] x + 1 3 apple 3.1416 true 4.5 fig false x + 1, 3.1416 3, 4.5 apple, fig true, false (x + 1, 3.14) ＿ + 1 ⟦⟧ 7.5|2|apple, fig 3, 4.5, 7|x + 1, 3.1416, z|apple, fig, kiwi|true, false, true 3.1416|4.5|apple|x + 1, 3.1416 (x + 1)^{2}"
     diagnostics:
-        - { level: warning, marks: $cm, code: doenet-w0203 }
+        - { level: error, marks: $cm }
 steps:
     - do: typeMath
       name: mi
       value: y
       expect:
-          shows: "[y] y + 1 3 apple 3.1416 true 4.5 fig false y + 1, 3.1416 3, 4.5 apple, fig true, false (y + 1, 3.14) ＿ + 1 7.5|2|apple, fig 3, 4.5, 7|y + 1, 3.1416, z|apple, fig, kiwi|true, false, true 3.1416|4.5|apple|y + 1, 3.1416 (y + 1)^{2}"
+          shows: "[y] y + 1 3 apple 3.1416 true 4.5 fig false y + 1, 3.1416 3, 4.5 apple, fig true, false (y + 1, 3.14) ＿ + 1 ⟦⟧ 7.5|2|apple, fig 3, 4.5, 7|y + 1, 3.1416, z|apple, fig, kiwi|true, false, true 3.1416|4.5|apple|y + 1, 3.1416 (y + 1)^{2}"
           diagnostics:
-              - { level: warning, marks: $cm, code: doenet-w0203 }
+              - { level: error, marks: $cm }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$cm"'
+            - 'unexpected warning doenet-w0203 at "$cm"'
+            - 'after step 1 (typeMath): shows'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$cm"'
+            - 'unexpected warning doenet-w0203 at "$cm"'
+            - 'after step 1 (typeMath): shows'
 ```
 
 ```yaml case
@@ -1171,9 +1202,24 @@ doenetML: |
     <p><list type="number">$nl 4</list> | <list type="math">$ml z</list> | <list type="text">$tl d</list> | <list type="boolean">$bl false</list></p>
     <p>$nl[2] $ml[3] $tl[1] $bl[2] $il[2] $tl[$nl[1]] <point>($nl[1], $ml[1])</point> <boolean>$bl[1] and $bl[3]</boolean></p>
 expect:
-    shows: "1, 2.5, 3 x, y + 1, (a, b) a, b, c true, false, true (1, 2), [3, 4] ＿ + 1 a, b, c 6.5 3 1, 2.5, 3, 4 | x, y + 1, (a, b), z | a, b, c, d | true, false, true, false 2.5 (a, b) a false [3, 4] a (1, x) true"
+    shows: "1, 2.5, 3 x, y + 1, (a, b) a, b, c true, false, true (1, 2), [3, 4] ＿ + 1 ⟦⟧ a, b, c 6.5 3 1, 2.5, 3, 4 | x, y + 1, (a, b), z | a, b, c, d | true, false, true, false 2.5 (a, b) a false [3, 4] a (1, x) true"
     diagnostics:
-        - { level: warning, marks: $ml, code: doenet-w0203 }
+        - { level: error, marks: $ml }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$ml"'
+            - 'unexpected warning doenet-w0203 at "$ml"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$ml"'
+            - 'unexpected warning doenet-w0203 at "$ml"'
 ```
 
 ```yaml case
@@ -1220,9 +1266,9 @@ doenetML: |
     <p name="p3"><sum>$which</sum>|<count>$which</count></p><p name="p5"><list type="number">$which</list>|<list type="math">$cum</list></p>
     <p name="p4">$which[2]|$pop[$perm[1]]|<cumulativeSum>$which</cumulativeSum>|<sort>$perm</sort>|<point>($cum[1], $cum[2])</point>|<number><indexOf target="45">$pop</indexOf></number></p>
 expect:
-    shows: "[3] 2, 3, 4|The draws are in 2, 3, 4. (2, 3, 4)|＿ + 1|(3, 1, 2, 4)|30, 75, 87, 147|3, 1, 2, 4 9|3 2, 3, 4|30, 75, 87, 147 3|12|2, 5, 9|1, 2, 3, 4|(30, 75)|2"
+    shows: "[3] 2, 3, 4|The draws are in 2, 3, 4. (2, 3, 4)|＿ + 1 ⟦⟧|(3, 1, 2, 4)|30, 75, 87, 147|3, 1, 2, 4 9|3 2, 3, 4|30, 75, 87, 147 3|12|2, 5, 9|1, 2, 3, 4|(30, 75)|2"
     diagnostics:
-        - { level: warning, marks: $which, code: doenet-w0203 }
+        - { level: error, marks: $which }
         - { level: info, marks: "$which[2]" }
         - { level: info, marks: $which, code: doenet-i0064 }
         - { level: info, marks: 'length="$n"' }
@@ -1231,20 +1277,20 @@ steps:
       name: n
       value: "5"
       expect:
-          shows: "[5] 2, 3, 4, 5, 5|The draws are in 2, 3, 4, 5, 5. (2, 3, 4, 5, 5)|＿ + 1|(3, 1, 2, 4)|30, 75, 87, 147|3, 1, 2, 4 19|5 2, 3, 4, 5, 5|30, 75, 87, 147 3|12|2, 5, 9, 14, 19|1, 2, 3, 4|(30, 75)|2"
+          shows: "[5] 2, 3, 4, 5, 5|The draws are in 2, 3, 4, 5, 5. (2, 3, 4, 5, 5)|＿ + 1 ⟦⟧|(3, 1, 2, 4)|30, 75, 87, 147|3, 1, 2, 4 19|5 2, 3, 4, 5, 5|30, 75, 87, 147 3|12|2, 5, 9, 14, 19|1, 2, 3, 4|(30, 75)|2"
     - do: typeMath
       name: n
       value: "1"
       expect:
-          shows: "[1] 2|The draws are in 2. 2|＿ + 1|(3, 1, 2, 4)|30, 75, 87, 147|3, 1, 2, 4 2|1 2|30, 75, 87, 147 ＿|12|2|1, 2, 3, 4|(30, 75)|2"
+          shows: "[1] 2|The draws are in 2. 2|＿ + 1 ⟦⟧|(3, 1, 2, 4)|30, 75, 87, 147|3, 1, 2, 4 2|1 2|30, 75, 87, 147 ＿|12|2|1, 2, 3, 4|(30, 75)|2"
     - do: typeMath
       name: n
       value: "0"
       expect:
-          shows: "[0] |The draws are in . ＿|＿ + 1|(3, 1, 2, 4)|30, 75, 87, 147|3, 1, 2, 4 0|0 |30, 75, 87, 147 ＿|12||1, 2, 3, 4|(30, 75)|2"
+          shows: "[0] |The draws are in . ＿|＿ + 1 ⟦⟧|(3, 1, 2, 4)|30, 75, 87, 147|3, 1, 2, 4 0|0 |30, 75, 87, 147 ＿|12||1, 2, 3, 4|(30, 75)|2"
           showsOf:
               - { name: p1, shows: "|The draws are in ." }
-              - { name: p2, shows: "＿|＿ + 1|(3, 1, 2, 4)|30, 75, 87, 147|3, 1, 2, 4" }
+              - { name: p2, shows: "＿|＿ + 1 ⟦⟧|(3, 1, 2, 4)|30, 75, 87, 147|3, 1, 2, 4" }
               - { name: p3, shows: "0|0" }
               - { name: p5, shows: "|30, 75, 87, 147" }
               - { name: p4, shows: "＿|12||1, 2, 3, 4|(30, 75)|2" }
@@ -1252,22 +1298,38 @@ steps:
       name: n
       value: "2"
       expect:
-          shows: "[2] 2, 3|The draws are in 2, 3. (2, 3)|＿ + 1|(3, 1, 2, 4)|30, 75, 87, 147|3, 1, 2, 4 5|2 2, 3|30, 75, 87, 147 3|12|2, 5|1, 2, 3, 4|(30, 75)|2"
+          shows: "[2] 2, 3|The draws are in 2, 3. (2, 3)|＿ + 1 ⟦⟧|(3, 1, 2, 4)|30, 75, 87, 147|3, 1, 2, 4 5|2 2, 3|30, 75, 87, 147 3|12|2, 5|1, 2, 3, 4|(30, 75)|2"
 expectedFailures:
     js:
-        ref: "#1499, #3949"
-        reason: "an index past an end that can change has no info; an info comes and goes with the value, instead of being there from the load"
+        ref: "#3311, #1499, #3949"
+        reason: "a warning, with no error box; an index past an end that can change has no info; an info comes and goes with the value, instead of being there from the load"
         fails:
+            - 'after the load: shows'
+            - 'no error at "$which"'
             - 'no info at "$which[2]"'
             - 'no info at "$which"'
             - 'no info at "length=\"$n\""'
+            - 'unexpected warning doenet-w0203 at "$which"'
+            - 'after step 1 (typeMath): shows'
+            - 'after step 2 (typeMath): shows'
+            - 'after step 3 (typeMath): shows'
+            - 'after step 3 (typeMath): p2 shows'
+            - 'after step 4 (typeMath): shows'
     cells:
-        ref: "#5180, #3798"
-        reason: "no info at load where a reader could cause it"
+        ref: "#3311, #5180, #3798"
+        reason: "a warning, with no error box; no info at load where a reader could cause it"
         fails:
+            - 'after the load: shows'
+            - 'no error at "$which"'
             - 'no info at "$which[2]"'
             - 'no info at "$which"'
             - 'no info at "length=\"$n\""'
+            - 'unexpected warning doenet-w0203 at "$which"'
+            - 'after step 1 (typeMath): shows'
+            - 'after step 2 (typeMath): shows'
+            - 'after step 3 (typeMath): shows'
+            - 'after step 3 (typeMath): p2 shows'
+            - 'after step 4 (typeMath): shows'
 ```
 
 ```yaml case
@@ -1872,7 +1934,9 @@ an author, never on how it is built or on how many items it holds as the documen
   tag's own (LISTS-2.3). To reach into an item, index it: `$r[2].P`, `$l[1].x`. This holds even
   when it holds one item.
 - **One shown thing** (a `<conditionalContent>`, and a selection that picks one) stands for what it
-  shows: CHOICES-1.8.
+  shows: CHOICES-1.8. So does a `<sampleRandomNumbers>` or a `<samplePrimeNumbers>` written with no
+  `numSamples` or with `numSamples="1"`: its number's properties work on it, such as `$w.value` and
+  `$w.text`, and so do its own, such as `$w.mean`.
 - **`<indexOf>` and `<searchSorted>`** follow how their `target` is written, as a selection follows
   `numToSelect`: a `target` written as one value (`target="20"`, or a reference to one value) gives
   one number, which a math or a boolean reads, and after which an index or `numItems` names
@@ -1923,7 +1987,9 @@ with no error box), #4191 (an `<indexOf>` or `<searchSorted>` of one target is a
 JavaScript core), #3241 (`.x` of a scalar, on the JavaScript core, or of a matrix is the whole
 value, or a matrix's first row, with no error; `.z` past the last coordinate is a silent blank; a
 matrix's row is a 1×n matrix in JavaScript, not a vector), #5155 (the cells core: `.x` of a
-transposed vector is the whole vector).
+transposed vector is the whole vector), #5687 (the cells core: `$w.value` of a sampler of one value
+names nothing), #5693
+(the cells core: its `numItems` is 1).
 
 **Cases.**
 
@@ -5657,7 +5723,8 @@ refuses a `<sort>` of a referenced list of objects), #5150 (the cells core: a re
 number or a math is no error), #5328 (an `<indexOf>` or a `<searchSorted>` among points: the
 JavaScript core finds one by its first coordinate, and the cells core refuses the `<indexOf>`), #5594
 (the cells core: a `<latex>` beside a text, or a reference to an `<m>` beside a paragraph, is a type
-mix). Open: which tags are built on which (#3867).
+mix), #5690 (the cells core: an item of a `<sort type="number">` or a `<shuffle type="number">`
+written as a formula is a wrong number). Open: which tags are built on which (#3867).
 
 **Cases.**
 
@@ -5825,13 +5892,32 @@ expect:
 ```
 
 ```yaml case
-name: a boolean among a sum's items is a blank, with a warning at it, as in a list of maths
+name: a boolean among a sum's items is an error at it, with a blank there, as in a list of maths
 doenetML: <setup><boolean name="b">true</boolean></setup><p><sum>1 $b</sum> | <sum><number>1</number> <boolean>true</boolean></sum></p>
 expect:
-    shows: "1 + ＿ | 1 + ＿"
+    shows: "1 + ＿ ⟦⟧ | 1 + ＿ ⟦⟧"
     diagnostics:
-        - { level: warning, marks: $b, code: doenet-w0203 }
-        - { level: warning, marks: <boolean>true</boolean>, code: doenet-w0203 }
+        - { level: error, marks: $b }
+        - { level: error, marks: <boolean>true</boolean> }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$b"'
+            - 'no error at "<boolean>true</boolean>"'
+            - 'unexpected warning doenet-w0203 at "$b"'
+            - 'unexpected warning doenet-w0203 at "<boolean>true</boolean>"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$b"'
+            - 'no error at "<boolean>true</boolean>"'
+            - 'unexpected warning doenet-w0203 at "$b"'
+            - 'unexpected warning doenet-w0203 at "<boolean>true</boolean>"'
 ```
 
 ```yaml case
@@ -6663,7 +6749,7 @@ expect:
         - { name: d1, shows: "[＿, 3]" }
         - { name: d2, shows: "[＿]" }
         - { name: d3, shows: "[＿, 3]" }
-        - { name: e, shows: "false false false" }
+        - { name: e, shows: "false ⟦⟧ false ⟦⟧ false ⟦⟧" }
     diagnostics:
         - { level: error, marks: <bogus/>, code: doenet-e0002 }
         - { level: error, marks: <mathInput/>, code: doenet-e0100 }
@@ -6677,13 +6763,13 @@ expect:
         - { level: error, marks: <tally>$k1 <text>a</text></tally>, code: doenet-e0076 }
         - { level: error, marks: <tally>$k2 <text>a</text></tally>, code: doenet-e0076 }
         - { level: error, marks: <tally>$k3 <text>a</text></tally>, code: doenet-e0076 }
-        - { level: warning, marks: $k1, code: doenet-w0203 }
-        - { level: warning, marks: $k2, code: doenet-w0203 }
-        - { level: warning, marks: $k3, code: doenet-w0203 }
+        - { level: error, marks: $k1 }
+        - { level: error, marks: $k2 }
+        - { level: error, marks: $k3 }
 expectedFailures:
     js:
-        ref: "#4619, #2857"
-        reason: "a list or a math holding an item in error is no type mix beside a text and gives no warning compared with true; a repeat over the list reads one blank"
+        ref: "#3311, #4619, #2857"
+        reason: "no error, and no error box; a list or a math holding an item in error is no type mix beside a text and gives no warning compared with true; a repeat over the list reads one blank"
         fails:
             - 'after the load: a1 shows'
             - 'after the load: a2 shows'
@@ -6695,23 +6781,31 @@ expectedFailures:
             - 'after the load: c2 shows'
             - 'after the load: c3 shows'
             - 'after the load: d1 shows'
-            - 'after the load: no error at "<list>$k1 <text>a</text></list>"'
-            - 'after the load: no error at "<list>$k2 <text>a</text></list>"'
-            - 'after the load: no error at "<list>$k3 <text>a</text></list>"'
-            - 'after the load: no error at "<sort>$k1 <text>a</text></sort>"'
-            - 'after the load: no error at "<sort>$k2 <text>a</text></sort>"'
-            - 'after the load: no error at "<sort>$k3 <text>a</text></sort>"'
-            - 'after the load: no error at "<tally>$k1 <text>a</text></tally>"'
-            - 'after the load: no error at "<tally>$k2 <text>a</text></tally>"'
-            - 'after the load: no error at "<tally>$k3 <text>a</text></tally>"'
-            - 'after the load: no warning at "$k1"'
-            - 'after the load: no warning at "$k2"'
-            - 'after the load: no warning at "$k3"'
+            - 'after the load: e shows'
+            - 'no error at "<list>$k1 <text>a</text></list>"'
+            - 'no error at "<list>$k2 <text>a</text></list>"'
+            - 'no error at "<list>$k3 <text>a</text></list>"'
+            - 'no error at "<sort>$k1 <text>a</text></sort>"'
+            - 'no error at "<sort>$k2 <text>a</text></sort>"'
+            - 'no error at "<sort>$k3 <text>a</text></sort>"'
+            - 'no error at "<tally>$k1 <text>a</text></tally>"'
+            - 'no error at "<tally>$k2 <text>a</text></tally>"'
+            - 'no error at "<tally>$k3 <text>a</text></tally>"'
+            - 'no error at "$k1"'
+            - 'no error at "$k2"'
+            - 'no error at "$k3"'
     cells:
-        ref: "#3826, #3539"
-        reason: "a repeat of type text over a math with an item in error shows a box where the blank converts"
+        ref: "#3311, #3826, #3539"
+        reason: "a warning, with no error box; a repeat of type text over a math with an item in error shows a box where the blank converts"
         fails:
-            - "after the load: d2 shows"
+            - 'after the load: d2 shows'
+            - 'after the load: e shows'
+            - 'no error at "$k1"'
+            - 'no error at "$k2"'
+            - 'no error at "$k3"'
+            - 'unexpected warning doenet-w0203 at "$k1"'
+            - 'unexpected warning doenet-w0203 at "$k2"'
+            - 'unexpected warning doenet-w0203 at "$k3"'
 ```
 
 
@@ -6836,7 +6930,8 @@ variant names) is split the same way:
 - **only written text counts.** A comma in a reference's value never chooses commas, and in an
   operator each reference is an operand of its own (`<sum>$a$b$c</sum>` adds three). A space beside
   a reference decides the entries as it does beside text: `2$a` is one entry, `2 $a` two (the
-  editor hints at it);
+  editor hints at it). A `<sort>` and a `<shuffle>` aren't operators here: they split as a `<list>`
+  does, so `<sort type="number">$a$b 7</sort>` sorts two items, the product `$a$b` and 7;
 - **an entry that can't be a value on its own is a warning** at load, at the entry: in a list of
   maths or numbers split by spaces, an entry that is only an operator (`/`, `+`, `=`) or otherwise
   half an expression. The warning says the spaces split one expression and suggests writing it
@@ -6879,7 +6974,7 @@ another elsewhere before.
 warning, a grid's at the whole graph), #5045 (the cells core splits the lists of a
 `<variantControl>` at spaces, also when they have commas), #5234 (both cores: a warning, or nothing,
 where the diagnostic is an error at the attribute), #4885 (the cells core: references written side
-by side in a list, `$a$b`, are an entry each).
+by side in a list, `$a$b`, are an entry each), #5686 (and in a sort or a shuffle).
 
 **Cases.**
 
@@ -7278,21 +7373,54 @@ comma in `assumptions` is the error too, suggesting `and`. A `<math>` in error i
 
 Several values are a `<list>`, and each math in a list is one entry, whatever its value.
 
-- **A list in a math**, outside brackets, is a type mismatch: a blank in its place, with a warning
-  at the reference, whatever its count. In brackets it is its items (LISTS-2.9).
+- **A list in a math**, outside brackets, is a type mismatch, whatever its count: an error at the
+  reference, with a blank in its place (VALUES-1.4). In brackets it is its items (LISTS-2.9).
 - **A list where one value is read** elsewhere is the same mismatch, whatever its count, a list of
   one included (LISTS-1.3): in a `<number>`, as an attribute that takes one value, or as an index,
-  it is a blank, with a warning at the reference (the attribute is then read as not written, and the
-  index reads nothing); as a `<boolean>`'s whole content it is `false`, with a warning, as for
+  it is an error at the reference, and a blank (the attribute is then read as not written, and the
+  index reads nothing); as a `<boolean>`'s whole content it is `false`, with the error, as for
   anything that isn't a boolean (LISTS-2.8). A comparison (`$l = $m`), `elementof` and an attribute
   that takes a list read the list as a list.
+- **One value compared with a list.** A list of one item equals that item (boolean.lists), and with
+  `matchPartial` one right item of several earns part of the credit (ANSWERS-1.8). So what is
+  reported where a plain input, or any other one value, is compared with a list
+  (`<when>$i = $l</when>`) follows from what the list holds, by what is written. `matchPartial`
+  counts where it applies to the condition the comparison is in: not in a `<boolean>` there, nor in
+  a `<when matchPartial="false">` (answer.match-partial).
+
+    | The list | `matchPartial` | At load, at the list |
+    | --- | --- | --- |
+    | holds one value | either | nothing: it works |
+    | is written with no items | either | an error: they are never equal |
+    | holds several, or a number that can change and is never one | no | an error: they are never equal. The message suggests `<mathInput list>` |
+    | holds several, or a number that can change and is never one | yes | a warning: it can earn part of the credit, never all of it |
+    | the same | yes, and another `<award>` of the same `<answer>` can give full credit | an info: it may be meant to give a first part of the credit |
+    | holds a number of values that can change, and may be one | either | an info (DIAGNOSTICS-2.9) |
+
+  Another `<award>` can give full credit when its `credit` isn't written, is 1 or more, or can change,
+  and it isn't itself limited by this table to part of the credit or to none. When every award is
+  limited so, each has its own diagnostic. The error stays whatever the other awards give, since the
+  comparison can never hold.
+
+  The same reasoning decides a comparison that is part of a larger condition. The error is the
+  comparison's own, so it is there wherever the comparison is written: joined by `and` or `or`, under
+  `not`, or with `≠`, which then always holds. In content the comparison keeps that value; an attribute
+  that holds one is read as not written, as for any type mismatch (VALUES-1.4). The warning and the
+  info with `matchPartial` are about the credit the award can earn: the warning only where the
+  comparison is the whole `<when>` or is joined by `and`; where it is joined by `or`, an info if another
+  part can give full credit, and the warning if none can; and nothing under `not` or with `≠`.
+
+  A set isn't one value here: what a set, or a `<periodicSet>`, compared with a list gives is
+  ANSWERS-1.6 and `periodicSet.value`. A text compared with a list of texts (#3541), and one value
+  ordered against a list (`$i < $l`), are open.
 - **A function given a list**, or anything else that is many things (`$$f($l)`, `$$f($P.xs)`), takes
   its items as its arguments. An entry, a property of one value, a math, a tuple and a wrapper of
   one are each one argument. A `<group>` of several is not a value: given to a function it is a type
-  mismatch, a blank with a warning; collect its maths into a list first. An atom, an ion, a function
+  mismatch, an error, and a blank; collect its maths into a list first. An atom, an ion, a function
   and an interval aren't arguments either, though a `<math>` may hold an atom or an ion
-  (REFERENCES-2.2): given to a function, alone or in a list, each is a blank with a warning at the
-  reference. Too many or too few arguments is a warning (an error at the attribute where they are
+  (REFERENCES-2.2): given to a function, alone or in a list, each is a type mismatch too, and so is
+  a container, such as a `<p>`. A component with no value, such as a circle, is a blank, with a warning
+  (VALUES-1.4). Too many or too few arguments is a warning (an error at the attribute where they are
   written in an `<evaluate>`'s `input`, evaluate.value), or an info, at load, when a value that can
   change decides the count. An input that holds one value is one argument whatever is typed in it, so
   `$$f($t)` of a function of two variables is a warning. A list input given as all of the arguments
@@ -7309,10 +7437,11 @@ Several values are a `<list>`, and each math in a list is one entry, whatever it
 | ------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
 | `<math>1, 2</math><p>c</p>`                                                                                                                | shows an error box, then `c`; an error at the `<math>` (today `e0098`) |
 | `<number>1,000</number>`                                                                                                                   | shows an error box; an error at the `<number>`                         |
+| `<mathInput name="i"/><answer name="a"><award><when>$i = <list type="math">-1 2</list></when></award></answer>`                            | shows `[] [answer]` and an error box; an error at the `<list>`, which suggests `<mathInput list>` |
 | `<point>1, 2</point>`                                                                                                                      | shows an error box; an error at the `<point>`                          |
-| `<list name="l">1 2 3</list><math>$l + 1</math>`                                                                                           | shows `1, 2, 3 ＿ + 1`, with a warning at `$l` (today `w0203`)         |
+| `<list name="l">1 2 3</list><math>$l + 1</math>`                                                                                           | shows `1, 2, 3 ＿ + 1` and an error box; an error at `$l` |
 | `<setup><function name="f" variables="x y">x+y</function></setup><list name="l">1 2</list><math simplify>$$f($l)</math>`                   | shows `1, 2 3`                                                         |
-| `<group name="g"><math>1</math><math>2</math></group><setup><function name="f" variables="x y">x+y</function></setup><math>$$f($g)</math>` | shows `1 2 ＿`, with a warning at `$g`                                 |
+| `<group name="g"><math>1</math><math>2</math></group><setup><function name="f" variables="x y">x+y</function></setup><math>$$f($g)</math>` | shows `1 2 ＿` and an error box; an error at `$g` |
 | `<mathInput name="mi" list/><p>$mi[2]</p>`                                                                                                 | shows `[] ＿`, with an info at `$mi[2]`. Type `1, 2` in `mi`: `[1, 2] 2` |
 | `<mathInput name="mi" prefill="1, 2"/><p>$mi</p>`                                                                                          | shows `[]`, an error box, then `＿`; an error at `prefill="1, 2"`       |
 | `<setup><function name="f" variables="a b">a+b</function></setup><mathInput name="mi" list/><p><math>$$f($mi)</math></p>`                  | shows `[] ＿`, with an info at `$$f($mi)`                               |
@@ -7325,8 +7454,8 @@ with special cases in every list, operator and answer.
 
 **Related.** LISTS-1.8, LISTS-2.9, VALUES-1.4, ANSWERS-1.8, INTERACTION-1.7, DIAGNOSTICS-2.2.
 
-**Status.** Known violations: #2747 (the JavaScript core: a list where one value is read, a list
-input bound to a math), #2764 (`list` on an extend or copy of an input), #2825 (a math attribute in
+**Status.** Known violations: #3311 (both cores: a type mismatch is a warning, with no error box),
+#2747 (the JavaScript core: a list where one value is read, a list input bound to a math), #2764 (`list` on an extend or copy of an input), #2825 (a math attribute in
 error shows no error box), #5423 (both cores: too few arguments is an info where what is in an
 argument can change), #4702 (an empty list input given as all of a function's arguments gives no
 info), #4656 (the JavaScript core gives a function an atom's or an ion's symbol, a function or an
@@ -7337,8 +7466,8 @@ of one input is given a blank, and a circle's center given as one argument is an
 center comes from an input), #5353 (the cells core: too few arguments in a point's coordinate or a
 function's formula refuses the point or the function), #5354 (the cells core: no warning where the
 function's `variables` is a reference), #5382 (both cores: a point whose `coords` is a list is a
-blank), #5383 (the cells core refuses a `numInputs` read from an input, and doesn't follow one read
-from a number a reader changes).
+blank), #5383 (the cells core refuses
+a `numInputs` read from an input, and doesn't follow one read from a number a reader changes). Open: #3541 (a text compared with a list of texts), #3311 (one value ordered against a list).
 
 **Cases.**
 
@@ -7382,9 +7511,371 @@ expect:
 name: a list in a math, outside brackets, is a type mismatch
 doenetML: <list name="l">1 2 3</list><math>$l + 1</math>
 expect:
-    shows: 1, 2, 3 ＿ + 1
+    shows: "1, 2, 3 ＿ + 1 ⟦⟧"
     diagnostics:
-        - { level: warning, marks: $l, code: doenet-w0203 }
+        - { level: error, marks: $l }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$l"'
+            - 'unexpected warning doenet-w0203 at "$l"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$l"'
+            - 'unexpected warning doenet-w0203 at "$l"'
+```
+
+```yaml case
+name: one value compared with a list of several is an error at the list, and with a list of one it isn't
+principle: VALUES-1.4
+doenetML: |
+    <mathInput name="i"/><setup><sequence name="s" length="3"/><list name="one">4</list></setup>
+    <answer name="a"><award><when>$i = <list type="math">-1 2</list></when></award></answer>
+    <p name="p"><boolean>$i = $s</boolean>|<boolean><list>5 6</list> = $i</boolean>|<boolean>$i = $one</boolean>|<boolean>$i elementof $s</boolean></p>
+    <p name="c">$a.creditAchieved</p>
+expect:
+    shows: "[] [answer] ⟦⟧ false ⟦⟧|false ⟦⟧|false|false 0"
+    diagnostics:
+        - { level: error, marks: <list type="math">-1 2</list>, quotes: [<mathInput list>] }
+        - { level: error, marks: $s }
+        - { level: error, marks: <list>5 6</list> }
+steps:
+    - do: typeMath
+      name: i
+      value: "4"
+      expect: { showsOf: [{ name: p, shows: "false ⟦⟧|false ⟦⟧|true|false" }] }
+    - { do: typeMath, name: i, value: "2", expect: { showsOf: [{ name: p, shows: "false ⟦⟧|false ⟦⟧|false|true" }] } }
+    - { do: submit, name: a, expect: { showsOf: [{ name: c, shows: "0" }] } }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "no error, and no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "<list type=\"math\">-1 2</list>"'
+            - 'no error at "$s"'
+            - 'no error at "<list>5 6</list>"'
+            - 'after step 1 (typeMath): p shows'
+            - 'after step 2 (typeMath): p shows'
+    cells:
+        ref: "#3311"
+        reason: "no error, and no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "<list type=\"math\">-1 2</list>"'
+            - 'no error at "$s"'
+            - 'no error at "<list>5 6</list>"'
+            - 'after step 1 (typeMath): p shows'
+            - 'after step 2 (typeMath): p shows'
+```
+
+```yaml case
+name: one value compared with a list of several with matchPartial earns part of the credit, a warning at the list, also where another award gives less than full credit or is limited too
+principle: ANSWERS-1.8
+doenetML: |
+    <mathInput name="i"/>
+    <answer name="a"><award><when matchPartial>$i = <list type="math">-1 2</list></when></award></answer>
+    <answer name="b"><award><when matchPartial>$i = <list type="math">-1 3</list></when></award><award credit="0.5"><when>$i = 7</when></award></answer>
+    <answer name="c"><award><when matchPartial>$i = <list type="math">-1 4</list></when></award><award><when matchPartial>$i = <list type="math">-1 5</list></when></award></answer>
+    <p name="p">$a.creditAchieved $b.creditAchieved $c.creditAchieved</p>
+expect:
+    shows: "[] [answer] [answer] [answer] 0 0 0"
+    diagnostics:
+        - { level: warning, marks: <list type="math">-1 2</list>, quotes: [<mathInput list>] }
+        - { level: warning, marks: <list type="math">-1 3</list> }
+        - { level: warning, marks: <list type="math">-1 4</list> }
+        - { level: warning, marks: <list type="math">-1 5</list> }
+steps:
+    - { do: typeMath, name: i, value: "-1", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "0.5 0 0" }] } }
+    - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "0.5 0.5 0" }] } }
+    - { do: submit, name: c, expect: { showsOf: [{ name: p, shows: "0.5 0.5 0.5" }] } }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "no warning at the list"
+        fails:
+            - 'no warning at "<list type=\"math\">-1 2</list>"'
+            - 'no warning at "<list type=\"math\">-1 3</list>"'
+            - 'no warning at "<list type=\"math\">-1 4</list>"'
+            - 'no warning at "<list type=\"math\">-1 5</list>"'
+    cells:
+        ref: "#3311"
+        reason: "no warning at the list"
+        fails:
+            - 'no warning at "<list type=\"math\">-1 2</list>"'
+            - 'no warning at "<list type=\"math\">-1 3</list>"'
+            - 'no warning at "<list type=\"math\">-1 4</list>"'
+            - 'no warning at "<list type=\"math\">-1 5</list>"'
+```
+
+```yaml case
+name: one value compared with a list of several with matchPartial is an info where another award can give full credit
+principle: ANSWERS-1.8
+doenetML: |
+    <mathInput name="i"/><mathInput name="k" prefill="0.5"/>
+    <answer name="a"><award><when matchPartial>$i = <list type="math">-1 2</list></when></award><award><when>$i = 7</when></award></answer>
+    <answer name="b"><award><when matchPartial>$i = <list type="math">-1 3</list></when></award><award credit="$k"><when>$i = 7</when></award></answer>
+    <p name="p">$a.creditAchieved $b.creditAchieved</p>
+expect:
+    shows: "[] [0.5] [answer] [answer] 0 0"
+    diagnostics:
+        - { level: info, marks: <list type="math">-1 2</list> }
+        - { level: info, marks: <list type="math">-1 3</list> }
+        - { level: info, marks: credit="$k" }
+steps:
+    - { do: typeMath, name: i, value: "-1", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "0.5 0" }] } }
+    - { do: typeMath, name: i, value: "7", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "1 0" }] } }
+expectedFailures:
+    js:
+        ref: "#3311, #3949"
+        reason: "no info at the list, nor at a credit a reader can make unusable"
+        fails:
+            - 'no info at "<list type=\"math\">-1 2</list>"'
+            - 'no info at "<list type=\"math\">-1 3</list>"'
+            - 'no info at "credit=\"$k\""'
+    cells:
+        ref: "#3311, #3949"
+        reason: "no info at the list, nor at a credit a reader can make unusable"
+        fails:
+            - 'no info at "<list type=\"math\">-1 2</list>"'
+            - 'no info at "<list type=\"math\">-1 3</list>"'
+            - 'no info at "credit=\"$k\""'
+```
+
+```yaml case
+name: an award whose one value can never equal its list is an error whatever another award gives, and gives no full credit itself
+principle: ANSWERS-1.8
+doenetML: |
+    <mathInput name="i"/>
+    <answer name="a"><award><when>$i = <list type="math">-1 2</list></when></award><award><when>$i = 7</when></award></answer>
+    <answer name="b"><award><when>$i = <list type="math">-1 3</list></when></award><award><when matchPartial>$i = <list type="math">-1 4</list></when></award></answer>
+    <p name="p">$a.creditAchieved $b.creditAchieved</p>
+expect:
+    shows: "[] [answer] ⟦⟧ [answer] ⟦⟧ 0 0"
+    diagnostics:
+        - { level: error, marks: <list type="math">-1 2</list> }
+        - { level: error, marks: <list type="math">-1 3</list> }
+        - { level: warning, marks: <list type="math">-1 4</list> }
+steps:
+    - { do: typeMath, name: i, value: "7", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "1 0" }] } }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "no error, no error box, and no warning at a list"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "<list type=\"math\">-1 2</list>"'
+            - 'no error at "<list type=\"math\">-1 3</list>"'
+            - 'no warning at "<list type=\"math\">-1 4</list>"'
+    cells:
+        ref: "#3311"
+        reason: "no error, no error box, and no warning at a list"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "<list type=\"math\">-1 2</list>"'
+            - 'no error at "<list type=\"math\">-1 3</list>"'
+            - 'no warning at "<list type=\"math\">-1 4</list>"'
+```
+
+```yaml case
+name: one value compared with a list of several in a larger condition, with not equal, or with a list written with no items, is an error at the list
+principle: VALUES-1.4
+doenetML: |
+    <mathInput name="i"/>
+    <p name="p"><boolean>$i = <list>1 2</list> or $i = 3</boolean>|<boolean>not ($i = <list>3 4</list>)</boolean>|<boolean>$i != <list>5 6</list></boolean>|<boolean>$i = <list/></boolean>|<boolean>$i = 3 and $i = <list>7 8</list></boolean></p>
+expect:
+    showsOf: [{ name: p, shows: "false ⟦⟧|true ⟦⟧|true ⟦⟧|false ⟦⟧|false ⟦⟧" }]
+    diagnostics:
+        - { level: error, marks: <list>1 2</list> }
+        - { level: error, marks: <list>3 4</list> }
+        - { level: error, marks: <list>5 6</list> }
+        - { level: error, marks: <list/> }
+        - { level: error, marks: <list>7 8</list> }
+steps:
+    - { do: typeMath, name: i, value: "3", expect: { showsOf: [{ name: p, shows: "true ⟦⟧|true ⟦⟧|true ⟦⟧|false ⟦⟧|false ⟦⟧" }] } }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "no error, and no error box"
+        fails:
+            - 'after the load: p shows'
+            - 'no error at "<list>1 2</list>"'
+            - 'no error at "<list>3 4</list>"'
+            - 'no error at "<list>5 6</list>"'
+            - 'no error at "<list/>"'
+            - 'no error at "<list>7 8</list>"'
+            - 'after step 1 (typeMath): p shows'
+    cells:
+        ref: "#3311"
+        reason: "no error, and no error box"
+        fails:
+            - 'after the load: p shows'
+            - 'no error at "<list>1 2</list>"'
+            - 'no error at "<list>3 4</list>"'
+            - 'no error at "<list>5 6</list>"'
+            - 'no error at "<list/>"'
+            - 'no error at "<list>7 8</list>"'
+            - 'after step 1 (typeMath): p shows'
+```
+
+```yaml case
+name: a list whose count can change and is never one is compared as a list of several
+principle: VALUES-1.4
+doenetML: |
+    <mathInput name="i"/><mathInput name="n" prefill="0"/>
+    <p name="p"><boolean>$i = <list>1 2 <sequence length="$n"/></list></boolean></p>
+expect:
+    showsOf: [{ name: p, shows: "false ⟦⟧" }]
+    diagnostics:
+        - { level: error, marks: <list>1 2 <sequence length="$n"/></list> }
+        - { level: info, marks: length="$n" }
+steps:
+    - { do: typeMath, name: i, value: "1", expect: { showsOf: [{ name: p, shows: "false ⟦⟧" }] } }
+expectedFailures:
+    js:
+        ref: "#3311, #3949"
+        reason: "no error, and no error box; no info at a length a reader can make unusable"
+        fails:
+            - 'after the load: p shows'
+            - 'no error at "<list>1 2 <sequence length=\"$n\"/></list>"'
+            - 'no info at "length=\"$n\""'
+            - 'after step 1 (typeMath): p shows'
+    cells:
+        ref: "#3311, #3949"
+        reason: "no error, and no error box; no info at a length a reader can make unusable"
+        fails:
+            - 'after the load: p shows'
+            - 'no error at "<list>1 2 <sequence length=\"$n\"/></list>"'
+            - 'no info at "length=\"$n\""'
+            - 'after step 1 (typeMath): p shows'
+```
+
+```yaml case
+name: an attribute that compares one value with a list of several is read as not written, with an error at the list
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <mathInput name="i"/><setup><list name="l">1 2</list></setup>
+    <p hide="$i != $l">a</p><p hide="$i = $l">b</p><p hide="$i = 4">c</p>
+expect:
+    shows: "[] a ⟦⟧ b ⟦⟧ c"
+    diagnostics:
+        - { level: error, marks: $l }
+        - { level: error, marks: $l }
+steps:
+    - { do: typeMath, name: i, value: "4", expect: { shows: "[4] a ⟦⟧ b ⟦⟧" } }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "no error, and no error box: the comparison's value is used"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$l"'
+            - 'after step 1 (typeMath): shows'
+    cells:
+        ref: "#3311"
+        reason: "no error, and no error box: the comparison's value is used"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$l"'
+            - 'after step 1 (typeMath): shows'
+```
+
+```yaml case
+name: one value compared with a list of several with matchPartial is a warning where and joins it, an info where or joins it with a part that can give full credit, and nothing under not or with not equal
+principle: ANSWERS-1.8
+doenetML: |
+    <mathInput name="i"/>
+    <answer name="a"><award><when matchPartial>$i = <list>1 2</list> and $i = 1</when></award></answer>
+    <answer name="b"><award><when matchPartial>$i = <list>1 3</list> or $i = 7</when></award></answer>
+    <answer name="c"><award><when matchPartial>not ($i = <list>1 4</list>)</when></award></answer>
+    <answer name="d"><award><when matchPartial>$i != <list>1 5</list></when></award></answer>
+    <answer name="e"><award><when matchPartial>$i = <list>1 6</list> or $i = <list>1 7</list></when></award></answer>
+    <p name="p">$b.creditAchieved $d.creditAchieved</p>
+expect:
+    shows: "[] [answer] [answer] [answer] [answer] [answer] 0 0"
+    diagnostics:
+        - { level: warning, marks: <list>1 2</list> }
+        - { level: info, marks: <list>1 3</list> }
+        - { level: warning, marks: <list>1 6</list> }
+        - { level: warning, marks: <list>1 7</list> }
+steps:
+    - { do: typeMath, name: i, value: "7", expect: {} }
+    - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "1 0" }] } }
+    - { do: submit, name: d, expect: { showsOf: [{ name: p, shows: "1 1" }] } }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "no warning, and no info, at the list"
+        fails:
+            - 'no warning at "<list>1 2</list>"'
+            - 'no info at "<list>1 3</list>"'
+            - 'no warning at "<list>1 6</list>"'
+            - 'no warning at "<list>1 7</list>"'
+    cells:
+        ref: "#3311"
+        reason: "no warning, and no info, at the list"
+        fails:
+            - 'no warning at "<list>1 2</list>"'
+            - 'no info at "<list>1 3</list>"'
+            - 'no warning at "<list>1 6</list>"'
+            - 'no warning at "<list>1 7</list>"'
+```
+
+```yaml case
+name: one value compared with a list whose count can change, and may be one, is an info at the list, with matchPartial or without
+principle: [DIAGNOSTICS-2.9, ANSWERS-1.8]
+doenetML: |
+    <mathInput name="i"/><mathInput name="n" prefill="2"/><setup><sequence name="s" length="$n"/><sequence name="t" length="$n"/></setup>
+    <p name="p"><boolean>$i = $s</boolean></p><answer name="a"><award><when matchPartial>$i = $t</when></award></answer><p name="c">$a.creditAchieved</p>
+expect:
+    showsOf: [{ name: p, shows: "false" }, { name: c, shows: "0" }]
+    diagnostics:
+        - { level: info, marks: $s }
+        - { level: info, marks: $t }
+        - { level: info, marks: 'length="$n"' }
+        - { level: info, marks: 'length="$n"' }
+steps:
+    - { do: typeMath, name: n, value: "1", expect: {} }
+    - { do: typeMath, name: i, value: "1", expect: { showsOf: [{ name: p, shows: "true" }] } }
+    - { do: submit, name: a, expect: { showsOf: [{ name: c, shows: "1" }] } }
+expectedFailures:
+    js:
+        ref: "#3311, #3949"
+        reason: "no info at the list, nor at a length a reader can make unusable"
+        fails:
+            - 'no info at "$s"'
+            - 'no info at "$t"'
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3311, #3949"
+        reason: "no info at the list, nor at a length a reader can make unusable"
+        fails:
+            - 'no info at "$s"'
+            - 'no info at "$t"'
+            - 'no info at "length=\"$n\""'
+```
+
+```yaml case
+name: a list input compared with a list of several is no mismatch
+principle: ANSWERS-1.8
+doenetML: |
+    <mathInput list name="i"/><answer name="a"><award><when>$i = <list type="math">-1 2</list></when></award></answer>
+    <p name="c">$a.creditAchieved</p>
+expect:
+    shows: "[] [answer] 0"
+steps:
+    - { do: typeMath, name: i, value: "-1, 2", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: c, shows: "1" }] } }
 ```
 
 ```yaml case
@@ -7397,9 +7888,24 @@ expect: { shows: "1, 2 3" }
 name: a group of several given to a function is a type mismatch
 doenetML: <group name="g"><math>1</math><math>2</math></group><setup><function name="f" variables="x y">x+y</function></setup><math>$$f($g)</math>
 expect:
-    shows: 1 2 ＿
+    shows: "1 2 ＿ ⟦⟧"
     diagnostics:
-        - { level: warning, marks: $g, code: doenet-w0203 }
+        - { level: error, marks: $g }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$g"'
+            - 'unexpected warning doenet-w0203 at "$g"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$g"'
+            - 'unexpected warning doenet-w0203 at "$g"'
 ```
 
 ```yaml case
@@ -7523,10 +8029,29 @@ expectedFailures:
 name: a list that is a math's whole content, or written in one outside brackets, is a type mismatch
 doenetML: <setup><sequence name="s" to="4"/></setup><p><math>$s</math>|<math>2<sequence to="4"/></math></p>
 expect:
-    shows: "＿|2 ＿"
+    shows: "＿ ⟦⟧|2 ＿ ⟦⟧"
     diagnostics:
-        - { level: warning, marks: $s, code: doenet-w0203 }
-        - { level: warning, marks: <sequence to="4"/>, code: doenet-w0203 }
+        - { level: error, marks: $s }
+        - { level: error, marks: <sequence to="4"/> }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$s"'
+            - 'no error at "<sequence to=\"4\"/>"'
+            - 'unexpected warning doenet-w0203 at "$s"'
+            - 'unexpected warning doenet-w0203 at "<sequence to=\"4\"/>"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$s"'
+            - 'no error at "<sequence to=\"4\"/>"'
+            - 'unexpected warning doenet-w0203 at "$s"'
+            - 'unexpected warning doenet-w0203 at "<sequence to=\"4\"/>"'
 ```
 
 ```yaml case
@@ -7554,46 +8079,82 @@ principle: VALUES-2.8
 doenetML: |
     <setup><repeat name="r" for="1 2"><line through="(0,0) (1,2)"/></repeat><select name="s" numToSelect="2"><option><line through="(0,0) (1,2)"/></option><option><line through="(0,0) (1,2)"/></option></select><repeat name="q" for="1 2" valueName="v"><number>$v</number></repeat><group name="g"><repeat for="1"><line through="(0,0) (1,2)"/></repeat></group></setup>
     <p><number>$r</number>|<number>$s</number>|<number>$q</number>|<number>$g</number></p>
-expect: { shows: "＿|＿|＿|＿", diagnostics: [{ level: warning, marks: $r }, { level: warning, marks: $s }, { level: warning, marks: $q }, { level: warning, marks: $g }] }
+expect: { shows: "＿ ⟦⟧|＿ ⟦⟧|＿ ⟦⟧|＿ ⟦⟧", diagnostics: [{ level: error, marks: $r }, { level: error, marks: $s }, { level: error, marks: $q }, { level: error, marks: $g }] }
 expectedFailures:
     js:
-        ref: "#2747"
-        reason: "NaN, with no warning"
+        ref: "#3311, #2747"
+        reason: "no error, and no error box; NaN, with no warning"
         fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "$r"'
-            - 'after the load: no warning at "$s"'
-            - 'after the load: no warning at "$q"'
-            - 'after the load: no warning at "$g"'
+            - 'after the load: shows'
+            - 'no error at "$r"'
+            - 'no error at "$s"'
+            - 'no error at "$q"'
+            - 'no error at "$g"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$r"'
+            - 'no error at "$s"'
+            - 'no error at "$q"'
+            - 'no error at "$g"'
+            - 'unexpected warning doenet-w0203 at "$r"'
+            - 'unexpected warning doenet-w0203 at "$s"'
+            - 'unexpected warning doenet-w0203 at "$q"'
+            - 'unexpected warning doenet-w0203 at "$g"'
 ```
 
 ```yaml case
-name: a list of one where one value is read is a blank, with a warning, and false as a boolean's content
+name: a list of one where one value is read is an error, with a blank there, and false as a boolean's content
 doenetML: |
     <setup><list name="one" type="number">7</list><list name="oneN" type="number">7</list><list name="oneD" type="number">7</list><list name="oneI" type="number">7</list><list name="oneM" type="math">x</list><list name="oneT" type="text">hello</list><list name="oneB" type="boolean">true</list><list name="nl" type="number">1 2 3 4 5 6 7 8</list></setup><p><math>2 $one</math>; <number>$oneN + 1</number>; <math>$oneM^2</math>; <text>$oneT there</text>; <boolean>$oneB</boolean>; <math displayDigits="$oneD">1.23456789</math>; $nl[$oneI]</p>
 expect:
-    shows: "2 ＿; ＿; ＿^{2}; hello there; false; 1.23; ＿"
+    shows: "2 ＿ ⟦⟧; ＿ ⟦⟧; ＿^{2} ⟦⟧; hello there; false ⟦⟧; 1.23 ⟦⟧; ＿ ⟦⟧"
     diagnostics:
-        - { level: warning, marks: $one }
-        - { level: warning, marks: $oneN }
-        - { level: warning, marks: $oneM }
-        - { level: warning, marks: $oneB }
-        - { level: warning, marks: $oneD }
-        - { level: warning, marks: $oneI }
+        - { level: error, marks: $one }
+        - { level: error, marks: $oneN }
+        - { level: error, marks: $oneM }
+        - { level: error, marks: $oneB }
+        - { level: error, marks: $oneD }
+        - { level: error, marks: $oneI }
 expectedFailures:
     js:
-        ref: "#2747"
-        reason: "a number from it is NaN, and a boolean, an attribute and an index read it as its entry, with no warning"
+        ref: "#3311, #2747"
+        reason: "a warning in a math, with no error box; a number from it is NaN, and a boolean, an attribute and an index read it as its entry, with no warning"
         fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "$oneB"'
-            - 'after the load: no warning at "$oneD"'
-            - 'after the load: no warning at "$oneI"'
+            - 'after the load: shows'
+            - 'no error at "$one"'
+            - 'no error at "$oneN"'
+            - 'no error at "$oneM"'
+            - 'no error at "$oneB"'
+            - 'no error at "$oneD"'
+            - 'no error at "$oneI"'
+            - 'unexpected warning doenet-w0203 at "$one"'
+            - 'unexpected warning doenet-w0203 at "$oneN"'
+            - 'unexpected warning doenet-w0203 at "$oneM"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$one"'
+            - 'no error at "$oneN"'
+            - 'no error at "$oneM"'
+            - 'no error at "$oneB"'
+            - 'no error at "$oneD"'
+            - 'no error at "$oneI"'
+            - 'unexpected warning doenet-w0203 at "$one"'
+            - 'unexpected warning doenet-w0203 at "$oneN"'
+            - 'unexpected warning doenet-w0203 at "$oneM"'
+            - 'unexpected warning doenet-w0203 at "$oneB"'
+            - 'unexpected warning doenet-w0203 at "$oneD"'
+            - 'unexpected warning doenet-w0203 at "$oneI"'
 ```
 
 ```yaml case
 principle: [VALUES-1.2, LISTS-2.11, sum.value, count.items]
-name: an empty list shows nothing, is a blank in a math, sums to 0 with a warning, counts 0, and adds nothing to a list
+name: an empty list shows nothing, is an error in a math, sums to 0 with a warning, counts 0, and adds nothing to a list
 doenetML: |
     <list name="empty" type="number"/><list name="emptyM" type="math"/><list name="emptyT" type="text"/>
     <p name="p">a $empty b</p>
@@ -7603,45 +8164,76 @@ doenetML: |
 expect:
     showsOf:
         - { name: p, shows: "a  b" }
-        - { name: m, shows: "＿" }
-        - { name: m2, shows: "＿ + 1" }
+        - { name: m, shows: "＿ ⟦⟧" }
+        - { name: m2, shows: "＿ + 1 ⟦⟧" }
         - { name: s, shows: "0" }
         - { name: s2, shows: "2" }
         - { name: t, shows: "[]" }
         - { name: c, shows: "0" }
         - { name: l, shows: "1" }
     diagnostics:
-        - { level: warning, marks: $empty, code: doenet-w0203 }
-        - { level: warning, marks: $emptyM, code: doenet-w0203 }
+        - { level: error, marks: $empty }
+        - { level: error, marks: $emptyM }
         - { level: warning, marks: <sum>$empty</sum> }
 expectedFailures:
     js:
-        ref: "#4235"
-        reason: "the sum has no warning"
+        ref: "#3311, #4235"
+        reason: "a warning, with no error box; the sum has no warning"
         fails:
-            - 'after the load: no warning at "<sum>$empty</sum>"'
+            - 'after the load: m shows'
+            - 'after the load: m2 shows'
+            - 'no error at "$empty"'
+            - 'no error at "$emptyM"'
+            - 'no warning at "<sum>$empty</sum>"'
+            - 'unexpected warning doenet-w0203 at "$empty"'
+            - 'unexpected warning doenet-w0203 at "$emptyM"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: m shows'
+            - 'after the load: m2 shows'
+            - 'no error at "$empty"'
+            - 'no error at "$emptyM"'
+            - 'unexpected warning doenet-w0203 at "$empty"'
+            - 'unexpected warning doenet-w0203 at "$emptyM"'
 ```
 
 ```yaml case
-name: a list operator with no results is a blank in a math and a number, nothing in a text, and 0 in a sum, with a warning there
+name: a list operator with no results is an error in a math and a number, nothing in a text, and 0 in a sum, with a warning there
 doenetML: |
     <setup><list name="nl">10 20 30</list><list name="none"/><indexOf name="empty" target="$none">$nl</indexOf><indexOf name="emptyA" target="$none">$nl</indexOf><indexOf name="emptyN" target="$none">$nl</indexOf></setup>
     <p><math>$empty</math>|<math>$emptyA + 1</math>|<text>$empty</text>|<number>$emptyN</number>|<sum>$empty</sum>|<sum>$empty 5</sum>|[$empty]</p>
 expect:
-    shows: "＿|＿ + 1||＿|0|5|[]"
+    shows: "＿ ⟦⟧|＿ + 1 ⟦⟧||＿ ⟦⟧|0|5|[]"
     diagnostics:
-        - { level: warning, marks: $empty, code: doenet-w0203 }
-        - { level: warning, marks: $emptyA, code: doenet-w0203 }
-        - { level: warning, marks: $emptyN, code: doenet-w0203 }
+        - { level: error, marks: $empty }
+        - { level: error, marks: $emptyA }
+        - { level: error, marks: $emptyN }
         - { level: warning, marks: <sum>$empty</sum> }
 expectedFailures:
     js:
-        ref: "#2747, #4235"
-        reason: "a number of the empty list is NaN with no warning, and a sum of it has no warning"
+        ref: "#3311, #2747, #4235"
+        reason: "a warning in a math, with no error box; a number of the empty list is NaN with no warning, and a sum of it has no warning"
         fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "$emptyN"'
-            - 'after the load: no warning at "<sum>$empty</sum>"'
+            - 'after the load: shows'
+            - 'no error at "$empty"'
+            - 'no error at "$emptyA"'
+            - 'no error at "$emptyN"'
+            - 'no warning at "<sum>$empty</sum>"'
+            - 'unexpected warning doenet-w0203 at "$empty"'
+            - 'unexpected warning doenet-w0203 at "$emptyA"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$empty"'
+            - 'no error at "$emptyA"'
+            - 'no error at "$emptyN"'
+            - 'unexpected warning doenet-w0203 at "$empty"'
+            - 'unexpected warning doenet-w0203 at "$emptyA"'
+            - 'unexpected warning doenet-w0203 at "$emptyN"'
 ```
 
 ```yaml case
@@ -7652,18 +8244,26 @@ expect: { shows: "1, 2, 3 | 1, 2, 3 | 1 | 1" }
 ```
 
 ```yaml case
-name: a list with no entries in an operator on one value is a blank in its place, with a warning
+name: a list with no entries in an operator on one value is an error, with a blank in its place
 doenetML: <list name="e"/><p><abs>8 $e 0</abs></p>
 expect:
-    shows: "|8 ＿ 0|"
+    shows: "|8 ＿ 0| ⟦⟧"
     diagnostics:
-        - { level: warning, marks: $e, code: doenet-w0203 }
+        - { level: error, marks: $e }
 expectedFailures:
     js:
-        ref: "#4668"
-        reason: "no warning"
+        ref: "#3311, #4668"
+        reason: "no error, and no error box; no warning"
         fails:
-            - 'after the load: no warning at "$e"'
+            - 'after the load: shows'
+            - 'no error at "$e"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$e"'
+            - 'unexpected warning doenet-w0203 at "$e"'
 ```
 
 ```yaml case
@@ -7711,41 +8311,74 @@ doenetML: |
     <setup><function name="f" variables="x y">x+10y</function><sequence name="s" from="2" to="3"/><group name="g"><math>2</math><math>3</math></group><collect name="c" from="$g" componentType="math"/><sort name="so">3 2</sort><shuffle name="sh"><math>4</math><math>4</math></shuffle><repeat name="r" for="2 3" valueName="v"><math>$v</math></repeat><select name="sel" numToSelect="2"><option><math>4</math></option><option><math>4</math></option></select></setup>
     <p>$$f($s) | $$f($c) | $$f($so) | $$f($sh) | $$f($r) | $$f($sel) | $$f($g) | <evaluate function="$f" input="$s"/></p>
 expect:
-    shows: "32 | 32 | 32 | 44 | 32 | 44 | ＿ | 32"
+    shows: "32 | 32 | 32 | 44 | 32 | 44 | ＿ ⟦⟧ | 32"
     diagnostics:
-        - { level: warning, marks: $g, code: doenet-w0203 }
+        - { level: error, marks: $g }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$g"'
+            - 'unexpected warning doenet-w0203 at "$g"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$g"'
+            - 'unexpected warning doenet-w0203 at "$g"'
 ```
 
 ```yaml case
-name: an empty list where one value is read is a blank, with a warning, false as a boolean's content, whatever its type
+name: an empty list where one value is read is an error, with a blank there, false as a boolean's content, whatever its type
 doenetML: |
     <list name="bl" type="boolean"/><list name="nl" type="number"/><list name="e"/>
     <p><math>$bl + 1</math> <boolean>$nl</boolean> <boolean><list type="number"/></boolean> <boolean><list/></boolean> <boolean>$e</boolean></p>
 expect:
-    shows: "＿ + 1 false false false false"
+    shows: "＿ + 1 ⟦⟧ false ⟦⟧ false ⟦⟧ false ⟦⟧ false ⟦⟧"
     diagnostics:
-        - { level: warning, marks: $bl, code: doenet-w0203 }
-        - { level: warning, marks: $nl, code: doenet-w0203 }
-        - { level: warning, marks: <list type="number"/>, code: doenet-w0203 }
-        - { level: warning, marks: <list/>, code: doenet-w0203 }
-        - { level: warning, marks: $e, code: doenet-w0203 }
+        - { level: error, marks: $bl }
+        - { level: error, marks: $nl }
+        - { level: error, marks: <list type="number"/> }
+        - { level: error, marks: <list/> }
+        - { level: error, marks: $e }
 expectedFailures:
     js:
-        ref: "#2747"
-        reason: "the warning marks the `<boolean>`, not the list in it"
+        ref: "#3311, #2747"
+        reason: "a warning, with no error box; the warning marks the `<boolean>`, not the list in it"
         fails:
-            - 'after the load: no warning at "$nl"'
-            - 'after the load: no warning at "<list type=\"number\"/>"'
-            - 'after the load: no warning at "<list/>"'
-            - 'after the load: no warning at "$e"'
-            - 'after the load: unexpected warning doenet-w0203 at "<boolean>$nl</boolean>"'
-            - 'after the load: unexpected warning doenet-w0203 at "<boolean><list type=\"number\"/></boolean>"'
-            - 'after the load: unexpected warning doenet-w0203 at "<boolean><list/></boolean>"'
-            - 'after the load: unexpected warning doenet-w0203 at "<boolean>$e</boolean>"'
+            - 'after the load: shows'
+            - 'no error at "$bl"'
+            - 'no error at "$nl"'
+            - 'no error at "<list type=\"number\"/>"'
+            - 'no error at "<list/>"'
+            - 'no error at "$e"'
+            - 'unexpected warning doenet-w0203 at "$bl"'
+            - 'unexpected warning doenet-w0203 at "<boolean>$nl</boolean>"'
+            - 'unexpected warning doenet-w0203 at "<boolean><list type=\"number\"/></boolean>"'
+            - 'unexpected warning doenet-w0203 at "<boolean><list/></boolean>"'
+            - 'unexpected warning doenet-w0203 at "<boolean>$e</boolean>"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$bl"'
+            - 'no error at "$nl"'
+            - 'no error at "<list type=\"number\"/>"'
+            - 'no error at "<list/>"'
+            - 'no error at "$e"'
+            - 'unexpected warning doenet-w0203 at "$bl"'
+            - 'unexpected warning doenet-w0203 at "$nl"'
+            - 'unexpected warning doenet-w0203 at "<list type=\"number\"/>"'
+            - 'unexpected warning doenet-w0203 at "<list/>"'
+            - 'unexpected warning doenet-w0203 at "$e"'
 ```
 
 ```yaml case
-name: a list of what aren't values given to a function is a blank with a warning at the reference, beside another argument, in an evaluate and in brackets, and one object is the same
+name: a list of paragraphs, groups or labels given to a function is an error at the reference; one of objects with no value is a blank with a warning, beside another argument, in an evaluate and in brackets, and one object is the same
 principle: DIAGNOSTICS-2.3
 doenetML: |
     <setup><function name="f" variables="x y">x+y</function><function name="g">x^2</function><circle name="c"/></setup>
@@ -7758,30 +8391,51 @@ doenetML: |
     <p>$$f($cl) | $$f($cl, 3) | <evaluate function="$f" input="$cl"/> | $$f($pp) | $$f($gg) | $$f($pg) | $$f($lb) | $$f($g1) | $g1.numItems</p>
     <p>$$g($c) | <evaluate function="$g" input="$c"/> | $$g(($cl)) | <evaluate function="$g" input="($cl)"/></p>
 expect:
-    shows: "ab 12, 34 a, b 12 ＿ | ＿ + 3 | ＿ | ＿ | ＿ | ＿ | ＿ | ＿ | 1 ＿^{2} | ＿^{2} | ＿^{2} | ＿^{2}"
+    shows: "ab 12, 34 a, b 12 ＿ | ＿ + 3 | ＿ | ＿ ⟦⟧ | ＿ ⟦⟧ | ＿ | ＿ ⟦⟧ | ＿ ⟦⟧ | 1 ＿^{2} | ＿^{2} | ＿^{2} | ＿^{2}"
     diagnostics:
         - { level: warning, marks: "$cl", quotes: ["$cl"], code: doenet-w0203 }
         - { level: warning, marks: "$cl", quotes: ["$cl"], code: doenet-w0203 }
         - { level: warning, marks: "$cl", quotes: ["$cl"], code: doenet-w0203 }
-        - { level: warning, marks: "$pp", quotes: ["$pp"], code: doenet-w0203 }
-        - { level: warning, marks: "$gg", quotes: ["$gg"], code: doenet-w0203 }
+        - { level: error, marks: "$pp", quotes: ["$pp"] }
+        - { level: error, marks: "$gg", quotes: ["$gg"] }
         - { level: warning, marks: "$pg", quotes: ["$pg"], code: doenet-w0203 }
-        - { level: warning, marks: "$lb", quotes: ["$lb"], code: doenet-w0203 }
-        - { level: warning, marks: "$g1", quotes: ["$g1"], code: doenet-w0203 }
+        - { level: error, marks: "$lb", quotes: ["$lb"] }
+        - { level: error, marks: "$g1", quotes: ["$g1"] }
         - { level: warning, marks: "$c", quotes: ["$c"], code: doenet-w0203 }
         - { level: warning, marks: "$c", quotes: ["$c"], code: doenet-w0203 }
         - { level: warning, marks: "$cl", quotes: ["$cl"], code: doenet-w0203 }
         - { level: warning, marks: "$cl", quotes: ["$cl"], code: doenet-w0203 }
 expectedFailures:
     js:
-        ref: "#3312"
-        reason: "no commas between the groups, or between the labels"
+        ref: "#3311, #3312"
+        reason: "a warning, with no error box; no commas between the groups, or between the labels"
         fails:
-            - "after the load: shows"
+            - 'after the load: shows'
+            - 'no error at "$pp"'
+            - 'no error at "$gg"'
+            - 'no error at "$lb"'
+            - 'no error at "$g1"'
+            - 'unexpected warning doenet-w0203 at "$pp"'
+            - 'unexpected warning doenet-w0203 at "$gg"'
+            - 'unexpected warning doenet-w0203 at "$lb"'
+            - 'unexpected warning doenet-w0203 at "$g1"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$pp"'
+            - 'no error at "$gg"'
+            - 'no error at "$lb"'
+            - 'no error at "$g1"'
+            - 'unexpected warning doenet-w0203 at "$pp"'
+            - 'unexpected warning doenet-w0203 at "$gg"'
+            - 'unexpected warning doenet-w0203 at "$lb"'
+            - 'unexpected warning doenet-w0203 at "$g1"'
 ```
 
 ```yaml case
-name: what works in its place, an item's property or a name in an item of several, gives a value; a repeat of iterations of several is a blank with a warning
+name: what works in its place, an item's property or a name in an item of several, gives a value; a repeat of iterations of several is an error, with a blank there
 doenetML: |
     <setup><function name="h">x+1</function></setup>
     <list name="cl"><circle radius="2"/><circle radius="3"/></list>
@@ -7790,13 +8444,28 @@ doenetML: |
     <repeat name="r" for="1 2" valueName="v"><math name="P">$v</math><math>2$v</math></repeat>
     <p>$$h($cl[1].radius) | $$h($pp[1].text) | $$h($gg[1].P) | $$h($r[1].P) | $$h($r)</p>
 expect:
-    shows: "34 12 12 1, 22 2 3 | 4 | 2 | 2 | ＿ + 1"
+    shows: "34 12 12 1, 22 2 3 | 4 | 2 | 2 | ＿ + 1 ⟦⟧"
     diagnostics:
-        - { level: warning, marks: "$r", quotes: ["$r"], code: doenet-w0203 }
+        - { level: error, marks: "$r", quotes: ["$r"] }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$r"'
+            - 'unexpected warning doenet-w0203 at "$r"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$r"'
+            - 'unexpected warning doenet-w0203 at "$r"'
 ```
 
 ```yaml case
-name: a list of booleans given to a function is a blank, with a warning
+name: a list of booleans given to a function is an error, with a blank there
 principle: VALUES-1.4
 doenetML: |
     <setup><function name="f" variables="x y">x+y</function></setup>
@@ -7806,12 +8475,35 @@ doenetML: |
     <booleanList name="bb">true false</booleanList>
     <p>$$f($bl) | <evaluate function="$f" input="$bi"/> | $$f($bb)</p>
 expect:
-    shows: "true, false [false][false] false, false true, false ＿ | ＿ | ＿"
+    shows: "true, false [false][false] false, false true, false ＿ ⟦⟧ | ＿ ⟦⟧ | ＿ ⟦⟧"
     diagnostics:
         - { level: warning, marks: "<booleanList name=\"bb\">true false</booleanList>", code: doenet-w0267 }
-        - { level: warning, marks: "$bl", quotes: ["$bl"], code: doenet-w0203 }
-        - { level: warning, marks: "$bi", quotes: ["$bi"], code: doenet-w0203 }
-        - { level: warning, marks: "$bb", quotes: ["$bb"], code: doenet-w0203 }
+        - { level: error, marks: "$bl", quotes: ["$bl"] }
+        - { level: error, marks: "$bi", quotes: ["$bi"] }
+        - { level: error, marks: "$bb", quotes: ["$bb"] }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$bl"'
+            - 'no error at "$bi"'
+            - 'no error at "$bb"'
+            - 'unexpected warning doenet-w0203 at "$bl"'
+            - 'unexpected warning doenet-w0203 at "$bi"'
+            - 'unexpected warning doenet-w0203 at "$bb"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$bl"'
+            - 'no error at "$bi"'
+            - 'no error at "$bb"'
+            - 'unexpected warning doenet-w0203 at "$bl"'
+            - 'unexpected warning doenet-w0203 at "$bi"'
+            - 'unexpected warning doenet-w0203 at "$bb"'
 ```
 
 ```yaml case
@@ -7835,7 +8527,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: an atom, an ion, a function or an interval given to a function is a blank with a warning at the reference, alone or in a list; an atom's property is a value
+name: an atom, an ion, a function or an interval given to a function is an error at the reference, with a blank there, alone or in a list; an atom's property is a value
 principle: DIAGNOSTICS-2.3
 doenetML: |
     <setup><function name="f" variables="x y">x+y</function><function name="g">10x</function>
@@ -7845,32 +8537,51 @@ doenetML: |
     <list name="il"><interval>(1,2)</interval><interval>(3,4)</interval></list></setup>
     <p>$$f($at) | $$g($a) | $$g($i) | $$g($h) | $$g($iv) | $$f($fl) | $$f($il) | $$f($at[1].atomicNumber, $at[2].atomicNumber)</p>
 expect:
-    shows: "＿ | 10 ＿ | 10 ＿ | 10 ＿ | 10 ＿ | ＿ | ＿ | 7"
+    shows: "＿ ⟦⟧ | 10 ＿ ⟦⟧ | 10 ＿ ⟦⟧ | 10 ＿ ⟦⟧ | 10 ＿ ⟦⟧ | ＿ ⟦⟧ | ＿ ⟦⟧ | 7"
     diagnostics:
-        - { level: warning, marks: "$at", quotes: ["$at"], code: doenet-w0203 }
-        - { level: warning, marks: "$a", quotes: ["$a"], code: doenet-w0203 }
-        - { level: warning, marks: "$i", quotes: ["$i"], code: doenet-w0203 }
-        - { level: warning, marks: "$h", quotes: ["$h"], code: doenet-w0203 }
-        - { level: warning, marks: "$iv", quotes: ["$iv"], code: doenet-w0203 }
-        - { level: warning, marks: "$fl", quotes: ["$fl"], code: doenet-w0203 }
-        - { level: warning, marks: "$il", quotes: ["$il"], code: doenet-w0203 }
+        - { level: error, marks: "$at", quotes: ["$at"] }
+        - { level: error, marks: "$a", quotes: ["$a"] }
+        - { level: error, marks: "$i", quotes: ["$i"] }
+        - { level: error, marks: "$h", quotes: ["$h"] }
+        - { level: error, marks: "$iv", quotes: ["$iv"] }
+        - { level: error, marks: "$fl", quotes: ["$fl"] }
+        - { level: error, marks: "$il", quotes: ["$il"] }
 expectedFailures:
     js:
-        ref: "#4656"
-        reason: "each is given as a value, with no warning: `C + H | 10 H | 10 Na⁺ | 10 x² | 10 (1, 2) | x² + x | (1, 2) + (3, 4)`"
+        ref: "#3311, #4656"
+        reason: "no error, and no error box; each is given as a value, with no warning: `C + H | 10 H | 10 Na⁺ | 10 x² | 10 (1, 2) | x² + x | (1, 2) + (3, 4)`"
         fails:
             - 'after the load: shows'
-            - 'after the load: no warning at "$at" quoting ["$at"]'
-            - 'after the load: no warning at "$a" quoting ["$a"]'
-            - 'after the load: no warning at "$i" quoting ["$i"]'
-            - 'after the load: no warning at "$h" quoting ["$h"]'
-            - 'after the load: no warning at "$iv" quoting ["$iv"]'
-            - 'after the load: no warning at "$fl" quoting ["$fl"]'
-            - 'after the load: no warning at "$il" quoting ["$il"]'
+            - 'no error at "$at"'
+            - 'no error at "$a"'
+            - 'no error at "$i"'
+            - 'no error at "$h"'
+            - 'no error at "$iv"'
+            - 'no error at "$fl"'
+            - 'no error at "$il"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$at"'
+            - 'no error at "$a"'
+            - 'no error at "$i"'
+            - 'no error at "$h"'
+            - 'no error at "$iv"'
+            - 'no error at "$fl"'
+            - 'no error at "$il"'
+            - 'unexpected warning doenet-w0203 at "$at"'
+            - 'unexpected warning doenet-w0203 at "$a"'
+            - 'unexpected warning doenet-w0203 at "$i"'
+            - 'unexpected warning doenet-w0203 at "$h"'
+            - 'unexpected warning doenet-w0203 at "$iv"'
+            - 'unexpected warning doenet-w0203 at "$fl"'
+            - 'unexpected warning doenet-w0203 at "$il"'
 ```
 
 ```yaml case
-name: a group of several, and a conditional showing several, given to a function is a blank with a warning, pointing to a collect; a collect of their maths gives its items
+name: a group of several, and a conditional showing several, given to a function is an error, with a blank there, pointing to a collect; a collect of their maths gives its items
 principle: [LISTS-2.4, CHOICES-1.8]
 doenetML: |
     <setup><function name="f" variables="x y">x+y</function><function name="f1">x^2</function></setup>
@@ -7882,15 +8593,38 @@ doenetML: |
     <collect name="cco2" componentType="math" from="$cc2"/>
     <p>$$f($g) | $$f1($g) | <evaluate function="$f" input="$g"/> | $$f($cc) | <evaluate function="$f" input="$cc"/> | $$f($co) | $$f($cco) | $$f($cc2) | <evaluate function="$f" input="$cc2"/> | $$f($cco2)</p>
 expect:
-    shows: "12 12 12 1, 2 1, 2 1, 2 ＿ | ＿^{2} | ＿ | ＿ | ＿ | 3 | 3 | ＿ | ＿ | 3"
+    shows: "12 12 12 1, 2 1, 2 1, 2 ＿ ⟦⟧ | ＿^{2} ⟦⟧ | ＿ ⟦⟧ | ＿ ⟦⟧ | ＿ ⟦⟧ | 3 | 3 | ＿ ⟦⟧ | ＿ ⟦⟧ | 3"
     diagnostics:
-        - { level: warning, marks: "$g", quotes: ["$g"], code: doenet-w0203 }
-        - { level: warning, marks: "$g", quotes: ["$g"], code: doenet-w0203 }
-        - { level: warning, marks: "$g", quotes: ["$g"], code: doenet-w0203 }
-        - { level: warning, marks: "$cc", quotes: ["$cc"], code: doenet-w0203 }
-        - { level: warning, marks: "$cc", quotes: ["$cc"], code: doenet-w0203 }
-        - { level: warning, marks: "$cc2", quotes: ["$cc2"], code: doenet-w0203 }
-        - { level: warning, marks: "$cc2", quotes: ["$cc2"], code: doenet-w0203 }
+        - { level: error, marks: "$g", quotes: ["$g"] }
+        - { level: error, marks: "$g", quotes: ["$g"] }
+        - { level: error, marks: "$g", quotes: ["$g"] }
+        - { level: error, marks: "$cc", quotes: ["$cc"] }
+        - { level: error, marks: "$cc", quotes: ["$cc"] }
+        - { level: error, marks: "$cc2", quotes: ["$cc2"] }
+        - { level: error, marks: "$cc2", quotes: ["$cc2"] }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$g"'
+            - 'no error at "$cc"'
+            - 'no error at "$cc2"'
+            - 'unexpected warning doenet-w0203 at "$g"'
+            - 'unexpected warning doenet-w0203 at "$cc"'
+            - 'unexpected warning doenet-w0203 at "$cc2"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$g"'
+            - 'no error at "$cc"'
+            - 'no error at "$cc2"'
+            - 'unexpected warning doenet-w0203 at "$g"'
+            - 'unexpected warning doenet-w0203 at "$cc"'
+            - 'unexpected warning doenet-w0203 at "$cc2"'
 ```
 
 ```yaml case
@@ -7908,50 +8642,111 @@ expect:
 ```
 
 ```yaml case
-name: a name in an iteration gives a list's items or a math to a function, and an iteration of several is a blank with a warning
+name: a name in an iteration gives a list's items or a math to a function, and an iteration of several is an error, with a blank there
 principle: LISTS-2.5
 doenetML: |
     <setup><function name="f">x^2</function><function name="g" variables="x y">x+y</function></setup>
     <setup><repeatForSequence name="r" length="2" valueName="v"><list name="l" type="math">$v 5</list><math name="m">$v+1</math></repeatForSequence><repeatForSequence name="r2" length="2"><math>1</math><math>2</math></repeatForSequence></setup>
     <p>$$g($r[2].l) | <evaluate function="$g" input="$r[2].l"/> | $$f($r[2].m) | $$f($r2[1]) | <evaluate function="$f" input="$r2[1]"/></p>
 expect:
-    shows: "7 | 7 | 9 | ＿^{2} | ＿^{2}"
+    shows: "7 | 7 | 9 | ＿^{2} ⟦⟧ | ＿^{2} ⟦⟧"
     diagnostics:
-        - { level: warning, marks: "$r2[1]", quotes: ["$r2[1]"], code: doenet-w0203 }
-        - { level: warning, marks: "$r2[1]", quotes: ["$r2[1]"], code: doenet-w0203 }
+        - { level: error, marks: "$r2[1]", quotes: ["$r2[1]"] }
+        - { level: error, marks: "$r2[1]", quotes: ["$r2[1]"] }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$r2[1]"'
+            - 'unexpected warning doenet-w0203 at "$r2[1]"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$r2[1]"'
+            - 'unexpected warning doenet-w0203 at "$r2[1]"'
 ```
 
 ```yaml case
-name: a list of no, one or two items in a math outside brackets, alone, in a sum or in a product, is a blank with a warning
+name: a list of no, one or two items in a math outside brackets, alone, in a sum or in a product, is an error, with a blank there
 doenetML: |
     <setup><list name="l0"/><list name="l1">5</list><list name="l2">3 4</list></setup>
     <p><math>$l0 + 1</math>|<math>$l0</math>|<math>2$l0</math></p>
     <p><math>$l1 + 1</math>|<math>$l1</math>|<math>2$l1</math></p>
     <p><math>$l2 + 1</math>|<math>$l2</math>|<math>2$l2</math></p>
 expect:
-    shows: "＿ + 1|＿|2 ＿ ＿ + 1|＿|2 ＿ ＿ + 1|＿|2 ＿"
+    shows: "＿ + 1 ⟦⟧|＿ ⟦⟧|2 ＿ ⟦⟧ ＿ + 1 ⟦⟧|＿ ⟦⟧|2 ＿ ⟦⟧ ＿ + 1 ⟦⟧|＿ ⟦⟧|2 ＿ ⟦⟧"
     diagnostics:
-        - { level: warning, marks: $l0, code: doenet-w0203 }
-        - { level: warning, marks: $l0, code: doenet-w0203 }
-        - { level: warning, marks: $l0, code: doenet-w0203 }
-        - { level: warning, marks: $l1, code: doenet-w0203 }
-        - { level: warning, marks: $l1, code: doenet-w0203 }
-        - { level: warning, marks: $l1, code: doenet-w0203 }
-        - { level: warning, marks: $l2, code: doenet-w0203 }
-        - { level: warning, marks: $l2, code: doenet-w0203 }
-        - { level: warning, marks: $l2, code: doenet-w0203 }
+        - { level: error, marks: $l0 }
+        - { level: error, marks: $l0 }
+        - { level: error, marks: $l0 }
+        - { level: error, marks: $l1 }
+        - { level: error, marks: $l1 }
+        - { level: error, marks: $l1 }
+        - { level: error, marks: $l2 }
+        - { level: error, marks: $l2 }
+        - { level: error, marks: $l2 }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$l0"'
+            - 'no error at "$l1"'
+            - 'no error at "$l2"'
+            - 'unexpected warning doenet-w0203 at "$l0"'
+            - 'unexpected warning doenet-w0203 at "$l1"'
+            - 'unexpected warning doenet-w0203 at "$l2"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$l0"'
+            - 'no error at "$l1"'
+            - 'no error at "$l2"'
+            - 'unexpected warning doenet-w0203 at "$l0"'
+            - 'unexpected warning doenet-w0203 at "$l1"'
+            - 'unexpected warning doenet-w0203 at "$l2"'
 ```
 
 ```yaml case
-name: a list written in a math outside brackets is a blank with a warning, of one item, of none, between two values, and a list tag
+name: a list written in a math outside brackets is an error, with a blank there, of one item, of none, between two values, and a list tag
 doenetML: <p><math><sequence length="1"/> + 1</math>|<math><sequence length="0"/> + 1</math>|<math>5<sequence length="0"/>1</math>|<math><list>3 4</list> + 1</math></p>
 expect:
-    shows: "＿ + 1|＿ + 1|5 ＿ 1|＿ + 1"
+    shows: "＿ + 1 ⟦⟧|＿ + 1 ⟦⟧|5 ＿ 1 ⟦⟧|＿ + 1 ⟦⟧"
     diagnostics:
-        - { level: warning, marks: <sequence length="1"/>, code: doenet-w0203 }
-        - { level: warning, marks: <sequence length="0"/>, code: doenet-w0203 }
-        - { level: warning, marks: <sequence length="0"/>, code: doenet-w0203 }
-        - { level: warning, marks: <list>3 4</list>, code: doenet-w0203 }
+        - { level: error, marks: <sequence length="1"/> }
+        - { level: error, marks: <sequence length="0"/> }
+        - { level: error, marks: <sequence length="0"/> }
+        - { level: error, marks: <list>3 4</list> }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "<sequence length=\"1\"/>"'
+            - 'no error at "<sequence length=\"0\"/>"'
+            - 'no error at "<list>3 4</list>"'
+            - 'unexpected warning doenet-w0203 at "<sequence length=\"1\"/>"'
+            - 'unexpected warning doenet-w0203 at "<sequence length=\"0\"/>"'
+            - 'unexpected warning doenet-w0203 at "<list>3 4</list>"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "<sequence length=\"1\"/>"'
+            - 'no error at "<sequence length=\"0\"/>"'
+            - 'no error at "<list>3 4</list>"'
+            - 'unexpected warning doenet-w0203 at "<sequence length=\"1\"/>"'
+            - 'unexpected warning doenet-w0203 at "<sequence length=\"0\"/>"'
+            - 'unexpected warning doenet-w0203 at "<list>3 4</list>"'
 ```
 
 ```yaml case
@@ -7964,42 +8759,84 @@ expect: { shows: "(3, 4) + 1|5 + 1|\\{3, 4, 7\\}|43|3 + 1|(1, 2)|g(3, 4)|(3, 4, 
 ```
 
 ```yaml case
-name: a property of several values, a sequence of one and a collect in a math outside brackets are blanks with a warning, in LaTeX too, and in LaTeX braces a set
+name: a property of several values, a sequence of one and a collect in a math outside brackets are errors, with a blank there, in LaTeX too, and in LaTeX braces a set
 principle: LISTS-2.9
 doenetML: |
     <setup><point name="P" xs="1 2"/><sequence name="s" length="1"/><group name="g"><math>1</math><math>2</math></group><collect name="c" componentType="math" from="$g"/></setup>
     <p><math>$P.xs + 1</math>|<math>$s + 1</math>|<math>$c + 1</math>|<math format="latex">\frac{$s}{2}</math>|<math format="latex">\{$s\}</math></p>
 expect:
-    shows: "＿ + 1|＿ + 1|＿ + 1|\\frac{＿}{2}|\\{1\\}"
+    shows: "＿ + 1 ⟦⟧|＿ + 1 ⟦⟧|＿ + 1 ⟦⟧|\\frac{＿}{2} ⟦⟧|\\{1\\}"
     diagnostics:
-        - { level: warning, marks: $P.xs, code: doenet-w0203 }
-        - { level: warning, marks: $s, code: doenet-w0203 }
-        - { level: warning, marks: $c, code: doenet-w0203 }
-        - { level: warning, marks: $s, code: doenet-w0203 }
+        - { level: error, marks: $P.xs }
+        - { level: error, marks: $s }
+        - { level: error, marks: $c }
+        - { level: error, marks: $s }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$P.xs"'
+            - 'no error at "$s"'
+            - 'no error at "$c"'
+            - 'unexpected warning doenet-w0203 at "$P.xs"'
+            - 'unexpected warning doenet-w0203 at "$s"'
+            - 'unexpected warning doenet-w0203 at "$c"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$P.xs"'
+            - 'no error at "$s"'
+            - 'no error at "$c"'
+            - 'unexpected warning doenet-w0203 at "$P.xs"'
+            - 'unexpected warning doenet-w0203 at "$s"'
+            - 'unexpected warning doenet-w0203 at "$c"'
 ```
 
 ```yaml case
 principle: LISTS-2.9
-name: a repeat and a repeatForSequence written in a math outside brackets are blanks with a warning, and in brackets their items
+name: a repeat and a repeatForSequence written in a math outside brackets are errors, with a blank there, and in brackets their items
 doenetML: <p><math><repeat for="1 2" valueName="v">$v</repeat></math>|<math><repeatForSequence to="2" valueName="v">$v</repeatForSequence></math>|<math>(<repeatForSequence to="2" valueName="v">$v</repeatForSequence>)</math></p>
 expect:
-    shows: "＿|＿|(1, 2)"
+    shows: "＿ ⟦⟧|＿ ⟦⟧|(1, 2)"
     diagnostics:
-        - { level: warning, marks: '<repeat for="1 2" valueName="v">$v</repeat>' }
-        - { level: warning, marks: '<repeatForSequence to="2" valueName="v">$v</repeatForSequence>' }
+        - { level: error, marks: '<repeat for="1 2" valueName="v">$v</repeat>' }
+        - { level: error, marks: '<repeatForSequence to="2" valueName="v">$v</repeatForSequence>' }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "<repeat for=\"1 2\" valueName=\"v\">$v</repeat>"'
+            - 'no error at "<repeatForSequence to=\"2\" valueName=\"v\">$v</repeatForSequence>"'
+            - 'unexpected warning doenet-w0203 at "<repeat for=\"1 2\" valueName=\"v\">$v</repeat>"'
+            - 'unexpected warning doenet-w0203 at "<repeatForSequence to=\"2\" valueName=\"v\">$v</repeatForSequence>"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "<repeat for=\"1 2\" valueName=\"v\">$v</repeat>"'
+            - 'no error at "<repeatForSequence to=\"2\" valueName=\"v\">$v</repeatForSequence>"'
+            - 'unexpected warning doenet-w0203 at "<repeat for=\"1 2\" valueName=\"v\">$v</repeat>"'
+            - 'unexpected warning doenet-w0203 at "<repeatForSequence to=\"2\" valueName=\"v\">$v</repeatForSequence>"'
 ```
 
 ```yaml case
-name: a list input's value is a list of maths, its entries and count, summed, in brackets, in a list and a blank with a warning outside brackets
+name: a list input's value is a list of maths, its entries and count, summed, in brackets, in a list, and an error outside brackets
 principle: [LISTS-1.2, LISTS-2.9]
 doenetML: |
     <mathInput list name="mi"/>
     <p name="p">$mi|$mi[2]|$mi.numItems|<sum>$mi</sum>|<math>($mi)</math>|<math>$mi + 1</math>|<list name="l">1 $mi</list>|$l.numItems</p>
 expect:
     showsOf:
-        - { name: p, shows: "|＿|0|0|＿|＿ + 1|1|1" }
+        - { name: p, shows: "|＿|0|0|＿|＿ + 1 ⟦⟧|1|1" }
     diagnostics:
-        - { level: warning, marks: $mi, code: doenet-w0203 }
+        - { level: error, marks: $mi }
         - { level: info, marks: $mi, code: doenet-i0064 }
         - { level: info, marks: '$mi[2]' }
 steps:
@@ -8008,27 +8845,36 @@ steps:
       value: "3, 4"
       expect:
           showsOf:
-              - { name: p, shows: "3, 4|4|2|7|(3, 4)|＿ + 1|1, 3, 4|3" }
+              - { name: p, shows: "3, 4|4|2|7|(3, 4)|＿ + 1 ⟦⟧|1, 3, 4|3" }
     - do: typeMath
       name: mi
       value: "(1, 2)"
       expect:
           showsOf:
-              - { name: p, shows: "(1, 2)|＿|1|(1, 2)|(1, 2)|＿ + 1|1, (1, 2)|2" }
+              - { name: p, shows: "(1, 2)|＿|1|(1, 2)|(1, 2)|＿ + 1 ⟦⟧|1, (1, 2)|2" }
 expectedFailures:
     js:
-        ref: "#4679"
-        reason: "an empty list input is one blank entry where a list is read: a list holding it counts it, brackets around it give no info, and a sum of it is a blank with no warning"
+        ref: "#3311, #4679"
+        reason: "a warning, with no error box; an empty list input is one blank entry where a list is read: a list holding it counts it, brackets around it give no info, and a sum of it is a blank with no warning"
         fails:
             - 'after the load: p shows'
+            - 'no error at "$mi"'
             - 'no info at "$mi"'
             - 'no info at "$mi[2]"'
+            - 'unexpected warning doenet-w0203 at "$mi"'
+            - 'after step 1 (typeMath): p shows'
+            - 'after step 2 (typeMath): p shows'
     cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
+        ref: "#3311, #5180"
+        reason: "a warning, with no error box; no info at load where a reader could cause it"
         fails:
+            - 'after the load: p shows'
+            - 'no error at "$mi"'
             - 'no info at "$mi"'
             - 'no info at "$mi[2]"'
+            - 'unexpected warning doenet-w0203 at "$mi"'
+            - 'after step 1 (typeMath): p shows'
+            - 'after step 2 (typeMath): p shows'
 ```
 
 ```yaml case
@@ -8107,37 +8953,90 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a plain math input bound to a list, by content or bindValueTo, is bound to a blank, with a warning at the reference
+name: a plain math input bound to a list, by content or bindValueTo, is an error at the reference, and bound to nothing it can write
 doenetML: <list name="l">3 4</list><mathInput name="mi">$l</mathInput><mathInput name="mi2" bindValueTo="$l"/>
 expect:
-    shows: "3, 4 [] []"
+    shows: "3, 4 [] ⟦⟧ [] ⟦⟧"
     diagnostics:
-        - { level: warning, marks: $l, code: doenet-w0203 }
-        - { level: warning, marks: $l, code: doenet-w0203 }
+        - { level: error, marks: $l }
+        - { level: error, marks: $l }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$l"'
+            - 'unexpected warning doenet-w0203 at "$l"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$l"'
+            - 'unexpected warning doenet-w0203 at "$l"'
 ```
 
 ```yaml case
 principle: LISTS-2.1
-name: a list written in a math, alone, beside text, beside a component or between two sums, is a blank with a warning; in brackets with spaces it is its items
+name: a list written in a math, alone, beside text, beside a component or between two sums, is an error, with a blank there; in brackets with spaces it is its items
 doenetML: |
     <p><math><list>1 2</list></math>|<math>( <list>1 2</list> )</math>|<math>3 <list>1 2</list></math>|<math><number>3</number> <list>1 2</list></math>|<math><list>1 2</list> <number>3</number></math>|<math>3 + <list>1 2</list> + 4</math></p>
 expect:
-    shows: "＿|(1, 2)|3 ＿|3 ＿|＿ 3|3 + ＿ + 4"
+    shows: "＿ ⟦⟧|(1, 2)|3 ＿ ⟦⟧|3 ＿ ⟦⟧|＿ 3 ⟦⟧|3 + ＿ + 4 ⟦⟧"
     diagnostics:
-        - { level: warning, marks: <list>1 2</list>, code: doenet-w0203 }
-        - { level: warning, marks: <list>1 2</list>, code: doenet-w0203 }
-        - { level: warning, marks: <list>1 2</list>, code: doenet-w0203 }
-        - { level: warning, marks: <list>1 2</list>, code: doenet-w0203 }
-        - { level: warning, marks: <list>1 2</list>, code: doenet-w0203 }
+        - { level: error, marks: <list>1 2</list> }
+        - { level: error, marks: <list>1 2</list> }
+        - { level: error, marks: <list>1 2</list> }
+        - { level: error, marks: <list>1 2</list> }
+        - { level: error, marks: <list>1 2</list> }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "<list>1 2</list>"'
+            - 'unexpected warning doenet-w0203 at "<list>1 2</list>"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "<list>1 2</list>"'
+            - 'unexpected warning doenet-w0203 at "<list>1 2</list>"'
 ```
 
 ```yaml case
-name: a list as the content of a point or a vector, and a group of a list or of a repeat in a math, are a blank with a warning; a group of one math is that math
+name: a list as the content of a point or a vector, and a group of a list or of a repeat in a math, are an error, with a blank there; a group of one math is that math
 principle: [LISTS-1.3, LISTS-2.4]
 doenetML: |
     <setup><list name="l" type="math">1 2</list><group name="g"><list type="math">1 2</list></group><group name="h"><repeat for="1 2" valueName="v">$v</repeat></group><group name="k"><math>5</math></group><point name="P">$l</point><vector name="V">$l</vector></setup>
     <p>$P|$V|<math>$g</math>|<math>$h</math>|<math>$k+1</math></p>
-expect: { shows: "＿|＿|＿|＿|5 + 1", diagnostics: [{ level: warning, marks: $l }, { level: warning, marks: $l }, { level: warning, marks: $g }, { level: warning, marks: $h }] }
+expect: { shows: "⟦⟧ ⟦⟧ ＿|＿|＿ ⟦⟧|＿ ⟦⟧|5 + 1", diagnostics: [{ level: error, marks: $l }, { level: error, marks: $l }, { level: error, marks: $g }, { level: error, marks: $h }] }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$l"'
+            - 'no error at "$g"'
+            - 'no error at "$h"'
+            - 'unexpected warning doenet-w0203 at "$l"'
+            - 'unexpected warning doenet-w0203 at "$g"'
+            - 'unexpected warning doenet-w0203 at "$h"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$l"'
+            - 'no error at "$g"'
+            - 'no error at "$h"'
+            - 'unexpected warning doenet-w0203 at "$l"'
+            - 'unexpected warning doenet-w0203 at "$g"'
+            - 'unexpected warning doenet-w0203 at "$h"'
 ```
 
 ```yaml case
@@ -8226,22 +9125,26 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a point whose coords is a list is made as if coords weren't written, with a warning at the reference
+name: a point whose coords is a list is made as if coords weren't written, with an error at the reference
 principle: LISTS-1.3
 doenetML: |
     <setup><list name="l" type="math">1 2</list><point name="P" coords="$l"/><point name="Q"/></setup><p name="p">$P|$Q</p>
-expect: { showsOf: [{ name: p, shows: "(0, 0)|(0, 0)" }], diagnostics: [{ level: warning, marks: $l }] }
+expect: { showsOf: [{ name: p, shows: "(0, 0)|(0, 0)" }], diagnostics: [{ level: error, marks: $l }] }
 expectedFailures:
     js:
-        ref: "#5382"
-        reason: "the point is a blank"
+        ref: "#3311, #5382"
+        reason: "a warning, with no error box; the point is a blank"
         fails:
-            - "after the load: p shows"
+            - 'after the load: p shows'
+            - 'no error at "$l"'
+            - 'unexpected warning doenet-w0203 at "$l"'
     cells:
-        ref: "#5382"
-        reason: "the point is a blank"
+        ref: "#3311, #5382"
+        reason: "a warning, with no error box; the point is a blank"
         fails:
-            - "after the load: p shows"
+            - 'after the load: p shows'
+            - 'no error at "$l"'
+            - 'unexpected warning doenet-w0203 at "$l"'
 ```
 
 ```yaml case
@@ -8638,7 +9541,7 @@ doenetML: |
     <math><list name="m1"/></math><list>$m1 <text>q</text></list>
     <tally><list name="u1"/></tally><list>$u1 <text>q</text></list>
 expect:
-    shows: "x \\text{N} \\text{H} ⟦e0076⟧ ⟦e0076⟧ hi ⟦e0076⟧ ⟦e0076⟧ ⟦e0076⟧ ⟦e0076⟧ ⟦e0076⟧ ＿ ⟦e0076⟧ ⟦e0076⟧"
+    shows: "x \\text{N} \\text{H} ⟦e0076⟧ ⟦e0076⟧ hi ⟦e0076⟧ ⟦e0076⟧ ⟦e0076⟧ ⟦e0076⟧ ⟦e0076⟧ ＿ ⟦⟧ ⟦e0076⟧ ⟦e0076⟧"
     diagnostics:
         - { level: error, marks: <list>$l1 <math>1</math></list>, code: doenet-e0076 }
         - { level: error, marks: <sort>$l1 <math>1</math></sort>, code: doenet-e0076 }
@@ -8649,7 +9552,22 @@ expect:
         - { level: error, marks: <list>$s1 <text>q</text></list>, code: doenet-e0076 }
         - { level: error, marks: <list>$m1 <text>q</text></list>, code: doenet-e0076 }
         - { level: error, marks: <list>$u1 <text>q</text></list>, code: doenet-e0076 }
-        - { level: warning, marks: <list name="m1"/>, code: doenet-w0203 }
+        - { level: error, marks: <list name="m1"/> }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "<list name=\"m1\"/>"'
+            - 'unexpected warning doenet-w0203 at "<list name=\"m1\"/>"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "<list name=\"m1\"/>"'
+            - 'unexpected warning doenet-w0203 at "<list name=\"m1\"/>"'
 ```
 
 ```yaml case
@@ -9085,14 +10003,14 @@ applied, with a warning at it.
 | `<math name="m">1/4</math><list type="number">$m <math>3/4</math></list>`                                        | shows `\frac{1}{4} 0.25, 0.75`                                                               |
 | `<text name="t">(1,2)</text><list type="point">$t <text>(3,4)</text></list>`                                     | shows `(1,2) (1, 2), (3, 4)`                                                                 |
 | `<vector name="v" tail="(1,1)" head="(2,4)"/><list type="text">$v x</list>`                                      | shows `(1, 3) (1, 3), x`                                                                     |
-| `<boolean name="b">true</boolean><list type="math">$b 2</list>`                                                  | shows `true ＿, 2`, with a warning at `$b` (today `w0203`)                                   |
-| `<list type="boolean"><number>1</number> true</list>`                                                            | shows `false, true`, with a warning at the `<number>` (today `w0203`)                        |
+| `<boolean name="b">true</boolean><list type="math">$b 2</list>`                                                  | shows `true ＿, 2` and an error box; an error at `$b` |
+| `<list type="boolean"><number>1</number> true</list>`                                                            | shows `false, true` and an error box; an error at the `<number>` |
 | `<point name="P" styleNumber="2">(1,2)</point><list name="l" type="point">$P</list><p>$l[1].styleNumber</p>`     | shows `(1, 2) (1, 2) 2`                                                                      |
-| `<setup><line name="k" through="(0,0) (1,1)"/></setup><list type="point">$k (1,2)</list><p>c</p>`                | shows `＿, (1, 2)`, then `c`, with a warning at `$k`                                         |
+| `<setup><line name="k" through="(0,0) (1,1)"/></setup><list type="point">$k (1,2)</list><p>c</p>`                | shows `＿, (1, 2)`, an error box, then `c`; an error at `$k` |
 | `<setup><label name="L">hi</label></setup><list type="text">$L x</list>`                                         | shows `hi, x`                                                                                |
 | `<setup><line name="k" through="(0,0) (1,1)"/></setup><list type="math">$k 2</list>`                             | shows `0 = -x + y, 2`                                                                        |
 | `<setup><line name="k" through="(0,0) (1,1)"/></setup><list type="number">$k 2</list><p>c</p>`                   | shows an error box, then `c`; an error at the `<list>` (today `e0076`)                       |
-| `<list type="boolean"><atom symbol="H"/> <line through="(0,0) (1,1)"/> <m>x</m> true</list>`                     | shows `false, false, false, true`, with a warning at each of the first three (today `w0203`) |
+| `<list type="boolean"><atom symbol="H"/> <line through="(0,0) (1,1)"/> <m>x</m> true</list>`                     | shows `false, false, false, true` and three error boxes; an error at each of the first three |
 | `<list name="ml" type="math"><math>1</math></list><list extend="$ml"><point>(1,2)</point></list>`                | shows `1 1, (1, 2)`                                                                          |
 | `<list name="ml"><math/><math/></list><list extend="$ml"><point/></list><p>c</p>`                                | shows `＿, ＿`, an error box, then `c`; an error at the extend (today `e0076`)               |
 | `<list name="ml" type="math"><math>1</math></list><list name="e" extend="$ml" type="math">3</list><p>$e</p>`     | shows `1`, an error box, then `＿`; an error at `type="math"` (today `e0056`)                |
@@ -9102,11 +10020,12 @@ REFERENCES-1.6, REFERENCES-1.9, DIAGNOSTICS-2.8.
 
 **Status.** Known violations: #2825 (a tag with an attribute in error shows no error box), #3263
 (`<point>`, `<vector>` and `<interval>` read an `<atom>`, an `<m>` or a line as one coordinate, so
-their lists refuse one, `e0076`, where it is to be a blank with a warning), #3075 (the cells core:
-`type="math"` on an extend of a list of numbers is no error), #3254 (the JavaScript core leaves a
-vector, and a point written in the list, out of a list of texts, as out of a `<text>`), #3163 (the
-cells core: the `styleNumber` of an entry written as text is a blank), #4509 (the JavaScript core
-reads a list of texts among a list of booleans, or of booleans among one of maths, as one blank),
+their lists refuse one, `e0076`, where it is to be a blank with an error at the entry), #3075 (the
+cells core: `type="math"` on an extend of a list of numbers is no error), #3254 (the JavaScript core
+leaves a vector, and a point written in the list, out of a list of texts, as out of a `<text>`),
+#3163 (the cells core: the `styleNumber` of an entry written as text is a blank), #4509 (the
+JavaScript core reads a list of texts among a list of booleans, or of booleans among one of maths,
+as one blank),
 #4719 (both cores read an entry's property from the tag written, not the list's type: a rectangle's
 `width` in a list of polygons), #4717 (the cells core refuses a `<sort>` of a referenced list of
 objects), #5595 (the cells core refuses `matrix` and some other objects as a type, and takes some
@@ -9293,37 +10212,84 @@ expect:
 
 ```yaml case
 principle: VALUES-1.4
-name: a boolean in a list of maths is a blank with a warning
+name: a boolean in a list of maths is an error, with a blank there
 doenetML: <boolean name="b">true</boolean><list type="math">$b 2</list>
 expect:
-    shows: true ＿, 2
+    shows: "true ＿, 2 ⟦⟧"
     diagnostics:
-        - { level: warning, marks: $b, code: doenet-w0203 }
+        - { level: error, marks: $b }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$b"'
+            - 'unexpected warning doenet-w0203 at "$b"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$b"'
+            - 'unexpected warning doenet-w0203 at "$b"'
 ```
 
 ```yaml case
 principle: VALUES-1.4
-name: a boolean by reference before a comma is a blank with a warning in a list of maths or numbers, and a word in a list of texts
+name: a boolean by reference before a comma is an error in a list of maths or numbers, and a word in a list of texts
 doenetML: |
     <setup><boolean name="b">true</boolean></setup>
     <p name="p"><list type="math">$b, 2</list></p>
     <p name="q"><list type="number">$b, 2</list></p>
     <p name="r"><list type="text">$b, 2</list></p>
 expect:
-    showsOf: [{ name: p, shows: "＿, 2" }, { name: q, shows: "＿, 2" }, { name: r, shows: "true, 2" }]
+    showsOf: [{ name: p, shows: "＿, 2 ⟦⟧" }, { name: q, shows: "＿, 2 ⟦⟧" }, { name: r, shows: "true, 2" }]
     diagnostics:
-        - { level: warning, marks: $b, code: doenet-w0203 }
-        - { level: warning, marks: $b, code: doenet-w0203 }
+        - { level: error, marks: $b }
+        - { level: error, marks: $b }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+            - 'no error at "$b"'
+            - 'unexpected warning doenet-w0203 at "$b"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+            - 'no error at "$b"'
+            - 'unexpected warning doenet-w0203 at "$b"'
 ```
 
 ```yaml case
 principle: VALUES-1.4
-name: a number in a list of booleans is a blank with a warning, as in a `<boolean>`
+name: a number in a list of booleans is an error, with a blank there, as in a `<boolean>`
 doenetML: <list type="boolean"><number>1</number> true</list>
 expect:
-    shows: false, true
+    shows: "false, true ⟦⟧"
     diagnostics:
-        - { level: warning, marks: <number>1</number>, code: doenet-w0203 }
+        - { level: error, marks: <number>1</number> }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "<number>1</number>"'
+            - 'unexpected warning doenet-w0203 at "<number>1</number>"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "<number>1</number>"'
+            - 'unexpected warning doenet-w0203 at "<number>1</number>"'
 ```
 
 ```yaml case
@@ -9334,12 +10300,27 @@ expect: { shows: "(1,2) (1, 2), (3, 4)" }
 
 ```yaml case
 principle: VALUES-1.4
-name: a point in a list of booleans is a blank with a warning, as in a `<boolean>`
+name: a point in a list of booleans is an error, with a blank there, as in a `<boolean>`
 doenetML: <setup><point name="P">(1,2)</point></setup><list type="boolean">$P true</list>
 expect:
-    shows: false, true
+    shows: "false, true ⟦⟧"
     diagnostics:
-        - { level: warning, marks: $P, code: doenet-w0203 }
+        - { level: error, marks: $P }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$P"'
+            - 'unexpected warning doenet-w0203 at "$P"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$P"'
+            - 'unexpected warning doenet-w0203 at "$P"'
 ```
 
 ```yaml case
@@ -9358,20 +10339,27 @@ expectedFailures:
 
 ```yaml case
 principle: VALUES-1.4
-name: a line in a list of points is a blank with a warning, as `<point>` will make it
+name: a line in a list of points is an error, with a blank there, as `<point>` will make it
 doenetML: <setup><line name="k" through="(0,0) (1,1)"/></setup><list type="point">$k (1,2)</list><p>c</p>
 expect:
-    shows: ＿, (1, 2) c
+    shows: "＿, (1, 2) ⟦⟧ c"
     diagnostics:
-        - { level: warning, marks: $k }
+        - { level: error, marks: $k }
 expectedFailures:
     js:
-        ref: "#3263"
-        reason: "`<point>` reads a line as one coordinate, so the list refuses it: e0076"
+        ref: "#3311, #3263"
+        reason: "no error, and no error box; `<point>` reads a line as one coordinate, so the list refuses it: e0076"
         fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "$k"'
-            - 'after the load: unexpected error doenet-e0076 at "<list type=\"point\">$k (1,2)</list>"'
+            - 'after the load: shows'
+            - 'no error at "$k"'
+            - 'unexpected error doenet-e0076 at "<list type=\"point\">$k (1,2)</list>"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$k"'
+            - 'unexpected warning doenet-w0203 at "$k"'
 ```
 
 ```yaml case
@@ -9492,12 +10480,27 @@ expect: { shows: "(1, 2), (3, 4)" }
 
 ```yaml case
 principle: VALUES-1.4
-name: a point in a group in a list of booleans is a blank with a warning, as in a `<boolean>`
+name: a point in a group in a list of booleans is an error, with a blank there, as in a `<boolean>`
 doenetML: <list type="boolean"><group><point>(1,2)</point></group> true</list>
 expect:
-    shows: false, true
+    shows: "false, true ⟦⟧"
     diagnostics:
-        - { level: warning, marks: "<point>(1,2)</point>", code: doenet-w0203 }
+        - { level: error, marks: "<point>(1,2)</point>" }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "<point>(1,2)</point>"'
+            - 'unexpected warning doenet-w0203 at "<point>(1,2)</point>"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "<point>(1,2)</point>"'
+            - 'unexpected warning doenet-w0203 at "<point>(1,2)</point>"'
 ```
 
 ```yaml case
@@ -9537,84 +10540,147 @@ steps:
 
 ```yaml case
 principle: VALUES-1.4
-name: an atom, a line or an m written in a list of booleans is a blank with a warning, as in a `<boolean>`
+name: an atom, a line or an m written in a list of booleans is an error, with a blank there, as in a `<boolean>`
 doenetML: <list type="boolean"><atom symbol="H"/> <line through="(0,0) (1,1)"/> <m>x</m> true</list>
 expect:
-    shows: false, false, false, true
+    shows: "false, false, false, true ⟦⟧ ⟦⟧ ⟦⟧"
     diagnostics:
-        - { level: warning, marks: <atom symbol="H"/>, code: doenet-w0203 }
-        - {
-              level: warning,
-              marks: '<line through="(0,0) (1,1)"/>',
-              code: doenet-w0203,
-          }
-        - { level: warning, marks: <m>x</m>, code: doenet-w0203 }
+        - { level: error, marks: <atom symbol="H"/> }
+        - { level: error, marks: '<line through="(0,0) (1,1)"/>' }
+        - { level: error, marks: <m>x</m> }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "<atom symbol=\"H\"/>"'
+            - 'no error at "<line through=\"(0,0) (1,1)\"/>"'
+            - 'no error at "<m>x</m>"'
+            - 'unexpected warning doenet-w0203 at "<atom symbol=\"H\"/>"'
+            - 'unexpected warning doenet-w0203 at "<line through=\"(0,0) (1,1)\"/>"'
+            - 'unexpected warning doenet-w0203 at "<m>x</m>"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "<atom symbol=\"H\"/>"'
+            - 'no error at "<line through=\"(0,0) (1,1)\"/>"'
+            - 'no error at "<m>x</m>"'
+            - 'unexpected warning doenet-w0203 at "<atom symbol=\"H\"/>"'
+            - 'unexpected warning doenet-w0203 at "<line through=\"(0,0) (1,1)\"/>"'
+            - 'unexpected warning doenet-w0203 at "<m>x</m>"'
 ```
 
 ```yaml case
 principle: VALUES-1.4
-name: a reference to an atom, a line or an m in a list of booleans is a blank with a warning, as in a `<boolean>`
+name: a reference to an atom, a line or an m in a list of booleans is an error, with a blank there, as in a `<boolean>`
 doenetML: <setup><atom name="A" symbol="H"/><line name="k" through="(0,0) (1,1)"/><m name="mm">x</m></setup><list type="boolean">$A $k $mm true</list>
 expect:
-    shows: false, false, false, true
+    shows: "false, false, false, true ⟦⟧ ⟦⟧ ⟦⟧"
     diagnostics:
-        - { level: warning, marks: $A, code: doenet-w0203 }
-        - { level: warning, marks: $k, code: doenet-w0203 }
-        - { level: warning, marks: $mm, code: doenet-w0203 }
+        - { level: error, marks: $A }
+        - { level: error, marks: $k }
+        - { level: error, marks: $mm }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$A"'
+            - 'no error at "$k"'
+            - 'no error at "$mm"'
+            - 'unexpected warning doenet-w0203 at "$A"'
+            - 'unexpected warning doenet-w0203 at "$k"'
+            - 'unexpected warning doenet-w0203 at "$mm"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$A"'
+            - 'no error at "$k"'
+            - 'no error at "$mm"'
+            - 'unexpected warning doenet-w0203 at "$A"'
+            - 'unexpected warning doenet-w0203 at "$k"'
+            - 'unexpected warning doenet-w0203 at "$mm"'
 ```
 
 ```yaml case
 principle: VALUES-1.4
-name: an atom in a list of points is a blank with a warning, as `<point>` will make it
+name: an atom in a list of points is an error, with a blank there, as `<point>` will make it
 doenetML: <list type="point"><atom symbol="H"/> (1,2)</list><p>c</p>
 expect:
-    shows: ＿, (1, 2) c
+    shows: "＿, (1, 2) ⟦⟧ c"
     diagnostics:
-        - { level: warning, marks: <atom symbol="H"/> }
+        - { level: error, marks: <atom symbol="H"/> }
 expectedFailures:
     js:
-        ref: "#3263"
-        reason: "`<point>` reads an atom as one coordinate, so the list refuses it: e0076"
+        ref: "#3311, #3263"
+        reason: "no error, and no error box; `<point>` reads an atom as one coordinate, so the list refuses it: e0076"
         fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<atom symbol=\"H\"/>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list type=\"point\"><atom'
+            - 'after the load: shows'
+            - 'no error at "<atom symbol=\"H\"/>"'
+            - 'unexpected error doenet-e0076 at "<list type=\"point\"><atom symbol=\"H\"/> (1,2)</list>"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "<atom symbol=\"H\"/>"'
+            - 'unexpected warning doenet-w0203 at "<atom symbol=\"H\"/>"'
 ```
 
 ```yaml case
 principle: VALUES-1.4
-name: an m in a list of vectors is a blank with a warning, as `<vector>` will make it
+name: an m in a list of vectors is an error, with a blank there, as `<vector>` will make it
 doenetML: <list type="vector"><m>x</m> (1,2)</list><p>c</p>
 expect:
-    shows: ＿, (1, 2) c
+    shows: "＿, (1, 2) ⟦⟧ c"
     diagnostics:
-        - { level: warning, marks: <m>x</m> }
+        - { level: error, marks: <m>x</m> }
 expectedFailures:
     js:
-        ref: "#3263"
-        reason: "`<vector>` reads an `<m>` as one coordinate, so the list refuses it: e0076"
+        ref: "#3311, #3263"
+        reason: "no error, and no error box; `<vector>` reads an `<m>` as one coordinate, so the list refuses it: e0076"
         fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<m>x</m>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list type=\"vector\"><m>x</m>'
+            - 'after the load: shows'
+            - 'no error at "<m>x</m>"'
+            - 'unexpected error doenet-e0076 at "<list type=\"vector\"><m>x</m> (1,2)</list>"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "<m>x</m>"'
+            - 'unexpected warning doenet-w0203 at "<m>x</m>"'
 ```
 
 ```yaml case
 principle: VALUES-1.4
-name: a line in a list of intervals is a blank with a warning, as `<interval>` will make it
+name: a line in a list of intervals is an error, with a blank there, as `<interval>` will make it
 doenetML: <setup><line name="k" through="(0,0) (1,1)"/></setup><list name="l" type="interval" hide>$k [1,2]</list><p><math>$l[2]</math></p>
 expect:
-    shows: "[1, 2]"
+    shows: "⟦⟧ [1, 2]"
     diagnostics:
-        - { level: warning, marks: $k }
+        - { level: error, marks: $k }
 expectedFailures:
     js:
-        ref: "#3263"
-        reason: "`<interval>` reads a line as one coordinate, so the list refuses it: e0076"
+        ref: "#3311, #3263"
+        reason: "no error, and no error box; `<interval>` reads a line as one coordinate, so the list refuses it: e0076"
         fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "$k"'
-            - 'after the load: unexpected error doenet-e0076 at "<list name=\"l\" type=\"interval\"'
+            - 'after the load: shows'
+            - 'no error at "$k"'
+            - 'unexpected error doenet-e0076 at "<list name=\"l\" type=\"interval\" hide>$k [1,2]</list>"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$k"'
+            - 'unexpected warning doenet-w0203 at "$k"'
 ```
 
 ```yaml case
@@ -9635,20 +10701,35 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a text, or a list of texts, in a list of booleans is a blank with a warning, as in a `<boolean>`
+name: a text, or a list of texts, in a list of booleans is an error, with a blank there, as in a `<boolean>`
 principle: VALUES-1.4
 doenetML: |
     <setup><text name="t">true</text><list name="tl" type="text">true false</list></setup>
     <p name="p"><list type="boolean">true false $t</list></p><p name="q"><list type="boolean">$tl true</list></p>
 expect:
-    showsOf: [{ name: p, shows: "true, false, false" }, { name: q, shows: "false, false, true" }]
-    diagnostics: [{ level: warning, marks: $t }, { level: warning, marks: $tl }]
+    showsOf: [{ name: p, shows: "true, false, false ⟦⟧" }, { name: q, shows: "false, false, true ⟦⟧" }]
+    diagnostics: [{ level: error, marks: $t }, { level: error, marks: $tl }]
 expectedFailures:
     js:
-        ref: "#4509"
-        reason: "a list of texts among the items is one blank entry, not each of its texts"
+        ref: "#3311, #4509"
+        reason: "a warning, with no error box; a list of texts among the items is one blank entry, not each of its texts"
         fails:
-            - "after the load: q shows"
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+            - 'no error at "$t"'
+            - 'no error at "$tl"'
+            - 'unexpected warning doenet-w0203 at "$t"'
+            - 'unexpected warning doenet-w0203 at "$tl"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+            - 'no error at "$t"'
+            - 'no error at "$tl"'
+            - 'unexpected warning doenet-w0203 at "$t"'
+            - 'unexpected warning doenet-w0203 at "$tl"'
 ```
 
 ```yaml case
@@ -9669,7 +10750,7 @@ expect: { shows: "0.5, 2 1/2, 2 a, b" }
 ```
 
 ```yaml case
-name: children written in a list's extend are read as beside the reference in a list, a boolean in a list of maths a blank with one warning
+name: children written in a list's extend are read as beside the reference in a list, a boolean in a list of maths a blank with one error
 principle: [REFERENCES-1.9, VALUES-1.4]
 doenetML: |
     <setup><boolean name="b">true</boolean><math name="c">3</math><number name="n">1</number>
@@ -9677,8 +10758,29 @@ doenetML: |
     <p name="p"><list extend="$ml">$c</list></p><p name="q"><list type="math">$ml $c</list></p>
     <p name="r"><list extend="$ml">$b</list></p><p name="s"><list extend="$bl">$n</list></p>
 expect:
-    showsOf: [{ name: p, shows: "1, 2, 3" }, { name: q, shows: "1, 2, 3" }, { name: r, shows: "1, 2, ＿" }, { name: s, shows: "true, false" }]
-    diagnostics: [{ level: warning, marks: $b }, { level: warning, marks: $n }]
+    showsOf: [{ name: p, shows: "1, 2, 3" }, { name: q, shows: "1, 2, 3" }, { name: r, shows: "1, 2, ＿ ⟦⟧" }, { name: s, shows: "true, false ⟦⟧" }]
+    diagnostics: [{ level: error, marks: $b }, { level: error, marks: $n }]
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: r shows'
+            - 'after the load: s shows'
+            - 'no error at "$b"'
+            - 'no error at "$n"'
+            - 'unexpected warning doenet-w0203 at "$b"'
+            - 'unexpected warning doenet-w0203 at "$n"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: r shows'
+            - 'after the load: s shows'
+            - 'no error at "$b"'
+            - 'no error at "$n"'
+            - 'unexpected warning doenet-w0203 at "$b"'
+            - 'unexpected warning doenet-w0203 at "$n"'
 ```
 
 ```yaml case
@@ -9946,17 +11048,38 @@ doenetML: |
     <p name="p"><list type="number" copy="$n">$ti</list>|<list type="text" copy="$t">$mi</list>|<list type="number" copy="$n">$b</list>|<list type="text" copy="$t"><label>L</label></list></p>
     <p name="q"><list type="point" copy="$l">$b</list></p>
 expect:
-    showsOf: [{ name: p, shows: "1, 2, 5|a, b, 7|1, 2, ＿|a, b, L" }, { name: q, shows: "(1, 2), ＿" }]
+    showsOf: [{ name: p, shows: "1, 2, 5|a, b, 7|1, 2, ＿ ⟦⟧|a, b, L" }, { name: q, shows: "(1, 2), ＿ ⟦⟧" }]
     diagnostics:
-        - { level: warning, marks: "$b", code: doenet-w0203 }
-        - { level: warning, marks: "$b", code: doenet-w0203 }
+        - { level: error, marks: "$b" }
+        - { level: error, marks: "$b" }
 steps:
     - do: typeText
       name: ti
       value: "6"
       expect:
-          showsOf: [{ name: p, shows: "1, 2, 6|a, b, 7|1, 2, ＿|a, b, L" }, { name: q, shows: "(1, 2), ＿" }]
-          diagnostics: [{ level: warning, marks: "$b", code: doenet-w0203 }, { level: warning, marks: "$b", code: doenet-w0203 }]
+          showsOf: [{ name: p, shows: "1, 2, 6|a, b, 7|1, 2, ＿ ⟦⟧|a, b, L" }, { name: q, shows: "(1, 2), ＿ ⟦⟧" }]
+          diagnostics: [{ level: error, marks: "$b" }, { level: error, marks: "$b" }]
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+            - 'no error at "$b"'
+            - 'unexpected warning doenet-w0203 at "$b"'
+            - 'after step 1 (typeText): p shows'
+            - 'after step 1 (typeText): q shows'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+            - 'no error at "$b"'
+            - 'unexpected warning doenet-w0203 at "$b"'
+            - 'after step 1 (typeText): p shows'
+            - 'after step 1 (typeText): q shows'
 ```
 
 ```yaml case
@@ -10017,17 +11140,46 @@ doenetML: |
     <p name="wr"><list type="math">$l $rMath $rNumber $rInteger $rText $rBoolean $rPoint $rVector $rInterval $rAngle $rM $rMatrix $rSequence $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list></p>
 expect:
     showsOf:
-        - { name: c, shows: "1, 2, 3, 4, 5, 6, ＿, (3, 4), (5, 6), (7, 8), 7, 8, \\begin{bmatrix} 1 & 2 \\end{bmatrix}, 9, 10" }
-        - { name: w, shows: "1, 2, 3, 4, 5, 6, ＿, (3, 4), (5, 6), (7, 8), 7, 8, \\begin{bmatrix} 1 & 2 \\end{bmatrix}, 9, 10" }
-        - { name: cr, shows: "1, 2, 3, 4, 5, 6, ＿, (3, 4), (5, 6), (7, 8), 7, 8, \\begin{bmatrix} 1 & 2 \\end{bmatrix}, 9, 10, 11, 12, ＿, ＿" }
-        - { name: wr, shows: "1, 2, 3, 4, 5, 6, ＿, (3, 4), (5, 6), (7, 8), 7, 8, \\begin{bmatrix} 1 & 2 \\end{bmatrix}, 9, 10, 11, 12, ＿, ＿" }
+        - { name: c, shows: "1, 2, 3, 4, 5, 6, ＿, (3, 4), (5, 6), (7, 8), 7, 8, \\begin{bmatrix} 1 & 2 \\end{bmatrix}, 9, 10 ⟦⟧" }
+        - { name: w, shows: "1, 2, 3, 4, 5, 6, ＿, (3, 4), (5, 6), (7, 8), 7, 8, \\begin{bmatrix} 1 & 2 \\end{bmatrix}, 9, 10 ⟦⟧" }
+        - { name: cr, shows: "1, 2, 3, 4, 5, 6, ＿, (3, 4), (5, 6), (7, 8), 7, 8, \\begin{bmatrix} 1 & 2 \\end{bmatrix}, 9, 10, 11, 12, ＿, ＿ ⟦⟧ ⟦⟧" }
+        - { name: wr, shows: "1, 2, 3, 4, 5, 6, ＿, (3, 4), (5, 6), (7, 8), 7, 8, \\begin{bmatrix} 1 & 2 \\end{bmatrix}, 9, 10, 11, 12, ＿, ＿ ⟦⟧ ⟦⟧" }
     diagnostics:
-        - { level: warning, marks: '<boolean>true</boolean>', code: doenet-w0203 }
-        - { level: warning, marks: '<boolean>true</boolean>', code: doenet-w0203 }
-        - { level: warning, marks: '$rBoolean', code: doenet-w0203 }
-        - { level: warning, marks: '$rBooleanInput', code: doenet-w0203 }
-        - { level: warning, marks: '$rBoolean', code: doenet-w0203 }
-        - { level: warning, marks: '$rBooleanInput', code: doenet-w0203 }
+        - { level: error, marks: '<boolean>true</boolean>' }
+        - { level: error, marks: '<boolean>true</boolean>' }
+        - { level: error, marks: '$rBoolean' }
+        - { level: error, marks: '$rBooleanInput' }
+        - { level: error, marks: '$rBoolean' }
+        - { level: error, marks: '$rBooleanInput' }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: c shows'
+            - 'after the load: w shows'
+            - 'after the load: cr shows'
+            - 'after the load: wr shows'
+            - 'no error at "<boolean>true</boolean>"'
+            - 'no error at "$rBoolean"'
+            - 'no error at "$rBooleanInput"'
+            - 'unexpected warning doenet-w0203 at "<boolean>true</boolean>"'
+            - 'unexpected warning doenet-w0203 at "$rBoolean"'
+            - 'unexpected warning doenet-w0203 at "$rBooleanInput"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: c shows'
+            - 'after the load: w shows'
+            - 'after the load: cr shows'
+            - 'after the load: wr shows'
+            - 'no error at "<boolean>true</boolean>"'
+            - 'no error at "$rBoolean"'
+            - 'no error at "$rBooleanInput"'
+            - 'unexpected warning doenet-w0203 at "<boolean>true</boolean>"'
+            - 'unexpected warning doenet-w0203 at "$rBoolean"'
+            - 'unexpected warning doenet-w0203 at "$rBooleanInput"'
 ```
 
 ```yaml case
@@ -10064,21 +11216,50 @@ doenetML: |
     <p name="wr"><list type="number">$l $rMath $rNumber $rInteger $rText $rBoolean $rInterval $rAngle $rMatrix $rSequence $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list></p>
 expect:
     showsOf:
-        - { name: c, shows: "1, 2, 3, 4, 5, 6, ＿, NaN, 7, NaN, 9, 10" }
-        - { name: w, shows: "1, 2, 3, 4, 5, 6, ＿, NaN, 7, NaN, 9, 10" }
-        - { name: cr, shows: "1, 2, 3, 4, 5, 6, ＿, NaN, 7, NaN, 9, 10, 11, 12, ＿, ＿" }
-        - { name: wr, shows: "1, 2, 3, 4, 5, 6, ＿, NaN, 7, NaN, 9, 10, 11, 12, ＿, ＿" }
+        - { name: c, shows: "1, 2, 3, 4, 5, 6, ＿, NaN, 7, NaN, 9, 10 ⟦⟧" }
+        - { name: w, shows: "1, 2, 3, 4, 5, 6, ＿, NaN, 7, NaN, 9, 10 ⟦⟧" }
+        - { name: cr, shows: "1, 2, 3, 4, 5, 6, ＿, NaN, 7, NaN, 9, 10, 11, 12, ＿, ＿ ⟦⟧ ⟦⟧" }
+        - { name: wr, shows: "1, 2, 3, 4, 5, 6, ＿, NaN, 7, NaN, 9, 10, 11, 12, ＿, ＿ ⟦⟧ ⟦⟧" }
     diagnostics:
-        - { level: warning, marks: '<boolean>true</boolean>', code: doenet-w0203 }
-        - { level: warning, marks: '<boolean>true</boolean>', code: doenet-w0203 }
-        - { level: warning, marks: '$rBoolean', code: doenet-w0203 }
-        - { level: warning, marks: '$rBooleanInput', code: doenet-w0203 }
-        - { level: warning, marks: '$rBoolean', code: doenet-w0203 }
-        - { level: warning, marks: '$rBooleanInput', code: doenet-w0203 }
+        - { level: error, marks: '<boolean>true</boolean>' }
+        - { level: error, marks: '<boolean>true</boolean>' }
+        - { level: error, marks: '$rBoolean' }
+        - { level: error, marks: '$rBooleanInput' }
+        - { level: error, marks: '$rBoolean' }
+        - { level: error, marks: '$rBooleanInput' }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: c shows'
+            - 'after the load: w shows'
+            - 'after the load: cr shows'
+            - 'after the load: wr shows'
+            - 'no error at "<boolean>true</boolean>"'
+            - 'no error at "$rBoolean"'
+            - 'no error at "$rBooleanInput"'
+            - 'unexpected warning doenet-w0203 at "<boolean>true</boolean>"'
+            - 'unexpected warning doenet-w0203 at "$rBoolean"'
+            - 'unexpected warning doenet-w0203 at "$rBooleanInput"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: c shows'
+            - 'after the load: w shows'
+            - 'after the load: cr shows'
+            - 'after the load: wr shows'
+            - 'no error at "<boolean>true</boolean>"'
+            - 'no error at "$rBoolean"'
+            - 'no error at "$rBooleanInput"'
+            - 'unexpected warning doenet-w0203 at "<boolean>true</boolean>"'
+            - 'unexpected warning doenet-w0203 at "$rBoolean"'
+            - 'unexpected warning doenet-w0203 at "$rBooleanInput"'
 ```
 
 ```yaml case
-name: a point or a vector in a copy of a list of numbers is a blank with a warning, written there or by reference, as beside a reference to it in a list
+name: a point or a vector in a copy of a list of numbers is an error, with a blank there, written there or by reference, as beside a reference to it in a list
 doenetML: |
     <setup><list name="l" type="number">1 2</list><point name="rPoint">(3,4)</point><vector name="rVector">(5,6)</vector></setup>
     <p name="c"><list type="number" copy="$l"><point>(3,4)</point> <vector>(5,6)</vector></list></p>
@@ -10087,32 +11268,48 @@ doenetML: |
     <p name="wr"><list type="number">$l $rPoint $rVector</list></p>
 expect:
     showsOf:
-        - { name: c, shows: "1, 2, ＿, ＿" }
-        - { name: w, shows: "1, 2, ＿, ＿" }
-        - { name: cr, shows: "1, 2, ＿, ＿" }
-        - { name: wr, shows: "1, 2, ＿, ＿" }
+        - { name: c, shows: "1, 2, ＿, ＿ ⟦⟧ ⟦⟧" }
+        - { name: w, shows: "1, 2, ＿, ＿ ⟦⟧ ⟦⟧" }
+        - { name: cr, shows: "1, 2, ＿, ＿ ⟦⟧ ⟦⟧" }
+        - { name: wr, shows: "1, 2, ＿, ＿ ⟦⟧ ⟦⟧" }
     diagnostics:
-        - { level: warning, marks: '<point>(3,4)</point>', code: doenet-w0203 }
-        - { level: warning, marks: '<vector>(5,6)</vector>', code: doenet-w0203 }
-        - { level: warning, marks: '<point>(3,4)</point>', code: doenet-w0203 }
-        - { level: warning, marks: '<vector>(5,6)</vector>', code: doenet-w0203 }
-        - { level: warning, marks: '$rPoint', code: doenet-w0203 }
-        - { level: warning, marks: '$rVector', code: doenet-w0203 }
-        - { level: warning, marks: '$rPoint', code: doenet-w0203 }
-        - { level: warning, marks: '$rVector', code: doenet-w0203 }
+        - { level: error, marks: '<point>(3,4)</point>' }
+        - { level: error, marks: '<vector>(5,6)</vector>' }
+        - { level: error, marks: '<point>(3,4)</point>' }
+        - { level: error, marks: '<vector>(5,6)</vector>' }
+        - { level: error, marks: '$rPoint' }
+        - { level: error, marks: '$rVector' }
+        - { level: error, marks: '$rPoint' }
+        - { level: error, marks: '$rVector' }
 expectedFailures:
     js:
-        ref: "#2804, #3210"
-        reason: "each is NaN, not a blank, with no warning"
+        ref: "#3311, #2804, #3210"
+        reason: "no error, and no error box; each is NaN, not a blank, with no warning"
         fails:
             - 'after the load: c shows'
             - 'after the load: w shows'
             - 'after the load: cr shows'
             - 'after the load: wr shows'
-            - 'after the load: no warning at "<point>(3,4)</point>"'
-            - 'after the load: no warning at "<vector>(5,6)</vector>"'
-            - 'after the load: no warning at "$rPoint"'
-            - 'after the load: no warning at "$rVector"'
+            - 'no error at "<point>(3,4)</point>"'
+            - 'no error at "<vector>(5,6)</vector>"'
+            - 'no error at "$rPoint"'
+            - 'no error at "$rVector"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: c shows'
+            - 'after the load: w shows'
+            - 'after the load: cr shows'
+            - 'after the load: wr shows'
+            - 'no error at "<point>(3,4)</point>"'
+            - 'no error at "<vector>(5,6)</vector>"'
+            - 'no error at "$rPoint"'
+            - 'no error at "$rVector"'
+            - 'unexpected warning doenet-w0203 at "<point>(3,4)</point>"'
+            - 'unexpected warning doenet-w0203 at "<vector>(5,6)</vector>"'
+            - 'unexpected warning doenet-w0203 at "$rPoint"'
+            - 'unexpected warning doenet-w0203 at "$rVector"'
 ```
 
 ```yaml case
@@ -10238,7 +11435,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a value that is no boolean, a point, a vector, a line, an m, an ion or a group in a copy of a list of booleans is false with a warning, written there or by reference, as beside a reference to it in a list, and so is a sequence written there
+name: a value that is no boolean, a point, a vector, a line, an m, an ion or a group in a copy of a list of booleans is false with an error, written there or by reference, as beside a reference to it in a list, and so is a sequence written there
 doenetML: |
     <setup><list name="l" type="boolean">true true</list><math name="rMath">3</math><number name="rNumber">4</number><integer name="rInteger">5</integer><text name="rText">6</text><boolean name="rBoolean">true</boolean><point name="rPoint">(3,4)</point><vector name="rVector">(5,6)</vector><line name="rLine" equation="y=x"/><m name="rM">8</m><ion name="rIon" symbol="Na" charge="1"/><group name="rGroup"><math>10</math></group><mathInput name="rMathInput" fixed prefill="11"/><textInput name="rTextInput" fixed prefill="12"/><booleanInput name="rBooleanInput"/><choiceInput name="rChoiceInput"><choice>3</choice></choiceInput></setup>
     <p name="c"><list type="boolean" copy="$l"><math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <point>(3,4)</point> <vector>(5,6)</vector> <line equation="y=x"/> <m>8</m> <ion symbol="Na" charge="1"/> <group><math>10</math></group> <sequence from="9" length="1"/></list></p>
@@ -10247,63 +11444,176 @@ doenetML: |
     <p name="wr"><list type="boolean">$l $rMath $rNumber $rInteger $rText $rBoolean $rPoint $rVector $rLine $rM $rIon $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list></p>
 expect:
     showsOf:
-        - { name: c, shows: "true, true, false, false, false, false, true, false, false, false, false, false, false, false" }
-        - { name: w, shows: "true, true, false, false, false, false, true, false, false, false, false, false, false, false" }
-        - { name: cr, shows: "true, true, false, false, false, false, true, false, false, false, false, false, false, false, false, false, false" }
-        - { name: wr, shows: "true, true, false, false, false, false, true, false, false, false, false, false, false, false, false, false, false" }
+        - { name: c, shows: "true, true, false, false, false, false, true, false, false, false, false, false, false, false ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧" }
+        - { name: w, shows: "true, true, false, false, false, false, true, false, false, false, false, false, false, false ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧" }
+        - { name: cr, shows: "true, true, false, false, false, false, true, false, false, false, false, false, false, false, false, false, false ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧" }
+        - { name: wr, shows: "true, true, false, false, false, false, true, false, false, false, false, false, false, false, false, false, false ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧" }
     diagnostics:
-        - { level: warning, marks: '<math>3</math>', code: doenet-w0203 }
-        - { level: warning, marks: '<number>4</number>', code: doenet-w0203 }
-        - { level: warning, marks: '<integer>5</integer>', code: doenet-w0203 }
-        - { level: warning, marks: '<text>6</text>', code: doenet-w0203 }
-        - { level: warning, marks: '<point>(3,4)</point>', code: doenet-w0203 }
-        - { level: warning, marks: '<vector>(5,6)</vector>', code: doenet-w0203 }
-        - { level: warning, marks: '<line equation="y=x"/>', code: doenet-w0203 }
-        - { level: warning, marks: '<m>8</m>', code: doenet-w0203 }
-        - { level: warning, marks: '<ion symbol="Na" charge="1"/>', code: doenet-w0203 }
-        - { level: warning, marks: '<math>10</math>', code: doenet-w0203 }
-        - { level: warning, marks: '<sequence from="9" length="1"/>', code: doenet-w0203 }
-        - { level: warning, marks: '<math>3</math>', code: doenet-w0203 }
-        - { level: warning, marks: '<number>4</number>', code: doenet-w0203 }
-        - { level: warning, marks: '<integer>5</integer>', code: doenet-w0203 }
-        - { level: warning, marks: '<text>6</text>', code: doenet-w0203 }
-        - { level: warning, marks: '<point>(3,4)</point>', code: doenet-w0203 }
-        - { level: warning, marks: '<vector>(5,6)</vector>', code: doenet-w0203 }
-        - { level: warning, marks: '<line equation="y=x"/>', code: doenet-w0203 }
-        - { level: warning, marks: '<m>8</m>', code: doenet-w0203 }
-        - { level: warning, marks: '<ion symbol="Na" charge="1"/>', code: doenet-w0203 }
-        - { level: warning, marks: '<math>10</math>', code: doenet-w0203 }
-        - { level: warning, marks: '<sequence from="9" length="1"/>', code: doenet-w0203 }
-        - { level: warning, marks: '$rMath', code: doenet-w0203 }
-        - { level: warning, marks: '$rNumber', code: doenet-w0203 }
-        - { level: warning, marks: '$rInteger', code: doenet-w0203 }
-        - { level: warning, marks: '$rText', code: doenet-w0203 }
-        - { level: warning, marks: '$rPoint', code: doenet-w0203 }
-        - { level: warning, marks: '$rVector', code: doenet-w0203 }
-        - { level: warning, marks: '$rLine', code: doenet-w0203 }
-        - { level: warning, marks: '$rM', code: doenet-w0203 }
-        - { level: warning, marks: '$rIon', code: doenet-w0203 }
-        - { level: warning, marks: '$rGroup', code: doenet-w0203 }
-        - { level: warning, marks: '$rMathInput', code: doenet-w0203 }
-        - { level: warning, marks: '$rTextInput', code: doenet-w0203 }
-        - { level: warning, marks: '$rChoiceInput', code: doenet-w0203 }
-        - { level: warning, marks: '$rMath', code: doenet-w0203 }
-        - { level: warning, marks: '$rNumber', code: doenet-w0203 }
-        - { level: warning, marks: '$rInteger', code: doenet-w0203 }
-        - { level: warning, marks: '$rText', code: doenet-w0203 }
-        - { level: warning, marks: '$rPoint', code: doenet-w0203 }
-        - { level: warning, marks: '$rVector', code: doenet-w0203 }
-        - { level: warning, marks: '$rLine', code: doenet-w0203 }
-        - { level: warning, marks: '$rM', code: doenet-w0203 }
-        - { level: warning, marks: '$rIon', code: doenet-w0203 }
-        - { level: warning, marks: '$rGroup', code: doenet-w0203 }
-        - { level: warning, marks: '$rMathInput', code: doenet-w0203 }
-        - { level: warning, marks: '$rTextInput', code: doenet-w0203 }
-        - { level: warning, marks: '$rChoiceInput', code: doenet-w0203 }
+        - { level: error, marks: '<math>3</math>' }
+        - { level: error, marks: '<number>4</number>' }
+        - { level: error, marks: '<integer>5</integer>' }
+        - { level: error, marks: '<text>6</text>' }
+        - { level: error, marks: '<point>(3,4)</point>' }
+        - { level: error, marks: '<vector>(5,6)</vector>' }
+        - { level: error, marks: '<line equation="y=x"/>' }
+        - { level: error, marks: '<m>8</m>' }
+        - { level: error, marks: '<ion symbol="Na" charge="1"/>' }
+        - { level: error, marks: '<math>10</math>' }
+        - { level: error, marks: '<sequence from="9" length="1"/>' }
+        - { level: error, marks: '<math>3</math>' }
+        - { level: error, marks: '<number>4</number>' }
+        - { level: error, marks: '<integer>5</integer>' }
+        - { level: error, marks: '<text>6</text>' }
+        - { level: error, marks: '<point>(3,4)</point>' }
+        - { level: error, marks: '<vector>(5,6)</vector>' }
+        - { level: error, marks: '<line equation="y=x"/>' }
+        - { level: error, marks: '<m>8</m>' }
+        - { level: error, marks: '<ion symbol="Na" charge="1"/>' }
+        - { level: error, marks: '<math>10</math>' }
+        - { level: error, marks: '<sequence from="9" length="1"/>' }
+        - { level: error, marks: '$rMath' }
+        - { level: error, marks: '$rNumber' }
+        - { level: error, marks: '$rInteger' }
+        - { level: error, marks: '$rText' }
+        - { level: error, marks: '$rPoint' }
+        - { level: error, marks: '$rVector' }
+        - { level: error, marks: '$rLine' }
+        - { level: error, marks: '$rM' }
+        - { level: error, marks: '$rIon' }
+        - { level: error, marks: '$rGroup' }
+        - { level: error, marks: '$rMathInput' }
+        - { level: error, marks: '$rTextInput' }
+        - { level: error, marks: '$rChoiceInput' }
+        - { level: error, marks: '$rMath' }
+        - { level: error, marks: '$rNumber' }
+        - { level: error, marks: '$rInteger' }
+        - { level: error, marks: '$rText' }
+        - { level: error, marks: '$rPoint' }
+        - { level: error, marks: '$rVector' }
+        - { level: error, marks: '$rLine' }
+        - { level: error, marks: '$rM' }
+        - { level: error, marks: '$rIon' }
+        - { level: error, marks: '$rGroup' }
+        - { level: error, marks: '$rMathInput' }
+        - { level: error, marks: '$rTextInput' }
+        - { level: error, marks: '$rChoiceInput' }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: c shows'
+            - 'after the load: w shows'
+            - 'after the load: cr shows'
+            - 'after the load: wr shows'
+            - 'no error at "<math>3</math>"'
+            - 'no error at "<number>4</number>"'
+            - 'no error at "<integer>5</integer>"'
+            - 'no error at "<text>6</text>"'
+            - 'no error at "<point>(3,4)</point>"'
+            - 'no error at "<vector>(5,6)</vector>"'
+            - 'no error at "<line equation=\"y=x\"/>"'
+            - 'no error at "<m>8</m>"'
+            - 'no error at "<ion symbol=\"Na\" charge=\"1\"/>"'
+            - 'no error at "<math>10</math>"'
+            - 'no error at "<sequence from=\"9\" length=\"1\"/>"'
+            - 'no error at "$rMath"'
+            - 'no error at "$rNumber"'
+            - 'no error at "$rInteger"'
+            - 'no error at "$rText"'
+            - 'no error at "$rPoint"'
+            - 'no error at "$rVector"'
+            - 'no error at "$rLine"'
+            - 'no error at "$rM"'
+            - 'no error at "$rIon"'
+            - 'no error at "$rGroup"'
+            - 'no error at "$rMathInput"'
+            - 'no error at "$rTextInput"'
+            - 'no error at "$rChoiceInput"'
+            - 'unexpected warning doenet-w0203 at "<math>3</math>"'
+            - 'unexpected warning doenet-w0203 at "<number>4</number>"'
+            - 'unexpected warning doenet-w0203 at "<integer>5</integer>"'
+            - 'unexpected warning doenet-w0203 at "<text>6</text>"'
+            - 'unexpected warning doenet-w0203 at "<point>(3,4)</point>"'
+            - 'unexpected warning doenet-w0203 at "<vector>(5,6)</vector>"'
+            - 'unexpected warning doenet-w0203 at "<line equation=\"y=x\"/>"'
+            - 'unexpected warning doenet-w0203 at "<m>8</m>"'
+            - 'unexpected warning doenet-w0203 at "<ion symbol=\"Na\" charge=\"1\"/>"'
+            - 'unexpected warning doenet-w0203 at "<math>10</math>"'
+            - 'unexpected warning doenet-w0203 at "<sequence from=\"9\" length=\"1\"/>"'
+            - 'unexpected warning doenet-w0203 at "$rMath"'
+            - 'unexpected warning doenet-w0203 at "$rNumber"'
+            - 'unexpected warning doenet-w0203 at "$rInteger"'
+            - 'unexpected warning doenet-w0203 at "$rText"'
+            - 'unexpected warning doenet-w0203 at "$rPoint"'
+            - 'unexpected warning doenet-w0203 at "$rVector"'
+            - 'unexpected warning doenet-w0203 at "$rLine"'
+            - 'unexpected warning doenet-w0203 at "$rM"'
+            - 'unexpected warning doenet-w0203 at "$rIon"'
+            - 'unexpected warning doenet-w0203 at "$rGroup"'
+            - 'unexpected warning doenet-w0203 at "$rMathInput"'
+            - 'unexpected warning doenet-w0203 at "$rTextInput"'
+            - 'unexpected warning doenet-w0203 at "$rChoiceInput"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: c shows'
+            - 'after the load: w shows'
+            - 'after the load: cr shows'
+            - 'after the load: wr shows'
+            - 'no error at "<math>3</math>"'
+            - 'no error at "<number>4</number>"'
+            - 'no error at "<integer>5</integer>"'
+            - 'no error at "<text>6</text>"'
+            - 'no error at "<point>(3,4)</point>"'
+            - 'no error at "<vector>(5,6)</vector>"'
+            - 'no error at "<line equation=\"y=x\"/>"'
+            - 'no error at "<m>8</m>"'
+            - 'no error at "<ion symbol=\"Na\" charge=\"1\"/>"'
+            - 'no error at "<math>10</math>"'
+            - 'no error at "<sequence from=\"9\" length=\"1\"/>"'
+            - 'no error at "$rMath"'
+            - 'no error at "$rNumber"'
+            - 'no error at "$rInteger"'
+            - 'no error at "$rText"'
+            - 'no error at "$rPoint"'
+            - 'no error at "$rVector"'
+            - 'no error at "$rLine"'
+            - 'no error at "$rM"'
+            - 'no error at "$rIon"'
+            - 'no error at "$rGroup"'
+            - 'no error at "$rMathInput"'
+            - 'no error at "$rTextInput"'
+            - 'no error at "$rChoiceInput"'
+            - 'unexpected warning doenet-w0203 at "<math>3</math>"'
+            - 'unexpected warning doenet-w0203 at "<number>4</number>"'
+            - 'unexpected warning doenet-w0203 at "<integer>5</integer>"'
+            - 'unexpected warning doenet-w0203 at "<text>6</text>"'
+            - 'unexpected warning doenet-w0203 at "<point>(3,4)</point>"'
+            - 'unexpected warning doenet-w0203 at "<vector>(5,6)</vector>"'
+            - 'unexpected warning doenet-w0203 at "<line equation=\"y=x\"/>"'
+            - 'unexpected warning doenet-w0203 at "<m>8</m>"'
+            - 'unexpected warning doenet-w0203 at "<ion symbol=\"Na\" charge=\"1\"/>"'
+            - 'unexpected warning doenet-w0203 at "<math>10</math>"'
+            - 'unexpected warning doenet-w0203 at "<sequence from=\"9\" length=\"1\"/>"'
+            - 'unexpected warning doenet-w0203 at "$rMath"'
+            - 'unexpected warning doenet-w0203 at "$rNumber"'
+            - 'unexpected warning doenet-w0203 at "$rInteger"'
+            - 'unexpected warning doenet-w0203 at "$rText"'
+            - 'unexpected warning doenet-w0203 at "$rPoint"'
+            - 'unexpected warning doenet-w0203 at "$rVector"'
+            - 'unexpected warning doenet-w0203 at "$rLine"'
+            - 'unexpected warning doenet-w0203 at "$rM"'
+            - 'unexpected warning doenet-w0203 at "$rIon"'
+            - 'unexpected warning doenet-w0203 at "$rGroup"'
+            - 'unexpected warning doenet-w0203 at "$rMathInput"'
+            - 'unexpected warning doenet-w0203 at "$rTextInput"'
+            - 'unexpected warning doenet-w0203 at "$rChoiceInput"'
 ```
 
 ```yaml case
-name: a function or a label in a copy of a list of booleans is false with a warning, written there or by reference, as beside a reference to it in a list
+name: a function or a label in a copy of a list of booleans is false with an error, written there or by reference, as beside a reference to it in a list
 doenetML: |
     <setup><list name="l" type="boolean">true true</list><function name="rFunction">x</function><label name="rLabel">L</label></setup>
     <p name="c"><list type="boolean" copy="$l"><function>x</function> <label>L</label></list></p>
@@ -10312,34 +11622,56 @@ doenetML: |
     <p name="wr"><list type="boolean">$l $rFunction $rLabel</list></p>
 expect:
     showsOf:
-        - { name: c, shows: "true, true, false, false" }
-        - { name: w, shows: "true, true, false, false" }
-        - { name: cr, shows: "true, true, false, false" }
-        - { name: wr, shows: "true, true, false, false" }
+        - { name: c, shows: "true, true, false, false ⟦⟧ ⟦⟧" }
+        - { name: w, shows: "true, true, false, false ⟦⟧ ⟦⟧" }
+        - { name: cr, shows: "true, true, false, false ⟦⟧ ⟦⟧" }
+        - { name: wr, shows: "true, true, false, false ⟦⟧ ⟦⟧" }
     diagnostics:
-        - { level: warning, marks: '<function>x</function>', code: doenet-w0203 }
-        - { level: warning, marks: '<label>L</label>', code: doenet-w0203 }
-        - { level: warning, marks: '<function>x</function>', code: doenet-w0203 }
-        - { level: warning, marks: '<label>L</label>', code: doenet-w0203 }
-        - { level: warning, marks: '$rFunction', code: doenet-w0203 }
-        - { level: warning, marks: '$rLabel', code: doenet-w0203 }
-        - { level: warning, marks: '$rFunction', code: doenet-w0203 }
-        - { level: warning, marks: '$rLabel', code: doenet-w0203 }
+        - { level: error, marks: '<function>x</function>' }
+        - { level: error, marks: '<label>L</label>' }
+        - { level: error, marks: '<function>x</function>' }
+        - { level: error, marks: '<label>L</label>' }
+        - { level: error, marks: '$rFunction' }
+        - { level: error, marks: '$rLabel' }
+        - { level: error, marks: '$rFunction' }
+        - { level: error, marks: '$rLabel' }
 expectedFailures:
-    cells:
-        ref: "#4970"
-        reason: "a label written there is still refused, so the list is an error"
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
         fails:
             - 'after the load: c shows'
             - 'after the load: w shows'
-            - 'after the load: no warning at "<function>x</function>"'
-            - 'after the load: no warning at "<label>L</label>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list type=\"boolean\" copy=\"$l\"><function>x</function> <label>L</label></list>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list type=\"boolean\">$l <function>x</function> <label>L</label></list>"'
+            - 'after the load: cr shows'
+            - 'after the load: wr shows'
+            - 'no error at "<function>x</function>"'
+            - 'no error at "<label>L</label>"'
+            - 'no error at "$rFunction"'
+            - 'no error at "$rLabel"'
+            - 'unexpected warning doenet-w0203 at "<function>x</function>"'
+            - 'unexpected warning doenet-w0203 at "<label>L</label>"'
+            - 'unexpected warning doenet-w0203 at "$rFunction"'
+            - 'unexpected warning doenet-w0203 at "$rLabel"'
+    cells:
+        ref: "#3311, #4970"
+        reason: "a warning, with no error box; a label written there is still refused, so the list is an error"
+        fails:
+            - 'after the load: c shows'
+            - 'after the load: w shows'
+            - 'after the load: cr shows'
+            - 'after the load: wr shows'
+            - 'no error at "<function>x</function>"'
+            - 'no error at "<label>L</label>"'
+            - 'no error at "$rFunction"'
+            - 'no error at "$rLabel"'
+            - 'unexpected error doenet-e0076 at "<list type=\"boolean\" copy=\"$l\"><function>x</function> <label>L</label></list>"'
+            - 'unexpected error doenet-e0076 at "<list type=\"boolean\">$l <function>x</function> <label>L</label></list>"'
+            - 'unexpected warning doenet-w0203 at "$rFunction"'
+            - 'unexpected warning doenet-w0203 at "$rLabel"'
 ```
 
 ```yaml case
-name: an angle, an interval or a matrix in a copy of a list of booleans is false with a warning, and so is a sequence by reference, as beside a reference to it in a list
+name: an angle, an interval or a matrix in a copy of a list of booleans is false with an error, and so is a sequence by reference, as beside a reference to it in a list
 doenetML: |
     <setup><list name="l" type="boolean">true true</list><angle name="rAngle">7</angle><interval name="rInterval">(7,8)</interval><matrix name="rMatrix"><row>1 2</row></matrix><sequence name="rSequence" from="9" length="1"/></setup>
     <p name="c"><list type="boolean" copy="$l"><angle>7</angle> <interval>(7,8)</interval> <matrix><row>1 2</row></matrix></list></p>
@@ -10348,40 +11680,64 @@ doenetML: |
     <p name="wr"><list type="boolean">$l $rAngle $rInterval $rMatrix $rSequence</list></p>
 expect:
     showsOf:
-        - { name: c, shows: "true, true, false, false, false" }
-        - { name: w, shows: "true, true, false, false, false" }
-        - { name: cr, shows: "true, true, false, false, false, false" }
-        - { name: wr, shows: "true, true, false, false, false, false" }
+        - { name: c, shows: "true, true, false, false, false ⟦⟧ ⟦⟧ ⟦⟧" }
+        - { name: w, shows: "true, true, false, false, false ⟦⟧ ⟦⟧ ⟦⟧" }
+        - { name: cr, shows: "true, true, false, false, false, false ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧" }
+        - { name: wr, shows: "true, true, false, false, false, false ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧" }
     diagnostics:
-        - { level: warning, marks: '<angle>7</angle>', code: doenet-w0203 }
-        - { level: warning, marks: '<interval>(7,8)</interval>', code: doenet-w0203 }
-        - { level: warning, marks: '<matrix><row>1 2</row></matrix>', code: doenet-w0203 }
-        - { level: warning, marks: '<angle>7</angle>', code: doenet-w0203 }
-        - { level: warning, marks: '<interval>(7,8)</interval>', code: doenet-w0203 }
-        - { level: warning, marks: '<matrix><row>1 2</row></matrix>', code: doenet-w0203 }
-        - { level: warning, marks: '$rAngle', code: doenet-w0203 }
-        - { level: warning, marks: '$rInterval', code: doenet-w0203 }
-        - { level: warning, marks: '$rMatrix', code: doenet-w0203 }
-        - { level: warning, marks: '$rSequence', code: doenet-w0203 }
-        - { level: warning, marks: '$rAngle', code: doenet-w0203 }
-        - { level: warning, marks: '$rInterval', code: doenet-w0203 }
-        - { level: warning, marks: '$rMatrix', code: doenet-w0203 }
-        - { level: warning, marks: '$rSequence', code: doenet-w0203 }
+        - { level: error, marks: '<angle>7</angle>' }
+        - { level: error, marks: '<interval>(7,8)</interval>' }
+        - { level: error, marks: '<matrix><row>1 2</row></matrix>' }
+        - { level: error, marks: '<angle>7</angle>' }
+        - { level: error, marks: '<interval>(7,8)</interval>' }
+        - { level: error, marks: '<matrix><row>1 2</row></matrix>' }
+        - { level: error, marks: '$rAngle' }
+        - { level: error, marks: '$rInterval' }
+        - { level: error, marks: '$rMatrix' }
+        - { level: error, marks: '$rSequence' }
+        - { level: error, marks: '$rAngle' }
+        - { level: error, marks: '$rInterval' }
+        - { level: error, marks: '$rMatrix' }
+        - { level: error, marks: '$rSequence' }
 expectedFailures:
     js:
-        ref: "#4978, #4509"
-        reason: "no warning, an angle is true, and a sequence by reference is one blank"
+        ref: "#3311, #4978, #4509"
+        reason: "a warning at the sequence only, with no error box; an angle is true, and a sequence by reference is one blank"
         fails:
             - 'after the load: c shows'
             - 'after the load: w shows'
             - 'after the load: cr shows'
             - 'after the load: wr shows'
-            - 'after the load: no warning at "<angle>7</angle>"'
-            - 'after the load: no warning at "<interval>(7,8)</interval>"'
-            - 'after the load: no warning at "<matrix><row>1 2</row></matrix>"'
-            - 'after the load: no warning at "$rAngle"'
-            - 'after the load: no warning at "$rInterval"'
-            - 'after the load: no warning at "$rMatrix"'
+            - 'no error at "<angle>7</angle>"'
+            - 'no error at "<interval>(7,8)</interval>"'
+            - 'no error at "<matrix><row>1 2</row></matrix>"'
+            - 'no error at "$rAngle"'
+            - 'no error at "$rInterval"'
+            - 'no error at "$rMatrix"'
+            - 'no error at "$rSequence"'
+            - 'unexpected warning doenet-w0203 at "$rSequence"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: c shows'
+            - 'after the load: w shows'
+            - 'after the load: cr shows'
+            - 'after the load: wr shows'
+            - 'no error at "<angle>7</angle>"'
+            - 'no error at "<interval>(7,8)</interval>"'
+            - 'no error at "<matrix><row>1 2</row></matrix>"'
+            - 'no error at "$rAngle"'
+            - 'no error at "$rInterval"'
+            - 'no error at "$rMatrix"'
+            - 'no error at "$rSequence"'
+            - 'unexpected warning doenet-w0203 at "<angle>7</angle>"'
+            - 'unexpected warning doenet-w0203 at "<interval>(7,8)</interval>"'
+            - 'unexpected warning doenet-w0203 at "<matrix><row>1 2</row></matrix>"'
+            - 'unexpected warning doenet-w0203 at "$rAngle"'
+            - 'unexpected warning doenet-w0203 at "$rInterval"'
+            - 'unexpected warning doenet-w0203 at "$rMatrix"'
+            - 'unexpected warning doenet-w0203 at "$rSequence"'
 ```
 
 ```yaml case
@@ -10412,37 +11768,51 @@ doenetML: |
     <p name="wr"><list type="point">$l $rMath $rNumber $rInteger $rText $rBoolean $rAngle $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list></p>
 expect:
     showsOf:
-        - { name: c, shows: "(1, 2), (5, 6), 3, 4, 5, 6, ＿, 7, 10" }
-        - { name: w, shows: "(1, 2), (5, 6), 3, 4, 5, 6, ＿, 7, 10" }
-        - { name: cr, shows: "(1, 2), (5, 6), 3, 4, 5, 6, ＿, 7, 10, 11, 12, ＿, ＿" }
-        - { name: wr, shows: "(1, 2), (5, 6), 3, 4, 5, 6, ＿, 7, 10, 11, 12, ＿, ＿" }
+        - { name: c, shows: "(1, 2), (5, 6), 3, 4, 5, 6, ＿, 7, 10 ⟦⟧" }
+        - { name: w, shows: "(1, 2), (5, 6), 3, 4, 5, 6, ＿, 7, 10 ⟦⟧" }
+        - { name: cr, shows: "(1, 2), (5, 6), 3, 4, 5, 6, ＿, 7, 10, 11, 12, ＿, ＿ ⟦⟧ ⟦⟧" }
+        - { name: wr, shows: "(1, 2), (5, 6), 3, 4, 5, 6, ＿, 7, 10, 11, 12, ＿, ＿ ⟦⟧ ⟦⟧" }
     diagnostics:
-        - { level: warning, marks: '<boolean>true</boolean>', code: doenet-w0203 }
-        - { level: warning, marks: '<boolean>true</boolean>', code: doenet-w0203 }
-        - { level: warning, marks: '$rBoolean', code: doenet-w0203 }
-        - { level: warning, marks: '$rBooleanInput', code: doenet-w0203 }
-        - { level: warning, marks: '$rBoolean', code: doenet-w0203 }
-        - { level: warning, marks: '$rBooleanInput', code: doenet-w0203 }
+        - { level: error, marks: '<boolean>true</boolean>' }
+        - { level: error, marks: '<boolean>true</boolean>' }
+        - { level: error, marks: '$rBoolean' }
+        - { level: error, marks: '$rBooleanInput' }
+        - { level: error, marks: '$rBoolean' }
+        - { level: error, marks: '$rBooleanInput' }
 expectedFailures:
-    cells:
-        ref: "#4971"
-        reason: "a value that is no pair makes the whole list an arity error"
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
         fails:
             - 'after the load: c shows'
             - 'after the load: w shows'
             - 'after the load: cr shows'
             - 'after the load: wr shows'
-            - 'after the load: no warning at "<boolean>true</boolean>"'
-            - 'after the load: no warning at "$rBoolean"'
-            - 'after the load: no warning at "$rBooleanInput"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<list type=\"point\" copy=\"$l\"><math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <angle>7</angle> <group><math>10</math></group></list>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<list type=\"point\">$l <math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <angle>7</angle> <group><math>10</math></group></list>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<list type=\"point\" copy=\"$l\">$rMath $rNumber $rInteger $rText $rBoolean $rAngle $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<list type=\"point\">$l $rMath $rNumber $rInteger $rText $rBoolean $rAngle $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>"'
+            - 'no error at "<boolean>true</boolean>"'
+            - 'no error at "$rBoolean"'
+            - 'no error at "$rBooleanInput"'
+            - 'unexpected warning doenet-w0203 at "<boolean>true</boolean>"'
+            - 'unexpected warning doenet-w0203 at "$rBoolean"'
+            - 'unexpected warning doenet-w0203 at "$rBooleanInput"'
+    cells:
+        ref: "#3311, #4971"
+        reason: "no error, and no error box; a value that is no pair makes the whole list an arity error"
+        fails:
+            - 'after the load: c shows'
+            - 'after the load: w shows'
+            - 'after the load: cr shows'
+            - 'after the load: wr shows'
+            - 'no error at "<boolean>true</boolean>"'
+            - 'no error at "$rBoolean"'
+            - 'no error at "$rBooleanInput"'
+            - 'unexpected error cells-arity-mismatch at "<list type=\"point\" copy=\"$l\"><math>3</math> <number>4</number> <integer>5</integer>'
+            - 'unexpected error cells-arity-mismatch at "<list type=\"point\">$l <math>3</math> <number>4</number> <integer>5</integer> <text'
+            - 'unexpected error cells-arity-mismatch at "<list type=\"point\" copy=\"$l\">$rMath $rNumber $rInteger $rText $rBoolean $rAngle'
+            - 'unexpected error cells-arity-mismatch at "<list type=\"point\">$l $rMath $rNumber $rInteger $rText $rBoolean $rAngle $rGroup'
 ```
 
 ```yaml case
-name: an interval in a copy of a list of points is a blank with a warning, written there or by reference, as beside a reference to it in a list
+name: an interval in a copy of a list of points is an error, with a blank there, written there or by reference, as beside a reference to it in a list
 doenetML: |
     <setup><list name="l" type="point">(1,2) (5,6)</list><interval name="rInterval">(7,8)</interval></setup>
     <p name="c"><list type="point" copy="$l"><interval>(7,8)</interval></list></p>
@@ -10451,28 +11821,44 @@ doenetML: |
     <p name="wr"><list type="point">$l $rInterval</list></p>
 expect:
     showsOf:
-        - { name: c, shows: "(1, 2), (5, 6), ＿" }
-        - { name: w, shows: "(1, 2), (5, 6), ＿" }
-        - { name: cr, shows: "(1, 2), (5, 6), ＿" }
-        - { name: wr, shows: "(1, 2), (5, 6), ＿" }
+        - { name: c, shows: "(1, 2), (5, 6), ＿ ⟦⟧" }
+        - { name: w, shows: "(1, 2), (5, 6), ＿ ⟦⟧" }
+        - { name: cr, shows: "(1, 2), (5, 6), ＿ ⟦⟧" }
+        - { name: wr, shows: "(1, 2), (5, 6), ＿ ⟦⟧" }
     diagnostics:
-        - { level: warning, marks: '<list type="point" copy="$l"><interval>(7,8)</interval></list>', code: doenet-i0053 }
-        - { level: warning, marks: '<list type="point">$l <interval>(7,8)</interval></list>', code: doenet-i0053 }
-        - { level: warning, marks: '<list type="point" copy="$l">$rInterval</list>', code: doenet-i0053 }
-        - { level: warning, marks: '<list type="point">$l $rInterval</list>', code: doenet-i0053 }
+        - { level: error, marks: "<interval>(7,8)</interval>" }
+        - { level: error, marks: "<interval>(7,8)</interval>" }
+        - { level: error, marks: $rInterval }
+        - { level: error, marks: $rInterval }
 expectedFailures:
-    cells:
-        ref: "#4971, #4972"
-        reason: "an interval is (NaN, ＿) with no warning, and what is written in the copy is left out"
+    js:
+        ref: "#3311"
+        reason: "a warning at the whole list, with no error box"
         fails:
-            - 'after the load: no warning at "<list type=\"point\" copy=\"$l\"><interval>(7,8)</interval></list>"'
-            - 'after the load: no warning at "<list type=\"point\">$l <interval>(7,8)</interval></list>"'
-            - 'after the load: no warning at "<list type=\"point\" copy=\"$l\">$rInterval</list>"'
-            - 'after the load: no warning at "<list type=\"point\">$l $rInterval</list>"'
+            - 'after the load: c shows'
+            - 'after the load: w shows'
+            - 'after the load: cr shows'
+            - 'after the load: wr shows'
+            - 'no error at "<interval>(7,8)</interval>"'
+            - 'no error at "$rInterval"'
+            - 'unexpected warning doenet-i0053 at "<list type=\"point\" copy=\"$l\"><interval>(7,8)</interval></list>"'
+            - 'unexpected warning doenet-i0053 at "<list type=\"point\">$l <interval>(7,8)</interval></list>"'
+            - 'unexpected warning doenet-i0053 at "<list type=\"point\" copy=\"$l\">$rInterval</list>"'
+            - 'unexpected warning doenet-i0053 at "<list type=\"point\">$l $rInterval</list>"'
+    cells:
+        ref: "#3311, #4971"
+        reason: "an interval has no diagnostic there"
+        fails:
+            - 'after the load: c shows'
+            - 'after the load: w shows'
+            - 'after the load: cr shows'
+            - 'after the load: wr shows'
+            - 'no error at "<interval>(7,8)</interval>"'
+            - 'no error at "$rInterval"'
 ```
 
 ```yaml case
-name: a line, an m or an ion in a copy of a list of points is a blank with a warning, written there or by reference, as beside a reference to it in a list
+name: a line, an m or an ion in a copy of a list of points is an error, with a blank there, written there or by reference, as beside a reference to it in a list
 doenetML: |
     <setup><list name="l" type="point">(1,2) (5,6)</list><line name="rLine" equation="y=x"/><m name="rM">8</m><ion name="rIon" symbol="Na" charge="1"/></setup>
     <p name="c"><list type="point" copy="$l"><line equation="y=x"/> <m>8</m> <ion symbol="Na" charge="1"/></list></p>
@@ -10481,42 +11867,62 @@ doenetML: |
     <p name="wr"><list type="point">$l $rLine $rM $rIon</list></p>
 expect:
     showsOf:
-        - { name: c, shows: "(1, 2), (5, 6), ＿, ＿, ＿" }
-        - { name: w, shows: "(1, 2), (5, 6), ＿, ＿, ＿" }
-        - { name: cr, shows: "(1, 2), (5, 6), ＿, ＿, ＿" }
-        - { name: wr, shows: "(1, 2), (5, 6), ＿, ＿, ＿" }
+        - { name: c, shows: "(1, 2), (5, 6), ＿, ＿, ＿ ⟦⟧ ⟦⟧ ⟦⟧" }
+        - { name: w, shows: "(1, 2), (5, 6), ＿, ＿, ＿ ⟦⟧ ⟦⟧ ⟦⟧" }
+        - { name: cr, shows: "(1, 2), (5, 6), ＿, ＿, ＿ ⟦⟧ ⟦⟧ ⟦⟧" }
+        - { name: wr, shows: "(1, 2), (5, 6), ＿, ＿, ＿ ⟦⟧ ⟦⟧ ⟦⟧" }
     diagnostics:
-        - { level: warning, marks: '<line equation="y=x"/>', code: doenet-w0203 }
-        - { level: warning, marks: '<m>8</m>', code: doenet-w0203 }
-        - { level: warning, marks: '<ion symbol="Na" charge="1"/>', code: doenet-w0203 }
-        - { level: warning, marks: '<line equation="y=x"/>', code: doenet-w0203 }
-        - { level: warning, marks: '<m>8</m>', code: doenet-w0203 }
-        - { level: warning, marks: '<ion symbol="Na" charge="1"/>', code: doenet-w0203 }
-        - { level: warning, marks: '$rLine', code: doenet-w0203 }
-        - { level: warning, marks: '$rM', code: doenet-w0203 }
-        - { level: warning, marks: '$rIon', code: doenet-w0203 }
-        - { level: warning, marks: '$rLine', code: doenet-w0203 }
-        - { level: warning, marks: '$rM', code: doenet-w0203 }
-        - { level: warning, marks: '$rIon', code: doenet-w0203 }
+        - { level: error, marks: '<line equation="y=x"/>' }
+        - { level: error, marks: '<m>8</m>' }
+        - { level: error, marks: '<ion symbol="Na" charge="1"/>' }
+        - { level: error, marks: '<line equation="y=x"/>' }
+        - { level: error, marks: '<m>8</m>' }
+        - { level: error, marks: '<ion symbol="Na" charge="1"/>' }
+        - { level: error, marks: '$rLine' }
+        - { level: error, marks: '$rM' }
+        - { level: error, marks: '$rIon' }
+        - { level: error, marks: '$rLine' }
+        - { level: error, marks: '$rM' }
+        - { level: error, marks: '$rIon' }
 expectedFailures:
     js:
-        ref: "#3263"
-        reason: "a line, an m or an ion is an error at the list"
+        ref: "#3311, #3263"
+        reason: "no error, and no error box; a line, an m or an ion is an error at the list"
         fails:
             - 'after the load: c shows'
             - 'after the load: w shows'
             - 'after the load: cr shows'
             - 'after the load: wr shows'
-            - 'after the load: no warning at "<line equation=\"y=x\"/>"'
-            - 'after the load: no warning at "<m>8</m>"'
-            - 'after the load: no warning at "<ion symbol=\"Na\" charge=\"1\"/>"'
-            - 'after the load: no warning at "$rLine"'
-            - 'after the load: no warning at "$rM"'
-            - 'after the load: no warning at "$rIon"'
-            - 'after the load: unexpected error doenet-e0076 at "<list type=\"point\" copy=\"$l\"><line equation=\"y=x\"/> <m>8</m> <ion symbol=\"Na\" charge=\"1\"/></list>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list type=\"point\">$l <line equation=\"y=x\"/> <m>8</m> <ion symbol=\"Na\" charge=\"1\"/></list>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list type=\"point\" copy=\"$l\">$rLine $rM $rIon</list>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list type=\"point\">$l $rLine $rM $rIon</list>"'
+            - 'no error at "<line equation=\"y=x\"/>"'
+            - 'no error at "<m>8</m>"'
+            - 'no error at "<ion symbol=\"Na\" charge=\"1\"/>"'
+            - 'no error at "$rLine"'
+            - 'no error at "$rM"'
+            - 'no error at "$rIon"'
+            - 'unexpected error doenet-e0076 at "<list type=\"point\" copy=\"$l\"><line equation=\"y=x\"/> <m>8</m> <ion symbol=\"Na\" charge=\"1\"/></list>"'
+            - 'unexpected error doenet-e0076 at "<list type=\"point\">$l <line equation=\"y=x\"/> <m>8</m> <ion symbol=\"Na\" charge=\"1\"/></list>"'
+            - 'unexpected error doenet-e0076 at "<list type=\"point\" copy=\"$l\">$rLine $rM $rIon</list>"'
+            - 'unexpected error doenet-e0076 at "<list type=\"point\">$l $rLine $rM $rIon</list>"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: c shows'
+            - 'after the load: w shows'
+            - 'after the load: cr shows'
+            - 'after the load: wr shows'
+            - 'no error at "<line equation=\"y=x\"/>"'
+            - 'no error at "<m>8</m>"'
+            - 'no error at "<ion symbol=\"Na\" charge=\"1\"/>"'
+            - 'no error at "$rLine"'
+            - 'no error at "$rM"'
+            - 'no error at "$rIon"'
+            - 'unexpected warning doenet-w0203 at "<line equation=\"y=x\"/>"'
+            - 'unexpected warning doenet-w0203 at "<m>8</m>"'
+            - 'unexpected warning doenet-w0203 at "<ion symbol=\"Na\" charge=\"1\"/>"'
+            - 'unexpected warning doenet-w0203 at "$rLine"'
+            - 'unexpected warning doenet-w0203 at "$rM"'
+            - 'unexpected warning doenet-w0203 at "$rIon"'
 ```
 
 ```yaml case
@@ -10547,37 +11953,51 @@ doenetML: |
     <p name="wr"><list type="vector">$l $rMath $rNumber $rInteger $rText $rBoolean $rAngle $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list></p>
 expect:
     showsOf:
-        - { name: c, shows: "(1, 2), (5, 6), 3, 4, 5, 6, ＿, 7, 10" }
-        - { name: w, shows: "(1, 2), (5, 6), 3, 4, 5, 6, ＿, 7, 10" }
-        - { name: cr, shows: "(1, 2), (5, 6), 3, 4, 5, 6, ＿, 7, 10, 11, 12, ＿, ＿" }
-        - { name: wr, shows: "(1, 2), (5, 6), 3, 4, 5, 6, ＿, 7, 10, 11, 12, ＿, ＿" }
+        - { name: c, shows: "(1, 2), (5, 6), 3, 4, 5, 6, ＿, 7, 10 ⟦⟧" }
+        - { name: w, shows: "(1, 2), (5, 6), 3, 4, 5, 6, ＿, 7, 10 ⟦⟧" }
+        - { name: cr, shows: "(1, 2), (5, 6), 3, 4, 5, 6, ＿, 7, 10, 11, 12, ＿, ＿ ⟦⟧ ⟦⟧" }
+        - { name: wr, shows: "(1, 2), (5, 6), 3, 4, 5, 6, ＿, 7, 10, 11, 12, ＿, ＿ ⟦⟧ ⟦⟧" }
     diagnostics:
-        - { level: warning, marks: '<boolean>true</boolean>', code: doenet-w0203 }
-        - { level: warning, marks: '<boolean>true</boolean>', code: doenet-w0203 }
-        - { level: warning, marks: '$rBoolean', code: doenet-w0203 }
-        - { level: warning, marks: '$rBooleanInput', code: doenet-w0203 }
-        - { level: warning, marks: '$rBoolean', code: doenet-w0203 }
-        - { level: warning, marks: '$rBooleanInput', code: doenet-w0203 }
+        - { level: error, marks: '<boolean>true</boolean>' }
+        - { level: error, marks: '<boolean>true</boolean>' }
+        - { level: error, marks: '$rBoolean' }
+        - { level: error, marks: '$rBooleanInput' }
+        - { level: error, marks: '$rBoolean' }
+        - { level: error, marks: '$rBooleanInput' }
 expectedFailures:
-    cells:
-        ref: "#4971"
-        reason: "a value that is no pair makes the whole list an arity error"
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
         fails:
             - 'after the load: c shows'
             - 'after the load: w shows'
             - 'after the load: cr shows'
             - 'after the load: wr shows'
-            - 'after the load: no warning at "<boolean>true</boolean>"'
-            - 'after the load: no warning at "$rBoolean"'
-            - 'after the load: no warning at "$rBooleanInput"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<list type=\"vector\" copy=\"$l\"><math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <angle>7</angle> <group><math>10</math></group></list>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<list type=\"vector\">$l <math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <angle>7</angle> <group><math>10</math></group></list>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<list type=\"vector\" copy=\"$l\">$rMath $rNumber $rInteger $rText $rBoolean $rAngle $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<list type=\"vector\">$l $rMath $rNumber $rInteger $rText $rBoolean $rAngle $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>"'
+            - 'no error at "<boolean>true</boolean>"'
+            - 'no error at "$rBoolean"'
+            - 'no error at "$rBooleanInput"'
+            - 'unexpected warning doenet-w0203 at "<boolean>true</boolean>"'
+            - 'unexpected warning doenet-w0203 at "$rBoolean"'
+            - 'unexpected warning doenet-w0203 at "$rBooleanInput"'
+    cells:
+        ref: "#3311, #4971"
+        reason: "no error, and no error box; a value that is no pair makes the whole list an arity error"
+        fails:
+            - 'after the load: c shows'
+            - 'after the load: w shows'
+            - 'after the load: cr shows'
+            - 'after the load: wr shows'
+            - 'no error at "<boolean>true</boolean>"'
+            - 'no error at "$rBoolean"'
+            - 'no error at "$rBooleanInput"'
+            - 'unexpected error cells-arity-mismatch at "<list type=\"vector\" copy=\"$l\"><math>3</math> <number>4</number> <integer>5</integer>'
+            - 'unexpected error cells-arity-mismatch at "<list type=\"vector\">$l <math>3</math> <number>4</number> <integer>5</integer> <text'
+            - 'unexpected error cells-arity-mismatch at "<list type=\"vector\" copy=\"$l\">$rMath $rNumber $rInteger $rText $rBoolean $rAngle'
+            - 'unexpected error cells-arity-mismatch at "<list type=\"vector\">$l $rMath $rNumber $rInteger $rText $rBoolean $rAngle $rGroup'
 ```
 
 ```yaml case
-name: an interval in a copy of a list of vectors is a blank with a warning, written there or by reference, as beside a reference to it in a list
+name: an interval in a copy of a list of vectors is an error, with a blank there, written there or by reference, as beside a reference to it in a list
 doenetML: |
     <setup><list name="l" type="vector">(1,2) (5,6)</list><interval name="rInterval">(7,8)</interval></setup>
     <p name="c"><list type="vector" copy="$l"><interval>(7,8)</interval></list></p>
@@ -10586,28 +12006,44 @@ doenetML: |
     <p name="wr"><list type="vector">$l $rInterval</list></p>
 expect:
     showsOf:
-        - { name: c, shows: "(1, 2), (5, 6), ＿" }
-        - { name: w, shows: "(1, 2), (5, 6), ＿" }
-        - { name: cr, shows: "(1, 2), (5, 6), ＿" }
-        - { name: wr, shows: "(1, 2), (5, 6), ＿" }
+        - { name: c, shows: "(1, 2), (5, 6), ＿ ⟦⟧" }
+        - { name: w, shows: "(1, 2), (5, 6), ＿ ⟦⟧" }
+        - { name: cr, shows: "(1, 2), (5, 6), ＿ ⟦⟧" }
+        - { name: wr, shows: "(1, 2), (5, 6), ＿ ⟦⟧" }
     diagnostics:
-        - { level: warning, marks: '<list type="vector" copy="$l"><interval>(7,8)</interval></list>', code: doenet-i0053 }
-        - { level: warning, marks: '<list type="vector">$l <interval>(7,8)</interval></list>', code: doenet-i0053 }
-        - { level: warning, marks: '<list type="vector" copy="$l">$rInterval</list>', code: doenet-i0053 }
-        - { level: warning, marks: '<list type="vector">$l $rInterval</list>', code: doenet-i0053 }
+        - { level: error, marks: "<interval>(7,8)</interval>" }
+        - { level: error, marks: "<interval>(7,8)</interval>" }
+        - { level: error, marks: $rInterval }
+        - { level: error, marks: $rInterval }
 expectedFailures:
-    cells:
-        ref: "#4971, #4972"
-        reason: "an interval is (NaN, ＿) with no warning, and what is written in the copy is left out"
+    js:
+        ref: "#3311"
+        reason: "a warning at the whole list, with no error box"
         fails:
-            - 'after the load: no warning at "<list type=\"vector\" copy=\"$l\"><interval>(7,8)</interval></list>"'
-            - 'after the load: no warning at "<list type=\"vector\">$l <interval>(7,8)</interval></list>"'
-            - 'after the load: no warning at "<list type=\"vector\" copy=\"$l\">$rInterval</list>"'
-            - 'after the load: no warning at "<list type=\"vector\">$l $rInterval</list>"'
+            - 'after the load: c shows'
+            - 'after the load: w shows'
+            - 'after the load: cr shows'
+            - 'after the load: wr shows'
+            - 'no error at "<interval>(7,8)</interval>"'
+            - 'no error at "$rInterval"'
+            - 'unexpected warning doenet-i0053 at "<list type=\"vector\" copy=\"$l\"><interval>(7,8)</interval></list>"'
+            - 'unexpected warning doenet-i0053 at "<list type=\"vector\">$l <interval>(7,8)</interval></list>"'
+            - 'unexpected warning doenet-i0053 at "<list type=\"vector\" copy=\"$l\">$rInterval</list>"'
+            - 'unexpected warning doenet-i0053 at "<list type=\"vector\">$l $rInterval</list>"'
+    cells:
+        ref: "#3311, #4971"
+        reason: "an interval has no diagnostic there"
+        fails:
+            - 'after the load: c shows'
+            - 'after the load: w shows'
+            - 'after the load: cr shows'
+            - 'after the load: wr shows'
+            - 'no error at "<interval>(7,8)</interval>"'
+            - 'no error at "$rInterval"'
 ```
 
 ```yaml case
-name: a line, an m or an ion in a copy of a list of vectors is a blank with a warning, written there or by reference, as beside a reference to it in a list
+name: a line, an m or an ion in a copy of a list of vectors is an error, with a blank there, written there or by reference, as beside a reference to it in a list
 doenetML: |
     <setup><list name="l" type="vector">(1,2) (5,6)</list><line name="rLine" equation="y=x"/><m name="rM">8</m><ion name="rIon" symbol="Na" charge="1"/></setup>
     <p name="c"><list type="vector" copy="$l"><line equation="y=x"/> <m>8</m> <ion symbol="Na" charge="1"/></list></p>
@@ -10616,42 +12052,62 @@ doenetML: |
     <p name="wr"><list type="vector">$l $rLine $rM $rIon</list></p>
 expect:
     showsOf:
-        - { name: c, shows: "(1, 2), (5, 6), ＿, ＿, ＿" }
-        - { name: w, shows: "(1, 2), (5, 6), ＿, ＿, ＿" }
-        - { name: cr, shows: "(1, 2), (5, 6), ＿, ＿, ＿" }
-        - { name: wr, shows: "(1, 2), (5, 6), ＿, ＿, ＿" }
+        - { name: c, shows: "(1, 2), (5, 6), ＿, ＿, ＿ ⟦⟧ ⟦⟧ ⟦⟧" }
+        - { name: w, shows: "(1, 2), (5, 6), ＿, ＿, ＿ ⟦⟧ ⟦⟧ ⟦⟧" }
+        - { name: cr, shows: "(1, 2), (5, 6), ＿, ＿, ＿ ⟦⟧ ⟦⟧ ⟦⟧" }
+        - { name: wr, shows: "(1, 2), (5, 6), ＿, ＿, ＿ ⟦⟧ ⟦⟧ ⟦⟧" }
     diagnostics:
-        - { level: warning, marks: '<line equation="y=x"/>', code: doenet-w0203 }
-        - { level: warning, marks: '<m>8</m>', code: doenet-w0203 }
-        - { level: warning, marks: '<ion symbol="Na" charge="1"/>', code: doenet-w0203 }
-        - { level: warning, marks: '<line equation="y=x"/>', code: doenet-w0203 }
-        - { level: warning, marks: '<m>8</m>', code: doenet-w0203 }
-        - { level: warning, marks: '<ion symbol="Na" charge="1"/>', code: doenet-w0203 }
-        - { level: warning, marks: '$rLine', code: doenet-w0203 }
-        - { level: warning, marks: '$rM', code: doenet-w0203 }
-        - { level: warning, marks: '$rIon', code: doenet-w0203 }
-        - { level: warning, marks: '$rLine', code: doenet-w0203 }
-        - { level: warning, marks: '$rM', code: doenet-w0203 }
-        - { level: warning, marks: '$rIon', code: doenet-w0203 }
+        - { level: error, marks: '<line equation="y=x"/>' }
+        - { level: error, marks: '<m>8</m>' }
+        - { level: error, marks: '<ion symbol="Na" charge="1"/>' }
+        - { level: error, marks: '<line equation="y=x"/>' }
+        - { level: error, marks: '<m>8</m>' }
+        - { level: error, marks: '<ion symbol="Na" charge="1"/>' }
+        - { level: error, marks: '$rLine' }
+        - { level: error, marks: '$rM' }
+        - { level: error, marks: '$rIon' }
+        - { level: error, marks: '$rLine' }
+        - { level: error, marks: '$rM' }
+        - { level: error, marks: '$rIon' }
 expectedFailures:
     js:
-        ref: "#3263"
-        reason: "a line, an m or an ion is an error at the list"
+        ref: "#3311, #3263"
+        reason: "no error, and no error box; a line, an m or an ion is an error at the list"
         fails:
             - 'after the load: c shows'
             - 'after the load: w shows'
             - 'after the load: cr shows'
             - 'after the load: wr shows'
-            - 'after the load: no warning at "<line equation=\"y=x\"/>"'
-            - 'after the load: no warning at "<m>8</m>"'
-            - 'after the load: no warning at "<ion symbol=\"Na\" charge=\"1\"/>"'
-            - 'after the load: no warning at "$rLine"'
-            - 'after the load: no warning at "$rM"'
-            - 'after the load: no warning at "$rIon"'
-            - 'after the load: unexpected error doenet-e0076 at "<list type=\"vector\" copy=\"$l\"><line equation=\"y=x\"/> <m>8</m> <ion symbol=\"Na\" charge=\"1\"/></list>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list type=\"vector\">$l <line equation=\"y=x\"/> <m>8</m> <ion symbol=\"Na\" charge=\"1\"/></list>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list type=\"vector\" copy=\"$l\">$rLine $rM $rIon</list>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list type=\"vector\">$l $rLine $rM $rIon</list>"'
+            - 'no error at "<line equation=\"y=x\"/>"'
+            - 'no error at "<m>8</m>"'
+            - 'no error at "<ion symbol=\"Na\" charge=\"1\"/>"'
+            - 'no error at "$rLine"'
+            - 'no error at "$rM"'
+            - 'no error at "$rIon"'
+            - 'unexpected error doenet-e0076 at "<list type=\"vector\" copy=\"$l\"><line equation=\"y=x\"/> <m>8</m> <ion symbol=\"Na\" charge=\"1\"/></list>"'
+            - 'unexpected error doenet-e0076 at "<list type=\"vector\">$l <line equation=\"y=x\"/> <m>8</m> <ion symbol=\"Na\" charge=\"1\"/></list>"'
+            - 'unexpected error doenet-e0076 at "<list type=\"vector\" copy=\"$l\">$rLine $rM $rIon</list>"'
+            - 'unexpected error doenet-e0076 at "<list type=\"vector\">$l $rLine $rM $rIon</list>"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: c shows'
+            - 'after the load: w shows'
+            - 'after the load: cr shows'
+            - 'after the load: wr shows'
+            - 'no error at "<line equation=\"y=x\"/>"'
+            - 'no error at "<m>8</m>"'
+            - 'no error at "<ion symbol=\"Na\" charge=\"1\"/>"'
+            - 'no error at "$rLine"'
+            - 'no error at "$rM"'
+            - 'no error at "$rIon"'
+            - 'unexpected warning doenet-w0203 at "<line equation=\"y=x\"/>"'
+            - 'unexpected warning doenet-w0203 at "<m>8</m>"'
+            - 'unexpected warning doenet-w0203 at "<ion symbol=\"Na\" charge=\"1\"/>"'
+            - 'unexpected warning doenet-w0203 at "$rLine"'
+            - 'unexpected warning doenet-w0203 at "$rM"'
+            - 'unexpected warning doenet-w0203 at "$rIon"'
 ```
 
 ```yaml case
@@ -10665,21 +12121,50 @@ doenetML: |
     <p name="wr"><list type="interval">$l $rMath $rNumber $rInteger $rText $rBoolean $rPoint $rVector $rInterval $rAngle $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list></p>
 expect:
     showsOf:
-        - { name: c, shows: "(1, 2), (5, 6), 3, 4, 5, 6, ＿, (3, 4), (5, 6), (7, 8), 7, 10" }
-        - { name: w, shows: "(1, 2), (5, 6), 3, 4, 5, 6, ＿, (3, 4), (5, 6), (7, 8), 7, 10" }
-        - { name: cr, shows: "(1, 2), (5, 6), 3, 4, 5, 6, ＿, (3, 4), (5, 6), (7, 8), 7, 10, 11, 12, ＿, ＿" }
-        - { name: wr, shows: "(1, 2), (5, 6), 3, 4, 5, 6, ＿, (3, 4), (5, 6), (7, 8), 7, 10, 11, 12, ＿, ＿" }
+        - { name: c, shows: "(1, 2), (5, 6), 3, 4, 5, 6, ＿, (3, 4), (5, 6), (7, 8), 7, 10 ⟦⟧" }
+        - { name: w, shows: "(1, 2), (5, 6), 3, 4, 5, 6, ＿, (3, 4), (5, 6), (7, 8), 7, 10 ⟦⟧" }
+        - { name: cr, shows: "(1, 2), (5, 6), 3, 4, 5, 6, ＿, (3, 4), (5, 6), (7, 8), 7, 10, 11, 12, ＿, ＿ ⟦⟧ ⟦⟧" }
+        - { name: wr, shows: "(1, 2), (5, 6), 3, 4, 5, 6, ＿, (3, 4), (5, 6), (7, 8), 7, 10, 11, 12, ＿, ＿ ⟦⟧ ⟦⟧" }
     diagnostics:
-        - { level: warning, marks: '<boolean>true</boolean>', code: doenet-w0203 }
-        - { level: warning, marks: '<boolean>true</boolean>', code: doenet-w0203 }
-        - { level: warning, marks: '$rBoolean', code: doenet-w0203 }
-        - { level: warning, marks: '$rBooleanInput', code: doenet-w0203 }
-        - { level: warning, marks: '$rBoolean', code: doenet-w0203 }
-        - { level: warning, marks: '$rBooleanInput', code: doenet-w0203 }
+        - { level: error, marks: '<boolean>true</boolean>' }
+        - { level: error, marks: '<boolean>true</boolean>' }
+        - { level: error, marks: '$rBoolean' }
+        - { level: error, marks: '$rBooleanInput' }
+        - { level: error, marks: '$rBoolean' }
+        - { level: error, marks: '$rBooleanInput' }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: c shows'
+            - 'after the load: w shows'
+            - 'after the load: cr shows'
+            - 'after the load: wr shows'
+            - 'no error at "<boolean>true</boolean>"'
+            - 'no error at "$rBoolean"'
+            - 'no error at "$rBooleanInput"'
+            - 'unexpected warning doenet-w0203 at "<boolean>true</boolean>"'
+            - 'unexpected warning doenet-w0203 at "$rBoolean"'
+            - 'unexpected warning doenet-w0203 at "$rBooleanInput"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: c shows'
+            - 'after the load: w shows'
+            - 'after the load: cr shows'
+            - 'after the load: wr shows'
+            - 'no error at "<boolean>true</boolean>"'
+            - 'no error at "$rBoolean"'
+            - 'no error at "$rBooleanInput"'
+            - 'unexpected warning doenet-w0203 at "<boolean>true</boolean>"'
+            - 'unexpected warning doenet-w0203 at "$rBoolean"'
+            - 'unexpected warning doenet-w0203 at "$rBooleanInput"'
 ```
 
 ```yaml case
-name: a line, an m or an ion in a copy of a list of intervals is a blank with a warning, written there or by reference, as beside a reference to it in a list
+name: a line, an m or an ion in a copy of a list of intervals is an error, with a blank there, written there or by reference, as beside a reference to it in a list
 doenetML: |
     <setup><list name="l" type="interval">(1,2) (5,6)</list><line name="rLine" equation="y=x"/><m name="rM">8</m><ion name="rIon" symbol="Na" charge="1"/></setup>
     <p name="c"><list type="interval" copy="$l"><line equation="y=x"/> <m>8</m> <ion symbol="Na" charge="1"/></list></p>
@@ -10688,42 +12173,62 @@ doenetML: |
     <p name="wr"><list type="interval">$l $rLine $rM $rIon</list></p>
 expect:
     showsOf:
-        - { name: c, shows: "(1, 2), (5, 6), ＿, ＿, ＿" }
-        - { name: w, shows: "(1, 2), (5, 6), ＿, ＿, ＿" }
-        - { name: cr, shows: "(1, 2), (5, 6), ＿, ＿, ＿" }
-        - { name: wr, shows: "(1, 2), (5, 6), ＿, ＿, ＿" }
+        - { name: c, shows: "(1, 2), (5, 6), ＿, ＿, ＿ ⟦⟧ ⟦⟧ ⟦⟧" }
+        - { name: w, shows: "(1, 2), (5, 6), ＿, ＿, ＿ ⟦⟧ ⟦⟧ ⟦⟧" }
+        - { name: cr, shows: "(1, 2), (5, 6), ＿, ＿, ＿ ⟦⟧ ⟦⟧ ⟦⟧" }
+        - { name: wr, shows: "(1, 2), (5, 6), ＿, ＿, ＿ ⟦⟧ ⟦⟧ ⟦⟧" }
     diagnostics:
-        - { level: warning, marks: '<line equation="y=x"/>', code: doenet-w0203 }
-        - { level: warning, marks: '<m>8</m>', code: doenet-w0203 }
-        - { level: warning, marks: '<ion symbol="Na" charge="1"/>', code: doenet-w0203 }
-        - { level: warning, marks: '<line equation="y=x"/>', code: doenet-w0203 }
-        - { level: warning, marks: '<m>8</m>', code: doenet-w0203 }
-        - { level: warning, marks: '<ion symbol="Na" charge="1"/>', code: doenet-w0203 }
-        - { level: warning, marks: '$rLine', code: doenet-w0203 }
-        - { level: warning, marks: '$rM', code: doenet-w0203 }
-        - { level: warning, marks: '$rIon', code: doenet-w0203 }
-        - { level: warning, marks: '$rLine', code: doenet-w0203 }
-        - { level: warning, marks: '$rM', code: doenet-w0203 }
-        - { level: warning, marks: '$rIon', code: doenet-w0203 }
+        - { level: error, marks: '<line equation="y=x"/>' }
+        - { level: error, marks: '<m>8</m>' }
+        - { level: error, marks: '<ion symbol="Na" charge="1"/>' }
+        - { level: error, marks: '<line equation="y=x"/>' }
+        - { level: error, marks: '<m>8</m>' }
+        - { level: error, marks: '<ion symbol="Na" charge="1"/>' }
+        - { level: error, marks: '$rLine' }
+        - { level: error, marks: '$rM' }
+        - { level: error, marks: '$rIon' }
+        - { level: error, marks: '$rLine' }
+        - { level: error, marks: '$rM' }
+        - { level: error, marks: '$rIon' }
 expectedFailures:
     js:
-        ref: "#3263"
-        reason: "a line, an m or an ion is an error at the list"
+        ref: "#3311, #3263"
+        reason: "no error, and no error box; a line, an m or an ion is an error at the list"
         fails:
             - 'after the load: c shows'
             - 'after the load: w shows'
             - 'after the load: cr shows'
             - 'after the load: wr shows'
-            - 'after the load: no warning at "<line equation=\"y=x\"/>"'
-            - 'after the load: no warning at "<m>8</m>"'
-            - 'after the load: no warning at "<ion symbol=\"Na\" charge=\"1\"/>"'
-            - 'after the load: no warning at "$rLine"'
-            - 'after the load: no warning at "$rM"'
-            - 'after the load: no warning at "$rIon"'
-            - 'after the load: unexpected error doenet-e0076 at "<list type=\"interval\" copy=\"$l\"><line equation=\"y=x\"/> <m>8</m> <ion symbol=\"Na\" charge=\"1\"/></list>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list type=\"interval\">$l <line equation=\"y=x\"/> <m>8</m> <ion symbol=\"Na\" charge=\"1\"/></list>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list type=\"interval\" copy=\"$l\">$rLine $rM $rIon</list>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list type=\"interval\">$l $rLine $rM $rIon</list>"'
+            - 'no error at "<line equation=\"y=x\"/>"'
+            - 'no error at "<m>8</m>"'
+            - 'no error at "<ion symbol=\"Na\" charge=\"1\"/>"'
+            - 'no error at "$rLine"'
+            - 'no error at "$rM"'
+            - 'no error at "$rIon"'
+            - 'unexpected error doenet-e0076 at "<list type=\"interval\" copy=\"$l\"><line equation=\"y=x\"/> <m>8</m> <ion symbol=\"Na\" charge=\"1\"/></list>"'
+            - 'unexpected error doenet-e0076 at "<list type=\"interval\">$l <line equation=\"y=x\"/> <m>8</m> <ion symbol=\"Na\" charge=\"1\"/></list>"'
+            - 'unexpected error doenet-e0076 at "<list type=\"interval\" copy=\"$l\">$rLine $rM $rIon</list>"'
+            - 'unexpected error doenet-e0076 at "<list type=\"interval\">$l $rLine $rM $rIon</list>"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: c shows'
+            - 'after the load: w shows'
+            - 'after the load: cr shows'
+            - 'after the load: wr shows'
+            - 'no error at "<line equation=\"y=x\"/>"'
+            - 'no error at "<m>8</m>"'
+            - 'no error at "<ion symbol=\"Na\" charge=\"1\"/>"'
+            - 'no error at "$rLine"'
+            - 'no error at "$rM"'
+            - 'no error at "$rIon"'
+            - 'unexpected warning doenet-w0203 at "<line equation=\"y=x\"/>"'
+            - 'unexpected warning doenet-w0203 at "<m>8</m>"'
+            - 'unexpected warning doenet-w0203 at "<ion symbol=\"Na\" charge=\"1\"/>"'
+            - 'unexpected warning doenet-w0203 at "$rLine"'
+            - 'unexpected warning doenet-w0203 at "$rM"'
+            - 'unexpected warning doenet-w0203 at "$rIon"'
 ```
 
 ```yaml case
@@ -11018,11 +12523,11 @@ doenetML: |
     <p name="b"><tupleList copy="$l">$rBoolean</tupleList>|<tupleList>$rBoolean</tupleList>|<tupleList copy="$l">$rBooleanInput</tupleList>|<tupleList>$rBooleanInput</tupleList></p>
 expect:
     showsOf:
-        - { name: c, shows: "(1, 2), (5, 6), 3, 4, 5, 6, ＿, (3, 4), (5, 6), (7, 8), 7, 8, \\begin{bmatrix} 1 & 2 \\end{bmatrix}, 9, 10" }
-        - { name: a, shows: "3, 4, 5, 6, ＿, (3, 4), (5, 6), (7, 8), 7, 8, \\begin{bmatrix} 1 & 2 \\end{bmatrix}, 9, 10" }
+        - { name: c, shows: "(1, 2), (5, 6), 3, 4, 5, 6, ＿, (3, 4), (5, 6), (7, 8), 7, 8, \\begin{bmatrix} 1 & 2 \\end{bmatrix}, 9, 10 ⟦⟧" }
+        - { name: a, shows: "3, 4, 5, 6, ＿, (3, 4), (5, 6), (7, 8), 7, 8, \\begin{bmatrix} 1 & 2 \\end{bmatrix}, 9, 10 ⟦⟧" }
         - { name: cr, shows: "(1, 2), (5, 6), 3, 4, 5, 6, (3, 4), (5, 6), (7, 8), 7, 8, \\begin{bmatrix} 1 & 2 \\end{bmatrix}, 9, 10, 11, 12, ＿" }
         - { name: ar, shows: "3, 4, 5, 6, (3, 4), (5, 6), (7, 8), 7, 8, \\begin{bmatrix} 1 & 2 \\end{bmatrix}, 9, 10, 11, 12, ＿" }
-        - { name: b, shows: "(1, 2), (5, 6), ＿|＿|(1, 2), (5, 6), ＿|＿" }
+        - { name: b, shows: "(1, 2), (5, 6), ＿ ⟦⟧|＿ ⟦⟧|(1, 2), (5, 6), ＿ ⟦⟧|＿ ⟦⟧" }
     diagnostics:
         - { level: warning, marks: '<tupleList name="l">(1,2) (5,6)</tupleList>', code: doenet-w0267 }
         - { level: warning, marks: '<tupleList copy="$l"><math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <point>(3,4)</point> <vector>(5,6)</vector> <interval>(7,8)</interval> <angle>7</angle> <m>8</m> <matrix><row>1 2</row></matrix> <sequence from="9" length="1"/> <group><math>10</math></group></tupleList>', code: doenet-w0267 }
@@ -11033,12 +12538,39 @@ expect:
         - { level: warning, marks: '<tupleList>$rBoolean</tupleList>', code: doenet-w0267 }
         - { level: warning, marks: '<tupleList copy="$l">$rBooleanInput</tupleList>', code: doenet-w0267 }
         - { level: warning, marks: '<tupleList>$rBooleanInput</tupleList>', code: doenet-w0267 }
-        - { level: warning, marks: '<boolean>true</boolean>', code: doenet-w0203 }
-        - { level: warning, marks: '<boolean>true</boolean>', code: doenet-w0203 }
-        - { level: warning, marks: '$rBoolean', code: doenet-w0203 }
-        - { level: warning, marks: '$rBoolean', code: doenet-w0203 }
-        - { level: warning, marks: '$rBooleanInput', code: doenet-w0203 }
-        - { level: warning, marks: '$rBooleanInput', code: doenet-w0203 }
+        - { level: error, marks: '<boolean>true</boolean>' }
+        - { level: error, marks: '<boolean>true</boolean>' }
+        - { level: error, marks: '$rBoolean' }
+        - { level: error, marks: '$rBoolean' }
+        - { level: error, marks: '$rBooleanInput' }
+        - { level: error, marks: '$rBooleanInput' }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: c shows'
+            - 'after the load: a shows'
+            - 'after the load: b shows'
+            - 'no error at "<boolean>true</boolean>"'
+            - 'no error at "$rBoolean"'
+            - 'no error at "$rBooleanInput"'
+            - 'unexpected warning doenet-w0203 at "<boolean>true</boolean>"'
+            - 'unexpected warning doenet-w0203 at "$rBoolean"'
+            - 'unexpected warning doenet-w0203 at "$rBooleanInput"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: c shows'
+            - 'after the load: a shows'
+            - 'after the load: b shows'
+            - 'no error at "<boolean>true</boolean>"'
+            - 'no error at "$rBoolean"'
+            - 'no error at "$rBooleanInput"'
+            - 'unexpected warning doenet-w0203 at "<boolean>true</boolean>"'
+            - 'unexpected warning doenet-w0203 at "$rBoolean"'
+            - 'unexpected warning doenet-w0203 at "$rBooleanInput"'
 ```
 
 ```yaml case
@@ -11184,7 +12716,7 @@ expect:
   the empty set, so `{$l}` of an empty list equals it.
 - **A list is its items only as a whole item of the brackets**, between a bracket or a comma and
   the next. Beside an operator or a value (`($l + 1)`, `(5$l 1, 4)`) it is a list in an expression,
-  a blank with a warning at the list (LISTS-1.7).
+  a type mismatch, an error at the list (LISTS-1.7).
 - **An interval has two endpoints:** one written with another count (`[1, 2, 7)`, or `[$l, 7)` while
   `l` has two items) is a blank, with one warning at the `<math>` (or `<interval>`) it is written
   in, or an info there when a value that can change decides the count (DIAGNOSTICS-2.9). An interval
@@ -11203,7 +12735,7 @@ property, and `<m>`, `<me>`, `<md>`.
 | `<list name="l"/><math>($l)</math><math>($l, 7)</math><math>{$l}</math>`                           | shows `＿ 7 \{\}`, with an info at the first `$l` |
 | `<list name="l">5</list><math>($l)</math>`                                                         | shows `5 5`                                       |
 | `<list name="l">1 2</list><math>⟨$l⟩</math>`                                                       | shows `1, 2 \langle 1, 2 \rangle`                 |
-| `<list name="l">5</list><math>($l + 1)</math>`                                                     | shows `5 ＿ + 1`, with a warning at `$l`           |
+| `<list name="l">5</list><math>($l + 1)</math>`                                                     | shows `5 ＿ + 1` and an error box; an error at `$l` |
 | `<math>{}</math>`                                                                                  | shows `\{\}`                                      |
 | `<math>[1, 2, 7)</math>`                                                                           | shows `＿`, with a warning at the `<math>`         |
 | `<list name="l"/><math>($l, 7]</math><math>($l, 7)</math>`                                         | shows `(＿, 7] 7`, with an info at the first `$l` |
@@ -11247,17 +12779,44 @@ expect: { shows: "1, 2 \\langle 1, 2 \\rangle" }
 
 ```yaml case
 principle: LISTS-1.7
-name: a list in brackets beside an operator or a value is not an item of them, so it is a blank with a warning, whatever its count
+name: a list in brackets beside an operator or a value is not an item of them, so it is an error, with a blank there, whatever its count
 doenetML: |
     <setup><list name="l0"/><list name="l1">5</list><list name="l2">3 4</list></setup>
     <p><math>($l0 + 1)</math>|<math>($l1 + 1)</math>|<math>($l2 + 1)</math>|<math>(<math>5</math><sequence length="0"/><math>1</math>, 4)</math></p>
 expect:
-    shows: "＿ + 1|＿ + 1|＿ + 1|(5 ＿ 1, 4)"
+    shows: "＿ + 1 ⟦⟧|＿ + 1 ⟦⟧|＿ + 1 ⟦⟧|(5 ＿ 1, 4) ⟦⟧"
     diagnostics:
-        - { level: warning, marks: $l0, code: doenet-w0203 }
-        - { level: warning, marks: $l1, code: doenet-w0203 }
-        - { level: warning, marks: $l2, code: doenet-w0203 }
-        - { level: warning, marks: <sequence length="0"/>, code: doenet-w0203 }
+        - { level: error, marks: $l0 }
+        - { level: error, marks: $l1 }
+        - { level: error, marks: $l2 }
+        - { level: error, marks: <sequence length="0"/> }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$l0"'
+            - 'no error at "$l1"'
+            - 'no error at "$l2"'
+            - 'no error at "<sequence length=\"0\"/>"'
+            - 'unexpected warning doenet-w0203 at "$l0"'
+            - 'unexpected warning doenet-w0203 at "$l1"'
+            - 'unexpected warning doenet-w0203 at "$l2"'
+            - 'unexpected warning doenet-w0203 at "<sequence length=\"0\"/>"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$l0"'
+            - 'no error at "$l1"'
+            - 'no error at "$l2"'
+            - 'no error at "<sequence length=\"0\"/>"'
+            - 'unexpected warning doenet-w0203 at "$l0"'
+            - 'unexpected warning doenet-w0203 at "$l1"'
+            - 'unexpected warning doenet-w0203 at "$l2"'
+            - 'unexpected warning doenet-w0203 at "<sequence length=\"0\"/>"'
 ```
 
 ```yaml case
@@ -11492,10 +13051,25 @@ doenetML: |
     <setup><repeat name="r" for="1 2 3" valueName="v"><number>$v^2</number> <math>x</math></repeat></setup>
     <p><math simplify>($r)</math>|<math>$r</math>|<math>2$r</math></p>
 expect:
-    shows: "(x, 4 x, 9 x)|＿|2 ＿"
+    shows: "(x, 4 x, 9 x)|＿ ⟦⟧|2 ＿ ⟦⟧"
     diagnostics:
-        - { level: warning, marks: $r, code: doenet-w0203 }
-        - { level: warning, marks: $r, code: doenet-w0203 }
+        - { level: error, marks: $r }
+        - { level: error, marks: $r }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$r"'
+            - 'unexpected warning doenet-w0203 at "$r"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$r"'
+            - 'unexpected warning doenet-w0203 at "$r"'
 ```
 
 ```yaml case
@@ -11503,20 +13077,50 @@ name: a property of several values in brackets in a math is its items, a functio
 principle: LISTS-1.7
 doenetML: <graph><point name="P">(1,2)</point></graph><p><math>($P.xs)</math>|<math>f($P.xs)</math>|<math>$P.xs</math></p>
 expect:
-    shows: "[graph] (1,2)|f(1,2)|＿"
-    diagnostics: [{ level: warning, marks: $P.xs }]
+    shows: "[graph] (1,2)|f(1,2)|＿ ⟦⟧"
+    diagnostics: [{ level: error, marks: $P.xs }]
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$P.xs"'
+            - 'unexpected warning doenet-w0203 at "$P.xs"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$P.xs"'
+            - 'unexpected warning doenet-w0203 at "$P.xs"'
 ```
 
 ```yaml case
-name: a list in angle brackets, written in unicode, in LaTeX or with left and right, is a vector of its items; beside them it is a blank with a warning
+name: a list in angle brackets, written in unicode, in LaTeX or with left and right, is a vector of its items; beside them it is an error, with a blank there
 principle: LISTS-1.7
 doenetML: |
     <setup><list name="l">3 4</list></setup>
     <p><math>⟨$l⟩</math>|<math format="latex">\langle $l \rangle</math>|<math format="latex">\left\langle $l \right\rangle</math>|<math format="latex">\langle $l \rangle + $l</math></p>
 expect:
-    shows: "\\langle 3, 4 \\rangle|\\langle 3, 4 \\rangle|\\langle 3, 4 \\rangle|\\langle 3, 4 \\rangle + ＿"
+    shows: "\\langle 3, 4 \\rangle|\\langle 3, 4 \\rangle|\\langle 3, 4 \\rangle|\\langle 3, 4 \\rangle + ＿ ⟦⟧"
     diagnostics:
-        - { level: warning, marks: $l, code: doenet-w0203 }
+        - { level: error, marks: $l }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$l"'
+            - 'unexpected warning doenet-w0203 at "$l"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$l"'
+            - 'unexpected warning doenet-w0203 at "$l"'
 ```
 
 ```yaml case
@@ -11661,7 +13265,30 @@ doenetML: |
     <p name="p"><math name="A"><sequence length="0"/> + 1</math>|<math name="B">x <sequence length="0"/> y</math>|<math name="C"><sequence length="0"/> <sequence length="2"/></math>|<math name="D">(<sequence length="0"/>, 7)</math>|<math name="E">$e + 1</math>|<math name="F">[<sequence length="0"/>]</math></p>
     <p name="p2" extend="$p"/>
     <repeat name="r" for="1"><math name="A" extend="$p.A"/></repeat>
-expect: { shows: "＿ + 1|x ＿ y|＿ ＿|7|＿ + 1|＿ ＿ + 1|x ＿ y|＿ ＿|7|＿ + 1|＿ ＿ + 1", diagnostics: [{ level: warning, marks: '<sequence length="0"/>' }, { level: warning, marks: '<sequence length="0"/>' }, { level: warning, marks: '<sequence length="0"/>' }, { level: warning, marks: '<sequence length="2"/>' }, { level: warning, marks: '$e' }, { level: info, marks: '<sequence length="0"/>' }] }
+expect: { shows: "＿ + 1 ⟦⟧|x ＿ y ⟦⟧|＿ ＿ ⟦⟧ ⟦⟧|7|＿ + 1 ⟦⟧|＿ ＿ + 1 ⟦⟧|x ＿ y ⟦⟧|＿ ＿ ⟦⟧ ⟦⟧|7|＿ + 1 ⟦⟧|＿ ＿ + 1", diagnostics: [{ level: error, marks: '<sequence length="0"/>' }, { level: error, marks: '<sequence length="0"/>' }, { level: error, marks: '<sequence length="0"/>' }, { level: error, marks: '<sequence length="2"/>' }, { level: error, marks: '$e' }, { level: info, marks: '<sequence length="0"/>' }] }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "<sequence length=\"0\"/>"'
+            - 'no error at "<sequence length=\"2\"/>"'
+            - 'no error at "$e"'
+            - 'unexpected warning doenet-w0203 at "<sequence length=\"0\"/>"'
+            - 'unexpected warning doenet-w0203 at "<sequence length=\"2\"/>"'
+            - 'unexpected warning doenet-w0203 at "$e"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "<sequence length=\"0\"/>"'
+            - 'no error at "<sequence length=\"2\"/>"'
+            - 'no error at "$e"'
+            - 'unexpected warning doenet-w0203 at "<sequence length=\"0\"/>"'
+            - 'unexpected warning doenet-w0203 at "<sequence length=\"2\"/>"'
+            - 'unexpected warning doenet-w0203 at "$e"'
 ```
 
 ```yaml case

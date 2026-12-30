@@ -2945,7 +2945,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a boolean is no number, a warning at the reference and an error at the parameter it is the whole of
+name: a boolean is no number, one error, at the reference, as the whole of a parameter, and nothing is selected
 principle: VALUES-1.4
 doenetML: |
     <variantControl uniqueVariants="false"/><setup><boolean name="k">true</boolean></setup>
@@ -2953,16 +2953,21 @@ doenetML: |
 expect:
     showsOf: [{ name: p, shows: "[⟦⟧]" }]
     diagnostics:
-        - { level: warning, marks: "$k" }
-        - { level: error, marks: 'numToSelect="$k"' }
+        - { level: error, marks: "$k" }
 expectedFailures:
-    cells:
-        ref: "#5426"
-        reason: "it is counted as 1, with no diagnostic"
+    js:
+        ref: "#3311"
+        reason: "a warning at the reference, and a second diagnostic, an error, at the attribute"
         fails:
-            - "after the load: p shows"
-            - 'after the load: no warning at "$k"'
-            - 'after the load: no error at "numToSelect=\"$k\""'
+            - 'no error at "$k"'
+            - 'unexpected warning doenet-w0203 at "$k"'
+            - 'unexpected error doenet-e0074 at "numToSelect=\"$k\""'
+    cells:
+        ref: "#3311, #5426"
+        reason: "no error, and no error box; it is counted as 1, with no diagnostic"
+        fails:
+            - 'after the load: p shows'
+            - 'no error at "$k"'
 ```
 
 ```yaml case
@@ -3019,36 +3024,37 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a number in a withReplacement is no boolean, a warning at the reference, so the selection is made without replacement
+name: a number in a withReplacement is no boolean, an error at the reference, so the selection is made without replacement
 principle: VALUES-1.4
 doenetML: |
     <variantControl uniqueVariants="false"/><setup><number name="n">2</number><selectFromSequence name="x" from="1" to="2"/></setup>
     <p name="p"><select numToSelect="2" withReplacement="$n" type="text">u u</select>|<select numToSelect="2" withReplacement="$x" type="text">u u</select></p>
 expect:
-    showsOf: [{ name: p, shows: "u, u|u, u" }]
-    diagnostics: [{ level: warning, marks: "$n" }, { level: warning, marks: "$x" }]
+    showsOf: [{ name: p, shows: "u, u ⟦⟧|u, u ⟦⟧" }]
+    diagnostics: [{ level: error, marks: "$n" }, { level: error, marks: "$x" }]
 expectedFailures:
     js:
-        ref: "#3210"
-        reason: "the warning marks the whole attribute"
+        ref: "#3311, #3210"
+        reason: "a warning, with no error box; the warning marks the whole attribute"
         fails:
-            - 'after the load: no warning at "$n"'
-            - 'after the load: no warning at "$x"'
-            - 'after the load: unexpected warning doenet-w0203 at "withReplacement=\"$n\""'
-            - 'after the load: unexpected warning doenet-w0203 at "withReplacement=\"$x\""'
+            - 'after the load: p shows'
+            - 'no error at "$n"'
+            - 'no error at "$x"'
+            - 'unexpected warning doenet-w0203 at "withReplacement=\"$n\""'
+            - 'unexpected warning doenet-w0203 at "withReplacement=\"$x\""'
     cells:
-        ref: "#5347"
-        reason: "it is refused at the attribute"
+        ref: "#3311, #5347"
+        reason: "no error, and no error box; it is refused at the attribute"
         fails:
-            - "after the load: p shows"
-            - 'after the load: no warning at "$n"'
-            - 'after the load: no warning at "$x"'
-            - 'after the load: unexpected error doenet-e0090 at "withReplacement=\"$n\""'
-            - 'after the load: unexpected error doenet-e0090 at "withReplacement=\"$x\""'
+            - 'after the load: p shows'
+            - 'no error at "$n"'
+            - 'no error at "$x"'
+            - 'unexpected error doenet-e0090 at "withReplacement=\"$n\""'
+            - 'unexpected error doenet-e0090 at "withReplacement=\"$x\""'
 ```
 
 ```yaml case
-name: a boolean in a parameter is an error at it, and one counted by convertBoolean is read
+name: a boolean in a parameter is an error at the reference, and one counted by convertBoolean is read
 principle: VALUES-1.4
 doenetML: |
     <variantControl uniqueVariants="false"/><setup><boolean name="b">true</boolean><number name="nb" convertBoolean>$b</number></setup>
@@ -3058,8 +3064,22 @@ expect:
         - { name: p, shows: '⟦⟧' }
         - { name: q, shows: '3' }
     diagnostics:
-        - { level: warning, marks: '$b' }
-        - { level: error, marks: 'to="$b + 2"' }
+        - { level: error, marks: '$b' }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning at the reference, and a second diagnostic, an error, at the attribute"
+        fails:
+            - 'no error at "$b"'
+            - 'unexpected warning doenet-w0203 at "$b"'
+            - 'unexpected error doenet-e0074 at "to=\"$b + 2\""'
+    cells:
+        ref: "#3311"
+        reason: "a warning at the reference, and a second diagnostic, an error, at the attribute"
+        fails:
+            - 'no error at "$b"'
+            - 'unexpected error doenet-e0074 at "to=\"$b + 2\""'
+            - 'unexpected warning doenet-w0203 at "$b"'
 ```
 
 ```yaml case
@@ -4126,10 +4146,10 @@ JavaScript core marks the error of a name on a tag, `<math extend="$x"/>`, at th
 JavaScript core takes a group of several and a group made from an iteration holding a repeat as one
 type), #3949 and #5180 (the JavaScript core and the cells core: no info at load at a name in a case
 that may not be shown), #5514 (the cells core: an index after a choice, a branch of which holds
-nothing), #5627, #5518 and #4506 (the cells core refuses a reference to a graph, a span, a
-paragraph, a div or a table every option names), #5615 (the JavaScript core takes a `<sum>` and a
-`<math>` as two types, and the cells core a `<latex>` and a `<text>`). Open: whether an input in one
-branch and a value of its type in another are one type.
+nothing), #5627 (the cells core refuses a reference to a graph, a span, a paragraph, a div or
+a table every option names), #5615 (the JavaScript core takes a `<sum>` and a `<math>` as two types,
+and the cells core a `<latex>` and a `<text>`). Open: whether an input in one branch and a value of
+its type in another are one type.
 
 **Cases.**
 
@@ -5973,7 +5993,7 @@ expect:
     showsOf: [{ name: d, shows: "hello" }]
 expectedFailures:
     cells:
-        ref: "#5518"
+        ref: "#5627"
         reason: "a paragraph or a div in an option can't be named"
         fails:
             - "after the load: d shows"
@@ -5989,7 +6009,7 @@ expect:
     showsOf: [{ name: d, shows: "hello" }]
 expectedFailures:
     cells:
-        ref: "#5518"
+        ref: "#5627"
         reason: "a paragraph or a div in an option can't be named"
         fails:
             - "after the load: d shows"
@@ -6008,7 +6028,7 @@ expect:
     showsOf: [{ name: d, shows: "a" }]
 expectedFailures:
     cells:
-        ref: "#4506"
+        ref: "#5627"
         reason: "a table in an option can't be named"
         fails:
             - "after the load: d shows"
@@ -8343,7 +8363,8 @@ doesn't follow a conditional written in it), #5218 (the cells core refuses a con
 an answer or an award), #5626 (the cells core refuses a conditional in a math when a case holds an
 evaluation in an expression, or another conditional), #4876 (the cells core refuses a number that is
 a `copy` of a sampler of one value), #5224 (the cells core: a selection from a sequence that picks
-one has no `text`, `latex` or `math`).
+one has no `text`, `latex` or `math`), #5687 (the cells core: one number selected or sampled has no
+`value` or `text`).
 
 **Cases.**
 
@@ -8558,17 +8579,32 @@ expect:
 ```
 
 ```yaml case
-name: content a conditional shows, beside another argument, is a blank with a warning at the reference
+name: content a conditional shows, beside another argument, is an error at the reference, with a blank there
 principle: LISTS-1.7
 doenetML: |
     <setup><function name="f" variables="x y">x+y</function></setup>
     <conditionalContent name="cc"><case condition="true"><p>hi</p></case></conditionalContent>
     <p>$$f($cc, 1) | <evaluate function="$f" input="$cc 1"/></p>
 expect:
-    shows: "hi ＿ + 1 | ＿ + 1"
+    shows: "hi ＿ + 1 ⟦⟧ | ＿ + 1 ⟦⟧"
     diagnostics:
-        - { level: warning, marks: "$cc", quotes: ["$cc"], code: doenet-w0203 }
-        - { level: warning, marks: "$cc", quotes: ["$cc"], code: doenet-w0203 }
+        - { level: error, marks: "$cc", quotes: ["$cc"] }
+        - { level: error, marks: "$cc", quotes: ["$cc"] }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$cc"'
+            - 'unexpected warning doenet-w0203 at "$cc"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$cc"'
+            - 'unexpected warning doenet-w0203 at "$cc"'
 ```
 
 ```yaml case
@@ -8634,7 +8670,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a conditional given to a function stands for what it shows when nested, through a reload; a case of several is a blank with a warning
+name: a conditional given to a function stands for what it shows when nested, through a reload; a case of several is an error, with a blank there
 principle: [LISTS-1.7, LISTS-2.4]
 doenetML: |
     <setup><function name="f2" variables="x y">x+y</function><function name="f3" variables="x y z">x+y+z</function></setup>
@@ -8654,10 +8690,10 @@ doenetML: |
     </conditionalContent>
     <p>$$f2($cc) | <evaluate function="$f2" input="$cc"/> | $$f3($mix) | <evaluate function="$f3" input="$mix"/></p>
 expect:
-    shows: "[false][false] 3, 4 5 6 7 7 | 7 | ＿ | ＿"
+    shows: "[false][false] 3, 4 5 6 7 7 | 7 | ＿ ⟦⟧ | ＿ ⟦⟧"
     diagnostics:
-        - { level: warning, marks: "$mix", quotes: ["$mix"], code: doenet-w0203 }
-        - { level: warning, marks: "$mix", quotes: ["$mix"], code: doenet-w0203 }
+        - { level: error, marks: "$mix", quotes: ["$mix"] }
+        - { level: error, marks: "$mix", quotes: ["$mix"] }
         - { level: info, marks: "$$f2($cc)", code: doenet-w0249 }
         - { level: info, marks: "<evaluate function=\"$f2\" input=\"$cc\"/>", code: doenet-w0249 }
 steps:
@@ -8665,33 +8701,47 @@ steps:
       name: b
       value: true
       expect:
-          shows: "[true][false] 10 5 6 7 ＿ | ＿ | ＿ | ＿"
+          shows: "[true][false] 10 5 6 7 ＿ | ＿ | ＿ ⟦⟧ | ＿ ⟦⟧"
     - do: setBoolean
       name: c
       value: true
       expect:
-          shows: "[true][true] 1, 2 12, 3 3 | 3 | ＿ | ＿"
+          shows: "[true][true] 1, 2 12, 3 3 | 3 | ＿ ⟦⟧ | ＿ ⟦⟧"
     - do: reload
       expect:
-          shows: "[true][true] 1, 2 12, 3 3 | 3 | ＿ | ＿"
+          shows: "[true][true] 1, 2 12, 3 3 | 3 | ＿ ⟦⟧ | ＿ ⟦⟧"
     - do: setBoolean
       name: b
       value: false
       expect:
-          shows: "[false][true] 3, 4 12, 3 7 | 7 | ＿ | ＿"
+          shows: "[false][true] 3, 4 12, 3 7 | 7 | ＿ ⟦⟧ | ＿ ⟦⟧"
 expectedFailures:
     js:
-        ref: "#3949"
-        reason: "an info comes and goes with the value, instead of being there from the load"
+        ref: "#3311, #3949"
+        reason: "a warning, with no error box; an info comes and goes with the value, instead of being there from the load"
         fails:
+            - 'after the load: shows'
+            - 'no error at "$mix"'
             - 'no info at "$$f2($cc)"'
             - 'no info at "<evaluate function=\"$f2\" input=\"$cc\"/>"'
+            - 'unexpected warning doenet-w0203 at "$mix"'
+            - 'after step 1 (setBoolean): shows'
+            - 'after step 2 (setBoolean): shows'
+            - 'after step 3 (reload): shows'
+            - 'after step 4 (setBoolean): shows'
     cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
+        ref: "#3311, #5180"
+        reason: "a warning, with no error box; no info at load where a reader could cause it"
         fails:
+            - 'after the load: shows'
+            - 'no error at "$mix"'
             - 'no info at "$$f2($cc)"'
             - 'no info at "<evaluate function=\"$f2\" input=\"$cc\"/>"'
+            - 'unexpected warning doenet-w0203 at "$mix"'
+            - 'after step 1 (setBoolean): shows'
+            - 'after step 2 (setBoolean): shows'
+            - 'after step 3 (reload): shows'
+            - 'after step 4 (setBoolean): shows'
 ```
 
 ```yaml case
@@ -8709,16 +8759,39 @@ doenetML: |
     <conditionalContent name="para"><else><p>q</p></else></conditionalContent>
     <p>$$f($none, 4) | <evaluate function="$f" input="$none 4"/> | $$f($cc2) | $$f($s) | <evaluate function="$f" input="$s"/> | $$h($gr) | $$f($two) | $$h($two) | $$f($gtwo) | $$h($gtwo) | $$f($para, 1)</p>
 expect:
-    shows: "1, 2 1, 2 3, 4 1, 2 12 12 q ＿ | ＿ | 3 | 7 | 7 | ＿ | ＿ | ＿ + 1 | ＿ | ＿ + 1 | ＿ + 1"
+    shows: "1, 2 1, 2 3, 4 1, 2 12 12 q ＿ | ＿ | 3 | 7 | 7 | ＿ | ＿ ⟦⟧ | ＿ + 1 ⟦⟧ | ＿ ⟦⟧ | ＿ + 1 ⟦⟧ | ＿ + 1 ⟦⟧"
     diagnostics:
-        - { level: warning, marks: "$two", quotes: ["$two"], code: doenet-w0203 }
-        - { level: warning, marks: "$two", quotes: ["$two"], code: doenet-w0203 }
-        - { level: warning, marks: "$gtwo", quotes: ["$gtwo"], code: doenet-w0203 }
-        - { level: warning, marks: "$gtwo", quotes: ["$gtwo"], code: doenet-w0203 }
-        - { level: warning, marks: "$para", quotes: ["$para"], code: doenet-w0203 }
+        - { level: error, marks: "$two", quotes: ["$two"] }
+        - { level: error, marks: "$two", quotes: ["$two"] }
+        - { level: error, marks: "$gtwo", quotes: ["$gtwo"] }
+        - { level: error, marks: "$gtwo", quotes: ["$gtwo"] }
+        - { level: error, marks: "$para", quotes: ["$para"] }
         - { level: warning, marks: "$$f($none, 4)", code: doenet-w0249 }
         - { level: warning, marks: "<evaluate function=\"$f\" input=\"$none 4\"/>", code: doenet-w0249 }
         - { level: warning, marks: "$$h($gr)", code: doenet-w0249 }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$two"'
+            - 'no error at "$gtwo"'
+            - 'no error at "$para"'
+            - 'unexpected warning doenet-w0203 at "$two"'
+            - 'unexpected warning doenet-w0203 at "$gtwo"'
+            - 'unexpected warning doenet-w0203 at "$para"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$two"'
+            - 'no error at "$gtwo"'
+            - 'no error at "$para"'
+            - 'unexpected warning doenet-w0203 at "$two"'
+            - 'unexpected warning doenet-w0203 at "$gtwo"'
+            - 'unexpected warning doenet-w0203 at "$para"'
 ```
 
 ```yaml case

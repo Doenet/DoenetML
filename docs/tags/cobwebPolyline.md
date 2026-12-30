@@ -707,6 +707,33 @@ expectedFailures:
             - "after step 2 (drag): p shows"
 ```
 
+```yaml case
+principle: INTERACTION-2.5
+name: with a blank attractThreshold, only a vertex placed exactly where it belongs is right
+doenetML: |
+    <mathInput name="n"/><setup><function name="f">x/2</function></setup>
+    <graph><cobwebPolyline name="a" function="$f" numPoints="2" initialPoint="(4,0)" attractThreshold="$n"/></graph>
+    <p name="p">$a.vertices $a.correctVertices</p>
+expect:
+    showsOf: [{ name: p, shows: "(4,0), (0,0) false" }]
+    diagnostics: [{ level: info, marks: 'attractThreshold="$n"' }]
+steps:
+    - { do: drag, name: a, part: 2, to: [4, 2.1], expect: { showsOf: [{ name: p, shows: "(4,0), (4,2.1) false" }] } }
+    - { do: drag, name: a, part: 2, to: [4, 2], expect: { showsOf: [{ name: p, shows: "(4,0), (4,2) true" }] } }
+expectedFailures:
+    js:
+        ref: "#5568, #3949"
+        reason: "the vertex is not right, and there is no info at load"
+        fails:
+            - 'no info at "attractThreshold=\"$n\""'
+            - "after step 2 (drag): p shows"
+    cells:
+        ref: "#5180"
+        reason: "no info at load"
+        fails:
+            - 'no info at "attractThreshold=\"$n\""'
+```
+
 ### cobwebPolyline.adjusted: `numIterationsRequired` is how many iterations a full fraction takes
 
 **Statement.** `fractionCorrectVerticesAdjusted` is the fraction of right vertices out of

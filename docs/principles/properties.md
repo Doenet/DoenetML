@@ -1131,13 +1131,13 @@ expect:
 
 ### PROPERTIES-1.4: `sectionNumber` is the number shown, a text; `ownNumber` is a section's own place, a number
 
-**Rule.** A section, and every component numbered as sections are (a `<problem>`, an `<example>`,
-an item of a list of problems), has two numbers. `sectionNumber` is the number shown, a text: a
-section inside a section includes its parent's number, so the third section in section 2 has
-`sectionNumber` `2.3`. `ownNumber` is its own place among what it is numbered with, as a number:
-`3` for that section. A component that shows no number, such as a `<proof>`, has neither: both are
-blank. To compare or compute with a section's place, use `ownNumber`: as texts, `2.10` doesn't
-come after `2.9`.
+**Rule.** A section, and every component numbered as sections are (a `<problem>`, an `<example>`, an
+item of a list of problems), has two numbers. `sectionNumber` is the number shown, a text: a section
+inside a section includes its parent's number, so the third section in section 2 has `sectionNumber`
+`2.3`. `ownNumber` is its own place among what it is numbered with, as a number: `3` for that
+section. A component that shows no number, such as a `<proof>`, has neither: both are blank. A
+`<proof>` in a list of problems shows one, and has both (section.as-list). To compare or compute
+with a section's place, use `ownNumber`: as texts, `2.10` doesn't come after `2.9`.
 
 **Examples.**
 | Written | Result |
@@ -1150,14 +1150,15 @@ come after `2.9`.
 
 **Exceptions.**
 - What a section is numbered among: PROPERTIES-2.2.
-- Ordering a text against a number is a type mix: VALUES-1.4.
+- Ordering a text against a number is `false`, with a warning: VALUES-1.4.
 
 **Why.** The number shown joins the numbers of the sections around it, so it can't be a number:
 section 2.10 follows 2.9, but the number 2.10 is less than 2.9.
 
 **Related.** PROPERTIES-2.2, PROPERTIES-1.1, VALUES-1.2, VALUES-1.4.
 
-**Status.** Known violation: #3210 (the type mix's warning marks the whole `<boolean>`).
+**Status.** Known violations: #3210 (the warning marks the whole `<boolean>`), #5683 (both cores: a
+`<proof>` in a list of problems has no number).
 
 **Cases.**
 
@@ -1186,7 +1187,7 @@ expect: { shows: "3" }
 ```
 
 ```yaml case
-name: ordering sectionNumber against a number is a type mix
+name: ordering sectionNumber against a number is false, with a warning
 doenetML: <section name="s"/><section name="t"/><p><boolean>$t.sectionNumber > 1</boolean></p>
 expect:
     shows: "false"
@@ -1197,8 +1198,8 @@ expectedFailures:
         ref: "#3210"
         reason: "the warning marks the whole <boolean>"
         fails:
-            - 'after the load: no warning at "$t.sectionNumber"'
-            - 'after the load: unexpected warning doenet-w0204 at "<boolean>$t.sectionNumber >'
+            - 'no warning at "$t.sectionNumber"'
+            - 'unexpected warning doenet-w0204 at "<boolean>$t.sectionNumber > 1</boolean>"'
 ```
 
 ### PROPERTIES-2.2: sections are numbered among themselves, and titled blocks share a counter within their section
