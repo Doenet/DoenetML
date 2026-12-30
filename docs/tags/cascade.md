@@ -348,16 +348,17 @@ steps:
     - { do: submit, name: a3, expect: { shows: "One q1 [answer] q2 [answer] Two q3 [answer] Three q4 [answer] 3 of 3" } }
 ```
 
-### cascade.box-all: `boxAll` draws each section that is a step in a box
+### cascade.box-all: `boxAll` draws each step that is a division in a box
 
-**Statement.** With `boxAll`, each section or problem that is a step of the cascade is drawn in a box, as if
-`boxed` (`section.boxed`) were written on it, but one that writes `boxed="false"`. A section inside a step isn't.
+**Statement.** With `boxAll`, each step of the cascade that is a division (a section, a problem, an `<aside>`)
+is drawn in a box, as if `boxed` (`section.boxed`) were written on it, but one that writes
+`boxed="false"`. A section inside a step isn't, nor one in a nested cascade.
 
 ```yaml case
-name: boxAll boxes the steps that are sections or problems, not a section in one, nor one with boxed false
+name: boxAll boxes the steps that are divisions, one a group puts there too, not a section in one or in a nested cascade, nor one with boxed false
 doenetML: |
-    <cascade boxAll><section name="a"><title>A</title><section name="in"><title>In</title></section></section><problem name="b"><title>B</title></problem><section name="c" boxed="false"><title>C</title></section></cascade>
-expect: { renders: { a: { boxed: true }, in: { boxed: false }, b: { boxed: true }, c: { boxed: false } } }
+    <cascade boxAll><section name="a"><title>A</title><section name="in"><title>In</title></section></section><problem name="b"><title>B</title></problem><section name="c" boxed="false"><title>C</title></section><group><aside name="d"><title>D</title></aside></group><cascade><section name="e"><title>E</title></section></cascade></cascade>
+expect: { renders: { a: { boxed: true }, in: { boxed: false }, b: { boxed: true }, c: { boxed: false }, d: { boxed: true }, e: { boxed: false } } }
 ```
 
 ### cascade.reveal-all: with `revealAll`, every step shows and no message does

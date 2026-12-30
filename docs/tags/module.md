@@ -441,7 +441,7 @@ expectedFailures:
 ```yaml case
 name: a declared asList or isResponse written on the definition, a copy or an extend is one warning at the declaration, and keeps its default
 doenetML: |
-    <module name="n" isResponse="x"><moduleAttributes><text name="isResponse">d</text></moduleAttributes><p name="p">$isResponse</p></module>
+    <module name="n" isResponse="false"><moduleAttributes><text name="isResponse">d</text></moduleAttributes><p name="p">$isResponse</p></module>
     <module name="m"><moduleAttributes><text name="asList">d</text></moduleAttributes><p name="p">$asList</p></module>
     <module name="e" extend="$m" asList="false"/>
 expect:

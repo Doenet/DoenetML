@@ -47,10 +47,12 @@ expectedFailures:
             - "after the load: renders a: depth"
 ```
 
-### paragraphs.title: it is headed by its `<title>`, over what it holds
+### paragraphs.title: it is headed as a section is, by its `<title>` or its name and number, over what it holds
 
-**Statement.** A `<paragraphs>` is headed by its `<title>`, with no number, and then shows its paragraphs.
-`$ps.title` is its title.
+**Statement.** A `<paragraphs>` is headed as a `<section>` is (`section.heading`): by its `<title>` alone, with
+its number and its name only where `includeAutoNumber` and `includeAutoName` ask for them, or, with no
+`<title>`, by "Paragraphs" and its number, which counts the sections beside it (PROPERTIES-2.2). Its
+paragraphs follow. `$ps.title` is its title.
 
 ```yaml case
 name: its heading is its title, its paragraphs follow, and title reads it
@@ -59,4 +61,13 @@ doenetML: |
 expect:
     shows: "Some paragraphs Paragraph 1 Paragraph 2 Some paragraphs"
     renders: { ps: { heading: Some paragraphs } }
+```
+
+```yaml case
+name: an untitled one is headed by its name and number, and a titled one has them only where asked
+doenetML: |
+    <section/><paragraphs name="a"><title>A</title></paragraphs><paragraphs name="b"><p>x</p></paragraphs><paragraphs name="c" includeAutoNumber><title>C</title></paragraphs><paragraphs name="d" includeAutoName includeAutoNumber><title>D</title></paragraphs><p name="p">$a.title, $b.title</p>
+expect:
+    showsOf: [{ name: p, shows: "A, Paragraphs 3" }]
+    renders: { a: { heading: A }, b: { heading: Paragraphs 3 }, c: { heading: 4. C }, d: { heading: "Paragraphs 5: D" } }
 ```

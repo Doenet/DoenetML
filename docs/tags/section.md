@@ -1008,9 +1008,11 @@ expectedFailures:
 
 ### section.content: a section draws its content in the order written
 
-**Statement.** A section draws, under its heading, all it holds, in the order written. A tag that only sets
-something for it, such as a `<stylePalette>`, a `<styleDefinition>` or a `<feedbackDefinition>`, draws nothing,
-wherever it is written, and changes nothing of what else is drawn.
+**Statement.** A section draws, under its heading, what it holds, in the order written: all of it but what is
+hidden (INHERITANCE-1.12), what a section with `asList` leaves out (`section.as-list`) and a child it
+doesn't take (`section.placement`); a closed one draws none (`section.collapsible`). A tag that only sets
+something for it, such as a `<stylePalette>`, a `<styleDefinition>` or a `<feedbackDefinition>`, draws
+nothing, wherever in the section it is written, and changes nothing of what else is drawn.
 
 ```yaml case
 name: a palette, a style definition and a feedback definition draw nothing, and all the rest of the section is drawn

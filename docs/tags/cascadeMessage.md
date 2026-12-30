@@ -15,8 +15,8 @@ What a cascade does with its steps is `cascade.steps`; `cascade.hide-future-sect
 
 **Statement.** While a cascade holds a step back, it shows one message: the next step's own, if it
 has one: a `<cascadeMessage>` directly in it when it is a division (a section, a problem), or, when
-it is a nested cascade, the first of its own messages after its first step, unless it would hold no step
-back once reached, as one of prose; else the first of the
+it is a nested cascade, the first of its own messages that comes after the last step it would show once
+reached, if it would hold a step back then (one of prose wouldn't); else the first of the
 cascade's own messages (those written between or after its steps) that comes after the last step
 shown. So a message between steps shows while the step after it is next, and one at the end shows
 while any step is held back with no other message after the last step shown. Once every step is
@@ -252,6 +252,20 @@ expect: { shows: "q1 [answer] m" }
 steps:
     - { do: typeMath, name: a, value: "1", expect: {} }
     - { do: submit, name: a, expect: { shows: "q1 [answer] q2 q3" } }
+```
+
+```yaml case
+name: a nested cascade's own message is the one after the last step it would show once reached, and with none there, the outer cascade's shows
+doenetML: |
+    <cascade><p>q1 <answer name="a">1</answer></p><cascadeMessage>m</cascadeMessage><cascade><p>q2</p><cascadeMessage>n</cascadeMessage><p>q3 <answer name="b">3</answer></p><cascadeMessage>o</cascadeMessage><p>q4 <answer name="c">4</answer></p><p>q5</p></cascade></cascade>
+expect: { shows: "q1 [answer] o" }
+steps:
+    - { do: typeMath, name: a, value: "1", expect: {} }
+    - { do: submit, name: a, expect: { shows: "q1 [answer] q2 q3 [answer] o" } }
+    - { do: typeMath, name: b, value: "3", expect: {} }
+    - { do: submit, name: b, expect: { shows: "q1 [answer] q2 q3 [answer] q4 [answer]" } }
+    - { do: typeMath, name: a, value: "2", expect: {} }
+    - { do: submit, name: a, expect: { shows: "q1 [answer] m" } }
 ```
 
 ## Placement
