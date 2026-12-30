@@ -7411,18 +7411,22 @@ Several values are a `<list>`, and each math in a list is one entry, whatever it
   part can give full credit, and the warning if none can; and nothing under `not` or with `≠`.
 
   A set isn't one value here: what a set, or a `<periodicSet>`, compared with a list gives is
-  ANSWERS-1.6 and `periodicSet.value`. A text compared with a list of texts (#3541), and one value
-  ordered against a list (`$i < $l`), are open.
+  ANSWERS-1.6 and `periodicSet.value`. A text compared with a list of texts is open (#3541).
+
+  **One value ordered against a list** (`$i < $l`) is ordered against the list's one item. A list
+  that holds several, by the same table, or is written with no items, is the error, with
+  `matchPartial` too, as an ordering earns no part of its credit: the comparison is `false`. A count
+  that can change and may be one is an info.
 - **A function given a list**, or anything else that is many things (`$$f($l)`, `$$f($P.xs)`), takes
   its items as its arguments. An entry, a property of one value, a math, a tuple and a wrapper of
   one are each one argument. A `<group>` of several is not a value: given to a function it is a type
   mismatch, an error, and a blank; collect its maths into a list first. An atom, an ion, a function
   and an interval aren't arguments either, though a `<math>` may hold an atom or an ion
   (REFERENCES-2.2): given to a function, alone or in a list, each is a type mismatch too, and so is
-  a container, such as a `<p>`. A component with no value, such as a circle, is a blank, with a warning
-  (VALUES-1.4). Too many or too few arguments is a warning (an error at the attribute where they are
-  written in an `<evaluate>`'s `input`, evaluate.value), or an info, at load, when a value that can
-  change decides the count. An input that holds one value is one argument whatever is typed in it, so
+  a container, such as a `<p>`. A component with no value, such as a circle, is an error too, with a
+  blank (VALUES-1.4). Too many or too few arguments is a warning (an error at the attribute where
+  they are written in an `<evaluate>`'s `input`, evaluate.value), or an info, at load, when a value
+  that can change decides the count. An input that holds one value is one argument whatever is typed in it, so
   `$$f($t)` of a function of two variables is a warning. A list input given as all of the arguments
   may be empty, too few, so there is an info at the reference (DIAGNOSTICS-2.9).
 - **`<mathInput list>`** (written as a literal) holds a list of maths: `$mi[2]` is an entry. In a
@@ -7454,8 +7458,11 @@ with special cases in every list, operator and answer.
 
 **Related.** LISTS-1.8, LISTS-2.9, VALUES-1.4, ANSWERS-1.8, INTERACTION-1.7, DIAGNOSTICS-2.2.
 
-**Status.** Known violations: #3311 (both cores: a type mismatch is a warning, with no error box),
-#2747 (the JavaScript core: a list where one value is read, a list input bound to a math), #2764 (`list` on an extend or copy of an input), #2825 (a math attribute in
+**Status.** Known violations: #3311 (both cores: a type mismatch is a warning, and one value compared
+with or ordered against a list of several gets no diagnostic, both with no error box), #5719 (the
+cells core: `or` with `matchPartial` gives full credit as soon as a part earns some), #5720 (the
+cells core: one value isn't ordered against a sequence of one whose length comes from a value), #3949
+(the JavaScript core: no info where a value can make a count unusable), #2747 (the JavaScript core: a list where one value is read, a list input bound to a math), #2764 (`list` on an extend or copy of an input), #2825 (a math attribute in
 error shows no error box), #5423 (both cores: too few arguments is an info where what is in an
 argument can change), #4702 (an empty list input given as all of a function's arguments gives no
 info), #4656 (the JavaScript core gives a function an atom's or an ion's symbol, a function or an
@@ -7467,7 +7474,7 @@ center comes from an input), #5353 (the cells core: too few arguments in a point
 function's formula refuses the point or the function), #5354 (the cells core: no warning where the
 function's `variables` is a reference), #5382 (both cores: a point whose `coords` is a list is a
 blank), #5383 (the cells core refuses
-a `numInputs` read from an input, and doesn't follow one read from a number a reader changes). Open: #3541 (a text compared with a list of texts), #3311 (one value ordered against a list).
+a `numInputs` read from an input, and doesn't follow one read from a number a reader changes). Open: #3541 (a text compared with a list of texts).
 
 **Cases.**
 
@@ -7761,6 +7768,80 @@ expectedFailures:
 ```
 
 ```yaml case
+name: one value ordered against a list of one is ordered against its item, and against one of several, or with no items, is an error at the list
+principle: VALUES-1.4
+doenetML: |
+    <mathInput name="i" prefill="1"/><mathInput name="n" prefill="2"/>
+    <p name="p"><boolean>$i &lt; <list>4</list></boolean>|<boolean><list>4</list> >= $i</boolean>|<boolean>$i &lt; <list>5 6</list></boolean>|<boolean><list>7 8</list> > $i</boolean>|<boolean>$i &lt;= <list/></boolean>|<boolean>$i &lt; <list>1 2 <sequence length="$n"/></list></boolean></p>
+    <answer name="a"><award><when matchPartial>$i &lt; <list>9 10</list></when></award></answer>
+expect:
+    showsOf: [{ name: p, shows: "true|true|false ⟦⟧|false ⟦⟧|false ⟦⟧|false ⟦⟧" }]
+    diagnostics:
+        - { level: error, marks: <list>5 6</list> }
+        - { level: error, marks: <list>7 8</list> }
+        - { level: error, marks: <list/> }
+        - { level: error, marks: <list>1 2 <sequence length="$n"/></list> }
+        - { level: info, marks: length="$n" }
+        - { level: error, marks: <list>9 10</list> }
+steps:
+    - { do: typeMath, name: i, value: "6", expect: { showsOf: [{ name: p, shows: "false|false|false ⟦⟧|false ⟦⟧|false ⟦⟧|false ⟦⟧" }] } }
+expectedFailures:
+    js:
+        ref: "#3311, #3949"
+        reason: "no error, and no error box; and no info that a reader can make `$n` no count"
+        fails:
+            - 'after the load: p shows'
+            - 'no error at "<list>5 6</list>"'
+            - 'no error at "<list>7 8</list>"'
+            - 'no error at "<list/>"'
+            - 'no error at "<list>1 2 <sequence length=\"$n\"/></list>"'
+            - 'no info at "length=\"$n\""'
+            - 'no error at "<list>9 10</list>"'
+            - 'after step 1 (typeMath): p shows'
+    cells:
+        ref: "#3311, #3949"
+        reason: "no error, and no error box; and no info that a reader can make `$n` no count"
+        fails:
+            - 'after the load: p shows'
+            - 'no error at "<list>5 6</list>"'
+            - 'no error at "<list>7 8</list>"'
+            - 'no error at "<list/>"'
+            - 'no error at "<list>1 2 <sequence length=\"$n\"/></list>"'
+            - 'no info at "length=\"$n\""'
+            - 'no error at "<list>9 10</list>"'
+            - 'after step 1 (typeMath): p shows'
+```
+
+```yaml case
+name: one value ordered against a list whose count can change, and may be one, is an info at the list
+principle: DIAGNOSTICS-2.9
+doenetML: |
+    <mathInput name="i" prefill="0"/><mathInput name="n" prefill="2"/><setup><sequence name="s" length="$n"/></setup>
+    <p name="p"><boolean>$i &lt; $s</boolean></p>
+expect:
+    showsOf: [{ name: p, shows: "false" }]
+    diagnostics:
+        - { level: info, marks: $s }
+        - { level: info, marks: length="$n" }
+steps:
+    - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: p, shows: "true" }] } }
+expectedFailures:
+    js:
+        ref: "#3311, #3949"
+        reason: "no info at the list; and no info that a reader can make `$n` no count"
+        fails:
+            - 'no info at "$s"'
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3311, #3949, #5720"
+        reason: "no info at the list, and one value isn't ordered against a sequence of one whose length comes from a value; and no info that a reader can make `$n` no count"
+        fails:
+            - 'no info at "$s"'
+            - 'no info at "length=\"$n\""'
+            - 'after step 1 (typeMath): p shows'
+```
+
+```yaml case
 name: an attribute that compares one value with a list of several is read as not written, with an error at the list
 principle: DIAGNOSTICS-2.8
 doenetML: |
@@ -7800,9 +7881,9 @@ doenetML: |
     <answer name="c"><award><when matchPartial>not ($i = <list>1 4</list>)</when></award></answer>
     <answer name="d"><award><when matchPartial>$i != <list>1 5</list></when></award></answer>
     <answer name="e"><award><when matchPartial>$i = <list>1 6</list> or $i = <list>1 7</list></when></award></answer>
-    <p name="p">$b.creditAchieved $d.creditAchieved</p>
+    <p name="p">$b.creditAchieved $d.creditAchieved $e.creditAchieved</p>
 expect:
-    shows: "[] [answer] [answer] [answer] [answer] [answer] 0 0"
+    shows: "[] [answer] [answer] [answer] [answer] [answer] 0 0 0"
     diagnostics:
         - { level: warning, marks: <list>1 2</list> }
         - { level: info, marks: <list>1 3</list> }
@@ -7810,8 +7891,10 @@ expect:
         - { level: warning, marks: <list>1 7</list> }
 steps:
     - { do: typeMath, name: i, value: "7", expect: {} }
-    - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "1 0" }] } }
-    - { do: submit, name: d, expect: { showsOf: [{ name: p, shows: "1 1" }] } }
+    - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "1 0 0" }] } }
+    - { do: submit, name: d, expect: { showsOf: [{ name: p, shows: "1 1 0" }] } }
+    - { do: typeMath, name: i, value: "1", expect: {} }
+    - { do: submit, name: e, expect: { showsOf: [{ name: p, shows: "1 1 0.5" }] } }
 expectedFailures:
     js:
         ref: "#3311"
@@ -7822,13 +7905,14 @@ expectedFailures:
             - 'no warning at "<list>1 6</list>"'
             - 'no warning at "<list>1 7</list>"'
     cells:
-        ref: "#3311"
-        reason: "no warning, and no info, at the list"
+        ref: "#3311, #5719"
+        reason: "no warning, and no info, at the list; `or` gives 1, not the credit of the best part"
         fails:
             - 'no warning at "<list>1 2</list>"'
             - 'no info at "<list>1 3</list>"'
             - 'no warning at "<list>1 6</list>"'
             - 'no warning at "<list>1 7</list>"'
+            - 'after step 5 (submit): p shows'
 ```
 
 ```yaml case
@@ -8378,7 +8462,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a list of paragraphs, groups or labels given to a function is an error at the reference; one of objects with no value is a blank with a warning, beside another argument, in an evaluate and in brackets, and one object is the same
+name: a list of what has no value a function takes is an error at the reference, with a blank there, beside another argument, in an evaluate and in brackets, and one object is the same
 principle: DIAGNOSTICS-2.3
 doenetML: |
     <setup><function name="f" variables="x y">x+y</function><function name="g">x^2</function><circle name="c"/></setup>
@@ -8391,47 +8475,59 @@ doenetML: |
     <p>$$f($cl) | $$f($cl, 3) | <evaluate function="$f" input="$cl"/> | $$f($pp) | $$f($gg) | $$f($pg) | $$f($lb) | $$f($g1) | $g1.numItems</p>
     <p>$$g($c) | <evaluate function="$g" input="$c"/> | $$g(($cl)) | <evaluate function="$g" input="($cl)"/></p>
 expect:
-    shows: "ab 12, 34 a, b 12 ＿ | ＿ + 3 | ＿ | ＿ ⟦⟧ | ＿ ⟦⟧ | ＿ | ＿ ⟦⟧ | ＿ ⟦⟧ | 1 ＿^{2} | ＿^{2} | ＿^{2} | ＿^{2}"
+    shows: "ab 12, 34 a, b 12 ＿ ⟦⟧ | ＿ + 3 ⟦⟧ | ＿ ⟦⟧ | ＿ ⟦⟧ | ＿ ⟦⟧ | ＿ ⟦⟧ | ＿ ⟦⟧ | ＿ ⟦⟧ | 1 ＿^{2} ⟦⟧ | ＿^{2} ⟦⟧ | ＿^{2} ⟦⟧ | ＿^{2} ⟦⟧"
     diagnostics:
-        - { level: warning, marks: "$cl", quotes: ["$cl"], code: doenet-w0203 }
-        - { level: warning, marks: "$cl", quotes: ["$cl"], code: doenet-w0203 }
-        - { level: warning, marks: "$cl", quotes: ["$cl"], code: doenet-w0203 }
+        - { level: error, marks: "$cl", quotes: ["$cl"] }
+        - { level: error, marks: "$cl", quotes: ["$cl"] }
+        - { level: error, marks: "$cl", quotes: ["$cl"] }
         - { level: error, marks: "$pp", quotes: ["$pp"] }
         - { level: error, marks: "$gg", quotes: ["$gg"] }
-        - { level: warning, marks: "$pg", quotes: ["$pg"], code: doenet-w0203 }
+        - { level: error, marks: "$pg", quotes: ["$pg"] }
         - { level: error, marks: "$lb", quotes: ["$lb"] }
         - { level: error, marks: "$g1", quotes: ["$g1"] }
-        - { level: warning, marks: "$c", quotes: ["$c"], code: doenet-w0203 }
-        - { level: warning, marks: "$c", quotes: ["$c"], code: doenet-w0203 }
-        - { level: warning, marks: "$cl", quotes: ["$cl"], code: doenet-w0203 }
-        - { level: warning, marks: "$cl", quotes: ["$cl"], code: doenet-w0203 }
+        - { level: error, marks: "$c", quotes: ["$c"] }
+        - { level: error, marks: "$c", quotes: ["$c"] }
+        - { level: error, marks: "$cl", quotes: ["$cl"] }
+        - { level: error, marks: "$cl", quotes: ["$cl"] }
 expectedFailures:
     js:
         ref: "#3311, #3312"
         reason: "a warning, with no error box; no commas between the groups, or between the labels"
         fails:
             - 'after the load: shows'
+            - 'no error at "$cl"'
             - 'no error at "$pp"'
             - 'no error at "$gg"'
+            - 'no error at "$pg"'
             - 'no error at "$lb"'
             - 'no error at "$g1"'
+            - 'no error at "$c"'
+            - 'unexpected warning doenet-w0203 at "$cl"'
             - 'unexpected warning doenet-w0203 at "$pp"'
             - 'unexpected warning doenet-w0203 at "$gg"'
+            - 'unexpected warning doenet-w0203 at "$pg"'
             - 'unexpected warning doenet-w0203 at "$lb"'
             - 'unexpected warning doenet-w0203 at "$g1"'
+            - 'unexpected warning doenet-w0203 at "$c"'
     cells:
         ref: "#3311"
         reason: "a warning, with no error box"
         fails:
             - 'after the load: shows'
+            - 'no error at "$cl"'
             - 'no error at "$pp"'
             - 'no error at "$gg"'
+            - 'no error at "$pg"'
             - 'no error at "$lb"'
             - 'no error at "$g1"'
+            - 'no error at "$c"'
+            - 'unexpected warning doenet-w0203 at "$cl"'
             - 'unexpected warning doenet-w0203 at "$pp"'
             - 'unexpected warning doenet-w0203 at "$gg"'
+            - 'unexpected warning doenet-w0203 at "$pg"'
             - 'unexpected warning doenet-w0203 at "$lb"'
             - 'unexpected warning doenet-w0203 at "$g1"'
+            - 'unexpected warning doenet-w0203 at "$c"'
 ```
 
 ```yaml case

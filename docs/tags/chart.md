@@ -1843,7 +1843,7 @@ infinite, isn't counted, a warning at it, or at the tag it is in for text (DIAGN
 bins that isn't a whole number from 1 to 1000, cut points that decrease or that aren't numbers) is
 an error at it, read as not written (DIAGNOSTICS-2.8). A value outside the cut points written is in no
 bin, an info at it, or at the tag it is in for text: an author may mean to show only the main part of
-the data, and a warning is for what can never be right. `categories` and `barWidth` do nothing, a
+the data. `categories` and `barWidth` do nothing, a
 warning at each, and `$c.categories` is empty.
 
 ```yaml case
