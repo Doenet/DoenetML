@@ -253,6 +253,10 @@ pub(in crate::build) struct Builder<'c> {
     /// Bare copies of a collect, given copies of what it gathers once it
     /// is expanded: (copy, collect, scope) (CORE-REQUESTS row 97).
     pub(in crate::build) collect_copies: Vec<(CompIdx, CompIdx, ScopeId)>,
+    /// Each curve a collect gathers into a graph, with its original and
+    /// the collect: sampled again over that graph once every prop has its
+    /// source (`sampled_in_graph`, #4910).
+    pub(in crate::build) sampled_copies: Vec<(CompIdx, CompIdx, CompIdx)>,
     /// Each shown copy of a point list whose points are another's
     /// (`$v` of `<list name="v" extend="$g.vertices"/>`), and that list:
     /// its children are copies of the list's once those exist.
@@ -983,6 +987,7 @@ impl<'c> Builder<'c> {
             rows_waiting: Vec::new(),
             op_scratch: Vec::new(),
             collect_copies: Vec::new(),
+            sampled_copies: Vec::new(),
             point_copies: Vec::new(),
             choice_insts: Vec::new(),
             comp_choice: HashMap::default(),
@@ -1849,6 +1854,9 @@ impl<'c> Builder<'c> {
             }
         }
         self.number_list_copies()?;
+        for (copy, original, collect) in std::mem::take(&mut self.sampled_copies) {
+            self.sampled_in_graph(copy, original, collect);
+        }
         self.take_targets(&without);
         self.aggregate_sources()?;
         self.hold_all()

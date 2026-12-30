@@ -1585,14 +1585,6 @@ expect:
         "c[1]": { extent: [0, 100] }
         "c[2]": { extent: [null, null] }
         "c[3]": { extent: [20, 100] }
-expectedFailures:
-    cells:
-        ref: "#4910"
-        reason: "each is cut to -10 to 10, a graph's default bounds"
-        fails:
-            - "after the load: renders c[1]: extent"
-            - "after the load: renders c[2]: extent"
-            - "after the load: renders c[3]: extent"
 ```
 
 ```yaml case
@@ -1606,13 +1598,6 @@ expect:
     renders:
         "c[1]": { extent: [0, 100] }
         "d[1]": { extent: [0, 100] }
-expectedFailures:
-    cells:
-        ref: "#4910"
-        reason: "each is cut off near 10, a graph's default edge"
-        fails:
-            - "after the load: renders c[1]: extent"
-            - "after the load: renders d[1]: extent"
 ```
 
 ```yaml case
