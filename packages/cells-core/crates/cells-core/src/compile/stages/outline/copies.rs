@@ -404,8 +404,9 @@ impl Outlining<'_> {
             // A name every option of a select holds, read whole through
             // a pick (`<problem extend="$s.problem"/>`): as a pick of
             // several, each option a copy of what it names (#3894).
+            // A name in a select is a part of it, shown though the select
+            // is hidden (INHERITANCE-2.4): no whole pick's `hide`.
             None if let Some((st, x, k, xs)) = self.named_in_each_option(p) => {
-                self.settled.pick_copies.insert((t, e), p);
                 self.ar.ref_mut(p).steps.pop();
                 return self.copy_pick_of_several(t, e, p, (st, x), k, Some(&xs));
             }
@@ -4126,9 +4127,17 @@ impl Outlining<'_> {
                     Step::Iface(..) => k + 1 == plan.steps.len(),
                     _ => false,
                 });
+            // So is a name in a pick of a select by a literal index
+            // (`$s[1].g`, #5627), read through the pick.
+            let pick_iface = matches!(&plan.steps[..],
+                [.., Step::Item(Collection::Picks, ip), Step::Iface(c, path)]
+                    if ip.constant_value().is_some()
+                        && !path.is_empty()
+                        && !self.settled.choices[c.index()].reactive);
             if has_index
                 && !through_iteration
                 && !iface_index
+                && !pick_iface
                 && !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
             {
                 return None;
@@ -4189,6 +4198,27 @@ impl Outlining<'_> {
                     });
                 return (shown && all).then_some((p, Role::Group.ty()));
             }
+            // An interface name of a select every option of which names a
+            // container of one type (`$s.g`, a graph): a copy of it, as
+            // `<graph extend="$s.g"/>` is, its pick read where the copy is
+            // (CHOICES-1.5, #5627).
+            if let Some(Step::Iface(cid, path)) = self.ar.refs[p.index()].steps.last()
+                && !path.is_empty()
+                && !self.settled.choices[cid.index()].reactive
+            {
+                let (cid, path) = (*cid, path.clone());
+                let shown = owner.is_none_or(|o| {
+                    let ty = self.outlined(t).elems[o.index()].component_type;
+                    ty.container() || ty.plays(Role::Root)
+                });
+                let ty = self.rd().iface_join(cid, &path)?;
+                return (shown
+                    && ty.container()
+                    && !ty.copyable()
+                    && ty.def().machinery.is_none()
+                    && ty.structure_kind().is_none())
+                .then_some((p, Role::Group.ty()));
+            }
             let (rt, r) = if through_iteration {
                 match self.rd().ref_target(&self.ar, t, p).ok()? {
                     (Some(_), Some(at)) => at,
@@ -4233,10 +4263,16 @@ impl Outlining<'_> {
         let e = self
             .push_elem(t, NodeId::NONE, component_type, StrId::NONE, scope)
             .expect("an element with no name is no duplicate");
+        // One of a select's interface name is planned as an extend written
+        // with nothing of its own is (#5627): no clone of one element.
+        let of_select = matches!(
+            self.ar.refs[p.index()].steps.last(),
+            Some(Step::Iface(cid, _)) if !self.settled.choices[cid.index()].reactive
+        );
         {
             let el = &mut self.outlined_mut(t).elems[e.index()];
             el.extend = Some(p);
-            el.cloned = true;
+            el.cloned = !of_select;
             el.clones_pending = true;
         }
         record_read(&mut self.work.reads, t, e, p);

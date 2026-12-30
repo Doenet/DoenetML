@@ -1717,6 +1717,11 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         SymKind::FractionPart { den } => {
             out[0] = handle(v(0)).map_or(f64::NAN, |h| engine.fraction_part(h, den).to_value());
         }
+        SymKind::FractionOf => {
+            out[0] = engine
+                .fraction_of_parts(handle(v(0)), handle(v(1)))
+                .to_value();
+        }
         SymKind::SampleTape { .. } => unreachable!("tapes run in step_sym"),
         SymKind::StyleText { .. } => unreachable!("style texts run in step_sym"),
         // math-operators group

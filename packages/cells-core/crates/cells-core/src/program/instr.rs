@@ -492,6 +492,12 @@ pub enum SymKind {
         /// The denominator rather than the numerator.
         den: bool,
     },
+    /// The fraction input 0 over input 1, two math cells, as a
+    /// `<fractionInput>`'s value is: the blank while both are
+    /// ([`Engine::fraction_of_parts`](crate::sym::Engine::fraction_of_parts)).
+    /// Its inverse writes each the numerator and the denominator of what
+    /// is asked, as its boxes split it (#4905).
+    FractionOf,
     // A list over a math value (ADR 0063).
     /// Entry `k` (input 1) of the value input 0 holds, read as a list's
     /// entries: a list's item, else the value itself as entry 1 (a tuple
@@ -1991,6 +1997,8 @@ impl SymKind {
                 remembers: true, ..
             } => 0b11,
             SymKind::MatrixSize { .. } | SymKind::FractionPart { .. } => 1,
+            // A fraction input's value writes its two boxes (#4905).
+            SymKind::FractionOf => 0b11,
             // A made row's anchor, the sort's list of them (#4378).
             SymKind::RowAnchor => 1,
             // A matrix input's boxes, not its size (#4549).
@@ -2296,6 +2304,7 @@ impl SymKind {
                 | SymKind::Tuple { .. }
                 | SymKind::ListOf { .. }
                 | SymKind::FractionPart { .. }
+                | SymKind::FractionOf
                 | SymKind::TextAsMath
                 | SymKind::TextAsMathIn(_)
                 | SymKind::TextListAsMath
@@ -2543,6 +2552,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::ListOfMath | SymKind::ListOfProducts { .. }) => usize::MAX,
             OpSpec::Sym(SymKind::MatrixSize { remembers, .. }) => 1 + 2 * *remembers as usize,
             OpSpec::Sym(SymKind::FractionPart { .. }) => 1,
+            OpSpec::Sym(SymKind::FractionOf) => 2,
             OpSpec::Sym(SymKind::RowAnchor) => 2,
             OpSpec::Sym(SymKind::TextEquals { .. }) => 2,
             OpSpec::Sym(SymKind::TextListEquals { typed, n, .. }) => {
@@ -3067,6 +3077,7 @@ mod arity {
             OpSpec::Sym(SymKind::Column { k: 1 }),
             OpSpec::Sym(SymKind::Tuple { n: 2, kinds: 0 }),
             OpSpec::Sym(SymKind::FractionPart { den: true }),
+            OpSpec::Sym(SymKind::FractionOf),
             OpSpec::Sym(SymKind::RowAnchor),
             OpSpec::Sym(SymKind::LineCoeffs),
             OpSpec::Sym(SymKind::FitPoints),
@@ -3270,6 +3281,7 @@ mod arity {
                     SymKind::LineCoeffs => 53,
                     SymKind::Tuple { .. } => 54,
                     SymKind::FractionPart { .. } => 55,
+                    SymKind::FractionOf => 172,
                     SymKind::RowAnchor => 169,
                     SymKind::TextAsNumber { .. } => 56,
                     SymKind::TextAsMath => 57,
@@ -3385,7 +3397,7 @@ mod arity {
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 200;
+    const N_TAGS: usize = 201;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.

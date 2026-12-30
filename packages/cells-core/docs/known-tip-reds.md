@@ -134,6 +134,22 @@ Confirmed fixed since pass 21: interaction "an entry equal to the value…"; sub
 
 A debug wasm (pkg-test) stops on `seal/types.rs:320`, a `debug_assert`, in about 11 cases that load on the release wasm. Run the cases on `pkg`.
 
+## Pass 47 (dde9ec76e; markers on ee4be9ef7)
+
+- Cargo 3969/0 (batched); fmt and clippy clean; `capabilities-check.mjs` passes since P2's 14385a82c.
+  doenetml-core 292/292; events 146/146; worker.test 87/87; docs examples 4937/4937.
+- Principles 30618/30618. On cells, after rebuilding the release wasm at ee4be9ef7:
+  - label.md "a label for an answer names the choice input the answer makes" passes; its marker,
+    indented two spaces, defeated unmark.py and was lifted by hand.
+  - chart.md "a pie's slices take consecutive styles…": cells now gives w0150 at the chart, as JS does,
+    where the spec wants it at the negative value. Same gap (#5581); re-recorded.
+  - interaction.md (cobwebPolyline attractThreshold) and circle.md stale entries were gone on the tip.
+- Reloads: 28 marked cases fail at a reload, down from 35 (7 fixed). Each also fails before its first
+  reload.
+- Markers on ee4be9ef7: 1,324 of 8,908 (1,313 to do, 11 accepted), from 1,464 at Pass 46 (the baseline
+  after #5194 is 740). The JavaScript core: 2,989.
+- No newer checkpoint than 6e0d7bb9e on `claude/cells-exit-ci`.
+
 ## Pass 46 (a3e6824f2; markers on 83cee54c2)
 
 - Paused by the maintainer from 00:30 to 13:20; restarted on a3e6824f2.

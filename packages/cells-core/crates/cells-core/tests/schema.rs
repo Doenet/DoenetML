@@ -45,10 +45,14 @@ fn names(schema: &Value, key: &str) -> HashMap<String, Vec<String>> {
 
 /// A document holding `<tag>` with `attr` written: for `<document>`, the
 /// root itself, since one written inside another is a container that
-/// reads none of the root's attributes (CORE-REQUESTS 54).
+/// reads none of the root's attributes (CORE-REQUESTS 54). For an
+/// `<option>`, one in a `<select>`, which reads how often it picks it
+/// (`selectWeight`): written where no select is, nothing reads that.
 fn with_attr(tag: &str, attr: &str) -> cells_core::dast::Dast {
     if tag == "document" {
         build([Node::Element(el(tag).attr(attr, "1"))])
+    } else if tag == "option" {
+        document([el("select").child(el(tag).attr(attr, "1"))])
     } else {
         document([el(tag).attr(attr, "1")])
     }

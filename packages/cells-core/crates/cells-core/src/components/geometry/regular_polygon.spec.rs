@@ -144,6 +144,8 @@ spec! {
         doenet r#"<number name="k">5</number>
                   <graph><regularPolygon name="p" numVertices="$k"/></graph>
                   <mathInput name="n" bindValueTo="$p.numVertices"/>"#;
+        // A reader writes the count through the input (DIAGNOSTICS-2.9).
+        diagnostics["cells-setting-default"]
         expect { "p.numVertices" = 5 }
         request { "n.value" = 8 }
         expect { "k.value" = 8, "p.numVertices" = 8, "p[3].coords" = (0, 1) }

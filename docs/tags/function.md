@@ -820,11 +820,6 @@ expectedFailures:
         fails:
             - 'no info at "numOutputs=\"$n\""'
             - "after step 1 (typeMath): p shows"
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "numOutputs=\"$n\""'
 ```
 
 ```yaml case
@@ -847,10 +842,9 @@ expectedFailures:
             - "after step 1 (typeMath): p shows"
             - "after step 2 (typeMath): p shows"
     cells:
-        ref: "#5180, #5422"
-        reason: "no info at load where a reader could cause it, and numOutputs gives the count written"
+        ref: "#5422"
+        reason: "numOutputs gives the count written"
         fails:
-            - 'no info at "numOutputs=\"2\""'
             - "after step 1 (typeMath): p shows"
             - "after step 2 (typeMath): p shows"
 ```
@@ -2199,11 +2193,6 @@ steps:
 expectedFailures:
     js:
         ref: "#3949"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "xScale=\"$s\""'
-    cells:
-        ref: "#5180"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "xScale=\"$s\""'

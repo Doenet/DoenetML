@@ -248,6 +248,17 @@ impl Seal<'_> {
             }
             let mut failure = None;
             for name in &self.choice_seals[cid].used {
+                // A name that names a component in error in a branch:
+                // that error is the one cause, and a reference reading it
+                // reports nothing more and shows a blank (DIAGNOSTICS-2.4,
+                // #4671).
+                if let Some((mark, node)) = self.boxed_in_a_branch(ChoiceId::from_index(cid), name)
+                {
+                    return Err(Failure {
+                        error: Error::BoxedReferent(self.written(mark)),
+                        node: Some(node),
+                    });
+                }
                 // Read whole or by index by a reference not boxed yet: the
                 // error, at that reference; a prop is read in every branch.
                 let whole_ref = items_differ
@@ -1170,6 +1181,88 @@ impl Seal<'_> {
             .map(|r| self.holder(r.node))
             .filter(|&(_, at)| !boxed.contains(&at))
             .collect()
+    }
+
+    /// A reference written that uses interface name `name` of choice
+    /// `cid`, with what its error boxes, where the name names a collect in
+    /// error in a branch (no `componentType`: it gathers nothing) and a
+    /// collection in every other: a collection whose items can't be read,
+    /// the collect's error the one cause. None where it names none, where
+    /// another branch's is no collection (the every-branch error stands),
+    /// or where no reference not boxed already uses it.
+    fn boxed_in_a_branch(&self, cid: ChoiceId, name: &str) -> Option<(NodeId, NodeId)> {
+        let path = self.choice_seals[cid.index()]
+            .used_at
+            .keys()
+            .find(|p| self.names.path_text(p) == name);
+        let hit = |b: TemplateId| match path {
+            Some(path) if !path.is_empty() => match self.names.at_path(b, path) {
+                NameHit::One(x) => Some(x),
+                _ => None,
+            },
+            Some(_) => None,
+            None => match self.names.at(b, ROOT_SCOPE, name) {
+                NameHit::One(x) => Some(self.stands_for(b, x).1),
+                _ => self.through_unnamed_choice(b, name),
+            },
+        };
+        let def = &self.choices[cid.index()];
+        let mut in_error = false;
+        for &b in &def.branches {
+            in_error |= self.collect_or_collection(b, hit(b)?, name, 0)?;
+        }
+        in_error.then(|| self.reference_using(cid, name)).flatten()
+    }
+
+    /// What element `x` of template `b`, named `name` in a branch, is to
+    /// [`Self::boxed_in_a_branch`]: Some(true) a collect in error, or an
+    /// unnamed choice holding one beside collections; Some(false) a
+    /// collection, or such a choice of collections; None anything else.
+    fn collect_or_collection(
+        &self,
+        b: TemplateId,
+        x: ElemId,
+        name: &str,
+        depth: u32,
+    ) -> Option<bool> {
+        if self.collect_in_error(b, x) {
+            return Some(true);
+        }
+        let row = self.view(b).row(x);
+        if let Body::Choice(icid) = row.body
+            && row.name == StrId::NONE
+            && depth < 8
+        {
+            let mut in_error = false;
+            for &ib in &self.choices[icid.index()].branches {
+                let NameHit::One(z) = self.names.at(ib, ROOT_SCOPE, name) else {
+                    return None;
+                };
+                in_error |= self.collect_or_collection(ib, z, name, depth + 1)?;
+            }
+            return Some(in_error);
+        }
+        self.collection_item(b, x).map(|_| false)
+    }
+
+    /// Whether element `x` of template `b` is a collect in error for want
+    /// of a `componentType`: one whose settling failed, or the box made of
+    /// one.
+    fn collect_in_error(&self, b: TemplateId, x: ElemId) -> bool {
+        let row = self.view(b).row(x);
+        let settles = matches!(
+            row.component_type.def().settle,
+            Some(crate::components::Settle::CollectsByAttr(..))
+        );
+        let failed = settles && !matches!(row.body, Body::Collect { .. }) && row.extend.is_none();
+        let node = row.node;
+        let boxed = self.view(b).is_box(x)
+            && node != NodeId::NONE
+            && self.dast.kind(node) == NodeKind::Element
+            && self.dast.str(node).eq_ignore_ascii_case("collect")
+            && self.dast.attr_peek(node, "componentType").is_none()
+            && self.dast.extend_attr_count(node) == 0;
+        failed || boxed
     }
 
     /// The nodes of the elements boxed already.

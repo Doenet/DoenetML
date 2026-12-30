@@ -1246,6 +1246,15 @@ fn plan_and_check<T>(
                 errors.push(Diagnostic::warning(code, Some(*mark), f.error.to_string()));
                 continue;
             }
+            // A reference that reads a component in error, boxing only
+            // itself: it names nothing from now on, reports nothing, and
+            // shows the blank (DIAGNOSTICS-2.4, DIAGNOSTICS-2.5, #4671).
+            if let (Error::BoxedReferent(_), Some(n)) = (&f.error, f.node)
+                && dast.kind(n) == NodeKind::Macro
+                && naming_nothing.insert(n)
+            {
+                continue;
+            }
             let node = f.node.filter(|n| boxed.insert(*n));
             // A cycle is marked at each reference written on it and
             // boxes each component on it (NAMES-1.7, DIAGNOSTICS-2.5).

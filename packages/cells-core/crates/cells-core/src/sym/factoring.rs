@@ -31,6 +31,9 @@ pub struct FactoringOpts {
     pub error_is_absolute: bool,
     /// `includeErrorInNumberExponents`.
     pub error_in_exponents: bool,
+    /// `numSignErrorsMatched`: how many sign errors the first comparison
+    /// forgives, as the current core's.
+    pub sign_errors: u8,
 }
 
 /// Whether `a` and `b` have the same factoring in the variable `var`.
@@ -40,6 +43,7 @@ pub(crate) fn same_factoring(a: &Expr, b: &Expr, var: &str, opts: FactoringOpts)
         allowed_error_bits: opts.allowed_error_bits,
         error_is_absolute: opts.error_is_absolute,
         error_in_exponents: opts.error_in_exponents,
+        sign_errors: opts.sign_errors,
         ..CompareOpts::default()
     };
     if check_equality(a, b, within_error, &eq) != 1.0 {

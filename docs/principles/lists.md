@@ -3134,8 +3134,8 @@ expectedFailures:
             - 'unexpected warning doenet-w0200 at "$c.value"'
             - 'unexpected warning doenet-w0200 at "$c.text"'
     cells:
-        ref: "#4176, #4378, #3822, #5180, #3798, #3494"
-        reason: "a property after an index other than value, text, latex, number, hide or hidden is refused (displayDigits, fixed, anchor, and math on sortIndices), a repeat over the operator's results has no number on its values, a property of the operator itself is not an error, and an index past an end that can change has no info; no info at load where a reader could cause it"
+        ref: "#4176, #4378, #3822, #3798, #3494"
+        reason: "a property after an index other than value, text, latex, number, hide or hidden shows its operator's value, not its result's (displayDigits on text, math on sortIndices), a repeat over the operator's results has no number on its values, and a property of the operator itself is not an error"
         fails:
             - "after the load: shows"
             - "after step 1 (typeMath): shows"
@@ -3144,12 +3144,6 @@ expectedFailures:
             - "after step 4 (typeMath): shows"
             - 'no error at "$c.displayDigits"'
             - 'no error at "$c.styleNumber"'
-            - 'no info at "$c[2].displayDigits"'
-            - 'no info at "$c[2].fixed"'
-            - 'no info at "$c[2].hidden"'
-            - 'no info at "$c[2].styleNumber"'
-            - 'no info at "$c[2].anchor"'
-            - 'no info at "$c[1].fixed"'
 ```
 
 ```yaml case

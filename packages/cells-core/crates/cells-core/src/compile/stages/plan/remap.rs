@@ -719,6 +719,10 @@ impl Planning<'_> {
         {
             return;
         }
+        if let Some(error) = self.inline_answer_copy_error(t, ne) {
+            self.box_in_place(t, ne, error);
+            return;
+        }
         let mut remap = Remap::new(*self.rd, maps, true);
         if let (Some(from), Some(to)) = (self.rd.in_graph(wt, w), self.rd.in_graph(t, ne))
             && !remap.copied(from)

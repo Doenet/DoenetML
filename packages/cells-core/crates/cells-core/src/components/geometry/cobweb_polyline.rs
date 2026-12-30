@@ -332,10 +332,23 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     let at_least = wiring.hidden(Source::computed_k(OpSpec::Max, given_n, 0.0));
     let live = wiring.hidden(Source::computed_k(OpSpec::Min, at_least, cap as f64));
-    let threshold = wiring.hidden_wire(
-        Wire::attr(attr::attractThreshold, attrs.attractThreshold.clone())
-            .unwrap_or_else(|| Wire::constant(0.5)),
+    // A negative threshold is read as not written, and one asked for
+    // refused (INTERACTION-2.5, #5605).
+    super::threshold_checks(
+        ctx,
+        None,
+        "attractThreshold",
+        attrs.attractThreshold.as_ref(),
+        // Its blank info is its own already.
+        false,
     );
+    let threshold = match Wire::attr(attr::attractThreshold, attrs.attractThreshold.clone()) {
+        Some(w) => {
+            let given = wiring.hidden_wire(w);
+            wiring.hidden(Source::computed_k(OpSpec::NonNegTo, given, 0.5))
+        }
+        None => wiring.hidden_wire(Wire::constant(0.5)),
+    };
 
     // The function as an evaluation reads it: its domain and one piece;
     // and its curve, sampled over the graph's x-range cut to its domain.

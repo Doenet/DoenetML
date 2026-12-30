@@ -2595,6 +2595,22 @@ impl<'a> SourceReader<'a> {
                             let (fixed, length) = self.list_counted_by_input(rt, *x)?;
                             (at > fixed as i64).then_some(length)
                         }),
+                    // A property after an entry of a list operator's results
+                    // (`$c[2].fixed`), whose count a reader sets through its
+                    // operands (#5180).
+                    ([Step::Elem(x), Step::Item(Collection::Items, ip)], true)
+                        if ip.constant_value().is_some() && plan.prop.is_some() =>
+                    {
+                        self.results_counted_by_input(rt, *x, 0)
+                    }
+                    // One the plan reads off the operator itself (`$c[2].hidden`).
+                    ([Step::Elem(x)], true)
+                        if plan.prop.is_some()
+                            && self.dast.macro_has_index(m)
+                            && self.elem(rt, *x).component_type.live_len().is_some() =>
+                    {
+                        self.results_counted_by_input(rt, *x, 0)
+                    }
                     // Past what a collect's group always holds (#3798).
                     ([Step::Elem(x), Step::Item(Collection::Gathered, ip)], true) => (|| {
                         let at = ip.constant_value()?;
@@ -2955,6 +2971,43 @@ impl<'a> SourceReader<'a> {
             self.reads_input(self.template_up(t, hops), e, 0)
                 .then(|| d.strings.get(d.macro_path(m)[0]).to_string())
         })
+    }
+
+    /// The input whose value sets how many results element `x` of template
+    /// `t` gives: a count attribute it reads from one (`length="$n"`), or,
+    /// for a list operator whose content is one reference, that of what
+    /// the reference names, `depth` read through.
+    fn results_counted_by_input(&self, t: TemplateId, x: ElemId, depth: u32) -> Option<String> {
+        let el = self.elem(t, x);
+        if let Some(count) = self.count_attrs(el.component_type)
+            && let Some(length) = self.length_from_input(t, x, count)
+        {
+            return Some(length);
+        }
+        let d = self.dast;
+        if depth >= 8
+            || el.node == NodeId::NONE
+            || el.extend.is_some()
+            || d.kind(el.node) != NodeKind::Element
+            || el.component_type.live_len().is_none()
+        {
+            return None;
+        }
+        let mut content = d
+            .children(el.node)
+            .iter()
+            .copied()
+            .filter(|&k| !(d.kind(k) == NodeKind::Text && d.str(k).trim().is_empty()));
+        let (Some(k), None) = (content.next(), content.next()) else {
+            return None;
+        };
+        if d.kind(k) != NodeKind::Macro || d.macro_path(k).len() != 1 || d.macro_has_index(k) {
+            return None;
+        }
+        let (hops, e) = self
+            .lookup_in_doc(t, el.name_scope, d.macro_path(k)[0], 0, k)
+            .ok()??;
+        self.results_counted_by_input(self.template_up(t, hops), e, depth + 1)
     }
 
     /// How many entries text written in a list makes.
@@ -3342,6 +3395,10 @@ impl<'a> SourceReader<'a> {
 
     /// Whether element `el`, a value, is what some input's `bindValueTo`
     /// names whole (`<mathInput bindValueTo="$n"/>`): a reader sets it.
+    /// So too one an element's attribute names whole where an input is
+    /// bound to that attribute's prop (`<angle name="a" radians="$m"/>`
+    /// and `<mathInput>$a.radians</mathInput>`): the input's change
+    /// passes to it.
     fn bound_by_input(&self, el: &Elem) -> bool {
         let d = self.dast;
         if el.node == NodeId::NONE
@@ -3354,6 +3411,7 @@ impl<'a> SourceReader<'a> {
         }
         let names = self.settled.bound_by_input.get_or_init(|| {
             let mut names = crate::fx::HashSet::default();
+            let mut props = Vec::new();
             for n in NodeId::below(d.len()) {
                 if d.kind(n) != NodeKind::Element
                     || !crate::components::ComponentType::from_tag(d.str(n))
@@ -3361,13 +3419,56 @@ impl<'a> SourceReader<'a> {
                 {
                     continue;
                 }
-                if let Some(a) = d.attr_peek(n, "bindValueTo")
-                    && let [m] = d.attr_children(a)
+                // What it is bound to: `bindValueTo`, or a reference alone
+                // as its content.
+                let bound = match d.attr_peek(n, "bindValueTo") {
+                    Some(a) => d.attr_children(a),
+                    None => d.children(n),
+                };
+                let bound: Vec<NodeId> = bound
+                    .iter()
+                    .copied()
+                    .filter(|&c| !(d.kind(c) == NodeKind::Text && d.str(c).trim().is_empty()))
+                    .collect();
+                let &[m] = &bound[..] else { continue };
+                if d.kind(m) != NodeKind::Macro || d.macro_has_index(m) {
+                    continue;
+                }
+                match d.macro_path(m) {
+                    [name] => {
+                        names.insert(*name);
+                    }
+                    [name, prop] => props.push((*name, *prop)),
+                    _ => {}
+                }
+            }
+            // An element's attribute an input changes through its prop,
+            // which names a value whole: that value.
+            for (name, prop) in props {
+                let name = d.strings.get(name).trim();
+                let prop = d.strings.get(prop).trim();
+                let mut found = NodeId::below(d.len()).filter(|&x| {
+                    d.kind(x) == NodeKind::Element
+                        && d.attr_peek(x, "name").is_some_and(|a| {
+                            matches!(d.attr_children(a), &[k]
+                                if d.kind(k) == NodeKind::Text && d.str(k).trim() == name)
+                        })
+                });
+                let (Some(x), None) = (found.next(), found.next()) else {
+                    continue;
+                };
+                let Some(a) = d
+                    .attrs(x)
+                    .find(|&a| d.attr_name(a).eq_ignore_ascii_case(prop))
+                else {
+                    continue;
+                };
+                if let [m] = d.attr_children(a)
                     && d.kind(*m) == NodeKind::Macro
-                    && let [name] = d.macro_path(*m)
                     && !d.macro_has_index(*m)
+                    && let [target] = d.macro_path(*m)
                 {
-                    names.insert(*name);
+                    names.insert(*target);
                 }
             }
             names
@@ -8177,6 +8278,12 @@ impl<'a> SourceReader<'a> {
                     }
                     return Err(Error::NotIndexable(display.to_string()));
                 };
+                // An index into a collect that gathers nothing, in error:
+                // that error is the one cause, and the reference shows the
+                // blank (DIAGNOSTICS-2.4, #4671).
+                if self.collects_nothing(cur_t, e) {
+                    return Ok(ar.push_ref(RefPlan::nothing(m)));
+                }
                 // `$p[2]`: a coordinate of a point (a `<math>` may be one).
                 let ek = self.outlined_elem(cur_t, e)?.component_type;
                 // `$c[2][1]`: an entry of a list a collect gathers whole
@@ -11282,9 +11389,38 @@ impl<'a> SourceReader<'a> {
         Ok(Some((tpl, x)))
     }
 
+    /// Whether interface path `id` of choice `cid` names, in some branch,
+    /// a collect whose settling failed, so it gathers nothing and is in
+    /// error.
+    fn iface_collects_nothing(&self, cid: ChoiceId, id: &[NameId]) -> bool {
+        self.choice(cid)
+            .branches
+            .iter()
+            .any(|&b| match self.iface_hit(b, id) {
+                NameHit::One(x) => self.collects_nothing(b, x),
+                _ => false,
+            })
+    }
+
+    /// Whether element `e` of template `t` is a collect whose settling
+    /// failed (no `componentType`, or one written with a reference), so it
+    /// gathers nothing and is in error; boxed once planned.
+    fn collects_nothing(&self, t: TemplateId, e: ElemId) -> bool {
+        let el = &self.outlined(t).elems[e.index()];
+        matches!(
+            el.component_type.def().settle,
+            Some(crate::components::Settle::CollectsByAttr(..))
+        ) && !matches!(el.body, Body::Collect { .. })
+            && el.extend.is_none()
+    }
+
     /// The type interface path `id` of choice `cid` joins at over the
     /// branches that have it, a number beside a math a math (CHOICES-1.5).
-    fn iface_join(&self, cid: ChoiceId, id: &[NameId]) -> Option<ComponentType> {
+    pub(in crate::compile) fn iface_join(
+        &self,
+        cid: ChoiceId,
+        id: &[NameId],
+    ) -> Option<ComponentType> {
         let types: Vec<ComponentType> = self
             .choice(cid)
             .branches
@@ -11301,6 +11437,15 @@ impl<'a> SourceReader<'a> {
     /// its type: a type none can be made for is refused at the reference,
     /// which the choice outlives (sealing refuses the planned type).
     fn iface_stand_in(&self, steps: &[Step], case_copy: bool, evaluated: bool) -> Result<()> {
+        // A collect that gathers nothing in a branch is in error, that
+        // error the one cause: sealing makes its reader report nothing
+        // more and show a blank (DIAGNOSTICS-2.4, #4671).
+        if let Some(Step::Iface(cid, id)) = steps.last()
+            && !id.is_empty()
+            && self.iface_collects_nothing(*cid, id)
+        {
+            return Ok(());
+        }
         // A conditional in each case whose own cases hold text: what it
         // shows is no one component a stand-in could be, and would read as
         // a blank (#3840).

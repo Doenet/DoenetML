@@ -236,6 +236,55 @@ impl<'a> Planning<'a> {
         }
     }
 
+    /// The error of answer copy `e` of template `t`, written inline, whose
+    /// source has an input in a choice: a dropdown shows a choice as text,
+    /// so it can't show the input (REFERENCES-1.11). Its choice input is
+    /// planned as the source's, which is not inline, so the copy is.
+    pub(super) fn inline_answer_copy_error(&self, t: TemplateId, e: ElemId) -> Option<Error> {
+        let d = self.rd.dast;
+        let row = self.rd.own_row(t, e);
+        let el = row.node;
+        if el == NodeId::NONE
+            || row.component_type.def().machinery != Some(crate::components::Machinery::Answer)
+            || d.copy_kind(el).is_none()
+            || d.attr_peek(el, "inline").is_none()
+            || !self.rd.attr_flag(el, "inline")
+        {
+            return None;
+        }
+        let input = self.source_answer_input_in_choice(t, e)?;
+        Some(Error::InputNotShown {
+            input,
+            tag: "choice".into(),
+        })
+    }
+
+    /// The tag of an input written in a `<choice>` of what answer copy `e`
+    /// of template `t` is made from, followed through copies: in its own
+    /// choices or a choice input's.
+    fn source_answer_input_in_choice(&self, t: TemplateId, e: ElemId) -> Option<String> {
+        let d = self.rd.dast;
+        let (mut t, mut p) = (t, self.rd.own_row(t, e).extend?);
+        for _ in 0..32 {
+            let (rt, re) = self.rd.static_target(&self.ar, t, p)?;
+            let row = self.rd.referent_row(rt, re);
+            let n = row.node;
+            if n != NodeId::NONE {
+                let found =
+                    std::iter::once(n)
+                        .chain(d.children(n).iter().copied().filter(|&k| {
+                            d.kind(k) == NodeKind::Element && d.str(k) == "choiceInput"
+                        }))
+                        .find_map(|k| super::ctx::input_in(d, k, "choice"));
+                if let Some((_, tag)) = found {
+                    return Some(tag);
+                }
+            }
+            (t, p) = (rt, row.extend?);
+        }
+        None
+    }
+
     pub(super) fn plan_answer(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
         let d = self.rd.dast;
         let Elem {
@@ -253,6 +302,42 @@ impl<'a> Planning<'a> {
                 "extend on an <answer>: reference its properties instead, as $a.creditAchieved"
                     .into(),
             ));
+        }
+        // A copy of an answer of `<choice>`s that writes choices of its
+        // own would add them to the choice input it makes, which this core
+        // doesn't do yet (#5386): refused. An input in one of its choices,
+        // shown inline, is that error at the input too (REFERENCES-1.11).
+        if d.copy_kind(el).is_some() && self.rd.answer_choices(el).is_some() {
+            let refused = Error::Unsupported(
+                "a copy of an <answer> that writes <choice>s of its own: write the answer out (#5386)"
+                    .into(),
+            );
+            let source = (self.rd.own_row(t, e).extend)
+                .and_then(|p| self.rd.static_target(&self.ar, t, p))
+                .map(|(rt, re)| self.rd.referent_row(rt, re).node)
+                .filter(|&n| n != NodeId::NONE);
+            let inline = match d.attr_peek(el, "inline") {
+                Some(_) => self.rd.attr_flag(el, "inline"),
+                None => source.is_some_and(|n| self.rd.attr_flag(n, "inline")),
+            };
+            return Err(
+                match inline
+                    .then(|| super::ctx::input_in(d, el, "choice"))
+                    .flatten()
+                {
+                    Some((mark, input)) => Error::Several(vec![
+                        refused,
+                        Error::AtNode {
+                            mark,
+                            error: Box::new(Error::InputNotShown {
+                                input,
+                                tag: "choice".into(),
+                            }),
+                        },
+                    ]),
+                    None => refused,
+                },
+            );
         }
         // `<choice>`s are sugar for a choice input only as an answer's
         // content alone (ADR 0088); beside other content they are refused,

@@ -434,6 +434,8 @@ mod sticky_group_spec;
 /// `<stickyGroup>`: members that snap to one another when dragged.
 pub mod sticky_group {
     use super::*;
+    use crate::compile::api::*;
+    use crate::components::ComponentType;
 
     component! {
         /// `<stickyGroup>`: a container whose members snap to one another when
@@ -442,11 +444,13 @@ pub mod sticky_group {
         flags: [container],
         encloses: Sticky(threshold, relativeToGraphScales, angleThreshold),
         props {
-            threshold: attr(NO_VALUE),
-            relativeToGraphScales: attr(0.0),
+            // NaN while it isn't written; a negative one is read as not
+            // written (INTERACTION-2.5, #5605).
+            threshold: by_planner,
+            relativeToGraphScales: by_planner { boolean },
             // How near an edge's direction, in radians, a rigid member that
             // turns snaps onto it.
-            angleThreshold: attr(0.03 * std::f64::consts::PI),
+            angleThreshold: by_planner,
             // Its label as text (INHERITANCE-1.9), as a legend's.
             label: display { text, derived },
             // Attributes read back as the current core shows them (ADR 0124).
@@ -456,7 +460,60 @@ pub mod sticky_group {
         }
         // A box behind its members' labels, which the renderer draws.
         presentation { maskLabel, applyStyleToLabel }
-        planner: Props,
+        attributes {
+            threshold: Scalar,
+            relativeToGraphScales: Value,
+            angleThreshold: Scalar,
+        }
+        planner: Plan(plan),
+    }
+
+    /// How near the members snap, as written, else the default; a
+    /// negative one read as not written, and one asked for refused
+    /// (INTERACTION-2.5, #5605).
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> crate::error::Result<ElemWiring> {
+        use crate::components::geometry::threshold_checks;
+        let a = Attrs::of(ctx.record());
+        threshold_checks(ctx, None, "threshold", a.threshold.as_ref(), true);
+        threshold_checks(ctx, None, "angleThreshold", a.angleThreshold.as_ref(), true);
+        // Not written, the threshold is NaN, which the snap reads as half a
+        // unit, or a fiftieth of the graph's scale (`snap::Params`).
+        let relative = ctx
+            .attr_fixed_text("relativeToGraphScales")
+            .is_some_and(|t| t.trim().eq_ignore_ascii_case("true") || t.trim().is_empty());
+        let default = if relative && ctx.parent_in_graph() {
+            0.02
+        } else {
+            0.5
+        };
+        let angle_default = 0.03 * std::f64::consts::PI;
+        let mut wiring = ElemWiring::of(ComponentType::StickyGroup);
+        let held =
+            |wiring: &mut ElemWiring, source: Option<Source>, id: Attr, unwritten: f64, k: f64| {
+                match Wire::attr(id, source) {
+                    Some(w) => {
+                        let p = wiring.hidden_wire(w);
+                        Wire::from(Source::computed_k(OpSpec::NonNegTo, p, k))
+                    }
+                    None => Wire::given_by(id, unwritten),
+                }
+            };
+        let threshold = held(&mut wiring, a.threshold, attr::threshold, NO_VALUE, default);
+        let angle = held(
+            &mut wiring,
+            a.angleThreshold,
+            attr::angleThreshold,
+            angle_default,
+            angle_default,
+        );
+        let relative_wire = Wire::attr(attr::relativeToGraphScales, a.relativeToGraphScales)
+            .unwrap_or_else(|| Wire::given_by(attr::relativeToGraphScales, 0.0));
+        wiring.set_planned(Planned {
+            threshold,
+            relativeToGraphScales: relative_wire,
+            angleThreshold: angle,
+        });
+        Ok(wiring)
     }
 }
 

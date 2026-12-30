@@ -708,12 +708,13 @@ pub(super) fn plan_draws_with(
     let live = live.map(|source| {
         let source = ctx.as_number(&mut wiring, source);
         let count = wiring.hidden(source);
-        if on.resample.is_none() {
-            return count;
-        }
-        // A sampler's is rounded as a written one is (`draw_count`), and
-        // none where it is no number.
+        // Rounded as a written one is (`draw_count`), as the current core
+        // reads it as an `<integer>` (#5393).
         let whole = wiring.hidden(Source::computed(OpSpec::Round, vec![count]));
+        if on.resample.is_none() {
+            return whole;
+        }
+        // A sampler's none where it is no number.
         let some = wiring.hidden(Source::computed_k(OpSpec::Max, whole, 0.0));
         wiring.hidden(Source::computed_k(OpSpec::FiniteTo, some, 0.0))
     });

@@ -4389,15 +4389,6 @@ doenetML: |
 expect:
     showsOf: [{ name: p, shows: "2|first|second" }]
     diagnostics: [{ level: info, marks: '<annotations name="an"><annotation ref="$P" text="first"/></annotations>', code: doenet-i0020 }]
-expectedFailures:
-    cells:
-        ref: "#3846"
-        reason: "a collect of annotations is refused"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error cells-not-indexable at "$c[1].text"'
-            - 'after the load: unexpected error cells-not-indexable at "$c[2].text"'
-            - "after the load: unexpected error doenet-w0073 at \"componentType=\\\"annotation\\\"\""
 ```
 
 ```yaml case

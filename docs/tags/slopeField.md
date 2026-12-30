@@ -165,12 +165,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "variables=\"$v r\""'
-    cells:
-        ref: "#5180"
-        reason: "the info is at the whole field"
-        fails:
-            - 'no info at "variables=\"$v r\""'
-            - 'unexpected info doenet-i0068 at "<slopeField name=\"f\" variables=\"$v r\">q - r</slopeField>"'
 ```
 
 ```yaml case
@@ -540,11 +534,9 @@ expectedFailures:
             - "after step 4 (typeMath): renders a: dx"
             - "after step 4 (typeMath): renders b: dy"
     cells:
-        ref: "#5180, #5234"
-        reason: "no info, and 0, k and nothing are used as entered"
+        ref: "#5234"
+        reason: "0, k and nothing are used as entered"
         fails:
-            - 'no info at "dx=\"$n\""'
-            - 'no info at "dy=\"$n\""'
             - "after step 1 (typeMath): renders a: dx"
             - "after step 1 (typeMath): renders b: dy"
             - "after step 3 (typeMath): renders a: dx"

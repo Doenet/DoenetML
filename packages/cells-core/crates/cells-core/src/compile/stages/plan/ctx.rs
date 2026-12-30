@@ -8340,6 +8340,26 @@ impl<'a> PlanCtx<'_, 'a> {
         rd.dast.attr_peek(node, name).and_then(|a| rd.attr_text(a))
     }
 
+    /// Attribute `name` as written on the element's `extend` referent, or
+    /// else on what that is made from, followed through its extends
+    /// (`<choiceInput copy="$c3"/>` of `<choiceInput name="c3"
+    /// extend="$c1"/>` takes `c1`'s `inline`).
+    pub(crate) fn extend_chain_attr_text(&self, name: &str) -> Option<String> {
+        let rd = &self.p.rd;
+        let (mut t, mut p) = (self.t, self.elem().extend?);
+        for _ in 0..32 {
+            let (rt, re) = rd.static_target(&self.p.ar, t, p)?;
+            let row = rd.referent_row(rt, re);
+            if row.node != NodeId::NONE
+                && let Some(a) = rd.dast.attr_peek(row.node, name)
+            {
+                return rd.attr_text(a);
+            }
+            (t, p) = (rt, row.extend?);
+        }
+        None
+    }
+
     /// Whether the element's `extend` referent writes attribute `name`,
     /// as a literal or with a reference.
     pub(crate) fn extend_attr_written(&self, name: &str) -> bool {
@@ -8347,12 +8367,36 @@ impl<'a> PlanCtx<'_, 'a> {
             .is_some_and(|node| self.p.rd.dast.attr_peek(node, name).is_some())
     }
 
-    /// The tag of an input written in a `<{child}>` of the element's
-    /// `extend` referent, as written (`<choice><textInput/></choice>`):
-    /// what a dropdown extend can't show as text (REFERENCES-1.11).
-    pub(crate) fn extend_input_in(&self, child: &str) -> Option<String> {
-        let node = self.extend_node()?;
-        input_in(self.p.rd.dast, node, child).map(|(_, tag)| tag)
+    /// `error` marked at the element as written, where one holding it (an
+    /// answer it is in) would otherwise be marked.
+    pub(crate) fn marked_here(&self, error: Error) -> Error {
+        match self.node() {
+            NodeId::NONE => error,
+            mark => Error::AtNode {
+                mark,
+                error: Box::new(error),
+            },
+        }
+    }
+
+    /// The tag of an input written in a `<{child}>` of what the element is
+    /// made from, followed through its copies and extends to the first that
+    /// writes one: what an inline copy can't show as text
+    /// (REFERENCES-1.11).
+    pub(crate) fn source_input_in(&self, child: &str) -> Option<String> {
+        let rd = &self.p.rd;
+        let (mut t, mut p) = (self.t, self.elem().extend?);
+        for _ in 0..32 {
+            let (rt, re) = rd.static_target(&self.p.ar, t, p)?;
+            let row = rd.referent_row(rt, re);
+            if row.node != NodeId::NONE
+                && let Some((_, tag)) = input_in(rd.dast, row.node, child)
+            {
+                return Some(tag);
+            }
+            (t, p) = (rt, row.extend?);
+        }
+        None
     }
 
     /// An input written in a `<{child}>` of the element itself
@@ -8360,21 +8404,38 @@ impl<'a> PlanCtx<'_, 'a> {
     /// the `<{tag}>` shows as text and can't show: an error at the input,
     /// boxing nothing (REFERENCES-1.11). Whether there was one.
     pub(crate) fn error_at_input_in(&mut self, child: &str, tag: &str) -> bool {
-        let node = self.node();
-        if node == NodeId::NONE {
-            return false;
-        }
-        let Some((input, written)) = input_in(self.p.rd.dast, node, child) else {
+        let Some((input, error)) = self.input_in_error(child, tag) else {
             return false;
         };
-        self.p.ar.error_at(
+        self.p.ar.error_at(input, &error);
+        true
+    }
+
+    /// The input written in a `<{child}>` of the element itself, and its
+    /// error ([`Self::error_at_input_in`]).
+    pub(crate) fn input_in_error(&self, child: &str, tag: &str) -> Option<(NodeId, Error)> {
+        let mut node = self.node();
+        // One an answer's choices are sugar for: they are written in the
+        // answer (ADR 0088).
+        if node == NodeId::NONE
+            && self
+                .component_type()
+                .plays(crate::components::Role::ImplicitChoiceInput)
+            && let Some((_, _, row)) = self.p.rd.enclosing_row(self.t, self.e)
+        {
+            node = row.node;
+        }
+        if node == NodeId::NONE {
+            return None;
+        }
+        let (input, written) = input_in(self.p.rd.dast, node, child)?;
+        Some((
             input,
-            &Error::InputNotShown {
+            Error::InputNotShown {
                 input: written,
                 tag: tag.into(),
             },
-        );
-        true
+        ))
     }
 
     /// Whether the element writes a child other than blank text and the
@@ -8625,6 +8686,23 @@ impl<'a> PlanCtx<'_, 'a> {
         self.info_at_attribute_of(node, attr, code, message, args);
     }
 
+    /// [`Self::error_at_attribute`] about node `node`'s attribute: a member
+    /// the element plans, as a point plans its constraints (ADR 0080).
+    pub(crate) fn error_at_attribute_of(
+        &mut self,
+        node: NodeId,
+        attr: &str,
+        code: &'static str,
+        message: &str,
+        args: &[(&'static str, String)],
+    ) {
+        let mut d = Diagnostic::warning(code, Some(node), message.into());
+        d.kind = crate::diagnostics::Kind::Error;
+        d.args = crate::diagnostics::texts(args.to_vec());
+        d.attribute = Some(attr.to_string());
+        self.p.ar.report(d);
+    }
+
     /// A warning about node `node`, at its attribute `attr` or the whole
     /// of it with none: a member the element plans, as a curve plans its
     /// functions (#5193).
@@ -8704,6 +8782,21 @@ impl<'a> PlanCtx<'_, 'a> {
         let scope = rd.own_row(self.t, self.e).name_scope;
         let a = rd.dast.attr(node, name)?;
         rd.fixed_text(self.t, scope, rd.dast.attr_children(a))
+    }
+
+    /// [`Self::attr_fixed_text`] of node `node`'s attribute `name`, a
+    /// member the element plans (a point's constraint), with whether it is
+    /// written as literal text there.
+    pub(crate) fn attr_fixed_text_of(&self, node: NodeId, name: &str) -> Option<(String, bool)> {
+        let rd = &self.p.rd;
+        if node == NodeId::NONE {
+            return None;
+        }
+        let scope = rd.own_row(self.t, self.e).name_scope;
+        let a = rd.dast.attr(node, name)?;
+        let kids = rd.dast.attr_children(a);
+        let literal = kids.iter().all(|&n| rd.dast.kind(n) == NodeKind::Text);
+        Some((rd.fixed_text(self.t, scope, kids)?, literal))
     }
 
     /// Whether the element's attribute `name`, as written, reads an input
@@ -9672,20 +9765,6 @@ impl<'a> PlanCtx<'_, 'a> {
         Ok(())
     }
 
-    /// The expression `num / den` over two expressions the owned inputs
-    /// hold (a port each, a math cell): a math cell, never lowered; the
-    /// blank while both are (`Post::Fraction`).
-    pub(crate) fn inner_quotient(&mut self, num: (Inner, Port), den: (Inner, Port)) -> Source {
-        let ((ra, a), (rb, b)) = (self.inner_leaf(num), self.inner_leaf(den));
-        let id = self.p.ar.arena.push(Expr::Div(a, b));
-        // The engine's text, each leaf written `cellN<plan>`, which it
-        // parses when the element expands.
-        let name = |r: RefId| crate::sym::engine::leaf_name(r.get(), false);
-        let text = format!("( {} ) / ( {} )", name(ra), name(rb));
-        self.p.ar.sym_text.insert(id, SymText::Spelled(text));
-        Source::sym_expr(id, crate::program::Post::Fraction)
-    }
-
     /// The DoenetML of the element's children, as the current core's
     /// `doenetML` dependency gives it (a `<codeEditor>`'s, ADR 0118): as
     /// written, invalid markup and comments included, trimmed as a
@@ -10582,14 +10661,20 @@ pub(crate) struct ChoiceRun {
 
 /// The first input written, at any depth, in a `<{child}>` child of
 /// `node`, with its tag.
-fn input_in(d: &crate::dast::Dast, node: NodeId, child: &str) -> Option<(NodeId, String)> {
+pub(super) fn input_in(
+    d: &crate::dast::Dast,
+    node: NodeId,
+    child: &str,
+) -> Option<(NodeId, String)> {
     fn input_under(d: &crate::dast::Dast, n: NodeId) -> Option<(NodeId, String)> {
         d.children(n).iter().find_map(|&k| {
             if d.kind(k) != crate::dast::NodeKind::Element {
                 return None;
             }
             let tag = d.str(k);
-            if tag.ends_with("Input") {
+            if crate::components::ComponentType::from_tag(tag)
+                .is_some_and(crate::components::ComponentType::is_input)
+            {
                 return Some((k, tag.to_string()));
             }
             input_under(d, k)

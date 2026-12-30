@@ -1064,7 +1064,7 @@ fn third_of_grid(program: &mut Program, wiring: &mut ElemWiring, c: &Member) {
         program.code(1.0);
         program.scalar(wiring, g.zoffset, 0.0);
         program.code(0.0);
-        program.scalar(wiring, g.zthreshold, 0.2);
+        program.threshold(wiring, g.zthreshold, 0.2);
         program.code(0.0);
         // Alone: whether the others are near is asked apart.
         program.code(1.0);
@@ -1312,6 +1312,19 @@ impl Program {
         }
     }
 
+    /// A threshold, as [`Self::scalar`]: read as not written while it is
+    /// negative (INTERACTION-2.5, #5605).
+    fn threshold(&mut self, wiring: &mut ElemWiring, source: Option<Source>, default: f64) {
+        match source {
+            Some(s) => {
+                let p = wiring.hidden(s);
+                let t = wiring.hidden(Source::computed_k(OpSpec::NonNegTo, p, default));
+                self.args.push(Arg::Own(t));
+            }
+            None => self.args.push(Arg::Const(default)),
+        }
+    }
+
     /// Constraint `c`'s code and operands.
     fn push(
         &mut self,
@@ -1372,13 +1385,22 @@ impl Program {
                         ("yThreshold", &g.ythreshold),
                     ],
                 );
+                for (name, t) in [
+                    ("xThreshold", &g.xthreshold),
+                    ("yThreshold", &g.ythreshold),
+                    ("zThreshold", &g.zthreshold),
+                ] {
+                    // The blank info of x and y is theirs already (`grid_infos`).
+                    let info = name == "zThreshold";
+                    super::threshold_checks(ctx, Some(c.node), name, t.as_ref(), info);
+                }
                 self.code(code::ATTRACT_GRID);
                 self.scalar(wiring, g.dx, 1.0);
                 self.scalar(wiring, g.dy, 1.0);
                 self.scalar(wiring, g.xoffset, 0.0);
                 self.scalar(wiring, g.yoffset, 0.0);
-                self.scalar(wiring, g.xthreshold, 0.2);
-                self.scalar(wiring, g.ythreshold, 0.2);
+                self.threshold(wiring, g.xthreshold, 0.2);
+                self.threshold(wiring, g.ythreshold, 0.2);
                 self.scalar(wiring, Some(g.includeGridlines), 0.0);
             }
             ComponentType::ConstrainToGraph => {
@@ -1418,6 +1440,17 @@ impl Program {
                             "What this `<{tag}>` constrains to is made as many times as a reader enters. While that makes none, it does nothing."
                         ),
                         &[("componentType", tag.into())],
+                    );
+                }
+                // Once for the constraint, not for each case it holds.
+                if c.component_type == ComponentType::AttractTo {
+                    let a = super::attract_to::Attrs::of(&c.record);
+                    super::threshold_checks(
+                        ctx,
+                        Some(c.node),
+                        "threshold",
+                        a.threshold.as_ref(),
+                        true,
                     );
                 }
                 let Targets { fixed, cases } = targets(ctx, &children, c.component_type.tag())?;
@@ -1465,7 +1498,10 @@ impl Program {
                     }
                 }
                 match threshold {
-                    Some(t) => self.scalar(wiring, t, 0.3),
+                    Some(t) => {
+                        super::threshold_checks(ctx, Some(c.node), "threshold", t.as_ref(), true);
+                        self.threshold(wiring, t, 0.3)
+                    }
                     None => self.code(f64::INFINITY),
                 }
                 self.code(angles.len() as f64);
@@ -1481,8 +1517,9 @@ impl Program {
                         a.constraints.len()
                     )));
                 };
+                super::threshold_checks(ctx, Some(c.node), "threshold", a.threshold.as_ref(), true);
                 self.code(code::ATTRACT_CONSTRAINT);
-                self.scalar(wiring, a.threshold, 0.5);
+                self.threshold(wiring, a.threshold, 0.5);
                 self.nested(ctx, wiring, std::slice::from_ref(inner))?;
             }
             ComponentType::ConstraintUnion => {
@@ -1538,7 +1575,7 @@ impl Program {
                 } else {
                     0.5
                 };
-                self.scalar(wiring, a.threshold, default);
+                self.threshold(wiring, a.threshold, default);
             }
         }
         self.targets(ctx, wiring, objects)

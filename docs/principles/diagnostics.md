@@ -3559,24 +3559,16 @@ expectedFailures:
             - 'after step 11 (load): unexpected warning doenet-w0224 at "$cc.x": `$cc.x`: the type of the items of `x` in case 1 of `cc` can''t be read when the document loads, so it can''t be checked to be the same in every case. Give the `<repeat>` items whose type is known: write `componentType` on a `<collect>` it reads, or name components of one type.'
             - 'after step 11 (load): unexpected warning doenet-w0181 at "$q[1]": `$q[1]`: the `<collect>` has no items.'
     cells:
-        ref: "#4671, #3847"
-        reason: "the reference to the name is reported again (e0094 against the collect in error, or cells-unsupported for a collect in both branches) and shows that error's box, not a blank, also where the case shows blanks; a repeat over the collect, and an index into it, are refused"
+        ref: "#4671"
+        reason: "a repeat, a group, a sort or a select in a branch that reads the collect in error is the every-branch error beside a list, the reference showing its box"
         fails:
-            - "after the load: p shows"
-            - "after step 1 (load): p shows"
-            - 'after step 1 (load): unexpected error cells-unsupported at "$cc.x": unsupported: a <collect> in a branch interface (''x'')'
-            - "after step 2 (load): p shows"
-            - "after step 11 (load): p shows"
-            - 'after step 11 (load): unexpected error cells-not-indexable at "$q[1]": ''$q'' is'
-            - 'after the load: unexpected error doenet-e0094 at "$cc.x"'
-            - 'after step 2 (load): unexpected error doenet-e0094 at "$cc.x"'
-            - 'after step 3 (load): unexpected error doenet-e0094 at "$cc.x.numItems"'
             - 'after step 4 (load): unexpected error doenet-e0094 at "$cc.x"'
             - 'after step 5 (load): unexpected error doenet-e0094 at "$cc.x"'
             - 'after step 6 (load): unexpected error doenet-e0094 at "$cc.x"'
             - 'after step 7 (load): unexpected error doenet-e0094 at "$cc.x"'
             - 'after step 9 (load): unexpected error doenet-e0094 at "$cc.x"'
             - 'after step 10 (load): unexpected error doenet-e0094 at "$cc.x"'
+            - "after step 11 (load): p shows"
             - 'after step 11 (load): unexpected error doenet-e0094 at "$cc.x"'
 ```
 

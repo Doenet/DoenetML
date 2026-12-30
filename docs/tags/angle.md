@@ -2096,12 +2096,6 @@ expectedFailures:
             - "after step 2 (typeMath): $a.radians is"
             - "after step 4 (typeMath): $n is"
             - "after step 4 (typeMath): $b.radians is"
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "radians=\"$m\""'
-            - 'no info at "degrees=\"$n\""'
 ```
 
 ```yaml case
@@ -2296,8 +2290,8 @@ expectedFailures:
         fails:
             - 'no info at "radius=\"$r\""'
     cells:
-        ref: "#5180, #5429"
-        reason: "no info at load where a reader could cause it, and the angle is drawn with radius 1 when its radius is no positive number"
+        ref: "#5429"
+        reason: "the angle is drawn with radius 1 when its radius is no positive number"
         fails:
             - "after the load: renders a: radius"
             - "after step 2 (typeMath): renders a: radius"

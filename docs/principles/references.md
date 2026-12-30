@@ -1471,8 +1471,9 @@ an input read as a number; the error says where it belongs.
 
 **Status.** Known violations: #2857 (the JavaScript core: an input written as an item of a list
 shows its error box in the item's place, not `＿` with the box after the list), #5340 (the cells
-core: an input written in a link, a label, a choice, an award or a wrapper has no error, or another
-one).
+core: an input written in a wrapper, or in some tags that read their children, has no error, or another
+one), #5386 (the cells core: a copy of an answer, or of a choice input outside the repeat it is in,
+that writes choices of its own is refused).
 
 **Cases.**
 
@@ -1668,13 +1669,6 @@ expect:
     showsOf: [{ name: after, shows: "after" }]
     diagnostics:
         - { level: error, marks: '<mathInput/>', quotes: ["`<award>`"] }
-expectedFailures:
-    cells:
-        ref: "#5340"
-        reason: "the whole answer is the error"
-        fails:
-            - 'after the load: no error at "<mathInput/>"'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><mathInput name=\"mi\"/><award><mathInput/></award></answer>"'
 ```
 
 ```yaml case
@@ -1689,12 +1683,6 @@ expect:
         - { level: error, marks: '<mathInput/>', quotes: ["`<label>`"] }
         - { level: error, marks: '<mathInput/>', quotes: ["`<title>`"] }
         - { level: error, marks: '<mathInput/>', quotes: ["`<shortDescription>`"] }
-expectedFailures:
-    cells:
-        ref: "#5340"
-        reason: "no error"
-        fails:
-            - 'after the load: no error at "<mathInput/>"'
 ```
 
 ```yaml case
@@ -1725,26 +1713,10 @@ expect:
         - { level: error, marks: '<mathInput prefill="4"/>', quotes: ["`<choice>`"] }
 expectedFailures:
     cells:
-        ref: "#5340, #5386"
-        reason: "the error names the choice input, not the choice, there is none for a slider in an answer's choice, nor in a choice added to an extend or to a copy of one, and a copy of an answer is an internal error"
+        ref: "#5386"
+        reason: "a copy of an answer that writes choices of its own is refused"
         fails:
-            - 'after the load: no error at "<mathInput/>"'
-            - 'after the load: no error at "<textInput/>"'
-            - 'after the load: no error at "<slider/>"'
-            - 'after the load: no error at "<booleanInput/>"'
-            - 'after the load: no error at "<matrixInput/>"'
-            - 'after the load: no error at "<mathInput prefill=\"1\"/>"'
-            - 'after the load: no error at "<mathInput prefill=\"2\"/>"'
-            - 'after the load: no error at "<mathInput prefill=\"3\"/>"'
-            - 'after the load: no error at "<mathInput prefill=\"4\"/>"'
-            - 'after the load: no error at "<mathInput prefill=\"5\"/>"'
-            - 'after the load: unexpected error doenet-e0100 at "<mathInput/>"'
-            - 'after the load: unexpected error doenet-e0100 at "<textInput/>"'
-            - 'after the load: unexpected error doenet-e0100 at "<booleanInput/>"'
-            - 'after the load: unexpected error doenet-e0100 at "<mathInput prefill=\"1\"/>"'
-            - 'after the load: unexpected error doenet-e0100 at "<mathInput prefill=\"2\"/>"'
-            - 'after the load: unexpected error doenet-e0100 at "<mathInput prefill=\"3\"/>"'
-            - 'after the load: unexpected error cells-internal at "<answer copy=\"$a0\"><choice><mathInput prefill=\"4\"/></choice></answer>"'
+            - 'after the load: unexpected error cells-unsupported at "<answer copy=\"$a0\"><choice><mathInput prefill=\"4\"/></choice></answer>"'
 ```
 
 ```yaml case
@@ -1814,17 +1786,6 @@ expect:
         - { level: error, marks: '<booleanInput/>', quotes: ["`<ref>`"] }
         - { level: error, marks: '<matrixInput/>', quotes: ["`<ref>`"] }
         - { level: error, marks: '<mathInput prefill="1"/>', quotes: ["`<ref>`"] }
-expectedFailures:
-    cells:
-        ref: "#5340"
-        reason: "no error"
-        fails:
-            - 'after the load: no error at "<mathInput/>"'
-            - 'after the load: no error at "<textInput/>"'
-            - 'after the load: no error at "<slider/>"'
-            - 'after the load: no error at "<booleanInput/>"'
-            - 'after the load: no error at "<matrixInput/>"'
-            - 'after the load: no error at "<mathInput prefill=\"1\"/>"'
 ```
 
 ```yaml case
@@ -1839,15 +1800,6 @@ expect:
         - { level: error, marks: '<choiceInput name="c9" copy="$ci"/>', quotes: ["`<mathInput>`"] }
         - { level: error, marks: '<answer copy="$a0" inline/>', quotes: ["`<textInput>`"] }
         - { level: error, marks: '<choiceInput copy="$c2" inline/>', quotes: ["`<mathInput>`"] }
-expectedFailures:
-    cells:
-        ref: "#5340"
-        reason: "no error, except on the extend"
-        fails:
-            - 'after the load: no error at "<choiceInput copy=\"$ci\" inline/>"'
-            - 'after the load: no error at "<choiceInput name=\"c9\" copy=\"$ci\"/>"'
-            - 'after the load: no error at "<answer copy=\"$a0\" inline/>"'
-            - 'after the load: no error at "<choiceInput copy=\"$c2\" inline/>"'
 ```
 
 ```yaml case

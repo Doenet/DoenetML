@@ -85,11 +85,9 @@ expectedFailures:
             - "after step 1 (typeMath): renders a: dx"
             - "after step 1 (typeMath): renders a: dy"
     cells:
-        ref: "#5180, #5234"
-        reason: "no info, and nothing is used as entered"
+        ref: "#5234"
+        reason: "nothing is used as entered"
         fails:
-            - 'no info at "dx=\"$n\""'
-            - 'no info at "dy=\"$n\""'
             - "after step 1 (typeMath): renders a: dx"
             - "after step 1 (typeMath): renders a: dy"
 ```
