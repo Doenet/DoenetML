@@ -2257,6 +2257,41 @@ describe("regressions found by the second review pass", () => {
         expect(res.vfile.messages).toEqual([]);
     });
 
+    it("counts a copy of a composite as one when an index is typed", async () => {
+        // The copy of `s` becomes one element, so `g[2]` is the `<text>`. While the types
+        // are looked up, `$s` in its place would count once for each of its values.
+        source = `<sequence name="s" to="3" /><group name="g"><copy source="s" /><text>t</text></group><copy source="g" componentIndex="2" />`;
+        let res = await updateSyntaxFromV06toV07(source);
+        expect(res.xml).toEqual(
+            `<sequence name="s" to="3" /><group name="g"><sequence extend="$s" /><text>t</text></group><text extend="$g[2]" />`,
+        );
+        expect(res.vfile.messages).toEqual([]);
+
+        source = `<select name="s"><option><math>x</math><math>y</math></option></select><group name="g"><copy source="s" componentIndex="1" /><text>t</text></group><copy source="g" componentIndex="2" />`;
+        res = await updateSyntaxFromV06toV07(source);
+        expect(res.xml).toContain(
+            `<group extend="$s[1]" /><text>t</text></group><text extend="$g[2]" />`,
+        );
+        expect(res.vfile.messages).toEqual([]);
+    });
+
+    it("types a copy of what holds a copy of a composite", async () => {
+        source = `<sequence name="s" to="3" /><math name="m"><copy source="s" componentIndex="2" /></math><copy source="m" />`;
+        let res = await updateSyntaxFromV06toV07(source);
+        expect(res.xml).toEqual(
+            `<sequence name="s" to="3" /><math name="m"><number extend="$s[2]" /></math><math extend="$m" />`,
+        );
+        expect(res.vfile.messages).toEqual([]);
+
+        // A copy with a dynamic index is never converted, but what holds it still is.
+        source = `<sequence name="s" to="3" /><number name="n">2</number><math name="m"><copy source="s" componentIndex="$n" /></math><copy source="m" />`;
+        res = await updateSyntaxFromV06toV07(source);
+        expect(res.xml).toContain(`<math extend="$m" />`);
+        expect(res.vfile.messages.map((m) => m.ruleId)).toEqual([
+            "copy/unresolved-referent",
+        ]);
+    });
+
     it("types a copy of a component the document did not create", async () => {
         // The lookup only has the components it created, and a `<case>` whose condition
         // is false creates nothing.

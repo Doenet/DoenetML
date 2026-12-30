@@ -324,6 +324,24 @@ describe("external content references", () => {
         }
     });
 
+    it("handles every failure when several external documents cannot be loaded", async () => {
+        // The first fails while the second is still awaited. If that were an unhandled
+        // rejection, it would fail the test run, and end a Node process.
+        const { xml } = await updateSyntaxFromV06toV07(
+            `<copy uri="doenet:first" x="1" /><copy uri="doenet:second" x="1" /><copy source="k" /><math name="k">1</math>`,
+            {
+                fetchExternalDoenetML: async (uri) => {
+                    const delay = uri === "doenet:first" ? 0 : 50;
+                    await new Promise((resolve) => setTimeout(resolve, delay));
+                    throw Error(`No document "${uri}"`);
+                },
+            },
+        );
+        expect(xml).toEqual(
+            `<module copy="doenet:first" x="1" /><module copy="doenet:second" x="1" /><math extend="$k" /><math name="k">1</math>`,
+        );
+    });
+
     it("falls back to a module when the external document cannot be loaded", async () => {
         let result = await convert(
             `<copy uri="doenet:activityId=missing" vmin="1" />`,

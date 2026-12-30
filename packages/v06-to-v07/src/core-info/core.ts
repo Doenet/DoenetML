@@ -104,10 +104,13 @@ export async function createCoreForLookup({
     try {
         let expanded = structuredClone(dast);
         if (fetchExternalDoenetML) {
-            expanded = await expandExternalReferences(
-                expanded,
-                fetchExternalDoenetML,
-            );
+            expanded = await expandExternalReferences(expanded, (uri) => {
+                const fetched = fetchExternalDoenetML(uri);
+                // The documents are awaited one at a time. Until its turn comes, a
+                // failure is not unhandled, which would end a Node process.
+                fetched.catch(() => {});
+                return fetched;
+            });
         }
         dast = normalizeDocumentDast(expanded, true);
         rustCore.set_source(dast as DastRootInCore, toXml(dast));

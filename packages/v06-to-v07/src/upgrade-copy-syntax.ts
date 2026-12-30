@@ -488,9 +488,15 @@ function copyReference(
  * as the plain reference it makes: only the type of what holds it matters. A named one is
  * left, as anything copying it has to see the type it will really have, and only
  * converting it says that.
+ *
+ * A copy of a whole composite is left too. It becomes one element, `<sequence
+ * extend="$s" />`, which counts as one when a reference indexes the group or option that
+ * holds it, while the plain `$s` counts once for each value. With `$s` standing in,
+ * `$g[2]` would be typed as the second value rather than as what follows the copy.
  */
 function lookupTree(tree: DastRoot): DastRoot {
     const clone = structuredClone(tree);
+    const namesComposite = compositeFinder(clone);
     replaceNode(clone, (node) => {
         if (
             !isDastElement(node) ||
@@ -506,17 +512,58 @@ function lookupTree(tree: DastRoot): DastRoot {
             return;
         }
         const bare = reference.referentName.replace(/^\$/, "");
+        let path: DastMacroPathPart[];
         try {
-            return {
-                type: "macro",
-                path: parseReferencePath(bare),
-                attributes: {},
-            } satisfies DastMacro;
+            path = parseReferencePath(bare);
         } catch (e) {
             return;
         }
+        if (namesComposite(path)) {
+            return;
+        }
+        return { type: "macro", path, attributes: {} } satisfies DastMacro;
     });
     return clone;
+}
+
+/**
+ * A function saying whether a path names a composite element of `tree`, or, with literal
+ * indices, a piece of one. A path that goes on to a prop does not. Neither does one with
+ * a dynamic index: a copy with one is never converted, so leaving it would keep whatever
+ * holds it from ever being typed.
+ */
+function compositeFinder(
+    tree: DastRoot,
+): (path: DastMacroPathPart[]) => boolean {
+    const nameOf = (node: DastElement) =>
+        toXml(node.attributes["name"]?.children).trim();
+    const composites: { name: string; ancestorNames: string[] }[] = [];
+    visit(tree, (node, info) => {
+        if (isDastElement(node) && isCompositeComponentType(node.name)) {
+            const name = nameOf(node);
+            if (name) {
+                composites.push({
+                    name,
+                    ancestorNames: info.parents
+                        .filter((parent) => isDastElement(parent))
+                        .map(nameOf),
+                });
+            }
+        }
+    });
+    return (path) => {
+        const last = path[path.length - 1];
+        return (
+            hasOnlyLiteralIndices(path) &&
+            composites.some(
+                ({ name, ancestorNames }) =>
+                    name === last.name &&
+                    path
+                        .slice(0, -1)
+                        .every((part) => ancestorNames.includes(part.name)),
+            )
+        );
+    };
 }
 
 /**
