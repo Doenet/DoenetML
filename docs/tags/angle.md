@@ -84,9 +84,10 @@ extends anything else an angle can be made from, such as a `<math>` or a number 
 REFERENCES-2.2). What is written on the extend only places it, and the measure is turned from the
 first side, as on an angle written with a measure (angle.partly-placed): two points in `through`, or
 one line in `betweenLines`, in place of the points or the lines of its source. With neither, it is
-where its source is. What it doesn't use is ignored, with a warning at the attribute
-(DIAGNOSTICS-2.8): a third point, a second line, and `chooseReflexAngle`, as the source has chosen.
-The extend follows its source's measure as that changes, and keeps its own place.
+where its source is, or, when its source is no angle, at the origin, with its first side along the
+positive x-axis. What it doesn't use is ignored, with a warning at the attribute (DIAGNOSTICS-2.8):
+a third point, a second line, and `chooseReflexAngle`, as the source has chosen. The extend follows
+its source's measure as that changes, and keeps its own place.
 
 `radians` or `degrees` on an extend is an error at the attribute, whatever its value, even the
 source's, with the error box in place of the angle. An empty one is read as not written, with a
@@ -372,6 +373,22 @@ expectedFailures:
             - 'renders be: vertex'
             - 'renders be: arc'
             - '$ae.degrees is'
+```
+
+```yaml case
+name: with nothing to place it, an extend is where its source is, and an angle from a math is at the origin
+principle: REFERENCES-1.9
+doenetML: |
+    <setup><math name="m">pi/2</math></setup>
+    <graph>
+      <line name="h" through="(1,1) (3,1)"/><line name="k" through="(1,1) (1,3)"/>
+      <angle name="a" through="(1,3) (2,2) (1,1)"/><angle name="b" betweenLines="$h $k"/>
+      <angle name="ae" extend="$a"/><angle name="be" extend="$b"/><angle name="me" extend="$m"/>
+    </graph>
+expect:
+    renders: { ae: { vertex: [2, 2], arc: [135, 225] }, be: { vertex: [1, 1], arc: [0, 90] }, me: { vertex: [0, 0], arc: [0, 90] } }
+    references: [{ ref: $ae.degrees, value: 90 }, { ref: $be.degrees, value: 90 }, { ref: $me.degrees, value: 90 }]
+    diagnostics: []
 ```
 
 ```yaml case

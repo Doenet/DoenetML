@@ -247,8 +247,8 @@ hidden anyway: the warning doesn't depend on `hide`. A tag that may stand in any
 draws there has no warning: a `<setup>`, a `<styleDefinition>`, a `<variantControl>`, an action that
 something triggers. Not stated yet: whether a `<proof>` in the list is a numbered item, whether a
 step of a `<cascade>` there that isn't drawn, such as a paragraph with an answer, still holds back
-the next one, and whether a `<cascadeMessage>` there shows. `asList` is the section's own attribute,
-not the one `displayWithCommas` replaced (LISTS-1.1), and gives no warning.
+the next one, and whether a `<cascadeMessage>` in such a cascade shows. `asList` is the section's
+own attribute, not the one `displayWithCommas` replaced (LISTS-1.1), and gives no warning.
 
 ```yaml case
 name: a list of problems shows its introduction and its conclusion
