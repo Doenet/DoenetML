@@ -15,7 +15,8 @@ What a cascade does with its steps is `cascade.steps`; `cascade.hide-future-sect
 
 **Statement.** While a cascade holds a step back, it shows one message: the next step's own, if it
 has one: a `<cascadeMessage>` directly in it when it is a division (a section, a problem), or, when
-it is a nested cascade, the first of its own messages after its first step; else the first of the
+it is a nested cascade, the first of its own messages after its first step, unless it would hold no step
+back once reached, as one of prose; else the first of the
 cascade's own messages (those written between or after its steps) that comes after the last step
 shown. So a message between steps shows while the step after it is next, and one at the end shows
 while any step is held back with no other message after the last step shown. Once every step is
@@ -198,6 +199,59 @@ steps:
     - { do: submit, name: a3, expect: { shows: "q1 [answer] q2 [answer] q3 [answer] continued 1 of 3" } }
     - { do: typeMath, name: a3, value: "7", expect: {} }
     - { do: submit, name: a3, expect: { shows: "q1 [answer] q2 [answer] q3 [answer] q4 [answer] 3 of 3" } }
+```
+
+```yaml case
+name: of cascades one after another, the one reached and the next show their own messages, a cascade in the next one with it, and one further down none
+doenetML: |
+    <cascade><cascade><p>q1 <answer name="a1">1</answer></p><cascadeMessage>m1</cascadeMessage><p>q2 <answer name="a2">2</answer></p></cascade>
+    <cascade><cascade><p>q3 <answer name="a3">3</answer></p><cascadeMessage>m2a</cascadeMessage><p>q4 <answer name="a4">4</answer></p></cascade><cascadeMessage>m2</cascadeMessage><p>q5 <answer name="a5">5</answer></p></cascade>
+    <cascade><p>q6 <answer>6</answer></p><cascadeMessage>m3</cascadeMessage><p>q7</p></cascade></cascade>
+expect: { shows: "q1 [answer] m1 m2" }
+steps:
+    - { do: typeMath, name: a1, value: "1", expect: {} }
+    - { do: submit, name: a1, expect: { shows: "q1 [answer] q2 [answer] m2" } }
+    - { do: typeMath, name: a2, value: "2", expect: {} }
+    - { do: submit, name: a2, expect: { shows: "q1 [answer] q2 [answer] q3 [answer] m2a m2 m3" } }
+    - { do: typeMath, name: a3, value: "3", expect: {} }
+    - { do: submit, name: a3, expect: { shows: "q1 [answer] q2 [answer] q3 [answer] q4 [answer] m2 m3" } }
+    - { do: typeMath, name: a4, value: "4", expect: {} }
+    - { do: submit, name: a4, expect: { shows: "q1 [answer] q2 [answer] q3 [answer] q4 [answer] q5 [answer] m3" } }
+```
+
+```yaml case
+name: a nested cascade whose only message comes before its first step has none to show, so the outer one's shows
+doenetML: <cascade><p>q1 <answer name="a">1</answer></p><cascadeMessage>m</cascadeMessage><cascade><cascadeMessage>never</cascadeMessage><p>q2</p></cascade></cascade>
+expect: { shows: "q1 [answer] m", diagnostics: [{ level: warning, marks: <cascadeMessage>never</cascadeMessage> }] }
+steps:
+    - { do: typeMath, name: a, value: "1", expect: {} }
+    - { do: submit, name: a, expect: { shows: "q1 [answer] q2" } }
+expectedFailures:
+    js:
+        ref: "#4171"
+        reason: "no warning"
+        fails:
+            - 'no warning at "<cascadeMessage>never</cascadeMessage>"'
+```
+
+```yaml case
+name: a message at the end, after a message between the last two steps, never shows
+doenetML: <cascade><p>q1 <answer name="a">1</answer></p><cascadeMessage>m1</cascadeMessage><p>q2 <answer name="b">2</answer></p><cascadeMessage>m2</cascadeMessage><p>q3 <answer>3</answer></p><cascadeMessage>m3</cascadeMessage></cascade>
+expect: { shows: "q1 [answer] m1" }
+steps:
+    - { do: typeMath, name: a, value: "1", expect: {} }
+    - { do: submit, name: a, expect: { shows: "q1 [answer] q2 [answer] m2" } }
+    - { do: typeMath, name: b, value: "2", expect: {} }
+    - { do: submit, name: b, expect: { shows: "q1 [answer] q2 [answer] q3 [answer]" } }
+```
+
+```yaml case
+name: a nested cascade of prose, which would hold nothing back, shows no message of its own, and the outer cascade's shows
+doenetML: <cascade><p>q1 <answer name="a">1</answer></p><cascadeMessage>m</cascadeMessage><cascade><p>q2</p><cascadeMessage>n</cascadeMessage><p>q3</p></cascade></cascade>
+expect: { shows: "q1 [answer] m" }
+steps:
+    - { do: typeMath, name: a, value: "1", expect: {} }
+    - { do: submit, name: a, expect: { shows: "q1 [answer] q2 q3" } }
 ```
 
 ## Placement

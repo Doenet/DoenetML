@@ -659,6 +659,16 @@ expectedFailures:
             - 'no info at "displayDigits=\"$n\""'
 ```
 
+```yaml case
+name: a hide that reads whether a paragraph after it is hidden follows it, in a problem of a list
+principle: NAMES-1.7
+doenetML: |
+    <booleanInput name="b" prefill="true"/><problems><problem name="q"><p hide="$h.hidden">Hidden when h is</p><p name="h" hide="$b">h</p><p>Lead</p></problem></problems>
+expect: { showsOf: [{ name: q, shows: Lead }] }
+steps:
+    - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: q, shows: Hidden when h is h Lead }] } }
+```
+
 ### ATTRIBUTES-1.4: an attribute of true or false, or of words, reads a reference by its type
 
 **Rule.** The type of what a reference names decides what such an attribute makes of it. An attribute

@@ -109,6 +109,28 @@ steps:
     - { do: submit, name: c, expect: { shows: "[answer] [answer] [answer] [0.5] [0.875]" } }
 ```
 
+```yaml case
+name: a section with aggregateScores counts as one part of the section or document it is in, by its weight, and the answers of one without count there on their own
+principle: ANSWERS-1.5
+doenetML: |
+    <document name="d"><p><answer name="a1">1</answer></p>
+    <section name="s" aggregateScores><answer name="a2">2</answer><answer name="a3" weight="2">3</answer></section>
+    <section name="t" aggregateScores weight="2"><answer name="a4">4</answer>
+    <subsection name="u" aggregateScores weight="3"><answer name="a5" weight="0.5">5</answer><answer name="a6">6</answer></subsection>
+    <subsection><answer name="a7">7</answer><subsubsection name="w" aggregateScores><answer name="a8">8</answer></subsubsection></subsection></section>
+    <p name="p">$d.percentCreditAchieved|$s.creditAchieved $t.creditAchieved $u.creditAchieved $w.creditAchieved</p></document>
+expect: { showsOf: [{ name: p, shows: "0|0 0 0 0" }] }
+steps:
+    - { do: typeMath, name: a3, value: "3", expect: {} }
+    - { do: submit, name: a3, expect: { showsOf: [{ name: p, shows: "16.7|0.667 0 0 0" }] } }
+    - { do: typeMath, name: a6, value: "6", expect: {} }
+    - { do: submit, name: a6, expect: { showsOf: [{ name: p, shows: "33.3|0.667 0.333 0.667 0" }] } }
+    - { do: typeMath, name: a7, value: "7", expect: {} }
+    - { do: submit, name: a7, expect: { showsOf: [{ name: p, shows: "41.7|0.667 0.5 0.667 0" }] } }
+    - { do: typeMath, name: a8, value: "8", expect: {} }
+    - { do: submit, name: a8, expect: { showsOf: [{ name: p, shows: "50|0.667 0.667 0.667 1" }] } }
+```
+
 ## Parts
 
 ### problem.parts: a problem's `<part>`s and `<task>`s are numbered from 1 within it

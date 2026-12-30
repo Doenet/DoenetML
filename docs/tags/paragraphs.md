@@ -46,3 +46,17 @@ expectedFailures:
         fails:
             - "after the load: renders a: depth"
 ```
+
+### paragraphs.title: it is headed by its `<title>`, over what it holds
+
+**Statement.** A `<paragraphs>` is headed by its `<title>`, with no number, and then shows its paragraphs.
+`$ps.title` is its title.
+
+```yaml case
+name: its heading is its title, its paragraphs follow, and title reads it
+doenetML: |
+    <section/><paragraphs name="ps"><title>Some paragraphs</title><p>Paragraph 1</p><p>Paragraph 2</p></paragraphs><p>$ps.title</p>
+expect:
+    shows: "Some paragraphs Paragraph 1 Paragraph 2 Some paragraphs"
+    renders: { ps: { heading: Some paragraphs } }
+```

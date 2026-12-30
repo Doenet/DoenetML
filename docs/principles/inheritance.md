@@ -3274,6 +3274,51 @@ steps:
     - { do: setBoolean, name: bg, value: false, expect: { showsOf: [{ name: p, shows: "false|false true true|(7,7) (8,8) (5,6)" }] } }
 ```
 
+```yaml case
+name: the title colors a cascade writes, or the section around it, are those of the boxed steps in it
+principle: answer.hand-graded
+doenetML: |
+    <cascade notStartedColor="orange" inProgressColor="yellow" completedColor="blue"><section name="s" boxed><answer name="a">1</answer><answer name="b">2</answer></section><section name="t" boxed><answer>3</answer></section></cascade>
+    <section notStartedColor="pink" inProgressColor="cyan" completedColor="gray"><cascade><section name="u" boxed><answer name="c">1</answer><answer name="d">2</answer></section></cascade></section>
+expect: { renders: { s: { titleColor: orange }, t: { titleColor: orange }, u: { titleColor: pink } } }
+steps:
+    - { do: typeMath, name: a, value: "1", expect: {} }
+    - { do: submit, name: a, expect: { renders: { s: { titleColor: yellow } } } }
+    - { do: typeMath, name: b, value: "2", expect: {} }
+    - { do: submit, name: b, expect: { renders: { s: { titleColor: blue }, t: { titleColor: orange } } } }
+    - { do: typeMath, name: c, value: "1", expect: {} }
+    - { do: submit, name: c, expect: { renders: { u: { titleColor: cyan } } } }
+    - { do: typeMath, name: d, value: "2", expect: {} }
+    - { do: submit, name: d, expect: { renders: { u: { titleColor: gray } } } }
+expectedFailures:
+    cells:
+        ref: "#4217"
+        reason: "the title keeps the default colors"
+        fails:
+            - "after the load: renders s: titleColor"
+            - "after the load: renders t: titleColor"
+            - "after the load: renders u: titleColor"
+            - "after step 2 (submit): renders s: titleColor"
+            - "after step 4 (submit): renders s: titleColor"
+            - "after step 4 (submit): renders t: titleColor"
+            - "after step 6 (submit): renders u: titleColor"
+            - "after step 8 (submit): renders u: titleColor"
+```
+
+```yaml case
+name: completedColorRequiresCredit on a cascade keeps a hand-graded step's title from its completed color, and holds back no step
+principle: [answer.hand-graded, cascade.steps]
+doenetML: |
+    <cascade name="c" completedColorRequiresCredit><section name="s" boxed completedColor="blue" inProgressColor="cyan" notStartedColor="beige"><answer name="a">1</answer><answer name="z" weight="0">2</answer></section>
+    <section name="t" boxed completedColor="blue" inProgressColor="cyan" notStartedColor="beige"><answer name="h" handGraded type="text"/></section><section><p name="q">next</p></section></cascade><p name="p">$c.numCompleted</p>
+expect: { showsOf: [{ name: p, shows: "0" }], renders: { s: { titleColor: beige }, t: { titleColor: beige } } }
+steps:
+    - { do: typeMath, name: a, value: "1", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "1" }], renders: { s: { titleColor: blue } } } }
+    - { do: typeText, name: h, value: because, expect: {} }
+    - { do: submit, name: h, expect: { showsOf: [{ name: p, shows: "3" }, { name: q, shows: next }], renders: { t: { titleColor: beige } } } }
+```
+
 ### INHERITANCE-1.11: a graphical object is drawn in its style; a style attribute written on it overrides the style's
 
 **Rule.** A graphical object in a graph is drawn in its style, the one its `styleNumber` selects
@@ -4972,6 +5017,21 @@ expectedFailures:
         reason: "an extend of a repeat's value isn't fixed"
         fails:
             - 'after the load: t shows'
+```
+
+```yaml case
+name: 'what a selection or a sample picks, given to a copy of a module, is fixed there, and takes a drag through the module with fixed="false"'
+doenetML: |
+    <setup><module name="m"><moduleAttributes><list type="number" name="values">1 2</list></moduleAttributes><graph><point name="P">($values[1],0)</point><point name="Q">($values[2],0)</point></graph></module></setup>
+    <p name="p"><selectRandomNumbers name="a" type="discreteUniform" from="4" to="4" numToSelect="2"/>|<selectRandomNumbers name="b" type="discreteUniform" from="5" to="5" numToSelect="2" fixed="false"/>|<sampleRandomNumbers name="c" type="discreteUniform" from="6" to="6" numSamples="2" fixed="false"/></p>
+    <module name="ma" copy="$m" values="$a"/><module name="mb" copy="$m" values="$b"/><module name="mc" copy="$m" values="$c"/>
+expect:
+    showsOf: [{ name: p, shows: "4, 4|5, 5|6, 6" }]
+steps:
+    - { do: drag, name: ma.P, to: [9, 0], expect: { showsOf: [{ name: p, shows: "4, 4|5, 5|6, 6" }] } }
+    - { do: drag, name: mb.P, to: [9, 0], expect: { showsOf: [{ name: p, shows: "4, 4|9, 5|6, 6" }] } }
+    - { do: drag, name: mb.Q, to: [-3, 0], expect: { showsOf: [{ name: p, shows: "4, 4|9, -3|6, 6" }] } }
+    - { do: drag, name: mc.Q, to: [-2, 0], expect: { showsOf: [{ name: p, shows: "4, 4|9, -3|6, -2" }] } }
 ```
 
 ### INHERITANCE-1.15: a reader's style overrides win over the author's palette and style definitions, and a change to them shows at once

@@ -560,6 +560,10 @@ The features of the case format a row may name, as `open: needs a format feature
   from its `styleNumber`, and how it is drawn (its `renderMode`), which `shows` doesn't read.
 - `a check of a value's type`: which type a value has where nothing shown or read tells it
   apart (a number typed `math`), which a reference check compares by value.
+- `a document at a URI`: a document that another one copies by its URI (`copy="doenet:abc"`), which a case
+  has no place to give.
+- `the contrast of a drawn color`: whether text can be read on a color a component is drawn in, such as a
+  title's in the dark theme, where no statement says which color it is.
 - `a load with a host's initial counters`: a load with the counters a hosting page starts the
   document's numbering at (`initializeCounters`), which the case's `flags` can't set.
 - `a load from the variant a document reports`: a `load` step in the variant an earlier load
