@@ -2940,10 +2940,11 @@ expect:
 reference to one, whatever its count), compares with a list input: the answer adds a `<mathInput
 list>`, and the reader's list is one response. Lists, and systems of equations, are compared in
 order by default; `unorderedCompare` (or `unordered`) compares them as multisets, and
-`matchPartial` gives per-entry credit, also for another count. A plain input written beside an award whose list the DoenetML
-shows to hold several items can never equal it: an error at load, at the award, as for any comparison
-of one value with such a list (LISTS-1.7), which suggests `<mathInput list>`. Beside a list that holds
-one item, or whose count can change, or with `matchPartial`, it is a warning (open: #3311).
+`matchPartial` gives per-entry credit, also for another count. A plain input written beside a list award is one value compared with
+a list, reported at the award as LISTS-1.7 says: an error where the list holds several items, which
+suggests `<mathInput list>`, or, with `matchPartial`, a warning, or an info where another award can
+give full credit; an info where the list's count can change and may be one; and nothing where it holds
+one.
 
 **Examples.**
 | Written | Result |
@@ -2952,8 +2953,8 @@ one item, or whose count can change, or with `matchPartial`, it is a warning (op
 
 **Related.** ANSWERS-1.3, ANSWERS-1.6, LISTS-1.6, LISTS-1.7.
 
-**Status.** Open: #3311 (a plain input beside a list of one item, or with `matchPartial`). Known
-violations: #3311 (both cores: a plain input beside a list of several is a warning), #2825 (the
+**Status.** Known violations: #3311 (both cores: a plain input beside a list is a warning, whatever
+the list holds), #2825 (the
 JavaScript core: a `<collect>` with no `componentType` in an award is a warning, not an error).
 
 **Cases.**
@@ -3806,6 +3807,28 @@ expectedFailures:
             - 'unexpected warning doenet-w0221 at "<answer><mathInput/>1, 2</answer>"'
             - 'unexpected warning doenet-w0221 at "<award><list>1 2</list></award>"'
             - 'after step 4 (submit): shows'
+```
+
+```yaml case
+name: a plain input beside a list award of one item works, and beside one of several with matchPartial it is a warning, or an info where another award can give full credit
+principle: LISTS-1.7
+doenetML: |
+    <answer name="a"><mathInput name="m1"/><award><list>4</list></award></answer>
+    <answer name="b" matchPartial><mathInput name="m2"/><award>1, 2</award></answer>
+    <answer name="c"><mathInput name="m3"/><award matchPartial>1, 3</award><award>7</award></answer>
+    <p name="p">$a.creditAchieved $b.creditAchieved $c.creditAchieved</p>
+expect:
+    shows: "[answer] [answer] [answer] 0 0 0"
+    diagnostics:
+        - { level: warning, marks: "<award>1, 2</award>", quotes: [<mathInput list>] }
+        - { level: info, marks: "<award matchPartial>1, 3</award>" }
+steps:
+    - { do: typeMath, name: m1, value: "4", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "1 0 0" }] } }
+    - { do: typeMath, name: m2, value: "1", expect: {} }
+    - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "1 0.5 0" }] } }
+    - { do: typeMath, name: m3, value: "7", expect: {} }
+    - { do: submit, name: c, expect: { showsOf: [{ name: p, shows: "1 0.5 1" }] } }
 ```
 
 ```yaml case

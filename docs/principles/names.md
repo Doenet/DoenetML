@@ -6503,7 +6503,7 @@ doenetML: |
     <div name="v">V<point>(1,2)<label>$c</label></point></div><setup name="w"><text>$v</text></setup><setup><collect name="c" from="$w" componentType="text"/></setup>
     <p name="p">P<text name="x">$y</text></p><p name="z"><text name="y">$p</text>|$t|$m|$b</p>
 expect:
-    showsOf: [{ name: p, shows: P＿ }, { name: z, shows: "＿|＿|＿|false" }]
+    showsOf: [{ name: p, shows: P＿ }, { name: z, shows: "＿ ⟦⟧|＿|＿|false" }]
     diagnostics:
         - { level: error, marks: $q }
         - { level: error, marks: $q }

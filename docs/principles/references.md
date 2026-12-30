@@ -1054,7 +1054,7 @@ doenetML: |
     <setup><group name="n"><number>3</number><number>4</number></group><group name="g"><math>x</math><math>y</math></group></setup>
     <graph><point name="P" x="$g" y="1"/></graph><mathInput prefill="$g"/><p name="p">$P|<number displayDigits="$n">1.23456789</number></p>
 expect:
-    showsOf: [{ name: p, shows: "(0, 1)|1.23 ⟦⟧ ⟦⟧" }]
+    showsOf: [{ name: p, shows: "(0, 1)|1.23 ⟦⟧" }]
     diagnostics:
         - { level: error, marks: $g }
         - { level: error, marks: $g }

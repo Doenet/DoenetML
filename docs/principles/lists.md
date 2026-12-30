@@ -7269,13 +7269,23 @@ Several values are a `<list>`, and each math in a list is one entry, whatever it
   index reads nothing); as a `<boolean>`'s whole content it is `false`, with the error, as for
   anything that isn't a boolean (LISTS-2.8). A comparison (`$l = $m`), `elementof` and an attribute
   that takes a list read the list as a list.
-- **One value compared with a list of several**, with `=` or `≠`, is a mismatch too: a single number,
-  math or boolean, or an input that holds one, never equals a list that the DoenetML shows to hold
-  several items, so it is an error at the list. The comparison is `false` with `=` (`true` with `≠`), as
-  for values that differ. For `<when>$i = <list type="math">-1 2</list></when>`, with `i` a plain
-  `<mathInput>`, the message suggests `<mathInput list>`. A list of one item equals that item
-  (boolean.lists), and one whose count can change may come to, so neither is the error. Nor is a
-  comparison with `matchPartial`, or of a text with a list of texts (open, below).
+- **One value compared with a list.** A list of one item equals that item (boolean.lists), and with
+  `matchPartial` one right item of several earns part of the credit (ANSWERS-1.8). So what is reported
+  where a plain input, or any other one value, is compared with a list (`<when>$i = $l</when>`)
+  follows from what the list holds, by what is written:
+
+    | The list | `matchPartial` | At load, at the list |
+    | --- | --- | --- |
+    | holds one value | either | nothing: it works |
+    | holds several | no | an error: they are never equal. The message suggests `<mathInput list>` |
+    | holds several | yes | a warning: it can earn part of the credit, never all of it |
+    | holds several | yes, and another `<award>` of the same `<answer>` can give full credit | an info: it may be meant to give a first part of the credit |
+    | holds a number of values that can change, and may be one | either | an info (DIAGNOSTICS-2.9) |
+
+  Another `<award>` can give full credit when its `credit` isn't written, is 1 or more, or can change,
+  and it isn't itself limited by this table to part of the credit or to none. When every award is
+  limited so, each has its own diagnostic. The error stays whatever the other awards give, since its
+  award can never earn anything. A text compared with a list of texts is open (#3541).
 - **A function given a list**, or anything else that is many things (`$$f($l)`, `$$f($P.xs)`), takes
   its items as its arguments. An entry, a property of one value, a math, a tuple and a wrapper of
   one are each one argument. A `<group>` of several is not a value: given to a function it is a type
@@ -7330,9 +7340,9 @@ center comes from an input), #5353 (the cells core: too few arguments in a point
 function's formula refuses the point or the function), #5354 (the cells core: no warning where the
 function's `variables` is a reference), #5382 (both cores: a point whose `coords` is a list is a
 blank), #5383 (the cells core refuses
-a `numInputs` read from an input, and doesn't follow one read from a number a reader changes). Open:
-#3311 (whether one value compared with a list of one item, of a count that can change, or with
-`matchPartial` has a diagnostic), #3541 (a text compared with a list of texts).
+a `numInputs` read from an input, and doesn't follow one read from a number a reader changes). Open: #3311
+(one value compared with a list in part of a condition, joined by `or` or under `not`), #3541 (a text
+compared with a list of texts).
 
 **Cases.**
 
@@ -7402,45 +7412,102 @@ principle: VALUES-1.4
 doenetML: |
     <mathInput name="i"/><setup><sequence name="s" length="3"/><list name="one">4</list></setup>
     <answer name="a"><award><when>$i = <list type="math">-1 2</list></when></award></answer>
-    <p name="p"><boolean>$i = $s</boolean>|<boolean><list>5 6</list> = $i</boolean>|<boolean>$i != <list>7 8</list></boolean>|<boolean>$i = $one</boolean>|<boolean>$i elementof $s</boolean></p>
+    <p name="p"><boolean>$i = $s</boolean>|<boolean><list>5 6</list> = $i</boolean>|<boolean>$i = $one</boolean>|<boolean>$i elementof $s</boolean></p>
     <p name="c">$a.creditAchieved</p>
 expect:
-    shows: "[] [answer] ⟦⟧ false ⟦⟧|false ⟦⟧|true ⟦⟧|false|false 0"
+    shows: "[] [answer] ⟦⟧ false ⟦⟧|false ⟦⟧|false|false 0"
     diagnostics:
         - { level: error, marks: <list type="math">-1 2</list>, quotes: [<mathInput list>] }
         - { level: error, marks: $s }
         - { level: error, marks: <list>5 6</list> }
-        - { level: error, marks: <list>7 8</list> }
 steps:
     - do: typeMath
       name: i
       value: "4"
-      expect: { showsOf: [{ name: p, shows: "false ⟦⟧|false ⟦⟧|true ⟦⟧|true|false" }] }
-    - { do: typeMath, name: i, value: "2", expect: { showsOf: [{ name: p, shows: "false ⟦⟧|false ⟦⟧|true ⟦⟧|false|true" }] } }
+      expect: { showsOf: [{ name: p, shows: "false ⟦⟧|false ⟦⟧|true|false" }] }
+    - { do: typeMath, name: i, value: "2", expect: { showsOf: [{ name: p, shows: "false ⟦⟧|false ⟦⟧|false|true" }] } }
     - { do: submit, name: a, expect: { showsOf: [{ name: c, shows: "0" }] } }
-expectedFailures:
-    js:
-        ref: "#3311"
-        reason: "no error, and no error box"
-        fails:
-            - 'after the load: shows'
-            - 'no error at "<list type=\"math\">-1 2</list>"'
-            - 'no error at "$s"'
-            - 'no error at "<list>5 6</list>"'
-            - 'no error at "<list>7 8</list>"'
-            - 'after step 1 (typeMath): p shows'
-            - 'after step 2 (typeMath): p shows'
-    cells:
-        ref: "#3311"
-        reason: "no error, and no error box"
-        fails:
-            - 'after the load: shows'
-            - 'no error at "<list type=\"math\">-1 2</list>"'
-            - 'no error at "$s"'
-            - 'no error at "<list>5 6</list>"'
-            - 'no error at "<list>7 8</list>"'
-            - 'after step 1 (typeMath): p shows'
-            - 'after step 2 (typeMath): p shows'
+```
+
+```yaml case
+name: one value compared with a list of several with matchPartial earns part of the credit, a warning at the list, also where another award gives less than full credit or is limited too
+principle: ANSWERS-1.8
+doenetML: |
+    <mathInput name="i"/>
+    <answer name="a"><award><when matchPartial>$i = <list type="math">-1 2</list></when></award></answer>
+    <answer name="b"><award><when matchPartial>$i = <list type="math">-1 3</list></when></award><award credit="0.5"><when>$i = 7</when></award></answer>
+    <answer name="c"><award><when matchPartial>$i = <list type="math">-1 4</list></when></award><award><when matchPartial>$i = <list type="math">-1 5</list></when></award></answer>
+    <p name="p">$a.creditAchieved $b.creditAchieved $c.creditAchieved</p>
+expect:
+    shows: "[] [answer] [answer] [answer] 0 0 0"
+    diagnostics:
+        - { level: warning, marks: <list type="math">-1 2</list>, quotes: [<mathInput list>] }
+        - { level: warning, marks: <list type="math">-1 3</list> }
+        - { level: warning, marks: <list type="math">-1 4</list> }
+        - { level: warning, marks: <list type="math">-1 5</list> }
+steps:
+    - { do: typeMath, name: i, value: "-1", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "0.5 0 0" }] } }
+    - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "0.5 0.5 0" }] } }
+    - { do: submit, name: c, expect: { showsOf: [{ name: p, shows: "0.5 0.5 0.5" }] } }
+```
+
+```yaml case
+name: one value compared with a list of several with matchPartial is an info where another award can give full credit
+principle: ANSWERS-1.8
+doenetML: |
+    <mathInput name="i"/><mathInput name="k" prefill="0.5"/>
+    <answer name="a"><award><when matchPartial>$i = <list type="math">-1 2</list></when></award><award><when>$i = 7</when></award></answer>
+    <answer name="b"><award><when matchPartial>$i = <list type="math">-1 3</list></when></award><award credit="$k"><when>$i = 7</when></award></answer>
+    <p name="p">$a.creditAchieved $b.creditAchieved</p>
+expect:
+    shows: "[] [0.5] [answer] [answer] 0 0"
+    diagnostics:
+        - { level: info, marks: <list type="math">-1 2</list> }
+        - { level: info, marks: <list type="math">-1 3</list> }
+        - { level: info, marks: credit="$k" }
+steps:
+    - { do: typeMath, name: i, value: "-1", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "0.5 0" }] } }
+    - { do: typeMath, name: i, value: "7", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "1 0" }] } }
+```
+
+```yaml case
+name: an award whose one value can never equal its list is an error whatever another award gives, and gives no full credit itself
+principle: ANSWERS-1.8
+doenetML: |
+    <mathInput name="i"/>
+    <answer name="a"><award><when>$i = <list type="math">-1 2</list></when></award><award><when>$i = 7</when></award></answer>
+    <answer name="b"><award><when>$i = <list type="math">-1 3</list></when></award><award><when matchPartial>$i = <list type="math">-1 4</list></when></award></answer>
+    <p name="p">$a.creditAchieved $b.creditAchieved</p>
+expect:
+    shows: "[] [answer] ⟦⟧ [answer] ⟦⟧ 0 0"
+    diagnostics:
+        - { level: error, marks: <list type="math">-1 2</list> }
+        - { level: error, marks: <list type="math">-1 3</list> }
+        - { level: warning, marks: <list type="math">-1 4</list> }
+steps:
+    - { do: typeMath, name: i, value: "7", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "1 0" }] } }
+```
+
+```yaml case
+name: one value compared with a list whose count can change, and may be one, is an info at the list, with matchPartial or without
+principle: DIAGNOSTICS-2.9
+doenetML: |
+    <mathInput name="i"/><mathInput name="n" prefill="2"/><setup><sequence name="s" length="$n"/><sequence name="t" length="$n"/></setup>
+    <p name="p"><boolean>$i = $s</boolean>|<boolean matchPartial>$i = $t</boolean></p>
+expect:
+    showsOf: [{ name: p, shows: "false|false" }]
+    diagnostics:
+        - { level: info, marks: $s }
+        - { level: info, marks: $t }
+        - { level: info, marks: 'length="$n"' }
+        - { level: info, marks: 'length="$n"' }
+steps:
+    - { do: typeMath, name: n, value: "1", expect: {} }
+    - { do: typeMath, name: i, value: "1", expect: { showsOf: [{ name: p, shows: "true|true" }] } }
 ```
 
 ```yaml case
