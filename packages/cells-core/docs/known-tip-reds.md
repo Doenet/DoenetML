@@ -25,6 +25,9 @@ their owner fixes them, or re-records the marker if the change is intended.
 
 | Test or case | Since | Owner | Status | Confirmed |
 | --- | --- | --- | --- | --- |
+| cargo `tests/grown_list.rs:204` a_list_that_grows_is_the_list_loaded_as_long: after a grow to 150, `<and>$r</and>` shows "" where a fresh load shows "false" | e5d693855 (#3311) | its session (019Xq7C3zpM) | routed | 2026-12-30 21:45, f959f8b75 |
+| principles `inputBoxes.test.ts` (cells): expects a 0px box and no error for `minComponentWidth="-5"`; matrixInput.md and fractionInput.md want an error there | main's #5883 (0b386ea91) | the maintainer (via the orchestrator) | spec conflict | 2026-12-30 21:45, 3e5dab666 |
+| principles fractionInput.md "what a reader types in an extend's box…": an extend inside a `<conditionalContent>` shows "＿" for "2/3" (silent; was refused loudly) | 49d18c33a (#4905) | its session (019Xq7C4vMj) | routed, marker held | 2026-12-30 21:45, e5acef753 |
 | nightly fuzz on main (887ce3355, 12-30, the 11th red night): `load_and_tick` and `load_json` panic at `compile/stages/plan/copies.rs:1317`; `load_binary` panics at `compile/read/reader.rs:353`; `math_text` passes. On 12-29 (d31de6158) `load_and_tick` panicked at `reader.rs:343` and the other two timed out. The inputs are only in the run's artifacts, which a cloud session can't download | 12-20 onward | C4 | owned | 2026-12-30 15:15, 887ce3355 (main) |
 
 **The viewer loads pruned, the spec runner unpruned.** Stream 19's comparison of the two on 39389c647, at the load and after each step and reload: 9 cases and docs examples differ. 6 are html id hashes, 1 is the comparison's own (it reads a value the pruned document leaves out), and 2 are a hand-graded answer whose button stayed submitted after an edit in the viewer, a real fault fixed in a53fa3e1b.
@@ -133,6 +136,22 @@ Cargo 2120/0, fmt and clippy clean, docs examples 5014/5014, cells cases with no
 Confirmed fixed since pass 21: interaction "an entry equal to the value…"; subsetOfRealsInput PreTeXt ×2 (68c3097db); feedback ×2 (4991520c6); the `doenet-e0095` cases and "$s makes 2 picks" (0ca15e0c7); the #3893 cases in references, inheritance and repeats; `( NaN, 9 )`, now a loud refusal (148d1f24b); docs `polygon.mdx#819587e7bd` (its record is gone); names `$vl[2].value[1]` (no `doenet-w0104`; the case still fails as its marker says). actions "a target that is a group of several…": the marker now names the coded box, no drift. Hidden rows cleared: conditionalContent "what is entered in an extend's case…" and lists "what is typed in an entry of a reference to a group…" pass; the two `cells-arity-mismatch` rows of 5477df1d0 no longer show that error (both cases still fail as marked).
 
 A debug wasm (pkg-test) stops on `seal/types.rs:320`, a `debug_assert`, in about 11 cases that load on the release wasm. Run the cases on `pkg`.
+
+## Pass 48 (3e5dab666; markers on 014f9ac8b)
+
+- Before it: the depth-1000 perf bisect for the orchestrator. `load_allocs` rose in two steps, 0d7cb03bd
+  and b53b3acae (019Xq7C19ZP), each building a map of every named element on every load. The fix went to
+  the author, landed as b5c0a7a60, and I re-recorded the counts after it (`b9a0f45b7`).
+- fmt red on 3e5dab666 (tests/settings.rs, words_setting_of_another_type.rs); clean on the tip.
+- Cargo 4015/5: collect_points.rs ×3 (dace10490), list.rs and list_of_repeats.rs (db25812d3). Routed;
+  C12's fb978315 fixed them. grown_list.rs:204 is red since e5d693855 (row above).
+- Principles 31502/31503: `inputBoxes.test.ts` (row above). 3 drifts on 3e5dab666, 16 on the tip after
+  e5d693855; lists.md and names.md re-recorded (`3f464b464`), fractionInput.md held (row above).
+- Docs examples 4936/4936; doenetml-core 292/292; events 146/146; worker.test 87/87.
+- Markers on 6ece5d169: 1,128 of 9,169 (1,113 to do, 15 accepted), from 1,324 of 8,908 at Pass 47 (the
+  baseline after #5194 is 740). The JavaScript core: 3,070.
+- Checkpoint 07c918b1b (ci2): Principle cases (inputBoxes) and Test Worker JS group4 (pretextParity
+  option.mdx, being ported by C10) failed. The wasm is at 98.9% raw and 99.1% brotli of its ceilings.
 
 ## Pass 47 (dde9ec76e; markers on ee4be9ef7)
 
