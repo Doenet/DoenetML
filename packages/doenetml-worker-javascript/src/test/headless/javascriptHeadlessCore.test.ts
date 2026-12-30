@@ -539,7 +539,7 @@ describe("JavaScript headless core @group4", () => {
         );
 
         it(
-            "is refused where the entry has no such action, is a blank or isn't drawn",
+            "is refused where the entry has no such action or isn't drawn",
             { tags: ["internal"] },
             async () => {
                 const core = await create(`
@@ -548,6 +548,7 @@ describe("JavaScript headless core @group4", () => {
       <repeatForSequence length="$k" valueName="v"><point>($v,1)</point></repeatForSequence>
       $nothing
     </list></graph>
+    <number name="x">$l[4].x</number>
     <updateValue name="b" target="$k" newValue="1" />`);
                 const points = await drawnPoints(core);
                 expect(points).toHaveLength(4);
@@ -557,9 +558,9 @@ describe("JavaScript headless core @group4", () => {
                         actionName,
                         args: { x: 5, y: 6 },
                     });
-                await expect(act(points[3], "movePoint")).rejects.toThrow(
-                    "entry 4 of a list, which is a blank",
-                );
+                // The last, a blank, takes the action, and doesn't move.
+                await act(points[3], "movePoint");
+                expect(await valueOf(core, "x")).toBeNaN();
                 // One no point has, and one of the list's own.
                 for (const actionName of [
                     "submitAnswer",
