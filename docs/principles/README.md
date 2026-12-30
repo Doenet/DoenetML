@@ -748,7 +748,8 @@ An `expect` has any of:
   A `<graph>`'s own fields, `kind: graph`, where it is drawn outside a graph:
     - `xMin`, `xMax`, `yMin`, `yMax`: the visible ranges, numbers (`null` for one that isn't a
       number), as a reader's pan or zoom leaves them.
-    - `xAxis`, `yAxis`: whether each axis is drawn; `xTicks`, `yTicks`: whether it has tick
+    - `xAxis`, `yAxis`: whether each axis is drawn; `xAxisPortion`, `yAxisPortion`: which part of
+      it is, `full`, `positiveOnly` or `negativeOnly`; `xTicks`, `yTicks`: whether it has tick
       marks; `xTickLabels`, `yTickLabels`: whether its ticks are numbered.
     - `xLabel`, `yLabel`: each axis's label as typeset, math in `\(…\)`, `""` when it has none
       or its axis isn't drawn (the renderers draw the label on the axis); `xLabelHasLatex`,
