@@ -1890,11 +1890,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#5340"
-        reason: "there is no error in a matrix input, and one in a group or a paragraph is another error, or a warning"
+        reason: "one in a matrix input, a group or a paragraph is another error at the outer input, or a warning"
         fails:
             - 'no error at "<mathInput/>"'
             - 'no error at "<slider/>"'
             - 'no error at "<textInput/>"'
+            - 'unexpected error cells-unsupported at "<matrixInput><mathInput/></matrixInput>"'
             - 'unexpected error cells-unsupported at "<textInput><label>x</label><group><slider/></group></textInput>"'
             - 'unexpected warning doenet-w0203 at "<p><textInput/></p>"'
 ```
