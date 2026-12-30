@@ -137,5 +137,3 @@ These are questions of the `<argMin>` too, and no case checks them.
 - **A value that holds a blank,** such as `2+＿`. The JavaScript core takes it as the largest item, and the cells core skips
   it, as LISTS-2.5 says of a blank.
 - **Items that are all written as blanks,** as in `<argMax><math/></argMax>`: whether that is a warning, as no items is.
-- **A `<choiceInput>` with nothing selected.** It is no item on the JavaScript core, and a blank item, which counts in the
-  position, on the cells core.

@@ -6,7 +6,7 @@ core.
 
 A coords is a `<math>` in what it holds and shows, so what [`math.md`](math.md) states of a math's content, attributes and
 display holds of it. What the principles state: `$c[1]` is its first coordinate (NAMES-1.3), an extend of it as a
-number or an angle is an error, and a reference beside others in it that names nothing is an error at that reference.
+number, a text or an angle is an error, and a reference beside others in it that names nothing is an error at that reference.
 
 ### coords.value: a coords is a math of coordinates
 
@@ -79,11 +79,26 @@ doenetML: <p><coords name="c" simplify>(1,2)+(3,4)</coords>|<coords extend="$c" 
 expect: { shows: "(4,6)|(1,2)+(3,4)|(1,2)+(3,4)" }
 ```
 
+```yaml case
+name: a text made from it is an error, as an extend or a copy
+principle: [REFERENCES-2.2, COPIES-2.2]
+doenetML: <setup><coords name="c">(2,3)</coords></setup><p><text extend="$c"/>|<text copy="$c"/></p>
+expect: { shows: "⟦⟧|⟦⟧", diagnostics: [{ level: error, marks: '<text extend="$c"/>' }, { level: error, marks: '<text copy="$c"/>' }] }
+expectedFailures:
+    cells:
+        ref: "#5747"
+        reason: "the coordinates as a text, with no error"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no error at "<text extend=\"$c\"/>"'
+            - 'after the load: no error at "<text copy=\"$c\"/>"'
+```
+
 ### coords.use: a coords is a location, or a vector, where one is read
 
 **Statement.** Where a point is read, such as in a `<point>`, in its `coords`, in a `<line>`'s `through` or a `<circle>`'s `center`, a
-reference to a coords is the point there, and in a `<vector>` it is the displacement. What changes a coordinate of the
-coords changes them all.
+reference to a coords is the point there, and in a `<vector>` it is the displacement. A change to the
+coords changes each of these, and a drag of a point that reads it changes the coords.
 
 ```yaml case
 name: a point, a line, a circle and a vector read it
@@ -92,6 +107,22 @@ doenetML: |
     <graph><point name="P">$c</point><point name="Q" coords="$c"/><line name="l" through="(0,0) $c"/><circle name="o" center="$c"/><vector name="v">$c</vector></graph>
     <p name="p">$P $Q $o.center $l.slope $v.displacement</p>
 expect: { showsOf: [{ name: p, shows: "(2,4) (2,4) (2,4) 2 (2,4)" }] }
+```
+
+```yaml case
+name: coordinates written as an expression are read as the tuple they come to
+principle: REFERENCES-2.2
+doenetML: |
+    <setup><coords name="c">(1,2)+(3,4)</coords></setup>
+    <graph><point name="P">$c</point><circle name="o" center="$c"/><lineSegment name="s" endpoints="$c (0,0)"/><vector name="v">$c</vector></graph>
+    <p name="p">$P|$o.center|$s.endpoints|$v.displacement</p>
+expect: { showsOf: [{ name: p, shows: "(4,6)|(4,6)|(4,6), (0,0)|(4,6)" }] }
+expectedFailures:
+    cells:
+        ref: "#5745"
+        reason: "the point is wrong, and the vector a blank"
+        fails:
+            - 'after the load: p shows'
 ```
 
 ```yaml case

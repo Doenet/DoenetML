@@ -18,7 +18,7 @@ What it shares with the other list operators is the principles':
 ### argMin.position: the position of its smallest item, counted from 1
 
 **Statement.** An argMin is a number, the position in the order written of the smallest of its items, and of the first of
-them when several are equal. A math, a property or an index reads it, so `$l[<argMin>$m</argMin>]` is the item of `$l`
+them when several are equal. A math, an attribute or an index reads it, so `$l[<argMin>$m</argMin>]` is the item of `$l`
 where `$m` is smallest. A hidden item counts (LISTS-1.5), and the position changes as the items do.
 
 ```yaml case
@@ -43,12 +43,12 @@ expectedFailures:
 ```
 
 ```yaml case
-name: it is a number, which a math and an index read
+name: it is a number, which a math, an attribute and an index read
 doenetML: |
     <setup><list name="scores">72 91 65 88</list><list name="names" type="text">Ann Bob Cal Dee</list><argMin name="low">$scores</argMin></setup>
-    <p>$low|$names[$low]|$names[<argMin>$scores</argMin>]|<math simplify>$low+1</math></p>
+    <p>$low|$names[$low]|$names[<argMin>$scores</argMin>]|<math simplify>$low+1</math>|<sequence length="$low"/></p>
 expect:
-    shows: "3|Cal|Cal|4"
+    shows: "3|Cal|Cal|4|1, 2, 3"
     references: [{ ref: $low.value, value: 3 }]
 ```
 
@@ -195,6 +195,21 @@ expectedFailures:
             - 'after the load: no info at "<argMin>$a</argMin>"'
             - 'after step 1 (typeMath): p shows'
             - 'after step 1 (typeMath): no info at "<argMin>$a</argMin>"'
+```
+
+```yaml case
+name: a choice input with nothing chosen is a blank item, so a choice moves no position
+principle: [REFERENCES-1.3, LISTS-2.5]
+doenetML: <choiceInput name="ci"><choice>b</choice><choice>c</choice></choiceInput><p name="p"><argMin type="text">$ci d a</argMin></p>
+expect: { showsOf: [{ name: p, shows: "3" }] }
+steps:
+    - { do: choose, name: ci, index: 1, expect: { showsOf: [{ name: p, shows: "3" }] } }
+expectedFailures:
+    js:
+        ref: "#5746"
+        reason: "the input is no item, so it isn't counted"
+        fails:
+            - 'after the load: p shows'
 ```
 
 ### argMin.nothing-to-search: with no items, it gives 0, with a warning, or an info when a value decides
