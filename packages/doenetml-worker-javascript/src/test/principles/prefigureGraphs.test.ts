@@ -140,6 +140,7 @@ describe("what a graph's diagram draws", () => {
             side: null,
         });
         expect(labeled).toMatchObject({
+            labelColor: "black",
             label: "A \\(x\\)",
             side: "upperleft",
         });
@@ -297,14 +298,28 @@ describe("what a graph's diagram draws", () => {
         expect(near(`alignment="n" label-location="0.6"`, long)[2]).toBe(
             "left",
         );
-        expect(() => near(`alignment="n"`, long)).toThrow(/out of the graph/);
-        expect(near(`alignment="n"`, "((0,20),(6,20))")[2]).toBeNull();
-        expect(near(`alignment="n"`, "((0,20),(6,21))")[2]).toBeNull();
+        for (const away of [long, "((0,20),(6,20))", "((0,20),(6,21))"]) {
+            expect(near(`alignment="n"`, away)[2]).toBe("outside");
+        }
+        expect(
+            near(`alignment="n" label-location="0"`, "((10,3),(12,3))")[2],
+        ).toBe("middle");
+        // Whichever way it leans, it is above the line or below it.
+        expect(near(`alignment="nw"`)[1]).toBe("top");
+        expect(near(`alignment="se"`)[1]).toBe("bottom");
+        expect(() => near(`alignment="e"`)).toThrow(/aligned "e"/);
         // One written from right to left would be upside down.
-        expect(() => near(`alignment="n"`, "((1,1),(0,0))")).toThrow(/along/);
-        expect(() => near(`alignment="n" label-location="1.2"`)).toThrow(
-            /along/,
+        expect(() => near(`alignment="n"`, "((1,1),(0,0))")).toThrow(
+            /upside down/,
         );
+        expect(() => near(`alignment="n"`, "((1,1),(1,0))")).toThrow(
+            /upside down/,
+        );
+        const reversed = `<line at="s" ${LINE} endpoints="((0,0),(1,0))" infinite="no" alignment="n">A</line>`;
+        expect(() => describeOf(reversed, "", "(10,-10,-10,10)")).toThrow(
+            /upside down/,
+        );
+        expect(near(`alignment="n" label-location="1.2"`)[2]).toBe("outside");
     });
 
     it("has a vector's and an angle's ends and sides, each with the label drawn beside it", () => {
@@ -330,6 +345,7 @@ describe("what a graph's diagram draws", () => {
             ...STYLE,
             ...NO_FILL,
             label: "V",
+            labelColor: "black",
             side: "top",
             labelNear: "right",
         });
@@ -343,11 +359,19 @@ describe("what a graph's diagram draws", () => {
             fillOpacity: 0.3,
             fillStyle: "solid",
             label: "\\(x\\)",
+            labelColor: "black",
         });
         expect(draws[2].label).toBe("");
         // The label of a vector that draws nothing is all there is of it.
         expect(draws[3]).toMatchObject({ kind: "text", at: [2, 0], text: "w" });
         expect(draws).toHaveLength(4);
+        const nearOf = (tail: string, v: string, p: string) =>
+            describeOf(
+                `<vector at="v" tail="${tail}" v="${v}" ${LINE} />${beside(`p="${p}" alignment="north"`, "V")}`,
+            ).draws[0].labelNear;
+        expect(nearOf("(0,0)", "(40,0)", "(20,0)")).toBe("outside");
+        expect(nearOf("(0,0)", "(40,0)", "(5,0)")).toBe("middle");
+        expect(nearOf("(1,1)", "(0,0)", "(1,1)")).toBe("middle");
         expect(() => describeOf(arc.replace("yes", "no"))).toThrow(/rim/);
     });
 
@@ -379,6 +403,19 @@ describe("what a graph's diagram draws", () => {
                 [1.5, null],
                 [3, 9],
             ]),
+        ).toEqual([]);
+        expect(
+            passes(curve("c", "x^2", "(-inf,inf)"), [
+                [-10, 100],
+                [11, null],
+            ]),
+        ).toEqual([]);
+        // PreFigure draws no curve up a reversed axis.
+        expect(
+            prefigureDifferences(
+                { draws: [{ passesThrough: [[1, null]] }] },
+                describeOf(curve("c", "x^2", "(-1,1)"), "", "(-10,10,10,-10)"),
+            ),
         ).toEqual([]);
         const path = `<parametric-curve at="c" function="r(t)=(3*t,t^2)" domain="(-2,3)" ${LINE} />`;
         expect(
@@ -419,6 +456,9 @@ describe("what a graph's diagram draws", () => {
                 describeOf(region),
             ),
         ).toEqual(["draws[1].covers at x = 0 is [0,1], expected [0,2]"]);
+        expect(() => describeOf(region.replace("x + 1", "ln(x)"))).toThrow(
+            /nothing from the region on/,
+        );
         expect(() => describeOf(region.replace("f2(x)", "f3(x)"))).toThrow(
             /f2, which isn't defined/,
         );
@@ -606,6 +646,14 @@ describe("a check of a graph drawn by PreFigure", () => {
         const through = (points: unknown) =>
             prefigureDifferences({ draws: [{ through: points }] }, drawn("yes"))
                 .length;
+        expect(
+            prefigureDifferences(
+                { draws: [{ through: [[5, 5]] }] },
+                describeOf(
+                    `<line at="s" endpoints="((0,1),(0,1))" infinite="yes" stroke="red" />`,
+                ),
+            ),
+        ).toHaveLength(1);
         const ends = (points: unknown) =>
             prefigureDifferences({ draws: [{ ends: points }] }, drawn("no"))
                 .length;

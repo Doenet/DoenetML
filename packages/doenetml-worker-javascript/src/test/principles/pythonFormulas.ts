@@ -36,7 +36,11 @@ const FUNCTIONS: Record<string, (...args: number[]) => number> = {
     gamma: (x) => (me as any).math.gamma(x),
     erf: (x) => (me as any).math.erf(x),
 };
-const CONSTANTS: Record<string, number> = { pi: Math.PI, e: Math.E };
+const CONSTANTS: Record<string, number> = {
+    pi: Math.PI,
+    e: Math.E,
+    inf: Infinity,
+};
 
 /** The formula written `text`. One that isn't a formula, or that calls a
  * function PreFigure doesn't have, is an error. */

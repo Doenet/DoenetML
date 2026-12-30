@@ -25,6 +25,7 @@ describe("a formula in a PreFigure diagram", () => {
     it.each([
         ["sin(pi/2)", 1],
         ["ln(e)", 1],
+        ["atan(inf)", Math.PI / 2],
         ["log(e)", 1],
         ["log(8, 2)", 3],
         ["log10(1000)", 3],
@@ -50,6 +51,8 @@ describe("a formula in a PreFigure diagram", () => {
         expect(readFunction("c_0_r(t)=(3*t,t^2)").at(2)).toEqual([6, 4]);
         expect(readFunction("f(x, y)=x - 2*y").at(5, 1)).toBe(3);
         expect(value("sqrt(x)", -1)).toBeNaN();
+        // A complex number in Python, which PreFigure 0.7.6 can't draw.
+        expect(value("x^(1/3)", -8)).toBeNaN();
     });
 
     it.each([

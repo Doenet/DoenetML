@@ -47,9 +47,12 @@ export type PrefigureObject = {
     /** The label of a point or of anything else that has one, `""` with
      * none. */
     label?: string;
-    /** Which part of a line, a segment or a vector its label is near: its
-     * `left` end, its `middle` or its `right` end; of an upright one, its
-     * `bottom` or its `top` end. `null` with no label. */
+    /** The color of its label's words. */
+    labelColor?: string;
+    /** Which part of a line, a segment or a vector its label is near, of what
+     * the graph shows of it: its `left` end, its `middle` or its `right` end;
+     * of an upright one, its `bottom` or its `top` end; `outside` for a label
+     * out of the graph. `null` with no label. */
     labelNear?: string | null;
     /** The side of `at` a text, or a point's label, is on (`null` for a point
      * with no label), in the words of `positionFromAnchor`. */
@@ -157,6 +160,7 @@ const OBJECT_FIELDS: Record<string, (value: unknown) => boolean> = {
     fillOpacity: (v) => v === null || isNumber(v),
     fillStyle: (v) => v === null || isText(v),
     labelNear: (v) => v === null || isText(v),
+    labelColor: isText,
     lineWidth: isNumber,
     lineStyle: isText,
     through: isPairs,
@@ -270,41 +274,59 @@ function inView(
     return from <= to ? [from, to] : null;
 }
 
-/** The part of a line in the graph that a label is near, `along` of 1 of the
- * way between its ends, which the graph shows `view` of. The converter runs a
- * line it labels from left to right, or up. */
+/** Which part of a line in the graph a label is near, `along` of 1 of the way
+ * between its ends, of which the graph shows `view`: `outside` for a label
+ * that isn't there. */
 function partOf([start, end]: Pair[], along: number, view: Pair): string {
-    const [first, last] =
-        start[0] === end[0] ? ["bottom", "top"] : ["left", "right"];
-    const part = (along - view[0]) / (view[1] - view[0]);
-    if (
-        start[0] > end[0] ||
-        (start[0] === end[0] && start[1] > end[1]) ||
-        !(part >= 0 && part <= 1)
-    ) {
-        throw Error(
-            `a label ${along} along from ${start} to ${end}, out of the graph or upside down`,
-        );
-    }
+    const upright = start[0] === end[0];
+    const [first, last] = upright ? ["bottom", "top"] : ["left", "right"];
+    const length = view[1] - view[0];
+    const part = (along - view[0]) / length;
+    // One that is only a point, or only touches the graph, is all its middle.
+    if (length === 0 || Number.isNaN(along)) return "middle";
+    if (part < -1e-6 || part > 1 + 1e-6) return "outside";
     return part < 0.35 ? first : part > 0.65 ? last : "middle";
 }
 
-/** A line's label, where it has one: its words, its side and the part of the
- * line it is near. */
+/** A line's label, where it has one: its words, whether it is above the line
+ * or below it, and the part of the line it is near. */
 function lineLabelOf(tag: Tag, ends: Pair[], drawing: Drawing) {
     const label = textOf(tag);
-    const { alignment, infinite } = tag.attributes;
+    if (label === "") return { label, side: null, labelNear: null };
+    const { alignment, infinite, color } = tag.attributes;
+    const [start, end] = ends;
+    // PreFigure writes it along the line, from its first end to its second:
+    // from left to right, or up.
+    const [across, up] = [0, 1].map(
+        (i) =>
+            (end[i] - start[i]) *
+            Math.sign(
+                (i === 0 ? drawing.xRange : drawing.yRange)[1] -
+                    (i === 0 ? drawing.xRange : drawing.yRange)[0],
+            ),
+    );
+    if (across < 0 || (across === 0 && up < 0)) {
+        throw Error(`the label ${label} is upside down`);
+    }
     const along = numbersIn(tag.attributes["label-location"])[0] ?? 0.5;
     // Of a line, PreFigure takes it along the part in the graph.
     const view: Pair | null =
         infinite === "yes" ? [0, 1] : inView(ends, drawing);
-    return label === "" || view === null
-        ? { label, side: null, labelNear: null }
-        : {
-              label,
-              side: sideOf(alignment),
-              labelNear: partOf(ends, along, view),
-          };
+    return {
+        label,
+        labelColor: colorIn(color),
+        side: aboveOrBelow(alignment),
+        labelNear: view === null ? "outside" : partOf(ends, along, view),
+    };
+}
+
+/** Whether a line's label is above it or below it, whichever way along it the
+ * label leans. */
+function aboveOrBelow(alignment: string | undefined): string {
+    const side = sideOf(alignment);
+    if (side === "top" || side.startsWith("upper")) return "top";
+    if (side === "bottom" || side.startsWith("lower")) return "bottom";
+    throw Error(`a line's label aligned "${alignment}"`);
 }
 
 /** A curve while its pieces are read: each piece's points, or its height at
@@ -313,10 +335,15 @@ type Piece = { from: number; to: number; at: (t: number) => FormulaValue };
 
 /** Where a curve in `pieces` goes: its height at each `x`, or, for pieces
  * that aren't functions of `x`, the points along them. */
-function wayOf(pieces: Piece[], [left, right]: Pair): CurveHeights | CurvePath {
+function wayOf(
+    pieces: Piece[],
+    { xRange: [left, right], yRange }: Drawing,
+): CurveHeights | CurvePath {
     const isPath = Array.isArray(pieces[0].at(pieces[0].from));
     if (!isPath) {
         return (x) => {
+            // Up an axis with its bounds reversed, PreFigure 0.7.6 draws none.
+            if (yRange[0] > yRange[1]) return null;
             if (x < Math.min(left, right) || x > Math.max(left, right)) {
                 return null;
             }
@@ -391,6 +418,7 @@ function objectOf(tag: Tag, drawing: Drawing): PrefigureObject | null {
             opacity: number("stroke-opacity"),
             label,
             side: label === "" ? null : sideOf(attributes.alignment),
+            ...(label === "" ? {} : { labelColor: colorIn(attributes.color) }),
         };
     }
 
@@ -446,7 +474,7 @@ function objectOf(tag: Tag, drawing: Drawing): PrefigureObject | null {
             );
             return {
                 ...drawn!,
-                passesThrough: wayOf(pieces.map(pieceOf), drawing.xRange),
+                passesThrough: wayOf(pieces.map(pieceOf), drawing),
             };
         }
         return {
@@ -455,7 +483,7 @@ function objectOf(tag: Tag, drawing: Drawing): PrefigureObject | null {
             ...noFill,
             // PreFigure draws no label on one.
             label: "",
-            passesThrough: wayOf([pieceOf(tag)], drawing.xRange),
+            passesThrough: wayOf([pieceOf(tag)], drawing),
         };
     }
 
@@ -503,6 +531,16 @@ function objectOf(tag: Tag, drawing: Drawing): PrefigureObject | null {
         const edges = [attributes.function1, attributes.function2].map((f) => {
             const edge = drawing.defined.get(f);
             if (!edge) throw Error(`a region of ${f}, which isn't defined`);
+            // PreFigure works out each edge at 101 places, and stops at one
+            // with no value, with what is drawn after the region.
+            for (let i = 0; i <= 100; i++) {
+                const x = from + ((to - from) * i) / 100;
+                if (!Number.isFinite(edge(x))) {
+                    throw Error(
+                        `PreFigure draws nothing from the region on: ${f} has no value at ${x}`,
+                    );
+                }
+            }
             return edge;
         });
         return {
@@ -519,7 +557,10 @@ function objectOf(tag: Tag, drawing: Drawing): PrefigureObject | null {
 }
 
 function pieceOf({ attributes }: Tag): Piece {
-    const [from, to] = numbersIn(attributes.domain);
+    // One with no end goes on to the edge of the graph, or past it.
+    const [from, to] = numbersIn(
+        attributes.domain?.replace(/\binf\b/g, "1e300"),
+    );
     const { at } = readFunction(attributes.function);
     // Read once here, so that one PreFigure can't read is an error.
     at((from + to) / 2);
@@ -527,8 +568,9 @@ function pieceOf({ attributes }: Tag): Piece {
 }
 
 /** Give `object` the label drawn beside it, a vector's or an angle's. */
-function addLabel(object: PrefigureObject, tag: Tag) {
+function addLabel(object: PrefigureObject, tag: Tag, drawing: Drawing) {
     object.label = textOf(tag);
+    object.labelColor = colorIn(tag.attributes.color);
     if (object.kind === "angle") return;
     const ends = [object.tail!, object.head!].sort(
         (a, b) => a[0] - b[0] || a[1] - b[1],
@@ -537,8 +579,9 @@ function addLabel(object: PrefigureObject, tag: Tag) {
     const [x, y] = pairIn(tag.attributes.p);
     const [dx, dy] = [x1 - x0, y1 - y0];
     const along = ((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy);
-    object.side = sideOf(tag.attributes.alignment);
-    object.labelNear = partOf(ends, along, [0, 1]);
+    object.side = aboveOrBelow(tag.attributes.alignment);
+    const view = inView(ends, drawing);
+    object.labelNear = view ? partOf(ends, along, view) : "outside";
 }
 
 /** An alignment as a side: PreFigure takes a compass point, whole or as its
@@ -590,6 +633,7 @@ export function describePrefigureDiagram(xml: string): PrefigureDescription {
     const numberOf = new Map<string, number | null>();
     let lastIsEmpty = false;
     const defined: Drawing["defined"] = new Map();
+    const drawn: Drawing = { defined, xRange, yRange };
     for (const tag of tags) {
         if (tag.name === "definition") {
             const { name, at } = readFunction(textOf(tag));
@@ -608,10 +652,10 @@ export function describePrefigureDiagram(xml: string): PrefigureDescription {
             last.label === "" &&
             !lastIsEmpty
         ) {
-            addLabel(last, tag);
+            addLabel(last, tag, drawn);
             continue;
         }
-        const object = objectOf(tag, { defined, xRange, yRange });
+        const object = objectOf(tag, drawn);
         if (object) draws.push(object);
         lastIsEmpty = object === null;
         if (handle === undefined) continue;
@@ -698,6 +742,7 @@ const differs = (where: string, got: unknown, want: unknown) =>
 /** Whether two pairs of points are on one line. */
 function sameLine(want: Pair[], [[x0, y0], [x1, y1]]: Pair[]): boolean {
     const [dx, dy] = [x1 - x0, y1 - y0];
+    if (dx === 0 && dy === 0) return false;
     return want.every(([x, y]) => {
         const away = (x - x0) * dy - (y - y0) * dx;
         return Math.abs(away) <= 1e-9 * Math.max(1, dx * dx + dy * dy);

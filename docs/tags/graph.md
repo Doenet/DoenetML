@@ -5154,7 +5154,7 @@ expectedFailures:
 
 ```yaml case
 name: a grid between reversed bounds is drawn
-# This reads what PreFigure is given to draw. PreFigure 0.8 itself leaves out the lines across a reversed
+# This reads what PreFigure is given to draw. PreFigure 0.7.6 itself leaves out the lines across a reversed
 # x-axis, so giving it this grid isn't enough (#5649).
 principle: graph.crossed-bounds
 doenetML: <graph name="g" renderer="prefigure" grid="2 2" xMin="5" xMax="-5"/>
@@ -5283,7 +5283,7 @@ expect:
             draws:
                 - { kind: point, at: [1, 2], label: A, side: upperleft }
                 - { kind: point, at: [3, 4], label: '\(x^2\)', side: top }
-                - { kind: point, at: [5, 6], label: C, side: upperright }
+                - { kind: point, at: [5, 6], label: C, side: upperright, labelColor: black }
 ```
 
 ```yaml case
@@ -5385,7 +5385,7 @@ expect:
 and a rectangle too), a polyline and an angle where a graph draws them, each line in its style's color,
 width and dashes. A ray is drawn to the edge of the graph. A vector's width is rounded to a whole
 pixel, at least 1; one of width 0 isn't drawn, though its label is. An angle is its sector, from its
-first side counterclockwise to its second (angle.reflex), always filled, with its label beside it.
+first side counterclockwise to its second (angle.reflex), always filled, with its label.
 
 What a graph draws nothing for, an object with a coordinate that isn't a number, a polygon of two
 vertices or a ray that doesn't cross the graph, PreFigure draws nothing for either, with no
@@ -5517,14 +5517,16 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0085 at "<point>(b,1)</point>"'
 ```
 
-### graph.prefigure-line-labels: a label runs along its line, where its `labelPosition` says and inside the graph
+### graph.prefigure-line-labels: a label is by its line, where its `labelPosition` says and inside the graph
 
-**Statement.** The label of a line, a segment, a ray or a vector is written along it, above it and at
-its middle unless `labelPosition` says where (line.label-position): `left`, `upperLeft` and `lowerLeft` near its
-left end, `right`, `upperRight` and `lowerRight` near its right end, and `bottom`, `lowerLeft` and
-`lowerRight` below it. For a ray, and for a segment that runs out of the graph, the ends are those of the part
-in view. A label stays inside the graph: where one would run past an edge, it is on the other side
-of its line, or nearer the middle, where it fits. Which of these it tries first isn't stated.
+**Statement.** The label of a line, a segment, a ray or a vector is above it, at its middle, unless
+`labelPosition` says where (line.label-position). On a level line, `left`, `upperLeft` and `lowerLeft` are near
+its left end, `right`, `upperRight` and `lowerRight` near its right end, and `bottom`, `lowerLeft` and
+`lowerRight` below it. On a line that slopes, the label is toward the side of the graph its position
+names; just where isn't stated. For what runs out of the graph, all of this is of the part in view.
+
+A label stays inside the graph: where one would run past an edge, it is on the other side of its line, or
+elsewhere along it, where it fits. Which of these it tries first isn't stated.
 
 ```yaml case
 name: a label is above the middle of its line unless a position says otherwise
@@ -5636,6 +5638,31 @@ expectedFailures:
             - 'after the load: renders g: draws[2].side is "top", expected "bottom"'
 ```
 
+```yaml case
+name: a vector's label stays inside the graph, on the part of the vector in view
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <vector tail="(0,1)" head="(40,1)"><label>1</label></vector>
+        <vector tail="(-6,9.9)" head="(6,9.9)"><label>2</label></vector>
+    </graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ label: "1", labelNear: middle }, { label: "2", side: bottom }] }
+expectedFailures:
+    js:
+        ref: "#995"
+        reason: "one is out of the graph, and one runs past the edge"
+        fails:
+            - 'after the load: renders g: draws[1].labelNear is "outside", expected "middle"'
+            - 'after the load: renders g: draws[2].side is "top", expected "bottom"'
+    cells:
+        ref: "#995"
+        reason: "one is out of the graph, and one runs past the edge"
+        fails:
+            - 'after the load: renders g: draws[1].labelNear is "outside", expected "middle"'
+            - 'after the load: renders g: draws[2].side is "top", expected "bottom"'
+```
+
 ### graph.prefigure-curves: PreFigure draws a curve, and the region between two, along its functions
 
 **Statement.** PreFigure draws a function, a `<curve>` of one function or two, a curve through points and
@@ -5696,13 +5723,14 @@ expect:
 ```
 
 ```yaml case
-name: a curve of two functions, whatever each calls its variable, and one through points, closed or not
+name: a curve of two functions, whatever each calls its variable, one through points, closed or not, and one flipped
 doenetML: |
     <graph name="g" renderer="prefigure">
         <curve parMin="-2" parMax="3"><function>3x</function><function>x^2</function></curve>
         <curve><function variable="u">u^2</function><function variable="v">v^3</function></curve>
         <curve through="(0,0) (1,2) (2,1)"/>
         <curve through="(0,0) (1,2) (2,1) (0,0)" periodic/>
+        <curve flipFunction><function>x^2</function></curve>
     </graph>
 expect:
     renders:
@@ -5713,6 +5741,7 @@ expect:
                 - { kind: curve, passesThrough: [[1, 1], [1, -1], [4, 8], [-1, null]] }
                 - { kind: curve, passesThrough: [[0, 0], [1, 2], [2, 1]] }
                 - { kind: curve, passesThrough: [[0, 0], [1, 2], [2, 1]] }
+                - { kind: curve, passesThrough: [[4, 2], [4, -2], [-1, null]] }
 ```
 
 ```yaml case
@@ -5812,6 +5841,7 @@ doenetML: |
     <graph name="g" renderer="prefigure">
         <regionBetweenCurves boundaryValues="-1 2"><function>x^2</function><function>x+1</function></regionBetweenCurves>
         <regionBetweenCurves boundaryValues="3 -2" styleNumber="7"><function variable="u">|u|</function><function variable="v">cos(pi v)</function></regionBetweenCurves>
+        <regionBetweenCurves boundaryValues="0 3"><function variable="gamma">gamma!</function><function>x</function></regionBetweenCurves>
     </graph>
 expect:
     renders:
@@ -5820,6 +5850,110 @@ expect:
             draws:
                 - { kind: regionBetweenCurves, covers: [[0, 0, 1], [1, 1, 2], [2, 3, 4], [3, null, null], [-2, null, null]] }
                 - { kind: regionBetweenCurves, covers: [[1, -1, 1], [-2, 1, 2], [3, -1, 3], [4, null, null]], color: red, fillColor: pink }
+                - { kind: regionBetweenCurves, covers: [[2, 2, 2], [3, 3, 6]] }
+```
+
+```yaml case
+name: a region of one function isn't drawn, with a warning at it
+principle: regionBetweenCurves.diagnostics
+doenetML: <graph name="g" renderer="prefigure"><regionBetweenCurves boundaryValues="0 2"><function>x^2</function></regionBetweenCurves></graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [] }
+    diagnostics:
+        - { level: warning, marks: '<regionBetweenCurves boundaryValues="0 2"><function>x^2</function></regionBetweenCurves>' }
+expectedFailures:
+    cells:
+        ref: "#5235"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<regionBetweenCurves boundaryValues=\"0 2\"><function>x^2</function></regionBetweenCurves>"'
+```
+
+```yaml case
+name: a region is drawn where both its functions have a value, and what is after it is drawn
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <regionBetweenCurves boundaryValues="-1 1"><function>sqrt(x)</function><function>x</function></regionBetweenCurves>
+        <point>(1,2)</point>
+    </graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ kind: regionBetweenCurves, covers: [[0.25, 0.25, 0.5]] }, { kind: point }] }
+expectedFailures:
+    js:
+        ref: "#5673"
+        reason: "PreFigure stops at the region"
+        fails:
+            - 'after the load: renders g: its drawing can''t be read: PreFigure draws nothing from the region on: regionbetweencurves_0_f1 has no value at -1'
+    cells:
+        ref: "#5673"
+        reason: "PreFigure stops at the region"
+        fails:
+            - 'after the load: renders g: its drawing can''t be read: PreFigure draws nothing from the region on: regionbetweencurves_0_f1 has no value at -1'
+```
+
+```yaml case
+name: a curve of an odd root is drawn on both sides of 0
+principle: number.odd-roots
+doenetML: <graph name="g" renderer="prefigure"><function>x^(1/3)</function></graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ kind: curve, passesThrough: [[8, 2], [-8, -2]] }] }
+expectedFailures:
+    js:
+        ref: "#5674"
+        reason: "PreFigure's Python has a complex number there"
+        fails:
+            - 'after the load: renders g: draws[1].passesThrough: it isn''t drawn at x = -8, expected -2'
+    cells:
+        ref: "#5674"
+        reason: "PreFigure's Python has a complex number there"
+        fails:
+            - 'after the load: renders g: draws[1].passesThrough: it isn''t drawn at x = -8, expected -2'
+```
+
+```yaml case
+name: a curve in a graph whose y bounds are reversed is drawn
+principle: graph.crossed-bounds
+doenetML: <graph name="g" renderer="prefigure" yMin="10" yMax="-10"><function>x^2</function></graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ kind: curve, passesThrough: [[2, 4]] }] }
+    diagnostics:
+        - { level: info, marks: '<graph name="g" renderer="prefigure" yMin="10" yMax="-10"><function>x^2</function></graph>' }
+expectedFailures:
+    js:
+        ref: "#5649, #4079"
+        reason: "PreFigure draws no curve, and there is no info"
+        fails:
+            - 'after the load: renders g: draws[1].passesThrough: it isn''t drawn at x = 2, expected 4'
+            - 'after the load: no info at "<graph name=\"g\" renderer=\"prefigure\" yMin=\"10\" yMax=\"-10\"><function>x^2</function></graph>"'
+    cells:
+        ref: "#5649, #4079"
+        reason: "PreFigure draws no curve, and there is a warning, not an info"
+        fails:
+            - 'after the load: renders g: draws[1].passesThrough: it isn''t drawn at x = 2, expected 4'
+            - 'after the load: no info at "<graph name=\"g\" renderer=\"prefigure\" yMin=\"10\" yMax=\"-10\"><function>x^2</function></graph>"'
+            - 'after the load: unexpected warning cells-graph-bounds-cross at "<graph name=\"g\" renderer=\"prefigure\" yMin=\"10\" yMax=\"-10\"><function>x^2</function></graph>"'
+```
+
+```yaml case
+name: a curve's control vectors aren't drawn, with no diagnostic
+# Pinning: a control is a handle a reader drags, and nothing is dragged in PreFigure's picture.
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <curve through="(0,0) (1,2) (2,1)"><bezierControls alwaysVisible>(1,1) (-1,1) (1,-1) (-1,-1)</bezierControls></curve>
+    </graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ kind: curve, passesThrough: [[1, 2]] }] }
+expectedFailures:
+    js:
+        ref: "#5664"
+        reason: "a warning for the controls"
+        fails:
+            - 'after the load: unexpected warning doenet-w0084 at "<graph name=\"g\" renderer=\"prefigure\">\n    <curve through=\"(0,0) (1,2) (2,1)\"><bezierControls alwaysVisible>(1,1) (-1,1) (1,-1) (-1,-1)</bezierControls></curve>\n</graph>"'
 ```
 
 ```yaml case
