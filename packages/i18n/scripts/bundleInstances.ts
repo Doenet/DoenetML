@@ -42,15 +42,19 @@ export const SINGLE_INSTANCE_INLINE_SCRIPT =
     "packages/standalone/dist/doenet-standalone-inline.js";
 
 /**
- * Development apps that draw the legacy viewer and the prototype on one page.
- * Each viewer's package holds a copy of this package, so the app holds two. They
- * install no locale loaders, so there is no registry for a viewer to miss, and
- * neither is published.
+ * The app's own chunks in the development apps that draw the legacy viewer and
+ * the prototype on one page. Each viewer's package holds a copy of this
+ * package, so a chunk that Rollup puts both in holds two. The apps install no
+ * locale loaders, so there is no registry for a viewer to miss, and neither is
+ * published. The bundles they copy into their `dist/` are not in `assets/`.
  */
-export const TWO_VIEWER_APPS: ReadonlySet<string> = new Set([
-    "test-cypress",
-    "test-viewer",
-]);
+const TWO_VIEWER_CHUNK =
+    /^packages\/(?:test-cypress|test-viewer)\/dist\/assets\//;
+
+/** How many copies of this package `file` may hold: one per viewer. */
+function allowedInstances(file: string): number {
+    return TWO_VIEWER_CHUNK.test(file) ? 2 : 1;
+}
 
 /** Emitted JavaScript, in any extension a bundler might choose. */
 const SCRIPT_EXTENSION = /\.[cm]?js$/;
@@ -159,7 +163,8 @@ export function collectDistScripts(
  * holds a copy in each, correctly: the worker is its own realm and resolves its
  * own catalogs.
  *
- * The development apps in {@link TWO_VIEWER_APPS} are exempt.
+ * A chunk of a development app that draws both viewers may hold two, one per
+ * viewer ({@link TWO_VIEWER_CHUNK}).
  *
  * The standalone bundle is held to exactly one rather than at most one — zero
  * would mean the loader machinery had been tree-shaken out of the one bundle
@@ -175,10 +180,7 @@ export function collectDistScripts(
  */
 export function instanceProblems(scanned: ScannedScript[]): string[] {
     const problems = scanned
-        .filter(
-            ({ file, instances }) =>
-                instances > 1 && !TWO_VIEWER_APPS.has(file.split("/")[1]),
-        )
+        .filter(({ file, instances }) => instances > allowedInstances(file))
         .map(
             ({ file, instances }) =>
                 `${file} holds ${instances} copies of @doenet/i18n, so the loaders installed ` +

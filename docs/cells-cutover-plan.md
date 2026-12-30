@@ -271,7 +271,7 @@ Needs PR 3: until then the built package imports `@doenet/doenetml`.
       (#4002).
     - _The i18n check._ `test-viewer` and `test-cypress` draw both viewers, so
       they hold two copies of `@doenet/i18n`. They install no locale loaders, and
-      `npm run check:i18n-instances` exempts them.
+      `npm run check:i18n-instances` allows their own chunks one per viewer.
 - `package.json` for npm comes from the shared `createPackageJsonTransformer`,
   with `math-expressions` a peer dependency at `^3.0.0-alpha.2`. The package has
   a `publish` script, which the root's doesn't call until PR 9. `README.npm.md`
