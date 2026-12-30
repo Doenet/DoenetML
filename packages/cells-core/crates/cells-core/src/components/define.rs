@@ -569,6 +569,7 @@ pub(super) const fn definition(
             text_drawn: false,
             rebuilt_on_copy: false,
             gathered_whole: false,
+            settings_for_entries: false,
             value_in_text: false,
             read_by_view: false,
             drawn_by_parent: false,
@@ -1147,6 +1148,11 @@ impl ComponentDef {
     /// A collect gathers it whole ([`super::Flags::gathered_whole`]).
     pub(super) const fn gathered_whole(mut self) -> Self {
         self.flags.gathered_whole = true;
+        self
+    }
+    /// Its display settings are its entries' ([`super::Flags::settings_for_entries`]).
+    pub(super) const fn settings_for_entries(mut self) -> Self {
+        self.flags.settings_for_entries = true;
         self
     }
     /// A copy of it is it rebuilt ([`super::Flags::rebuilt_on_copy`]).

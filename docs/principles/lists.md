@@ -3091,16 +3091,10 @@ expectedFailures:
             - 'unexpected warning doenet-w0200 at "$c.value"'
             - 'unexpected warning doenet-w0200 at "$c.text"'
     cells:
-        ref: "#4176, #4378, #3822, #3798, #3494"
-        reason: "a property after an index other than value, text, latex, number, hide or hidden shows its operator's value, not its result's (displayDigits on text, math on sortIndices), a repeat over the operator's results has no number on its values, and a property of the operator itself is not an error"
+        ref: "#4378"
+        reason: "past the end of the results, an entry's fixed and isNumber, and an entry of sortIndices, keep a value, not a blank; a sum of a repeat over the results is rounded by their digits"
         fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
             - "after step 4 (typeMath): shows"
-            - 'no error at "$c.displayDigits"'
-            - 'no error at "$c.styleNumber"'
 ```
 
 ```yaml case

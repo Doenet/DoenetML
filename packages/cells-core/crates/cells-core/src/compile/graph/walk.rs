@@ -799,6 +799,12 @@ impl<'c> Stamp<'c> {
         // The coordinates of a point whose count follows a value: the tuple
         // of those it has (#2989).
         let coords = prop.and_then(|prop| self.made_coords(p, &at, prop, label.clone(), t));
+        // An entry of a list shows by the list's display settings, as they
+        // change, as a build reads them.
+        let of_list = match &at {
+            At::Comp(c) if !self.c.plans.refs[p.index()].entries.is_empty() => Some(*c),
+            _ => None,
+        };
         let (nodes, label) = match coords {
             Some((kind, inputs, label)) => {
                 let inputs: Vec<GraphNode> =
@@ -860,7 +866,23 @@ impl<'c> Stamp<'c> {
             return (vec![Some(s)], Label::new());
         }
         let mut inputs = vec![expr, node];
-        inputs.extend([nan; 6]);
+        let mut settings = Vec::new();
+        for name in [
+            "displayDigits",
+            "displayDecimals",
+            "displaySmallAsZero",
+            "padZeros",
+            "avoidScientificNotation",
+            "displayBlanks",
+        ] {
+            // The list's own setting, not an entry of it.
+            let setting = of_list.and_then(|c| {
+                let pi = self.component_type(c).prop_index(name)?;
+                (pi < self.n_public(c)).then(|| self.slot(c, pi))
+            });
+            settings.extend(setting);
+            inputs.push(setting.unwrap_or(nan));
+        }
         let spec = OpSpec::Sym(SymKind::MathText {
             latex: then.latex,
             number: false,
@@ -870,6 +892,9 @@ impl<'c> Stamp<'c> {
         let s = self.op(t, spec, inputs);
         let read = if node == missing { expr } else { node };
         self.label(s, read, &label);
+        for setting in settings {
+            self.label(s, setting, &label);
+        }
         (vec![Some(s)], Label::new())
     }
 

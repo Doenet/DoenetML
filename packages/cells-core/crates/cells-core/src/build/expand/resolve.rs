@@ -848,6 +848,14 @@ impl<'c> Builder<'c> {
             Some(prop) => self.made_coords(&target, prop, plan, scope)?,
             None => None,
         };
+        // An entry of a list shows by the list's display settings, as they
+        // change (`$l[2].text` with `displayDigits="$dd"`).
+        let of_list = match &target {
+            Resolved::Comp(c) if !self.compiled.plans.refs[plan.index()].entries.is_empty() => {
+                Some(*c)
+            }
+            _ => None,
+        };
         let slots = match coords {
             Some((kind, inputs)) => {
                 let s = self.op_slot(OpSpec::Sym(kind), &inputs, scope);
@@ -906,7 +914,21 @@ impl<'c> Builder<'c> {
             return Ok(vec![s]);
         }
         let mut inputs = vec![expr, node];
-        inputs.extend([nan; 6]);
+        for name in [
+            "displayDigits",
+            "displayDecimals",
+            "displaySmallAsZero",
+            "padZeros",
+            "avoidScientificNotation",
+            "displayBlanks",
+        ] {
+            // The list's own setting, not an entry of it.
+            let setting = of_list.and_then(|c| {
+                let pi = self.components.component_type[c.index()].prop_index(name)?;
+                (pi < self.slots().n_public(c)).then(|| self.slot(c, pi))
+            });
+            inputs.push(setting.unwrap_or(nan));
+        }
         let spec = OpSpec::Sym(SymKind::MathText {
             latex: then.latex,
             number: false,

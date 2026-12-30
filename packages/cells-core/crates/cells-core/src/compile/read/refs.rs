@@ -7879,8 +7879,20 @@ impl<'a> SourceReader<'a> {
                                 // The style number written on a collect is
                                 // for its entries, no property of it
                                 // (LISTS-2.3, #3850).
-                                let for_entries =
-                                    || own == "styleNumber" && component_type.gathers_components();
+                                let for_entries = || {
+                                    own == "styleNumber" && component_type.gathers_components()
+                                        // Nor are a running reduction's style number
+                                        // and digits, which its results show by:
+                                        // each entry's, not the collection's
+                                        // (LISTS-2.3).
+                                        || matches!(
+                                            own,
+                                            "styleNumber"
+                                                | "displayDigits"
+                                                | "displayDecimals"
+                                                | "padZeros"
+                                        ) && component_type.def().flags.settings_for_entries
+                                };
                                 !(uncounted
                                     || unnamed()
                                     || of_no_list()

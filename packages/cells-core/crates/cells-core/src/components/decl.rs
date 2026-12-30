@@ -1705,6 +1705,10 @@ pub struct Flags {
     /// (a `<p>`, CORE-REQUESTS 89): a container a copy of which is its
     /// content, with no numbering, checking or state of its own.
     pub gathered_whole: bool,
+    /// A list whose entries show by its display settings and style
+    /// number, which are theirs, no property of it (a `<cumulativeSum>`,
+    /// LISTS-2.3).
+    pub settings_for_entries: bool,
     /// Drawn in text as its value (a `<function>` as its formula,
     /// function.text, CORE-REQUESTS 130): outside a graph, where its type
     /// is not rendered, its default prop is still an output, and nothing
