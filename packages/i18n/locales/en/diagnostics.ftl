@@ -4098,7 +4098,10 @@ constraint-has-no-object =
 # attribute, are attribute names, which stay in English, as do the tags.
 # $reason says why: `beside`, $because decides instead; `extra`, $attribute
 # lists more points than are used, which are the first $used (a number, 2 or
-# 3); and the others, each its own situation.
+# 3); `coordinates`, the attributes $attributes (an "and" list such as
+# "`x` and `y`", each in backticks) give every coordinate $attribute lists;
+# `sized`, a regular polygon's measure, which the points written (`vertices`
+# and `center`) already size it by; and the others, each its own situation.
 attribute-does-nothing =
     { $reason ->
         [beside] The `{ $attribute }` attribute is ignored, because `{ $because }` takes its place.
@@ -4112,6 +4115,8 @@ attribute-does-nothing =
         [ordered] The `{ $attribute }` attribute is ignored: without `matchPartial`, nothing compared here is unordered.
         [alreadyChosen] The `{ $attribute }` attribute is ignored, because another choice already starts chosen.
         [overspecified] The `{ $attribute }` attribute is ignored, because the `from`, `to` and `step` written already say which values the sequence has.
+        [coordinates] The `{ $attribute }` attribute is ignored, because { $attributes } give every coordinate it lists.
+        [sized] The `{ $attribute }` attribute is ignored, because the points written already place and size the polygon.
        *[tabular] The `{ $attribute }` attribute is ignored: a `<tabular>` is built row by row, in the order written.
     }
 

@@ -6,7 +6,6 @@ use crate::compile::ir::record::ListPiece;
 use crate::compile::*;
 use crate::components::ConstrainTarget;
 use crate::dast::choice_cases::ChoiceCase;
-use crate::order::Gather;
 
 mod table;
 pub(crate) use table::ColumnSetting;
@@ -9098,20 +9097,24 @@ impl<'a> PlanCtx<'_, 'a> {
         }
     }
 
-    /// [`Self::warn_at_attribute`], with arguments that are lists (a
-    /// catalog's `$attributes`, which a translation joins and counts).
+    /// [`Self::warn_at_attribute`], with arguments `args`, and arguments
+    /// that are lists (a catalog's `$attributes`, which a translation joins
+    /// and counts).
     pub(crate) fn warn_listing_at_attribute(
         &mut self,
         attr: &str,
         code: &'static str,
         message: &str,
+        args: &[(&'static str, String)],
         lists: Vec<(&'static str, Vec<String>)>,
     ) -> Warned {
         let node = self.node();
-        let args = lists
-            .into_iter()
-            .map(|(k, v)| (k, crate::diagnostics::Arg::List(v)))
-            .gathered();
+        let mut args = crate::diagnostics::texts(args.to_vec());
+        args.extend(
+            lists
+                .into_iter()
+                .map(|(k, v)| (k, crate::diagnostics::Arg::List(v))),
+        );
         self.p
             .ar
             .warn_at_attribute_args(node, attr, code, message, args)

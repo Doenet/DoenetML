@@ -245,7 +245,56 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
     }
 
+    warn_xs_unused(ctx, "coords");
     plan_as(ctx, ComponentType::Point, Vec::new())
+}
+
+/// A warning at an `xs` written on the element that isn't used
+/// (DIAGNOSTICS-2.8, `cells-attribute-ignored`, #4071): `whole`
+/// (a point's `coords`, a vector's `displacement`) written too, which
+/// takes its place whichever is written first; or `x`, `y` and `z` written
+/// for every coordinate it lists (point.attribute-order).
+pub(super) fn warn_xs_unused(ctx: &mut PlanCtx<'_, '_>, whole: &str) {
+    if ctx.written_attr_nodes("xs").is_none() {
+        return;
+    }
+    if ctx.written_attr_nodes(whole).is_some() {
+        ctx.warn_at_attribute(
+            "xs",
+            crate::diagnostics::IGNORED,
+            &format!("The `xs` attribute is ignored, because `{whole}` takes its place."),
+            &crate::diagnostics::ignored_beside("xs", whole),
+        );
+        return;
+    }
+    let Some(count) = ctx
+        .written_attr_text("xs")
+        .map(|t| t.split_whitespace().count())
+    else {
+        return;
+    };
+    let written = ["x", "y", "z"].map(|a| ctx.written_attr_nodes(a).map(|_| ()));
+    if count == 0 || count > 3 || !written[..count].iter().all(Option::is_some) {
+        return;
+    }
+    let names = written_coordinates(&written);
+    let attributes = match &names[..] {
+        [one] => one.to_string(),
+        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
+        [] => String::new(),
+    };
+    ctx.warn_listing_at_attribute(
+        "xs",
+        crate::diagnostics::IGNORED,
+        &format!(
+            "The `xs` attribute is ignored, because {attributes} give every coordinate it lists."
+        ),
+        &crate::diagnostics::ignored("xs", "coordinates"),
+        vec![(
+            "attributes",
+            names.into_iter().map(str::to_string).collect(),
+        )],
+    );
 }
 
 /// Plans an element of `component_type`, whose table starts as a point's

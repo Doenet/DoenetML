@@ -131,6 +131,73 @@ const SIZES: [(Attr, u8); 5] = [
     (attr::area, 3),
 ];
 
+/// A warning at each attribute written on the element that its placement
+/// doesn't use (regularPolygon.overspecified, DIAGNOSTICS-2.8, #4071), of
+/// `vertices` points given, `center` given or not: `numSides` beside
+/// `numVertices`; points of `vertices` past those used, one with a center,
+/// else two; every measure where those points size it, else each after the
+/// first of them in [`MEASURES`]' order.
+fn warn_unused(ctx: &mut PlanCtx<'_, '_>, vertices: usize, center: bool) {
+    use crate::diagnostics::{IGNORED, ignored, ignored_beside};
+    let written = |ctx: &PlanCtx<'_, '_>, name: &str| ctx.written_attr_nodes(name).is_some();
+    if written(ctx, "numVertices") && written(ctx, "numSides") {
+        ctx.warn_at_attribute(
+            "numSides",
+            IGNORED,
+            "The `numSides` attribute is ignored, because `numVertices` takes its place.",
+            &ignored_beside("numSides", "numVertices"),
+        );
+    }
+    let used = if center { 1 } else { 2 };
+    if vertices > used && written(ctx, "vertices") {
+        let mut args = ignored("vertices", "extra");
+        args.push(("used", used.to_string()));
+        ctx.warn_at_attribute(
+            "vertices",
+            IGNORED,
+            &format!(
+                "Only the first {used} points written in `vertices` are used. The rest are ignored."
+            ),
+            &args,
+        );
+    }
+    let sized = vertices >= used;
+    let mut first: Option<&str> = None;
+    for name in MEASURES {
+        if !written(ctx, name) {
+            continue;
+        }
+        if sized {
+            ctx.warn_at_attribute(
+                name,
+                IGNORED,
+                &format!("The `{name}` attribute is ignored, because the points written already place and size the polygon."),
+                &ignored(name, "sized"),
+            );
+        } else if let Some(first) = first {
+            ctx.warn_at_attribute(
+                name,
+                IGNORED,
+                &format!("The `{name}` attribute is ignored, because `{first}` takes its place."),
+                &ignored_beside(name, first),
+            );
+        } else {
+            first = Some(name);
+        }
+    }
+}
+
+/// A regular polygon's measures, in the order the first written is used.
+const MEASURES: [&str; 7] = [
+    "circumRadius",
+    "radius",
+    "inRadius",
+    "apothem",
+    "sideLength",
+    "perimeter",
+    "area",
+];
+
 /// Plans a regular polygon of `numVertices` (or `numSides`, 3 by default)
 /// vertices, as the current core does: from two adjacent `vertices`; from
 /// the `center` and the first vertex; or from the first vertex or the
@@ -198,6 +265,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         attr::verticesDraggable,
         at.draggable,
     );
+    warn_unused(ctx, attrs.vertices.len(), attrs.center.is_some());
     let center = super::in_plane(ctx, "center", attrs.center)?;
     let vertices = attrs.vertices;
     // The circumradius from the first size given.

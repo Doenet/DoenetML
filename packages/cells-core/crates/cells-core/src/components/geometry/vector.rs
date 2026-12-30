@@ -188,6 +188,7 @@ fn drag_one_end(
 /// its `(a, b)` children); given all three, `head` is ignored, as in the
 /// current core.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    super::point::warn_xs_unused(ctx, "displacement");
     // A position read from what a reader enters (DIAGNOSTICS-2.9, #5180).
     super::info_if_position_from_input(ctx, Some("head"));
     super::info_if_position_from_input(ctx, Some("tail"));
