@@ -2002,12 +2002,11 @@ the list's entry type, split as the list's own content is (`newValue="$l 4"` app
   `maxNumber`, of a count the DoenetML fixes, can never act: an error at load, at the action, with
   an error box in its place. Where a value decides the count (`newValue="$l 4"`), it is an info at
   load (DIAGNOSTICS-2.9).
-- **One entry is one target:** `target="$l[2]"` sets entry 2. It takes what a component of the list's
-  type takes: an entry of a list of numbers refuses a blank, `newValue="()"`, as a `<number>` does
-  (ACTIONS-1.3). A target is named as any reference
-  is: a name after a repeat or another collection names nothing, an error at load that suggests an
-  index, with an error box after the action's tag (LISTS-2.3, DIAGNOSTICS-2.7), so `target="$r.n"`
-  changes nothing and `target="$r[1].n"` sets the `n` of iteration 1.
+- **One entry is one target:** `target="$l[2]"` sets entry 2. In a list of numbers, it refuses what a
+  `<number>` refuses, a blank (`newValue="()"`) too (ACTIONS-1.3). A target is named as any
+  reference is: a name after a repeat or another collection names nothing, an error at load that
+  suggests an index, with an error box after the action's tag (LISTS-2.3, DIAGNOSTICS-2.7), so
+  `target="$r.n"` changes nothing and `target="$r[1].n"` sets the `n` of iteration 1.
 
 **Examples.**
 | Written | Result |
