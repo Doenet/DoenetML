@@ -13,12 +13,32 @@ export class NoValue extends Error {}
 /** A number, or a pair of them. A power that has no real value, such as
  * `(-8)^(1/3)`, is a complex number in Python: `NaN` here. */
 export type FormulaValue = number | number[];
+/** A function the diagram defines, for the formulas after it to call. */
+export type DefinedFunction = (...values: FormulaValue[]) => FormulaValue;
 type Names = Record<string, FormulaValue>;
 type Formula = (names: Names) => FormulaValue;
 
 const number = (value: FormulaValue): number => {
     if (typeof value !== "number") throw Error("a pair where a number goes");
     return value;
+};
+
+/** `by` of two numbers, or of each part of a vector and a number. */
+function each(
+    a: FormulaValue,
+    b: FormulaValue,
+    by: (a: number, b: number) => number,
+): FormulaValue {
+    if (typeof a !== "number") return a.map((part) => by(part, number(b)));
+    if (typeof b !== "number") return b.map((part) => by(a, part));
+    return by(a, b);
+}
+
+/** What NumPy's functions are of a vector, those a diagram gives one to. */
+const OF_VECTORS: Record<string, (v: number[]) => FormulaValue> = {
+    abs: (v) => v.map(Math.abs),
+    max: (v) => Math.max(...v),
+    normalize: (v) => v.map((part) => part / Math.hypot(...v)),
 };
 
 const FUNCTIONS: Record<string, (...args: number[]) => number> = {
@@ -31,6 +51,11 @@ const FUNCTIONS: Record<string, (...args: number[]) => number> = {
             .map((name) => [name, (Math as any)[name]]),
     ),
     ln: Math.log,
+    // A half goes to the even number.
+    round: (x) => {
+        const near = Math.round(x);
+        return near - x === 0.5 && near % 2 !== 0 ? near - 1 : near;
+    },
     log: (x, base) =>
         base === undefined ? Math.log(x) : Math.log(x) / Math.log(base),
     sec: (x) => 1 / Math.cos(x),
@@ -47,9 +72,19 @@ const CONSTANTS: Record<string, number> = {
     inf: Infinity,
 };
 
+const OPERATORS: Record<string, (a: number, b: number) => number> = {
+    "+": (a, b) => a + b,
+    "-": (a, b) => a - b,
+    "*": (a, b) => a * b,
+    "/": (a, b) => a / b,
+};
+
 /** The formula written `text`. One that isn't a formula, or that calls a
- * function PreFigure doesn't have, is an error. */
-export function readFormula(text: string): Formula {
+ * function neither PreFigure nor the diagram has, is an error. */
+export function readFormula(
+    text: string,
+    defined: Map<string, DefinedFunction> = new Map(),
+): Formula {
     const tokens =
         text.match(
             /\d+\.?\d*(?:e[+-]?\d+)?|\.\d+(?:e[+-]?\d+)?|[A-Za-z_]\w*|\S/gi,
@@ -65,18 +100,8 @@ export function readFormula(text: string): Formula {
     function joined(part: () => Formula, ...operators: string[]): Formula {
         let value = part();
         for (let op = take(...operators); op; op = take(...operators)) {
-            const [left, right, by] = [value, part(), op];
-            value = (names) => {
-                const a = number(left(names));
-                const b = number(right(names));
-                return by === "+"
-                    ? a + b
-                    : by === "-"
-                      ? a - b
-                      : by === "*"
-                        ? a * b
-                        : a / b;
-            };
+            const [left, right, by] = [value, part(), OPERATORS[op]];
+            value = (names) => each(left(names), right(names), by);
         }
         return value;
     }
@@ -114,12 +139,22 @@ export function readFormula(text: string): Formula {
         if (!/^\w/.test(token)) fail();
         if (take("(")) {
             const args = listed();
+            const own = defined.get(token);
+            if (own) return (names) => own(...args.map((arg) => arg(names)));
+            const ofVector = Object.hasOwn(OF_VECTORS, token)
+                ? OF_VECTORS[token]
+                : undefined;
             const call = Object.hasOwn(FUNCTIONS, token)
                 ? FUNCTIONS[token]
-                : fail();
+                : undefined;
+            if (!call && !ofVector) fail();
             return (names) => {
-                const values = args.map((arg) => number(arg(names)));
-                const value = call(...values);
+                const given = args.map((arg) => arg(names));
+                if (ofVector && Array.isArray(given[0])) {
+                    return ofVector(given[0]);
+                }
+                const values = given.map(number);
+                const value = call ? call(...values) : fail();
                 if (
                     (!Number.isFinite(value) &&
                         values.every(Number.isFinite)) ||
@@ -138,16 +173,19 @@ export function readFormula(text: string): Formula {
 }
 
 /** The function written `name(x)=formula`: its name, and its value at each
- * number given. */
-export function readFunction(text: string): {
+ * number given. Its formula may call the functions `defined`. */
+export function readFunction(
+    text: string,
+    defined?: Map<string, DefinedFunction>,
+): {
     name: string;
-    at: (...values: number[]) => FormulaValue;
+    at: DefinedFunction;
 } {
     const [, name, variables, formula] =
         text.match(/^(\w+)\(([\w, ]+)\)=(.*)$/s) ?? [];
     if (formula === undefined) throw Error(`not a function: ${text}`);
     const names = variables.split(",").map((variable) => variable.trim());
-    const value = readFormula(formula);
+    const value = readFormula(formula, defined);
     return {
         name,
         at: (...values) =>

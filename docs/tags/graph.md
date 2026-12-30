@@ -6142,7 +6142,7 @@ doenetML: |
         <function>sin(pi x)</function><function>|x|</function><function>arcsin(x/10)</function><function>arctan(x)</function>
         <function>asin(x/10)</function><function>erf(x)</function><function>max(x, 0)</function><function>atan2(x, 2)</function>
         <function>acot(x)</function><function>log(x, 2)</function><function>round(x, 1)</function>
-        <function variable="gamma">gamma!</function>
+        <function variable="gamma">gamma!</function><function>arccoth(x)</function>
     </graph>
 expect:
     renders:
@@ -6161,6 +6161,7 @@ expect:
                 - { passesThrough: [[8, 3], [-1, null]] }
                 - { passesThrough: [[1.26, 1.3], [-1.26, -1.3]] }
                 - { passesThrough: [[3, 6], [4, 24]] }
+                - { passesThrough: [[2, 0.5493]] }
 ```
 
 ```yaml case
@@ -6461,6 +6462,352 @@ expectedFailures:
             - 'after the load: no warning at "<label>f</label>"'
             - 'after the load: no warning at "<label>h</label>"'
             - 'after the load: unexpected warning doenet-w0086 at "<curve><function>x^2</function><label>f</label></curve>"'
+```
+
+### graph.prefigure-fields: PreFigure draws a field's marks and arrows where they are, along its function
+
+**Statement.** PreFigure draws the marks of a `<slopeField>` and the arrows of a `<vectorField>` as a graph
+does without it: at the points of the field's lattice, fewer of them past `maxMarks`, each with its function's slope or
+along its vector there, and none where the function has no value (slopeField.marks,
+slopeField.lattice, vectorField.arrows). They are in the field's line color and width, an arrow's width
+rounded to a whole pixel, as a vector's is.
+
+PreFigure has a length of its own for a slope field's marks, from how far apart they are, and draws every
+field's marks as solid lines that nothing shows through. So `markLength` in a slope field, and a
+`lineStyle` or a `lineOpacity` other than those, do nothing here: a warning at the attribute
+(DIAGNOSTICS-2.1), or at the field when a style definition has it. Where a unit across isn't as long as a unit
+up, `normalize` doesn't make a field's arrows as long as each other, but as long in the graph's units, with a
+warning at `normalize`.
+
+A field whose function isn't a formula, or uses one PreFigure has no function for, isn't drawn, with a
+warning at it, as a curve isn't (graph.prefigure-curves). A field or a curve that has no value anywhere, as one
+with a symbol in its formula that isn't its variable, isn't drawn either, with no diagnostic, as without PreFigure.
+
+```yaml case
+name: a slope field's marks have its function's slope, of x and y, of one variable, by its own variables, or one part of a pair
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <slopeField>y - x</slopeField><slopeField><function>x^2</function></slopeField>
+        <slopeField><function variables="s t">t - s</function></slopeField>
+        <slopeField><function variables="y x">x - 2y</function></slopeField>
+        <slopeField><function numOutputs="1">(x, y)</function></slopeField>
+        <slopeField>4cos(pi x) + |y|</slopeField>
+    </graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws:
+                - { kind: slopeField, marks: [[3, 5, 2], [-1, -4, -3], [0.5, 0, null]], color: "#1F5DFF", lineWidth: 4 }
+                - { kind: slopeField, marks: [[3, 5, 9], [3, -1, 9]] }
+                - { kind: slopeField, marks: [[3, 5, 2]] }
+                - { kind: slopeField, marks: [[3, 5, -1]] }
+                - { kind: slopeField, marks: [[3, 5, 3]] }
+                - { kind: slopeField, marks: [[1, -2, -2]] }
+```
+
+```yaml case
+name: a field's marks are at the points of its lattice, and in its function's domain
+principle: slopeField.lattice
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <slopeField dx="2" dy="0.5" xOffset="1" yOffset="0.25">y</slopeField>
+        <slopeField dx="-2" dy="-0.5" xOffset="1" yOffset="0.25">y</slopeField>
+        <slopeField><function variables="x y" domain="[0,5) (-2,2]">x y</function></slopeField>
+        <slopeField><function domain="[1.5,3]">x</function></slopeField>
+        <vectorField dx="5"><function variables="x y" domain="(-infinity,infinity) [0,infinity)">(1, sqrt(y))</function></vectorField>
+    </graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws:
+                - { kind: slopeField, marks: [[1, 0.25, 0.25], [-9, 9.75, 9.75], [0, 0.25, null], [1, 0, null]] }
+                - { kind: slopeField, marks: [[1, 0.25, 0.25], [-9, 9.75, 9.75], [0, 0.25, null], [1, 0, null]] }
+                - { kind: slopeField, marks: [[0, 2, 0], [4, -1, -4], [5, 1, null], [-1, 1, null], [1, -2, null], [1, 3, null]] }
+                - { kind: slopeField, marks: [[2, 9, 2], [3, -9, 3], [1, 0, null], [4, 0, null]] }
+                - { kind: vectorField, marks: [[5, -1, null], [1, 0, null]] }
+```
+
+```yaml case
+# Pinning: both renderers of a graph keep every third line of the lattice, through its offsets, the
+# fewest left out that leave no more than 100 marks.
+name: past maxMarks, a field keeps the marks of every second line, or third, or as many as it takes
+doenetML: <graph name="g" renderer="prefigure"><slopeField maxMarks="100">y</slopeField></graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws: [{ kind: slopeField, marks: [[0, 0, 0], [3, 3, 3], [-9, 9, 9], [2, 3, null], [3, 2, null], [10, 10, null]] }]
+```
+
+```yaml case
+name: a vector field's longest arrow is markLength pixels long, and with normalize every one is
+principle: vectorField.arrows
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <vectorField>(x, 0)</vectorField><vectorField markLength="50">(3, 4)</vectorField>
+        <vectorField><function variables="s t">(t, 0)</function></vectorField>
+        <vectorField normalize markLength="10">(3y, 4y)</vectorField>
+    </graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws:
+                - { kind: vectorField, marks: [[10, 1, [24, 0]], [-5, 1, [-12, 0]], [0, 1, null], [2.5, 1, null]] }
+                - { kind: vectorField, marks: [[0, 0, [30, 40]], [-3, 7, [30, 40]]] }
+                - { kind: vectorField, marks: [[1, 5, [12, 0]]] }
+                - { kind: vectorField, marks: [[2, 1, [6, 8]], [2, -9, [-6, -8]], [2, 0, null]] }
+```
+
+```yaml case
+name: a field of very short or very long vectors has its arrows, and one with both has each with normalize
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <vectorField>(10^(-12), 0)</vectorField><vectorField>(10^(-309), 0)</vectorField>
+        <vectorField>(10^200, 0)</vectorField>
+        <vectorField normalize>(10^(-12) y, 0)</vectorField><vectorField normalize>(10^200 x, 10^(-200))</vectorField>
+    </graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws:
+                - { kind: vectorField, marks: [[1, 1, [24, 0]]] }
+                - { kind: vectorField, marks: [[1, 1, [24, 0]]] }
+                - { kind: vectorField, marks: [[1, 1, [24, 0]]] }
+                - { kind: vectorField, marks: [[1, 1, [24, 0]], [1, -9, [-24, 0]]] }
+                - { kind: vectorField, marks: [[1, 1, [24, 0]], [0, 1, [0, 24]]] }
+```
+
+```yaml case
+name: a field with no function, no value, no length or no width isn't drawn, nor a hidden one
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <slopeField><function domain="[20,30]">x</function></slopeField><slopeField>ln(-1 - x^2)</slopeField>
+        <vectorField>(0, 0)</vectorField><vectorField>(sqrt(-1 - x^2), 1)</vectorField>
+        <vectorField lineWidth="0">(y, -x)</vectorField><slopeField hide>y</slopeField><point>(1,2)</point>
+    </graph>
+expect:
+    renders: { g: { kind: prefigure, draws: [{ kind: point }] } }
+```
+
+```yaml case
+name: a field has its line's color and width, an arrow's in whole pixels
+doenetML: |
+    <styleDefinition styleNumber="7" lineColor="orange" lineWidth="6"/>
+    <graph name="g" renderer="prefigure">
+        <slopeField styleNumber="7">y</slopeField><vectorField styleNumber="7">(y, -x)</vectorField>
+        <vectorField lineWidth="2.5">(y, -x)</vectorField>
+    </graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws:
+                - { kind: slopeField, color: orange, lineWidth: 6 }
+                - { kind: vectorField, color: orange, lineWidth: 6 }
+                - { kind: vectorField, lineWidth: 3 }
+```
+
+```yaml case
+name: a slope field's markLength, and a field's dashes and opacity, do nothing, with a warning at each
+principle: DIAGNOSTICS-2.1
+doenetML: |
+    <styleDefinition styleNumber="7" lineOpacity="0.3"/><styleDefinition styleNumber="8" lineStyle="dashed"/>
+    <graph name="g" renderer="prefigure">
+        <slopeField markLength="30">y</slopeField><vectorField lineStyle="dotted">(y, -x)</vectorField>
+        <slopeField styleNumber="7">y</slopeField><slopeField styleNumber="8">x</slopeField>
+    </graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws:
+                - { kind: slopeField, marks: [[1, 2, 2]] }
+                - { kind: vectorField, lineStyle: solid }
+                - { kind: slopeField, opacity: 1 }
+                - { kind: slopeField, lineStyle: solid }
+    diagnostics:
+        - { level: warning, marks: 'markLength="30"' }
+        - { level: warning, marks: 'lineStyle="dotted"' }
+        - { level: warning, marks: '<slopeField styleNumber="7">y</slopeField>' }
+        - { level: warning, marks: '<slopeField styleNumber="8">x</slopeField>' }
+expectedFailures:
+    js:
+        ref: "#5699"
+        reason: "the warnings are at the whole field, and there is none for the opacity"
+        fails:
+            - 'after the load: no warning at "markLength=\"30\""'
+            - 'after the load: no warning at "lineStyle=\"dotted\""'
+            - 'after the load: no warning at "<slopeField styleNumber=\"7\">y</slopeField>"'
+            - 'after the load: unexpected warning doenet-w0173 at "<slopeField markLength=\"30\">y</slopeField>"'
+            - 'after the load: unexpected warning doenet-w0175 at "<vectorField lineStyle=\"dotted\">(y, -x)</vectorField>"'
+    cells:
+        ref: "#5699"
+        reason: "the warnings are at the whole field, and there is none for the opacity"
+        fails:
+            - 'after the load: no warning at "markLength=\"30\""'
+            - 'after the load: no warning at "lineStyle=\"dotted\""'
+            - 'after the load: no warning at "<slopeField styleNumber=\"7\">y</slopeField>"'
+            - 'after the load: unexpected warning doenet-w0173 at "<slopeField markLength=\"30\">y</slopeField>"'
+            - 'after the load: unexpected warning doenet-w0175 at "<vectorField lineStyle=\"dotted\">(y, -x)</vectorField>"'
+```
+
+```yaml case
+# Pinning: how long: the 24 pixels of markLength are an arrow's whose units across and up are as long as the
+# two scales' geometric mean, so here one across is half as long and one up twice as long.
+name: with normalize, arrows on axes of different scales are as long in the graph's units, with a warning at normalize
+doenetML: <graph name="g" renderer="prefigure" xMin="-20" xMax="20" yMin="-5" yMax="5"><vectorField normalize>(y, -x)</vectorField></graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws: [{ kind: vectorField, marks: [[0, 1, [12, 0]], [-1, 0, [0, 48]], [0, 0, null]] }]
+    diagnostics: [{ level: warning, marks: normalize }]
+expectedFailures:
+    js:
+        ref: "#5699"
+        reason: "the warning is at the whole field"
+        fails:
+            - 'after the load: no warning at "normalize"'
+            - 'after the load: unexpected warning doenet-w0174 at "<vectorField normalize>(y, -x)</vectorField>"'
+    cells:
+        ref: "#5699"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "normalize"'
+```
+
+```yaml case
+name: a field PreFigure has no formula for is a warning at it, and the rest is drawn
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <slopeField><function through="(0,0) (1,1) (2,0)"/></slopeField><slopeField>sign(x)</slopeField>
+        <vectorField>(1, sign(x))</vectorField><point>(1,2)</point>
+    </graph>
+expect:
+    renders: { g: { kind: prefigure, draws: [{ kind: point }] } }
+    diagnostics:
+        - { level: warning, marks: '<slopeField><function through="(0,0) (1,1) (2,0)"/></slopeField>' }
+        - { level: warning, marks: "<slopeField>sign(x)</slopeField>" }
+        - { level: warning, marks: "<vectorField>(1, sign(x))</vectorField>" }
+```
+
+```yaml case
+name: a field of a piecewise function isn't drawn, with a warning at it
+doenetML: |
+    <setup>
+      <piecewiseFunction name="f"><function domain="(-infinity, 0)">1</function><function domain="[0, infinity)">2</function></piecewiseFunction>
+    </setup>
+    <graph name="g" renderer="prefigure"><slopeField>$f</slopeField><point>(1,2)</point></graph>
+expect:
+    renders: { g: { kind: prefigure, draws: [{ kind: point }] } }
+    diagnostics: [{ level: warning, marks: "<slopeField>$f</slopeField>" }]
+```
+
+```yaml case
+name: a field or a curve of a formula with another symbol has no value, so it isn't drawn, with no diagnostic
+principle: slopeField.marks
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <slopeField>k x</slopeField><slopeField><function variables="t s">x + t</function></slopeField>
+        <curve><function>k x</function></curve><function>k x</function><point>(1,2)</point>
+    </graph>
+expect:
+    renders: { g: { kind: prefigure, draws: [{ kind: point }] } }
+expectedFailures:
+    js:
+        ref: "#5700"
+        reason: "a warning at each"
+        fails:
+            - 'after the load: unexpected warning doenet-w0170 at "<slopeField>k x</slopeField>"'
+            - 'after the load: unexpected warning doenet-w0170 at "<slopeField><function variables=\"t s\">x + t</function></slopeField>"'
+            - 'after the load: unexpected warning doenet-w0170 at "<curve><function>k x</function></curve>"'
+            - 'after the load: unexpected warning doenet-w0170 at "<function>k x</function>"'
+    cells:
+        ref: "#5700"
+        reason: "a warning at each"
+        fails:
+            - 'after the load: unexpected warning doenet-w0170 at "<slopeField>k x</slopeField>"'
+            - 'after the load: unexpected warning doenet-w0170 at "<slopeField><function variables=\"t s\">x + t</function></slopeField>"'
+            - 'after the load: unexpected warning doenet-w0170 at "<curve><function>k x</function></curve>"'
+            - 'after the load: unexpected warning doenet-w0170 at "<function>k x</function>"'
+```
+
+```yaml case
+name: a field has no mark where its function has no value, and has the others, and what is after it is drawn
+principle: slopeField.marks
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <slopeField>sqrt(y)</slopeField><vectorField>(1, ln(y))</vectorField><point>(1,2)</point>
+    </graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws:
+                - { kind: slopeField, marks: [[1, 4, 2], [1, -4, null]] }
+                - { kind: vectorField, marks: [[1, -4, null], [1, 0, null]] }
+                - { kind: point }
+expectedFailures:
+    js:
+        ref: "#5673"
+        reason: "PreFigure stops at the field, and there is a warning at each"
+        fails:
+            - 'after the load: renders g: its drawing can''t be read: PreFigure draws nothing from a field on: no value at [-10,-10]'
+            - 'after the load: unexpected warning doenet-w0172 at "<slopeField>sqrt(y)</slopeField>"'
+            - 'after the load: unexpected warning doenet-w0172 at "<vectorField>(1, ln(y))</vectorField>"'
+    cells:
+        ref: "#5673"
+        reason: "PreFigure stops at the field"
+        fails:
+            - 'after the load: renders g: its drawing can''t be read: PreFigure draws nothing from a field on: no value at [-10,-10]'
+```
+
+```yaml case
+name: a slope field has no mark where its function divides by 0
+principle: slopeField.marks
+doenetML: <graph name="g" renderer="prefigure"><slopeField>y/x</slopeField></graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ kind: slopeField, marks: [[1, 4, 4], [0, 0, null], [0, 4, null]] }] }
+expectedFailures:
+    js:
+        ref: "#5698"
+        reason: "an upright mark there"
+        fails:
+            - 'after the load: renders g: draws[1].marks: at (0, 4): it draws an upright mark'
+    cells:
+        ref: "#5698"
+        reason: "an upright mark there"
+        fails:
+            - 'after the load: renders g: draws[1].marks: at (0, 4): it draws an upright mark'
+```
+
+```yaml case
+name: a vector field has no arrow where its function divides by 0, and has the others
+principle: vectorField.arrows
+doenetML: <graph name="g" renderer="prefigure"><vectorField>(1/x, 0)</vectorField></graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ kind: vectorField, marks: [[1, 1, [24, 0]], [-2, 1, [-12, 0]], [0, 1, null]] }] }
+```
+
+```yaml case
+name: a reader hears of a field, and it is highlighted
+principle: annotations.ref
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <slopeField name="s">y - x</slopeField><vectorField name="v">(y, -x)</vectorField>
+        <annotations>
+            <annotation ref="$s" text="slopes"/><annotation ref="$v" text="arrows"/>
+        </annotations>
+    </graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ kind: slopeField }, { kind: vectorField }], spoken: { about: 1, text: slopes } }
 ```
 
 ### graph.prefigure-text: PreFigure draws a text, a math, a number and a label at its anchor
