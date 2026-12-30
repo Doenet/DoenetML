@@ -343,6 +343,7 @@ fn component_operands(
     // The tags of those with a value, and of content, where both are there.
     let mut values: Vec<&'static str> = Vec::new();
     let mut content: Vec<&'static str> = Vec::new();
+    let mut objects: Vec<&'static str> = Vec::new();
     for p in written.iter() {
         if iterations.contains(p) {
             refs.push(*p);
@@ -383,6 +384,10 @@ fn component_operands(
             || by_its_prop
             || component && (is_content || ctx.entry_kind(&ListEntry::Ref(*p)).is_none())
         {
+            // An object beside content is two types (LISTS-2.5, #5764).
+            if component && !is_content && !kept {
+                objects.extend(ty.map(|ty| ty.tag()));
+            }
             refs.push(*p);
         } else if let Some(kind) = ctx.entry_kind(&ListEntry::Ref(*p)).and_then(ItemType::of) {
             values.push(kind.named());
@@ -404,10 +409,10 @@ fn component_operands(
             }
         }
     }
-    // Content among values: items of more than one type.
-    if !content.is_empty() && !values.is_empty() {
+    // Content among values or objects: items of more than one type.
+    if !content.is_empty() && (!values.is_empty() || !objects.is_empty()) {
         let mut kinds = Vec::new();
-        for tag in values.into_iter().chain(content) {
+        for tag in values.into_iter().chain(objects).chain(content) {
             let tag = format!("<{tag}>");
             if !kinds.contains(&tag) {
                 kinds.push(tag);
@@ -432,6 +437,83 @@ fn is_content(ty: ComponentType) -> bool {
         .is_some_and(|t| matches!(t.kind, crate::components::types::TypeKind::Content))
         && ty.response().is_none()
         && ty.list_entry().is_none()
+}
+
+/// The tag an item is an object of where it is read for a value (a
+/// point, a vector, an interval, a matrix, a subset of the reals, or a tag
+/// built on one), which is its type beside other items (LISTS-2.5).
+fn object_tag(ty: ComponentType) -> Option<ComponentType> {
+    use ComponentType::*;
+    let objects = [Point, Vector, Interval, Matrix, SubsetOfReals];
+    (objects.contains(&ty) || objects.iter().any(|&o| ty.built_on(o))).then_some(ty)
+}
+
+/// LISTS-2.5: among the items of a `<sort>`, a `<sortIndices>` or a
+/// `<shuffle>` with no `type` written, an object is of its tag: objects
+/// whose tags share no tag, or an object beside a value, are two types,
+/// `doenet-e0076`. Points and vectors sort as they are; a sort of other
+/// objects compares nothing without `sortByProp` (`by_prop`, or a
+/// shuffle's, which compares none).
+fn objects_of_one_tag(
+    ctx: &mut PlanCtx<'_, '_>,
+    ty: ComponentType,
+    entries: &[ListEntry],
+    by_prop: bool,
+) -> Result<()> {
+    let mut tags: Vec<ComponentType> = Vec::new();
+    let mut values: Vec<&'static str> = Vec::new();
+    for e in entries {
+        let ListEntry::Ref(p) = e else { continue };
+        if ctx.is_nothing(*p) {
+            continue;
+        }
+        let found = ctx.reference_type(*p)?;
+        match found.and_then(object_tag) {
+            Some(t) => {
+                if !tags.contains(&t) {
+                    tags.push(t)
+                }
+            }
+            None => {
+                // A point a value gives is read as a point (#4405).
+                if let Some(kind) = ctx.entry_kind(e).and_then(ItemType::of)
+                    && kind != ItemType::Point
+                {
+                    let named = kind.named();
+                    if !values.contains(&named) {
+                        values.push(named);
+                    }
+                }
+            }
+        }
+    }
+    let Some(&first) = tags.first() else {
+        return Ok(());
+    };
+    // The nearest tag all are built on.
+    let common = crate::components::types::supertypes(first)
+        .into_iter()
+        .find(|&base| tags.iter().all(|&t| t == base || t.built_on(base)));
+    if common.is_none() || !values.is_empty() {
+        let mut kinds: Vec<String> = Vec::new();
+        for k in tags.iter().map(|t| t.tag()).chain(values) {
+            let k = format!("<{k}>");
+            if !kinds.contains(&k) {
+                kinds.push(k);
+            }
+        }
+        return Err(Error::ListKindsMix {
+            tag: ty.tag().into(),
+            kinds: kinds.join(", "),
+            args: Box::default(),
+        });
+    }
+    let compared =
+        common.is_some_and(|c| matches!(c, ComponentType::Point | ComponentType::Vector));
+    if !compared && !by_prop {
+        return Err(needs_a_prop(ty));
+    }
+    Ok(())
 }
 
 /// The error of a `ty` of components without `sortByProp`.
@@ -748,6 +830,9 @@ pub(crate) fn wire_order(
                 return Err(needs_a_prop(ty));
             }
         }
+    }
+    if !written {
+        objects_of_one_tag(ctx, ty, &entries, out == Out::Shuffled || by_prop.is_some())?;
     }
     let mut ops = operands_of(ctx, entries, pieces)?;
     // The entries of lists by `value` are what they sort by anyway; one
