@@ -4,8 +4,8 @@ What a `<problem>` does, with an `<exercise>` and an `<example>`, the titled blo
 work is written in: its number, its title, the credit it holds, and the `<part>`s and `<task>`s it
 is divided into. This is a tag spec ([README](README.md)): each statement has an id from what it
 says, `problem.credit`, and under it the cases that check it, run on the JavaScript core and the
-cells core. An `<exercise>` and an `<example>` are numbered and titled as a problem is, so their
-statements are here.
+cells core. An `<exercise>` and an `<example>` are numbered and titled as a problem is, and so are an `<activity>`, a
+`<question>` and a `<note>`, so their statements are here.
 
 What problems share with other tags is stated by the principles, and checked there; a statement
 here names the principle:
@@ -47,7 +47,7 @@ expect: { shows: e a b 1 2 }
 ### problem.title: a problem's title is its `<title>`, else its kind and number
 
 **Statement.** As a section's title is (`section.title`): the text of its `<title>`, else the word
-for its kind and its number, "Problem 1", "Exercise 2", "Example 3". `$p.title` is the title.
+for its kind and its number, "Problem 1", "Exercise 2", "Example 3", "Activity 4". `$p.title` is the title.
 
 ```yaml case
 name: a problem is headed as a section is, by its title or its kind and number
@@ -67,6 +67,21 @@ doenetML: |
 expect: { shows: "X q e x [X] [Exercise 2] [Example 3]" }
 ```
 
+```yaml case
+name: an activity, a question and a note are numbered with the problems, and titled by their kind and number
+principle: PROPERTIES-2.2
+doenetML: |
+    <activity name="a"><p>a</p></activity><question name="b"><p>b</p></question><problem name="c"><p>c</p></problem><note name="d"><p>d</p></note><question name="e"><title>X</title><p>e</p></question>
+    <p name="p">$a.title, $b.title, $c.title, $d.title, $e.title $e.sectionNumber</p>
+expect:
+    showsOf: [{ name: p, shows: "Activity 1, Question 2, Problem 3, Note 4, X 5" }]
+    renders:
+        a: { heading: Activity 1, depth: 1 }
+        b: { heading: Question 2, depth: 1 }
+        d: { heading: Note 4, depth: 1 }
+        e: { heading: X, depth: 1 }
+```
+
 ## Credit
 
 ### problem.credit: a problem holds the weighted credit of the answers in it, and counts as one part of the score around it
@@ -74,8 +89,9 @@ expect: { shows: "X q e x [X] [Exercise 2] [Example 3]" }
 **Statement.** A problem's `creditAchieved` is the weighted mean of the credit of the answers in it,
 each weighted by its `weight` (1 by default), as last submitted (ANSWERS-1.1, ANSWERS-1.5). A
 problem aggregates its scores: it counts as one part of the score around it, with a `weight` of its
-own. A `<section>` counts as a part only when it aggregates (`aggregateScores`); otherwise its
-answers count individually (ANSWERS-1.5, which checks it).
+own. So do an `<exercise>`, an `<activity>` and a `<question>`. A `<section>`, an `<example>` or a `<note>` counts as a part
+only when it aggregates (`aggregateScores` or `sectionWideCheckWork`); otherwise its answers count individually
+(ANSWERS-1.5, which checks it for a section).
 
 ```yaml case
 name: a problem's credit is the weighted mean of its answers' credit
@@ -107,6 +123,36 @@ steps:
     - { do: submit, name: a, expect: { shows: "[answer] [answer] [answer] [0.5] [0.125]" } }
     - { do: typeMath, name: mk, value: z, expect: { shows: "[answer] [answer] [answer] [0.5] [0.125]" } }
     - { do: submit, name: c, expect: { shows: "[answer] [answer] [answer] [0.5] [0.875]" } }
+```
+
+```yaml case
+name: an activity and a question each count as one part of the score, and a note doesn't
+principle: ANSWERS-1.5
+doenetML: |
+    <document name="d">
+    <activity name="a"><answer name="a1"><mathInput name="i1"/><award>x</award></answer><answer><mathInput/><award>y</award></answer></activity>
+    <question name="b"><answer name="b1"><mathInput name="i2"/><award>x</award></answer></question>
+    <note name="n"><answer name="n1"><mathInput name="i3"/><award>x</award></answer><answer><mathInput/><award>y</award></answer></note>
+    <p name="p">$a.creditAchieved $b.creditAchieved $d.creditAchieved</p>
+    </document>
+expect: { showsOf: [{ name: p, shows: "0 0 0" }] }
+steps:
+    - { do: typeMath, name: i1, value: x, expect: {} }
+    - { do: submit, name: a1, expect: { showsOf: [{ name: p, shows: "0.5 0 0.125" }] } }
+    - { do: typeMath, name: i2, value: x, expect: {} }
+    - { do: submit, name: b1, expect: { showsOf: [{ name: p, shows: "0.5 1 0.375" }] } }
+    - { do: typeMath, name: i3, value: x, expect: {} }
+    - { do: submit, name: n1, expect: { showsOf: [{ name: p, shows: "0.5 1 0.625" }] } }
+```
+
+```yaml case
+name: an exercise counts as one part of the score, and an example or a note only when it aggregates
+principle: ANSWERS-1.5
+doenetML: |
+    <exercise name="x"><answer>a</answer></exercise><example name="e"><answer>a</answer></example><note name="n"><answer>a</answer></note>
+    <example name="f" aggregateScores><answer>a</answer></example><note name="o" sectionWideCheckWork><answer>a</answer></note>
+    <p name="p">$x.weight $e.weight $n.weight $f.weight $o.weight</p>
+expect: { showsOf: [{ name: p, shows: "1 0 0 1 1" }] }
 ```
 
 ## Parts
