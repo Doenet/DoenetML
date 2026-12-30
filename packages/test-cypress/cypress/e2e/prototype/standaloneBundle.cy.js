@@ -102,6 +102,34 @@ describe(
             cy.get("link[data-doenet-editor-stylesheet]").should("exist");
         });
 
+        // The editor's stylesheet, loaded after the viewer's, holds the rules
+        // for every button again.
+        it("draws the responses button in the editor as in the viewer", () => {
+            cy.window().then((win) => {
+                for (const [render, id] of [
+                    ["renderDoenetViewerToContainer", "viewer"],
+                    ["renderDoenetEditorToContainer", "editor"],
+                ]) {
+                    win[render](
+                        win.document.getElementById(id),
+                        "<answer>7</answer>",
+                        { showAnswerResponseButton: true, darkMode: "light" },
+                    );
+                }
+            });
+            cy.get("link[data-doenet-editor-stylesheet]").should("exist");
+            for (const id of ["viewer", "editor"]) {
+                cy.get(`#${id} .answer-response-button`)
+                    .should(
+                        "have.css",
+                        "background-color",
+                        "rgb(227, 227, 227)",
+                    )
+                    .and("have.css", "color", "rgb(0, 0, 0)")
+                    .and("have.css", "padding", "0px");
+            }
+        });
+
         it("hands back the editor's handle, whose calls wait for the editor", () => {
             cy.get("link[data-doenet-editor-stylesheet]").should("not.exist");
             cy.window().then((win) => {

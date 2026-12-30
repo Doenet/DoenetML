@@ -6,7 +6,7 @@ import React, {
     useState,
 } from "react";
 import { useMathJaxOutOfTabOrder } from "./useMathJaxOutOfTabOrder";
-import "./clickTarget.css";
+import "@doenet/doenetml-editor/styles/renderers/utils/clickTarget.css";
 
 /**
  * Set to `true` around content that is already inside an interactive

@@ -487,6 +487,29 @@ expectedFailures:
             - 'after the load: no error at "forObject=\"$P\""'
 ```
 
+```yaml case
+name: a label whose forObject has an index past the end the DoenetML fixes isn't drawn, with an error at the reference, and the labels without one pair as before
+principle: [legend.for-object, DIAGNOSTICS-2.7]
+doenetML: |
+    <number name="five">5</number><setup><group name="gp"><point>(0,0)</point></group></setup>
+    <graph><point>(1,2)</point><point styleNumber="2">(3,4)</point><legend name="lg"><label>one</label><label forObject="$gp[$five]">none</label><label>two</label></legend></graph>
+expect:
+    renders: { lg: { entries: [{ label: one, style: { markerColor: "#1f5dff" } }, { label: two, style: { markerColor: "#D4042D" } }] } }
+    diagnostics: [{ level: error, marks: '$gp[$five]' }]
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "no diagnostic"
+        fails:
+            - 'after the load: no error at "$gp[$five]"'
+    cells:
+        ref: "#5839"
+        reason: "the error is at the label"
+        fails:
+            - 'after the load: no error at "$gp[$five]"'
+            - 'after the load: unexpected error cells-unsupported at "<label forObject=\"$gp[$five]\">none</label>"'
+```
+
 ## Placement
 
 ### legend.position: a legend is drawn in a corner, the upper right unless written
@@ -498,6 +521,7 @@ come from a reference, which it follows (ATTRIBUTES-1.2), and is a property of t
 written: the legend is drawn upper right, with an info at `position`, at load, which stays once it
 has a value (DIAGNOSTICS-2.8, DIAGNOSTICS-2.9), as for a line's `labelPosition`
 (line.label-position). With `boxed`, it is drawn in an opaque box; without it, over the graph.
+Its `layer` is 1 unless written, not 0.
 
 ```yaml case
 name: upper right and not boxed by default
@@ -611,6 +635,14 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "position=\"middle\""'
             - 'after the load: unexpected info doenet-i0048 at "<legend name=\"lg\" position=\"middle\"><label>a</label></legend>"'
+```
+
+```yaml case
+# Pinned: both cores agree, and no principle decides it.
+name: a legend is on layer 1 unless layer is written
+doenetML: |
+    <graph><point>(3,4)</point><legend name="a"><label>p</label></legend></graph><graph><point>(3,4)</point><legend name="b" layer="3"><label>q</label></legend></graph>
+expect: { references: [{ ref: $a.layer, value: 1 }, { ref: $b.layer, value: 3 }] }
 ```
 
 ## What a legend holds

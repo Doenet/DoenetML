@@ -263,6 +263,27 @@ expectedFailures:
             - "after step 3 (typeMath): q[1].mi shows"
 ```
 
+```yaml case
+name: a sequence of maths that leaves out an input's value leaves out one equal to it however it is written, and follows it when it changes
+doenetML: |
+    <mathInput name="e" prefill="x+1"/><p name="p"><repeatForSequence type="math" from="x" length="3" exclude="$e" valueName="v">$v</repeatForSequence></p>
+expect: { showsOf: [{ name: p, shows: "x, x + 2" }], diagnostics: [{ level: info, marks: 'exclude="$e"' }] }
+steps:
+    - { do: typeMath, name: e, value: "1+x", expect: { showsOf: [{ name: p, shows: "x, x + 2" }] } }
+    - { do: typeMath, name: e, value: "x+2", expect: { showsOf: [{ name: p, shows: "x, x + 1" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load, where a reader could leave something missing or unusable"
+        fails:
+            - 'no info at "exclude=\"$e\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load, where a reader could leave something missing or unusable"
+        fails:
+            - 'no info at "exclude=\"$e\""'
+```
+
 ## Hiding
 
 ### repeatForSequence.hide: `hide` hides every iteration

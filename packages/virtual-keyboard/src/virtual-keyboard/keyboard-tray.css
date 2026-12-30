@@ -128,7 +128,7 @@ Tailwind base is purposely not included because we want all styles to be prefixe
     /*
      * Inline-end footprint of this button (`--keyboard-tab-width` + me-4) is
      * mirrored by `--keyboard-tab-reserve-width` in
-     * `packages/doenetml/src/EditorViewer/editor-viewer.css` so the editor
+     * `packages/doenetml-editor/src/EditorViewer/editor-viewer.css` so the editor
      * footer can shift its last element inward to clear it. Keep the two
      * values in sync — including the touch-device widening below — and keep
      * both on the *same* axis. `end-0` here pairs with `margin-inline-end`

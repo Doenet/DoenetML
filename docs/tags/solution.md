@@ -72,7 +72,8 @@ expect: { renders: { sol: { heading: Solución } } }
 **Statement.** How a host lets a reader open a solution is the host's `solutionDisplayMode`
 (PLACEMENT-1.5's exceptions), which a case sets in its `flags`. With `button`, the default, a
 solution is as `solution.open` states. With `displayed`, every solution is drawn open from the load,
-its content shown, and a reload keeps it so. With `none`, no solution is drawn, so a reader can't
+its content shown, a click
+doesn't close it, and a reload keeps it so. With `none`, no solution is drawn, so a reader can't
 open one, and its content is never shown. How `buttonRequirePermission` asks the host is the
 host's, which a case can't give.
 
@@ -82,7 +83,7 @@ flags: { solutionDisplayMode: button }
 doenetML: <p>q</p><solution name="sol"><p>A</p></solution>
 expect: { shows: q, renders: { sol: { heading: Solution, open: false } } }
 steps:
-    - { do: open, name: sol, expect: { shows: q A, renders: { sol: { open: true } } } }
+    - { do: open, name: sol, expect: { shows: q A, renders: { sol: { open: true, canBeClosed: true } } } }
     - { do: close, name: sol, expect: { shows: q, renders: { sol: { open: false } } } }
 ```
 
@@ -92,7 +93,7 @@ flags: { solutionDisplayMode: displayed }
 doenetML: <p>q</p><solution name="sol"><p>A</p></solution>
 expect:
     shows: q A
-    renders: { sol: { heading: Solution, open: true } }
+    renders: { sol: { heading: Solution, open: true, canBeClosed: false } }
     references:
         - { ref: $sol.open, value: true }
 steps:
@@ -203,4 +204,20 @@ doenetML: <section name="sec"><solution name="sol"><p name="p1">x</p></solution>
 expect: { renders: { sec2.sol: { open: false } } }
 steps:
     - { do: open, name: sec2.sol, expect: { showsOf: [{ name: q, shows: x }] } }
+```
+
+```yaml case
+name: a solution shown again by a bare reference opens and closes on its own
+doenetML: <section><solution name="s"><p>One</p></solution></section><section>$s</section>
+expect: { shows: "" }
+steps:
+    - { do: open, name: s, expect: { shows: One, renders: { s: { open: true } } } }
+    - { do: reload, expect: { shows: One } }
+expectedFailures:
+    js:
+        ref: "#4132"
+        reason: "the reference opens with its source"
+        fails:
+            - "after step 1 (open): shows"
+            - "after step 2 (reload): shows"
 ```

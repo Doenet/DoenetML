@@ -3,11 +3,9 @@
 // loads; nothing here mounts into a DOM.)
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { Provider as ReduxProvider } from "react-redux";
 import { describe, expect, it } from "vitest";
 import { EditorViewer } from "./EditorViewer";
 import type { EditorEmbeddedViewerProps } from "./embeddedViewer";
-import { store } from "../state";
 
 /**
  * `viewerComponent` swaps the viewer the editor mounts beside the code (the
@@ -25,16 +23,16 @@ describe("EditorViewer viewerComponent", () => {
         }
 
         const html = renderToStaticMarkup(
-            <ReduxProvider store={store}>
-                <EditorViewer
-                    doenetML="<p>hi</p>"
-                    activityId="act"
-                    prefixForIds="pre-"
-                    darkMode="dark"
-                    documentLocale="es"
-                    viewerComponent={FakeViewer}
-                />
-            </ReduxProvider>,
+            <EditorViewer
+                doenetML="<p>hi</p>"
+                activityId="act"
+                prefixForIds="pre-"
+                darkMode="dark"
+                documentLocale="es"
+                viewerComponent={FakeViewer}
+                getLanguageServerCore={() => ({ cellsWasmUrl: undefined })}
+                doenetmlVersion="0.0.0"
+            />,
         );
 
         expect(html).toContain('data-test="fake-viewer"');

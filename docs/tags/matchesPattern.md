@@ -224,6 +224,35 @@ steps:
     - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: p, shows: "false|true" }] } }
 ```
 
+```yaml case
+name: two patterns joined by or, each filling in what is implicit, give the coefficients of a quadratic with or without a linear term, and a match by its entry name has a warning
+principle: [matchesPattern.options, matchesPattern.value, PROPERTIES-1.5]
+doenetML: |
+    <mathInput name="e"/><p name="p"><boolean><matchesPattern name="a" pattern="()x^2+()x+()" allowImplicitIdentities>$e</matchesPattern> or <matchesPattern name="b" pattern="()x^2+()" allowImplicitIdentities>$e</matchesPattern></boolean></p>
+    <p name="q"><conditionalContent><case condition="$a">$a.patternMatches[1] $a.patternMatches[2] $a.patternMatch3</case><case condition="$b">$b.patternMatches[1] 0 $b.patternMatches[2]</case></conditionalContent></p>
+expect: { showsOf: [{ name: p, shows: "false" }, { name: q, shows: "" }], diagnostics: &d [{ level: warning, marks: $a.patternMatch3 }] }
+steps:
+    - { do: typeMath, name: e, value: "x^2", expect: { showsOf: [{ name: p, shows: "true" }, { name: q, shows: "1 0 0" }], diagnostics: *d } }
+    - { do: typeMath, name: e, value: "3x^2+2x+5", expect: { showsOf: [{ name: p, shows: "true" }, { name: q, shows: "3 2 5" }], diagnostics: *d } }
+    - { do: typeMath, name: e, value: "x^3+2", expect: { showsOf: [{ name: p, shows: "false" }, { name: q, shows: "" }], diagnostics: *d } }
+expectedFailures:
+    js:
+        ref: "#3446"
+        reason: "read with no warning"
+        fails:
+            - 'no warning at "$a.patternMatch3"'
+    cells:
+        ref: "#5872"
+        reason: "the entry name is an error"
+        fails:
+            - "after the load: q shows"
+            - 'no warning at "$a.patternMatch3"'
+            - 'unexpected error doenet-e0106 at "$a.patternMatch3"'
+            - "after step 1 (typeMath): q shows"
+            - "after step 2 (typeMath): q shows"
+            - "after step 3 (typeMath): q shows"
+```
+
 ### matchesPattern.parameters: `parameters` names the placeholders, each matching the same math wherever it stands
 
 **Statement.** `parameters` is a list of variable names, separated by spaces or by commas
@@ -286,6 +315,13 @@ steps:
 name: parameters written empty is an empty list, so the pattern has no placeholders
 doenetML: <p><matchesPattern pattern="3x+()" parameters="">3x+5</matchesPattern> <matchesPattern pattern="3x+()">3x+5</matchesPattern> <matchesPattern pattern="3x+5" parameters="">3x+5</matchesPattern></p>
 expect: { shows: "false true true" }
+```
+
+```yaml case
+name: a symbol of several letters in the pattern beside a parameter is matched as written
+doenetML: |
+    <p name="p"><matchesPattern pattern="AAA b + b" parameters="b">AAA 3 + 3</matchesPattern> <matchesPattern pattern="AAA b + b" parameters="b">AAA 3 + 4</matchesPattern> <matchesPattern pattern="AAA b + b" parameters="b">c 3 + 3</matchesPattern></p>
+expect: { showsOf: [{ name: p, shows: "true false false" }] }
 ```
 
 ### matchesPattern.parameter-warnings: a parameter the pattern lacks is a warning at `parameters`, and an entry that isn't a variable is an error there, left out
@@ -400,6 +436,30 @@ expectedFailures:
         reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
             - 'after step 1 (typeMath): no info at "parameters=\"$p\""'
+```
+
+```yaml case
+name: a primed name and a blank as a parameter are left out, with an error at parameters, and the pattern is matched as written
+doenetML: |
+    <p name="p"><matchesPattern pattern="f'(x)+f'(y)" parameters="f'">g(x)+g(y)</matchesPattern>|<matchesPattern pattern="f'(x)+f'(y)" parameters="f'">f'(x)+f'(y)</matchesPattern>|<matchesPattern pattern="()x" parameters="()">3x</matchesPattern></p>
+expect:
+    showsOf: [{ name: p, shows: "false⟦⟧|true⟦⟧|false⟦⟧" }]
+    diagnostics: [{ level: error, marks: parameters="f'" }, { level: error, marks: parameters="f'" }, { level: error, marks: parameters="()" }]
+expectedFailures:
+    js:
+        ref: "#5114"
+        reason: "a warning at parameters, and no error box"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "parameters=\"f''\""'
+            - 'after the load: no error at "parameters=\"()\""'
+            - 'after the load: unexpected warning doenet-w0017 at "parameters=\"f''\""'
+            - 'after the load: unexpected warning doenet-w0017 at "parameters=\"()\""'
+    cells:
+        ref: "#4904"
+        reason: "the blank is taken as a parameter"
+        fails:
+            - "after the load: p shows"
 ```
 
 ### matchesPattern.blanks: a math with a blank in it matches only with `matchExpressionWithBlanks`

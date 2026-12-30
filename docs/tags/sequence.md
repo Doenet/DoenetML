@@ -681,6 +681,41 @@ expectedFailures:
             - 'no info at "step=\"$step\""'
 ```
 
+```yaml case
+name: an entry of a sequence of letters takes a text, a math or a number, and one of maths a math, fixed="false" written on the sequence, on a group around it or on a selection, through a reload
+principle: [sequence.written-entry, INHERITANCE-2.3]
+doenetML: |
+    <p name="p"><sequence name="l" type="letters" length="3" fixed="false"/>|<sequence name="m" type="math" from="x" length="2" fixed="false"/>|<selectFromSequence name="a" type="math" from="x" step="y" length="1" fixed="false"/></p><group fixed="false"><p name="q"><sequence name="g" length="2"/></p></group>
+    <textInput name="i1" bindValueTo="$l[1]"/><mathInput name="i2" bindValueTo="$l[2].math"/><mathInput name="i3" bindValueTo="$l[3].number"/><mathInput name="i4" bindValueTo="$m[2]"/><mathInput name="i5" bindValueTo="$a"/><mathInput name="i6" bindValueTo="$g[1]"/>
+expect: { showsOf: [{ name: p, shows: "a, b, c|x, x + 1|x" }, { name: q, shows: "1, 2" }] }
+steps:
+    - { do: typeText, name: i1, value: q, expect: { showsOf: [{ name: p, shows: "q, b, c|x, x + 1|x" }] } }
+    - { do: typeMath, name: i2, value: z, expect: { showsOf: [{ name: p, shows: "q, z, c|x, x + 1|x" }] } }
+    - { do: typeMath, name: i3, value: "7", expect: { showsOf: [{ name: p, shows: "q, z, 7|x, x + 1|x" }] } }
+    - { do: typeMath, name: i4, value: "\\sin(t)", expect: { showsOf: [{ name: p, shows: 'q, z, 7|x, \sin(t)|x' }] } }
+    - { do: typeMath, name: i5, value: "q^2", expect: { showsOf: [{ name: p, shows: 'q, z, 7|x, \sin(t)|q^{2}' }] } }
+    - { do: typeMath, name: i6, value: "9", expect: { showsOf: [{ name: q, shows: "9, 2" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: 'q, z, 7|x, \sin(t)|q^{2}' }, { name: q, shows: "9, 2" }] } }
+expectedFailures:
+    cells:
+        ref: "#5863, #4378"
+        reason: "an entry of a sequence of letters or maths, or of one whose container writes fixed, takes no change; a math or a number after an index is refused"
+        fails:
+            - 'unexpected warning cells-request-lands-nowhere at "<textInput name=\"i1\" bindValueTo=\"$l[1]\"/>"'
+            - 'unexpected error cells-path-too-deep at "$l[2].math"'
+            - 'unexpected error cells-path-too-deep at "$l[3].number"'
+            - 'unexpected warning cells-request-lands-nowhere at "<mathInput name=\"i4\" bindValueTo=\"$m[2]\"/>"'
+            - 'unexpected warning cells-request-lands-nowhere at "<mathInput name=\"i6\" bindValueTo=\"$g[1]\"/>"'
+            - "after step 1 (typeText): p shows"
+            - "after step 2 (typeMath): p shows"
+            - "after step 3 (typeMath): p shows"
+            - "after step 4 (typeMath): p shows"
+            - "after step 5 (typeMath): p shows"
+            - "after step 6 (typeMath): q shows"
+            - "after step 7 (reload): p shows"
+            - "after step 7 (reload): q shows"
+```
+
 ## When a parameter is invalid
 
 ### sequence.invalid: an invalid parameter
@@ -913,4 +948,12 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "asList=\"false\""'
             - 'after the load: no warning at "asList"'
+```
+
+```yaml case
+name: an entry of a sequence or of a cumulativeSum is shown with its display settings in a list of one
+principle: [sequence.display, INHERITANCE-1.8]
+doenetML: |
+    <setup><sequence name="s" from="1.23456" length="2" displayDigits="2"/><cumulativeSum name="c" displayDigits="2">1.23456 1</cumulativeSum></setup><p><list type="number">$s[1]</list>|<list type="math">$s[2]</list>|<list type="number">$c[1]</list></p>
+expect: { shows: "1.2|2.2|1.2" }
 ```

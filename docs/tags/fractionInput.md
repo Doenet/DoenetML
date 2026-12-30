@@ -20,9 +20,8 @@ is stated by the principles; a statement here names the principle:
   (SAVING-2.1);
 - in an answer, it makes a math answer (ANSWERS-1.3).
 
-No step of a case types into a fraction input's box yet (the format feature
-`a step for <fractionInput>`), so the cases set its boxes by `prefillNumerator` and
-`prefillDenominator`, by what it is bound to, and by an `<updateValue>` of `$fi.numerator` or
+A step types into a box by its name (`box: numerator`). Some cases set the boxes by `prefillNumerator` and
+`prefillDenominator`, by what the input is bound to, or by an `<updateValue>` of `$fi.numerator` or
 `$fi.denominator`. A result reads as the principle cases do: `shows` is what the document shows,
 where a fraction input is `[]`, since it draws nothing `shows` reads, and its value is shown as a
 fraction, `\frac{2}{3}`.
@@ -61,6 +60,23 @@ steps:
           showsOf:
               - { name: p, shows: "＿|＿|＿" }
               - { name: q, shows: "\\frac{5}{x}|5|x|\\frac{2}{＿}|＿" }
+```
+
+```yaml case
+name: a reader types into each box, and the value is one over the other once entered
+doenetML: <fractionInput name="fi"/><p name="p">$fi.numerator $fi.denominator|$fi.text|$fi.immediateValue</p>
+expect: { showsOf: [{ name: p, shows: "＿ ＿|＿|＿" }] }
+steps:
+    - { do: typeMath, name: fi, box: numerator, value: "2", expect: { showsOf: [{ name: p, shows: "2 ＿|2/＿|\\frac{2}{＿}" }] } }
+    - { do: editMath, name: fi, box: denominator, value: "3", expect: { showsOf: [{ name: p, shows: "2 ＿|2/＿|\\frac{2}{3}" }] } }
+    - { do: typeMath, name: fi, box: denominator, value: "3", expect: { showsOf: [{ name: p, shows: "2 3|2/3|\\frac{2}{3}" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "2 3|2/3|\\frac{2}{3}" }] } }
+expectedFailures:
+    cells:
+        ref: "#5820"
+        reason: "what is typed isn't in the immediate value until it is entered"
+        fails:
+            - 'after step 2 (editMath): p shows'
 ```
 
 ### fractionInput.bound: bound to a math, a fraction goes into its two boxes, and anything else over a denominator of 1
@@ -116,6 +132,34 @@ steps:
     - { do: click, name: u, expect: { showsOf: [{ name: p, shows: '\frac{6}{1} 6 1' }] } }
 ```
 
+```yaml case
+name: what a reader types in a box goes back to the math the fraction input is bound to, a sign with the numerator
+doenetML: |
+    <mathInput name="m" prefill="2/3"/><math name="n">-2/3</math><fractionInput name="a" bindValueTo="$m"/><fractionInput name="b">$m</fractionInput><fractionInput name="c" bindValueTo="$n"/><p name="p">$m.text $n.text</p>
+expect: { showsOf: [{ name: p, shows: "2/3 -2/3" }] }
+steps:
+    - { do: typeMath, name: a, box: numerator, value: "5", expect: { showsOf: [{ name: p, shows: "5/3 -2/3" }] } }
+    - { do: typeMath, name: b, box: denominator, value: "7", expect: { showsOf: [{ name: p, shows: "5/7 -2/3" }] } }
+    - { do: typeMath, name: c, box: denominator, value: "5", expect: { showsOf: [{ name: p, shows: "5/7 -2/5" }], references: [{ ref: $c.numerator, value: -2 }] } }
+    - { do: typeMath, name: c, box: numerator, value: "-4", expect: { showsOf: [{ name: p, shows: "5/7 -4/5" }] } }
+```
+
+```yaml case
+name: what a reader types in a box bound to a math that isn't a fraction makes the math that fraction
+doenetML: <math name="m">5</math><math name="n">5</math><fractionInput name="a" bindValueTo="$m"/><fractionInput name="b" bindValueTo="$n"/><p name="p">$m.text $n.text</p>
+expect: { showsOf: [{ name: p, shows: "5 5" }] }
+steps:
+    - { do: typeMath, name: a, box: numerator, value: "6", expect: { showsOf: [{ name: p, shows: "6/1 5" }] } }
+    - { do: typeMath, name: b, box: denominator, value: "3", expect: { showsOf: [{ name: p, shows: "6/1 5/3" }] } }
+expectedFailures:
+    cells:
+        ref: "#5246"
+        reason: "the change is refused"
+        fails:
+            - 'after step 1 (typeMath): p shows'
+            - 'after step 2 (typeMath): p shows'
+```
+
 ## Properties
 
 ### fractionInput.properties: `numerator`, `denominator`, `value`, `immediateValue` and `text`, and the prefills as written
@@ -156,13 +200,47 @@ expectedFailures:
             - "after step 1 (typeMath): q shows"
 ```
 
+```yaml case
+name: what a reader types in a box marks the immediate value changed, and its entry the value too
+principle: INTERACTION-1.8
+doenetML: <fractionInput name="fi"/><p name="p">$fi.valueChanged $fi.immediateValueChanged</p>
+expect: { showsOf: [{ name: p, shows: "false false" }] }
+steps:
+    - { do: editMath, name: fi, box: numerator, value: "2", expect: { showsOf: [{ name: p, shows: "false true" }] } }
+    - { do: typeMath, name: fi, box: numerator, value: "2", expect: { showsOf: [{ name: p, shows: "true true" }] } }
+expectedFailures:
+    cells:
+        ref: "#5820"
+        reason: "immediateValueChanged stays false"
+        fails:
+            - 'after step 1 (editMath): p shows'
+```
+
+```yaml case
+name: what is typed in a box and not entered is entered at a reload
+principle: SAVING-2.4
+doenetML: <fractionInput name="fi"/><matrixInput name="mi"/><p name="p">$fi.text $mi.text</p>
+expect: { showsOf: [{ name: p, shows: "＿ [[＿]]" }] }
+steps:
+    - { do: editMath, name: fi, box: numerator, value: "2", expect: { showsOf: [{ name: p, shows: "＿ [[＿]]" }] } }
+    - { do: editMath, name: mi, box: [1, 1], value: "x", expect: { showsOf: [{ name: p, shows: "＿ [[＿]]" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "2/＿ [[x]]" }] } }
+expectedFailures:
+    cells:
+        ref: "#5820"
+        reason: "the reload loses it"
+        fails:
+            - 'after step 3 (reload): p shows'
+```
+
 ## In an answer
 
 ### fractionInput.answer: an answer compares its value, the fraction as written
 
 **Statement.** A fraction input in an `<answer>` gives the answer its value, the fraction
 (ANSWERS-1.3), compared at the submission as any math response is (ANSWERS-1.1): `4/6` equals
-`2/3`, and with `symbolicEquality` only the same fraction does.
+`2/3`, and with `symbolicEquality` only the same fraction does. With `colorInputsSeparately`, each box is
+colored by the awards that read it, as an input is (answer.color-inputs-separately).
 
 ```yaml case
 name: an answer compares the fraction, numerically or symbolically
@@ -182,6 +260,38 @@ steps:
     - { do: click, name: v, expect: { showsOf: [{ name: p, shows: "0 0" }] } }
     - { do: click, name: w, expect: { showsOf: [{ name: p, shows: "0 0" }] } }
     - { do: submit, name: a1, expect: { showsOf: [{ name: p, shows: "1 0" }] } }
+```
+
+```yaml case
+name: an answer credits the fraction a reader types
+doenetML: <answer name="a"><fractionInput/><award><math>2/3</math></award></answer>
+expect: { references: [{ ref: $a.creditAchieved, value: 0 }] }
+steps:
+    - { do: typeMath, name: a, box: numerator, value: "4", expect: { references: [{ ref: $a.creditAchieved, value: 0 }] } }
+    - { do: typeMath, name: a, box: denominator, value: "6", expect: { references: [{ ref: $a.creditAchieved, value: 0 }] } }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 1 }], renders: { a: { checkWork: { state: correct } } } } }
+```
+
+```yaml case
+name: with colorInputsSeparately each box shows its own award's result, whatever its credit, in the answer or outside it
+doenetML: |
+    <answer name="a" numAwardsCredited="2" colorInputsSeparately><fractionInput name="f"/><award credit="0.5"><when>$f.numerator = 2</when></award><award credit="0.5"><when>$f.denominator = 3</when></award></answer>
+    <fractionInput name="g" forAnswer="$b"/><answer name="b" numAwardsCredited="2" colorInputsSeparately><award credit="2"><when>$g.numerator = 2</when></award><award credit="2"><when>$g.denominator = 3</when></award></answer>
+expect: { renders: { f: { boxCorrectness: [none, none] }, g: { boxCorrectness: [none, none] } } }
+steps:
+    - { do: typeMath, name: f, box: numerator, value: "2", expect: { renders: { f: { boxCorrectness: [none, none] } } } }
+    - { do: typeMath, name: f, box: denominator, value: "5", expect: { renders: { f: { boxCorrectness: [none, none] } } } }
+    - { do: submit, name: a, expect: { renders: { f: { boxCorrectness: [correct, incorrect] } }, references: [{ ref: $a.creditAchieved, value: 0.5 }] } }
+    - { do: typeMath, name: g, box: numerator, value: "7", expect: { renders: { g: { boxCorrectness: [none, none] } } } }
+    - { do: typeMath, name: g, box: denominator, value: "3", expect: { renders: { g: { boxCorrectness: [none, none] } } } }
+    - { do: submit, name: b, expect: { renders: { g: { boxCorrectness: [incorrect, correct] } }, references: [{ ref: $b.creditAchieved, value: 1 }] } }
+expectedFailures:
+    cells:
+        ref: "#5821"
+        reason: "both boxes are colored by the answer's credit"
+        fails:
+            - 'after step 3 (submit): renders f: boxCorrectness'
+            - 'after step 6 (submit): renders g: boxCorrectness'
 ```
 
 ## References to it
@@ -244,6 +354,34 @@ expect:
         - { level: error, marks: <mathInput extend="$m"/> }
 ```
 
+```yaml case
+name: what a reader types in an extend's box is its source's, and in a copy's its own
+doenetML: |
+    <fractionInput name="fr"/><fractionInput name="e" extend="$fr"/><fractionInput name="c" copy="$fr"/><booleanInput name="s"/><conditionalContent condition="$s"><fractionInput name="w" copyWithState="$fr"/></conditionalContent>
+    <p name="p">$fr.text $e.text $c.text</p>
+expect: { showsOf: [{ name: p, shows: "＿ ＿ ＿" }] }
+steps:
+    - { do: typeMath, name: fr, box: numerator, value: "2", expect: { showsOf: [{ name: p, shows: "2/＿ 2/＿ ＿" }] } }
+    - { do: typeMath, name: e, box: denominator, value: "3", expect: { showsOf: [{ name: p, shows: "2/3 2/3 ＿" }] } }
+    - { do: typeMath, name: c, box: numerator, value: "5", expect: { showsOf: [{ name: p, shows: "2/3 2/3 5/＿" }] } }
+    - { do: setBoolean, name: s, value: true, expect: { references: [{ ref: $w.text, value: 2/3 }] } }
+    - { do: typeMath, name: w, box: numerator, value: "7", expect: { showsOf: [{ name: p, shows: "2/3 2/3 5/＿" }], references: [{ ref: $w.text, value: 7/3 }] } }
+expectedFailures:
+    cells:
+        ref: "#4905"
+        reason: "an extend or a copy of a fraction input is an error"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: unexpected error cells-banned at "<fractionInput name=\"e\" extend=\"$fr\"/>"'
+            - 'after the load: unexpected error cells-banned at "<fractionInput name=\"c\" copy=\"$fr\"/>"'
+            - 'after the load: unexpected error cells-banned at "<fractionInput name=\"w\" copyWithState=\"$fr\"/>"'
+            - 'after step 1 (typeMath): p shows'
+            - 'after step 1 (typeMath): unexpected error cells-banned at "<fractionInput name=\"e\" extend=\"$fr\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-banned at "<fractionInput name=\"c\" copy=\"$fr\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-banned at "<fractionInput name=\"w\" copyWithState=\"$fr\"/>"'
+            - 'after step 2 (typeMath): Error: can''t type into "e": it isn''t drawn'
+```
+
 ### fractionInput.min-component-width: `minComponentWidth` is the least width of each box, a size
 
 **Statement.** `minComponentWidth` works for each of its two boxes as `minWidth` does for a
@@ -252,6 +390,25 @@ as what is typed needs. It is 20 pixels unless written, room for one or two char
 `<mathInput>`'s `minWidth` is 50. It is a size, a number of pixels or a length with a unit, and one
 that can't be read, or is negative, is an error at the attribute, and the input is made as if it
 weren't written. `$fr.minComponentWidth` shows the size in its normal form (`120px`).
+
+```yaml case
+name: each box is drawn at least as wide as minComponentWidth, 20px unless written
+doenetML: <mathInput name="w" prefill="30"/><fractionInput name="a" minComponentWidth="$w"/><fractionInput name="b" minComponentWidth="120"/><fractionInput name="c"/>
+expect: { renders: { a: { boxWidths: [30px, 30px] }, b: { boxWidths: [120px, 120px] }, c: { boxWidths: [20px, 20px] } } }
+steps:
+    - { do: typeMath, name: w, value: "100", expect: { renders: { a: { boxWidths: [100px, 100px] } } } }
+expectedFailures:
+    js:
+        ref: "#5192"
+        reason: "the least width is 0 unless written"
+        fails:
+            - 'after the load: renders c: boxWidths'
+    cells:
+        ref: "#5192"
+        reason: "the least width is 0 unless written"
+        fails:
+            - 'after the load: renders c: boxWidths'
+```
 
 ```yaml case
 name: minComponentWidth is a size, shown in pixels, and 20px unless written
@@ -282,12 +439,3 @@ expectedFailures:
             - 'after the load: no error at "minComponentWidth=\"wide\""'
             - 'after the load: no error at "minComponentWidth=\"-5\""'
 ```
-
-## Open items
-
-- **Typing into a box**, its `immediateValue` before the entry and `valueChanged` after it: not
-  checked; no step types into a fraction input's box (`a step for <fractionInput>`).
-- **The boxes' colors with `colorInputsSeparately`**: not checked; `renders` doesn't describe a
-  box's correctness (`a renders field`).
-- **How wide a box is drawn with `minComponentWidth`**: not checked; `renders` doesn't describe a box
-  (`a renders field`).

@@ -22,7 +22,9 @@ viewer draws an embedded input is its renderer's, which no case reads.
 `\cdot`, `\frac`, `\%`, `\approx`, `\mathrm`, `\left(` `\right)`, `\text{}`, `\{ \}`), and
 its commas, which in an `<m>` are LaTeX, not lists (`<intComma>` included). `$m.latex` is the LaTeX
 it draws, and `$m.text` its text, for LaTeX that reads as a math. What `$m.text` is for LaTeX that
-doesn't read as a math is open.
+doesn't read as a math is open. `$m.latex` can be set, by an action or an input bound to it, where the `<m>`
+holds only LaTeX written in it, or nothing; where it holds a reference or an input beside LaTeX, it can't.
+Whether that of an `<m>` holding one reference alone, or of an `<me>`, can be set isn't stated.
 
 ```yaml case
 name: an m draws its LaTeX commands and commas as written
@@ -57,6 +59,48 @@ doenetML: |
     <md name="d"><mrow>2x_1y_{23}</mrow><mrow>z^{456}-a^{7+8-90}</mrow></md>
     <p>{$d.text}</p>
 expect: { shows: "2x_1y_{23}+z_{456}-a_{7+8-90} 2x^1y^{23}+z^{456}-a^{7+8-90} {2 x₁ y₂₃ + z₄₅₆ - a₇₊₈₋₉₀} {2 x¹ y²³ + z⁴⁵⁶ - a⁷⁺⁸⁻⁹⁰} \\notag 2x_1y_{23}\\\\\\notag z^{456}-a^{7+8-90} {2 x₁ y₂₃\\\\\nz⁴⁵⁶ - a⁷⁺⁸⁻⁹⁰}" }
+```
+
+```yaml case
+name: the text of an m or an md holds a blank for an empty input and the text of what is typed, and its math the value
+principle: [m.latex, m.inputs, m.as-value]
+doenetML: |
+    <p name="a"><m name="m">x = <textInput name="ti"/> + 3</m></p><p name="b">$m.text|$m.math</p><md name="d"><mrow>q \amp = \sin(x)</mrow><mrow>w \amp = <textInput name="tj"/></mrow></md>
+    <p name="c">$d.latex</p><p name="e">$d.text</p><p name="f"><m name="n">x = <mathInput name="mi"/></m></p><p name="g">$n.latex|$n.text|$n.math</p>
+expect:
+    showsOf:
+        - { name: b, shows: "x = ＿ + 3|x = ＿ + 3" }
+        - { name: c, shows: '\notag q \amp = \sin(x)\\\notag w \amp = \underline{\hspace{2em}}' }
+        - { name: e, shows: 'q = sin(x)\\ w = ＿' }
+steps:
+    - { do: typeText, name: tj, value: "5", expect: { showsOf: [{ name: c, shows: '\notag q \amp = \sin(x)\\\notag w \amp = 5' }, { name: e, shows: 'q = sin(x)\\ w = 5' }] } }
+    - { do: typeMath, name: mi, value: "\\sqrt{2}", expect: { showsOf: [{ name: g, shows: 'x = \sqrt{2}|x = sqrt(2)|x = \sqrt{2}' }] } }
+```
+
+```yaml case
+# Pinning: no principle decides whether an m's latex can be set. Both cores do this.
+name: an m that holds only its own LaTeX, or nothing, has it set by an action or a bound input, through a reload, and one that holds a reference doesn't
+doenetML: |
+    <math name="k">3</math><m name="m"/><m name="n">x</m><m name="w">y $k</m><updateValue name="u" target="$m.latex" newValue="\frac{1}{2}"/><updateValue name="z" target="$w.latex" newValue="q"/><textInput name="b" bindValueTo="$n.latex"/>
+    <p name="p">$m.latex|$n.latex|$w.latex</p>
+expect: { showsOf: [{ name: p, shows: "|x|y 3" }], diagnostics: [{ level: error, marks: '<updateValue name="z" target="$w.latex" newValue="q"/>' }] }
+steps:
+    - { do: click, name: u, expect: { showsOf: [{ name: p, shows: '\frac{1}{2}|x|y 3' }] } }
+    - { do: typeText, name: b, value: "z^2", expect: { showsOf: [{ name: p, shows: '\frac{1}{2}|z^2|y 3' }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: '\frac{1}{2}|z^2|y 3' }] } }
+expectedFailures:
+    js:
+        ref: "#4120"
+        reason: "no error at an action that can never act"
+        fails:
+            - 'no error at "<updateValue name=\"z\" target=\"$w.latex\" newValue=\"q\"/>"'
+    cells:
+        ref: "#4120, #5859"
+        reason: "a warning at an action that can never act; what an action gave the empty m is lost on a reload"
+        fails:
+            - 'no error at "<updateValue name=\"z\" target=\"$w.latex\" newValue=\"q\"/>"'
+            - 'unexpected warning doenet-w0223 at "<updateValue name=\"z\" target=\"$w.latex\" newValue=\"q\"/>"'
+            - "after step 3 (reload): p shows"
 ```
 
 ### m.block-tags: a block tag in typeset math isn't drawn, with a warning
@@ -226,10 +270,11 @@ expect: { shows: "a true hi \\beta" }
 
 **Statement.** A `<mathInput>` or a `<textInput>` written in an `<m>` is drawn in the math (how a
 `<choiceInput>` is drawn is open): while it is empty, the LaTeX has a blank in its place, and once
-it is filled, its value; cleared, it is a blank again. `$m.latex` holds the value of each input and
+it is filled, its value; cleared, it is a blank again. An inline `<choiceInput>` puts a blank in the LaTeX
+until a choice is chosen, and then that choice. `$m.latex` holds the value of each input and
 reference in it. An `<m>` is a value (VALUES-1.5), so a hidden input or math written in it still
 takes part in it (INHERITANCE-1.12): a filled hidden input's value goes in, and an empty one leaves
-a blank. A `<shortDescription>` in the input changes nothing drawn.
+a blank, with no box drawn for it. A `<shortDescription>` in the input changes nothing drawn.
 
 ```yaml case
 name: an empty input is a blank, a filled one its value, and cleared a blank again
@@ -241,11 +286,31 @@ steps:
 ```
 
 ```yaml case
+name: an input is drawn in the math, empty or filled, and a hidden one isn't
+doenetML: <m name="a">x = <mathInput name="mi"/> + <textInput/></m><m name="b">y = <textInput hide prefill="abc"/></m><m name="c">z</m><md name="d"><mrow>a + <mathInput/></mrow><mrow>b</mrow></md>
+expect: { renders: { a: { inputsDrawn: 2 }, b: { inputsDrawn: 0 }, c: { inputsDrawn: 0 }, d: { inputsDrawn: 1 } } }
+steps:
+    - { do: typeMath, name: mi, value: "5", expect: { renders: { a: { inputsDrawn: 2 } } } }
+```
+
+```yaml case
 name: the latex holds the blank, then the value
 doenetML: <m name="a">x = <mathInput name="mi"/></m><p>{$a.latex}</p>
 expect: { shows: "x = ＿ {x = \\underline{\\hspace{2em}}}" }
 steps:
     - { do: typeMath, name: mi, value: "5", expect: { shows: "x = 5 {x = 5}" } }
+```
+
+```yaml case
+# Pinning: both cores agree. How the choice input is drawn in the math is open.
+name: an inline choice input is a blank until a choice is chosen, then that choice
+doenetML: |
+    <m name="a">x = <choiceInput inline name="c"><shortDescription>x</shortDescription><choice>1</choice><choice>2</choice></choiceInput></m>
+    <m name="b">y = <choiceInput inline preselectChoice="2"><shortDescription>y</shortDescription><choice>1</choice><choice>2</choice></choiceInput></m>
+    <p name="p">{$a.latex} {$b.latex} {$b.text}</p>
+expect: { showsOf: [{ name: p, shows: '{x = \underline{\hspace{2em}}} {y = 2} {y = 2}' }] }
+steps:
+    - { do: choose, name: c, index: 1, expect: { showsOf: [{ name: p, shows: "{x = 1} {y = 2} {y = 2}" }] } }
 ```
 
 ```yaml case
@@ -335,5 +400,6 @@ expect: { shows: "x^2+y\\frac{1}{2}x^2x² + y; 1/2; x²; a x² + y b" }
 These are not decided, so no case pins them:
 - **`$m.text` for LaTeX that doesn't read as a math** (`\approx`, a chain of `\div`): `text` is
   pinned only for LaTeX that reads as a math.
-- **A `<choiceInput>` inside an `<m>`**: how it is drawn in the math. On both cores an
-  inline one is a blank there until the reader chooses, then the choice.
+- **A `<choiceInput>` inside an `<m>`**: how it is drawn in the math, and what one that isn't `inline`
+  gives. On the JavaScript core that one isn't shown, with a warning at it (`doenet-w0125`); on the
+  cells core it is a blank, with no diagnostic.

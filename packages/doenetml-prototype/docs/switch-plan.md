@@ -25,8 +25,7 @@ Contents:
 2. [API parity](#2-api-parity): every prop, callback, export and entry
    point of `@doenet/doenetml` against the prototype's.
 3. [The package at the switch](#3-the-package-at-the-switch): names,
-   exports, the CSS that still lives in `packages/doenetml`, and the
-   circular import to break.
+   exports, and the editor and stylesheets both viewers share.
 4. [The flip, consumer by consumer](#4-the-flip-consumer-by-consumer): the
    edits, in order.
 5. [Checks after the flip](#5-checks-after-the-flip).
@@ -110,7 +109,7 @@ with its hold on state reports until the reader gives that work up
 ### `DoenetEditor`'s props
 
 The prototype's `DoenetEditor` (`src/doenet-editor.tsx`) is
-`@doenet/doenetml`'s editor with the prototype's `DoenetML` as its
+`@doenet/doenetml-editor`'s editor with the prototype's `DoenetML` as its
 viewer, so it takes every prop and the ref of the current one but
 `viewerComponent`; `test/exports.test.ts` checks the names, and
 `test/viewer-props.test.ts` that `DoenetML` takes everything the editor
@@ -128,15 +127,15 @@ hands its viewer (`EditorEmbeddedViewerProps`). The editor-only props
 | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | `DoenetViewer`                                                                                                                                                                                                       | `DoenetViewer` (= `DoenetML`)                                                                                                                  |
 | `DoenetEditor`, `DoenetEditorHandle`                                                                                                                                                                                 | the same names (`src/doenet-editor.tsx`)                                                                                                       |
-| `DiagnosticsTabId`, `EditorEmbeddedViewerProps`                                                                                                                                                                      | re-exported from `@doenet/doenetml`                                                                                                            |
+| `DiagnosticsTabId`, `EditorEmbeddedViewerProps`                                                                                                                                                                      | re-exported from `@doenet/doenetml-editor`                                                                                                     |
 | the `@doenet/utils` re-exports (`getStylePalettes`, `getStylePalette`, `mathjaxConfig`, `cidFromText`, `retrieveTextFileForCid`, `serializedComponentsReplacer`/`Reviver`, the media-license functions, their types) | the same, from `@doenet/utils`                                                                                                                 |
-| `setLocaleLoaders`, `fetchLocaleLoaders`, `LocaleLoader(s)`                                                                                                                                                          | the same, from the copy of `@doenet/i18n` the viewer reads (`@doenet/doenetml/i18n.js`)                                                        |
+| `setLocaleLoaders`, `fetchLocaleLoaders`, `LocaleLoader(s)`                                                                                                                                                          | the same, from the copy of `@doenet/i18n` the viewer reads                                                                                     |
 | entry `doenetml-inline-worker.js`                                                                                                                                                                                    | the same entry, now with the cells worker inlined                                                                                              |
 | entry `doenetml-external-worker.js` (`setExternalCoreWorkerUrl`, `hostProvidedWorkerUrl`)                                                                                                                            | the same entry (`src/index-external-worker.ts`): `setExternalCoreWorkerUrl(…/index.js)` points the cells worker at `cells-worker.js` beside it |
 | entry `codemirror.js`                                                                                                                                                                                                | the same (`export * from "@doenet/codemirror"`)                                                                                                |
-| entry `i18n.js`, `source-navigation.js`                                                                                                                                                                              | the same names, re-exporting `@doenet/doenetml`'s for now (§3)                                                                                 |
+| entry `i18n.js`, `source-navigation.js`                                                                                                                                                                              | the same names (§3)                                                                                                                            |
 | `style.css`                                                                                                                                                                                                          | `style.css` (the prototype's; see §3 for the editor's)                                                                                         |
-| `fonts/`, `doenetml-worker/`                                                                                                                                                                                         | `doenetml-worker/` with `cells-worker.js` and `cells_wasm_bg.wasm` beside `index.js`; no `fonts/` yet (§3)                                     |
+| `fonts/`, `doenetml-worker/`                                                                                                                                                                                         | `doenetml-worker/` with `cells-worker.js` and `cells_wasm_bg.wasm`; no `fonts/` yet (§3)                                     |
 
 Only the prototype's own additions have no counterpart: `DoenetML`,
 `EditorViewer`, `setCellsWorkerUrl`, `hostProvidedCellsWorkerUrl`.
@@ -154,12 +153,12 @@ yet, all of it `@doenet/standalone`'s own machinery rather than the
 viewer's:
 
 - (Done.) `renderDoenetEditorToContainer` draws `DoenetEditor`, the
-  legacy editor around the prototype's viewer, and returns its handle,
+  shared editor around the prototype's viewer, and returns its handle,
   whose calls wait for the editor as `@doenet/standalone`'s do. The editor
   is a chunk of its own (`standalone/editor.tsx`), with its stylesheet
   (`editor-styles.css`) beside the bundle, both loaded when an editor is
   first drawn, so a page that only shows documents loads neither
-  `@doenet/doenetml` nor its CSS. The bundle is now an ES module with
+  the editor nor its CSS. The bundle is now an ES module with
   chunks (an IIFE can't split), which hosts load as
   `<script type="module">`, as they load `@doenet/standalone`.
 - Coordinated mode (`coordinator.js`, the parent-page boot queue and the
@@ -197,80 +196,29 @@ viewer's:
   `packages/doenetml` is; `transformPackageJson` removes it), and gets
   `packages/doenetml`'s `publish` script.
 - `packages/doenetml` takes a private, unpublished name,
-  `@doenet/doenetml-classic`, and stays in the workspace as long as the
-  prototype draws its editor and its stylesheets come from there.
+  `@doenet/doenetml-classic`. Nothing in the new package needs it.
 
-### The circular import
+### The shared editor and stylesheets
 
-The prototype imports three things from `@doenet/doenetml`, which it
-leaves external in its build (`vite.config.ts`, `EXTERNAL_DEPS`):
+The editor, and what both viewers share with it, are in
+`@doenet/doenetml-editor` (`packages/doenetml-editor`, private), so this
+package imports nothing from `@doenet/doenetml`:
 
-- `@doenet/doenetml` — the editor (`DoenetEditor`, `src/doenet-editor.tsx`)
-  and two types;
-- `@doenet/doenetml/i18n.js` — the copy of `@doenet/i18n` the editor and
-  the viewer share (`src/i18n.tsx`);
-- `@doenet/doenetml/source-navigation.js` — click-to-navigate
-  (`src/source-navigation.ts`).
+- the editor (`src/doenet-editor.tsx`) and its types;
+- `source-navigation.js` (`src/source-navigation.ts`) and
+  `mathjax-tab-order.js` (four renderers);
+- the 18 shared stylesheets, as `@doenet/doenetml-editor/styles/…`, and
+  `style.css`, the editor's own with the base styles and fonts.
 
-After the rename these name the package itself. The switch commit
-re-points them at `@doenet/doenetml-classic` and **bundles** it (remove
-`@doenet/doenetml` from `EXTERNAL_DEPS` and `EXTERNAL_WITH_SUBPATHS`):
-hosts will no longer install the old package beside the new one. One copy
-of `@doenet/i18n` stays on the page, because only the bundled classic
-editor and the viewer read it; `npm run check:i18n-instances` checks it.
-The classic package's `style.css` (the editor's) is then imported by
-`src/doenet-editor.tsx`, so `style.css` carries it.
+`@doenet/i18n` is imported by its own name. Both packages' builds leave it
+external, so the bundle that takes them in holds one copy;
+`npm run check:state-instances` checks the standalone one.
 
-### The CSS in `packages/doenetml`
-
-The prototype imports 18 stylesheets from `packages/doenetml/src`, in 19
-imports (the "19 CSS files" of the 17:50 audit counts the imports), by
-relative path (the build's `files` list `../doenetml/src/Viewer/renderers/**/*.css`):
-
-| Stylesheet (`packages/doenetml/src/…`)            | Imported by (`src/…`)                                                    |
-| ------------------------------------------------- | ------------------------------------------------------------------------ |
-| `viewer.css`                                      | `styles/layout.css` (`@import`)                                          |
-| `Viewer/renderers/editMarkup.css`                 | `styles/layout.css` (`@import`)                                          |
-| `Viewer/renderers/button.css`                     | `renderers/doenet/_button.tsx`                                           |
-| `Viewer/renderers/booleanInput.css`               | `renderers/doenet/boolean-input.tsx`                                     |
-| `Viewer/renderers/choiceInput.css`                | `renderers/doenet/choice-input.tsx`                                      |
-| `Viewer/renderers/feedback.css`                   | `renderers/doenet/feedback.tsx`                                          |
-| `Viewer/renderers/fractionInput.css`              | `renderers/doenet/fraction-input.tsx`                                    |
-| `Viewer/renderers/hint.css`                       | `renderers/doenet/hint.tsx`                                              |
-| `Viewer/renderers/list.css`                       | `renderers/doenet/li.tsx`                                                |
-| `Viewer/renderers/math.css`                       | `renderers/doenet/m.tsx`                                                 |
-| `Viewer/renderers/mathInput.css`                  | `renderers/doenet/math-input.tsx`, `renderers/doenet/fraction-input.tsx` |
-| `Viewer/renderers/matrixInput.css`                | `renderers/doenet/matrix-input.tsx`                                      |
-| `Viewer/renderers/section.css`                    | `renderers/doenet/division.tsx`                                          |
-| `Viewer/renderers/solution.css`                   | `renderers/doenet/solution.tsx`                                          |
-| `Viewer/renderers/textInput.css`                  | `renderers/doenet/text-input.tsx`                                        |
-| `Viewer/renderers/utils/AnswerResponseButton.css` | `renderers/doenet/_answer-responses.tsx`                                 |
-| `Viewer/renderers/utils/checkWork.css`            | `renderers/doenet/_check-work.tsx`                                       |
-| `Viewer/renderers/utils/clickTarget.css`          | `renderers/doenet/_click-target.tsx`                                     |
-
-(`mathInput.css` is imported twice; none of the 18 `@import`s another.)
-
-Proposal: they do not move at the switch. While the classic package is in
-the workspace, both viewers read one copy, and a fix to the shared look
-reaches both. They move in the release after, when the classic viewer is
-dropped:
-
-1. `git mv` each into `src/styles/legacy/` with its directory structure
-   (`legacy/Viewer/renderers/…`), so blame follows.
-2. Rewrite the 19 imports (one `sed` over the paths above) and drop
-   `../doenetml/src/Viewer/renderers/**/*.css` from the `files` of
-   `build` and `build:standalone` in `package.json`.
-3. Check: `npm run build` and `build:standalone`, then diff
-   `dist/style.css` and `dist-standalone/style.css` against the build
-   before the move: only the source-map paths change.
-
-Moving them earlier would mean the classic viewer imports from the
-prototype, the reverse of the dependency, or two copies that drift.
-
-`fonts/` (the old package copies its fonts beside `style.css`): the
-prototype's stylesheet loads none of those fonts itself; check at the
-switch that no host reads `@doenet/doenetml/fonts/…` (the VS Code preview
-and `test-cypress` copy them for the old viewer's stylesheet).
+At the switch this package is published, and `@doenet/doenetml-editor` is not:
+bundle it (out of `EXTERNAL_DEPS` and `EXTERNAL_WITH_SUBPATHS` in
+`vite.config.ts`) with `@doenet/i18n`, import its stylesheets so that
+`dist/style.css` carries them, and ship its declarations and fonts, as
+`packages/doenetml` does. The cutover plan's PR 6 has the details.
 
 ## 4. The flip, consumer by consumer
 
@@ -281,17 +229,13 @@ The switch commit, in this order. Each step is a few lines; the opt-ins of
    → `@doenet/doenetml-classic`; `packages/doenetml-prototype/package.json`
    `name` → `@doenet/doenetml`, `version` → the 0.8 line, drop
    `"private": true`, add the `publish` script. `@doenet/doenetml-classic`
-   is not published in 0.8 (no opt-in, ADR 0147): it stays private, a
-   build input of the new package until its CSS and renderers are moved,
+   is not published in 0.8 (no opt-in, ADR 0147): it stays private,
    and the 0.7 line keeps publishing from its release branch. Update every workspace `dependencies` entry and every
    wireit `../doenetml:build` / `../doenetml-prototype:build` reference
    (`grep -rn '"\.\./doenetml\(-prototype\)\?:build' packages/*/package.json`).
 2. **The prototype's build.** `vite.config.ts`: bundle
-   `@doenet/doenetml-classic` (out of `EXTERNAL_DEPS`); in `src/`,
-   `@doenet/doenetml` → `@doenet/doenetml-classic` in
-   `doenet-editor.tsx`, `i18n.tsx`, `source-navigation.ts`,
-   `i18n-entry.ts`, `source-navigation-entry.ts`, `index.ts`;
-   `src/doenet-editor.tsx` imports `@doenet/doenetml-classic/style.css`.
+   `@doenet/doenetml-editor` and `@doenet/i18n`, and import the editor's
+   stylesheets, as in §3.
 3. **`@doenet/standalone`.** `src/index.tsx` already imports
    `DoenetViewer`, `DoenetEditor`, `setExternalCoreWorkerUrl`,
    `hostProvidedWorkerUrl`, `setLocaleLoaders`, `fetchLocaleLoaders` from
@@ -370,7 +314,7 @@ JavaScript core and the legacy viewer are retired, not at the switch:
   `failsOnCells` left (#2952).
 - **The language server** (`@doenet/lsp`): `src/rust-core.ts` and the `doenetWorkerUrl`
   path in `src/features/validate.ts`, used only by hosts that give no `cellsWasmUrl`
-  (the legacy `EditorViewer`, `doenetml/src/EditorViewer/EditorViewer.tsx`, and the dev
+  (the legacy package, `doenetml/src/editorHostProps.ts`, and the dev
   sites of `parser`, `v06-to-v07`, `lsp-tools`, `doenetml-to-pretext` and
   `doenetml-print`); `@doenet/codemirror`'s `setDoenetWorkerUrl`; and the VS Code
   extension's worker blob (`vscode-extension/src/extension/index.ts`), which passes

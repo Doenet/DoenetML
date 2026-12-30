@@ -744,6 +744,147 @@ expectedFailures:
 
 ## How many entries
 
+### list.values-in-graph: a list of values in a graph draws each entry where the component it came from is
+
+**Statement.** A list of maths, numbers, texts or booleans in a graph draws each entry as a value of that type, at the `anchor` of the
+component it came from (LISTS-1.4): one written in the list, one that a reference in it reads, or one of a list in it, of the list's type
+or another (a `<number>` in a list of maths). An entry written
+as text, or read from a coordinate or another property of a component (`$P.x`), which is a value and not the component (LISTS-1.4), has no
+anchor written, so it is at the origin (graph.anchor). Whether a reader can drag one is open, and no case checks it. A reader's drag of an entry is a drag of its component, wherever the
+entry is drawn: in the list, or where a graph reads the list. A component or a list with `fixed` or `fixLocation` holds
+its entries (INHERITANCE-1.1, INHERITANCE-1.2), and so does `draggable="false"` on the component (INHERITANCE-1.3). A list of points or vectors draws them (LISTS-2.8), each in the style of its component.
+
+```yaml case
+name: an entry is drawn at its component's anchor
+principle: LISTS-1.4
+doenetML: |
+    <graph name="g">
+      <list name="l" type="math"><math name="m" anchor="(4,5)">x</math></list><list type="number"><number name="n" anchor="(1,0)">5</number></list><list type="text"><text name="t" anchor="(1,1)">a</text></list>
+      <list type="math"><math anchor="(2,2)" fixLocation>z</math></list><list type="math" fixed><math anchor="(3,3)">w</math></list>
+    </graph>
+expect: { renders: { "g/math[1]": { anchor: [4, 5] }, "g/number[1]": { anchor: [1, 0] }, "g/text[1]": { anchor: [1, 1] }, "g/math[2]": { anchor: [2, 2], movable: false }, "g/math[3]": { anchor: [3, 3], movable: false } } }
+```
+
+```yaml case
+name: an entry dragged moves its component, and one that is fixed stays
+principle: [LISTS-1.4, INHERITANCE-1.1, INHERITANCE-1.2]
+doenetML: |
+    <graph name="g">
+      <list name="l" type="math"><math name="m" anchor="(4,5)">x</math></list><list type="number"><number name="n" anchor="(1,0)">5</number></list><list type="text"><text name="t" anchor="(1,1)">a</text></list>
+      <list type="math"><math anchor="(2,2)" fixLocation>z</math></list><list type="math" fixed><math anchor="(3,3)">w</math></list>
+    </graph>
+expect: {}
+steps:
+    - { do: drag, name: "g/math[1]", to: [7, 8], expect: { references: [{ ref: $m.anchor, value: "(7,8)" }], renders: { "g/math[1]": { anchor: [7, 8] } } } }
+    - { do: drag, name: "g/number[1]", to: [-3, 2], expect: { references: [{ ref: $n.anchor, value: "(-3,2)" }] } }
+    - { do: drag, name: "g/text[1]", to: [0, 9], expect: { references: [{ ref: $t.anchor, value: "(0,9)" }] } }
+    - { do: drag, name: "g/math[2]", to: [6, 6], expect: { renders: { "g/math[2]": { anchor: [2, 2] } } } }
+    - { do: drag, name: "g/math[3]", to: [6, 6], expect: { renders: { "g/math[3]": { anchor: [3, 3] } } } }
+```
+
+```yaml case
+name: an entry from a reference, from a list in the list or drawn by a reference to the list is at its component's anchor, and one written as text at the origin
+principle: LISTS-1.4
+doenetML: |
+    <graph name="g"><math name="m" anchor="(4,5)">x</math><list name="l" type="math">$m y</list><list type="math"><list type="math"><math anchor="(6,7)">v</math></list> z</list></graph><graph name="h">$l</graph>
+expect: { renders: { "g/math[2]": { anchor: [4, 5] }, "g/math[3]": { anchor: [0, 0] }, "g/math[4]": { anchor: [6, 7] }, "h/math[1]": { anchor: [4, 5] } } }
+steps:
+    - { do: drag, name: m, to: [1, 2], expect: { renders: { "g/math[2]": { anchor: [1, 2] }, "h/math[1]": { anchor: [1, 2] } } } }
+expectedFailures:
+    cells:
+        ref: "#5799"
+        reason: "an entry not written in the list as a component has no anchor"
+        fails:
+            - 'after the load: renders g/math[2]: it is drawn as a math, which has no description yet: no anchor to check'
+            - 'after the load: renders g/math[3]: it is drawn as a math, which has no description yet: no anchor to check'
+            - 'after the load: renders g/math[4]: it is drawn as a math, which has no description yet: no anchor to check'
+            - 'after the load: renders h/math[1]: it is drawn as a math, which has no description yet: no anchor to check'
+            - 'after step 1 (drag): renders g/math[2]: it is drawn as a math, which has no description yet: no anchor to check'
+            - 'after step 1 (drag): renders h/math[1]: it is drawn as a math, which has no description yet: no anchor to check'
+```
+
+```yaml case
+name: an entry whose component is fixed or not draggable isn't dragged, nor one that a fixed list reads by a reference, and one with no component is at the origin
+principle: [LISTS-1.4, INHERITANCE-1.1, INHERITANCE-1.2, INHERITANCE-1.3]
+doenetML: |
+    <graph><math name="a" anchor="(5,5)">v</math><math name="b" anchor="(6,6)">u</math><math name="free" anchor="(7,7)">t</math><point name="P">(8,9)</point></graph>
+    <graph name="g"><list type="math"><math anchor="(1,1)" fixed>x</math> <math anchor="(4,4)" draggable="false">w</math> 3 $P.x</list><list type="math" fixed>$a</list><list type="math" fixLocation>$b</list><list type="math">$free</list></graph>
+expect: { renders: { "g/math[1]": { anchor: [1, 1], movable: false }, "g/math[2]": { anchor: [4, 4], movable: false }, "g/math[3]": { anchor: [0, 0] }, "g/math[4]": { anchor: [0, 0] }, "g/math[5]": { anchor: [5, 5], movable: false }, "g/math[6]": { anchor: [6, 6], movable: false }, "g/math[7]": { anchor: [7, 7], movable: true } } }
+steps:
+    - { do: drag, name: "g/math[1]", to: [9, 9], expect: { renders: { "g/math[1]": { anchor: [1, 1] } } } }
+    - { do: drag, name: "g/math[2]", to: [9, 9], expect: { renders: { "g/math[2]": { anchor: [4, 4] } } } }
+    - { do: drag, name: "g/math[5]", to: [9, 9], expect: { references: [{ ref: $a.anchor, value: "(5,5)" }] } }
+    - { do: drag, name: "g/math[6]", to: [9, 9], expect: { references: [{ ref: $b.anchor, value: "(6,6)" }] } }
+    - { do: drag, name: "g/math[7]", to: [9, 9], expect: { references: [{ ref: $free.anchor, value: "(9,9)" }] } }
+expectedFailures:
+    cells:
+        ref: "#5799"
+        reason: "an entry not written in the list as a component has no anchor, and a drag of it does nothing"
+        fails:
+            - 'after the load: renders g/math[3]: it is drawn as a math, which has no description yet: no anchor to check'
+            - 'after the load: renders g/math[4]: it is drawn as a math, which has no description yet: no anchor to check'
+            - 'after the load: renders g/math[5]: it is drawn as a math, which has no description yet: no anchor to check'
+            - 'after the load: renders g/math[5]: it is drawn as a math, which has no description yet: no movable to check'
+            - 'after the load: renders g/math[6]: it is drawn as a math, which has no description yet: no anchor to check'
+            - 'after the load: renders g/math[6]: it is drawn as a math, which has no description yet: no movable to check'
+            - 'after the load: renders g/math[7]: it is drawn as a math, which has no description yet: no anchor to check'
+            - 'after the load: renders g/math[7]: it is drawn as a math, which has no description yet: no movable to check'
+            - 'after step 5 (drag): $free.anchor is'
+```
+
+```yaml case
+name: an entry read by a reference, from a list in the list or from a component of another type, or drawn by a reference to the list, a collect, a sort or a shuffle, is dragged as its component
+principle: LISTS-1.4
+doenetML: |
+    <graph name="s"><math name="m" anchor="(1,2)">x</math><list name="i" type="math"><math name="n" anchor="(3,4)">y</math></list><number name="a" anchor="(1,1)">3</number><number name="b" anchor="(2,2)">1</number></graph>
+    <graph name="g"><list type="math">$m $i</list></graph><graph name="h">$i</graph>
+    <graph name="t"><list type="math"><number name="p" anchor="(1,2)">5</number></list><list type="text"><math name="q" anchor="(3,4)" fixed>x</math></list></graph>
+    <graph name="c"><collect componentType="number" from="$s"/></graph><graph name="o"><sort>$a $b</sort></graph><graph name="f"><shuffle>$a</shuffle></graph>
+expect: { renders: { "g/math[1]": { anchor: [1, 2] }, "g/math[2]": { anchor: [3, 4] }, "t/math[1]": { anchor: [1, 2] }, "t/text[1]": { anchor: [3, 4], movable: false }, "c/number[1]": { anchor: [1, 1] }, "o/number[1]": { anchor: [2, 2] }, "f/number[1]": { anchor: [1, 1] } } }
+steps:
+    - { do: drag, name: "g/math[1]", to: [5, 6], expect: { references: [{ ref: $m.anchor, value: "(5,6)" }] } }
+    - { do: drag, name: "g/math[2]", to: [7, 8], expect: { references: [{ ref: $n.anchor, value: "(7,8)" }] } }
+    - { do: drag, name: "h/math[1]", to: [0, 8], expect: { references: [{ ref: $n.anchor, value: "(0,8)" }] } }
+    - { do: drag, name: "t/math[1]", to: [5, 6], expect: { references: [{ ref: $p.anchor, value: "(5,6)" }] } }
+    - { do: drag, name: "t/text[1]", to: [7, 8], expect: { references: [{ ref: $q.anchor, value: "(3,4)" }] } }
+    - { do: drag, name: "c/number[1]", to: [5, 5], expect: { references: [{ ref: $a.anchor, value: "(5,5)" }] } }
+    - { do: drag, name: "o/number[1]", to: [-6, 7], expect: { references: [{ ref: $b.anchor, value: "(-6,7)" }], renders: { "o/number[1]": { anchor: [-6, 7] } } } }
+    - { do: drag, name: "f/number[1]", to: [8, 8], expect: { references: [{ ref: $a.anchor, value: "(8,8)" }] } }
+expectedFailures:
+    cells:
+        ref: "#5799"
+        reason: "an entry read by a reference, or from a component of another type, has no anchor, and a drag of it does nothing"
+        fails:
+            - 'after the load: renders g/math[1]: it is drawn as a math, which has no description yet: no anchor to check'
+            - 'after the load: renders g/math[2]: it is drawn as a math, which has no description yet: no anchor to check'
+            - 'after the load: renders t/math[1]: it is drawn as a math, which has no description yet: no anchor to check'
+            - 'after the load: renders t/text[1]: anchor is [null,null], expected [3,4]'
+            - 'after the load: renders t/text[1]: movable is true, expected false'
+            - 'after the load: renders o/number[1]: anchor is [null,null], expected [2,2]'
+            - 'after the load: renders f/number[1]: anchor is [null,null], expected [1,1]'
+            - 'after step 1 (drag): $m.anchor is'
+            - 'after step 2 (drag): $n.anchor is'
+            - 'after step 3 (drag): $n.anchor is'
+            - 'after step 4 (drag): $p.anchor is'
+            - 'after step 7 (drag): renders o/number[1]: anchor is [null,null], expected [-6,7]'
+            - 'after step 7 (drag): $b.anchor is'
+            - 'after step 8 (drag): $a.anchor is'
+```
+
+```yaml case
+name: an entry of a list of points that comes from a vector or a point is drawn in its style
+principle: LISTS-1.4
+doenetML: <graph name="g"><vector name="v" head="(1,2)" styleNumber="2"/><list type="point">$v <vector head="(3,4)" styleNumber="3"/> <point styleNumber="2">(5,6)</point></list></graph>
+expect: { renders: { "g/point[1]": { coords: [1, 2], style: { markerColor: "#D4042D" } }, "g/point[2]": { coords: [3, 4], style: { markerColor: "#a6510c" } }, "g/point[3]": { coords: [5, 6], style: { markerColor: "#D4042D" } } } }
+expectedFailures:
+    cells:
+        ref: "#5803"
+        reason: "a vector's entry is drawn in style 1"
+        fails:
+            - 'after the load: renders g/point[1]: style.markerColor is "#1f5dff", expected "#D4042D"'
+            - 'after the load: renders g/point[2]: style.markerColor is "#1f5dff", expected "#a6510c"'
+```
+
 ### list.max-number: `maxNumber` keeps the first that many entries, and may follow a value that changes
 
 **Statement.** With `maxNumber`, a list keeps its first that many entries; with no `maxNumber`,

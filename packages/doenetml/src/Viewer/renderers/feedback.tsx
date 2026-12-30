@@ -7,7 +7,7 @@ import { faComment as thoughtBubble } from "@fortawesome/free-regular-svg-icons"
 import { useRecordVisibilityChanges } from "../../utils/visibility";
 import { addCommasForCompositeRanges } from "./utils/composites";
 import { useChromeLangDir, useT } from "../../utils/i18n";
-import "./feedback.css";
+import "@doenet/doenetml-editor/styles/renderers/feedback.css";
 
 interface FeedbackSVs {
     [key: string]: any;

@@ -32,7 +32,9 @@ export interface HeadlessCore {
 
     /**
      * Run an action on a component, as a renderer would, and wait for the
-     * document to settle. Rejects if the core refuses the action itself.
+     * document to settle. The component may be an entry of a list as it is
+     * drawn, by the index the flat DAST gives it.
+     * Rejects if the core refuses the action itself.
      * Resolves with the changes the action asked for that the core refused
      * because a component, or a source it shadows, is `fixed` or has
      * `fixLocation`: the action ran, and those changes did not happen.

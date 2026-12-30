@@ -73,7 +73,22 @@ expectedFailures:
             - 'q shows'
 ```
 
+### paginatorControls.page: between its buttons it says the page the paginator is on, of how many
+
+**Statement.** Between its two buttons, the controls write the word of `pageLabel`, the number of the page shown
+and how many pages there are, "Page 1 of 3", in the document's language. They follow the paginator as its page changes.
+
+```yaml case
+name: the controls say the page and the number of pages, as the page is turned
+doenetML: <paginatorControls name="c" paginator="$p"/><paginator name="p"><p>a</p><p>b</p><p>c</p></paginator>
+expect: { shows: a, renders: { c: { page: [1, 3] } } }
+steps:
+    - { do: turnPage, name: p, to: 2, expect: { shows: b, renders: { c: { page: [2, 3] } } } }
+    - { do: reload, expect: { shows: b, renders: { c: { page: [2, 3] } } } }
+```
+
 ## Open items
 
-- **What the controls draw**: no `renders` field describes them. A press of one of their buttons is the step
-  `turnPage`, on their paginator.
+- **The words around the page's number** ("Page 1 of 3", "Página 1 de 3"): the JavaScript core sends them and the
+  cells core's viewer writes them, so no `renders` field reads them; the labels in them are paginatorControls.labels's.
+  A press of one of their buttons is the step `turnPage`, on their paginator.

@@ -2260,6 +2260,12 @@ expectedFailures:
             - 'after the load: unexpected error cells-evaluates-nothing at "$$t"'
 ```
 
+```yaml case
+name: braces written after a reference in text are text
+doenetML: <math name="m">x</math><point name="P">(1,2)</point><p name="p">$m{displayDigits="1"}|$P.coords[1]{a}</p>
+expect: { showsOf: [{ name: p, shows: 'x{displayDigits="1"}|1{a}' }] }
+```
+
 ---
 
 ```yaml case
@@ -3431,7 +3437,8 @@ keeps one mistake from stopping the document.
 
 **Related.** DIAGNOSTICS-2.5, NAMES-1.5, CHOICES-2.7, LISTS-1.2.
 
-**Status.** Known violations: #3311 (the cells core: a circle read in its own label is a warning),
+**Status.** Known violations: #5850 (the JavaScript core: an index from an input that can reach what holds it is an
+error only once it does), #3311 (the cells core: a circle read in its own label is a warning),
 #3071 (a cycle that appears only after an update, or a sixth
 independent one at load, stops the document), #2854 (`disabled` and `styleNumber` cycles report one
 of two; an index into an extend of a `<module>`, and a copy of a `<callAction>` with its label, run
@@ -4057,6 +4064,90 @@ expectedFailures:
             - 'no info at "<select><option selectWeight=\"$t.ownNumber\"><section/></option></select>"'
             - 'unexpected error cells-banned at "<select><option selectWeight=\"$z\"><text>a</text></option><option selectWeight=\"$s.ownNumber\"><text>b</text></option></select>"'
             - 'unexpected error cells-banned at "<select><option selectWeight=\"$t.ownNumber\"><section/></option></select>"'
+```
+
+```yaml case
+name: an index from an input into a repeat in its own template, which could reach the paragraph that holds it, is an error at the reference at load, in a copy too
+principle: [NAMES-1.7, DIAGNOSTICS-1.1]
+doenetML: |
+    <mathInput name="n" prefill="1"/>
+    <group name="g"><repeat name="r" for="1 2" valueName="v"><conditionalContent><case condition="$v=1"><text>one</text></case><else><p>hi [$r[$n]]</p></else></conditionalContent></repeat></group><group copy="$g"/>
+    <p name="end">end</p>
+expect: &e { showsOf: [{ name: end, shows: end }], diagnostics: [{ level: error, marks: "$r[$n]" }] }
+steps:
+    - { do: typeMath, name: n, value: "2", expect: *e }
+expectedFailures:
+    js:
+        ref: "#5850"
+        reason: "no error at load, and a warning once the index names the paragraph"
+        fails:
+            - 'no error at "$r[$n]"'
+            - 'after step 1 (typeMath): unexpected warning doenet-e0005 at "$r[$n]"'
+```
+
+```yaml case
+principle: [NAMES-1.7, INTERACTION-1.3]
+name: a triangle's first vertex may read its second, written or filled in by default, and a drag of either runs back through it
+doenetML: |
+    <graph><triangle name="t" vertices="($t.vertices[2].y,$t.vertices[2].x) (3,5) (-5,2)"/><triangle name="u" vertices="($u.vertices[2].y,$u.vertices[2].x)"/></graph>
+expect:
+    renders: { t: { vertices: [[5, 3], [3, 5], [-5, 2]] }, u: { vertices: [[0, 1], [1, 0], [0, 0]] } }
+steps:
+    - { do: drag, name: t, part: 1, to: [4, 1], expect: { renders: { t: { vertices: [[4, 1], [1, 4], [-5, 2]] } } } }
+    - { do: drag, name: t, part: 2, to: [0, 2], expect: { renders: { t: { vertices: [[2, 0], [0, 2], [-5, 2]] } } } }
+    - { do: drag, name: u, part: 1, to: [4, 1], expect: { renders: { u: { vertices: [[4, 1], [1, 4], [0, 0]] } } } }
+expectedFailures:
+    js:
+        ref: "#479"
+        reason: "a cycle"
+        fails:
+            - "after the load: renders t: it is drawn"
+            - "after the load: renders u: it is drawn"
+            - 'after the load: unexpected error doenet-e0005 at "$t.vertices[2].y"'
+            - 'after the load: unexpected error doenet-e0005 at "$u.vertices[2].y"'
+            - "after step 1 (drag): Error: a <_error> has no part 1 to drag"
+```
+
+```yaml case
+principle: [NAMES-1.7, INTERACTION-1.2]
+name: three line segments, each with an endpoint that is a point extending the next one's other endpoint, are no cycle, and a drag moves both segments an endpoint is on
+doenetML: |
+    <graph>
+      <lineSegment name="l1" endpoints="$p2 (1,0)"/><lineSegment name="l2" endpoints="$p3 (3,2)"/><lineSegment name="l3" endpoints="$p1 (-1,4)"/>
+      <point name="p1" extend="$l1.endpoints[2]"/><point name="p2" extend="$l2.endpoints[2]"/><point name="p3" extend="$l3.endpoints[2]"/>
+    </graph>
+expect:
+    renders: { l1: { endpoints: [[3, 2], [1, 0]] }, l2: { endpoints: [[-1, 4], [3, 2]] }, l3: { endpoints: [[1, 0], [-1, 4]] } }
+steps:
+    - { do: drag, name: p1, to: [2, 2], expect: { renders: { l1: { endpoints: [[3, 2], [2, 2]] }, l3: { endpoints: [[2, 2], [-1, 4]] } } } }
+    - { do: drag, name: l1, part: 1, to: [5, 5], expect: { renders: { l1: { endpoints: [[5, 5], [2, 2]] }, l2: { endpoints: [[-1, 4], [5, 5]] } } } }
+    - { do: drag, name: l3, to: [[3, 3], [0, 5]], expect: { renders: { l1: { endpoints: [[5, 5], [3, 3]] }, l2: { endpoints: [[0, 5], [5, 5]] }, l3: { endpoints: [[3, 3], [0, 5]] } } } }
+expectedFailures:
+    js:
+        ref: "#479"
+        reason: "a cycle"
+        fails:
+            - "after the load: renders l1: it is drawn"
+            - "after the load: renders l3: endpoints"
+            - 'after the load: unexpected error doenet-e0005 at "$p2"'
+            - "after step 1 (drag): renders l1: it is drawn"
+            - 'after step 1 (drag): unexpected error doenet-e0005 at "$p2"'
+            - "after step 2 (drag): Error: a <_error> has no part 1 to drag"
+```
+
+```yaml case
+principle: [NAMES-1.7, INTERACTION-1.3]
+name: a segment's second endpoint may be its first's coordinates swapped, and a point that reads one coordinate of either passes its drag back to the first
+doenetML: |
+    <graph>
+      <lineSegment name="l" endpoints="(1,2) ($l.endpoints[1][2],$l.endpoints[1][1])"/>
+      <point name="a" x="$l.endpoints[1][1]" y="3"/><point name="b">($l.endpoints[2].x,4)</point><point name="c">(4,$l.endpoints[2].y)</point>
+    </graph>
+expect: { renders: { l: { endpoints: [[1, 2], [2, 1]] }, a: { coords: [1, 3] }, b: { coords: [2, 4] }, c: { coords: [4, 1] } } }
+steps:
+    - { do: drag, name: a, to: [5, 3], expect: { renders: { l: { endpoints: [[5, 2], [2, 5]] } } } }
+    - { do: drag, name: b, to: [7, 4], expect: { renders: { l: { endpoints: [[5, 7], [7, 5]] } } } }
+    - { do: drag, name: c, to: [4, -1], expect: { renders: { l: { endpoints: [[-1, 7], [7, -1]] } } } }
 ```
 
 ---

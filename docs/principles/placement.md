@@ -208,7 +208,8 @@ have (DIAGNOSTICS-2.8). Write its content in a `<conditionalContent>`, or write 
 
 **Related.** PLACEMENT-1.1, PLACEMENT-1.3, LISTS-2.4, REFERENCES-1.6, SAVING-1.1.
 
-**Status.** Known violation: #5406 (`rendered` is still read: by both cores on a `<group>`, and by
+**Status.** Known violations: #5853 (both cores: a `<label>` in a `<group>` isn't the label of the object the group
+is in), #5406 (`rendered` is still read: by both cores on a `<group>`, and by
 the JavaScript core on a `<module>`).
 
 **Cases.**

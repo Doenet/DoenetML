@@ -394,7 +394,9 @@ export const CodeEditor: BasicComponent<CodeEditorData> = ({
                     languageServerRef={languageServer}
                     readOnly={readOnly}
                     darkMode={darkMode ? "dark" : "light"}
-                    doenetWorkerUrl={doenetGlobalConfig.doenetWorkerUrl}
+                    cellsWasmUrl={
+                        doenetGlobalConfig.doenetCellsWasmUrl ?? undefined
+                    }
                 />
             </React.Suspense>
         </div>

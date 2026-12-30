@@ -8232,6 +8232,46 @@ expectedFailures:
             - "after step 4 (setBoolean): renders f: it is not drawn"
 ```
 
+```yaml case
+principle: [CHOICES-1.5, DIAGNOSTICS-2.7]
+name: on a repeat, an index past the picks of a select in a case, through a copy and an iteration too, and a name no pick holds, are each an error at the reference
+doenetML: |
+    <setup>
+        <text name="y">t</text><option name="o"><text>w</text></option><repeat name="r" for="1 2">a</repeat>
+        <section name="sec"><conditionalContent name="cc"><case condition="true"><select name="s" numToSelect="2"><option><repeat name="q" for="1 2">a</repeat></option><option><repeat name="q" for="4 5">b</repeat></option></select></case><else><select name="s" numToSelect="2"><option><repeat name="q" for="4 5">b</repeat></option><option><repeat name="q" for="1 2">a</repeat></option></select></else></conditionalContent></section><section name="sec2" copy="$sec"/>
+        <repeat name="outer" for="1 2"><conditionalContent name="cc"><case condition="true"><select name="s" numToSelect="2"><option><repeat name="q" for="1 2">a</repeat></option><option><repeat name="q" for="4 5">b</repeat></option></select></case></conditionalContent></repeat>
+        <select name="sx" numToSelect="2"><option><section name="x"><repeat for="1 2">a</repeat></section></option><option><section name="x"><repeat for="4 5">b</repeat></section></option></select>
+        <select name="su" numToSelect="2"><option copy="$o"><text>v</text></option><option><text>z</text></option></select>
+        <conditionalContent><case name="k" condition="false"><text>w</text></case></conditionalContent><conditionalContent name="cu"><case copy="$k" condition="true"/><else><text>z</text></else></conditionalContent>
+    </setup>
+    <p><repeat extend="$sec.cc.s[3].q"/>|<repeat extend="$sec2.cc.s[3].q"/>|<repeat extend="$outer[1].cc.s[3].q"/>|<repeat extend="$sx[2].x.y"/>|<repeat extend="$su[1].r"/>|<repeat extend="$cu.r"/></p><p name="z">after</p>
+expect:
+    showsOf: [{ name: z, shows: after }]
+    diagnostics:
+        - { level: error, marks: '$sec.cc.s[3].q' }
+        - { level: error, marks: '$sec2.cc.s[3].q' }
+        - { level: error, marks: '$outer[1].cc.s[3].q' }
+        - { level: error, marks: '$sx[2].x.y' }
+        - { level: error, marks: '$su[1].r' }
+        - { level: error, marks: $cu.r }
+expectedFailures:
+    js:
+        ref: "#3906, #2674, #4744"
+        reason: "warnings or nothing, not errors"
+        fails:
+            - 'after the load: no error at "$sec.cc.s[3].q"'
+            - 'after the load: no error at "$sec2.cc.s[3].q"'
+            - 'after the load: no error at "$outer[1].cc.s[3].q"'
+            - 'after the load: no error at "$sx[2].x.y"'
+            - 'after the load: no error at "$su[1].r"'
+            - 'after the load: no error at "$cu.r"'
+            - 'after the load: unexpected warning doenet-w0181 at "<repeat extend=\"$sec.cc.s[3].q\"/>"'
+            - 'after the load: unexpected warning doenet-w0181 at "<repeat extend=\"$sec2.cc.s[3].q\"/>"'
+            - 'after the load: unexpected warning doenet-w0181 at "<repeat extend=\"$outer[1].cc.s[3].q\"/>"'
+            - 'after the load: unexpected warning doenet-w0104 at "<repeat extend=\"$sx[2].x.y\"/>"'
+            - 'after the load: unexpected warning doenet-w0193 at "<repeat extend=\"$su[1].r\"/>"'
+```
+
 ### CHOICES-1.8: a `<conditionalContent>` and a selection that picks one stand for what they show
 
 **Rule.** A `<conditionalContent>`, and a selection written with no `numToSelect` or with

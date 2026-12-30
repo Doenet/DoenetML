@@ -10,10 +10,8 @@ import React, {
 import { flushSync } from "react-dom";
 import { ResizablePanelPair } from "@doenet/ui-components";
 import { CodeMirror, LSP, EditorView, keymap } from "@doenet/codemirror";
-import "@doenet/codemirror/style.css";
-import { DocViewer } from "../Viewer/DocViewer";
-import type { SourcePosition } from "../Viewer/sourcePosition";
-import type { EditorEmbeddedViewerProps } from "./embeddedViewer";
+import type { SourcePosition } from "../utils/sourcePosition";
+import type { EditorHostProps } from "./hostProps";
 import { DiagnosticsResponseTabContents } from "./DiagnosticsResponseTabs";
 import type { DiagnosticsTabId } from "./DiagnosticsResponseTabs";
 import {
@@ -28,7 +26,6 @@ import { formatResponse } from "../utils/responses";
 import { ResizableCollapsiblePanelPair } from "@doenet/ui-components";
 import { EditorFooter } from "./EditorFooter";
 import { ViewerControlsBar } from "./ViewerControlsBar";
-import "./editor-viewer.css";
 import { useTabStore } from "@ariakit/react";
 import type { ResolvedTheme } from "../utils/theme";
 import { setVariantsFromCallback, type VariantsState } from "../utils/variants";
@@ -41,7 +38,6 @@ import {
 import type { HelpContent } from "@doenet/lsp-tools";
 import { EditorSelection, type Extension } from "@codemirror/state";
 import type { Completion } from "@codemirror/autocomplete";
-import { doenetGlobalConfig } from "../global-config";
 import type { DiagnosticArgs } from "@doenet/i18n";
 import {
     I18nProvider,
@@ -144,7 +140,7 @@ export function normalizeViewerLocation(
     return location;
 }
 
-type EditorViewerProps = {
+type EditorViewerProps = EditorHostProps & {
     doenetML: string;
     activityId?: string;
     prefixForIds?: string;
@@ -179,7 +175,7 @@ type EditorViewerProps = {
     immediateDoenetmlChangeCallback?: Function;
     documentStructureCallback?: Function;
     /**
-     * Forwarded to the embedded `DocViewer` (#1709): the failure
+     * Forwarded to the embedded viewer (#1709): the failure
      * counterpart of its initialization signal, so a host that schedules
      * this editor's boot can free the slot when the core cannot start.
      */
@@ -219,22 +215,7 @@ type EditorViewerProps = {
      * (`openDiagnosticsTab` / `closeDiagnosticsPanel`) for runtime control.
      */
     initialOpenTab?: DiagnosticsTabId | null;
-    /**
-     * The viewer to render the document with, beside the code. Leave it out
-     * for `DocViewer`. Another component — the prototype's viewer on the cells
-     * core — gets the same props (`EditorEmbeddedViewerProps`) in its place.
-     */
-    viewerComponent?: React.ComponentType<EditorEmbeddedViewerProps>;
 };
-
-/**
- * The viewer the editor mounts unless told otherwise. Typing it here is also
- * the compile-time check that `DocViewer` accepts every prop the editor
- * passes, with compatible types: if `EditorEmbeddedViewerProps` and
- * `DocViewer`'s props drift apart, this line stops compiling.
- */
-const defaultViewerComponent: React.ComponentType<EditorEmbeddedViewerProps> =
-    DocViewer;
 
 type TabVisibilityOptions = Pick<
     EditorViewerProps,
@@ -316,7 +297,9 @@ export const EditorViewer = React.forwardRef<
         fetchExternalDoenetML,
         docsURL = DEFAULT_DOCS_URL,
         initialOpenTab,
-        viewerComponent: Viewer = defaultViewerComponent,
+        viewerComponent: Viewer,
+        getLanguageServerCore,
+        doenetmlVersion,
     },
     ref,
 ) {
@@ -580,7 +563,7 @@ export const EditorViewer = React.forwardRef<
         ],
     );
 
-    /** Receives diagnostics from DocViewer and stores them for panel/LSP sync. */
+    /** Receives diagnostics from the viewer and stores them for panel/LSP sync. */
     function setDiagnosticsCallback(
         newDiagnostics: DiagnosticRecord[],
         source: string,
@@ -1236,7 +1219,7 @@ export const EditorViewer = React.forwardRef<
                 onSelectedCompletionChange={onSelectedCompletionChange}
                 languageServerRef={lspRef}
                 editorViewRef={editorViewRef}
-                doenetWorkerUrl={doenetGlobalConfig.doenetWorkerUrl}
+                {...getLanguageServerCore()}
                 darkMode={darkMode}
                 diagnosticPresentation={diagnosticPresentation}
                 extraExtensions={editorExtensions}
@@ -1288,6 +1271,7 @@ export const EditorViewer = React.forwardRef<
             </div>
             <EditorFooter
                 store={tabStore}
+                doenetmlVersion={doenetmlVersion}
                 isOpen={infoPanelIsOpen}
                 activateTab={activateTab}
                 showDiagnostics={showDiagnostics}

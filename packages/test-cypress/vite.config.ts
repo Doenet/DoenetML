@@ -111,6 +111,18 @@ function secondPagePlugin(): Plugin {
 // https://vitejs.dev/config/
 export default defineConfig({
     base: "./",
+    // This page holds both viewers. `@doenet/doenetml` carries its own copy of
+    // `@doenet/i18n`, and the prototype and its editor import the package by
+    // name: give them that copy, so the page holds one
+    // (`npm run check:i18n-instances`).
+    resolve: {
+        alias: [
+            {
+                find: /^@doenet\/i18n$/,
+                replacement: "@doenet/doenetml/i18n.js",
+            },
+        ],
+    },
     plugins: [
         ignoreWireitCachesPlugin(),
         react(),
@@ -204,5 +216,12 @@ export default defineConfig({
     ],
     server: {
         port: 8012,
+    },
+    preview: {
+        // Not the default, `localhost`: where that is `::1` first, as on CI's
+        // runners, the server listens there alone, and
+        // `public/prototype-cross-origin-page.html` needs `127.0.0.1` too.
+        // `localhost` still reaches it, as a browser tries both addresses.
+        host: "127.0.0.1",
     },
 });

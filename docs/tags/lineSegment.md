@@ -1145,7 +1145,8 @@ the first, it writes back the slope `Infinity` and the length -2. Its `length` p
 straight below its first, writes back the slope `Infinity` too, and the dragged endpoint is kept,
 not placed again from the slope, through a reload as well. A point extending an endpoint (`<point extend="$s.endpoints[1]"/>`) is
 that endpoint, so dragging it is dragging that endpoint's handle: the endpoint moves alone and the
-other holds, also for a segment placed by a `slope`, a `length` or a `midpoint`. A whole drag of a
+other holds, also for a segment placed by a `slope`, a `length` or a `midpoint`. A `midpoint` that leaves the
+other endpoint blank (a `midpointOffset` of -1) stays as written through such a drag. A whole drag of a
 segment whose endpoint is written from a point that is constrained moves the segment by where that
 point lands, and one whose endpoint is written from a fixed point doesn't move (INTERACTION-1.4);
 its other endpoint can still be dragged alone. A point written from the segment's `midpoint`,
@@ -1184,6 +1185,40 @@ steps:
               s: { endpoints: [[0, 0], [5, 1]] }
           references:
               - { ref: $s.slope, value: 0.2 }
+```
+
+```yaml case
+name: a point extending an endpoint, in each graph the segment is drawn in, moves that endpoint alone and what it is written from
+principle: [INTERACTION-1.2, REFERENCES-1.4]
+doenetML: |
+    <setup><math name="m">(4,7)</math><math name="u">1</math><math name="v">2</math></setup>
+    <graph name="g"><point name="A0">(1,2)</point><point name="A" extend="$A0"/><lineSegment name="s" endpoints="$A $m"/><point name="p1" extend="$s.endpoints[1]"/><lineSegment name="k" endpoints="($u,$v) (4,7)"/><point name="q1" extend="$k.endpoints[1]"/><point name="q2" extend="$k.endpoints[2]"/></graph>
+    <graph name="h"><lineSegment name="s2" extend="$g.s"/><point name="r1" extend="$s2.endpoints[1]"/><point name="r2" extend="$s2.endpoints[2]"/><lineSegment name="w" endpoints="$g.s.endpoints"/></graph>
+    <p name="p">$s.endpoints|$s2.endpoints|$w.endpoints|$A0|$m</p><p name="q">$k.endpoints|$u $v</p>
+expect: { showsOf: [{ name: p, shows: "(1,2), (4,7)|(1,2), (4,7)|(1,2), (4,7)|(1,2)|(4,7)" }, { name: q, shows: "(1,2), (4,7)|1 2" }] }
+steps:
+    - { do: drag, name: p1, to: [5, 6], expect: { showsOf: [{ name: p, shows: "(5,6), (4,7)|(5,6), (4,7)|(5,6), (4,7)|(5,6)|(4,7)" }] } }
+    - { do: drag, name: r2, to: [5, 9], expect: { showsOf: [{ name: p, shows: "(5,6), (5,9)|(5,6), (5,9)|(5,6), (5,9)|(5,6)|(5,9)" }], references: [{ ref: $s.slope, value: .inf }, { ref: $s.length, value: 3 }] } }
+    - { do: drag, name: r1, to: [3, 5], expect: { showsOf: [{ name: p, shows: "(3,5), (5,9)|(3,5), (5,9)|(3,5), (5,9)|(3,5)|(5,9)" }], references: [{ ref: $s2.slope, value: 2 }] } }
+    - { do: drag, name: w, part: 2, to: [4, 5], expect: { showsOf: [{ name: p, shows: "(3,5), (4,5)|(3,5), (4,5)|(3,5), (4,5)|(3,5)|(4,5)" }] } }
+    - { do: drag, name: q1, to: [0, 3], expect: { showsOf: [{ name: q, shows: "(0,3), (4,7)|0 3" }] } }
+    - { do: drag, name: q2, to: [2, 3], expect: { showsOf: [{ name: q, shows: "(0,3), (2,3)|0 3" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "(3,5), (4,5)|(3,5), (4,5)|(3,5), (4,5)|(3,5)|(4,5)" }, { name: q, shows: "(0,3), (2,3)|0 3" }] } }
+```
+
+```yaml case
+name: endpoints a segment has without their being written move alone too, onto each other and apart
+principle: INTERACTION-1.2
+doenetML: |
+    <graph><lineSegment name="s"/><point name="p1" extend="$s.endpoints[1]"/><point name="p2" extend="$s.endpoints[2]"/><point name="O">(0,0)</point><lineSegment name="k" endpoints="$O"/><point name="q1" extend="$k.endpoints[1]"/><point name="q2" extend="$k.endpoints[2]"/></graph>
+    <p name="p">$s.endpoints</p><p name="q">$k.endpoints|$O</p>
+expect: { showsOf: [{ name: p, shows: "(1,0), (0,0)" }, { name: q, shows: "(0,0), (0,0)|(0,0)" }], references: [{ ref: $k.length, value: 0 }] }
+steps:
+    - { do: drag, name: p1, to: [5, 6], expect: { showsOf: [{ name: p, shows: "(5,6), (0,0)" }] } }
+    - { do: drag, name: p2, to: [5, 6], expect: { showsOf: [{ name: p, shows: "(5,6), (5,6)" }], references: [{ ref: $s.length, value: 0 }] } }
+    - { do: drag, name: p2, to: [5, 1], expect: { showsOf: [{ name: p, shows: "(5,6), (5,1)" }], references: [{ ref: $s.length, value: 5 }] } }
+    - { do: drag, name: q2, to: [3, 4], expect: { showsOf: [{ name: q, shows: "(0,0), (3,4)|(0,0)" }], references: [{ ref: $k.length, value: 5 }] } }
+    - { do: drag, name: q1, to: [3, 1], expect: { showsOf: [{ name: q, shows: "(3,1), (3,4)|(3,1)" }], references: [{ ref: $k.length, value: 3 }] } }
 ```
 
 ```yaml case
@@ -2157,4 +2192,29 @@ steps:
           references:
               - { ref: $d.slope, value: 1 }
               - { ref: $d.length, value: 2 }
+```
+
+```yaml case
+# Pinned: both cores agree, and no principle decides it.
+name: a midpoint stays as written through a drag that leaves the other endpoint blank, and places that endpoint once it can
+doenetML: |
+    <mathInput name="off" prefill="-1"/>
+    <graph><lineSegment name="s" endpoints="(-3,1)" midpoint="(5,3)" midpointOffset="$off"/><point name="A" extend="$s.endpoints[1]"/></graph>
+expect:
+    renders: { s: { endpoints: [[-3, 1], [null, null]] } }
+    diagnostics: [{ level: info, marks: 'midpointOffset="$off"' }]
+steps:
+    - { do: drag, name: A, to: [2, -4], expect: { renders: { s: { endpoints: [[2, -4], [null, null]] } } } }
+    - { do: typeMath, name: off, value: "0", expect: { renders: { s: { endpoints: [[2, -4], [8, 10]] } } } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load, where a reader could leave something missing or unusable"
+        fails:
+            - 'no info at "midpointOffset=\"$off\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load, where a reader could leave something missing or unusable"
+        fails:
+            - 'no info at "midpointOffset=\"$off\""'
 ```

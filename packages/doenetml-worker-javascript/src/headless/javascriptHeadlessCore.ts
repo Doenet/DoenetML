@@ -28,6 +28,7 @@ import {
     serializedComponentsReviver,
 } from "@doenet/utils";
 import { PublicDoenetMLCore } from "../CoreWorker";
+import { listEntryActionNames } from "../core/RendererInstructionBuilder";
 import { flatDastFromJS } from "../flatDast/flatDastFromJS";
 import type { UpdateInstruction } from "../flatDast/flatDastFromJS";
 import { removeFunctionsMathExpressionClass } from "../utils/math";
@@ -324,6 +325,46 @@ export async function createJavascriptHeadlessCore({
         return found;
     }
 
+    /**
+     * The tag of what an action on `componentIdx` acts on: a component, or
+     * an entry of a list as it is drawn. An entry has no component, but its
+     * renderer has an index, as the flat DAST gives it, and the core takes to
+     * the list what is sent to that index
+     * (`RendererInstructionBuilder.rendererIdxForListEntry`).
+     *
+     * An index that is neither, or of an entry that isn't drawn, whose
+     * renderer could send nothing, is an error, and so is an action the
+     * entry doesn't have, which the core would ignore: one no component of
+     * its type has, or one its list doesn't take (a `<sequence>` takes none).
+     */
+    function actionTarget(componentIdx: number, actionName: string): string {
+        const builder = core.rendererInstructionBuilder;
+        const entry = terminated
+            ? undefined
+            : builder.listEntryOfRenderer(componentIdx);
+        if (!entry) {
+            return component(componentIdx).componentType;
+        }
+        const name = `entry ${entry.entryIndex + 1} of a list`;
+        if (!entry.list || !(componentIdx in core.componentsToRender)) {
+            throw Error(
+                `No component with index ${componentIdx}: it is of ${name}, which isn't drawn.`,
+            );
+        }
+        const entryType = entry.list.constructor.listEntryComponentType;
+        if (
+            !listEntryActionNames(entryType).includes(actionName) ||
+            !entry.list.actions?.[actionName]
+        ) {
+            throw noAction(entryType, actionName);
+        }
+        return entryType;
+    }
+
+    function noAction(componentType: string, actionName: string) {
+        return Error(`A <${componentType}> has no action "${actionName}".`);
+    }
+
     function stableKeyOf(componentIdx: number): string | null {
         const rootName = core.rootNames[componentIdx];
         return rootName === undefined ? null : rootNameToPath(rootName);
@@ -440,7 +481,7 @@ export async function createJavascriptHeadlessCore({
         variantNames: allPossibleVariants,
 
         async dispatchAction({ componentIdx, actionName, args = {} }) {
-            component(componentIdx);
+            const componentType = actionTarget(componentIdx, actionName);
             refusedChanges = [];
             const result: any = await jsCore.requestAction({
                 componentIdx,
@@ -448,9 +489,7 @@ export async function createJavascriptHeadlessCore({
                 args,
             });
             if (result?.actionUnavailable) {
-                throw Error(
-                    `A <${component(componentIdx).componentType}> has no action "${actionName}".`,
-                );
+                throw noAction(componentType, actionName);
             }
             if (result && result.success === false) {
                 throw Error(

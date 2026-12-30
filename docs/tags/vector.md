@@ -1808,6 +1808,22 @@ steps:
               vt: { tail: [1, 2], head: [3, -1] }
 ```
 
+```yaml case
+name: the tail, the head and the displacement of a vector drawn in other graphs, and extends of those graphs, move with it and move it
+doenetML: |
+    <graph><vector name="v" tail="(3,5)" head="(-4,2)"/></graph>
+    <graph name="g2"><point name="t" extend="$v.tail"/><point name="h" extend="$v.head"/><vector name="d" extend="$v.displacement"/><vector name="w" extend="$v"/></graph>
+    <graph><point name="dt" extend="$d.tail"/><point name="dh" extend="$d.head"/><vector name="e" extend="$d.displacement"/></graph>
+    <graph name="g4" extend="$g2"/>
+expect:
+    renders: { d: { tail: [0, 0], head: [-7, -3] }, w: { tail: [3, 5], head: [-4, 2] }, e: { tail: [0, 0], head: [-7, -3] }, g4.d: { tail: [0, 0], head: [-7, -3] }, g4.t: { coords: [3, 5] } }
+steps:
+    - { do: drag, name: dt, to: [1, 1], expect: { renders: { v: { tail: [3, 5], head: [-4, 2] }, d: { tail: [1, 1], head: [-6, -2] }, g4.d: { tail: [1, 1], head: [-6, -2] }, e: { tail: [0, 0], head: [-7, -3] } } } }
+    - { do: drag, name: g4.t, to: [0, 0], expect: { renders: { v: { tail: [0, 0], head: [-4, 2] }, w: { tail: [0, 0], head: [-4, 2] }, d: { tail: [1, 1], head: [-3, 3] }, e: { tail: [0, 0], head: [-4, 2] } } } }
+    - { do: drag, name: dh, to: [5, 5], expect: { renders: { v: { tail: [0, 0], head: [4, 4] }, h: { coords: [4, 4] }, g4.w: { tail: [0, 0], head: [4, 4] } } } }
+    - { do: drag, name: e, part: head, to: [1, 2], expect: { renders: { v: { tail: [0, 0], head: [1, 2] }, d: { tail: [1, 1], head: [2, 3] } } } }
+```
+
 ## Dragging
 
 ### vector.drag: a reader drags the whole vector, or its head or its tail alone
@@ -1830,7 +1846,8 @@ dragged alone (INTERACTION-1.4). Which parts a reader may
 drag: vector.drag-parts.
 
 A vector one of whose ends is written from its own displacement (`head="$(v.displacement)"` or
-`tail="$(v.displacement)"`) moves when a reader drags either end: the drag isn't refused, and the
+`tail="$(v.displacement)"`), or its displacement from one of its ends (`displacement="$(v.tail)"`), moves
+when a reader drags either end: the drag isn't refused, and the
 vector changes (INTERACTION-1.5). Where its ends land is unspecified, beyond what its definition
 fixes: with `head="$(v.displacement)"` the head minus the tail is the head, so the tail is always
 the origin, and a drag of the tail moves the head. Neither can be moved rigidly, so what a drag of
@@ -2364,6 +2381,21 @@ steps:
     - { do: drag, name: w, to: [5, 6], expect: { showsOf: [{ name: q, shows: "(0, 0, 1) (5, 6, 4)" }] } }
     - { do: drag, name: v, to: [5, 6], expect: { showsOf: [{ name: p, shows: "(0, 1, 2) (5, 6, 3)" }] } }
     - { do: drag, name: v, part: tail, to: [1, 1], expect: { showsOf: [{ name: p, shows: "(1, 1, 2) (5, 6, 3)" }] } }
+```
+
+```yaml case
+principle: [vector.drag, INTERACTION-1.5]
+name: a vector whose displacement is written from its own head or tail moves when an end is dragged
+doenetML: |
+    <graph><vector name="h" displacement="$(h.head)" head="(3,4)"/><vector name="t" displacement="$(t.tail)" tail="(3,4)"/></graph>
+    <p name="p"><boolean>$(h.head) = (3,4)</boolean> <boolean>$(t.tail) = (3,4)</boolean></p>
+expect: { renders: { h: { tail: [0, 0], head: [3, 4] }, t: { tail: [3, 4], head: [6, 8] } }, showsOf: [{ name: p, shows: true true }] }
+steps:
+    - { do: drag, name: h, part: head, to: [1, 2], expect: { renders: { h: { tail: [0, 0], head: [1, 2] } }, showsOf: [{ name: p, shows: false true }] } }
+    - { do: drag, name: t, part: head, to: [-1, 1], expect: { showsOf: [{ name: p, shows: false false }] } }
+    - { do: load, expect: { showsOf: [{ name: p, shows: true true }] } }
+    - { do: drag, name: h, part: tail, to: [1, 1], expect: { renders: { h: { tail: [0, 0] } }, showsOf: [{ name: p, shows: false true }] } }
+    - { do: drag, name: t, part: tail, to: [1, 1], expect: { showsOf: [{ name: p, shows: false false }] } }
 ```
 
 ### vector.drag-parts: `draggable` holds the whole vector; `headDraggable` and `tailDraggable` hold an end

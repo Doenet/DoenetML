@@ -3,8 +3,8 @@
  * (`DoenetEditor`'s `onSourcePositionClick` and `scrollToSourceOffset`), as
  * `DoenetViewer` does it: a Cmd/Ctrl+click on the document reports the
  * clicked element's source range, and a source offset scrolls the document
- * to the element written there. The choices are `DocViewer`'s own
- * (`@doenet/doenetml/source-navigation.js`).
+ * to the element written there. The choices are the ones `DocViewer` makes
+ * (`@doenet/doenetml-editor/source-navigation.js`, which both use).
  *
  * The view names, for each element, the source node it was built from
  * (`data.node`, in the numbering of a diagnostic's `node`). As each element
@@ -21,7 +21,7 @@ import {
     scrollSourceTargetIntoView,
     sourceScrollTarget,
     type SourcePosition,
-} from "@doenet/doenetml/source-navigation.js";
+} from "@doenet/doenetml-editor/source-navigation.js";
 
 export type { SourcePosition };
 

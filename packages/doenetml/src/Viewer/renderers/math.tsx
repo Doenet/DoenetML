@@ -28,7 +28,7 @@ import {
     useMathSlots,
 } from "./utils/mathInputSlots";
 import { useContentT } from "../../utils/i18n";
-import "./math.css";
+import "@doenet/doenetml-editor/styles/renderers/math.css";
 
 interface MathSVs {
     [key: string]: any;

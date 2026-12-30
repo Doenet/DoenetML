@@ -104,6 +104,7 @@ function TabTrigger({
  */
 export function EditorFooter({
     store,
+    doenetmlVersion,
     isOpen,
     activateTab,
     showDiagnostics,
@@ -116,6 +117,7 @@ export function EditorFooter({
     submittedResponsesCount,
 }: {
     store: TabStore;
+    doenetmlVersion: string;
     isOpen: boolean;
     activateTab: (tabId: DiagnosticsTabId) => void;
     showDiagnostics: boolean;
@@ -153,11 +155,11 @@ export function EditorFooter({
                 className="doenetml-version"
                 title={t(
                     "editor-version-title",
-                    { version: DOENETML_VERSION },
-                    `DoenetML version ${DOENETML_VERSION}`,
+                    { version: doenetmlVersion },
+                    `DoenetML version ${doenetmlVersion}`,
                 )}
             >
-                v{DOENETML_VERSION}
+                v{doenetmlVersion}
             </div>
             {anyTabs && (
                 <TabProvider store={store}>

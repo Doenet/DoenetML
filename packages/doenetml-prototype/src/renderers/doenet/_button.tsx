@@ -6,7 +6,7 @@ import { Button as UiComponentsButton } from "@doenet/ui-components";
 // Its buttons' own styles, which a host page may not load.
 import "@doenet/ui-components/style.css";
 // `DoenetViewer`'s own stylesheet for its buttons, so the two can't drift.
-import "../../../../doenetml/src/Viewer/renderers/button.css";
+import "@doenet/doenetml-editor/styles/renderers/button.css";
 import { suffixedId } from "../utils";
 import { Element } from "../element";
 import { useCoreAction } from "./_core-action";

@@ -519,6 +519,12 @@ doenetML: |
     <p><text name="t">a</text> <text name="two" styleNumber="2">b</text> <text name="twelve" styleNumber="12">c</text> <text name="three" styleNumber="3">d</text> <m name="m">x</m></p>
 expect:
     shows: "a b c d x"
+    renders:
+        t: { textColor: black }
+        two: { textColor: "#b95b07" }
+        twelve: { textColor: "#b95b07" }
+        three: { textColor: green }
+        m: { textColor: black }
     references:
         - { ref: $t.textColor, value: black }
         - { ref: $m.textColor, value: black }

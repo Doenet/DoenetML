@@ -5,11 +5,12 @@ import "./styles/index.css";
 import "@doenet/ui-components/style.css";
 
 export { DoenetML } from "./DoenetML";
-// The editors load when first drawn (`./editors-lazy`), so a viewer-only
-// page doesn't parse their stack.
+// The editors load when first drawn, so a page that only shows documents does
+// not parse their stack.
 export {
     EditorViewer,
     DoenetEditor,
+    EditorViewer,
     type DoenetEditorProps,
     type DoenetEditorHandle,
 } from "./editors-lazy";
@@ -24,7 +25,7 @@ export { DoenetML as DoenetViewer } from "./DoenetML";
 export type {
     DiagnosticsTabId,
     EditorEmbeddedViewerProps,
-} from "@doenet/doenetml";
+} from "@doenet/doenetml-editor";
 export {
     getStylePalettes,
     getStylePalette,
@@ -59,4 +60,4 @@ export {
     fetchLocaleLoaders,
     type LocaleLoader,
     type LocaleLoaders,
-} from "@doenet/doenetml/i18n.js";
+} from "@doenet/i18n";

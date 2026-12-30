@@ -97,6 +97,26 @@ steps:
     - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠o»" }] } }
 ```
 
+```yaml case
+name: among millions of unique variants each variant has its own orders, and a number past the thousand a document has goes around them
+# six premises beside one with a select of two, and six responses: 7! x 6! x 2 = 7,257,600 combinations
+principle: [CHOICES-2.11, variantControl.number-asked]
+doenetML: |
+    <variantControl numVariants="1000"/>
+    <matching name="m">
+        <label>Match each</label>
+        <match><premise>a</premise><response>1</response></match><match><premise>b</premise><response>2</response></match><match><premise>c</premise><response>3</response></match>
+        <match><premise>d</premise><response>4</response></match><match><premise>e</premise><response>5</response></match><match><premise>f</premise><response>6</response></match>
+        <premise><select type="number">7 8</select></premise>
+    </matching>
+    <p name="p">$m.premiseOrder|$m.responseOrder</p>
+variants: [1]
+expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] }
+steps:
+    - { do: load, variant: 1000, expect: { variant: 1000, showsOf: [{ name: p, shows: "«≠a»" }] } }
+    - { do: load, variant: 1001, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
+```
+
 ## What the reader does
 
 ### matching.reader: the reader matches each premise to one response, or to several with `allowMultipleMatches`
@@ -232,6 +252,8 @@ error at `matches` (DIAGNOSTICS-2.8): that reference is ignored. Each of these i
 (DIAGNOSTICS-2.1), at the text that causes it (DIAGNOSTICS-2.4):
 
 - a matching with no premise, or with no response, at the matching;
+- a matching whose every premise is hidden, at the matching, since nothing is left to match; an info at load
+  where a value that can change hides them (DIAGNOSTICS-2.9);
 - a `matches` that names several responses in a matching without `allowMultipleMatches`, at
   `matches`: only the first is kept, and the others are ignored;
 - a `<match>` with more than one response, at the match: the first is the match for its premises,
@@ -277,6 +299,27 @@ expectedFailures:
             - 'after the load: no warning at "matches=\"$r1 $r2\""'
             - 'after the load: unexpected warning doenet-w0229 at "<premise matches=\"$x\">p</premise>"'
             - 'after the load: unexpected warning doenet-w0230 at "<premise matches=\"$r1 $r2\">q</premise>"'
+```
+
+```yaml case
+name: a matching whose every premise is hidden is a warning at it, and one that an input hides an info at load
+principle: [matching.diagnostics, DIAGNOSTICS-2.1, DIAGNOSTICS-2.9]
+doenetML: |
+    <matching name="m"><label>x</label><premise hide>a</premise><response>1</response></matching>
+    <booleanInput name="b"/><matching name="n"><label>y</label><premise hide="$b">a</premise><response>1</response></matching>
+expect: { diagnostics: [{ level: warning, marks: '<matching name="m"><label>x</label><premise hide>a</premise><response>1</response></matching>' }, { level: info, marks: '<matching name="n"><label>y</label><premise hide="$b">a</premise><response>1</response></matching>' }] }
+expectedFailures:
+    js:
+        ref: "#5869"
+        reason: "no info at load"
+        fails:
+            - 'after the load: no info at "<matching name=\"n\"><label>y</label><premise hide=\"$b\">a</premise><response>1</response></matching>"'
+    cells:
+        ref: "#5869"
+        reason: "no diagnostic"
+        fails:
+            - 'after the load: no warning at "<matching name=\"m\"><label>x</label><premise hide>a</premise><response>1</response></matching>"'
+            - 'after the load: no info at "<matching name=\"n\"><label>y</label><premise hide=\"$b\">a</premise><response>1</response></matching>"'
 ```
 
 ## References to it

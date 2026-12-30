@@ -27,7 +27,7 @@ import {
     withValidationState,
 } from "./_input-credit";
 // `DoenetViewer`'s own stylesheet for the choices, so the two can't drift.
-import "../../../../doenetml/src/Viewer/renderers/choiceInput.css";
+import "@doenet/doenetml-editor/styles/renderers/choiceInput.css";
 import { suffixedId, useElementId } from "../utils";
 import { useDescription } from "./_description";
 import { useElementHtmlId } from "./ref";
@@ -40,7 +40,7 @@ import {
     useMathSlotEditing,
 } from "./_math-slots";
 import { useCoreAction } from "./_core-action";
-import { useMathJaxOutOfTabOrder } from "@doenet/doenetml/mathjax-tab-order.js";
+import { useMathJaxOutOfTabOrder } from "@doenet/doenetml-editor/mathjax-tab-order.js";
 import { asArray, asText } from "./_view-values";
 
 type ChoiceInputData = {

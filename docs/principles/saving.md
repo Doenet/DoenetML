@@ -1130,6 +1130,49 @@ steps:
 ```
 
 ```yaml case
+name: an edit in a box of a fraction input is entered when the input is disabled
+doenetML: <booleanInput name="b"/><fractionInput name="fi" prefillNumerator="1" prefillDenominator="2" disabled="$b"/><p name="p">$fi.text</p>
+expect: { showsOf: [{ name: p, shows: 1/2 }] }
+steps:
+    - { do: editMath, name: fi, box: numerator, value: "3", expect: { showsOf: [{ name: p, shows: 1/2 }] } }
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: 3/2 }] } }
+    - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: p, shows: 3/2 }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: 3/2 }] } }
+expectedFailures:
+    cells:
+        ref: "#5820"
+        reason: "the edit is lost"
+        fails:
+            - 'after step 2 (setBoolean): p shows'
+            - 'after step 3 (setBoolean): p shows'
+            - 'after step 4 (reload): p shows'
+```
+
+```yaml case
+name: a copyWithState of a matrix input made while a box of it holds an edit starts with the edit entered
+principle: COPIES-1.2
+doenetML: |
+    <matrixInput name="mx" prefill="1"/><graph><point name="P">(0,0)</point></graph><conditionalContent condition="$P.x > 1"><matrixInput name="mc" copyWithState="$mx"/></conditionalContent><p name="p">$mx.text</p>
+expect: { showsOf: [{ name: p, shows: "[[1]]" }] }
+steps:
+    - { do: editMath, name: mx, box: [1, 1], value: "4", expect: { showsOf: [{ name: p, shows: "[[1]]" }] } }
+    - { do: drag, name: P, to: [2, 0], expect: { showsOf: [{ name: p, shows: "[[1]]" }], references: [{ ref: $mc.text, value: "[[4]]" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "[[4]]" }], references: [{ ref: $mc.text, value: "[[4]]" }] } }
+expectedFailures:
+    cells:
+        ref: "#5826"
+        reason: "it is refused"
+        fails:
+            - 'after the load: unexpected error cells-unsupported at "<matrixInput name=\"mc\" copyWithState=\"$mx\"/>"'
+            - 'after step 1 (editMath): unexpected error cells-unsupported at "<matrixInput name=\"mc\" copyWithState=\"$mx\"/>"'
+            - 'after step 2 (drag): $mc.text is'
+            - 'after step 2 (drag): unexpected error cells-unsupported at "<matrixInput name=\"mc\" copyWithState=\"$mx\"/>"'
+            - 'after step 3 (reload): p shows'
+            - 'after step 3 (reload): $mc.text is'
+            - 'after step 3 (reload): unexpected error cells-unsupported at "<matrixInput name=\"mc\" copyWithState=\"$mx\"/>"'
+```
+
+```yaml case
 name: an edit not entered is entered when its input is hidden
 doenetML: <booleanInput name="b"/><textInput name="ti" hide="$b"/><p>$ti</p>
 expect: { shows: "[false] []" }

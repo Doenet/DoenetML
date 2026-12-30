@@ -6,11 +6,12 @@ if (typeof window === "undefined") {
 /**
  * The keys of the page-wide `window.doenetGlobalConfig` that the prototype
  * reads. The object is shared: `@doenet/doenetml` keeps its own keys on it
- * (`packages/doenetml/src/global-config.ts`), and the editor the prototype
- * runs inside comes from that package, so both modules evaluate on one page.
+ * (`packages/doenetml/src/global-config.ts`), and a page can hold both. The
+ * prototype neither reads nor writes `doenetWorkerUrl`, the JavaScript core's
+ * worker: a copy of `@doenet/doenetml` on the page may have set it for itself,
+ * and takes a URL already there as the host's choice.
  */
 type SharedGlobalConfig = {
-    doenetWorkerUrl?: string;
     doenetCellsWorkerUrl?: string | null;
     [key: string]: unknown;
 };
@@ -43,7 +44,7 @@ const sharedConfig: SharedGlobalConfig = (() => {
 export const hostProvidedCellsWorkerUrl: boolean =
     typeof sharedConfig.doenetCellsWorkerUrl === "string";
 if (!hostProvidedCellsWorkerUrl) {
-    sharedConfig.doenetCellsWorkerUrl = getWorkerUrl("cells-worker.js");
+    sharedConfig.doenetCellsWorkerUrl = getWorkerUrl();
 }
 
 /**
@@ -51,22 +52,6 @@ if (!hostProvidedCellsWorkerUrl) {
  * `window.doenetGlobalConfig`.
  */
 export const doenetGlobalConfig = {
-    /**
-     * The JavaScript core's worker, which the prototype's code editor hands
-     * to its language server. Read from the shared config when a host or
-     * `@doenet/doenetml` set one, and otherwise the origin's
-     * `/doenetml-worker/index.js`. The default is not written to the shared
-     * object: `@doenet/doenetml` would read a URL already there as the
-     * host's choice (`hostProvidedWorkerUrl`) and skip resolving its own.
-     */
-    get doenetWorkerUrl(): string {
-        return typeof sharedConfig.doenetWorkerUrl === "string"
-            ? sharedConfig.doenetWorkerUrl
-            : getWorkerUrl();
-    },
-    set doenetWorkerUrl(url: string) {
-        sharedConfig.doenetWorkerUrl = url;
-    },
     /**
      * The cells core's own worker, which starts without the other two cores
      * (ADR 0020 in `packages/cells-core`); `null` in a build that has no
@@ -179,19 +164,18 @@ function isSameOrigin(url: string): boolean {
 }
 
 /**
- * Attempt to resolve the URL of a doenet worker. This function falls back
- * to `doenet.org` if an error is thrown.
- * @returns
+ * The cells worker in the page's `/doenetml-worker/`, or doenet.org's where the
+ * page has no URL to resolve that against.
  */
-function getWorkerUrl(file = "index.js") {
+function getWorkerUrl() {
     try {
         return new URL(
-            `/doenetml-worker/${file}`,
+            "/doenetml-worker/cells-worker.js",
             window?.location?.href || "https://doenet.org",
         ).href;
     } catch (e) {
         // `window.location.href` may not be a valid URL. For example, in an iframe it
         // could be `about:srcdoc`.
-        return `https://doenet.org/doenetml-worker/${file}`;
+        return "https://doenet.org/doenetml-worker/cells-worker.js";
     }
 }

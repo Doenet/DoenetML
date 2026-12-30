@@ -13,7 +13,7 @@ import {
     LabeledInput,
 } from "./_labeled-input";
 // `DoenetViewer`'s own stylesheet for the field, so the two can't drift.
-import "../../../../doenetml/src/Viewer/renderers/textInput.css";
+import "@doenet/doenetml-editor/styles/renderers/textInput.css";
 import { suffixedId } from "../utils";
 import { useTypedText } from "./_typed-text";
 import { OnBoardContext } from "./on-board";

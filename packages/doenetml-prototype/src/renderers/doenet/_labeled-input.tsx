@@ -6,7 +6,7 @@ import { renderingOnServerSelector } from "../../state/redux-slices/global";
 import { _ServerSafeMath } from "./_server-safe-math";
 import { AnswerSubmitContext, useDelegatedCheckWork } from "./_input-credit";
 import { suffixedId } from "../utils";
-import { useMathJaxOutOfTabOrder } from "@doenet/doenetml/mathjax-tab-order.js";
+import { useMathJaxOutOfTabOrder } from "@doenet/doenetml-editor/mathjax-tab-order.js";
 import { asText } from "./_view-values";
 
 /** The fields every input renderer takes for its label and Aria state. */

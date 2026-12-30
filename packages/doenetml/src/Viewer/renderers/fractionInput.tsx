@@ -4,8 +4,8 @@ import useDoenetRenderer, {
 } from "../useDoenetRenderer";
 import { MathJax } from "better-react-mathjax";
 
-import "./fractionInput.css";
-import "./mathInput.css";
+import "@doenet/doenetml-editor/styles/renderers/fractionInput.css";
+import "@doenet/doenetml-editor/styles/renderers/mathInput.css";
 import {
     calculateValidationState,
     createCheckWorkComponent,

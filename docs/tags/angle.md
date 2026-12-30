@@ -1717,7 +1717,7 @@ expectedFailures:
 
 **Statement.** A point of `through` is a point. One written as a number or an array
 (`through="(1,2) 3"`) is an error at `through`, as a polygon's vertex is (polygon.vertex-not-a-point),
-and one written as a symbol, or with a coordinate that isn't a number (`(a,2)`), has no diagnostic.
+and one written as a symbol, or with a coordinate that isn't a number (`(a,2)`, or a pair, `((1,2),1)`), has no diagnostic.
 Either way, a measure worked out from it is a blank, and the angle isn't drawn. A measure written is
 kept, and the angle still isn't drawn, as it has no first side. An angle is drawn in a plane: a point
 written with a third coordinate is taken without it, with a warning at `through`, as a rectangle's
@@ -1775,16 +1775,23 @@ doenetML: |
       <angle name="b" through="(sqrt(-4),1) (0,0) (1,0)"/>
       <angle name="c" through="(q,b) (0,0) (1,0)"/>
       <angle name="d" through="(q,b) (0,0)" radians="pi/2"/>
+      <angle name="e" through="((1,2),1) (0,0) (1,5)"/>
     </graph>
-    <p name="p">$a.radians|$b.radians|$c.radians|$d.radians</p>
+    <p name="p">$a.radians|$b.radians|$c.radians|$d.radians|$e.radians</p>
 expect:
-    showsOf: [{ name: p, shows: '＿|＿|＿|\frac{\pi}{2}' }]
+    showsOf: [{ name: p, shows: '＿|＿|＿|\frac{\pi}{2}|＿' }]
     renders:
         a: { arc: null }
         b: { arc: null }
         c: { arc: null }
+        e: { arc: null }
         d: { vertex: [0, 0], arc: null }
 expectedFailures:
+    js:
+        ref: "#5852"
+        reason: "a warning at the pair"
+        fails:
+            - 'after the load: unexpected warning doenet-w0048 at "through=\"((1,2),1) (0,0) (1,5)\""'
     cells:
         ref: "#5435"
         reason: "the measure is NaN, not a blank"
@@ -1805,6 +1812,25 @@ expectedFailures:
         reason: "no warning"
         fails:
             - 'after the load: no warning at "through=\"(1,0,5) (0,0) (0,1)\""'
+```
+
+```yaml case
+name: a point of an angle with a coordinate from an input is an info at through at load, and the angle has a measure once it is a number
+doenetML: <mathInput name="a"/><graph><angle name="b" through="($a,1) (0,0) (1,0)"/></graph><p name="p">$b.degrees</p>
+expect: { showsOf: [{ name: p, shows: ＿ }], diagnostics: [{ level: info, marks: 'through="($a,1) (0,0) (1,0)"' }] }
+steps:
+    - { do: typeMath, name: a, value: "1", expect: { showsOf: [{ name: p, shows: "45" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "the info goes once the coordinate is a number"
+        fails:
+            - 'after step 1 (typeMath): no info at "through=\"($a,1) (0,0) (1,0)\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "through=\"($a,1) (0,0) (1,0)\""'
 ```
 
 ### angle.degenerate: an angle with a side of no length is no angle, with a warning or an info

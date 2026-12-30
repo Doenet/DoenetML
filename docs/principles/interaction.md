@@ -6820,6 +6820,24 @@ expectedFailures:
             - 'after step 4 (typeText): p shows'
 ```
 
+```yaml case
+name: a polygon through a repeat over another polygon's vertices, each shifted by fixed maths, passes a drag back to it, and follows the shift
+doenetML: |
+    <number name="tx">5</number><number name="ty">7</number><updateValue name="u" target="$tx" newValue="-1"/>
+    <graph>
+      <polygon name="p" vertices="(0,0) (3,-4) (1,-6)"/>
+      <repeat name="r" hide for="$p.vertices" valueName="v"><point>($v.x+<math fixed extend="$tx"/>,$v.y+<math fixed extend="$ty"/>)</point></repeat>
+      <polygon name="q" vertices="$r"/>
+    </graph>
+expect:
+    renders: { p: { vertices: [[0, 0], [3, -4], [1, -6]] }, q: { vertices: [[5, 7], [8, 3], [6, 1]] } }
+steps:
+    - { do: drag, name: p, part: 1, to: [1, -1], expect: { renders: { q: { vertices: [[6, 6], [8, 3], [6, 1]] } } } }
+    - { do: drag, name: q, part: 2, to: [2, 3], expect: { renders: { p: { vertices: [[1, -1], [-3, -4], [1, -6]] } } } }
+    - { do: drag, name: q, to: [[7, 7], [3, 4], [7, 2]], expect: { renders: { p: { vertices: [[2, 0], [-2, -3], [2, -5]] }, q: { vertices: [[7, 7], [3, 4], [7, 2]] } } } }
+    - { do: click, name: u, expect: { renders: { p: { vertices: [[2, 0], [-2, -3], [2, -5]] }, q: { vertices: [[1, 7], [-3, 4], [1, 2]] } } } }
+```
+
 ### INTERACTION-2.2: what doesn't run backward snaps back
 
 **Rule.** A formula that isn't one changeable value through `+ − × ÷` by constants (`$n^2`,
@@ -9639,6 +9657,17 @@ expect: { showsOf: [{ name: p, shows: "(1, 2, a)" }] }
 steps:
     - { do: drag, name: P, to: [3, 4], expect: { showsOf: [{ name: p, shows: "(3, 4, a)" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "(3, 4, a)" }] } }
+```
+
+```yaml case
+name: a vector whose head and displacement, or a ray whose through point and direction, read one value for one coordinate moves whole only along the other
+doenetML: |
+    <math name="x">1</math><math name="z">1</math>
+    <graph><vector name="v" head="($x,1)" displacement="($x,2)"/><ray name="r" through="($z,0)" direction="($z,1)"/></graph>
+expect: { renders: { v: { tail: [0, -1], head: [1, 1] }, r: { endpoint: [0, -1], through: [1, 0] } } }
+steps:
+    - { do: drag, name: v, part: whole, to: [[3, 1], [4, 3]], expect: { renders: { v: { tail: [0, 1], head: [1, 3] } }, references: [{ ref: $x, value: 1 }] } }
+    - { do: drag, name: r, to: [[3, 1], [4, 2]], expect: { renders: { r: { endpoint: [0, 1], through: [1, 2] } }, references: [{ ref: $z, value: 1 }] } }
 ```
 
 ### INTERACTION-2.3: a value that snaps runs backward by writing the value it shows

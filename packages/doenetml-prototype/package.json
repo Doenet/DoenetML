@@ -39,7 +39,6 @@
                 "src/**/*.ts",
                 "src/**/*.tsx",
                 "src/**/*.css",
-                "../doenetml/src/Viewer/renderers/**/*.css",
                 "standalone/**/*.ts",
                 "standalone/**/*.tsx",
                 "standalone/**/*.css",
@@ -58,7 +57,7 @@
                 "../codemirror:build",
                 "../math:build",
                 "../ui-components:build",
-                "../doenetml:build",
+                "../doenetml-editor:build",
                 "../lsp-tools:build",
                 "../utils:build",
                 "../virtual-keyboard:build",
@@ -101,7 +100,6 @@
                 "src/**/*.ts",
                 "src/**/*.tsx",
                 "src/**/*.css",
-                "../doenetml/src/Viewer/renderers/**/*.css",
                 "tsconfig.json",
                 "vite.config.ts"
             ],
@@ -110,7 +108,8 @@
                 "dist/**/*.map",
                 "dist/**/*.css",
                 "dist/**/*.d.ts",
-                "dist/**/*.json"
+                "dist/**/*.json",
+                "dist/**/*.wasm*"
             ],
             "dependencies": [
                 "../doenetml-worker:build",
@@ -119,7 +118,7 @@
                 "../codemirror:build",
                 "../math:build",
                 "../ui-components:build",
-                "../doenetml:build",
+                "../doenetml-editor:build",
                 "../virtual-keyboard:build",
                 "../i18n:build"
             ]
@@ -134,7 +133,7 @@
                 "../codemirror:build",
                 "../math:build",
                 "../ui-components:build",
-                "../doenetml:build",
+                "../doenetml-editor:build",
                 "../virtual-keyboard:build",
                 "../i18n:build"
             ]
@@ -163,7 +162,8 @@
         "tabWidth": 4
     },
     "dependencies": {
-        "@doenet/doenetml": "*",
+        "@doenet/doenetml-editor": "*",
+        "@doenet/i18n": "*",
         "math-expressions": "file:../math"
     }
 }

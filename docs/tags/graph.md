@@ -5174,6 +5174,50 @@ expectedFailures:
             - "after step 4 (reload): renders m2: anchor"
 ```
 
+### graph.controls: with `addControls`, a graph has a control beside it for each object a reader can move
+
+**Statement.** `addControls` draws, beside the graph, inputs, sliders or both that move the objects in it, for a
+reader who can't drag. Without it a graph has none (ATTRIBUTES-1.1 states its values). Each point, vector,
+segment, circle or polygon a reader can move has one, in the order they are drawn, for the parts its own
+`addControls` names that the reader can move; `addControls="none"` leaves an object out, and so does one that
+can't be moved. An object's `controlOrder`, 1 or more, asks for that place among the controls; those with none
+fill the places left.
+
+```yaml case
+name: a graph has a control for each point a reader can move, PreFigure's too, and none without addControls
+doenetML: |
+    <graph name="p" renderer="prefigure" addControls><point>(3,4)</point></graph>
+    <graph name="g" addControls><point>(3,4)</point><point addControls="none">(5,6)</point><point draggable="false">(7,8)</point></graph><graph name="h"><point>(3,4)</point></graph><graph name="i" addControls="none"><point>(3,4)</point></graph>
+expect: { renders: { p: { controls: [point both] }, g: { controls: [point both] }, h: { controls: [] }, i: { controls: [] } } }
+```
+
+```yaml case
+name: an object has controls for the parts it names that a reader can move
+doenetML: |
+    <graph name="g" addControls><triangle vertices="(0,0) (3,0) (0,3)" addControls="center"/><polygon vertices="(5,0) (6,0) (6,1)" addControls="center"/><rectangle vertices="(0,0) (4,2)" addControls="centerWidthAndHeight" draggable="false" verticesDraggable="true"/><vector tail="(0,0)" addControls="headAndTail" tailDraggable="false">(2,3)</vector></graph>
+expect: { renders: { g: { controls: [triangle center, polygon center, rectangle widthandheight, vector headonly] } } }
+```
+
+```yaml case
+name: controlOrder asks for a place among the controls, and one below 1 is none
+doenetML: |
+    <graph name="g" addControls><point controlOrder="2">(1,1)</point><vector tail="(0,0)" displacement="(2,3)" addControls="displacement" controlOrder="1"/><circle addControls="center"/><point controlOrder="-5">(4,4)</point></graph>
+expect: { renders: { g: { controls: [vector displacement, point both, circle center, point both] } } }
+```
+
+```yaml case
+name: each entry of a list of points or vectors has one control, a point written in it and those of a list in it too
+doenetML: |
+    <graph name="g" addControls><list type="point"><point>(1,2)</point> (3,4) <list type="point">(5,6)</list></list><list type="vector">(1,1)</list><point>(5,5)</point></graph>
+expect: { renders: { g: { controls: [point both, point both, point both, vector displacement, point both] } } }
+expectedFailures:
+    cells:
+        ref: "#5807"
+        reason: "a list's vector has no control"
+        fails:
+            - 'after the load: renders g: controls'
+```
+
 ### graph.painting-order: objects that overlap are painted by kind and `layer`, with text over everything
 
 **Statement.** Objects in a graph that overlap are painted over each other in one order, whichever renderer

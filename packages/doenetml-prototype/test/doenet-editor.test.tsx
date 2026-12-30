@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 /**
- * The prototype's `DoenetEditor` is the legacy editor of `@doenet/doenetml`
- * with the prototype's `DoenetML` as its viewer (#3967): it mounts the
- * legacy `DoenetEditor` with a `viewerComponent` that draws `DoenetML`,
+ * The prototype's `DoenetEditor` is the editor of `@doenet/doenetml-editor`
+ * with the prototype's `DoenetML` as its viewer (#3967): it mounts that
+ * `DoenetEditor` with a `viewerComponent` that draws `DoenetML`,
  * and hands it every other prop and its ref as they are. The virtual
  * keyboard is the viewer's alone: one keyboard on the page's one tray.
  *
- * The legacy editor is replaced by a stand-in that records what it
+ * That editor is replaced by a stand-in that records what it
  * receives: the real one loads its editor lazily and reaches a browser's
  * workers, and what is checked here is only what this module passes it.
  */
@@ -21,7 +21,7 @@ import { describe, expect, it, vi } from "vitest";
 
 const received: { props: Record<string, unknown>; ref: unknown }[] = [];
 
-vi.mock("@doenet/doenetml", async () => {
+vi.mock("@doenet/doenetml-editor", async () => {
     const React = await import("react");
     return {
         DoenetEditor: React.forwardRef(function FakeEditor(
@@ -29,13 +29,13 @@ vi.mock("@doenet/doenetml", async () => {
             ref,
         ) {
             received.push({ props, ref });
-            return <div data-test="fake-legacy-editor" />;
+            return <div data-test="fake-editor" />;
         }),
     };
 });
 
 describe("DoenetEditor", () => {
-    it("mounts the legacy editor with DoenetML as its viewer", async () => {
+    it("mounts the editor with DoenetML as its viewer", async () => {
         const { DoenetEditor } = await import("../src/doenet-editor");
         const { DoenetML } = await import("../src/DoenetML");
         const ref = React.createRef<any>();
@@ -56,11 +56,11 @@ describe("DoenetEditor", () => {
         });
 
         expect(
-            container.querySelector('[data-test="fake-legacy-editor"]'),
+            container.querySelector('[data-test="fake-editor"]'),
         ).not.toBeNull();
         const last = received[received.length - 1];
         // The viewer is `DoenetML`, with the keyboard props, and the
-        // legacy editor draws no keyboard of its own.
+        // editor draws no keyboard of its own: it has no `frame` to.
         const Viewer = last.props.viewerComponent as React.FC<any>;
         const element = Viewer({ doenetML: "<p>hi</p>" }) as React.ReactElement<
             Record<string, unknown>
@@ -72,6 +72,18 @@ describe("DoenetEditor", () => {
             externalVirtualKeyboardProvided: false,
         });
         expect(last.props.addVirtualKeyboard).toBe(false);
+        expect(last.props.frame).toBeUndefined();
+        // What the editor needs of this package: its core, for the language
+        // server, and its version. No worker, which would be the JavaScript
+        // core's.
+        expect(
+            (last.props.getLanguageServerCore as () => unknown)(),
+        ).toStrictEqual({
+            cellsWasmUrl: expect.stringMatching(
+                /\/doenetml-worker\/cells_wasm_bg\.wasm$/,
+            ),
+        });
+        expect(last.props.doenetmlVersion).toBeTruthy();
         expect(last.props.doenetML).toBe("<p>hi</p>");
         expect(last.props.height).toBe("300px");
         expect(last.props.darkMode).toBe("dark");

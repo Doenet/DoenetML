@@ -2740,6 +2740,39 @@ steps:
     - { do: submit, name: b1, expect: { showsOf: [{ name: p, shows: "1 0.333 0.417" }] } }
 ```
 
+```yaml case
+name: an aggregating section or problem with nothing to score has full credit of its own, and adds nothing to the section or the document around it
+doenetML: |
+    <document name="d"><problem name="e"/><section name="z" aggregateScores><answer weight="0">1</answer></section>
+    <section name="s" aggregateScores><answer name="a">1</answer><subsection name="t" aggregateScores><p>hi</p></subsection></section>
+    <p name="p">$d.creditAchieved $e.creditAchieved $z.creditAchieved $t.creditAchieved $s.creditAchieved</p></document>
+expect: { showsOf: [{ name: p, shows: "0 1 1 1 0" }] }
+steps:
+    - { do: typeMath, name: a, value: "1", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "1 1 1 1 1" }] } }
+```
+
+```yaml case
+name: a problem whose answers weigh nothing counts in a check work, a section and a cascade as one written with weight 0 does
+doenetML: |
+    <section name="s" sectionWideCheckWork><answer name="a">1</answer><problem name="z"><answer name="b" weight="0">1</answer></problem></section>
+    <section name="t" sectionWideCheckWork><answer name="c">1</answer><problem name="y" weight="0"><answer name="e">1</answer></problem></section>
+    <section name="u" aggregateScores><cascade><p>Read.</p><problem><answer name="f">1</answer></problem><problem><answer name="g" weight="0">1</answer></problem><p><answer name="h">1</answer></p></cascade></section>
+    <p name="p">$s.creditAchieved $t.creditAchieved $u.creditAchieved $z.weight $y.weight</p>
+expect: { showsOf: [{ name: p, shows: "0 0 0 0 0" }] }
+steps:
+    - { do: typeMath, name: a, value: "1", expect: {} }
+    - { do: typeMath, name: b, value: "2", expect: {} }
+    - { do: submit, name: s, expect: { showsOf: [{ name: p, shows: "1 0 0 0 0" }], renders: { s: { checkWork: { state: correct } } } } }
+    - { do: typeMath, name: c, value: "1", expect: {} }
+    - { do: typeMath, name: e, value: "2", expect: {} }
+    - { do: submit, name: t, expect: { showsOf: [{ name: p, shows: "1 1 0 0 0" }], renders: { t: { checkWork: { state: correct } } } } }
+    - { do: typeMath, name: f, value: "1", expect: {} }
+    - { do: submit, name: f, expect: { showsOf: [{ name: p, shows: "1 1 0.5 0 0" }] } }
+    - { do: typeMath, name: g, value: "2", expect: {} }
+    - { do: submit, name: g, expect: { showsOf: [{ name: p, shows: "1 1 0.5 0 0" }] } }
+```
+
 ### ANSWERS-1.6: a value compares as written: a lone value never matches a set
 
 **Rule.** A value compares as written, in any comparison of maths: an award, a `<when>`, `=` and

@@ -11,8 +11,8 @@ import { useContentT, useT } from "../../i18n";
 import { suffixedId } from "../utils";
 // `DoenetViewer`'s own stylesheets for the fraction and its boxes, so the
 // two can't drift.
-import "../../../../doenetml/src/Viewer/renderers/fractionInput.css";
-import "../../../../doenetml/src/Viewer/renderers/mathInput.css";
+import "@doenet/doenetml-editor/styles/renderers/fractionInput.css";
+import "@doenet/doenetml-editor/styles/renderers/mathInput.css";
 import { asText } from "./_view-values";
 
 type FractionInputData = { props: InputLabelProps };

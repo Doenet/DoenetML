@@ -1442,6 +1442,14 @@ doenetML: |
 expect: { shows: "true|false|true|true|true|true|false true|true|false|false|true|false|true|true|false" }
 ```
 
+```yaml case
+name: a subsetOfReals is the set of the reals in it, in a membership and a containment
+doenetML: |
+    <setup><subsetOfReals name="s">(1,3]</subsetOfReals></setup>
+    <p name="p"><boolean>2 elementof $s</boolean> <boolean>1 elementof $s</boolean> <boolean>3 elementof $s</boolean> <boolean>1 notelementof $s</boolean>|<boolean>$s subset (0,4)</boolean> <boolean>(2,3) subset $s</boolean> <boolean>$s superset [1,2]</boolean></p>
+expect: { showsOf: [{ name: p, shows: "true false true true|true true false" }] }
+```
+
 ## Properties
 
 ### boolean.properties: `value`, `text`, and the comparison settings

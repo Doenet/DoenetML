@@ -283,7 +283,8 @@ expectedFailures:
 is its center (whether a center worked out from numbers is written exactly, `1/2`, or as a
 decimal, `0.5`, is open, #4066: the cases compare it by value); these and its `vertices` are properties (PROPERTIES-1.1, PROPERTIES-2.1), with
 those of every polygon (polygon.properties): `numVertices` is 4, `area` is its width times its
-height and `perimeter` twice their sum. An index reaches one vertex (PROPERTIES-1.5).
+height and `perimeter` twice their sum. Where a corner's coordinate isn't a number, each size worked out
+from it is a blank (VALUES-1.2). An index reaches one vertex (PROPERTIES-1.5).
 
 ```yaml case
 name: the properties of a rectangle
@@ -369,6 +370,28 @@ expectedFailures:
             - 'after step 2 (drag): no warning at "$r.vertex1.y"'
             - 'after step 2 (drag): no warning at "$r.vertex3.x"'
             - 'after step 2 (drag): no warning at "$r.vertex3.y"'
+```
+
+```yaml case
+name: the width, the height, the area and the perimeter are blank where a corner's coordinate isn't a number
+principle: [rectangle.properties, VALUES-1.2]
+doenetML: |
+    <graph><rectangle name="r" vertices="(a,b) (c,d)"/><rectangle name="s" vertices="(a,1) (3,4)"/></graph>
+    <p name="p">$r.width|$r.height|$r.area|$r.perimeter</p><p name="q">$s.width|$s.height|$s.area|$s.perimeter</p>
+expect: { showsOf: [{ name: p, shows: "＿|＿|＿|＿" }, { name: q, shows: "＿|3|＿|＿" }] }
+expectedFailures:
+    js:
+        ref: "#5838"
+        reason: "NaN"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+    cells:
+        ref: "#5838"
+        reason: "NaN"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
 ```
 
 ## Dragging

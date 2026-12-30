@@ -1,6 +1,6 @@
 import React, { useLayoutEffect, useRef } from "react";
 import { loadMathJax } from "@doenet/utils";
-import { observeInViewport } from "../../../utils/visibility";
+import { observeInViewport } from "./visibility";
 
 /** Minimum time between typesets of a single element (ms). Caps how often a
  * fast drag re-typesets; the displayed value lags by at most this plus one

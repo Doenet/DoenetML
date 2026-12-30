@@ -43,3 +43,37 @@ expectedFailures:
             - 'after the load: no error at "width=\"150%\""'
             - 'after the load: unexpected warning doenet-w0220 at "width=\"150%\""'
 ```
+
+### video.aspect-ratio: a video is 16 by 9 unless `aspectRatio` says otherwise
+
+**Statement.** `aspectRatio` is the video's width over its height, 16/9 unless written, a number or a
+fraction (`4/3`). `$v.aspectRatio` is that number. One that isn't a number above 0 is an error at the
+attribute, read as not written (DIAGNOSTICS-2.8), as a graph's is.
+
+```yaml case
+name: a video's aspectRatio is 16/9, or as written, a number that a number can be made from
+doenetML: |
+    <setup><video name="v"/><video name="w" aspectRatio="4/3"/></setup><p name="p">$v.aspectRatio $w.aspectRatio <number extend="$v.aspectRatio" displayDigits="5"/></p>
+expect: { showsOf: [{ name: p, shows: "1.78 1.33 1.7778" }] }
+```
+
+```yaml case
+name: an aspectRatio that isn't a number above 0 is an error at it, read as not written
+doenetML: <setup><video name="v" aspectRatio="abc"/><video name="w" aspectRatio="-1"/></setup><p name="p">$v.aspectRatio $w.aspectRatio</p>
+expect: { showsOf: [{ name: p, shows: "1.78 1.78" }], diagnostics: [{ level: error, marks: aspectRatio="abc" }, { level: error, marks: aspectRatio="-1" }] }
+expectedFailures:
+    js:
+        ref: "#5854"
+        reason: "it is 1, or as written, with no diagnostic"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "aspectRatio=\"abc\""'
+            - 'after the load: no error at "aspectRatio=\"-1\""'
+    cells:
+        ref: "#5854"
+        reason: "it is 1, or as written, with no diagnostic"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "aspectRatio=\"abc\""'
+            - 'after the load: no error at "aspectRatio=\"-1\""'
+```

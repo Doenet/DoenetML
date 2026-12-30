@@ -722,7 +722,7 @@ Background facts used throughout:
 
 | case | verdict | evidence |
 |---|---|---|
-| replaces a failed chunk fetch with the renderer-load-failed placeholder | keep | Mounts the legacy `ChunkLoadErrorBoundary` class directly (`packages/doenetml/src/Viewer/renderersLoadComponent.tsx:102`). It guards the legacy editor's lazy chunk (`packages/doenetml/src/EditorViewer/EditorViewerLazy.tsx:49`), which the prototype's `DoenetEditor` still renders (`S/doenet-editor.tsx:72`). The prototype has no chunk-only boundary of its own. Its `RendererErrorBoundary` (`S/renderers/renderer-error-boundary.tsx:10`) catches *every* render error, a different contract, tested in `P/renderer-error-boundary.test.tsx:55`. |
+| replaces a failed chunk fetch with the renderer-load-failed placeholder | keep | Mounts the legacy `ChunkLoadErrorBoundary` class directly (`packages/doenetml-editor/src/utils/lazyChunk.tsx`). It guards the shared editor's lazy chunk (`packages/doenetml-editor/src/EditorViewer/EditorViewerLazy.tsx`), which the prototype's `DoenetEditor` still renders (`S/doenet-editor.tsx:72`). The prototype has no chunk-only boundary of its own. Its `RendererErrorBoundary` (`S/renderers/renderer-error-boundary.tsx:10`) catches *every* render error, a different contract, tested in `P/renderer-error-boundary.test.tsx:55`. |
 | re-throws anything that is not a chunk-load failure | keep | Same as above. The prototype's boundary deliberately does the opposite: it boxes everything (`P/renderer-error-boundary.test.tsx:109`). |
 | renders its children when nothing throws | keep | Same as above. |
 

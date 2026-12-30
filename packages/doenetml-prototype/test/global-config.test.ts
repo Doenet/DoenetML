@@ -57,19 +57,15 @@ describe("prototype global-config", () => {
         expect(existing.coreBootMaxAttempts).toBe(1);
     });
 
-    it("does not write a default JavaScript worker URL to the shared object", async () => {
+    it("does not write a JavaScript worker URL to the shared object", async () => {
         // `@doenet/doenetml` reads a `doenetWorkerUrl` already there as the
         // host's choice and would skip resolving its own.
         const existing: Record<string, unknown> = {};
-        const { doenetGlobalConfig } = await importGlobalConfig(existing);
+        const { setCellsWorkerUrl } = await importGlobalConfig(existing);
+        setCellsWorkerUrl(
+            new URL("/pinned/cells-worker.js", self.location.href).href,
+        );
         expect("doenetWorkerUrl" in existing).toBe(false);
-        expect(doenetGlobalConfig.doenetWorkerUrl).toMatch(
-            /\/doenetml-worker\/index\.js$/,
-        );
-        existing.doenetWorkerUrl = "https://example.org/w/index.js";
-        expect(doenetGlobalConfig.doenetWorkerUrl).toBe(
-            "https://example.org/w/index.js",
-        );
     });
 
     it("setCellsWorkerUrl uses a same-origin URL directly", async () => {
