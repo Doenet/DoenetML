@@ -1946,22 +1946,6 @@ steps:
     - { do: reload, expect: { shows: "1 5, 65, 6[5, 6]| 1, 21, 2[1, 2]| 7, 8, 97, 8, 9[7, 8, 9]| 7, 8, 97, 8, 9[7, 8, 9]", diagnostics: [{ level: info, marks: '<select name="sel" numToSelect="$n"><option><list type="math">1 2</list></option></select>' }] } }
     - { do: typeMath, name: iw, value: "1", expect: { shows: "1 5, 65, 6[5, 6]| 1, 21, 2[1, 2]| 7, 8, 97, 8, 9[7, 8, 9]| 7, 8, 97, 8, 9[7, 8, 9]", diagnostics: [{ level: info, marks: '<select name="sel" numToSelect="$n"><option><list type="math">1 2</list></option></select>' }] } }
     - { do: typeMath, name: iw1, value: "1", expect: { shows: "1 5, 65, 6[5, 6]| 1, 21, 2[1, 2]| 11[1]| 7, 8, 97, 8, 9[7, 8, 9]", diagnostics: [{ level: info, marks: '<select name="sel" numToSelect="$n"><option><list type="math">1 2</list></option></select>' }] } }
-expectedFailures:
-    cells:
-        ref: "#3893, #4531"
-        reason: "a list holding a select whose numToSelect is a reference, or a copy of one, and whose option holds a list, is a list of lists whatever the number is (cells-list-of-lists), and reads as a blank"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
-            - "after step 4 (typeMath): shows"
-            - "after step 5 (typeMath): shows"
-            - "after step 6 (reload): shows"
-            - "after step 7 (typeMath): shows"
-            - "after step 8 (typeMath): shows"
-            - 'unexpected error cells-list-of-lists at "$sel"'
-            - 'unexpected error cells-list-of-lists at "$c"'
 ```
 
 ```yaml case

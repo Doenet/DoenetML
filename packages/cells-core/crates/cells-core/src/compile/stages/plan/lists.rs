@@ -1043,7 +1043,7 @@ impl<'a> Planning<'a> {
                 self.rd.one_component_each_case(cid)
             }
             true => self.rd.one_component_cases(cid),
-            false => def.num_to_select == Some(1),
+            false => self.picks_one_list(cid),
         };
         if !one || def.branches.is_empty() {
             return ChoiceItem::Other;
@@ -2959,7 +2959,7 @@ impl<'a> Planning<'a> {
         let Body::Choice(cid) = self.rd.referent_row(rt, *x).body else {
             return None;
         };
-        if self.rd.choice(cid).num_to_select == Some(1) {
+        if self.picks_one_list(cid) {
             return None;
         }
         let ty = self.rd.ref_target_type(&self.ar, t, p).ok()??;
@@ -2968,6 +2968,21 @@ impl<'a> Planning<'a> {
         (!named && plan.prop.is_none() && plan.entries.is_empty())
             .then_some(index.constant_value() == Some(1))
             .filter(|_| ty.entry_row().is_some() || ty.lists_items())
+    }
+
+    /// Whether select `cid` picks one, read as a list's item: one of
+    /// `numToSelect` 1 written, or a reference to a number the DoenetML
+    /// fixes at 1, a collection of one whose list is its items there
+    /// (LISTS-1.3, #3893, #4531).
+    fn picks_one_list(&self, cid: ChoiceId) -> bool {
+        let def = self.rd.choice(cid);
+        def.num_to_select == Some(1)
+            || def.num_to_select.is_none()
+                && def.count_at.is_some_and(|a| {
+                    let (t, e) = def.at;
+                    let scope = self.rd.own_row(t, e).name_scope;
+                    self.rd.known_number(t, scope, a) == Some(1.0)
+                })
     }
 
     /// The error of reading one by one the items of what reference `p` of
