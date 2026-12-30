@@ -786,6 +786,12 @@ describe("Spec-file cases", () => {
                 ],
             }),
         ).eqls(['step 1\'s expect: a diagnostic: unknown key "says"']);
+        // A docs example's expectation is checked alike.
+        expect(
+            docsExpectationProblems({
+                expect: { diagnostics: [{ ...ok, says: "y" }] },
+            }),
+        ).eqls(['expect: a diagnostic: unknown key "says"']);
     });
 
     it("checks the form of flags", () => {

@@ -5646,10 +5646,11 @@ input outside the answer, an input a `<repeat>` makes, by its iteration's path (
 in a case not shown, a missing response until the case is shown (TYPES-2.2). A response keeps its
 kind of value, through a submission and a reload: a `<label>` is its text, a matrix a matrix, an
 angle its angle, a subset of the reals its subset, a point its coordinates. A `<mathInput list>` or
-a `<choiceInput selectMultiple>` is one response holding a list (ANSWERS-1.2), and so is a list:
-one named by a reference (`$l`, `$pl.vertices`) or written there counts once in `$a.numResponses`,
-whatever its length, and `$a.submittedResponse` is the whole list. A `<repeat>` there makes its
-components again each time, and each of them is a response.
+a `<choiceInput selectMultiple>` is one response holding a list (ANSWERS-1.2), and so is a
+`<list>`, or a property that is a list, named by a reference (`$l`, `$pl.vertices`) or written
+there: it counts once in `$a.numResponses`, whatever its length, and when it is the only response,
+`$a.submittedResponse` is the whole list. Each component a `<repeat>` written there makes is a
+response of its own.
 
 ```yaml case
 name: an input a repeat in the answer makes is a response, through its iteration
