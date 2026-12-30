@@ -6511,7 +6511,8 @@ nothing is selected (CHOICES-2.5). A `credit` and a `condition` that can't be us
 aren't read as not written, which would give full credit, or show the case: `credit="abc"` is 0,
 `credit="2"` is 1 (`answer.credit-formula`), and the case with `condition="1"` isn't shown. A
 `<slider>` whose `step` is 0 or less because of a value stays at its `from` instead
-(`slider.impossible`).
+(`slider.impossible`). A threshold of attraction that is blank because of a value attracts nothing
+(INTERACTION-2.5).
 
 **Why.** An attribute the tag doesn't have, or a value it can't read, can do nothing reasonable,
 so it is an error: a misspelled keyword is the same mistake as a misspelled attribute, and as easy
