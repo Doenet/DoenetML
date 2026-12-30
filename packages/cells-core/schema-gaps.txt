@@ -15,7 +15,6 @@
 
 # Tags.
 <asList>                           #2957  retired by LISTS-1.1: removed-in-0.8.md
-<else>                             #3052  a branch its parent reads: the export lists types
 
 # Matching and cardSort (#3349): what the first cut leaves out.
 
@@ -28,7 +27,7 @@
 # Every public property and attribute of the shared tags: a name no tag has,
 cobwebPolyline@rotationHandleVertices #2866  accepted: it says how a whole shape turns or scales, and a cobweb moves by one vertex: inert on the current core
 *@z                                #2866  accepted: an endpoint and an equilibrium point are points of a two-dimensional graph, their z the blank (endpoint, equilibriumPoint)
-*.conditionSatisfied               #2866  ADR 0017: a case's name names no component (case only)
+*.conditionSatisfied               #2866  ADR 0017: a case's name names no component (case only); an else has none (conditionalContent.else-no-condition)
 *.effectiveRenderer                #4057  removed in 0.8: removed-in-0.8.md, a reference to it the error doenet-e0106
 *.f                                #4057  removed in 0.8: removed-in-0.8.md, a reference to it the error doenet-e0106
 *.fs                               #4057  removed in 0.8: removed-in-0.8.md, a reference to it the error doenet-e0106
@@ -57,6 +56,14 @@ case.hide                          #2866  ADR 0017: a case's name names no compo
 case.hidden                        #2866  ADR 0017: a case's name names no component
 case.disabled                      #2866  ADR 0017: a case's name names no component
 case.isResponse                    #2866  ADR 0017: a case's name names no component
+else.styleNumber                   #2866  ADR 0017: an else's name names no component, as a case's
+else.fixed                         #2866  ADR 0017: an else's name names no component, as a case's
+else.fixLocation                   #2866  ADR 0017: an else's name names no component, as a case's
+else.hide                          #2866  ADR 0017: an else's name names no component, as a case's
+else.hidden                        #2866  ADR 0017: an else's name names no component, as a case's
+else.disabled                      #2866  ADR 0017: an else's name names no component, as a case's
+else.isResponse                    #2866  ADR 0017: an else's name names no component, as a case's
+else@condition                     #3869  conditionalContent.else-no-condition: an else has no condition, an error at it (e0004)
 clampFunction@extrema              #2866  accepted: the current core declares it and never gives it a value
 clampFunction@maxima               #2866  accepted: the current core declares it and never gives it a value
 clampFunction@minima               #2866  accepted: the current core declares it and never gives it a value
@@ -88,14 +95,10 @@ controlVectors.displayDigits       #2866  accepted: nothing displays a <controlV
 controlVectors.displaySmallAsZero  #2866  accepted: nothing displays a <controlVectors>, and the current core gives one value per vector
 controlVectors.padZeros            #2866  accepted: nothing displays a <controlVectors>, and the current core gives one value per vector
 controlVectors.unordered           #2866  accepted: a list setting that changes no curve on the current core
-convertSetToList@assumptions       #2866  loud: refused where written; to wire under a full simplify (orchestrator, C5)
-convertSetToList.assumptions       #2866  loud: refused where written; to wire under a full simplify (orchestrator, C5)
 electronConfiguration@expand       #2866  accepted: the current core multiplies the orbitals out, 4p^3 s^4 for no configuration
 electronConfiguration@simplify     #2866  accepted: the current core multiplies the orbitals out, 4p^3 s^4 for no configuration
 evaluate@assumptions               #2866  loud: refused where written; to wire under a full simplify (orchestrator, C5)
 evaluate.assumptions               #2866  loud: refused where written; to wire under a full simplify (orchestrator, C5)
-extractMath@assumptions            #2866  loud: refused where written; to wire under a full simplify (orchestrator, C5)
-extractMath.assumptions            #2866  loud: refused where written; to wire under a full simplify (orchestrator, C5)
 extractMath@parseScientificNotation #2866  accepted: the current core declares it and never reads it: its text is read without scientific notation
 ionicCompound@atomicNumber         #2866  accepted: the current core declares it and never reads it (a compound reads its ions')
 ionicCompound@charge               #2866  accepted: the current core declares it and never reads it (a compound reads its ions')
@@ -105,8 +108,6 @@ matrix.x                           #2866  accepted: LISTS-1.3, a matrix has no c
 matrix.y                           #2866  accepted: LISTS-1.3, a matrix has no coordinates
 parabola@flipFunction              #5111  accepted: DIAGNOSTICS-2.8, a parabola has no flipFunction (docs/tags/parabola.md)
 parabola.flipFunction              #5111  accepted: DIAGNOSTICS-2.8, a parabola has no flipFunction (docs/tags/parabola.md)
-periodicSet@assumptions            #2866  loud: refused where written; to wire under a full simplify (orchestrator, C5)
-periodicSet.assumptions            #2866  loud: refused where written; to wire under a full simplify (orchestrator, C5)
 periodicSet@format                 #2866  accepted: the current core declares it and never reads it: a periodic set parses no text
 periodicSet@unordered              #2866  accepted: the current core deletes a periodic set's unordered
 piecewiseFunction.text             #2866  accepted: the current core declares it and shows a blank (its formula gives no text); refused where read (C5)

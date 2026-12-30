@@ -712,6 +712,18 @@ pub fn schema() -> Value {
             }));
         }
     }
+    // An `<else>`, a case with no condition of its own: a case's
+    // element without `condition` (conditionalContent.else-no-condition).
+    if !elements.iter().any(|e| e["name"] == "else")
+        && let Some(case) = elements.iter().find(|e| e["name"] == "case")
+    {
+        let mut other = case.clone();
+        other["name"] = json!("else");
+        if let Some(attrs) = other["attributes"].as_array_mut() {
+            attrs.retain(|a| a["name"] != "condition");
+        }
+        elements.push(other);
+    }
     // A tag a parent alone reads, as one of its own types (a matching's
     // `<response>`, `child_types`): its element, with what that type
     // accepts and what a reference reads of it.
