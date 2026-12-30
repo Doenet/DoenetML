@@ -893,7 +893,7 @@ expectedFailures:
 
 ```yaml case
 name: a choice disabled by a reference, or by a comparison, follows it
-principle: ATTRIBUTES-1.2
+principle: [ATTRIBUTES-1.2, ATTRIBUTES-1.3]
 doenetML: |
     <booleanInput name="z"/><number name="n">1</number>
     <choiceInput name="ci"><choice name="c" disabled="$z">p</choice><choice>q</choice></choiceInput>

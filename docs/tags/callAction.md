@@ -582,7 +582,7 @@ expectedFailures:
 
 ```yaml case
 name: a copy of a list added to a section an extend shows keeps its values when an action changes the list
-principle: COPIES-1.1
+principle: [COPIES-1.2, REFERENCES-1.9]
 doenetML: |
     <section name="g"><p>a</p></section>
     <section name="h" extend="$g"/>

@@ -3590,7 +3590,7 @@ expectedFailures:
 
 ```yaml case
 name: no older count name names anything on a list, of points or of vectors either
-principle: [NAMES-1.7, DIAGNOSTICS-2.3]
+principle: DIAGNOSTICS-2.3
 doenetML: |
     <list type="number" name="n">1 2 3</list><list type="point" name="pp">(1,2) (3,4)</list><list type="vector" name="v">(1,2)</list>
     <p name="p">$n.numValues|$pp.numPoints|$pp.numValues|$v.numVectors|$n.numComponents|$pp.numComponents</p>
