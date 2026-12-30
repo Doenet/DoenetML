@@ -121,9 +121,10 @@ of them separate the entries by the same rule:
   reference written with no space beside text or another reference is part of
   the same entry: `<list>2$a</list>{:dn}` is one entry, 2 times the value of
   `$a`, while `<list>2 $a</list>{:dn}` is two. In a `<list>{:dn}`, the editor
-  points out such an entry with a hint. In `<sum>{:dn}` and the other
-  operators too, write a space or a comma between references:
-  `<sum>$a $b</sum>{:dn}`.
+  points out such an entry with a hint. In `<sum>{:dn}`, `<sort>{:dn}` and
+  the other tags that work on a list, it is safest to separate references with
+  commas and to write an expression in a tag of its own:
+  `<sum>$a, $b, <number>2$a</number></sum>{:dn}`.
 * **A tag is an entry of its own.** Outside brackets, a tag never joins what is
   beside it, with or without a space: `<list>2<math>x</math></list>{:dn}` is the
   two entries 2 and `x`. To use a tag in an expression, write the whole

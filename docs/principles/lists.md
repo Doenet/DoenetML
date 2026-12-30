@@ -6911,12 +6911,11 @@ expect: { shows: "0 0" }
 ### LISTS-1.6: a list written as text is split by one rule: commas if there is one, spaces otherwise
 
 **Rule.** Every list written as text (a `<list>`, an attribute made as a list such as `vertices`
-or `exclude`, a `<select>`'s options, a repeat's `for`, the operands of an operator, a grid,
-variant names) is split the same way. An operator on several items, and every other tag that
-computes over several (`<sum>`, `<max>`, `<count>`, `<and>`, `<sort>`, `<tally>`, `<indexOf>`,
-`<sortIndices>`, …), splits what is written in it exactly as a `<list>` does: `<sum>$a $b</sum>`
-adds two operands, `<sum>$a$b 7</sum>` the product `$a$b` and 7, and `<sum>$a $b, 2</sum>`, with its
-comma, the product and 2. The rule:
+or `exclude`, a `<select>`'s options, a repeat's `for`, a grid, variant names) is split the same way.
+So is what is written in an operator on several items, and in every other tag that computes over
+several (`<sum>`, `<max>`, `<count>`, `<and>`, `<sort>`, `<tally>`, `<indexOf>`, `<sortIndices>`, …):
+`<sum>$a $b</sum>` adds two operands, `<sum>$a$b 7</sum>` the product `$a$b` and 7, and
+`<sum>$a $b, 2</sum>`, with its comma, the product and 2. The rule:
 
 - **the separator:** if the text has a comma outside brackets, commas separate the entries and the
   spaces around each are trimmed. Otherwise spaces separate them, a run of spaces counting as one.
@@ -6937,16 +6936,15 @@ comma, the product and 2. The rule:
 - **references with nothing between them are one entry,** read as the list's type reads them: in
   maths or numbers `$a$b` is the product, in texts the two texts joined, and in booleans no
   boolean, so `false`, with an error at each (boolean.content);
-- **a tag outside brackets is an entry of its own,** and ends what is on either side of it, as a
-  separator would, with or without a space or a comma beside it. The text and the references
-  between tags are split by this rule: with `a` 3 and `b` 5, `$a<number>7</number>$a$b` is three
-  entries, 3, 7 and the product. One comma outside brackets anywhere in the list's text still
-  chooses commas for all of it. A comma between a tag and what is next to it only separates the two:
-  `<number>7</number><number>6</number>, 2` is 7, 6 and 2. As without tags, two commas in a row, or
-  one at either end of the list, make an empty entry: `<math>a</math>,, x` is three entries, and
-  `<math>a</math>,` two. Inside brackets a tag splits nothing: `(<number>7</number>, 2) 5` is two
-  entries. Which tags are several items, such as a `<sequence>`, one, such as a `<group>` of several,
-  or none: LISTS-2.5;
+- **a tag outside brackets is an entry of its own,** with or without a space or a comma beside it.
+  It separates what is on either side of it, and the text and the references between tags are split
+  by this rule: with `a` 3 and `b` 5, `$a<number>7</number>$a$b` is three entries, 3, 7 and the
+  product. One comma outside brackets, anywhere in the list, still chooses commas for all of it. A
+  single comma between a tag and what is next to it adds no entry:
+  `<number>7</number><number>6</number>, 2` is 7, 6 and 2. Two commas in a row, or one at either end
+  of the list, make an empty entry, as they do without tags: `<math>a</math>,, x` is three entries,
+  and `<math>a</math>,` two. Inside brackets a tag splits nothing: `(<number>7</number>, 2) 5` is
+  two entries. A tag may also be several entries, as a `<sequence>` is, or none (LISTS-2.5);
 - **an entry that can't be a value on its own is a warning** at load, at the entry: in a list of
   maths or numbers split by spaces, an entry that is only an operator (`/`, `+`, `=`) or otherwise
   half an expression. So it is where a tag splits the expression, as `/2` in
@@ -6992,14 +6990,15 @@ warning, a grid's at the whole graph), #5045 (the cells core splits the lists of
 `<variantControl>` at spaces, also when they have commas), #5234 (both cores: a warning, or nothing,
 where the diagnostic is an error at the attribute), #4885, #5686 and #5718 (the cells
 core: with no comma, references with nothing between them, `$a$b`, are an entry each, in a list, in
-a sort or a shuffle, and in an operator), #5717 (the JavaScript core takes each reference in an
-operator as an operand of its own), #1980 and #5725 (the JavaScript core: in a `<sort>` or an
-`<indexOf>`, `$a $b` with text after them is one item, and `$a$b` beside a tag two), #5723 (both
-cores: a tag inside brackets breaks them up, or is refused), #4704 and #5724 (the cells core: an
-entry that is half an expression has no warning, and is an error in an operator), #4726 (the cells
-core refuses a comparison as an operand of a logical operator). Open: what references to objects
-with nothing between them are (`<sort>$P$Q</sort>` of points, `<intersection>$l$m</intersection>`
-of lines).
+a sort or a shuffle, and in an operator), #5717 (the JavaScript core takes each reference in a math
+or boolean operator as an operand of its own), #1980 and #5725 (the JavaScript core: in a tag that
+orders, finds or counts, such as a `<sort>` or an `<indexOf>`, `$a $b` with text beside them is one
+item, and `$a$b` with a tag beside them and no text two), #5723 (both cores: a tag inside brackets
+breaks them up, or is refused, and on the JavaScript core so does a reference in an operator), #4704
+and #5724 (the cells core: an entry that is half an expression has no warning, and is an error in an
+operator), #4726 (the cells core refuses a comparison as an operand of a logical operator). Open:
+what references to objects with nothing between them are (`<sort>$P$Q</sort>` of points,
+`<intersection>$l$m</intersection>` of lines).
 
 **Cases.**
 
@@ -7353,6 +7352,23 @@ expectedFailures:
 ```
 
 ```yaml case
+name: in a tag that finds, counts or orders, references with a space between them are two items, with text beside them too
+doenetML: |
+    <setup><number name="x">3</number><number name="y">5</number></setup>
+    <p name="p"><sort type="number">$x $y 7</sort>|<indexOf target="7">$x $y 7</indexOf>|<tally>$x $y 7</tally></p>
+    <p name="q"><sortIndices>$x $y 7</sortIndices>|<argMax>$x $y 7</argMax></p>
+expect:
+    showsOf: [{ name: p, shows: "3, 5, 7|3|1, 1, 1" }, { name: q, shows: "1, 2, 3|3" }]
+expectedFailures:
+    js:
+        ref: "#1980"
+        reason: "with text beside them, the two are one item, their product"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+```
+
+```yaml case
 name: in a tag that finds, counts or orders texts, references with nothing between them are one text
 doenetML: |
     <setup><text name="a">hi</text><text name="b">yo</text></setup>
@@ -7464,8 +7480,10 @@ principle: [LISTS-2.5, PLACEMENT-1.1]
 doenetML: |
     <p name="p"><list>9<sequence from="1" to="2"/>8</list>|<sum>9<sequence from="1" to="2"/>8</sum>|<list>9<list>1 2</list>8</list></p>
     <p name="q"><list>2<group><math>x</math></group>y</list>|<list>2<select><option><math>x</math></option></select>y</list>|<list>2<conditionalContent><case condition="true"><math>x</math></case></conditionalContent>y</list></p>
+    <setup><number name="a">3</number></setup>
+    <p name="r"><list type="number">2<group>$a</group></list>|<list type="number">2$a</list></p>
 expect:
-    showsOf: [{ name: p, shows: "9, 1, 2, 8|20|9, 1, 2, 8" }, { name: q, shows: "2, x, y|2, x, y|2, x, y" }]
+    showsOf: [{ name: p, shows: "9, 1, 2, 8|20|9, 1, 2, 8" }, { name: q, shows: "2, x, y|2, x, y|2, x, y" }, { name: r, shows: "2, 3|6" }]
 ```
 
 ```yaml case
@@ -7483,10 +7501,10 @@ name: references with nothing between them are one entry beside a tag too
 doenetML: |
     <setup><number name="a">3</number><number name="b">5</number></setup>
     <p name="p"><list>$a<number>7</number>$a$b</list></p>
-    <p name="q"><sum>$a<number>7</number>$a$b</sum></p>
+    <p name="q"><sum>$a<number>7</number>$a$b</sum>|<sum>$a $b<number>7</number>2, 4</sum></p>
     <p name="r"><sort type="number"><number>7</number>$a$b</sort></p>
 expect:
-    showsOf: [{ name: p, shows: "3, 7, 15" }, { name: q, shows: "25" }, { name: r, shows: "7, 15" }]
+    showsOf: [{ name: p, shows: "3, 7, 15" }, { name: q, shows: "25|28" }, { name: r, shows: "7, 15" }]
 expectedFailures:
     js:
         ref: "#5717, #5725"
@@ -7552,12 +7570,14 @@ doenetML: |
     <p name="p"><list><math>7</math>/2</list></p>
     <p name="q"><sum><number>7</number>^2</sum></p>
     <p name="r"><list type="text"><number>7</number>/2</list></p>
+    <p name="s"><list><math>7</math>-<math>2</math></list>|<sum><number>7</number>-2</sum></p>
 expect:
     showsOf:
         - { name: p, shows: '7, \frac{＿}{2}' }
         - { name: q, shows: '7 + ＿^{2}' }
         - { name: r, shows: "7, /2" }
-    diagnostics: [{ level: warning, marks: /2 }, { level: warning, marks: ^2 }]
+        - { name: s, shows: "7, -, 2|5" }
+    diagnostics: [{ level: warning, marks: /2 }, { level: warning, marks: ^2 }, { level: warning, marks: "-" }]
 expectedFailures:
     js:
         ref: "#2747"
@@ -7565,12 +7585,14 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "/2"'
             - 'after the load: no warning at "^2"'
+            - 'after the load: no warning at "-"'
     cells:
         ref: "#4704, #5724"
         reason: "no warning in a list, and an error in an operator"
         fails:
             - 'after the load: no warning at "/2"'
             - 'after the load: no warning at "^2"'
+            - 'after the load: no warning at "-"'
             - 'after the load: q shows'
             - 'after the load: unexpected error cells-bad-math at "<sum><number>7</number>^2</sum>"'
 ```
