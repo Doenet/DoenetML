@@ -310,6 +310,17 @@ pub(crate) fn written_variables(
     ctx: &mut PlanCtx<'_, '_>,
     attrs: &Attrs,
 ) -> Result<Vec<Option<Variable>>> {
+    written_variables_at(ctx, attrs, None)
+}
+
+/// [`written_variables`] of a member written at `node` (a field's
+/// function, which the parser makes, moving the field's `variables` to
+/// it): its info is at that node's attribute.
+pub(crate) fn written_variables_at(
+    ctx: &mut PlanCtx<'_, '_>,
+    attrs: &Attrs,
+    node: Option<crate::dast::NodeId>,
+) -> Result<Vec<Option<Variable>>> {
     // Written with nothing in it: an error at it, and the default variable.
     if attrs.variables.is_empty()
         && ctx
@@ -335,12 +346,13 @@ pub(crate) fn written_variables(
         let message = format!(
             "`{name}` is read from `{reference}`, which a reader enters: if they enter other variables than the formula's, or another number of them, what the function gives changes, or is a blank"
         );
-        ctx.info_at_attribute(
-            Some(name),
-            "doenet-i0068",
-            &message,
-            &[("attribute", name.to_string()), ("reference", reference)],
-        );
+        let args = [("attribute", name.to_string()), ("reference", reference)];
+        match node {
+            Some(node) => {
+                ctx.info_at_attribute_of(node, Some(name), "doenet-i0068", &message, &args)
+            }
+            None => ctx.info_at_attribute(Some(name), "doenet-i0068", &message, &args),
+        }
     }
     Ok(out)
 }
