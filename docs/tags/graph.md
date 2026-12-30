@@ -1489,7 +1489,7 @@ expectedFailures:
 
 ```yaml case
 name: a reference to a text that is none of the words, true and false among them, is a warning, and the axis is drawn
-principle: [VALUES-1.4, DIAGNOSTICS-2.2, DIAGNOSTICS-2.8]
+principle: [ATTRIBUTES-1.4, DIAGNOSTICS-2.2]
 doenetML: |
     <text name="w">foo</text><text name="t">true</text><text name="f">false</text><text name="e"></text>
     <graph name="g1" displayXAxis="$w"/>
@@ -1547,7 +1547,7 @@ expectedFailures:
 
 ```yaml case
 name: while a text input holds none of the words, the whole axis is drawn, with an info at load, through a reload
-principle: [VALUES-1.4, DIAGNOSTICS-2.8, DIAGNOSTICS-2.9]
+principle: [ATTRIBUTES-1.4, DIAGNOSTICS-2.9]
 doenetML: |
     <textInput name="t"/>
     <graph name="g" displayXAxis="$t"/>

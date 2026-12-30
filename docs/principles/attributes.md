@@ -512,9 +512,9 @@ count:** `numInputs`, `numOutputs`, `numRows`, `numColumns`, `numIterates`, `num
 `numVertices` and `maxNumber` are values like any other, and `numRows="$n"` gives the matrix more or
 fewer rows as `n` changes. The attributes read when the document loads instead, before any
 reference, are those of TYPES-2.5 and of a `<variantControl>`, the `styleNumber` of a
-`<styleDefinition>` (styleDefinition.style-number) and a `<choiceInput>`'s `inline`
-(REFERENCES-1.11), all written literally, and a selection's parameters, which take only a reference
-the load can read (CHOICES-2.6).
+`<styleDefinition>` (styleDefinition.style-number), a `<choiceInput>`'s `inline`
+(REFERENCES-1.11) and `shuffleOrder` (CHOICES-2.1), all written literally, and a selection's
+parameters, which take only a reference the load can read (CHOICES-2.6).
 
 **Examples.**
 | Written | Result |
@@ -551,6 +551,13 @@ steps:
       name: b
       value: true
       expect: { shows: "[true]" }
+```
+
+```yaml case
+name: a shuffleOrder written with a reference is an error at it
+principle: CHOICES-2.1
+doenetML: <boolean name="b">true</boolean><choiceInput shuffleOrder="$b"><choice>a</choice><choice>b</choice></choiceInput>
+expect: { diagnostics: [{ level: error, marks: 'shuffleOrder="$b"' }] }
 ```
 
 ```yaml case
@@ -666,7 +673,7 @@ a kind reads a reference the same way:
 
 - **A text is one of the words, or it isn't.** Its case and the spaces at its ends don't count. A text
   that says `true` or `false` is none of the words, in any of these attributes. To use one as a
-  boolean, compare it: `grid="$t = true"`.
+  boolean, compare it in a boolean: `<boolean name="b">$t = true</boolean>` and `grid="$b"`.
 - **A text that is none of the words** is read as not written, with a warning at the attribute, or,
   when the text can change, an info there, at load (DIAGNOSTICS-2.2, DIAGNOSTICS-2.9). An empty text is
   such a text, as from a text input a reader hasn't filled in.
@@ -684,8 +691,7 @@ no. Any other takes words only: a size, a position, a line style, or a border in
 
 | Attribute | of | `true` | `false` |
 | --- | --- | --- | --- |
-| `simplify` | `<math>`, `<function>` and the tags that give one, as `<sum>` and `<derivative>` do; `<interval>`, `<subsetOfReals>`, `<periodicSet>`, `<matrix>`, `<evaluate>`, `<substitute>`, `<updateValue>` | `full` | `none` |
-| `simplifyOnCompare` | `<boolean>`, the logical operators and the tests, as `<and>` and `<matchesPattern>`, `<answer>`, `<award>`, `<when>` | `full` | `none` |
+| `simplify`, `simplifyOnCompare` | every tag that has it | `full` | `none` |
 | `sort` | `<selectFromSequence>`, `<selectPrimeNumbers>` | `increasing` | `unsorted` |
 | `grid` | `<graph>` | `medium` | `none` |
 | `displayXAxis`, `displayYAxis` | `<graph>` | `full` | `none` |
@@ -960,6 +966,18 @@ expectedFailures:
             - 'after the load: no warning at "simplify=\"$t\""'
             - 'after the load: no warning at "simplifyOnCompare=\"$t\""'
             - 'after the load: unexpected warning doenet-w0203 at "$f"'
+```
+
+```yaml case
+name: a boolean that compares a text with true decides an attribute that takes words, and follows the text
+doenetML: |
+    <textInput name="t" prefill="true"/><boolean name="b" hide>$t = true</boolean>
+    <graph name="g" grid="$b"/><p name="p"><math simplify="$b">x+x</math></p>
+expect:
+    showsOf: [{ name: p, shows: "2 x" }]
+    renders: { g: { grid: medium } }
+steps:
+    - { do: typeText, name: t, value: "false", expect: { showsOf: [{ name: p, shows: "x + x" }], renders: { g: { grid: none } } } }
 ```
 
 ```yaml case
