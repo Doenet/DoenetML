@@ -963,14 +963,6 @@ impl<'a> Analysis<'a> {
         });
     }
 
-    /// The words of attribute `name` of `n`, read; None when absent or not
-    /// literal.
-    fn words(&self, n: NodeId, name: &str) -> Option<Vec<String>> {
-        let a = self.rd.dast.attr(n, name)?;
-        let text = self.beside_refs(a)?;
-        Some(text.split_whitespace().map(str::to_string).collect())
-    }
-
     /// The text of `<variantControl>` attribute `a` with each reference in
     /// it ignored, as a space: what is written beside one is kept
     /// (CHOICES-2.9). Always some: the `Option` is to read as `attr_text`.
@@ -1386,7 +1378,9 @@ impl<'a> Analysis<'a> {
                     }
                     kept
                 }),
-            seeds: self.words(n, "seeds"),
+            // Split as a list's text is, so `50, 20, 30` is the seeds
+            // `50 20 30` is (LISTS-1.6, #5045).
+            seeds: self.list(n, "seeds"),
             // An empty `variantsToInclude` is ignored, with an error.
             include: self
                 .listed_names(n, "variantsToInclude")

@@ -872,6 +872,30 @@ fn warn_value_indexes(g: &TemplateGraph, k: &mut Constants<'_, '_>, c: CompiledR
     }
 }
 
+/// The macro nodes of reference `p` and of every other reference planned
+/// the same and written the same: a reference written twice in one
+/// expression is walked once, by the first.
+fn same_written(c: CompiledRef<'_>, p: RefId) -> Vec<NodeId> {
+    let plan = &c.plans.refs[p.index()];
+    let written = c.dast.macro_written(plan.node);
+    let mut out = vec![plan.node];
+    for q in &c.plans.refs {
+        if q.node != plan.node
+            && !q.node.is_none()
+            && c.dast.is_macro(q.node)
+            && q.hops == plan.hops
+            && q.steps == plan.steps
+            && q.prop == plan.prop
+            && q.entries == plan.entries
+            && c.dast.macro_written(q.node) == written
+            && !out.contains(&q.node)
+        {
+            out.push(q.node);
+        }
+    }
+    out
+}
+
 /// A literal index past the most picks a select makes, or the most values
 /// a selection draws, where a value gives how many: it can never give
 /// anything (DIAGNOSTICS-2.7), as one past a literal count can't.
@@ -929,9 +953,13 @@ fn check_draw_indexes(
                 let message = format!(
                     "'${written}' names nothing while what it indexes has fewer than {at}, and a reader can change how many it has: it shows a blank then"
                 );
-                let info = Diagnostic::info("doenet-i0054", Some(m), message);
-                if !k.warnings.contains(&info) {
-                    k.warnings.push(info);
+                // At each place the reference is written: one written
+                // twice in an expression is walked once (#5180).
+                for m in same_written(c, p) {
+                    let info = Diagnostic::info("doenet-i0054", Some(m), message.clone());
+                    if !k.warnings.contains(&info) {
+                        k.warnings.push(info);
+                    }
                 }
             }
             continue;

@@ -327,14 +327,6 @@ expect:
         - { level: warning, marks: 'sortByProp="Y"', quotes: ['sortByProp="y"'] }
         - { level: warning, marks: 'sortByProp="Value"', quotes: ['sortByProp="value"'] }
         - { level: warning, marks: 'sortByProp="Y"', quotes: ['sortByProp="y"'] }
-expectedFailures:
-    cells:
-        ref: "#5344"
-        reason: "applied, with no warning"
-        fails:
-            - 'after the load: no warning at "sortByProp=\"X\""'
-            - 'after the load: no warning at "sortByProp=\"Y\""'
-            - 'after the load: no warning at "sortByProp=\"Value\""'
 ```
 
 ```yaml case

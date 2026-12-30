@@ -62,7 +62,8 @@ spec! {
     // which have no entries, is the missing value. It once stopped the core
     // (#3913).
     case "no categories, and a reference to their moments" {
-        doenet r#"<p>a<sampleMultivariateRandomNumber name="s" type="hypergeometric" numDraws="0"/>b</p>
+        // Written empty: one not written at all is an error (#5284).
+        doenet r#"<p>a<sampleMultivariateRandomNumber name="s" type="hypergeometric" numInCategories="" numDraws="0"/>b</p>
                   <p>|$s.means|$s.variances|</p>
                   <number name="n">$s.numItems</number>"#;
         diagnostics["doenet-w0135"]
