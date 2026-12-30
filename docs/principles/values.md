@@ -1076,7 +1076,9 @@ that could show something counts there also while it shows nothing.
 
 **Exceptions.** A tag of one component made from a list or a repeat is an error at load, however
 many items it has (LISTS-1.3, REFERENCES-2.2). In brackets, an empty list adds no items, and in
-an interval it leaves a blank (LISTS-2.9).
+an interval it leaves a blank (LISTS-2.9). An empty list in a `<considerAsResponses>` is one response,
+as a list with entries is, so the count of responses doesn't change as the list fills
+(answer.consider-as-responses).
 
 **Why.** Nothing has no place to keep. A blank stands for a value the author or a reader still has
 to give, so what comes after it must not move when it is given.

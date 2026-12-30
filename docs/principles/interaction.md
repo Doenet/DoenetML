@@ -1358,7 +1358,8 @@ expectedFailures:
 `<updateValue target="$l">` would with that value (ACTIONS-1.4): a list of its own entries takes
 any number of them; a list whose entries come from elsewhere takes the same number, writing each
 through to where it comes from; a list whose whole content is one list passes the entry to it. An
-entry the list can't take (another count where it is fixed, more than `maxNumber`, a `<sequence>`,
+entry the list can't take (a blank or an entry that isn't a number, in a list of numbers; another
+count where it is fixed, more than `maxNumber`, a `<sequence>`,
 even one written `fixed="false"`, a `<collect>`, `<sort>`, `<shuffle>` or `fixed` list) snaps back
 whole, with no diagnostic at the entry. A binding that the DoenetML shows can never take an entry gives,
 at load, the warning of a binding that can never write (INTERACTION-1.1): one to a `fixed` list, a
@@ -1380,7 +1381,8 @@ INTERACTION-1.6.
 
 **Related.** INTERACTION-1.1, ACTIONS-1.4, LISTS-2.5.
 
-**Status.** Known violations: #3178 (the warning at a binding that can never write isn't given).
+**Status.** Known violations: #3178 (the warning at a binding that can never write isn't given), #5688
+(the JavaScript core: a list of numbers takes a blank, or an entry that isn't a number, as `NaN`).
 
 **Cases.**
 
@@ -2000,6 +2002,24 @@ expectedFailures:
         fails:
             - "after step 3 (typeMath): shows"
             - "after step 4 (typeMath): shows"
+```
+
+```yaml case
+name: "a list of numbers refuses, whole, a list with a blank or with an entry that isn't a number"
+principle: INTERACTION-1.1
+doenetML: <list name="l" type="number">1 2 3</list><mathInput name="mi" list>$l</mathInput>
+expect: { shows: "1, 2, 3 [1, 2, 3]" }
+steps:
+    - { do: typeMath, name: mi, value: "4,,6", expect: { shows: "1, 2, 3 [1, 2, 3]" } }
+    - { do: typeMath, name: mi, value: "4,x,6", expect: { shows: "1, 2, 3 [1, 2, 3]" } }
+    - { do: typeMath, name: mi, value: "4,5", expect: { shows: "4, 5 [4, 5]" } }
+expectedFailures:
+    js:
+        ref: "#5688"
+        reason: "the entry becomes `NaN`"
+        fails:
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
 ```
 
 ### INTERACTION-1.6: a change never changes an object's dimension

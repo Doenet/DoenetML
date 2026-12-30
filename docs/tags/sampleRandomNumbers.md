@@ -553,7 +553,9 @@ expectedFailures:
 **Statement.** A `<sampleRandomNumbers>` draws `numSamples` values, one when it isn't written. A
 `numSamples` that isn't a whole number is rounded to the nearest one, a half up, as a sequence's
 `length` is: `numSamples="1.4"` draws one value, `numSamples="2.5"` three, and `numSamples="0.4"`
-none. Parameters that can't be drawn from give as many blanks.
+none. With no `numSamples`, or with `numSamples="1"`, it stands for its one number, whose properties
+work on it, as `$w.value` and `$w.text` (LISTS-1.3). Parameters that can't be drawn from give as many
+blanks.
 
 ```yaml case
 name: a numSamples that isn't whole is rounded to the nearest whole number
@@ -600,6 +602,29 @@ expectedFailures:
             - 'after step 1 (click): unexpected warning doenet-w0126 at "<sampleRandomNumbers name=\"d\"'
             - 'after step 1 (click): unexpected warning doenet-w0129 at "<sampleRandomNumbers name=\"e\"'
             - 'after step 1 (click): unexpected warning doenet-w0165 at "<sampleRandomNumbers name=\"f\"'
+```
+
+```yaml case
+name: one that samples or selects one value has the properties of its number
+principle: [LISTS-1.3, CHOICES-1.8]
+doenetML: |
+    <sampleRandomNumbers name="w" type="discreteUniform" from="4" to="4"/>
+    <sampleRandomNumbers name="v" type="discreteUniform" from="5" to="5" numSamples="1"/>
+    <selectRandomNumbers name="s" type="discreteUniform" from="6" to="6"/>
+    <p name="p">$w.value $w.text $w.mean|$v.value $v.text|$s.value $s.text</p>
+expect: { showsOf: [{ name: p, shows: "4 4 4|5 5|6 6" }] }
+expectedFailures:
+    cells:
+        ref: "#5687"
+        reason: "neither property names anything"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error doenet-e0106 at "$w.value"'
+            - 'after the load: unexpected error doenet-e0106 at "$w.text"'
+            - 'after the load: unexpected error doenet-e0106 at "$v.value"'
+            - 'after the load: unexpected error doenet-e0106 at "$v.text"'
+            - 'after the load: unexpected error doenet-e0106 at "$s.value"'
+            - 'after the load: unexpected error doenet-e0106 at "$s.text"'
 ```
 
 ## Reported moments
