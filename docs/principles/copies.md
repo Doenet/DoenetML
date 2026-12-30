@@ -2275,25 +2275,6 @@ expect: &rep
         - { level: warning, marks: '<module name="dw" copyWithState="$d1" k="2"/>', quotes: ["`k`"] }
 steps:
     - { do: reload, expect: *rep }
-expectedFailures:
-    cells:
-        ref: "#4950, #4941"
-        reason: "a copy of a select in a repeat is refused in a copy of what holds the repeat, so it is an error box and its count a blank; and a module attribute reaching a select is no warning on a copyWithState"
-        fails:
-            - 'after the load: cc.p shows'
-            - 'after the load: dc.p shows'
-            - 'after the load: t shows'
-            - 'after the load: u shows'
-            - 'after the load: no warning at "<module name=\"cw\" copyWithState=\"$c1\" k=\"2\"/>"'
-            - 'after the load: no warning at "<module name=\"dw\" copyWithState=\"$d1\" k=\"2\"/>"'
-            - 'after the load: unexpected error cells-banned at "<select name=\"c\" copy=\"$s\" numToSelect=\"$k\"/>"'
-            - 'after step 1 (reload): cc.p shows'
-            - 'after step 1 (reload): dc.p shows'
-            - 'after step 1 (reload): t shows'
-            - 'after step 1 (reload): u shows'
-            - 'after step 1 (reload): no warning at "<module name=\"cw\" copyWithState=\"$c1\" k=\"2\"/>"'
-            - 'after step 1 (reload): no warning at "<module name=\"dw\" copyWithState=\"$d1\" k=\"2\"/>"'
-            - 'after step 1 (reload): unexpected error cells-banned at "<select name=\"c\" copy=\"$s\" numToSelect=\"$k\"/>"'
 ```
 
 ```yaml case
