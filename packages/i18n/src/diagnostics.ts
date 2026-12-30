@@ -579,6 +579,7 @@ export const CELLS_DIAGNOSTIC_CODES = {
         "region-between-curves-needs-two-functions",
     "cells-fit-data-from-input": "fit-data-from-input",
     "cells-input-may-be-held": "input-may-be-held",
+    "cells-intersection-objects-vary": "intersection-objects-vary",
     "cells-renamed-prop": "reference-renamed-property",
     "cells-radius-follows-drag": "radius-follows-drag",
     "cells-repeat-count-reads-iterations": "repeat-count-reads-iterations",

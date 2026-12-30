@@ -7265,8 +7265,9 @@ impl<'a> PlanCtx<'_, 'a> {
 
     /// A reference to item `k` (1-based) of the collection `p` names by a
     /// path of names alone, read whole: `$r[k]` of a repeat (a structural
-    /// sequence among them), `$c[k]` of a collect; the missing value past
-    /// its count. None for anything else.
+    /// sequence among them), `$c[k]` of a collect, the missing value past
+    /// its count; the `k`th component of a group of several elements
+    /// ([`Self::held_by_group`]), None past them. None for anything else.
     pub(crate) fn item_ref(&mut self, p: RefId, k: usize) -> Option<RefId> {
         let r = &self.p.ar.refs[p.index()];
         if r.prop.is_some() || !r.entries.is_empty() {
@@ -7277,6 +7278,12 @@ impl<'a> PlanCtx<'_, 'a> {
         let step = match self.p.rd.referent_row(rt, x).body {
             Body::Repeat { .. } => Step::Iter(index),
             Body::Collect { .. } => Step::Item(Collection::Gathered, index),
+            _ if rt == self.p.rd.template_up(self.t, r.hops) => {
+                match self.p.rd.group_components(rt, x)?.get(k.checked_sub(1)?)? {
+                    Child::Elem(y) => Step::Elem(*y),
+                    _ => return None,
+                }
+            }
             _ => return None,
         };
         let mut plan = r.clone();

@@ -74,6 +74,16 @@ fn figure(
         ListPiece::Text(t) => return Ok(Err(format!("`{t}`"))),
         ListPiece::Math(_) => return Ok(Err("math text".to_string())),
     };
+    figure_of(ctx, r, None)
+}
+
+/// What reference `r` names, read as a figure, with its cells: as one of
+/// type `ty` where that is known only so (a collect's item).
+fn figure_of(
+    ctx: &mut PlanCtx<'_, '_>,
+    r: RefId,
+    ty: Option<ComponentType>,
+) -> Result<std::result::Result<(Figure, Vec<Source>), String>> {
     let props = |ctx: &mut PlanCtx<'_, '_>, names: &[&'static str]| -> Result<Vec<Source>> {
         names
             .iter()
@@ -82,8 +92,8 @@ fn figure(
     };
     // A polygon's vertices, a static sequence: as many as it is given, a
     // triangle's three and a rectangle's four however they are given.
-    let (fixed, closed) = match ctx.reference_type(r)? {
-        Some(ComponentType::Line) => {
+    let (fixed, closed) = match ty.map_or_else(|| ctx.reference_type(r), |t| Ok(Some(t)))? {
+        Some(ComponentType::Line | ComponentType::BestFitLine) => {
             return Ok(Ok((
                 Figure::Line { segment: false },
                 props(ctx, &LINE_PROPS)?,
@@ -135,6 +145,108 @@ fn figure(
     Ok(Ok((Figure::Poly { n: n as u8, closed }, cells)))
 }
 
+/// An object an intersection holds: one it names, or one of a group or a
+/// repeat it names (`within`), of type `ty` where only that says it; or
+/// the first of a collection whose count a value decides.
+enum Object {
+    One {
+        r: RefId,
+        within: Option<RefId>,
+        ty: Option<ComponentType>,
+    },
+    Live {
+        count: RefId,
+        items: Vec<RefId>,
+        ty: Option<ComponentType>,
+    },
+}
+
+/// The info where how many objects it holds can change.
+const VARIES: &str = "cells-intersection-objects-vary";
+const VARIES_MESSAGE: &str =
+    "How many objects this intersection holds can change: while it is not two, it has no points.";
+
+/// The objects reference `r` names: the components of a group, of a
+/// repeat or of a collect, or the one it names.
+fn objects_of(ctx: &mut PlanCtx<'_, '_>, r: RefId) -> Result<Vec<Object>> {
+    let one = |r, within, ty| Object::One { r, within, ty };
+    if ctx.reference_type(r)?.is_some_and(is_figure) {
+        return Ok(vec![one(r, None, None)]);
+    }
+    if let Some((n, _)) = ctx.held_by_group(r) {
+        return Ok((1..=n)
+            .map(|k| match ctx.item_ref(r, k) {
+                Some(q) => one(q, Some(r), None),
+                None => one(r, None, None),
+            })
+            .collect());
+    }
+    if let Some((ty, Some(items))) = ctx.repeat_objects(r, MOST) {
+        return Ok(items
+            .into_iter()
+            .map(|q| one(q, Some(r), Some(ty)))
+            .collect());
+    }
+    if let Some((count, items)) = ctx.live_repeat_objects(r, 2) {
+        let ty = ctx.repeat_objects(r, MOST).map(|(ty, _)| ty);
+        return Ok(vec![Object::Live { count, items, ty }]);
+    }
+    // A collect's count is its source's, a value; of the type it names.
+    let collected = ctx
+        .ref_written_text(r, "componentType")
+        .and_then(|t| ComponentType::from_tag(t.trim()));
+    if let Some(ty) = collected
+        && let Some(count) = ctx.items_count(r)
+        && let Some(items) = (1..=2)
+            .map(|k| ctx.item_ref(r, k))
+            .collect::<Option<Vec<_>>>()
+    {
+        return Ok(vec![Object::Live {
+            count,
+            items,
+            ty: Some(ty),
+        }]);
+    }
+    Ok(vec![one(r, None, None)])
+}
+
+/// The most objects of a repeat read: past two it has no points.
+const MOST: usize = 8;
+
+/// No points, where how many objects it holds varies in a way not read:
+/// a warning.
+fn varying(ctx: &mut PlanCtx<'_, '_>, author_hide: Wire) -> ElemWiring {
+    ctx.warn_with(
+        LIMIT,
+        "an intersection of objects whose number varies, beside others, is not supported",
+        &limit_args(ctx.component_type().tag(), None),
+    );
+    let mut wiring = ElemWiring::with_list(ComponentType::Intersection, 0);
+    wiring.set_list(Vec::new());
+    wiring.set_hides(Vec::new());
+    wiring.set_planned(Planned {
+        numPoints: Wire::constant(0.0),
+        hide: author_hide,
+    });
+    wiring
+}
+
+/// Whether an intersection reads a component of type `t` as a figure.
+fn is_figure(t: ComponentType) -> bool {
+    matches!(
+        t,
+        ComponentType::Line
+            | ComponentType::BestFitLine
+            | ComponentType::LineSegment
+            | ComponentType::Circle
+            | ComponentType::RegularPolygon
+            | ComponentType::Polygon
+            | ComponentType::Polyline
+            | ComponentType::Triangle
+            | ComponentType::Rectangle
+    )
+}
+
 /// Plans where the two figures its children name meet: none (no points)
 /// when they name fewer than two, and, with a warning, when they name
 /// more or something that is no figure.
@@ -151,15 +263,16 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         });
         wiring
     };
-    if attrs.children.len() > 2 {
-        ctx.warn(TOO_MANY.0, TOO_MANY.1);
-        return Ok(none(author_hide));
-    }
-    let mut figures = Vec::with_capacity(2);
+    // The objects: those it names, and those of a group, a repeat or a
+    // collect it names, in order (intersection.items).
+    let mut objects: Vec<Object> = Vec::new();
     for piece in &attrs.children {
-        match figure(ctx, piece)? {
-            Ok(f) => figures.push(f),
-            Err(what) => {
+        let r = match piece {
+            ListPiece::Reference(r) | ListPiece::Element(r) => *r,
+            _ => {
+                let Err(what) = figure(ctx, piece)? else {
+                    unreachable!("text is no figure")
+                };
                 ctx.warn_with(
                     LIMIT,
                     &format!(
@@ -170,7 +283,86 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 );
                 return Ok(none(author_hide));
             }
+        };
+        objects.extend(objects_of(ctx, r)?);
+    }
+    let mut figures = Vec::with_capacity(2);
+    let mut found = 0;
+    let mut live = None;
+    let mut unread = None;
+    for object in objects {
+        let (r, within, ty) = match object {
+            Object::One { r, within, ty } => (r, within, ty),
+            Object::Live { count, items, ty } => {
+                if live.is_some() || found > 0 {
+                    return Ok(varying(ctx, author_hide));
+                }
+                for r in items {
+                    match figure_of(ctx, r, ty)? {
+                        Ok(f) => figures.push(f),
+                        Err(_) => return Ok(varying(ctx, author_hide)),
+                    }
+                }
+                live = Some(count);
+                continue;
+            }
+        };
+        if live.is_some() {
+            return Ok(varying(ctx, author_hide));
         }
+        match figure_of(ctx, r, ty)? {
+            Ok(f) => {
+                found += 1;
+                figures.push(f);
+            }
+            // An object whose type isn't told (one a conditional shows):
+            // counted, and none is read.
+            Err(what) if ty.is_none() && ctx.reference_type(r)?.is_none() => {
+                found += 1;
+                unread = Some(what);
+            }
+            // Another tag does nothing, a warning at it or at the
+            // reference to it (DIAGNOSTICS-2.1).
+            Err(what) => {
+                let at = ctx.piece_written(within.unwrap_or(r)).map(|w| w.0);
+                let message = format!(
+                    "Invalid children for `<intersection>`: Found invalid children: {what}"
+                );
+                let args = [
+                    ("componentType", "intersection".to_string()),
+                    ("children", what.clone()),
+                    ("rowOfTabular", "false".to_string()),
+                ];
+                match at {
+                    Some(node) => {
+                        ctx.warn_at_attribute_of(node, None, "doenet-w0107", &message, &args);
+                    }
+                    None => {
+                        ctx.warn_with("doenet-w0107", &message, &args);
+                    }
+                }
+            }
+        }
+    }
+    // Two objects as a collection's count a reader's values decide is
+    // (intersection.items): an info at load (DIAGNOSTICS-2.9).
+    if live.is_some() && !ctx.content_refs_reading_an_input().is_empty() {
+        ctx.info_at_attribute(None, VARIES, VARIES_MESSAGE, &[]);
+    }
+    if found > 2 {
+        ctx.warn(TOO_MANY.0, TOO_MANY.1);
+        return Ok(none(author_hide));
+    }
+    if let Some(what) = unread {
+        ctx.warn_with(
+            LIMIT,
+            &format!(
+                "an intersection of {what} is not supported: only of two lines, \
+                 line segments, circles, polygons or polylines"
+            ),
+            &limit_args(ctx.component_type().tag(), None),
+        );
+        return Ok(none(author_hide));
     }
     // Fewer than two items: no intersection, as in the current core.
     let Ok([(a, ca), (b, cb)]) = <[_; 2]>::try_from(figures) else {
@@ -194,7 +386,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     let args = ca.into_iter().chain(cb).map(|s| wiring.hidden(s)).collect();
     let out = wiring.hidden_vector(op, args);
-    let count = out[2 * cap];
+    let mut count = out[2 * cap];
+    // While a collection holds other than two objects there are no points.
+    if let Some(n) = live {
+        let n = wiring.hidden(Source::reference(n));
+        let two = wiring.hidden(Source::computed_k(OpSpec::Eq, n, 2.0));
+        count = wiring.hidden(Source::computed(OpSpec::Mul, vec![count, two]));
+    }
     wiring.set_list(
         (0..cap)
             .map(|k| [Wire::own(out[2 * k]), Wire::own(out[2 * k + 1])])

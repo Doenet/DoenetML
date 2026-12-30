@@ -949,6 +949,7 @@ export type MessageKey =
     | "shape-reader-can-unmake"
     | "input-may-be-held"
     | "fit-data-from-input"
+    | "intersection-objects-vary"
     | "radius-follows-drag"
     | "radius-from-dragged-point"
     | "point-blank-coordinate"
@@ -2025,6 +2026,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "shape-reader-can-unmake",
     "input-may-be-held",
     "fit-data-from-input",
+    "intersection-objects-vary",
     "radius-follows-drag",
     "radius-from-dragged-point",
     "point-blank-coordinate",

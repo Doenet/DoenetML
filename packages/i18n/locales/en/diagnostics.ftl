@@ -4242,6 +4242,10 @@ input-may-be-held = This input changes nothing while the graph's `fixAxes` holds
 # A <bestFitLine>'s data read a point a coordinate of which a reader enters.
 fit-data-from-input = `data` is read from what a reader enters. While a point there has a coordinate that is no number, it is left out of the fit.
 
+# An <intersection> of the objects of a repeat or a collect, whose number
+# a value a reader sets decides: it has points only while there are two.
+intersection-objects-vary = How many objects this intersection holds can change: while it is not two, it has no points.
+
 # A circle's radius reads its own center or through points, which a reader
 # can drag; $through is `true` where it has points to go through.
 radius-follows-drag =
