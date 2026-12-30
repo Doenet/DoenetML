@@ -1214,7 +1214,10 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                 props: Some(|r, c| {
                     let (rows, columns) = (r.num(c, "numRows"), r.num(c, "numColumns"));
                     // Shown unless written false: the core's default (`echo("true")`).
-                    let show = super::graph::flag_or(r.doc, c, "showSizeControls", true);
+                    // Bound to a vector or a matrix, whose size can't
+                    // change, they aren't drawn (#5249).
+                    let show = super::graph::flag_or(r.doc, c, "showSizeControls", true)
+                        && !(prop_cell(r.doc, c, "sizeFixed").is_some() && r.bool(c, "sizeFixed"));
                     let width = box_width(r, c);
                     let mut out = input_with(
                         r,

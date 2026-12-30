@@ -6,7 +6,7 @@ its rows and columns follow what is typed: cells 37 · essential 8 · constant 1
 a resize keeps what was typed by row and column: cells 22 · essential 5 · constant 11 · instrs 6 · components 4
 a size that follows an input, which a resize writes: cells 33 · essential 10 · constant 14 · instrs 9 · components 3
 bound to a value, its boxes are the value's entries: cells 40 · essential 10 · constant 17 · instrs 13 · components 7
-bound to a matrix, typing writes its entry: cells 74 · essential 10 · constant 29 · instrs 35 · components 23
+bound to a matrix, typing writes its entry: cells 75 · essential 10 · constant 30 · instrs 35 · components 23
 bound to math text of a matrix, a resize writes it: cells 40 · essential 4 · constant 17 · instrs 19 · components 10
 bound to a tuple, typing writes its entry, and a resize only what holds one: cells 33 · essential 4 · constant 17 · instrs 12 · components 7
 bound, it remembers its largest grid: cells 40 · essential 10 · constant 17 · instrs 13 · components 7

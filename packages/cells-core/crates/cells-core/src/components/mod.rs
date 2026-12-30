@@ -3858,7 +3858,10 @@ mod tests {
         // at times (`$cc.n`) by the type its cases share (#5460).
         // `referent_attr_reads_an_input`: an evaluation of a function whose
         // `numInputs` a reader decides is an info at load (#5383).
-        const PLAN_CTX_METHODS: usize = 377;
+        // `matrix_input_fixed_bound` and `ref_matrix_input_fixed_bound`: a
+        // matrix input bound to a vector or a matrix keeps their size, and
+        // an action on it is an error at load (#5249).
+        const PLAN_CTX_METHODS: usize = 379;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

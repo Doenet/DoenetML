@@ -6091,6 +6091,28 @@ impl<'a> PlanCtx<'_, 'a> {
         crate::compile::tuple_dims(&text)
     }
 
+    /// The tag of the `<vector>` or `<matrix>` this element, a matrix
+    /// input, is bound to, whose size it keeps (#5249).
+    pub(crate) fn matrix_input_fixed_bound(&self) -> Option<&'static str> {
+        self.p.rd.matrix_input_fixed_bound(self.t, self.e)
+    }
+
+    /// The tag of the `<vector>` or `<matrix>` the matrix input that `p`
+    /// names, whole or one of its props, is bound to (#5249): the size of
+    /// what is bound can't change, and nor can the input's.
+    pub(crate) fn ref_matrix_input_fixed_bound(&self, p: RefId) -> Option<&'static str> {
+        let r = &self.p.ar.refs[p.index()];
+        if !r.entries.is_empty() || !r.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+            return None;
+        }
+        let Some(&Step::Elem(last)) = r.steps.last() else {
+            return None;
+        };
+        let t = self.p.rd.template_up(self.t, r.hops);
+        let (t, last) = self.written_at(t, last);
+        self.p.rd.matrix_input_fixed_bound(t, last)
+    }
+
     /// Whether `p` names a `<matrixInput>` that keeps its size: its
     /// `showSizeControls` is `false` as written (#5179, ACTIONS-1.4).
     pub(crate) fn ref_is_fixed_size_matrix(&self, p: RefId) -> bool {

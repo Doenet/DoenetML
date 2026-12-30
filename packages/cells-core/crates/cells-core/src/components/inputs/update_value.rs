@@ -89,6 +89,40 @@ fn wrong_dimension(found: usize, expected: usize) -> crate::error::Error {
     )
 }
 
+/// The size of literal math `text` read as a matrix input reads a value
+/// (a tuple a column), where it reads.
+fn literal_matrix_size(text: &str) -> Option<(u32, u32)> {
+    let text = text.trim();
+    if text.is_empty() {
+        return None;
+    }
+    let tree = super::literal_math(text, &crate::sym::ParseOpts::default()).ok()?;
+    let mut engine = crate::sym::Engine::new();
+    let h = engine.import(&tree);
+    Some(engine.matrix_size(h))
+}
+
+/// The size of the matrix input `p` names, as written: its `numRows` and
+/// `numColumns` where written as whole numbers, else its prefill's, else 1
+/// by 1. None where any of them is not literal.
+fn written_matrix_size(ctx: &PlanCtx<'_, '_>, p: RefId) -> Option<(u32, u32)> {
+    let prefill = match ctx.ref_attr_written(p, "prefill")? {
+        Some(text) => literal_matrix_size(&text)?,
+        None => (1, 1),
+    };
+    let count = |name: &str, of_prefill: u32| match ctx.ref_attr_written(p, name)? {
+        Some(text) => {
+            let n: f64 = text.trim().parse().ok()?;
+            (n.is_finite() && n >= 0.0).then(|| n.round() as u32)
+        }
+        None => Some(of_prefill),
+    };
+    Some((
+        count("numRows", prefill.0)?,
+        count("numColumns", prefill.1)?,
+    ))
+}
+
 /// Its target and new value, read as a table's attributes are, and what
 /// presses it.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
@@ -205,6 +239,54 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 "its target `{target}` holds several components, and an action changes one. Write the one to change, as {shown}."
             ),
             args,
+        ));
+    }
+    // A matrix input bound to a vector or a matrix keeps their size: a
+    // target that sets it can never act (matrixInput.bound-fixed-size,
+    // #5249, ACTIONS-1.4).
+    if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
+        && ctx
+            .ref_prop_name(*p)
+            .is_some_and(|n| matches!(&*n, "numRows" | "numColumns" | "matrixSize"))
+        && let Some(tag) = ctx.ref_matrix_input_fixed_bound(*p)
+    {
+        let target = ctx
+            .attr_ref_written("target")
+            .unwrap_or_else(|| ctx.ref_shown(*p));
+        return Err(cannot_act(
+            "boundSize",
+            &format!(
+                "`{target}` is the size of the <{tag}> its matrix input is bound to, which can't change."
+            ),
+            vec![("target", target), ("targetType", tag.to_string())],
+        ));
+    }
+    // A matrix input that keeps its size (`showSizeControls="false"`) takes
+    // no matrix of another written as the newValue (#4939, ACTIONS-1.4).
+    if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
+        && ctx.ref_prop_name(*p).is_none()
+        && ctx.ref_is_fixed_size_matrix(*p)
+        && let Some(ChildValue::Text { text, .. }) = attrs.newValue.as_ref().map(|v| &v.value)
+        && let Some(found) = literal_matrix_size(text)
+        && let Some(expected) = written_matrix_size(ctx, *p)
+        && found != expected
+    {
+        let target = ctx
+            .attr_ref_written("target")
+            .unwrap_or_else(|| ctx.ref_shown(*p));
+        let by = |(r, c): (u32, u32)| format!("{r} by {c}");
+        return Err(cannot_act(
+            "matrixSize",
+            &format!(
+                "its newValue is a {} matrix, and `{target}` keeps its size, {}, as its showSizeControls is false.",
+                by(found),
+                by(expected)
+            ),
+            vec![
+                ("target", target),
+                ("found", by(found)),
+                ("expected", by(expected)),
+            ],
         ));
     }
     let mut wiring = ElemWiring::of(ComponentType::UpdateValue);

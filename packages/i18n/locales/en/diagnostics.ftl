@@ -4400,7 +4400,9 @@ answer-inside-math =
 # new value's entry $entry has $found; `noSuchChoice`, $value
 # is the text of no choice; `refused`, the target has `$attribute="false"`;
 # `styleNumberZero`, the newValue is 0 and the target a style number that
-# can't be 0.
+# can't be 0; `boundSize`, the target is the size of a matrix input bound to
+# a $targetType (`vector` or `matrix`); `matrixSize`, the newValue is a
+# matrix of size $found (`3 by 1`) and the target keeps its size $expected.
 action-can-never-act =
     { $reason ->
         [neverShown] This `<{ $componentType }>` can never act: its target is never shown, because its conditions are false as written.
@@ -4432,6 +4434,8 @@ action-can-never-act =
            *[other] { $found } entries
         }, and `{ $target }` takes { $expected }, one for each it reads from elsewhere. Write that many.
         [refused] This `<{ $componentType }>` can never act: `{ $target }` has `{ $attribute }="false"`.
+        [boundSize] This `<{ $componentType }>` can never act: `{ $target }` is the size of the `<{ $targetType }>` its matrix input is bound to, which can't change.
+        [matrixSize] This `<{ $componentType }>` can never act: its `newValue` is a { $found } matrix, and `{ $target }` keeps its size, { $expected }, because it has `showSizeControls="false"`.
         [entryDimension] This `<{ $componentType }>` can never act: the entries of `{ $target }` come from elsewhere, and each keeps its own dimension: entry { $entry } has { $expected } { $expected ->
             [one] coordinate
            *[other] coordinates

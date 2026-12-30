@@ -3202,6 +3202,56 @@ impl<'a> SourceReader<'a> {
 
     /// The one element attribute `attr` of element `x` of template `t`
     /// names whole, by a name.
+    /// The tag of the `<vector>` or `<matrix>` that matrix input `x` of
+    /// template `t` is bound to, by `bindValueTo` or as the one reference
+    /// it holds: its size is theirs, which can't change
+    /// (matrixInput.bound-fixed-size, #5249). None for any other.
+    pub(in crate::compile) fn matrix_input_fixed_bound(
+        &self,
+        t: TemplateId,
+        x: ElemId,
+    ) -> Option<&'static str> {
+        let d = self.dast;
+        let el = self.elem(t, x);
+        if el.node == NodeId::NONE
+            || d.kind(el.node) != NodeKind::Element
+            || !d.str(el.node).eq_ignore_ascii_case("matrixInput")
+        {
+            return None;
+        }
+        let (bt, b) = match self.attr_named(t, x, "bindValueTo") {
+            Some(at) => at,
+            None => {
+                let mut kids = d
+                    .children(el.node)
+                    .iter()
+                    .filter(|&&k| !(d.kind(k) == NodeKind::Text && d.str(k).trim().is_empty()));
+                let (Some(&k), None) = (kids.next(), kids.next()) else {
+                    return None;
+                };
+                if d.kind(k) != NodeKind::Macro || d.macro_has_index(k) {
+                    return None;
+                }
+                let &[name] = d.macro_path(k) else {
+                    return None;
+                };
+                let (hops, e) = self
+                    .lookup_in_doc(t, el.name_scope, name, 0, k)
+                    .ok()
+                    .flatten()?;
+                (self.template_up(t, hops), e)
+            }
+        };
+        // A copy written as a `<vector>` or a `<matrix>` is one too.
+        let bound = self.elem(bt, b);
+        if bound.node == NodeId::NONE {
+            return None;
+        }
+        ["vector", "matrix"]
+            .into_iter()
+            .find(|tag| d.str(bound.node).eq_ignore_ascii_case(tag))
+    }
+
     fn attr_named(&self, t: TemplateId, x: ElemId, attr: &str) -> Option<(TemplateId, ElemId)> {
         let d = self.dast;
         let el = self.elem(t, x);

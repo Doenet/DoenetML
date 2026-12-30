@@ -832,11 +832,10 @@ expectedFailures:
             - 'no error at "<updateValue name=\"u\" target=\"$mv.numRows\" newValue=\"3\"/>"'
     cells:
         ref: "#5249"
-        reason: "no diagnostic at load"
+        reason: "no info at the input, at load"
         fails:
             - 'no info at "<matrixInput name=\"mv\" bindValueTo=\"$v\"/>"'
             - 'no info at "<matrixInput name=\"mm\" bindValueTo=\"$M\"/>"'
-            - 'no error at "<updateValue name=\"u\" target=\"$mv.numRows\" newValue=\"3\"/>"'
 ```
 
 ```yaml case
@@ -859,10 +858,8 @@ expectedFailures:
             - 'after the load: no info at "<matrixInput name=\"b\" bindValueTo=\"$M\"/>"'
     cells:
         ref: "#5249"
-        reason: "they are drawn, and there is no info at load"
+        reason: "no info at the input, at load"
         fails:
-            - 'after the load: renders a: sizeControls'
-            - 'after the load: renders b: sizeControls'
             - 'after the load: no info at "<matrixInput name=\"a\">$v</matrixInput>"'
             - 'after the load: no info at "<matrixInput name=\"b\" bindValueTo=\"$M\"/>"'
 ```
@@ -1384,11 +1381,6 @@ expectedFailures:
             - 'no info at "<updateValue name=\"u2\" target=\"$m2\" newValue=\"$n\"/>"'
             - "after step 2 (typeMath): p shows"
             - "after step 4 (click): p shows"
-    cells:
-        ref: "#5249, #4939"
-        reason: "no error at the action that can never work, at load"
-        fails:
-            - 'no error at "<updateValue name=\"u\" target=\"$m\" newValue=\"(9,9,9)\"/>"'
 ```
 
 ## Errors
