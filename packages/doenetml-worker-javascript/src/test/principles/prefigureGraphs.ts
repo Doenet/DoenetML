@@ -456,13 +456,20 @@ function coveredBy(
 }
 
 /** The numbers PreFigure comes to from the first of a field's `(first, step,
- * last)`, adding steps until it is past the last. */
+ * last)`, adding steps until it is past the last. They drift from the lattice
+ * as it adds, unless the field's function rounds them back to it. */
 function steppedThrough([first, step, last]: number[]): number[] {
     const count = Math.floor((last - first) / step) + 1;
     if (!(step > 0 && count >= 1 && count <= 1e6)) {
         throw Error(`a field's marks at ${written([first, step, last])}`);
     }
-    return Array.from({ length: count }, (_, i) => first + i * step);
+    const numbers: number[] = [];
+    for (let n = first; n <= last; n += step) {
+        // One too large for the step to change it, it adds to forever.
+        if (n + step === n) throw Error(`a field's marks from ${n} by ${step}`);
+        numbers.push(n);
+    }
+    return numbers;
 }
 
 /** What a field draws at each point, by its tag: PreFigure stops at a point

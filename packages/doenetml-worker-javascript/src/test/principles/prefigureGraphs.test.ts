@@ -699,6 +699,20 @@ describe("what a graph's diagram draws", () => {
             marks(field("vector", "(1/x,0)", 'scale="1"'), [[0, 3, null]]),
         ).toEqual([]);
 
+        // It adds up its steps, which come to more than 2 here, where the
+        // function has no value, unless the function rounds them back.
+        const tenths = (f: string) =>
+            `<definition>f(x,y)=${f}</definition><slope-field at="v" function="f" spacings="((0.0,0.1,2.05),(0.0,1.0,1.5))" stroke="red" thickness="3" />`;
+        expect(() => describeOf(tenths("sqrt(2-x)"))).toThrow(
+            /no value at \[2.0000000000000004,0\]/,
+        );
+        expect(marks(tenths("sqrt(2-round(x/0.1)*0.1)"), [[1, 0, 1]])).toEqual(
+            [],
+        );
+        expect(() =>
+            describeOf(field("slope", "1", "", "((1e17,1,1e17),(1,1,2))")),
+        ).toThrow(/marks from 100000000000000000 by 1/);
+
         // PreFigure stops at a point where the function raises an error.
         expect(() => describeOf(field("slope", "sqrt(y)"))).toThrow(
             /nothing from a field on: no value at \[-10,-9\]/,

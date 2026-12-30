@@ -6549,7 +6549,7 @@ principle: vectorField.arrows
 doenetML: |
     <graph name="g" renderer="prefigure">
         <vectorField dx="0.5">(x, 0)</vectorField><vectorField markLength="50">(3, 4)</vectorField>
-        <vectorField><function variables="s t">(t, 0)</function></vectorField>
+        <vectorField normalize><function variables="s t">(t, s)</function></vectorField>
         <vectorField normalize markLength="10">(3y, 4y)</vectorField>
     </graph>
 expect:
@@ -6559,7 +6559,7 @@ expect:
             draws:
                 - { kind: vectorField, marks: [[10, 1, [24, 0]], [-5, 1, [-12, 0]], [1, 1, [2.4, 0]], [0.5, 1, null], [0, 1, null]] }
                 - { kind: vectorField, marks: [[0, 0, [30, 40]], [-3, 7, [30, 40]]] }
-                - { kind: vectorField, marks: [[1, 5, [12, 0]]] }
+                - { kind: vectorField, marks: [[4, 3, [14.4, 19.2]], [-3, 4, [19.2, -14.4]]] }
                 - { kind: vectorField, marks: [[2, 1, [6, 8]], [2, -9, [-6, -8]], [2, 0, null]] }
 ```
 

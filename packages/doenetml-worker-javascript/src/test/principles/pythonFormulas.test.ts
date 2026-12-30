@@ -126,6 +126,7 @@ describe("a formula in a PreFigure diagram", () => {
         "(1,2)^2",
         "sin((1,2))",
         "normalize(1)",
+        "round(1.25, 1)",
         "1e999",
     ])("is an error where PreFigure can't read it: %s", (text) => {
         expect(() => value(text)).toThrow();

@@ -52,9 +52,11 @@ const furthest =
 const max = furthest((a, b) => a > b);
 const min = furthest((a, b) => a < b);
 
-/** A function that makes whole numbers, which Python has none of for an
- * infinity or `NaN`. */
-const whole = (by: (x: number) => number) => (x: number) => {
+/** A function that makes a number whole, which Python can't an infinity or
+ * `NaN`. With a second number, as `round` may have in Python, it is an error:
+ * neither core writes one. */
+const whole = (by: (x: number) => number) => (x: number, places?: number) => {
+    if (places !== undefined) throw Error("rounding to a number of places");
     if (!Number.isFinite(x)) throw new NoValue(`a whole number of ${x}`);
     return by(x);
 };
