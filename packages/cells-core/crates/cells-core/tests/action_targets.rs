@@ -144,8 +144,11 @@ fn a_list_with_a_held_point_takes_all_of_a_write_or_none() {
 
 /// A list of points from elsewhere keeps each entry's dimension: a new
 /// value whose entry has another, both written, is an error at load naming
-/// the first such entry; where a value decides every one, none (#4120,
-/// INTERACTION-1.6).
+/// the first such entry (#4120, INTERACTION-1.6). Where a reader decides
+/// the entry's dimension, or the new value's, it is an info at load naming
+/// the entry the click may not change (#5179): a point an input gives that
+/// has another dimension at load than the new value's entry, or a new
+/// value a math input gives; else nothing.
 #[test]
 fn a_list_from_elsewhere_set_to_an_entry_of_another_dimension() {
     let base = r#"<graph><point name="P">(1,2)</point><point name="Pc" coords="$P"/>
@@ -158,9 +161,9 @@ fn a_list_from_elsewhere_set_to_an_entry_of_another_dimension() {
         ("$Pmi $Pc", "(1,2,3) (5,6,7)", Some(2)),
         ("$Pmi $Pe", "(1,2,3) (5,6,7)", Some(2)),
         ("$P $Pc", "$Q $Q3", Some(1)),
-        ("$Pmi $Pmi2", "(1,2,3) (5,6,7)", None),
-        ("$P $Pc", "$nvl", None),
-        ("$Pmi $P", "(1,2,3) (5,6)", None),
+        ("$Pmi $Pmi2", "(1,2,3) (5,6,7)", Some(-1)),
+        ("$P $Pc", "$nvl", Some(-1)),
+        ("$Pmi $P", "(1,2,3) (5,6)", Some(-1)),
         ("$P (3,4)", "(1,2,3) (5,6)", Some(1)),
         ("$P (3,4)", "(5,6) (1,2,3)", Some(2)),
         (
@@ -174,7 +177,13 @@ fn a_list_from_elsewhere_set_to_an_entry_of_another_dimension() {
         let told = told(&format!(
             r#"{base}<list name="l" type="point">{list}</list><updateValue name="u" target="$l" newValue="{new_value}"/>"#
         ));
+        // A negative entry: an info at load naming entry 1 (#5179).
         match entry {
+            Some(k) if k < 0 => {
+                assert_eq!(told.len(), 1, "{list}: {told:?}");
+                assert_eq!(told[0].0, "doenet-w0223", "{list}");
+                assert!(told[0].1.contains("entry 1"), "{list}: {told:?}");
+            }
             Some(k) => {
                 assert_eq!(told.len(), 1, "{list}: {told:?}");
                 assert_eq!(told[0].0, "cells-action-never-acts", "{list}");
