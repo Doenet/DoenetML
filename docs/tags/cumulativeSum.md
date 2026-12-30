@@ -17,13 +17,15 @@ number result a blank (VALUES-2.3).
 
 **Statement.** A cumulativeSum has one entry for each item, the k-th the sum of the first k items:
 `1 2 3` gives `1, 3, 6`. Items with no numerical value give expressions (`x 1` gives `x, x + 1`),
-and a blank item stays in every total after it. No items gives no entries.
+and a blank item stays in every total after it. No items gives no entries. With `forceSymbolic` each total
+is the sum as written, and with `forceNumeric` a number, `NaN` from an item with no numerical value on
+(VALUES-2.11). `displayDigits` and the like say how each total is written, as on a `<number>`.
 
 ```yaml case
 name: the running totals of the items
-doenetML: <p><cumulativeSum name="c">1 2 3</cumulativeSum></p>
+doenetML: <p><cumulativeSum name="c">1 2 3</cumulativeSum>|<cumulativeSum>7</cumulativeSum></p>
 expect:
-    shows: "1, 3, 6"
+    shows: "1, 3, 6|7"
     references:
         - { ref: "$c[2]", value: 3 }
         - { ref: $c.numItems, value: 3 }
@@ -39,6 +41,19 @@ expect: { shows: "30, 45, 12 30, 75, 87, 90 87" }
 name: items with no numerical value give expressions, and a blank stays in every total after it
 doenetML: <p><cumulativeSum>x 1</cumulativeSum></p><p><cumulativeSum><number>1</number><math/><number>2</number></cumulativeSum></p>
 expect: { shows: "x, x + 1 1, 1 + ＿, 1 + ＿ + 2" }
+```
+
+```yaml case
+principle: VALUES-2.11
+name: forceSymbolic keeps the sums as written, and forceNumeric gives numbers
+doenetML: <p><cumulativeSum forceSymbolic>1 2 3</cumulativeSum>|<cumulativeSum forceNumeric>1 x 3</cumulativeSum></p>
+expect: { shows: "1, 1 + 2, 1 + 2 + 3|1, NaN, NaN" }
+```
+
+```yaml case
+name: displayDigits rounds each total shown
+doenetML: <p><cumulativeSum displayDigits="3">1.23456 2.34567</cumulativeSum></p>
+expect: { shows: "1.23, 3.58" }
 ```
 
 ```yaml case
