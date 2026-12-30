@@ -5647,9 +5647,9 @@ in a case not shown, a missing response until the case is shown (TYPES-2.2). A r
 kind of value, through a submission and a reload: a `<label>` is its text, a matrix a matrix, an
 angle its angle, a subset of the reals its subset, a point its coordinates. A `<mathInput list>` or
 a `<choiceInput selectMultiple>` is one response holding a list (ANSWERS-1.2), and so is a
-`<list>`, or a property that is a list, named by a reference (`$l`, `$pl.vertices`) or written
-there: it counts once in `$a.numResponses`, whatever its length, and when it is the only response,
-`$a.submittedResponse` is the whole list. Each component a `<repeat>` written there makes is a
+`<list>`, a `<sequence>`, or a property that is a list, named by a reference (`$l`, `$pl.vertices`)
+or written there: it counts once in `$a.numResponses`, however many entries it has, and when it is
+the only response, `$a.submittedResponse` is the whole list. Each component a `<repeat>` written there makes is a
 response of its own.
 
 ```yaml case
@@ -5903,7 +5903,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a list is one response holding the list, whatever its length
+name: a list is one response holding the list, however many entries it has
 principle: ANSWERS-1.2
 doenetML: |
     <graph><polyline name="pl" vertices="(1,2) (3,4)"/></graph><list name="l">1 2 3</list>
@@ -5922,6 +5922,31 @@ expectedFailures:
             - "after the load: p shows"
             - "after step 1 (submit): p shows"
             - "after step 2 (submit): p shows"
+```
+
+```yaml case
+name: a sequence is one response holding its list
+principle: LISTS-1.2
+doenetML: |
+    <sequence name="s" from="1" to="3"/>
+    <answer name="a"><award><when>true</when></award><considerAsResponses>$s</considerAsResponses></answer>
+    <answer name="b"><award><when>true</when></award><considerAsResponses><sequence from="4" to="5"/></considerAsResponses></answer>
+    <p name="p">$a.numResponses $b.numResponses</p><p name="q">$a.submittedResponse|$b.submittedResponse</p>
+expect: { showsOf: [{ name: p, shows: "1 1" }, { name: q, shows: "＿|＿" }] }
+steps:
+    - { do: submit, name: a, expect: { showsOf: [{ name: q, shows: "1, 2, 3|＿" }] } }
+    - { do: submit, name: b, expect: { showsOf: [{ name: q, shows: "1, 2, 3|4, 5" }] } }
+expectedFailures:
+    js:
+        ref: "#5663, #5670"
+        reason: "each number is a response, and `submittedResponse` is an error"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - 'unexpected error  at "$a.submittedResponse"'
+            - 'unexpected error  at "$b.submittedResponse"'
+            - "after step 1 (submit): q shows"
+            - "after step 2 (submit): q shows"
 ```
 
 ### answer.for-answer: an input written elsewhere with `forAnswer` is one of the answer's responses

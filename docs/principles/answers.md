@@ -196,8 +196,8 @@ boolean response `false`), #4383 (the JavaScript core: an input named also by
 input's name is no error when the response is its entry), #3886 (the JavaScript core: an error in
 the reference of an `extend` is marked at the tag), #5234 (both cores: a warning, or nothing, where
 the diagnostic is an error at the attribute), #5182 (the cells core: a bare `$a` of a choice answer
-isn't its response), #5663 (the JavaScript core: a list in a `<considerAsResponses>` is a response
-for each entry). Open: #3192. `numResponses`, a boolean response before a submission, and an input as
+isn't its response), #5663 and #5670 (the JavaScript core: a list in a `<considerAsResponses>` is a
+response for each entry, and a sequence there is an error at `submittedResponse`). Open: #3192. `numResponses`, a boolean response before a submission, and an input as
 one response: decided on #3250.
 
 **Cases.**

@@ -2002,7 +2002,9 @@ the list's entry type, split as the list's own content is (`newValue="$l 4"` app
   `maxNumber`, of a count the DoenetML fixes, can never act: an error at load, at the action, with
   an error box in its place. Where a value decides the count (`newValue="$l 4"`), it is an info at
   load (DIAGNOSTICS-2.9).
-- **One entry is one target:** `target="$l[2]"` sets entry 2. A target is named as any reference
+- **One entry is one target:** `target="$l[2]"` sets entry 2. It takes what a component of the list's
+  type takes: an entry of a list of numbers refuses a blank, `newValue="()"`, as a `<number>` does
+  (ACTIONS-1.3). A target is named as any reference
   is: a name after a repeat or another collection names nothing, an error at load that suggests an
   index, with an error box after the action's tag (LISTS-2.3, DIAGNOSTICS-2.7), so `target="$r.n"`
   changes nothing and `target="$r[1].n"` sets the `n` of iteration 1.
@@ -2036,7 +2038,9 @@ is a warning when clicked, not an error at load), #4112 (the JavaScript core: a 
 `maxNumber` the DoenetML fixes is a warning when clicked, not an error at load), #5419 (both cores:
 a point's or a vector's `xs` takes a tuple, and refuses a list, but for one written with commas on
 the cells core), #2674 (a name after a collection in a target is a warning, `w0200`, with no error
-box), #3988 (the cells core: `newValue="()"` makes an entry of a math list `NaN`).
+box), #3988 (the cells core: `newValue="()"` makes an entry of a math list `NaN`), #5669 (both
+cores: `newValue="()"` for an entry of a list of numbers is no error, and the JavaScript core's entry
+becomes `NaN`).
 
 **Cases.**
 
@@ -3201,6 +3205,32 @@ expectedFailures:
         fails:
             - 'unexpected warning cells-bad-math at "<updateValue name=\"v\" target=\"$l[2]\" newValue=\"()\"/>'
             - "after step 1 (click): p shows"
+```
+
+```yaml case
+name: an entry of a list of numbers can't be set to a blank
+principle: ACTIONS-1.3
+doenetML: |
+    <list name="l" type="number">1 2 3</list>
+    <p name="p">a<updateValue name="v" target="$l[2]" newValue="()"/></p>
+expect:
+    showsOf: [{ name: p, shows: "a⟦⟧" }, { name: l, shows: "1, 2, 3" }]
+    diagnostics:
+        - { level: error, marks: '<updateValue name="v" target="$l[2]" newValue="()"/>' }
+expectedFailures:
+    js:
+        ref: "#5669"
+        reason: "no error, and a click makes the entry `NaN`"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "<updateValue name=\"v\" target=\"$l[2]\" newValue=\"()\"/>'
+    cells:
+        ref: "#5669"
+        reason: "a warning, not an error"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "<updateValue name=\"v\" target=\"$l[2]\" newValue=\"()\"/>'
+            - 'after the load: unexpected warning cells-bad-math at "<updateValue name=\"v\" target=\"$l[2]\" newValue=\"()\"/>'
 ```
 
 ### ACTIONS-1.5: a `<callAction>` runs its target's action, with one `value` read as that action declares

@@ -58,7 +58,8 @@ the change (#3620). An input bound to nothing keeps what the reader enters, star
   and so does an `<integer>`, and a `<boolean>` refuses a text that isn't one of its words (`true`
   or `false` in any case, or their words in the document's language: [its spec](../tags/boolean.md)):
   the input snaps back, and nothing changes. A `<number>` or an `<integer>` refuses a blank entry
-  too: a bound input writes a number or nothing. There is no diagnostic: the reader's entry decided
+  too: a bound input writes a number or nothing. An entry of a list of numbers refuses what a
+  `<number>` does. There is no diagnostic: the reader's entry decided
   it. An `<integer>` takes a number that isn't an integer rounded to the nearest integer, as it
   rounds its content, and the input shows it rounded. An entry is read as the value's content would
   be written: a `<textInput>` bound to a number takes `2/4` as `0.5`, and refuses an entry that
@@ -118,7 +119,8 @@ type mix); #3648 (the JavaScript core: an entry equal to the value the input alr
 the following of its prefill); #4075 (the JavaScript core: an entry that isn't a number, typed into
 an input bound to a graph's bound, makes the bound `NaN`); #5299 (the cells core: no warning for an
 input bound to the radius of a circle that can never have one); #5337 (both cores: an entry in a
-text input bound to a math's `format` stays, with no warning at the input).
+text input bound to a math's `format` stays, with no warning at the input); #5669 (both cores: an
+entry of a list of numbers takes a blank).
 
 **Cases.**
 
@@ -336,6 +338,30 @@ expectedFailures:
         reason: "the number takes the blank as NaN"
         fails:
             - "after step 1 (typeMath): shows"
+```
+
+```yaml case
+name: "an entry of a list of numbers refuses a blank and an entry that isn't a number: the input snaps back"
+principle: LISTS-1.2
+doenetML: <list name="l" type="number">1 2 3</list><mathInput name="mi">$l[2]</mathInput>
+expect: { shows: "1, 2, 3 [2]" }
+steps:
+    - { do: typeMath, name: mi, value: "", expect: { shows: "1, 2, 3 [2]" } }
+    - { do: typeMath, name: mi, value: x, expect: { shows: "1, 2, 3 [2]" } }
+    - { do: typeMath, name: mi, value: "7", expect: { shows: "1, 7, 3 [7]" } }
+expectedFailures:
+    js:
+        ref: "#5669"
+        reason: "the entry becomes `NaN`, and the input goes blank"
+        fails:
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+    cells:
+        ref: "#5669"
+        reason: "the entry becomes a blank, and the input goes blank"
+        fails:
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
 ```
 
 ```yaml case
