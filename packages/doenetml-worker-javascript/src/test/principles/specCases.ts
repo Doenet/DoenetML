@@ -289,6 +289,7 @@ const EXPECT_KEYS = new Set([
     "variantNames",
     "variant",
 ]);
+const DIAGNOSTIC_KEYS = new Set(["level", "marks", "quotes", "code"]);
 const ACCESSIBILITY_KEYS = new Set(["level", "marks", "code"]);
 const REFERENCE_KEYS = new Set(["ref", "at", "value"]);
 const CORE_NAMES = new Set(["js", "cells"]);
@@ -632,6 +633,9 @@ export function caseProblems(c: any): string[] {
         if (e.renders !== undefined) {
             problems.push(...rendersProblems(e.renders, where));
         }
+        if (e.diagnostics !== undefined) {
+            problems.push(...diagnosticsProblems(e.diagnostics, where));
+        }
         if (e.accessibility !== undefined) {
             problems.push(...accessibilityProblems(e.accessibility, where));
         }
@@ -658,6 +662,46 @@ export function caseProblems(c: any): string[] {
                     );
                 }
             }
+        }
+    }
+    return problems;
+}
+
+/** What is wrong with a `diagnostics` check: a list of `{ level, marks }`,
+ * with an optional `quotes`, a list of texts, and an optional `code`. A key
+ * no runner reads would check nothing, so it is refused. */
+function diagnosticsProblems(list: unknown, where: string): string[] {
+    // `comingAndGoingProblems` says that one is not a list.
+    if (!Array.isArray(list)) return [];
+    const problems: string[] = [];
+    for (const d of list) {
+        if (!isMapping(d)) {
+            problems.push(`${where}: a diagnostic is not { level, marks }`);
+            continue;
+        }
+        for (const key of Object.keys(d)) {
+            if (!DIAGNOSTIC_KEYS.has(key)) {
+                problems.push(`${where}: a diagnostic: unknown key "${key}"`);
+            }
+        }
+        if (!["error", "warning", "info"].includes(d.level as string)) {
+            problems.push(
+                `${where}: a diagnostic's level is not error, warning or info`,
+            );
+        }
+        if (typeof d.marks !== "string") {
+            problems.push(`${where}: a diagnostic's marks is not text`);
+        }
+        if (
+            d.quotes !== undefined &&
+            !(
+                Array.isArray(d.quotes) &&
+                d.quotes.every((q) => typeof q === "string")
+            )
+        ) {
+            problems.push(
+                `${where}: a diagnostic's quotes is not a list of texts`,
+            );
         }
     }
     return problems;

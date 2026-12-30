@@ -4455,7 +4455,7 @@ expect:
   showsOf: [{ name: p, shows: "＿⟦⟧" }, { name: q, shows: "0" }]
   diagnostics:
     - { level: error, marks: $r }
-    - { level: error, marks: $r, occurrence: 2 }
+    - { level: error, marks: $r }
 expectedFailures:
     js:
         ref: "#2847"
@@ -5646,7 +5646,10 @@ input outside the answer, an input a `<repeat>` makes, by its iteration's path (
 in a case not shown, a missing response until the case is shown (TYPES-2.2). A response keeps its
 kind of value, through a submission and a reload: a `<label>` is its text, a matrix a matrix, an
 angle its angle, a subset of the reals its subset, a point its coordinates. A `<mathInput list>` or
-a `<choiceInput selectMultiple>` is one response holding a list (ANSWERS-1.2).
+a `<choiceInput selectMultiple>` is one response holding a list (ANSWERS-1.2), and so is a list:
+one named by a reference (`$l`, `$pl.vertices`) or written there counts once in `$a.numResponses`,
+whatever its length, and `$a.submittedResponse` is the whole list. A `<repeat>` there makes its
+components again each time, and each of them is a response.
 
 ```yaml case
 name: an input a repeat in the answer makes is a response, through its iteration
@@ -5896,6 +5899,28 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"c\">'
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"d\">'
             - "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
+```
+
+```yaml case
+name: a list is one response holding the list, whatever its length
+principle: ANSWERS-1.2
+doenetML: |
+    <graph><polyline name="pl" vertices="(1,2) (3,4)"/></graph><list name="l">1 2 3</list>
+    <answer name="a"><award><when>true</when></award><considerAsResponses>$pl.vertices</considerAsResponses></answer>
+    <answer name="b"><award><when>true</when></award><considerAsResponses>$l</considerAsResponses></answer>
+    <p name="p">$a.numResponses $b.numResponses|$a.submittedResponse|$b.submittedResponse</p>
+expect: { showsOf: [{ name: p, shows: "1 1|＿|＿" }] }
+steps:
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "1 1|(1, 2), (3, 4)|＿" }] } }
+    - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "1 1|(1, 2), (3, 4)|1, 2, 3" }] } }
+expectedFailures:
+    js:
+        ref: "#5663"
+        reason: "each entry is a response of its own"
+        fails:
+            - "after the load: p shows"
+            - "after step 1 (submit): p shows"
+            - "after step 2 (submit): p shows"
 ```
 
 ### answer.for-answer: an input written elsewhere with `forAnswer` is one of the answer's responses
