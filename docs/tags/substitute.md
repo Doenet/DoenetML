@@ -380,15 +380,6 @@ expectedFailures:
         fails:
             - 'no info at "match=\"$m\""'
             - 'no info at "replacement=\"$r\""'
-    cells:
-        ref: "#5360, #5180"
-        reason: "a change to a text substitute isn't made; no info at load where a reader could cause it"
-        fails:
-            - "after step 1 (typeText): p shows"
-            - "after step 2 (typeText): p shows"
-            - "after step 3 (typeText): p shows"
-            - "after step 5 (typeText): p shows"
-            - "after step 6 (typeText): p shows"
 ```
 
 ```yaml case
@@ -420,21 +411,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "match=\"$m\""'
-    cells:
-        ref: "#5360, #5180"
-        reason: "a change to a text substitute isn't made; no info at load where a reader could cause it"
-        fails:
-            - "after step 1 (typeText): p shows"
-            - "after step 2 (typeText): p shows"
-            - "after step 6 (typeText): p shows"
-            - "after step 7 (typeText): p shows"
-            - "after step 8 (typeText): p shows"
-            - "after step 9 (setBoolean): p shows"
-            - "after step 10 (typeText): p shows"
-            - "after step 11 (typeText): p shows"
-            - "after step 12 (typeText): p shows"
-            - "after step 13 (typeText): p shows"
-            - "after step 14 (typeText): p shows"
 ```
 
 ## Diagnostics
