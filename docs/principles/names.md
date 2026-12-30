@@ -3408,6 +3408,46 @@ expect:
         - { level: error, marks: '$$f(<conditionalContent><case condition="true"><math name="w">3</math></case></conditionalContent>)', code: doenet-e0104 }
 ```
 
+```yaml case
+name: an attribute on a copy of a module names what is written beside the copy, not what the module holds under those names, through an index and a function too, and follows an input
+doenetML: |
+    <setup><module name="g"><moduleAttributes><number name="xmin">-10</number><number name="xmax">10</number></moduleAttributes><setup><number name="w">100</number><number name="i">1</number><function name="f">x+100</function></setup><p name="p">$xmin, $xmax</p></module></setup>
+    <section name="A"><setup><math name="xmax">4</math><number name="w">-5</number></setup><mathInput name="mi" bindValueTo="$xmax"/><module name="m" copy="$g" xmin="$w" xmax="$xmax"/><module name="m2" copy="$g" xmin="-$xmax" xmax="$w+20"/></section>
+    <section name="B"><setup><list type="number" name="xmin">7 8 9</list><number name="i">3</number><function name="f">x^2</function></setup><module name="m" copy="$g" xmin="$xmin[$i]" xmax="$$f(3)"/></section>
+expect: { showsOf: [{ name: A.m.p, shows: "-5, 4" }, { name: A.m2.p, shows: "-4, 15" }, { name: B.m.p, shows: "9, 9" }] }
+steps:
+    - do: typeMath
+      name: A.mi
+      value: "7"
+      expect: { showsOf: [{ name: A.m.p, shows: "-5, 7" }, { name: A.m2.p, shows: "-7, 15" }, { name: B.m.p, shows: "9, 9" }] }
+expectedFailures:
+    cells:
+        ref: "#5761"
+        reason: "an expression reads the names the module holds, so what follows it is wrong"
+        fails:
+            - "after the load: A.m2.p shows"
+            - "after the load: B.m.p shows"
+            - "after step 1 (typeMath): A.m2.p shows"
+            - "after step 1 (typeMath): B.m.p shows"
+```
+
+```yaml case
+name: a module attribute given a reference to its own name reads a repeat's value, the attribute of the module around it, or a group beside it
+doenetML: |
+    <setup><module name="g"><moduleAttributes><number name="xmin">-10</number></moduleAttributes><p name="p">$xmin</p></module>
+    <module name="n"><moduleAttributes><number name="xmin">-1</number></moduleAttributes><module name="m" copy="$g" xmin="$xmin"/></module></setup>
+    <repeatForSequence name="r" from="1" to="2" valueName="xmin"><module name="m" copy="$g" xmin="$xmin"/></repeatForSequence>
+    <section name="N"><module name="n1" copy="$n"/><module name="n2" copy="$n" xmin="-2"/></section>
+    <section name="A"><setup><group name="xmin"><number>-3</number></group></setup><module name="m" copy="$g" xmin="$xmin"/></section>
+expect:
+    showsOf:
+        - { name: "r[1].m.p", shows: "1" }
+        - { name: "r[2].m.p", shows: "2" }
+        - { name: N.n1.m.p, shows: "-1" }
+        - { name: N.n2.m.p, shows: "-2" }
+        - { name: A.m.p, shows: "-3" }
+```
+
 ### NAMES-1.6: content from another document is sealed
 
 **Rule.** Names inside content loaded with `copy="doenet:…"` are invisible to the document, and the
@@ -4004,6 +4044,116 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0005 at "$n.hide"'
             - 'after the load: unexpected error doenet-e0005 at "$m.fixed"'
             - 'after the load: unexpected error doenet-e0005 at "$k.styleNumber"'
+```
+
+```yaml case
+name: a property of a conditional or a repeat after a section, and an item of a repeat, which read its number but don't decide how many sections come before it, are no cycle before it
+principle: PROPERTIES-2.2
+doenetML: |
+    $cc.hidden $r.numItems $q[1]
+    <section name="s"><p>hi $s.sectionNumber</p></section><conditionalContent name="cc" condition="$s.sectionNumber = 2"><p>a</p></conditionalContent><repeatForSequence name="r" to="$s.sectionNumber"><p>b</p></repeatForSequence><repeatForSequence name="q" to="1"><section><title>T</title></section><conditionalContent condition="$s.sectionNumber = 2"><p>c</p></conditionalContent></repeatForSequence>
+expect: { shows: "false 2 T c hi 2 a b b T c" }
+expectedFailures:
+    js:
+        ref: "#5075"
+        reason: "an error at each reference to the number, and blanks for what reads it"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-e0005 at "$s.sectionNumber"'
+```
+
+```yaml case
+name: a section's number that decides how many sections come before it is an error, through a condition in a group
+principle: DIAGNOSTICS-2.5
+doenetML: |
+    <group><conditionalContent condition="$s.sectionNumber = 2"><section/></conditionalContent></group><section name="s"><p name="p">hi</p></section>
+expect:
+    showsOf: [{ name: p, shows: hi }]
+    diagnostics:
+        - { level: error, marks: $s.sectionNumber, code: doenet-e0005 }
+expectedFailures:
+    js:
+        ref: "#5785"
+        reason: "no error"
+        fails:
+            - 'after the load: no error at "$s.sectionNumber"'
+```
+
+```yaml case
+name: a text, a conditional, a select and repeats that make no section read the number and the title of a section after them, and follow it as one is added before it
+principle: PROPERTIES-2.2
+doenetML: |
+    <booleanInput name="b"/><section/>
+    <text name="t" extend="$s.sectionNumber"/><conditionalContent name="cc"><case condition="$s.sectionNumber = 3"><text>third</text></case><else><text>not third</text></else></conditionalContent>
+    <select name="sel"><option><text>$s.title</text></option></select><repeatForSequence name="r" to="$s.ownNumber" valueName="v"><text>$v</text></repeatForSequence>
+    <repeat name="q" for="7 8" valueName="w"><conditionalContent condition="$s.sectionNumber = 3">$w</conditionalContent></repeat>
+    <conditionalContent condition="$b"><section/></conditionalContent><section name="s"/>
+    <p name="p">$t, $cc, $sel|$r|$q</p>
+expect: { showsOf: [{ name: p, shows: "2, not third, Section 2|1, 2|" }] }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "3, third, Section 3|1, 2, 3|7, 8" }] } }
+```
+
+```yaml case
+name: sections made before a section by a repeat, a group, a conditional, a select, a reference or an extend may show its number and title
+principle: PROPERTIES-2.2
+doenetML: |
+    <repeat for="1 2" valueName="v"><section><title>Part $v of $s.title</title></section></repeat><group><section><p>g $s.sectionNumber</p></section></group>
+    <conditionalContent condition="true"><section><p>c $s.title</p></section></conditionalContent><select><option><section><title>Before $s.title</title></section></option></select>
+    $h<div extend="$d"/><section name="s"><title>Summary</title></section><group name="h"><section><p>h $s.sectionNumber</p></section></group><div name="d"><section><p>d $s.sectionNumber</p></section></div>
+expect: { shows: "Part 1 of Summary Part 2 of Summary g 8 c Summary Before Summary h 8 d 8 Summary h 8 d 8" }
+```
+
+```yaml case
+name: an extend of a section picked by the number of the section after it is one section, whichever it picks
+principle: PROPERTIES-2.2
+doenetML: |
+    <setup><repeatForSequence name="r" length="3" valueName="v"><section><title>Item $v</title></section></repeatForSequence></setup>
+    <section name="c" extend="$r[$s.ownNumber]"/><section name="s"/><section name="t"/><p name="p">$c.title|$c.sectionNumber $s.sectionNumber $t.sectionNumber</p>
+expect: { showsOf: [{ name: p, shows: "Item 2|1 2 3" }] }
+expectedFailures:
+    cells:
+        ref: "#5788"
+        reason: "its title reads as the automatic one"
+        fails:
+            - "after the load: p shows"
+```
+
+```yaml case
+name: a reference before a section to an item of a repeat, a select or a name in a branch after it, which show its number, is no cycle
+principle: PROPERTIES-2.2
+doenetML: |
+    <section/>$r[1]$r[2].q$sel$cc.x$so.y
+    <section name="s"/><repeatForSequence name="r" to="2" valueName="v"><p name="q">item $v of $s.sectionNumber</p></repeatForSequence><select name="sel"><option><section><p>see $s.title</p></section></option></select>
+    <conditionalContent name="cc"><case condition="true"><p name="x">x $s.sectionNumber</p></case><else><p name="x">no $s.sectionNumber</p></else></conditionalContent><select name="so"><option><text name="y">y $s.title</text></option></select>
+expect: { shows: "item 1 of 3 item 2 of 3 see Section 3 x 3 y Section 3 item 1 of 3 item 2 of 3 see Section 3 x 3 y Section 3" }
+expectedFailures:
+    js:
+        ref: "#5075"
+        reason: "an error at the title that a text in the option reads, and a blank before the section"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-e0005 at "$s.title"'
+```
+
+```yaml case
+name: a collect of paragraphs, and a polygon's vertices, before the section whose number they read are no cycle
+principle: PROPERTIES-2.2
+doenetML: |
+    <section/><collect from="$r" componentType="p"/>$pg.vertices $pg.vertices[2].x
+    <section name="s"/><repeatForSequence name="r" to="$s.ownNumber" valueName="v"><section><p>item $v</p></section></repeatForSequence><graph><polygon name="pg" vertices="(1,2) ($s.ownNumber,3)"/></graph>
+expect: { shows: "item 1 item 2 (1, 2), (2, 3) 2 item 1 item 2 [graph]" }
+```
+
+```yaml case
+name: a sequence and a selection after a section, a part or a problem in a list read its number
+principle: PROPERTIES-2.2
+doenetML: |
+    <section/><section name="s"/><sequence name="a" to="$s.ownNumber"/><selectRandomNumbers name="b" type="discreteUniform" from="$s.ownNumber" to="$s.ownNumber"/><section name="t"/>
+    <problem><part/><part name="pt"/><sequence name="c" to="$pt.ownNumber"/><part name="pu"/></problem>
+    <problems><problem/><problem name="pr"/></problems><sequence name="d" to="$pr.ownNumber"/>
+    <p name="p">$a|$b|$t.sectionNumber|$c|$pu.sectionNumber|$d</p>
+expect: { showsOf: [{ name: p, shows: "1, 2|2|3|1, 2|3|1, 2" }] }
 ```
 
 ---

@@ -8691,6 +8691,36 @@ steps:
     - { do: submit, name: a, expect: { renders: { e: { titleColor: lightblue } } } }
 ```
 
+```yaml case
+name: once every answer is submitted right, a hand-graded one among them, a section's title turns green with aggregateScores, stays gray with completedColorRequiresCredit too, and stays gray without aggregateScores
+principle: ANSWERS-1.5
+doenetML: |
+    <section name="s" boxed aggregateScores><answer name="a">2</answer><answer name="ha" handGraded type="text"/></section>
+    <section name="t" boxed aggregateScores completedColorRequiresCredit><answer name="b">2</answer><answer name="hb" handGraded type="text"/></section>
+    <section name="u" boxed><answer name="c">2</answer><answer name="hc" handGraded type="text"/></section>
+    <p name="p">$s.creditAchieved $t.creditAchieved $u.creditAchieved</p>
+expect: { renders: { s: { titleColor: "var(--mainGray)" }, t: { titleColor: "var(--mainGray)" }, u: { titleColor: "var(--mainGray)" } } }
+steps:
+    - { do: typeMath, name: a, value: "2", expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: typeText, name: ha, value: it is, expect: {} }
+    - { do: submit, name: ha, expect: { renders: { s: { titleColor: "var(--lightGreen)" } } } }
+    - { do: typeMath, name: b, value: "2", expect: {} }
+    - { do: submit, name: b, expect: {} }
+    - { do: typeText, name: hb, value: it is, expect: {} }
+    - { do: submit, name: hb, expect: { renders: { t: { titleColor: "var(--mainGray)" } } } }
+    - { do: typeMath, name: c, value: "2", expect: {} }
+    - { do: submit, name: c, expect: {} }
+    - { do: typeText, name: hc, value: it is, expect: {} }
+    - { do: submit, name: hc, expect: { renders: { u: { titleColor: "var(--mainGray)" } }, showsOf: [{ name: p, shows: "0.5 0.5 0.5" }] } }
+expectedFailures:
+    js:
+        ref: "#2811"
+        reason: "a section that doesn't aggregate reads creditAchieved 0"
+        fails:
+            - "after step 12 (submit): p shows"
+```
+
 ### answer.show-correctness: whether an answer shows its correctness passes down from its containers
 
 **Statement.** `showCorrectness` says whether an answer shows a reader if a submission was

@@ -377,7 +377,8 @@ scaled down to fit. `vAlign` (or `vAligns`, one per panel) aligns the panels: `t
 length such as `width="50px"`, as a side by side's widths are percentages), or a `widths`, `margins`
 or `vAligns` with one entry that can't be read (`widths="30% abc 40%"`), is read as not written,
 whole, and DIAGNOSTICS-2.8 gives the diagnostic: written in the DoenetML, an error at the attribute
-and a box after the side by side; from a value that can change, such as an input's, an info at load.
+and a box after the side by side; from a value that can change, such as an input's, an info at load. As its
+widths are never lengths, `$sbs.absoluteMeasurements` is always `false`.
 
 ```yaml case
 name: two panels share the width equally, with no margins, at the top
@@ -776,4 +777,28 @@ expectedFailures:
             - "after the load: renders s: margins"
             - 'after the load: no error at "width=\"30px\""'
             - 'after the load: unexpected warning doenet-w0018 at "<sideBySide name=\"s\" width=\"30px\"><p>a</p><p>b</p></sideBySide>"'
+```
+
+```yaml case
+# Pinned: both cores agree, and no principle decides it.
+name: absoluteMeasurements is false, with no widths, with widths, and with one written as a length
+doenetML: |
+    <sideBySide name="a"><p>x</p></sideBySide><sideBySide name="b" widths="20% 30%"><p>x</p><p>y</p></sideBySide><sideBySide name="c" width="50px"><p>x</p></sideBySide>
+    <p name="p">$a.absoluteMeasurements $b.absoluteMeasurements $c.absoluteMeasurements</p>
+expect:
+    showsOf: [{ name: p, shows: false false false }]
+    diagnostics: [{ level: error, marks: width="50px" }]
+expectedFailures:
+    js:
+        ref: "#5284"
+        reason: "a warning at the tag, and the width is read as a percentage"
+        fails:
+            - 'after the load: no error at "width=\"50px\""'
+            - 'after the load: unexpected warning doenet-w0018 at "<sideBySide name=\"c\" width=\"50px\"><p>x</p></sideBySide>"'
+    cells:
+        ref: "#5284"
+        reason: "a warning at the tag, and the width is read as a percentage"
+        fails:
+            - 'after the load: no error at "width=\"50px\""'
+            - 'after the load: unexpected warning doenet-w0018 at "<sideBySide name=\"c\" width=\"50px\"><p>x</p></sideBySide>"'
 ```

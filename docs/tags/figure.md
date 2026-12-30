@@ -28,6 +28,17 @@ doenetML: <figure><p>a</p></figure><table><title>t</title><tabular><row><cell>1<
 expect: { shows: "a Figure 1 t 1 b Figure 3" }
 ```
 
+```yaml case
+name: figures and tables in a div, a cascade, a step of one or cascades nested in it are numbered with those around them, apart from the sections
+principle: [table.number, PROPERTIES-2.2]
+doenetML: |
+    <section name="a"/><figure name="f1"><caption>a</caption></figure><div><figure name="f2"><caption>b</caption></figure><section name="b"/></div>
+    <cascade><section name="c"><figure name="f3"><caption>c</caption></figure></section><section/><cascade><cascade><table name="t4"><tabular><row><cell>1</cell></row></tabular></table></cascade></cascade></cascade>
+    <figure name="f5"/>
+    <p name="p">$f1.figureName, $f2.figureName, $f3.figureName, $t4.tableName, $f5.figureName|$a.sectionNumber $b.sectionNumber $c.sectionNumber</p>
+expect: { showsOf: [{ name: p, shows: "Figure 1, Figure 2, Figure 3, Table 4, Figure 5|1 2 3" }] }
+```
+
 ### figure.name: a figure's number and name are its `figureEnumeration` and `figureName`
 
 **Statement.** `$f.figureEnumeration` is a figure's number, "1", and `$f.figureName` its name,

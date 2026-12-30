@@ -7586,6 +7586,20 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0074 at "<selectFromSequence name=\"t\" length=\"\" numToSelect=\"10\"/>"'
 ```
 
+```yaml case
+name: boxed, collapsible, weight and aggregateScores on a cascade are ignored, with a deprecation warning at each
+principle: cascade.steps
+doenetML: |
+    <cascade name="c" boxed collapsible weight="2" aggregateScores><section><p>a</p></section><section><p>b</p></section></cascade><p>$c.numCompleted</p>
+expect:
+    shows: "a b 2"
+    diagnostics:
+        - { level: warning, marks: boxed }
+        - { level: warning, marks: collapsible }
+        - { level: warning, marks: weight="2" }
+        - { level: warning, marks: aggregateScores }
+```
+
 ---
 
 ## Diagnostics over time
