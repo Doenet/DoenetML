@@ -16,19 +16,19 @@ which stays the detailed reference for API parity and each consumer's opt-in.
 Where the two pages differ, this one is the plan. They differ mainly on
 these points:
 
-| Earlier plan                                                                            | This plan                                                                                              |
-| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `switch-plan.md` §3: bundle the whole legacy package into the new one, for its editor   | Move the editor to an internal package first, so neither the legacy viewer nor the JS core comes along |
-| `switch-plan.md` §5: the JS fallbacks go once the JS core is retired, not at the switch | They go before the switch                                                                              |
-| #3064 (host chooses the core) and #3066 ("keep JS selectable for one release")          | Dropped, as ADR 0147 already says                                                                      |
-| ADR 0020: the cells worker stays in `dist-cells/`, published as `cells-worker.js`       | Published as `doenetml-worker/index.js` (see [Bundling](#bundling))                                    |
+| Earlier plan                                                                               | This plan                                                                                              |
+| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| `switch-plan.md` §3: bundle the whole legacy package into the new one, for its editor      | Move the editor to an internal package first, so neither the legacy viewer nor the JS core comes along |
+| `switch-plan.md` §5: the JS fallbacks go once the JS core is retired, not at the switch    | They go before the switch                                                                              |
+| #3064 (host chooses the core) and #3066 (at first, "keep JS selectable for one release")   | Dropped, as ADR 0147 already says                                                                      |
+| `switch-plan.md` §6: the cells worker is published as `cells-worker.js`, beside `index.js` | Published as `doenetml-worker/index.js` (see [Bundling](#bundling))                                    |
 
 ## Summary
 
 1. **It works without the JS core.** In a trial flip, a viewer and an editor
    both ran from `@doenet/standalone` with no JS core in the bundle
    ([Trial flip](#trial-flip)).
-2. **The switch as planned so far would still ship the JS core**, by seven
+2. **The switch as planned so far would still ship the JS core**, by eight
    routes. The largest is the legacy editor, whose language server starts the
    JS worker. Closing them is most of the work before the switch.
 3. **The release workflow isn't ready for an alpha.** Releasing one today
@@ -109,14 +109,17 @@ key, which belongs in the release notes.
 | 5   | Headless: `javascriptCoreFactory`, `--core javascript`, `DOENET_HEADLESS_CORE`, `DOENET_HEADLESS_RESOLVER_WASM` | PR 5      |
 | 6   | PreTeXt export: `core: "javascript"`, which inlines the JS worker; the Python wheel carries it too              | PR 5      |
 | 7   | The VS Code extension passes its language server both a JS worker blob and the cells WASM                       | PR 5      |
+| 8   | The prototype's `<codeEditor>` gives its language server the JS worker, and no cells WASM (`code-editor.tsx`)   | PR 4      |
 
 **A CI guard keeps it out** (PR 9). Two checks, because the cells worker itself
 contains strings like `lib_doenetml_worker_bg`, so searching the output for
 them gives false alarms:
 
 - A Vite plugin in each published package's build that fails when the module
-  graph reaches `doenetml-worker-javascript`, `doenetml-worker-rust`, or the
-  legacy viewer.
+  graph reaches `doenetml-worker-javascript`, `doenetml-worker-rust`, the
+  legacy viewer, or the JS core's built worker in `doenetml-worker/dist/`
+  (`index.js`, `index.esm.js` and `lib_doenetml_worker_bg.wasm`). Routes 3 and 6
+  inline those built files, so the graph never reaches the first two packages.
 - A check of each package's file list (`npm pack --dry-run --json`): the cells
   worker and WASM are there, `lib_doenetml_worker_bg.wasm` is not, and
   `doenetml-worker/index.js` is under 1 MB (the JS one is 8.7 MB).
@@ -168,7 +171,8 @@ both viewers. It holds what the prototype now takes from `packages/doenetml`:
 
 - `src/EditorViewer/`, the `DoenetEditor` component from `doenetml.tsx`, and
   the utilities they use, with `viewerComponent` **required**. The legacy
-  package passes `DocViewer`; the new one passes its own viewer.
+  package passes `DocViewer`, also from its `<codeEditor>` renderer, which mounts
+  the editor; the new one passes its own viewer.
 - `i18n.ts`, `source-navigation.ts` and `mathjax-tab-order.ts`. The last is
   used by four prototype renderers and is missing from `switch-plan.md`'s list
   of circular imports.
@@ -180,42 +184,51 @@ without it, publishing the editor means publishing the legacy viewer.
 
 **The viewer and the editor must not end up with separate copies of anything
 that holds state.** The editor uses shared code outside `src/EditorViewer/`, and
-some of it does:
+some of that code, and some packages it imports, do:
 
-| Holds state                                                                                                   | What a second copy breaks                                                             |
-| ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| `state` (the Redux store)                                                                                     | The keyboard writes to one store and the math inputs read the other                   |
-| `utils/i18n` (three React contexts)                                                                           | A component reads the other copy's default, which is English                          |
-| The three keyboard contexts in `doenetml.tsx`                                                                 | A math input reads the defaults, and gets no keys                                     |
-| `global-config` (adopts `window.doenetGlobalConfig`, and notes at load whether the host set the worker's URL) | The second copy finds the first one's default URL, and takes it for the host's choice |
+| Holds state                                                                                                   | What a second copy breaks                                                              |
+| ------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `state` (the Redux store)                                                                                     | The keyboard writes to one store and the math inputs read the other                    |
+| `utils/i18n` (three React contexts)                                                                           | A component reads the other copy's default, which is English                           |
+| The three keyboard contexts in `doenetml.tsx`                                                                 | A math input reads the defaults, and gets no keys                                      |
+| `global-config` (adopts `window.doenetGlobalConfig`, and notes at load whether the host set the worker's URL) | The second copy finds the first one's default URL, and takes it for the host's choice  |
+| `Viewer/renderers/utils/DynamicMath`, which `utils/responses` imports (the queue for MathJax)                 | The Responses tab's math no longer waits behind the document's                         |
+| `better-react-mathjax` (a React context)                                                                      | In the legacy package, `<MathJax>` in the editor's viewer finds no context, and throws |
+| `@doenet/codemirror` (the page's one language server)                                                         | A `<codeEditor>` in the document starts a second language server                       |
 
 `flags`, `utils/theme`, `utils/variants`, `utils/diagnostics`,
-`utils/responses`, `utils/sourceNavigation`, `Viewer/sourcePosition` and
+`utils/sourceNavigation`, `Viewer/sourcePosition` and
 `Viewer/renderersLoadComponent` hold none, so a second copy of those costs only
 size. `slots.tsx` is inside `src/EditorViewer/` and moves with it.
 
-The legacy viewer shares all four with the editor. The prototype's viewer has its
-own store, contexts and keyboard, and takes the editor's settings as props; what
-it shares is the page's `doenetGlobalConfig` object and `@doenet/i18n`, whose
-loader registry is state too.
+The legacy viewer shares all of these with the editor. The prototype's viewer has
+its own store, contexts, keyboard and MathJax queue, and takes the editor's
+settings as props; what it shares is the page's `doenetGlobalConfig` object,
+`@doenet/codemirror`, and `@doenet/i18n`, whose loader registry is state too.
 
 So give each stateful module one home, and import it from there everywhere else.
 Don't copy one into the new package. To check, for both packages:
 
 - **In the build.** `npm run check:i18n-instances` already counts the copies of
   `@doenet/i18n` in each built script, by a string that survives minifying. Do
-  the same for each stateful module, with a string of its own. Add up a build's
-  chunks: two copies can sit in two chunks.
+  the same for each stateful module, with a string of its own. `utils/i18n` has
+  none, so give one of its contexts a `displayName`. Add up a build's chunks: two
+  copies can sit in two chunks.
 - **In a browser**, on the built standalone bundle: an editor with `uiLocale`
   set to another language shows its controls and its viewer's in that language,
-  and the virtual keyboard types into a math input in the editor's viewer.
+  the virtual keyboard types into a math input in the editor's viewer, that
+  input's label shows its math, and a `<codeEditor>` in the document starts no
+  second language server.
 
 ### PR 4. Take the JS core out of the prototype package
 
 Needs PR 3.
 
-- Give `CodeMirror` the `cellsWasmUrl` prop, read from
-  `doenetGlobalConfig.doenetCellsWasmUrl`. The existing `cellsWasmUrl()` helper
+- Give `CodeMirror` the `cellsWasmUrl` prop, not `doenetWorkerUrl`, in the editor
+  and in `code-editor.tsx`. Read it from the prototype's own
+  `doenetGlobalConfig.doenetCellsWasmUrl`. That is a getter in its
+  `global-config.ts`, not a key of `window.doenetGlobalConfig`, so the shared
+  editor has to be passed the URL. The existing `cellsWasmUrl()` helper
   in `editor-viewer.tsx` resolves against the worker's URL, which fails when
   that is a `blob:` (a CDN page or the single-file build).
 - Drop the JS worker from `vite.config.ts`, `index-inline-worker.ts` and
@@ -229,7 +242,9 @@ Needs PR 3.
   Pass `coreFactory` for a custom core, as now.
 - PreTeXt export: remove `core: "javascript"` and `index-inline-worker.ts`.
   `switch-plan.md`'s precondition is met: no test uses `failsOnCells` now.
-- VS Code: remove the worker blob and `build-doenetml-worker.mjs`.
+- VS Code: remove the worker blob, and the JS worker from
+  `build-doenetml-worker.mjs`. Keep that script's copy of `cells_wasm_bg.wasm`,
+  which the extension gives its language server.
 - Tests that compare the two cores import the JS factory from
   `doenetml-worker-javascript` directly.
 
@@ -249,7 +264,8 @@ Needs PR 3.
 ### PR 7. Rename `packages/doenetml` to `packages/doenetml-legacy`
 
 Directory only; it keeps its npm name until PR 9. Update the path references:
-wireit dependencies, `publish.yml`, `validate-tag-versions.mjs`, `setup.py` in
+the root `package.json` (workspaces and scripts), wireit dependencies,
+`publish.yml`, `validate-tag-versions.mjs`, `setup.py` in
 the Python package, and the relative imports in `doenetml-worker-javascript`,
 `benchmark`, `test-cypress`, `docs-nextra` and `doenetml-iframe`.
 
@@ -267,8 +283,10 @@ A docs page and the changeset text. Include:
 - Saved work from 0.7 doesn't load in 0.8 (#2940).
 - A variant number shows different values than in 0.7 (see
   [Decisions](#decisions)).
-- What was removed: headless's JS options, `doenetWorkerUrl`, and the
-  attributes listed in #4057 (C56, C57).
+- What was removed: headless's JS options, `doenetWorkerUrl`, the tags and
+  attributes in
+  [`removed-in-0.8.md`](../packages/cells-core/docs/removed-in-0.8.md), and
+  `postponeRendering` (#4057, C57).
 
 ### PR 9. The switch
 
@@ -278,9 +296,11 @@ doesn't undo what was published ([Rolling back](#rolling-back)).
 1. **Packages.** `packages/doenetml-legacy` becomes `@doenet/doenetml-legacy`
    (private, no `publish` script). `packages/doenetml-prototype` moves to
    `packages/doenetml` and becomes `@doenet/doenetml`, with its version changed
-   from `0.9.0-alpha1` to the group's. This must happen before Changesets sees
-   it: with 0.9 in the fixed group, the whole group became `0.9.0-alpha.0` in
-   my test.
+   from `0.9.0-alpha1` to the group's. Point the paths PR 7 changed in the root
+   `package.json`, `publish.yml`, `validate-tag-versions.mjs` and `setup.py` back
+   at `packages/doenetml`; otherwise the release builds the legacy package. The
+   version must change before Changesets sees it: with 0.9 in the fixed group,
+   the whole group became `0.9.0-alpha.0` in my test.
 2. **Prerelease mode.** In one commit, run `npx changeset pre enter alpha`, set
    every package in the group to `0.8.0-alpha.0`, and update the lockfile
    (`docs/RELEASING.md`, "Cutting a prerelease"). Changesets numbers
@@ -294,11 +314,16 @@ doesn't undo what was published ([Rolling back](#rolling-back)).
     `pre exit`. The version PR's workflow and the release workflow were not run.
 
 3. **`standalone`.** Copy the cells worker (as `index.js`), its map and the
-   WASM. Keep `packages/standalone` as the shipped bundle, since it has the
-   version pinning, shared pool and locale handling. Delete the prototype's own
-   `standalone/` build afterwards. Update the size budgets.
-4. **`doenetml-iframe`.** Serve the cells files in the test server. Keep the
-   pool's `index.js` default, which 0.7 bundles need.
+   WASM, and do the same in the new `packages/doenetml`. Change what asks for
+   `cells-worker.js` to `index.js`: the viewer's `global-config.ts` and
+   `index-external-worker.ts`, and the pool requests in `coordinated-mode.ts` and
+   the iframe's `iframe-viewer-index.ts`. Any left out gets a 404. Keep
+   `packages/standalone` as the shipped bundle, since it has the version pinning,
+   shared pool and locale handling. Delete the prototype's own `standalone/`
+   build afterwards. Update the size budgets.
+4. **`doenetml-iframe`.** In the test server, serve the cells worker as
+   `index.js`, where the JS worker is now. Keep the pool's `index.js`
+   default, which 0.7 bundles need.
 5. **`docs-nextra`, `vscode-extension`, `test-viewer`, `test-cypress`,
    `demos`.** Remove the opt-ins. The old viewer's Cypress specs move to the
    legacy package.
@@ -334,8 +359,11 @@ So revert the code and keep the version:
 
 1. Revert PR 9, but keep the group's version and `.changeset/pre.json`. The group
    is then the old packages, and `main` publishes the JS core as 0.8 again.
+   Headless and VS Code's language server stay on cells, unless PR 5 is reverted
+   too.
 2. If `0.8.0-alpha.1` is out, deprecate it on npm, and release the next alpha
-   from the reverted code.
+   from the reverted code. Add a changeset for the revert: without a new one,
+   `changeset version` leaves the group at `alpha.1`.
 3. Tell the hosts that use `dev`.
 
 `latest` and the 0.7 releases aren't affected: a prerelease never moves
@@ -348,8 +376,11 @@ So revert the code and keep the version:
    These are for the release notes: known failures don't hold the alpha back
    ([decision 1](#decisions)).
 2. PR 9 makes version PR #1970 recompute to `0.8.0-alpha.1`. Merge it.
-3. Push the tag `v0.8.0-alpha.1` (a tag alone publishes nothing), run
-   `publish.yml` by hand on it with `dry_run`, and inspect the four packages.
+3. Push the tag `v0.8.0-alpha.1` (a tag alone publishes nothing) and run
+   `publish.yml` by hand on it, with channel `production`, the tag in the `tag`
+   input, and `dry_run`. The dry run only checks and builds, and keeps no files.
+   To inspect the four packages, build them from the tag locally and run
+   `npm pack` in each `dist/`.
 4. Create the GitHub Release on that tag, marked as a pre-release. Link the known
    failures (#4019) in its notes.
 5. Check that `latest` still points at 0.7 for all four packages, and `alpha`
@@ -401,8 +432,7 @@ Made by the maintainer on 2026-12-29:
 5. **Variants may show different values than in 0.7** (#4057). The cells core
    keeps its own random generator, and the release notes say so.
 
-Still to do on GitHub: close #3064, update the text of #3066 and #2875, and
-record decision 5 on #4057.
+Still to do on GitHub: close #3064.
 
 ## Trial flip
 
