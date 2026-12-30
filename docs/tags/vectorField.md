@@ -29,12 +29,17 @@ expect:
 ```
 
 ```yaml case
-name: where a part of the vector is infinite, there is no arrow
-doenetML: <graph><vectorField name="a">(1/x, 0)</vectorField><vectorField name="b">(1, ln(|y|))</vectorField></graph>
+name: where a part of the vector is infinite or has no value, there is no arrow
+doenetML: |
+    <graph>
+        <vectorField name="a">(1/x, 0)</vectorField><vectorField name="b">(1, ln(|y|))</vectorField>
+        <vectorField name="c">(1, sqrt(y))</vectorField>
+    </graph>
 expect:
     renders:
         a: { marks: [[2, 1, [0.5, 0]], [0, 1, null]] }
         b: { marks: [[3, 1, [1, 0]], [3, 0, null]] }
+        c: { marks: [[3, 4, [1, 2]], [3, -4, null]] }
 ```
 
 ```yaml case

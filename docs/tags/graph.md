@@ -5859,6 +5859,46 @@ expectedFailures:
 ```
 
 ```yaml case
+name: in a layer, points are painted over a curve and a filled shape, and points, and texts, in the order written
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <text>t</text><math>x</math><point>(1,1)</point><point>(2,2)</point><function>x^2</function><circle filled/>
+    </graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws:
+                - { kind: curve }
+                - { kind: circle }
+                - { kind: point, at: [1, 1] }
+                - { kind: point, at: [2, 2] }
+                - { kind: text, text: t }
+                - { kind: text, text: '\(x\)' }
+expectedFailures:
+    js:
+        ref: "#5680"
+        reason: "they are painted in the order written, but a function's curve after the shapes"
+        fails:
+            - "after the load: renders g: draws[1].kind"
+            - "after the load: renders g: draws[2].kind"
+            - "after the load: renders g: draws[5].kind"
+            - "after the load: renders g: draws[5].text"
+            - "after the load: renders g: draws[6].kind"
+            - "after the load: renders g: draws[6].text"
+    cells:
+        ref: "#5680"
+        reason: "they are painted in the order written, but a function's curve after the shapes"
+        fails:
+            - "after the load: renders g: draws[1].kind"
+            - "after the load: renders g: draws[2].kind"
+            - "after the load: renders g: draws[5].kind"
+            - "after the load: renders g: draws[5].text"
+            - "after the load: renders g: draws[6].kind"
+            - "after the load: renders g: draws[6].text"
+```
+
+```yaml case
 name: what a repeat makes is painted in its place
 doenetML: |
     <graph name="g" renderer="prefigure">
