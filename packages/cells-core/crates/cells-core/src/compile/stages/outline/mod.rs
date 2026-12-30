@@ -1320,6 +1320,19 @@ impl<'a> Outlining<'a> {
                     if d.kind(n) != NodeKind::Element {
                         continue;
                     }
+                    // An input in an award, which reads a value, is never
+                    // shown: an error at it (REFERENCES-1.11, #5340).
+                    if component_type.plays(Role::Award)
+                        && ComponentType::from_tag(d.str(n)).is_some_and(ComponentType::is_input)
+                    {
+                        let error = Error::InputNotShown {
+                            input: d.str(n).into(),
+                            tag: "award".into(),
+                        };
+                        self.ar.error_at(n, &error);
+                        mark_read(d, n);
+                        continue;
+                    }
                     // A `<group>` in an answer, of nothing but awards
                     // (and blank text), with no attribute: its awards are
                     // the answer's (PLACEMENT, #3709, #3668).
@@ -1951,6 +1964,22 @@ impl<'a> Outlining<'a> {
                         mark_read(d, n);
                         continue;
                     }
+                    // So it is in a label, a title or a short description,
+                    // which name something in a few words, in a link's
+                    // text and in an award, at any depth (REFERENCES-1.11,
+                    // #5340).
+                    if let Some(o) = owner
+                        && ComponentType::from_tag(tag).is_some_and(ComponentType::is_input)
+                        && let Some(words) = self.in_words(t, o)
+                    {
+                        let error = Error::InputNotShown {
+                            input: tag.into(),
+                            tag: words.into(),
+                        };
+                        self.ar.error_at(n, &error);
+                        mark_read(d, n);
+                        continue;
+                    }
                     if ComponentType::from_tag(tag)
                         .is_some_and(|ty| ty.def().machinery == Some(Machinery::Choice))
                         && let Some(o_node) = self.choice_holder(t, owner)
@@ -2105,6 +2134,25 @@ impl<'a> Outlining<'a> {
     /// its children reads as values: in a `<tally>` or a `<sum>`, at any
     /// depth of groups. A `<list>`, a `<sort>` or a `<shuffle>` shows its
     /// items, and reads its own.
+    /// The tag of the label, title, short description, link or award
+    /// element `e` of template `t` is in or is, below any `<setup>`: what
+    /// names something in a few words, or what reads a value, where an
+    /// input is never shown (REFERENCES-1.11).
+    fn in_words(&self, t: TemplateId, e: ElemId) -> Option<&'static str> {
+        let elems = &self.outlined(t).elems;
+        let mut at = e;
+        while at != ROOT_SCOPE {
+            let el = elems.get(at.index())?;
+            let tag = el.component_type.tag();
+            match tag {
+                "label" | "title" | "shortDescription" | "ref" | "award" => return Some(tag),
+                "setup" => return None,
+                _ => at = el.name_scope,
+            }
+        }
+        None
+    }
+
     fn in_group_read_as_values(&self, t: TemplateId, e: ElemId) -> bool {
         let elems = &self.outlined(t).elems;
         let mut at = e;

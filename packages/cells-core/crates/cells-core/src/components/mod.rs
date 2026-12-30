@@ -3382,9 +3382,9 @@ mod tests {
         // (`doenet-w0222` at a `<constrainToAngles>`, #2962).
         // `warn_at_child_attribute` marks a child's attribute, a choice's
         // ignored `preSelect` (choiceInput.preselect).
-        // `extend_input_in` finds an input in a referent's choice, which
-        // an inline extend can't show (choiceInput.inline), and
-        // `extend_attr_text` the `inline` its referent writes.
+        // `source_input_in` finds an input in a source's choice, which an
+        // inline copy or extend can't show (choiceInput.inline), and
+        // `extend_chain_attr_text` the `inline` its sources write.
         // `notation_latex` is math notation's LaTeX, an `<m>`'s and an
         // `<md>`'s `latex` (#4266).
         // `answer_list_entry`: a choice input that selects several reads
@@ -3811,7 +3811,12 @@ mod tests {
         // `SymKind::FractionOf` of its boxes, which writes each (#4905).
         // `attr_fixed_text_of`, `error_at_attribute_of`: a point's
         // constraint's negative threshold (#5605).
-        const PLAN_CTX_METHODS: usize = 370;
+        // `extend_chain_attr_text`, `source_input_in`, `input_in_error` and
+        // `marked_here`: an inline copy of a source with an input in a
+        // choice, through copies of copies, and an extend adding one, are
+        // errors at the input or the copy (REFERENCES-1.11, #5340);
+        // `extend_input_in` is gone, as `source_input_in` covers it.
+        const PLAN_CTX_METHODS: usize = 373;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
