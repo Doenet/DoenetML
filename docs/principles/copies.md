@@ -5475,12 +5475,6 @@ expectedFailures:
         reason: "no error box in the case that isn't shown"
         fails:
             - "after the load: q shows"
-    cells:
-        ref: "#5176"
-        reason: "a `<selectRandomNumbers>` made from one has no numItems (e0106)"
-        fails:
-            - "after step 3 (load): q shows"
-            - 'after step 3 (load): unexpected error doenet-e0106 at "$c.numItems"'
 ```
 
 ```yaml case

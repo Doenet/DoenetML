@@ -1949,8 +1949,26 @@ impl<'a> Planning<'a> {
         // A clone in a copied container (a module copy's `$a.binary`) has
         // no record of its own: as many entries as its original.
         let row = self.rd.own_row(t, x);
-        if row.cloned
-            && self.parsed.record_ref(t, x).is_none()
+        // So has a copy of a type that counts its own (a
+        // `<selectFromSequence copy="$s" sort/>`) that writes nothing its
+        // count reads: its record holds none of its referent's attributes
+        // (#5392). A selection's or a sample's count reads only how many
+        // it draws; a sequence's, every parameter.
+        let bare_counted = row.component_type.def().static_count.is_some()
+            && (row.node == NodeId::NONE || {
+                let tag = row.component_type.tag();
+                let draws = tag.starts_with("select") || tag.starts_with("sample");
+                self.rd.dast.attrs(row.node).all(|a| {
+                    let name = self.rd.dast.attr_name(a);
+                    let counts = if draws {
+                        &["numToSelect", "numSamples"][..]
+                    } else {
+                        &["from", "to", "step", "length", "exclude", "type"][..]
+                    };
+                    !counts.iter().any(|c| c.eq_ignore_ascii_case(name))
+                })
+            });
+        if (row.cloned && self.parsed.record_ref(t, x).is_none() || bare_counted)
             && let Some(q) = row.extend
         {
             visiting.push((t, x));

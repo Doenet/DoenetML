@@ -7847,8 +7847,14 @@ impl<'a> SourceReader<'a> {
                                 };
                                 let own = component_type.canonical_prop(name);
                                 // A selection that picks one is no collection
-                                // and has no count (CHOICES-1.8).
-                                let uncounted = own == "numItems" && self.selects_one(cur_t, e);
+                                // and has no count (CHOICES-1.8); a copy or an
+                                // extend of one is as its source (#5392).
+                                let uncounted = own == "numItems"
+                                    && self.selects_one(cur_t, e)
+                                    && (!matches!(
+                                        component_type.default_sel(),
+                                        Some(PropSel::At(PropAt::List))
+                                    ) || self.makes_one_value(ar, cur_t, e, 0));
                                 // The text, LaTeX and math of a selection's
                                 // number are that one number's: none where it
                                 // picks several, or picks no number (#5224).

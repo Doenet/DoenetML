@@ -3155,20 +3155,14 @@ steps:
     - { do: reload, expect: { showsOf: [{ name: p, shows: "true, true, true" }, { name: p4, shows: "«x»|«x»|«s»" }] } }
 expectedFailures:
     cells:
-        ref: "#5392, #5393, #5395, #5396"
-        reason: "a selection whose range and count read the same pick is an error, a count of 1.5 picks nothing, the letters are refused, and a copy or an extend of a selection of two has no numItems and no second entry"
+        ref: "#5393, #5395, #5396"
+        reason: "a selection whose range and count read the same pick is an error, a count of 1.5 picks nothing, and the letters are refused"
         fails:
             - 'after the load (variant 1): p2 shows'
             - 'after the load (variant 2): p2 shows'
             - 'after the load (variant 3): p2 shows'
             - 'after the load (variant 4): p2 shows'
-            - 'after the load (variant 1): p3 shows'
-            - 'after the load (variant 2): p3 shows'
-            - 'after the load (variant 3): p3 shows'
-            - 'after the load (variant 4): p3 shows'
             - 'unexpected error cells-unsupported at "<selectFromSequence name=\"u\" type=\"letters\" from=\"a\" to=\"$l\" numToSelect=\"3\"/>"'
-            - 'unexpected error doenet-e0106 at "$y.numItems"'
-            - 'unexpected error cells-no-entry at "$z[2]"'
 ```
 
 ```yaml case
