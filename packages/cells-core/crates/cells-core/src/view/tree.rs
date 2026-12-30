@@ -281,7 +281,9 @@ impl View {
         // shows its items alone: the divisions, cascades and pages it
         // holds, and its introduction and conclusion, as the current core
         // renders one; no text, and nothing else.
-        let as_list = is_tag(doc, owner, "section") && r.num(owner, "asList") == 1.0;
+        // So does a page or a cascade among a list's items, which holds
+        // items of the list (section.as-list, #5558, #5503, #5658).
+        let as_list = shows_as_list(doc, r, owner);
         for child in self.in_order(r, c) {
             // A group, a repeat or a case is looked through: what it puts
             // in the step is filtered the same way.
@@ -889,13 +891,43 @@ fn node_text(node: Option<crate::dast::NodeId>) -> String {
     node.map(|n| n.get().to_string()).unwrap_or_default()
 }
 
-/// Whether a division shown as a list shows `k`: a division, a cascade or
-/// a page (each of which holds the list's items), its introduction or
+/// Whether `owner` shows only a list's items: a division shown as a list
+/// (`asList`), or a page or a cascade the items of one pass through.
+fn shows_as_list(doc: &Document, r: &mut Reader<'_>, owner: CompIdx) -> bool {
+    let mut at = owner;
+    for _ in 0..64 {
+        if is_tag(doc, at, "section") {
+            return r.num(at, "asList") == 1.0;
+        }
+        if !matches!(doc.component_type(at).tag(), "page" | "cascade") {
+            return false;
+        }
+        match doc.parent(at) {
+            Some(p) => at = p,
+            None => return false,
+        }
+        // Up through what passes items on (a group, a repeat).
+        while doc.component_type(at).structure_kind().is_some() {
+            match doc.parent(at) {
+                Some(p) => at = p,
+                None => return false,
+            }
+        }
+    }
+    false
+}
+
+/// Whether a division shown as a list shows `k`: a division, an aside or
+/// a proof (each an item, section.as-list, #5657, #5683), a cascade or a
+/// page (each of which holds the list's items), its introduction or
 /// conclusion, or its title.
 fn is_list_item(doc: &Document, k: CompIdx) -> bool {
     [
         "section",
+        "aside",
+        "proof",
         "cascade",
+        "cascadeMessage",
         "page",
         "introduction",
         "conclusion",

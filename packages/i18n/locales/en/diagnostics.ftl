@@ -4625,3 +4625,7 @@ ionic-compound-charges-same-sign =
 # $componentType is `orbitalDiagram`.
 orbital-diagram-entry-not-a-box =
     An entry of this diagram is no box: a box is `u`, `d`, `ud`, `du`, or `e` or nothing for an empty one. It is drawn empty.
+
+# $componentType is a division shown as a list, such as `problems`.
+list-draws-only-items =
+    A `<{ $componentType }>` draws only the items of its list, so this isn't drawn. Put it in an item, or in an `<introduction>` or a `<conclusion>`.

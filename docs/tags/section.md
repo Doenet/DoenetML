@@ -391,15 +391,6 @@ expectedFailures:
             - 'no warning at "<math>x</math>"'
             - 'no warning at "$q"'
             - 'no warning at "<p>g</p>"'
-    cells:
-        ref: "#5558"
-        reason: "no warning at what is left out"
-        fails:
-            - 'no warning at "<graph><point>(1,2)</point></graph>"'
-            - 'no warning at "<ol><li>o</li></ol>"'
-            - 'no warning at "<math>x</math>"'
-            - 'no warning at "$q"'
-            - 'no warning at "<p>g</p>"'
 ```
 
 ```yaml case
@@ -409,11 +400,6 @@ doenetML: '<problems name="t">loose<problem><p>a</p></problem></problems>'
 expect: { shows: a, diagnostics: [{ level: warning, marks: '<problems name="t">loose<problem><p>a</p></problem></problems>' }] }
 expectedFailures:
     js:
-        ref: "#5558"
-        reason: "no warning at what is left out"
-        fails:
-            - 'no warning at "<problems name=\"t\">loose<problem><p>a</p></problem></problems>"'
-    cells:
         ref: "#5558"
         reason: "no warning at what is left out"
         fails:
@@ -439,12 +425,9 @@ expectedFailures:
             - 'no warning at "<graph><point>(1,2)</point></graph>"'
             - 'no warning at "<math>x</math>"'
     cells:
-        ref: "#5558, #4092"
-        reason: "no warning at what is left out, and a deprecation warning meant for displayWithCommas"
+        ref: "#4092"
+        reason: "a deprecation warning meant for displayWithCommas"
         fails:
-            - 'no warning at "<p>stray</p>"'
-            - 'no warning at "<graph><point>(1,2)</point></graph>"'
-            - 'no warning at "<math>x</math>"'
             - 'unexpected warning doenet-w0108 at "asList"'
 ```
 
@@ -460,10 +443,9 @@ expectedFailures:
         fails:
             - 'no warning at "<section name=\"t\" asList>loose<section><p>a</p></section></section>"'
     cells:
-        ref: "#5558, #4092"
-        reason: "no warning at what is left out, and a deprecation warning meant for displayWithCommas"
+        ref: "#4092"
+        reason: "a deprecation warning meant for displayWithCommas"
         fails:
-            - 'no warning at "<section name=\"t\" asList>loose<section><p>a</p></section></section>"'
             - 'unexpected warning doenet-w0108 at "asList"'
 ```
 
@@ -474,14 +456,6 @@ doenetML: <problems name="s"><problem><p>a</p></problem><aside name="w"><title>T
 expect: { showsOf: [{ name: s, shows: a T b }], renders: { w: { heading: "2. T" }, z: { heading: "3." } } }
 steps:
     - { do: open, name: w, expect: { showsOf: [{ name: s, shows: a T h b }] } }
-expectedFailures:
-    cells:
-        ref: "#5657, #4091"
-        reason: "the aside is not drawn, and an item has no number"
-        fails:
-            - 's shows'
-            - 'renders w'
-            - 'step 1'
 ```
 
 ```yaml case
@@ -542,14 +516,6 @@ expectedFailures:
             - 'no warning at "<p><answer>1</answer></p>"'
             - 'no warning at "<p><answer>2</answer></p>"'
             - 'after step 2 (submit): t shows'
-    cells:
-        ref: "#5658, #5558"
-        reason: "the paragraphs are drawn, as steps, with no warning"
-        fails:
-            - 's shows'
-            - 'no warning at "<p><answer>1</answer></p>"'
-            - 'no warning at "<p><answer>2</answer></p>"'
-            - 'after step 2 (submit): t shows'
 ```
 
 ```yaml case
@@ -601,13 +567,6 @@ expectedFailures:
         fails:
             - 'no warning at "<p>q</p>"'
             - 'no warning at "<math>x</math>"'
-    cells:
-        ref: "#5658, #5558"
-        reason: "what should be left out is drawn, with no warning"
-        fails:
-            - 's shows'
-            - 'no warning at "<p>q</p>"'
-            - 'no warning at "<math>x</math>"'
 ```
 
 ```yaml case
@@ -624,13 +583,6 @@ expect:
         - { level: warning, marks: '<p hide="$b">k</p>' }
 expectedFailures:
     js:
-        ref: "#5558"
-        reason: "no warning at what is left out"
-        fails:
-            - 'no warning at "<p hide>h</p>"'
-            - 'no warning at "<graph hide><point>(1,2)</point></graph>"'
-            - 'no warning at "<p hide=\"$b\">k</p>"'
-    cells:
         ref: "#5558"
         reason: "no warning at what is left out"
         fails:

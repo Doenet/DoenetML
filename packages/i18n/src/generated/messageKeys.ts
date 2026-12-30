@@ -940,6 +940,7 @@ export type MessageKey =
     | "style-value-not-taken"
     | "attribute-unsupported"
     | "slider-range-empty"
+    | "slider-reader-can-empty"
     | "clamp-number-range-empty"
     | "wrap-number-range-empty"
     | "random-numbers-range-empty"
@@ -1001,6 +1002,7 @@ export type MessageKey =
     | "ion-atom-passed-over"
     | "ionic-compound-charges-same-sign"
     | "orbital-diagram-entry-not-a-box"
+    | "list-draws-only-items"
     | "editor-update-viewer"
     | "editor-update-viewer-title"
     | "editor-variant"
@@ -2022,6 +2024,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "style-value-not-taken",
     "attribute-unsupported",
     "slider-range-empty",
+    "slider-reader-can-empty",
     "clamp-number-range-empty",
     "wrap-number-range-empty",
     "random-numbers-range-empty",
@@ -2083,6 +2086,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "ion-atom-passed-over",
     "ionic-compound-charges-same-sign",
     "orbital-diagram-entry-not-a-box",
+    "list-draws-only-items",
     "editor-update-viewer",
     "editor-update-viewer-title",
     "editor-variant",

@@ -3866,7 +3866,9 @@ mod tests {
         // `matrix_input_fixed_bound` and `ref_matrix_input_fixed_bound`: a
         // matrix input bound to a vector or a matrix keeps their size, and
         // an action on it is an error at load (#5249).
-        const PLAN_CTX_METHODS: usize = 379;
+        // `warn_beside_list_items`: what a division shown as a list draws
+        // not, beside its items, is a warning at it (section.as-list, #5558).
+        const PLAN_CTX_METHODS: usize = 380;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

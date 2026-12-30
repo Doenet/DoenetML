@@ -92,12 +92,6 @@ expectedFailures:
         fails:
             - 'shows'
             - 'no error at "generateWords=\"x\""'
-    cells:
-        ref: "#5549"
-        reason: "nothing is written, with no error and no box"
-        fails:
-            - 'shows'
-            - 'no error at "generateWords=\"x\""'
 ```
 
 ```yaml case

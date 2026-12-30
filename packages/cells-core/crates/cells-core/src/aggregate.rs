@@ -912,6 +912,15 @@ pub(crate) trait AggregateTree {
     /// Every component of a type with a [`StepGate`] (ADR 0062), with its
     /// steps, each with the cases around it.
     fn stepped(&mut self) -> Vec<Stepped<Self::C, Self::N>> {
+        // The gated components among a list's items, whose steps are only
+        // the items: what the list doesn't draw is no step, and holds
+        // nothing back (section.as-list, #5658).
+        let mut in_list = Vec::new();
+        for c in self.all_components() {
+            if self.numbered_flag(c, |n| n.as_list) {
+                self.gated_within(c, &mut in_list);
+            }
+        }
         let mut out = Vec::new();
         for c in self.all_components() {
             let Some(gate) = self.type_of(c).step_gate() else {
@@ -919,9 +928,33 @@ pub(crate) trait AggregateTree {
             };
             let mut steps = Vec::new();
             self.steps_of(c, &gate, None, &mut steps);
+            if in_list.contains(&c) {
+                steps.retain(|&(k, _)| self.is_list_entry(k));
+            }
             out.push((c, steps));
         }
         out
+    }
+
+    /// The gated components among `c`'s children, looked through what
+    /// passes a list's items on and through the gated ones.
+    fn gated_within(&self, c: Self::C, out: &mut Vec<Self::C>) {
+        for k in self.children_of(c) {
+            let ty = self.type_of(k);
+            if ty.step_gate().is_some() {
+                out.push(k);
+                self.gated_within(k, out);
+            } else if ty.passes_list_items() {
+                self.gated_within(k, out);
+            }
+        }
+    }
+
+    /// Whether a list draws `k` among its items: a numbered component (a
+    /// division, an aside), or one that passes the items on.
+    fn is_list_entry(&self, k: Self::C) -> bool {
+        let ty = self.type_of(k);
+        ty.def().numbered.is_some() || ty.passes_list_items() || ty.step_gate().is_some()
     }
 
     /// The steps under `c` of a type gated by `gate`, in document order,

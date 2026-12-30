@@ -9655,6 +9655,96 @@ impl<'a> PlanCtx<'_, 'a> {
         }
     }
 
+    /// A division shown as a list (`asList`) draws only its items: what
+    /// else is written beside them, looked through a group, a page or a
+    /// cascade, is a warning at it, and loose text one at the division
+    /// (section.as-list, DIAGNOSTICS-2.1, #5558). Its items are divisions,
+    /// asides and proofs (each numbered), references to them, its title,
+    /// introduction and conclusion; a repeat, a select or a conditional
+    /// is passed over.
+    pub(crate) fn warn_beside_list_items(&mut self) -> Result<()> {
+        let node = self.node();
+        if node == NodeId::NONE {
+            return Ok(());
+        }
+        let d = self.p.rd.dast;
+        let item = |ty: ComponentType| ty.def().numbered.is_some() || ty.passes_list_items();
+        let mut marks = Vec::new();
+        let mut loose = false;
+        let mut stack: Vec<NodeId> = d.children(node).iter().rev().copied().collect();
+        while let Some(c) = stack.pop() {
+            match d.kind(c) {
+                NodeKind::Text if !d.str(c).trim().is_empty() => loose = true,
+                NodeKind::Macro => marks.push(c),
+                NodeKind::Element => {
+                    let tag = d.str(c);
+                    if matches!(
+                        tag,
+                        "setup"
+                            | "title"
+                            | "introduction"
+                            | "conclusion"
+                            | "description"
+                            | "aside"
+                            | "proof"
+                            | "cascadeMessage"
+                    ) {
+                        continue;
+                    }
+                    match ComponentType::from_tag(tag) {
+                        // A wrapper normalizing makes (`_dynamicChildren`)
+                        // is looked through too.
+                        _ if tag.starts_with('_') => {
+                            stack.extend(d.children(c).iter().rev().copied());
+                        }
+                        Some(_) if matches!(tag, "group" | "page" | "cascade") => {
+                            stack.extend(d.children(c).iter().rev().copied());
+                        }
+                        Some(ty) if item(ty) => {}
+                        // What draws nothing where it is written: a style
+                        // definition, a variant control, an action a
+                        // trigger runs and no button shows.
+                        Some(ty)
+                            if matches!(ty.def().renders, crate::components::Renders::Never)
+                                || ["triggerWhen", "triggerWith", "triggerWhenObjectsClicked"]
+                                    .iter()
+                                    .any(|a| d.attr_peek(c, a).is_some()) => {}
+                        Some(ty) if ty.structure_kind().is_some() => {}
+                        _ => marks.push(c),
+                    }
+                }
+                _ => {}
+            }
+        }
+        let tag = d.str(node).to_string();
+        let scope = self.p.rd.child_scope(self.t, self.e);
+        for m in marks {
+            if d.kind(m) == NodeKind::Macro {
+                let p = self.p.rd.plan_ref(&mut self.p.ar, self.t, scope, m)?;
+                if self.reference_type(p)?.is_some_and(item) {
+                    continue;
+                }
+            }
+            self.warn_at_attribute_of(
+                m,
+                None,
+                "cells-not-a-list-item",
+                &format!("A <{tag}> draws only the items of its list, so this isn't drawn. Put it in an item, or in an <introduction> or a <conclusion>."),
+                &[("componentType", tag.clone())],
+            );
+        }
+        if loose {
+            self.warn_at_attribute_of(
+                node,
+                None,
+                "cells-not-a-list-item",
+                &format!("A <{tag}> draws only the items of its list, so the text written beside them isn't drawn."),
+                &[("componentType", tag.clone())],
+            );
+        }
+        Ok(())
+    }
+
     /// What is written in the element, in document order: its element
     /// children, the references among them, planned, and any text that is
     /// not blank.

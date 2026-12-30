@@ -380,6 +380,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         section_tag.includes_parent_number,
     )?;
     let as_list = flag("asList", attrs.asList, section_tag.as_list)?;
+    if as_list != 0.0 {
+        ctx.warn_beside_list_items()?;
+    }
     // Only a tag that groups divisions names itself by a word the author
     // may replace, as in the current core. Elsewhere it is an error at the
     // attribute, and the division is made without it (DIAGNOSTICS-2.8).
