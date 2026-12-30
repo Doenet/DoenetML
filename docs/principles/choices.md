@@ -2406,12 +2406,6 @@ expectedFailures:
             - 'after the load: no error at "<module copy=\"$w\" z=\"b\"/>"'
             - 'after the load: unexpected error doenet-e0073 at "<select numToSelect=\"$k\" type=\"text\">u u u</select>"'
             - 'after the load: unexpected error doenet-e0073 at "<selectFromSequence type=\"letters\" to=\"$z\" length=\"3\" numToSelect=\"3\" sort/>"'
-    cells:
-        ref: "#5426"
-        reason: "a module's text that a copy writes isn't read"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<module copy=\"$w\" z=\"b\"/>"'
 ```
 
 ```yaml case

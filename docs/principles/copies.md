@@ -2153,12 +2153,6 @@ expect: &left
         - { level: warning, marks: '<module name="bw" copyWithState="$b1" ex="5 7 11 13 17"/>', quotes: ["`ex`"] }
 steps:
     - { do: reload, expect: *left }
-expectedFailures:
-    cells:
-        ref: "#4944"
-        reason: "the document doesn't load: a list given to a copied module as what a selection excludes is refused with an error about the number of cells"
-        fails:
-            - 'does not load: Error: prop ''args'' of <selectPrimeNumbers> expects 1 cell(s) but the reference supplies'
 ```
 
 ```yaml case
@@ -2190,25 +2184,6 @@ expect: &left
         - { level: warning, marks: '<module name="ew" copyWithState="$e1" ex="c"/>', quotes: ["`ex`"] }
 steps:
     - { do: reload, expect: *left }
-expectedFailures:
-    cells:
-        ref: "#4944"
-        reason: "an exclude read from a list of texts or maths is refused, so the choice is an error box, its picks can't be read, and the copyWithState has no warning"
-        fails:
-            - 'after the load: t shows'
-            - 'after the load: no warning at "<module name=\"cw\" copyWithState=\"$c1\" ex=\"d e f g h\"/>"'
-            - 'after the load: no warning at "<module name=\"dw\" copyWithState=\"$d1\" ex=\"3x\"/>"'
-            - 'after the load: no warning at "<module name=\"ew\" copyWithState=\"$e1\" ex=\"c\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<selectFromSequence type=\"letters\" from=\"a\" to=\"z\" numToSelect=\"4\" exclude=\"$ex\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<selectFromSequence type=\"math\" from=\"x\" step=\"x\" length=\"5\" numToSelect=\"4\" exclude=\"$ex\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<selectFromSequence name=\"s\" type=\"letters\" from=\"a\" to=\"e\" numToSelect=\"5\" exclude=\"$ex\"/>"'
-            - 'after step 1 (reload): t shows'
-            - 'after step 1 (reload): no warning at "<module name=\"cw\" copyWithState=\"$c1\" ex=\"d e f g h\"/>"'
-            - 'after step 1 (reload): no warning at "<module name=\"dw\" copyWithState=\"$d1\" ex=\"3x\"/>"'
-            - 'after step 1 (reload): no warning at "<module name=\"ew\" copyWithState=\"$e1\" ex=\"c\"/>"'
-            - 'after step 1 (reload): unexpected error cells-unsupported at "<selectFromSequence type=\"letters\" from=\"a\" to=\"z\" numToSelect=\"4\" exclude=\"$ex\"/>"'
-            - 'after step 1 (reload): unexpected error cells-unsupported at "<selectFromSequence type=\"math\" from=\"x\" step=\"x\" length=\"5\" numToSelect=\"4\" exclude=\"$ex\"/>"'
-            - 'after step 1 (reload): unexpected error cells-unsupported at "<selectFromSequence name=\"s\" type=\"letters\" from=\"a\" to=\"e\" numToSelect=\"5\" exclude=\"$ex\"/>"'
 ```
 
 ```yaml case
@@ -2318,19 +2293,6 @@ expect: &rep
         - { level: warning, marks: '<module name="fw" copyWithState="$f1" ex="c"/>', quotes: ["`ex`"] }
 steps:
     - { do: reload, expect: *rep }
-expectedFailures:
-    cells:
-        ref: "#4944"
-        reason: "an exclude read from a list of texts is refused, so the count of what is chosen is a blank, and the copyWithState has no warning"
-        fails:
-            - 'after the load: t shows'
-            - 'after the load: no warning at "<module name=\"ew\" copyWithState=\"$e1\" ex=\"c\"/>"'
-            - 'after the load: no warning at "<module name=\"fw\" copyWithState=\"$f1\" ex=\"c\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<selectFromSequence name=\"s\" type=\"letters\" from=\"a\" to=\"e\" numToSelect=\"5\" exclude=\"$ex\"/>"'
-            - 'after step 1 (reload): t shows'
-            - 'after step 1 (reload): no warning at "<module name=\"ew\" copyWithState=\"$e1\" ex=\"c\"/>"'
-            - 'after step 1 (reload): no warning at "<module name=\"fw\" copyWithState=\"$f1\" ex=\"c\"/>"'
-            - 'after step 1 (reload): unexpected error cells-unsupported at "<selectFromSequence name=\"s\" type=\"letters\" from=\"a\" to=\"e\" numToSelect=\"5\" exclude=\"$ex\"/>"'
 ```
 
 ```yaml case
