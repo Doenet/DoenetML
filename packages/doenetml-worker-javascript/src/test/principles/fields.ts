@@ -14,8 +14,9 @@ import {
 } from "@doenet/utils";
 
 /** The mark a field draws at a point: a slope field's slope there, infinite for
- * an upright mark, a vector field's vector; `null` where it draws none (its function has no value
- * there, or its marks no length); a sentence for a point that isn't on its lattice. */
+ * an upright mark; a vector field's vector; `null` where it draws none (its
+ * function has no value there, or its marks no length); a sentence for a point
+ * that isn't on its lattice. */
 export type FieldMarks = (
     x: number,
     y: number,
@@ -53,10 +54,11 @@ function numberOrNull(value: unknown): number | null {
     return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
-/** One output of a field's function: its value at a point, `null` where it
- * has none, or an infinite one, where both cores' renderers draw no mark (an
- * upright one is asked of a slope field: #5698). A function of one input ignores `y`: the second argument of one
- * is another setting, not an input. */
+/** One output of a field's function: its value at a point, `null` where it has
+ * none or an infinite one, as both cores' renderers draw no mark at either
+ * (a slope field should have an upright one at an infinite slope: #5698). A
+ * function of one input ignores `y`: the second argument of one is another
+ * setting, not an input. */
 function outputOf(
     definition: any,
 ): ((x: number, y: number) => number | null) | null {

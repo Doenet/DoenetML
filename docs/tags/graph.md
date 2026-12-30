@@ -5221,20 +5221,22 @@ expectedFailures:
 
 **Statement.** Objects in a graph that overlap are painted over each other in one order, whichever renderer
 draws the graph (decided on #3250):
-- Text is painted over everything else, whatever the `layer` of either: a text, a math, a number, and a
-  label, one that an object has too.
-- Of two texts at an anchor, or of two of the rest, one with a larger `layer` (0 unless written) is painted
-  over one with a smaller.
+- Text is painted over everything else, whatever the `layer` of either: a text, a math, a number, a label, and
+  the label of an object.
+- Among texts placed at an anchor, and among the rest, a larger `layer` (0 unless written) is painted over a
+  smaller.
 - In one layer, points are painted over lines, curves and shapes, whose fills are painted with them.
-- Of those of one kind in one layer, a later one is over an earlier, in the order written, wherever a
-  function or a repeat makes it.
+- Otherwise a later one is painted over an earlier, in the order written. A function's curve, and what a repeat
+  makes, come where the function or the repeat is written.
 
-Not stated yet: where an object's label comes among other text, and where an image, a pegboard, a legend, a
-button, an input, the axes, and the handles a reader drags a shape by come in this order; and what a `layer`
-below 0 does.
+Not stated yet:
+- where an object's label comes among other text;
+- where an image, a pegboard, a legend and the axes come among what isn't text;
+- where a button, an input, and the handles a reader drags a shape by come;
+- what a `layer` below 0 does.
 
-The cases are under graph.prefigure-order, where a picture's order can be checked, but for a label that an
-object has: a check doesn't say what that is painted over.
+The cases are under graph.prefigure-order, as a check reads the order of a picture only. None covers an
+object's label: a check doesn't say what that is painted over.
 
 ### graph.placement: a graph may be written in a figure, a table, a cell or a list item
 
@@ -5734,8 +5736,7 @@ expect:
 ### graph.prefigure-order: PreFigure paints objects over each other as an interactive graph does
 
 **Statement.** PreFigure's picture has the objects that overlap painted over each other in the order of
-graph.painting-order: text over everything, then by `layer`, then points over lines, curves and shapes, then
-as written.
+graph.painting-order.
 
 ```yaml case
 name: in a layer, points are painted over lines and text over points, whatever the order written
@@ -6557,7 +6558,7 @@ expectedFailures:
 
 **Statement.** PreFigure draws the marks of a `<slopeField>` and the arrows of a `<vectorField>` as a graph
 does without it: at the points of the field's lattice, fewer of them past `maxMarks`, each with its function's slope or
-along its vector there, upright where a slope is infinite, and none where the function has no value (slopeField.marks,
+along its vector there, and none where the function has no value (slopeField.marks,
 slopeField.lattice, vectorField.arrows). They are in the field's line color and width, an arrow's width
 rounded to a whole pixel, as a vector's is. An arrow under 2 pixels long isn't drawn.
 

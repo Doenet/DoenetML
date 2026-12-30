@@ -18,7 +18,7 @@ marks are in view, how a field thins past `maxMarks`, and how a mark is drawn ar
 `<function>`, or a reference to one, is used as it is, by its own variables: the first is the
 horizontal coordinate and the second the vertical one. A function of one variable has the same slope
 all the way up. Where the slope is `∞` or `-∞`, as for `y/x` at (0, 4) and (0, -4), the mark is upright, as a
-line of that slope is vertical (line.defaults). No mark is drawn where the function has no value: outside its
+line of that slope is (line.defaults). No mark is drawn where the function has no value: outside its
 domain, where it isn't defined, as for `y/x` at (0, 0), or everywhere for a formula with another symbol in it.
 
 ```yaml case
