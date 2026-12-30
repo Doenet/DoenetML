@@ -65,6 +65,12 @@ name: a blank is skipped, though a sort puts it last, and counts in the position
 principle: LISTS-2.5
 doenetML: <p><argMax><number>3</number> <math/></argMax>|<argMax><math/> <number>3</number></argMax>|<argMax><number>1</number> <math/> <number>3</number></argMax></p>
 expect: { shows: "1|2|3" }
+expectedFailures:
+    js:
+        ref: "#2768"
+        reason: "a blank is taken as the largest"
+        fails:
+            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -74,6 +80,21 @@ doenetML: <mathInput name="a" prefill="3"/><p name="p"><argMax>$a</argMax></p>
 expect: { showsOf: [{ name: p, shows: "1" }], diagnostics: &i [{ level: info, marks: <argMax>$a</argMax> }] }
 steps:
     - { do: typeMath, name: a, value: "", expect: { showsOf: [{ name: p, shows: "＿" }], diagnostics: *i } }
+expectedFailures:
+    js:
+        ref: "#2768"
+        reason: "1, with no info"
+        fails:
+            - 'after the load: no info at "<argMax>$a</argMax>"'
+            - 'after step 1 (typeMath): p shows'
+            - 'after step 1 (typeMath): no info at "<argMax>$a</argMax>"'
+    cells:
+        ref: "#2768"
+        reason: "0, with no info"
+        fails:
+            - 'after the load: no info at "<argMax>$a</argMax>"'
+            - 'after step 1 (typeMath): p shows'
+            - 'after step 1 (typeMath): no info at "<argMax>$a</argMax>"'
 ```
 
 ```yaml case
@@ -81,4 +102,11 @@ name: no items written is a warning
 principle: DIAGNOSTICS-2.2
 doenetML: <p>a<argMax/>b</p>
 expect: { shows: "a0b", diagnostics: [{ level: warning, marks: <argMax/> }] }
+expectedFailures:
+    js:
+        ref: "#5235"
+        reason: "no diagnostic"
+        fails:
+            - 'after the load: no warning at "<argMax/>"'
+            - 'after the load: unexpected info doenet-i0049 at "<argMax/>"'
 ```

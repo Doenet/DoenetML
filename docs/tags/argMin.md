@@ -21,8 +21,23 @@ where `$m` is smallest. A hidden item counts (LISTS-1.5), and the position chang
 
 ```yaml case
 name: the position of the smallest item, the first of equal ones
-doenetML: <p><argMin>3 1 4 1 5</argMin> <argMin>7</argMin>|<argMin>1/2 0.3 2/3</argMin> <argMin>0.5 1/2</argMin>|<argMin>3 <math>-1</math></argMin></p>
-expect: { shows: "2 1|2 1|2" }
+doenetML: <p><argMin>3 1 4 1 5</argMin> <argMin>7</argMin>|<argMin>1/2 0.3 2/3</argMin> <argMin>0.5 1/2</argMin></p>
+expect: { shows: "2 1|2 1" }
+```
+
+```yaml case
+name: text beside a component is an item too
+principle: LISTS-2.5
+doenetML: <p><argMin>3 <math>-1</math></argMin> <argMin><math>4</math> 5 1</argMin></p>
+expect: { shows: "2 3" }
+expectedFailures:
+    js:
+        ref: "#4182"
+        reason: "text beside a component is ignored, with a warning"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected warning doenet-w0015 at "<argMin>3 <math>-1</math></argMin>"'
+            - 'after the load: unexpected warning doenet-w0015 at "<argMin><math>4</math> 5 1</argMin>"'
 ```
 
 ```yaml case
@@ -74,6 +89,13 @@ name: points are compared as a sort compares them
 principle: LISTS-2.5
 doenetML: <p><argMin><point>(3,1)</point> <point>(1,2)</point></argMin></p>
 expect: { shows: "2" }
+expectedFailures:
+    cells:
+        ref: "#5328"
+        reason: "an error: a point is two values, not one"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-arity-mismatch at "<argMin><point>(3,1)</point> <point>(1,2)</point></argMin>"'
 ```
 
 ```yaml case
@@ -81,6 +103,14 @@ name: a type that is none of the types is an error, and is read as not written
 principle: DIAGNOSTICS-2.8
 doenetML: <p><argMin type="moose">2 1</argMin></p>
 expect: { shows: "2⟦⟧", diagnostics: [{ level: error, marks: 'type="moose"' }] }
+expectedFailures:
+    js:
+        ref: "#5234"
+        reason: "a warning"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no error at "type=\"moose\""'
+            - 'after the load: unexpected warning doenet-w0145 at "<argMin type=\"moose\">2 1</argMin>"'
 ```
 
 ## Blanks and no items
@@ -105,6 +135,21 @@ doenetML: <mathInput name="a" prefill="3"/><p name="p"><argMin>$a</argMin></p>
 expect: { showsOf: [{ name: p, shows: "1" }], diagnostics: &i [{ level: info, marks: <argMin>$a</argMin> }] }
 steps:
     - { do: typeMath, name: a, value: "", expect: { showsOf: [{ name: p, shows: "＿" }], diagnostics: *i } }
+expectedFailures:
+    js:
+        ref: "#2768"
+        reason: "1, with no info"
+        fails:
+            - 'after the load: no info at "<argMin>$a</argMin>"'
+            - 'after step 1 (typeMath): p shows'
+            - 'after step 1 (typeMath): no info at "<argMin>$a</argMin>"'
+    cells:
+        ref: "#2768"
+        reason: "0, with no info"
+        fails:
+            - 'after the load: no info at "<argMin>$a</argMin>"'
+            - 'after step 1 (typeMath): p shows'
+            - 'after step 1 (typeMath): no info at "<argMin>$a</argMin>"'
 ```
 
 ### argMin.nothing-to-search: with no items, it gives 0, with a warning, or an info when a value decides
@@ -122,6 +167,15 @@ expect:
     diagnostics:
         - { level: warning, marks: <argMin/> }
         - { level: warning, marks: <argMin>$e</argMin> }
+expectedFailures:
+    js:
+        ref: "#5235"
+        reason: "no diagnostic"
+        fails:
+            - 'after the load: no warning at "<argMin/>"'
+            - 'after the load: no warning at "<argMin>$e</argMin>"'
+            - 'after the load: unexpected info doenet-i0049 at "<argMin/>"'
+            - 'after the load: unexpected info doenet-i0049 at "<argMin>$e</argMin>"'
 ```
 
 ```yaml case
@@ -131,4 +185,16 @@ doenetML: <mathInput name="n" prefill="2"/><p name="p"><argMin><sequence length=
 expect: { showsOf: [{ name: p, shows: "1" }], diagnostics: &i [{ level: info, marks: <argMin><sequence length="$n"/></argMin> }] }
 steps:
     - { do: typeMath, name: n, value: "0", expect: { showsOf: [{ name: p, shows: "0" }], diagnostics: *i } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "an info comes and goes with the value, instead of being there from the load"
+        fails:
+            - 'after the load: no info at "<argMin><sequence length=\"$n\"/></argMin>"'
+    cells:
+        ref: "#4179"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'after the load: no info at "<argMin><sequence length=\"$n\"/></argMin>"'
+            - 'after step 1 (typeMath): no info at "<argMin><sequence length=\"$n\"/></argMin>"'
 ```

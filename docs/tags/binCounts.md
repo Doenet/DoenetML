@@ -92,6 +92,14 @@ name: an extend applies its own closed and bins to the same items
 principle: REFERENCES-2.4
 doenetML: <p><binCounts name="b" bins="0 1 2">1</binCounts>|<binCounts extend="$b" closed="right"/>|<binCounts extend="$b" bins="0 2 4"/></p>
 expect: { shows: "0, 1|1, 0|1, 0" }
+expectedFailures:
+    js:
+        ref: "#5736"
+        reason: "the attribute is ignored, with a warning"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected warning doenet-w0168 at "<binCounts extend=\"$b\" closed=\"right\"/>"'
+            - 'after the load: unexpected warning doenet-w0168 at "<binCounts extend=\"$b\" bins=\"0 2 4\"/>"'
 ```
 
 ### binCounts.not-a-number: an item that isn't a number is in no bin
