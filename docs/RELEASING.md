@@ -230,7 +230,7 @@ When `main` accumulates breaking changes and you decide to ship them:
 7. **Point `main`'s software and docs at the next line.** In the same PR as
    the `minor`, so that nothing built from `main` links to the line it has
    left:
-   - `DEFAULT_DOCS_URL` in `packages/doenetml/src/EditorViewer/EditorViewer.tsx`
+   - `DEFAULT_DOCS_URL` in `packages/doenetml-editor/src/EditorViewer/EditorViewer.tsx`
      becomes the next line's path (`https://docs.doenet.org/0.9`), which is
      where context help and diagnostics link. The new branch keeps its own
      (`…/0.8`).
@@ -302,7 +302,7 @@ cherry-picked backport touches none of them, so the lines do not contend.
 - `packages/docs-nextra`: examples load the line's own engine
   (`doenetmlVersion: "<line>"`, not `"dev"`), and "Edit this page" links point
   at the branch.
-- `DEFAULT_DOCS_URL` in `packages/doenetml/src/EditorViewer/EditorViewer.tsx`
+- `DEFAULT_DOCS_URL` in `packages/doenetml-editor/src/EditorViewer/EditorViewer.tsx`
   names the line's own docs path (`https://docs.doenet.org/<line>`).
 - The branch also carries its own copies of `AGENTS.md`, this repo's changesets
   skill and `packages/vscode-extension/README.md`, each amended to say what is
@@ -366,7 +366,7 @@ for the line. The versioned URLs are the canonical ones:
 
 Each line of DoenetML links to its own path: context help and diagnostics
 build their links from `DEFAULT_DOCS_URL` in
-`packages/doenetml/src/EditorViewer/EditorViewer.tsx` (a host can override it
+`packages/doenetml-editor/src/EditorViewer/EditorViewer.tsx` (a host can override it
 with the `docsURL` prop). So a 0.7 install keeps landing on the 0.7 docs after
 0.8 is released, while links to the root follow whichever line is current.
 0.7 releases from before the `0.7` branch had its own `DEFAULT_DOCS_URL`

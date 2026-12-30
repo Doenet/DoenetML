@@ -483,6 +483,116 @@ describe("JavaScript headless core @group4", () => {
         },
     );
 
+    describe("an action on an entry of a list", () => {
+        type Core = Awaited<ReturnType<typeof create>>;
+
+        /** The index the renderer of each point drawn has, in order. */
+        async function drawnPoints(core: Core) {
+            const { children, elements } = await core.getFlatDast();
+            const points: number[] = [];
+            const visit = (child: any) => {
+                const element: any = elements[child?.id ?? child];
+                if (element?.name === "point") points.push(element.data.id);
+                element?.children?.forEach(visit);
+            };
+            children.forEach(visit);
+            return points;
+        }
+
+        async function valueOf(core: Core, path: string) {
+            const found = await core.resolvePath(path);
+            if (found.status !== "resolved") throw Error(path);
+            const { value } = await core.readProperties(
+                found.component.componentIdx,
+                ["value"],
+            );
+            return value;
+        }
+
+        it(
+            "reaches the entry: a drag of a point moves it, and a click fires what names it",
+            { tags: ["internal"] },
+            async () => {
+                const core = await create(`
+    <graph><list type="point" name="l"><point>(1,2)</point> <point>(3,4)</point></list></graph>
+    <number name="x">$l[2].x</number><number name="n">0</number>
+    <updateValue triggerWhenObjectsClicked="$l[2]" target="$n" newValue="$n+1" />`);
+                const points = await drawnPoints(core);
+                expect(points).toHaveLength(2);
+                const { refusedChanges } = await core.dispatchAction({
+                    componentIdx: points[1],
+                    actionName: "movePoint",
+                    args: { x: 5, y: 6 },
+                });
+                expect(refusedChanges).toEqual([]);
+                expect(await valueOf(core, "x")).toBe(5);
+                for (const componentIdx of points) {
+                    await core.dispatchAction({
+                        componentIdx,
+                        actionName: "pointClicked",
+                        args: { componentIdx },
+                    });
+                }
+                expect(await valueOf(core, "n")).toBe(1);
+                await core.terminate();
+            },
+        );
+
+        it(
+            "is refused where the entry has no such action, is a blank or isn't drawn",
+            { tags: ["internal"] },
+            async () => {
+                const core = await create(`
+    <number name="k">3</number>
+    <graph><list type="point" name="l">
+      <repeatForSequence length="$k" valueName="v"><point>($v,1)</point></repeatForSequence>
+      $nothing
+    </list></graph>
+    <updateValue name="b" target="$k" newValue="1" />`);
+                const points = await drawnPoints(core);
+                expect(points).toHaveLength(4);
+                const act = (componentIdx: number, actionName: string) =>
+                    core.dispatchAction({
+                        componentIdx,
+                        actionName,
+                        args: { x: 5, y: 6 },
+                    });
+                await expect(act(points[3], "movePoint")).rejects.toThrow(
+                    "entry 4 of a list, which is a blank",
+                );
+                // One no point has, and one of the list's own.
+                for (const actionName of [
+                    "submitAnswer",
+                    "copyDoenetMLToClipboard",
+                ]) {
+                    await expect(act(points[2], actionName)).rejects.toThrow(
+                        `A <point> has no action "${actionName}"`,
+                    );
+                }
+                // An index nothing has.
+                await expect(
+                    act(Math.max(...points) + 1000, "movePoint"),
+                ).rejects.toThrow("No component with index");
+
+                const b = await core.resolvePath("b");
+                if (b.status !== "resolved") throw Error("b");
+                await core.dispatchAction({
+                    componentIdx: b.component.componentIdx,
+                    actionName: "updateValue",
+                });
+                expect(await drawnPoints(core)).toEqual(points.slice(0, 2));
+                await expect(act(points[2], "movePoint")).rejects.toThrow(
+                    "entry 3 of a list, which isn't drawn",
+                );
+                await act(points[0], "movePoint");
+                await core.terminate();
+                await expect(act(points[0], "movePoint")).rejects.toThrow(
+                    "terminated",
+                );
+            },
+        );
+    });
+
     it(
         "loads a document that stops on a circular dependency, as the viewer does",
         { tags: principle("DIAGNOSTICS-2.5") },

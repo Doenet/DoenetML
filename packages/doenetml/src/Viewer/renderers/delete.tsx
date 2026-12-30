@@ -3,7 +3,7 @@ import useDoenetRenderer, {
     UseDoenetRendererProps,
 } from "../useDoenetRenderer";
 import { MarkupSVsBase, renderMarkupBody } from "./utils/markupRenderer";
-import "./editMarkup.css";
+import "@doenet/doenetml-editor/styles/renderers/editMarkup.css";
 
 interface DeleteSVs extends MarkupSVsBase {
     [key: string]: any;

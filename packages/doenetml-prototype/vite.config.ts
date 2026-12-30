@@ -25,32 +25,29 @@ const require = createRequire(import.meta.url);
 //
 // `@doenet/i18n` is external for its own reason: a page must hold one copy
 // of it, or the catalogs its loaders install are not the ones the viewers
-// read (`npm run check:i18n-instances`). Its consumer's bundle resolves the
-// one `@doenet/doenetml` resolves.
+// read (`npm run check:i18n-instances`). The editor leaves it external as
+// well, so its consumer's bundle resolves one for both.
 //
-// `@doenet/doenetml` is the legacy editor that `DoenetEditor`
-// (`src/doenet-editor.tsx`) mounts around `DoenetML` (#3967). Bundling it
-// would put a second copy of the editor, CodeMirror and the JavaScript
-// core's viewer in this library; the host already has (or installs) it.
-// Its subpaths (`@doenet/doenetml/style.css`, `.../codemirror.js`) are
-// external too, see `isExternal`.
+// `@doenet/doenetml-editor` is the editor `DoenetEditor`
+// (`src/doenet-editor.tsx`) mounts around `DoenetML`, and what both viewers
+// share with it. Its subpaths are external too, but not its stylesheets, see
+// `isExternal`.
 const EXTERNAL_DEPS = [
     "react",
     "react-dom",
     "math-expressions",
     "@doenet/i18n",
-    "@doenet/doenetml",
+    "@doenet/doenetml-editor",
 ];
 
 // The packages whose subpaths are external as well as the package itself.
-// Matched on a `/` after the name, so `@doenet/doenetml-worker` and
-// `@doenet/doenetml-to-pretext`, which this library does bundle, are not.
-const EXTERNAL_WITH_SUBPATHS = ["@doenet/doenetml"];
+const EXTERNAL_WITH_SUBPATHS = ["@doenet/doenetml-editor"];
 
 function isExternal(id: string) {
     return (
         EXTERNAL_DEPS.includes(id) ||
-        EXTERNAL_WITH_SUBPATHS.some((dep) => id.startsWith(dep + "/"))
+        (!id.endsWith(".css") &&
+            EXTERNAL_WITH_SUBPATHS.some((dep) => id.startsWith(dep + "/")))
     );
 }
 
@@ -142,11 +139,6 @@ export default defineConfig({
                 globals: Object.fromEntries(
                     EXTERNAL_DEPS.map((dep) => [dep, dep]),
                 ),
-                // A bare `@doenet/i18n` reached through a bundled package
-                // (`@doenet/utils`' diagnostics, under the PreFigure
-                // converter) is `@doenet/doenetml`'s copy, the one this
-                // viewer reads, so a page holds one.
-                paths: { "@doenet/i18n": "@doenet/doenetml/i18n.js" },
             },
         },
     },

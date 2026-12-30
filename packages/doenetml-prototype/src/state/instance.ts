@@ -175,7 +175,7 @@ export async function terminateWorker(instance: DoenetInstance) {
  * language (`formatDiagnostic`), as `DocViewer`'s `publishDiagnostics`
  * does (#3997), and remember them as sent. A record whose message the
  * formatter leaves as it was is handed on as it came, as
- * `localizeDiagnostics` (`packages/doenetml/src/utils/diagnostics.ts`)
+ * `localizeDiagnostics` (`packages/doenetml-editor/src/utils/diagnostics.ts`)
  * does.
  */
 export function sendDiagnostics(

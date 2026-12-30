@@ -17,7 +17,6 @@ import type {
 import type { Translator } from "@doenet/i18n";
 import { useT } from "../../utils/i18n";
 import { fillSlots, slot } from "../slots";
-import "./context-help-panel.css";
 
 /**
  * The key combination that opens the full element-completion menu, named for

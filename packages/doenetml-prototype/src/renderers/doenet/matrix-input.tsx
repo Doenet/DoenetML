@@ -8,7 +8,7 @@ import { InputLabelProps, ownLabel } from "./_labeled-input";
 import { useDescription } from "./_description";
 import { useElementHtmlId } from "./ref";
 import "@doenet/ui-components/style.css";
-import "../../../../doenetml/src/Viewer/renderers/matrixInput.css";
+import "@doenet/doenetml-editor/styles/renderers/matrixInput.css";
 import { useT } from "../../i18n";
 import { useCoreAction } from "./_core-action";
 import { asText } from "./_view-values";

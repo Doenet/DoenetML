@@ -5,7 +5,7 @@ import {
     TooltipProvider,
     TooltipAnchor,
 } from "@ariakit/react";
-import "./AnswerResponseButton.css";
+import "@doenet/doenetml-editor/styles/renderers/utils/AnswerResponseButton.css";
 import { DoenetMLFlags } from "../../../doenetml";
 import { useT } from "../../../utils/i18n";
 

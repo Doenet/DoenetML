@@ -18,7 +18,7 @@ import {
     createCheckWorkComponent,
     wantsFullCheckWorkButton,
 } from "./utils/checkWork";
-import "./textInput.css";
+import "@doenet/doenetml-editor/styles/renderers/textInput.css";
 import { DescriptionPopover } from "./utils/Description";
 import { useRenderedLabel } from "./utils/inputLabel";
 import { addValidationStateToShortDescription } from "./utils/validationState";

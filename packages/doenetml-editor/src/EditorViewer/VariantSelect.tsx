@@ -3,7 +3,6 @@ import React, { useEffect, useState } from "react";
 import { BsCaretDownFill, BsCaretUpFill } from "react-icons/bs";
 import type { ResolvedTheme } from "../utils/theme";
 import { useT } from "../utils/i18n";
-import "./variant-select.css";
 
 export default function VariantSelect({
     darkMode = "light",

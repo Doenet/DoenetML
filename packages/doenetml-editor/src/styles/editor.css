@@ -1,0 +1,6 @@
+/* The editor's own styles, without the base styles it shares with the viewers
+   (`viewer.css`) or `@doenet/ui-components`'. */
+@import "@doenet/codemirror/style.css";
+@import "../EditorViewer/editor-viewer.css";
+@import "../EditorViewer/contextHelp/context-help-panel.css";
+@import "../EditorViewer/variant-select.css";

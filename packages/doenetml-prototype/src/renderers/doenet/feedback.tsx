@@ -5,7 +5,7 @@ import { faComment } from "@fortawesome/free-regular-svg-icons";
 import { BasicComponentWithPassthroughChildren } from "../types";
 import { useChromeLangDir, useT } from "../../i18n";
 // `DoenetViewer`'s own stylesheet for the box, so the two can't drift.
-import "../../../../doenetml/src/Viewer/renderers/feedback.css";
+import "@doenet/doenetml-editor/styles/renderers/feedback.css";
 
 type FeedbackData = {
     props: {

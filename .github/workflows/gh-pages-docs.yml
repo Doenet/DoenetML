@@ -11,7 +11,7 @@
 #
 # The versioned URLs are the canonical ones, and are what each line of
 # DoenetML links to (the `docsURL` default in
-# `packages/doenetml/src/EditorViewer/EditorViewer.tsx`). The redirect pages
+# `packages/doenetml-editor/src/EditorViewer/EditorViewer.tsx`). The redirect pages
 # and the site's 404 page are written by
 # `packages/docs-nextra/scripts/write-redirects.mjs`.
 #

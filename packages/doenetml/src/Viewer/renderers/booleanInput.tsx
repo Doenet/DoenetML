@@ -4,7 +4,7 @@ import useDoenetRenderer, {
     UseDoenetRendererProps,
 } from "../useDoenetRenderer";
 import { ToggleButton } from "@doenet/ui-components";
-import "./booleanInput.css";
+import "@doenet/doenetml-editor/styles/renderers/booleanInput.css";
 import { MathJax } from "better-react-mathjax";
 import { BoardContext } from "./graph";
 import me from "math-expressions";
