@@ -1437,7 +1437,20 @@ impl<'a> Analysis<'a> {
                     }
                 }
                 _ => {
-                    let kids = el.children.clone();
+                    let mut kids = el.children.clone();
+                    // A pretzel problem's random choices are those of its
+                    // statement and its answer: what else it holds isn't
+                    // shown, and a variantControl there is ignored
+                    // (CHOICES-2.10, #5499).
+                    if el.component_type.plays(Role::PretzelProblem) {
+                        let d = self.rd.dast;
+                        kids.retain(|c| {
+                            matches!(c, Child::Elem(k) if {
+                                let n = self.elem(t, *k).node;
+                                n != NodeId::NONE && matches!(d.str(n), "statement" | "answer" | "givenAnswer")
+                            })
+                        });
+                    }
                     out.extend(self.gather(t, &kids));
                 }
             }
@@ -1485,8 +1498,9 @@ impl<'a> Analysis<'a> {
         } else {
             el.node
         };
-        // Any other element the compile made (an answer's input) is none.
-        if n == NodeId::NONE {
+        // Any other element the compile made (an answer's input) is none;
+        // a pretzel problem is gathered through (`gather`, #5499).
+        if n == NodeId::NONE || el.component_type.plays(Role::PretzelProblem) {
             return None;
         }
         let d = self.rd.dast;

@@ -1596,6 +1596,8 @@ impl<'a> Planning<'a> {
             "collect",
             "intersection",
             "lorem",
+            // Its problems arranged in its mode (#5500).
+            "pretzel",
             "samplePrimeNumbers",
             "sampleMultivariateRandomNumber",
             "sampleRandomNumbers",
@@ -1659,7 +1661,12 @@ impl<'a> Planning<'a> {
             // A sampler's `variantDeterminesSeed` decides its draws too,
             // read as written (#4985).
             let read_as_written = crate::components::read_as_written(d.str(row.node), n);
-            if (declares(ty) || of_tag.is_some_and(declares) || read_as_written) && !among(LOOKS, n)
+            // A pretzel's problems are arranged by its `mode` alone;
+            // its weight and its grading are the extend's own (#5500).
+            let pretzel_own = d.str(row.node) == "pretzel" && !crate::dast::same_attr("mode", n);
+            if (declares(ty) || of_tag.is_some_and(declares) || read_as_written)
+                && !among(LOOKS, n)
+                && !pretzel_own
             {
                 errors.push(Error::ExtendAttributeChangesContent {
                     attribute: n.to_string(),
@@ -1742,10 +1749,10 @@ impl<'a> Planning<'a> {
         // items, and takes no more; a piecewise function is made of the
         // functions in it, as they are.
         // So do a sortIndices, of the numbers in it, and an intersection, of
-        // the objects in it (#4986).
+        // the objects in it (#4986); and a pretzel, of its problems (#5500).
         let orders = ty.resolve_prop("componentOrder").is_some()
             || ty.plays(crate::components::Role::PiecewiseFunction)
-            || matches!(d.str(row.node), "sortIndices" | "intersection");
+            || matches!(d.str(row.node), "sortIndices" | "intersection" | "pretzel");
         // A list's `type` decides how its entries are read, which an extend,
         // the same list again, can't change: an error at it, even naming
         // the source's type (LISTS-2.8, #3075).
@@ -1787,6 +1794,15 @@ impl<'a> Planning<'a> {
             crate::dast::NodeKind::Macro => true,
             // An element in a value made from its content (`<math>2</math>`
             // in a `<math>`) is content too (#4918).
+            // A pretzel's problems are in the group the parse wraps them
+            // in: content when it holds any.
+            crate::dast::NodeKind::Element if d.str(k) == "_pretzelArranger" => {
+                d.children(k).iter().any(|&j| match d.kind(j) {
+                    crate::dast::NodeKind::Text => !d.str(j).trim().is_empty(),
+                    crate::dast::NodeKind::Other => false,
+                    _ => true,
+                })
+            }
             crate::dast::NodeKind::Element => {
                 (orders || value_content && !group_takes(d.str(k)))
                     && !self.rd.is_presentation_child(k)
