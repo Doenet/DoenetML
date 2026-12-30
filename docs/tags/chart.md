@@ -958,26 +958,6 @@ doenetML: |
     <p name="q">$b.xMin $b.xMax $b.yMin $b.yMax|$s.xMin $s.xMax $s.yMin $s.yMax|$l.xMin $l.xMax|$p.xMin $p.xMax $p.yMin $p.yMax</p>
 expect:
     showsOf: [{ name: q, shows: "＿ ＿ 0 20|0 10 0 10|＿ ＿|＿ ＿ ＿ ＿" }]
-expectedFailures:
-    cells:
-        ref: "#5584"
-        reason: "a chart has none of the four properties"
-        fails:
-            - 'after the load: q shows'
-            - 'after the load: unexpected error doenet-e0106 at "$b.xMin"'
-            - 'after the load: unexpected error doenet-e0106 at "$b.xMax"'
-            - 'after the load: unexpected error doenet-e0106 at "$b.yMin"'
-            - 'after the load: unexpected error doenet-e0106 at "$b.yMax"'
-            - 'after the load: unexpected error doenet-e0106 at "$s.xMin"'
-            - 'after the load: unexpected error doenet-e0106 at "$s.xMax"'
-            - 'after the load: unexpected error doenet-e0106 at "$s.yMin"'
-            - 'after the load: unexpected error doenet-e0106 at "$s.yMax"'
-            - 'after the load: unexpected error doenet-e0106 at "$l.xMin"'
-            - 'after the load: unexpected error doenet-e0106 at "$l.xMax"'
-            - 'after the load: unexpected error doenet-e0106 at "$p.xMin"'
-            - 'after the load: unexpected error doenet-e0106 at "$p.xMax"'
-            - 'after the load: unexpected error doenet-e0106 at "$p.yMin"'
-            - 'after the load: unexpected error doenet-e0106 at "$p.yMax"'
 ```
 
 ```yaml case
@@ -987,20 +967,6 @@ doenetML: |
     <chart name="h" type="histogram">2 3 3 4 4 4 5 5 6 9</chart><chart name="b" type="box">1 2 3 4 5 6</chart>
     <p name="p">$h.xMin $h.xMax $h.yMin $h.yMax|$b.xMin $b.xMax $b.yMin $b.yMax</p>
 expect: { showsOf: [{ name: p, shows: "2 10 0 6|＿ ＿ 0 8" }] }
-expectedFailures:
-    cells:
-        ref: "#5584"
-        reason: "a chart has none of the four properties"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-e0106 at "$h.xMin"'
-            - 'after the load: unexpected error doenet-e0106 at "$h.xMax"'
-            - 'after the load: unexpected error doenet-e0106 at "$h.yMin"'
-            - 'after the load: unexpected error doenet-e0106 at "$h.yMax"'
-            - 'after the load: unexpected error doenet-e0106 at "$b.xMin"'
-            - 'after the load: unexpected error doenet-e0106 at "$b.xMax"'
-            - 'after the load: unexpected error doenet-e0106 at "$b.yMin"'
-            - 'after the load: unexpected error doenet-e0106 at "$b.yMax"'
 ```
 
 ```yaml case
@@ -1730,7 +1696,6 @@ expectedFailures:
         reason: "the summary of no numbers is NaN"
         fails:
             - 'after the load: r shows'
-            - 'after the load: unexpected error doenet-e0106 at "$e.outliers"'
 ```
 
 ```yaml case
@@ -1741,16 +1706,6 @@ doenetML: |
     <chart type="bar"><series name="v">1 1 1 100</series></chart>
     <p name="p">$s.outliers|$s.outliers[1]|[$u.outliers]|$v.outliers</p>
 expect: { showsOf: [{ name: p, shows: "96|96|[]|100" }] }
-expectedFailures:
-    cells:
-        ref: "#5617"
-        reason: "a series has no outliers"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-e0106 at "$s.outliers"'
-            - 'after the load: unexpected error doenet-e0106 at "$s.outliers[1]"'
-            - 'after the load: unexpected error doenet-e0106 at "$u.outliers"'
-            - 'after the load: unexpected error doenet-e0106 at "$v.outliers"'
 ```
 
 ### chart.bins: a histogram draws a bar for each bin, as tall as the number of values in it
@@ -1919,22 +1874,6 @@ expect:
         - { name: p, shows: "2, 4, 6, 8, 10|3, 5, 1, 1|4|5" }
         - { name: q, shows: "3, 6, 1|3, 6, 1" }
         - { name: r, shows: "[][][]" }
-expectedFailures:
-    cells:
-        ref: "#5617"
-        reason: "a chart has no binEdges or binCounts"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: q shows'
-            - 'after the load: r shows'
-            - 'after the load: unexpected error doenet-e0106 at "$c.binEdges"'
-            - 'after the load: unexpected error doenet-e0106 at "$c.binCounts"'
-            - 'after the load: unexpected error doenet-e0106 at "$c.binEdges[2]"'
-            - 'after the load: unexpected error doenet-e0106 at "$c.binCounts"'
-            - 'after the load: unexpected error doenet-e0106 at "$d.binCounts"'
-            - 'after the load: unexpected error doenet-e0106 at "$b.binEdges"'
-            - 'after the load: unexpected error doenet-e0106 at "$b.binCounts"'
-            - 'after the load: unexpected error doenet-e0106 at "$e.binEdges"'
 ```
 
 ```yaml case
@@ -2751,7 +2690,6 @@ expectedFailures:
         reason: "no warning"
         fails:
             - 'after the load: no warning at "<number>-1</number>"'
-            - 'after the load: unexpected warning doenet-w0150 at "<chart name=\"n\" type=\"pie\"><number>4</number><number>-1</number><math>1/0</math><number>6</number></chart>"'
 ```
 
 ### chart.axis-labels: an `<xLabel>` and a `<yLabel>` label the chart's axes, and aren't values

@@ -268,8 +268,9 @@ impl<'a> Planning<'a> {
     ) -> Self {
         let flags_named = HOLD_PROPS.map(|name| rd.dast.mentions_part(name));
         let flags_written = HOLD_PROPS.map(|name| rd.dast.writes_attr(name));
-        let hide_named = rd.dast.mentions_part("hide");
         let hidden_named = rd.dast.mentions_part("hidden");
+        // A request to `hidden` sets `hide` (INTERACTION-1.2, #4771).
+        let hide_named = rd.dast.mentions_part("hide") || hidden_named;
         let hide_written = rd.dast.writes_attr("hide");
         let settings_said = crate::document::DISPLAY_SETTINGS.map(|name| rd.dast.writes_attr(name));
         let digits_said = settings_said.contains(&true)
@@ -1595,6 +1596,8 @@ impl<'a> Planning<'a> {
             "collect",
             "intersection",
             "lorem",
+            // Its problems arranged in its mode (#5500).
+            "pretzel",
             "samplePrimeNumbers",
             "sampleMultivariateRandomNumber",
             "sampleRandomNumbers",
@@ -1658,7 +1661,12 @@ impl<'a> Planning<'a> {
             // A sampler's `variantDeterminesSeed` decides its draws too,
             // read as written (#4985).
             let read_as_written = crate::components::read_as_written(d.str(row.node), n);
-            if (declares(ty) || of_tag.is_some_and(declares) || read_as_written) && !among(LOOKS, n)
+            // A pretzel's problems are arranged by its `mode` alone;
+            // its weight and its grading are the extend's own (#5500).
+            let pretzel_own = d.str(row.node) == "pretzel" && !crate::dast::same_attr("mode", n);
+            if (declares(ty) || of_tag.is_some_and(declares) || read_as_written)
+                && !among(LOOKS, n)
+                && !pretzel_own
             {
                 errors.push(Error::ExtendAttributeChangesContent {
                     attribute: n.to_string(),
@@ -1741,10 +1749,10 @@ impl<'a> Planning<'a> {
         // items, and takes no more; a piecewise function is made of the
         // functions in it, as they are.
         // So do a sortIndices, of the numbers in it, and an intersection, of
-        // the objects in it (#4986).
+        // the objects in it (#4986); and a pretzel, of its problems (#5500).
         let orders = ty.resolve_prop("componentOrder").is_some()
             || ty.plays(crate::components::Role::PiecewiseFunction)
-            || matches!(d.str(row.node), "sortIndices" | "intersection");
+            || matches!(d.str(row.node), "sortIndices" | "intersection" | "pretzel");
         // A list's `type` decides how its entries are read, which an extend,
         // the same list again, can't change: an error at it, even naming
         // the source's type (LISTS-2.8, #3075).
@@ -1786,6 +1794,15 @@ impl<'a> Planning<'a> {
             crate::dast::NodeKind::Macro => true,
             // An element in a value made from its content (`<math>2</math>`
             // in a `<math>`) is content too (#4918).
+            // A pretzel's problems are in the group the parse wraps them
+            // in: content when it holds any.
+            crate::dast::NodeKind::Element if d.str(k) == "_pretzelArranger" => {
+                d.children(k).iter().any(|&j| match d.kind(j) {
+                    crate::dast::NodeKind::Text => !d.str(j).trim().is_empty(),
+                    crate::dast::NodeKind::Other => false,
+                    _ => true,
+                })
+            }
             crate::dast::NodeKind::Element => {
                 (orders || value_content && !group_takes(d.str(k)))
                     && !self.rd.is_presentation_child(k)
@@ -2064,6 +2081,23 @@ impl<'a> Planning<'a> {
             ElemShape::ByType(Some(_)) if let Some(r) = self.copied_clone(t, e) => {
                 self.plan_copy_of_clone(t, e, r);
                 Ok(())
+            }
+            // An extend of one whose boxes are inputs it owns (a fraction
+            // input's): those it would share are not made, so it would be
+            // drawn with none. Refused; a copy has its own (#4905).
+            ElemShape::ByType(Some(_))
+                if component_type.inner().iter().any(|decl| {
+                    !self
+                        .rd
+                        .elem_children(t, e)
+                        .into_iter()
+                        .any(|x| self.rd.owned_row(t, e, x).component_type == decl.ty)
+                }) =>
+            {
+                Err(Error::Unsupported(format!(
+                    "an extend of a <{}>, whose boxes it would share: copy it, or reference its value",
+                    component_type.tag()
+                )))
             }
             ElemShape::ByType(Some(_)) if let Some(p) = self.copied_value(t, e) => {
                 self.plan_extend_prop(t, e, p)?;

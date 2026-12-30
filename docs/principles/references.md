@@ -194,11 +194,6 @@ expectedFailures:
         reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
             - 'after the load: no info at "<point name=\"P\" extend=\"$mi\"/>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<point name=\"P\" extend=\"$mi\"/>"'
 ```
 
 ```yaml case
@@ -6405,11 +6400,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "<angle name=\"a4\" extend=\"$mi\"/>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<angle name=\"a4\" extend=\"$mi\"/>"'
 ```
 
 ```yaml case
@@ -6508,13 +6498,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "<number extend=\"$ti\"/>"'
-            - 'no info at "<number extend=\"$cc\"/>"'
-            - 'no info at "<number extend=\"$g\"/>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "<number extend=\"$ti\"/>"'
             - 'no info at "<number extend=\"$cc\"/>"'
@@ -6794,13 +6777,13 @@ expectedFailures:
             - 'after step 1 (reload): no error at "<group extend=\"$sub\"/>" quoting ["$sub","<group>"]'
             - 'after step 1 (reload): no error at "<group copy=\"$sub\"/>" quoting ["$sub","<group>"]'
     cells:
-        ref: "#4732"
-        reason: "a group made from a repeat's value that is a group is an error (e0065)"
+        ref: "#4732, #3825"
+        reason: "a group of several in a repeat's for is refused at the repeat, so the group made from its value is a box"
         fails:
             - "after the load: ok shows"
-            - 'after the load: unexpected error doenet-e0065 at "<group extend=\"$r[1].v\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<repeat name=\"r\" for=\"$h\" valueName=\"v\"><p>$v</p></repeat>"'
             - "after step 1 (reload): ok shows"
-            - 'after step 1 (reload): unexpected error doenet-e0065 at "<group extend=\"$r[1].v\"/>"'
+            - 'after step 1 (reload): unexpected error cells-unsupported at "<repeat name=\"r\" for=\"$h\" valueName=\"v\"><p>$v</p></repeat>"'
 ```
 
 ```yaml case
@@ -8060,13 +8043,6 @@ expectedFailures:
             - 'after step 2 (reload): p1 shows'
             - 'after step 2 (reload): p3 shows'
             - 'after step 2 (reload): p5 shows'
-    cells:
-        ref: "#4957"
-        reason: "a point from a conditional has no info: which case is shown is decided as the document runs"
-        fails:
-            - 'after the load: no info at "<point extend=\"$cc\"/>"'
-            - 'after step 1 (typeMath): no info at "<point extend=\"$cc\"/>"'
-            - 'after step 2 (reload): no info at "<point extend=\"$cc\"/>"'
 ```
 
 ```yaml case
@@ -8092,18 +8068,15 @@ expectedFailures:
             - 'after step 2 (reload): p2 shows'
     cells:
         ref: "#4896"
-        reason: "a point from a conditional whose cases hold references is refused (parked: a point extending a group that holds the conditional reads the group whole, not the case shown)"
+        reason: "a point extending a group that holds a conditional reads the group whole, not the case shown, and is refused"
         fails:
             - 'after the load: p2 shows'
-            - 'after the load: no info at "<point extend=\"$cc\"/>"'
             - 'after the load: no info at "<point extend=\"$g\"/>"'
             - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$g\"/>"'
             - 'after step 1 (typeMath): p2 shows'
-            - 'after step 1 (typeMath): no info at "<point extend=\"$cc\"/>"'
             - 'after step 1 (typeMath): no info at "<point extend=\"$g\"/>"'
             - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<point extend=\"$g\"/>"'
             - 'after step 2 (reload): p2 shows'
-            - 'after step 2 (reload): no info at "<point extend=\"$cc\"/>"'
             - 'after step 2 (reload): no info at "<point extend=\"$g\"/>"'
             - 'after step 2 (reload): unexpected error doenet-e0065 at "<point extend=\"$g\"/>"'
 ```

@@ -7855,6 +7855,60 @@ impl<'a> PlanCtx<'_, 'a> {
         })
     }
 
+    /// For an element made from a whole conditional (`extend="$cc"`), whose
+    /// case shown is decided as the document runs: the reference as
+    /// written, and the text each case's one math starts as, an `<else>`'s
+    /// too ([`Self::starts_as`]). None where a case holds other than one
+    /// math whose start is known, or there is no `<else>` (#4957).
+    pub(crate) fn extended_case_starts(&self) -> Option<(String, Vec<String>)> {
+        let p = self.elem().extend?;
+        let (rd, plan) = (&self.p.rd, &self.p.ar.refs[p.index()]);
+        // Its value, through the interface its cases share.
+        let whole = plan.entries.is_empty()
+            && (plan.prop).is_none_or(|rp| {
+                rp.of.default_sel() == Some(rp.sel)
+                    || crate::components::values::math::reads_its_value(rp.of, rp.sel)
+            });
+        let [.., Step::Elem(x), Step::Iface(..)] = plan.steps[..] else {
+            return None;
+        };
+        if !whole {
+            return None;
+        }
+        let rt = rd.template_up(self.t, plan.hops);
+        let Body::Choice(cid) = rd.referent_row(rt, x).body else {
+            return None;
+        };
+        let def = rd.choice(cid);
+        if !def.reactive || def.conditions.iter().all(Option::is_some) {
+            return None;
+        }
+        let mut starts = Vec::with_capacity(def.branches.len());
+        for &b in &def.branches {
+            // One math, or one reference to one (`<case>$m</case>`).
+            let (mut bt, mut e) = (b, rd.one_elem(b)?);
+            for _ in 0..8 {
+                let Some(q) = rd.referent_row(bt, e).extend else {
+                    break;
+                };
+                let r = &self.p.ar.refs[q.index()];
+                if !r.entries.is_empty()
+                    || r.prop.is_some_and(|rp| rp.of.default_sel() != Some(rp.sel))
+                {
+                    return None;
+                }
+                (bt, e) = rd.static_target(&self.p.ar, bt, q)?;
+            }
+            if !crate::components::values::math::is_math(rd.referent_row(bt, e).component_type) {
+                return None;
+            }
+            starts.push(self.elem_starts_as(bt, e, 8)?);
+        }
+        let (d, node) = (rd.dast, plan.node);
+        (node != NodeId::NONE && d.is_macro(node))
+            .then(|| (format!("${}", d.macro_written(node)), starts))
+    }
+
     /// The node of the element `p` names, where it is written with content
     /// of its own and takes nothing of another's.
     fn node_of_its_own(&self, p: RefId) -> Option<NodeId> {
@@ -7950,7 +8004,18 @@ impl<'a> PlanCtx<'_, 'a> {
     /// starts as what it names does (#4957).
     /// `p` is read from template `from`, where it is planned.
     fn starts_as_within(&self, from: TemplateId, p: RefId, hops: u8) -> Option<String> {
-        let node = self.node_of_its_own_from(from, p)?;
+        let (mt, me) = self.p.rd.static_target(&self.p.ar, from, p)?;
+        self.elem_starts_as(mt, me, hops)
+    }
+
+    /// [`Self::starts_as_within`], of element `me` of template `mt`.
+    fn elem_starts_as(&self, mt: TemplateId, me: ElemId, hops: u8) -> Option<String> {
+        let rd = &self.p.rd;
+        let row = rd.referent_row(mt, me);
+        let own = row.node != NodeId::NONE
+            && row.extend.is_none()
+            && rd.dast.attr_peek(row.node, "bindValueTo").is_none();
+        let node = own.then_some(row.node)?;
         let d = self.p.rd.dast;
         let blank = d.attr_peek(node, "prefill").is_none()
             && d.attr_peek(node, "prefillLatex").is_none()
@@ -7958,8 +8023,15 @@ impl<'a> PlanCtx<'_, 'a> {
         if blank {
             return Some(String::new());
         }
-        if let Some(text) = self.text_written_at_from(from, p) {
-            return Some(text);
+        let written = match ["prefill", "prefillLatex"]
+            .iter()
+            .find_map(|name| d.attr_peek(node, name))
+        {
+            Some(a) => rd.attr_text(a),
+            None => self.written_text(d.children(node)),
+        };
+        if written.is_some() {
+            return written;
         }
         let mut inside = d
             .children(node)
@@ -7968,7 +8040,6 @@ impl<'a> PlanCtx<'_, 'a> {
         let (Some(&lone), None) = (inside.next(), inside.next()) else {
             return None;
         };
-        let (mt, me) = self.p.rd.static_target(&self.p.ar, from, p)?;
         let math = self.p.rd.referent_row(mt, me);
         if hops == 0
             || !crate::components::values::math::is_math(math.component_type)

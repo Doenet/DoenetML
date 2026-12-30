@@ -42,6 +42,9 @@ component! {
         displaySmallAsZero: display,
         padZeros: display,
         avoidScientificNotation: display,
+        // The numbers `bins` lists, in order, as one math, a list: as the
+        // current core's, whether or not they describe bins (#2960).
+        binEdges: by_planner { expr_when: binEdges },
     }
     list {
         names: [numbers, values],
@@ -110,6 +113,7 @@ const DECREASING: &str = "doenet-w0141";
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let ty = ctx.component_type();
     let attrs = Attrs::of(ctx.record());
+    let written_bins = attrs.bins.clone();
     let right = match attrs
         .closed
         .as_deref()
@@ -130,7 +134,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let none = |ctx: &mut PlanCtx<'_, '_>, code: &'static str, message: &str| {
         ctx.warn(code, message);
         let mut wiring = ElemWiring::with_list(ty, 0);
-        wiring.set_planned(Planned {});
+        let bin_edges = edges_listed(ctx, &mut wiring, written_bins.clone())?;
+        wiring.set_planned(Planned {
+            binEdges: bin_edges,
+        });
         Ok(wiring)
     };
     if attrs.bins.is_empty() {
@@ -173,7 +180,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             "`binCounts` can only count numeric values into bins, but not every value it was given is numeric. All counts are 0.",
         );
         wiring.set_entries((0..n).map(|_| Wire::constant(0.0)).collect());
-        wiring.set_planned(Planned {});
+        let bin_edges = edges_listed(ctx, &mut wiring, written_bins)?;
+        wiring.set_planned(Planned {
+            binEdges: bin_edges,
+        });
         return Ok(wiring);
     }
     if edges.len() >= crate::limits::MAX_VEC_IN {
@@ -212,8 +222,31 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         wiring.hidden_vector(op, args)
     });
     wiring.set_entries(counts.into_iter().map(Wire::own).collect());
-    wiring.set_planned(Planned {});
+    let bin_edges = edges_listed(ctx, &mut wiring, written_bins)?;
+    wiring.set_planned(Planned {
+        binEdges: bin_edges,
+    });
     Ok(wiring)
+}
+
+/// The numbers `bins` lists, as one math, a list; an empty list for none.
+fn edges_listed(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    bins: Vec<ListPiece>,
+) -> Result<Wire> {
+    use crate::program::{ChartDatum, OpSpec, SymKind};
+    if bins.is_empty() {
+        // An empty list: the outliers of no values.
+        let none = wiring.hidden_wire(Wire::missing());
+        return Ok(Wire::computed(
+            OpSpec::Sym(SymKind::ChartData {
+                datum: ChartDatum::Outliers,
+            }),
+            vec![none],
+        ));
+    }
+    crate::components::values::numbers_of_attribute(ctx, wiring, bins)
 }
 
 #[cfg(test)]

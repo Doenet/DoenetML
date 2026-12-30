@@ -34,12 +34,19 @@ component! {
         // How many coordinates its `x` gives; NaN for a series with none,
         // drawn at 1, 2, 3 and so on.
         numX: by_planner { rendered, private },
+        // Its `x` as one math, a list, for the chart around it to read
+        // (#2960); the missing value where it writes none.
+        xValues: by_planner { private },
         styleNumber: by_planner,
         minimum: by_planner,
         quartile1: by_planner,
         median: by_planner,
         quartile3: by_planner,
         maximum: by_planner,
+        // Its finite values more than one and a half interquartile ranges
+        // past the nearer quartile, in order: those a box plot draws
+        // beyond its whiskers (#2960).
+        outliers: by_planner { expr_when: outliers },
         // Attributes read back as the current core shows them (ADR 0124).
         // Its label as text (INHERITANCE-1.9; `plan_label`).
         label: display { text },
@@ -89,6 +96,29 @@ fn style_in_chart(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring) -> Wire {
     }
 }
 
+/// The outliers among `args`, its values ([`ChartDatum::Outliers`]).
+fn outliers_of(wiring: &mut ElemWiring, args: &[Port]) -> Wire {
+    use crate::program::{ChartDatum, OpSpec, SymKind};
+    let n = crate::limits::two_bytes(args.len());
+    let mut list = vec![wiring.hidden(Source::constant(args.len() as f64))];
+    list.extend_from_slice(args);
+    let values = wiring.hidden(Source::computed(
+        OpSpec::Sym(SymKind::LiveList {
+            n,
+            width: 1,
+            bracket: crate::sym::Bracketed::None,
+            kinds: 0,
+        }),
+        list,
+    ));
+    Wire::computed(
+        OpSpec::Sym(SymKind::ChartData {
+            datum: ChartDatum::Outliers,
+        }),
+        vec![values],
+    )
+}
+
 /// Its values, one hidden port per operand ([`operands`]), each entry
 /// the operand's number; each statistic a `VecOp::Reduce` of them.
 fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
@@ -117,12 +147,28 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut wiring = ElemWiring::with_list(ty, n);
     // A text is data when it reads as a number (LISTS-2.5).
     let args = operands(ctx, &mut wiring, pieces, PieceKind::Math, false)?;
-    let (mut coordinates, num_x) = match xs {
+    let (mut coordinates, num_x, x_values) = match xs {
         Some(xs) => {
             let (wires, live) = xs.wire(ctx, &mut wiring)?;
-            (wires, Wire::own(live))
+            let ports: Vec<Port> = wires.into_iter().map(|w| wiring.hidden_wire(w)).collect();
+            let mut args = vec![live];
+            args.extend_from_slice(&ports);
+            let listed = Wire::computed(
+                crate::program::OpSpec::Sym(crate::program::SymKind::LiveList {
+                    n: crate::limits::two_bytes(ports.len()),
+                    width: 1,
+                    bracket: crate::sym::Bracketed::None,
+                    kinds: 0,
+                }),
+                args,
+            );
+            (
+                ports.into_iter().map(Wire::own).collect(),
+                Wire::own(live),
+                listed,
+            )
         }
-        None => (Vec::new(), Wire::absent()),
+        None => (Vec::new(), Wire::absent(), Wire::missing()),
     };
     coordinates.resize_with(n, Wire::absent);
     wiring.set_sequence("x", coordinates);
@@ -146,7 +192,9 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         median: stat(Statistic::Median),
         quartile3: stat(Statistic::Quartile3),
         maximum: stat(Statistic::Maximum),
+        outliers: outliers_of(&mut wiring, &args),
         numX: num_x,
+        xValues: x_values,
     };
     let mut entries: Vec<Wire> = args.iter().map(|&p| Wire::own(p)).collect();
     if !trailing {

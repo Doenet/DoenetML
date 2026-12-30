@@ -15091,12 +15091,6 @@ expectedFailures:
             - "after the load: renders c[3]"
             - "after the load: renders d[1]"
             - 'after step 1 (drag): Error: "a[2]" does not resolve: notFound'
-    cells:
-        ref: "#5308"
-        reason: "an entry written as text in a list that is fixed is sent as draggable, though a drag of it is refused"
-        fails:
-            - "after the load: renders a[1]: movable"
-            - "after the load: renders b[1]: movable"
 ```
 
 ```yaml case
@@ -15140,15 +15134,6 @@ doenetML: |
 expect:
     renders: { F1: { movable: false }, F2: { movable: false }, G2: { movable: true }, FV: { movable: false }, V2: { movable: true, headMovable: true, tailMovable: true } }
     showsOf: [{ name: p, shows: "true true true false true true" }, { name: q, shows: "2 3" }, { name: s, shows: "true true" }]
-expectedFailures:
-    cells:
-        ref: "#5308"
-        reason: "it has neither the list's fixed nor its style, and the draggable of the entry beside it"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: q shows'
-            - 'after the load: s shows'
-            - 'after the load: renders F2: movable'
 ```
 
 ```yaml case

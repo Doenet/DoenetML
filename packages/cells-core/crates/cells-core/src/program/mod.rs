@@ -7,6 +7,7 @@ use crate::sym::{Bracketed, Engine, Handle};
 
 use crate::index::CellIdx;
 pub mod card_sort;
+pub(crate) mod chart_scale;
 pub mod constrain;
 pub(crate) mod dists;
 pub(crate) mod formula;
@@ -25,10 +26,10 @@ mod vector;
 
 pub use constrain::Target;
 pub use instr::{
-    BEZIER_POINT_CELLS, DOMAIN_CELLS, Entries, INTERPOLATE_POINT_CELLS, Instr, InstrIdx, MemoIdx,
-    ODE_FIXED, OperandIdx, Operands, PIECE_CELLS, Post, SAMPLES, Simplify, SimplifyLevel, SymEntry,
-    SymIdx, SymKind, TapeIdx, TextRead, VecIdx, in_domain, sample_at, simplify_level,
-    substitute_post,
+    BEZIER_POINT_CELLS, ChartDatum, DOMAIN_CELLS, Entries, INTERPOLATE_POINT_CELLS, Instr,
+    InstrIdx, MemoIdx, ODE_FIXED, OperandIdx, Operands, PIECE_CELLS, Post, SAMPLES, Simplify,
+    SimplifyLevel, SymEntry, SymIdx, SymKind, TapeIdx, TextRead, VecIdx, in_domain, sample_at,
+    simplify_level, substitute_post,
 };
 pub use range::Range;
 pub(crate) use scalar::math_pow;
@@ -1428,6 +1429,61 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 }
                 None => v(0),
             }
+        }
+        SymKind::ChartData { datum } => {
+            // Each entry's number, a number alone the one; none for the
+            // missing value.
+            let mut numbers = |x: f64| -> Vec<f64> {
+                match handle(x) {
+                    Some(h) => match engine.entries(h) {
+                        Some(es) => es.into_iter().map(|e| engine.evaluate(e, None)).collect(),
+                        None => vec![engine.evaluate(h, None)],
+                    },
+                    None if is_missing(x) => Vec::new(),
+                    None => vec![x],
+                }
+            };
+            let values = numbers(v(0));
+            let list = match datum {
+                ChartDatum::Outliers => chart_scale::outliers(&values),
+                ChartDatum::BinEdges { right } | ChartDatum::BinCounts { right } => {
+                    let bins = numbers(v(1));
+                    let (edges, counts) = chart_scale::histogram(&values, &bins, right);
+                    if matches!(datum, ChartDatum::BinEdges { .. }) {
+                        edges
+                    } else {
+                        counts
+                    }
+                }
+            };
+            let hs: Vec<Handle> = list.into_iter().map(|x| engine.num(x)).collect();
+            out[0] = engine.list(&hs).to_value();
+        }
+        SymKind::ChartBound { kind, which } => {
+            let mut numbers = |x: f64| -> Vec<f64> {
+                match handle(x) {
+                    Some(h) => match engine.entries(h) {
+                        Some(es) => es.into_iter().map(|e| engine.evaluate(e, None)).collect(),
+                        None => vec![engine.evaluate(h, None)],
+                    },
+                    None if is_missing(x) => Vec::new(),
+                    None => vec![x],
+                }
+            };
+            let written =
+                [v(0), v(1), v(2), v(3)].map(|x| if is_missing(x) { f64::NAN } else { x });
+            let bins = numbers(v(4));
+            // A series gives `x` where it writes one: none the missing
+            // value.
+            let series: Vec<chart_scale::Series> = (5..inputs.len())
+                .step_by(2)
+                .map(|i| chart_scale::Series {
+                    values: numbers(v(i)),
+                    x: (!is_missing(v(i + 1))).then(|| numbers(v(i + 1))),
+                })
+                .collect();
+            let bound = chart_scale::bounds(kind, &series, written, &bins)[usize::from(which)];
+            out[0] = if bound.is_nan() { MISSING } else { bound };
         }
         SymKind::ListCount => {
             out[0] = match handle(v(0)) {

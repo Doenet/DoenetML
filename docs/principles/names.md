@@ -5335,13 +5335,6 @@ expect:
         - { level: error, marks: "$r2[2]" }
         - { level: error, marks: "$r3[1].m" }
         - { level: error, marks: "$r4[1].m" }
-expectedFailures:
-    cells:
-        ref: "#5130"
-        reason: "the error is at the math that holds the reference, not at the reference; for an iteration of two maths it is another error, there too"
-        fails:
-            - 'after the load: no error at "$r2[2]"'
-            - 'after the load: unexpected error cells-bad-math at "<math>$r2[2]</math>"'
 ```
 
 ```yaml case
@@ -5355,15 +5348,6 @@ expect: &e
     diagnostics: [{ level: error, marks: "$r[1]" }, { level: error, marks: $a.currentResponse }]
 steps:
     - { do: setBoolean, name: b, value: true, expect: *e }
-expectedFailures:
-    cells:
-        ref: "#5130"
-        reason: "the error is at the math that holds the reference, not at the reference"
-        fails:
-            - 'after the load: no error at "$r[1]"'
-            - 'after the load: unexpected error doenet-e0005 at "<math>$v+$r[1]</math>"'
-            - 'after step 1 (setBoolean): no error at "$r[1]"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0005 at "<math>$v+$r[1]</math>"'
 ```
 
 ```yaml case
@@ -5499,13 +5483,6 @@ expect:
         - { level: error, marks: $h.fixed }
         - { level: error, marks: $i.hidden }
         - { level: error, marks: $j.hidden }
-expectedFailures:
-    cells:
-        ref: "#5130"
-        reason: "one that reads its own in a container that does has none"
-        fails:
-            - 'after the load: no error at "$h.fixed"'
-            - 'after the load: no error at "$j.hidden"'
 ```
 
 ```yaml case
@@ -6150,17 +6127,6 @@ expectedFailures:
             - 'unexpected error doenet-e0005 at "<collect name=\"c\" from=\"$w\" componentType=\"div\"/>"'
             - 'unexpected error doenet-e0005 at "<collect from=\"$w2\" componentType=\"p\"/>"'
             - 'unexpected error doenet-e0005 at "<collect from=\"$w1\" componentType=\"p\"/>"'
-    cells:
-        ref: "#5130"
-        reason: "one error for each cycle, at a collect"
-        fails:
-            - 'no error at "$c"'
-            - 'no error at "$w"'
-            - 'no error at "$q"'
-            - 'no error at "$w2"'
-            - 'no error at "$w1"'
-            - 'unexpected error doenet-e0005 at "<collect name=\"c\" from=\"$w\" componentType=\"div\"/>"'
-            - 'unexpected error doenet-e0005 at "<collect from=\"$w2\" componentType=\"p\"/>"'
 ```
 
 ```yaml case
@@ -6186,18 +6152,6 @@ expectedFailures:
         fails:
             - 'no error at "$r[1]"'
             - 'no error at "$w"'
-            - 'unexpected error doenet-e0005 at "<collect name=\"c1\" from=\"$r[1]\" componentType=\"div\"/>"'
-            - 'unexpected error doenet-e0005 at "<collect name=\"c2\" from=\"$w\" componentType=\"div\"/>"'
-    cells:
-        ref: "#5130"
-        reason: "one error for each cycle, at a collect"
-        fails:
-            - 'no error at "$c1"'
-            - 'no error at "$r[1]"'
-            - 'no error at "$q1"'
-            - 'no error at "$c2"'
-            - 'no error at "$w"'
-            - 'no error at "$q2"'
             - 'unexpected error doenet-e0005 at "<collect name=\"c1\" from=\"$r[1]\" componentType=\"div\"/>"'
             - 'unexpected error doenet-e0005 at "<collect name=\"c2\" from=\"$w\" componentType=\"div\"/>"'
 ```
@@ -6254,19 +6208,11 @@ expectedFailures:
             - 'unexpected error doenet-e0005 at "<collect name=\"c4\" from=\"$w4\" componentType=\"div\"/>"'
             - 'unexpected error doenet-e0005 at "<collect name=\"c5\" from=\"$w5\" componentType=\"div\"/>"'
     cells:
-        ref: "#5130, #5547, #5512"
-        reason: "one error for each cycle, at a collect, a refused index, or a type warning"
+        ref: "#5547, #5512"
+        reason: "a refused index on the way, or a type warning, stops the errors at the other references of that cycle"
         fails:
             - 'no error at "$w1"'
             - 'no error at "$q1"'
-            - 'no error at "$c2"'
-            - 'no error at "$w2"'
-            - 'no error at "$v2"'
-            - 'no error at "$q2"'
-            - 'no error at "$c3"'
-            - 'no error at "$w3"'
-            - 'no error at "$g3"'
-            - 'no error at "$q3"'
             - 'no error at "$c4"'
             - 'no error at "$w4"'
             - 'no error at "$v4"'
@@ -6274,8 +6220,6 @@ expectedFailures:
             - 'no error at "$c5"'
             - 'no error at "$w5"'
             - 'no error at "$q5"'
-            - 'unexpected error doenet-e0005 at "<collect name=\"c2\" from=\"$w2\" componentType=\"div\"/>"'
-            - 'unexpected error doenet-e0005 at "<collect name=\"c3\" from=\"$w3\" componentType=\"div\"/>"'
             - 'unexpected warning doenet-w0203 at "$c4"'
 ```
 

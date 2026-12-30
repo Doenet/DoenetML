@@ -302,15 +302,6 @@ expectedFailures:
 name: the cut points read back, one and all
 doenetML: <setup><binCounts name="b" bins="-3 -1 1 3">-2 0 0.5 2 2.5</binCounts></setup><p>$b.binEdges|$b|$b.binEdges[1] to $b.binEdges[2] has $b[1]</p>
 expect: { shows: "-3, -1, 1, 3|1, 2, 2|-3 to -1 has 1" }
-expectedFailures:
-    cells:
-        ref: "#5705"
-        reason: "it has no binEdges"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error doenet-e0106 at "$b.binEdges"'
-            - 'after the load: unexpected error doenet-e0106 at "$b.binEdges[1]"'
-            - 'after the load: unexpected error doenet-e0106 at "$b.binEdges[2]"'
 ```
 
 ## As the document runs
@@ -407,7 +398,7 @@ expectedFailures:
             - 'after step 4 (typeMath): no info at "to=\"$n\""'
             - 'after step 4 (typeMath): no info at "bins=\"$e\""'
     cells:
-        ref: "#5705, #3798, #5180"
+        ref: "#5705, #5180"
         reason: "cut points whose number a value gives have no counts, and there is no info"
         fails:
             - 'after the load: shows'

@@ -137,4 +137,52 @@ spec! {
         expect { "t.value" = "North, South, 3|1, 2|[]" }
         diagnostics []
     }
+
+    // What its drawing chooses, as the current core's (#2960): a
+    // histogram's cut points and counts, chosen from the data, divided
+    // evenly or as written, and the extents of its axes.
+    case "a histogram reports its bins" {
+        doenet r#"<chart name="a" type="histogram" decorative>1 2 2 3 3 3 4 4 5 8</chart>
+                  <chart name="f" type="histogram" bins="5" decorative>1 2 2 3 3 3 4 4 5 8</chart>
+                  <chart name="c" type="histogram" bins="0 3 6 9" closed="right" decorative>1 2 2 3 3 3 4 4 5 8</chart>
+                  <chart name="b" type="bar" decorative>4 9 2</chart>
+                  <text name="t">$a.binEdges|$a.binCounts|$f.binEdges|$c.binEdges|$c.binCounts|[$b.binEdges]</text>
+                  <number name="n"><sum>$c.binCounts[1] $c.binCounts[2]</sum></number>"#;
+        expect { "t.value" = "0, 2, 4, 6, 8|1, 5, 3, 1|1, 2.4, 3.8, 5.2, 6.6, 8|0, 3, 6, 9|6, 3, 1|[]",
+                 "n.value" = 9, "a.xMin" = 0, "a.xMax" = 8, "a.yMin" = 0, "a.yMax" = 6 }
+        diagnostics []
+    }
+
+    case "the extents of its axes, chosen or asked for" {
+        doenet r#"<chart name="b" type="bar" decorative>4 9 2</chart>
+                  <chart name="t" type="bar" yMax="20" decorative>4 9 2</chart>
+                  <chart name="m" type="bar" yMin="5" decorative>4 9 2</chart>
+                  <chart name="s" type="scatter" decorative><series x="1 2 3">4 9 2</series></chart>
+                  <chart name="w" type="scatter" xMin="-5" xMax="15" decorative><series x="1 2 3">4 9 2</series></chart>
+                  <chart name="x" type="box" decorative><series>52 61 63 68 70</series><series>44 96</series></chart>
+                  <chart name="p" type="pie" decorative>1 2</chart>
+                  <list type="number" name="xs">1 2 3</list>
+                  <chart name="r" type="line" decorative><series x="$xs">4 9 2</series></chart>
+                  <chart name="l" type="line" decorative><series>4 9 2</series></chart>
+                  <text name="u">[$p.yMin][$l.xMin]</text>"#;
+        expect { "b.yMin" = 0, "b.yMax" = 10, "t.yMax" = 20, "m.yMin" = 5, "m.yMax" = 10,
+                 "s.xMin" = 0, "s.xMax" = 4, "s.yMin" = 0, "s.yMax" = 10,
+                 "w.xMin" = -5, "w.xMax" = 15, "x.yMin" = 40, "x.yMax" = 100,
+                 "r.xMin" = 0, "r.xMax" = 4, "l.yMax" = 10, "u.value" = "[＿][＿]" }
+        diagnostics []
+    }
+
+    // A series a repeat makes gives its `x` as one written does (#2960).
+    case "the extents of a line of series a repeat makes" {
+        doenet r#"<chart name="r" type="scatter" decorative>
+                    <repeat for="1 2" valueName="v"><series x="$v 3">4 9</series></repeat>
+                  </chart>
+                  <chart name="n" type="line" decorative>
+                    <repeatForSequence length="2" valueName="v"><series>$v 1 2</series></repeatForSequence>
+                  </chart>
+                  <text name="u">[$n.xMin]</text>"#;
+        expect { "r.xMin" = 0, "r.xMax" = 4, "r.yMin" = 2, "r.yMax" = 10,
+                 "n.yMin" = 0, "n.yMax" = 3, "u.value" = "[＿]" }
+        diagnostics []
+    }
 }

@@ -1844,6 +1844,11 @@ The envelope (`dataFormatVersion`, `coreKind`, `release`, `attempt`,
 `variantIndex`, around a `state` only its core reads) is unchanged; its
 inner `state` is the core's own field. A mechanical rename.
 
+A snapshot restores under any patch of the minor release that made it,
+and is refused by another minor release (ADR 0148, 2026-12-30). What an
+answer's submit wrote is in it; a grade is not, and is the host's to
+record from the submitting call's `Update`.
+
 #### A19 (proposed). A document is compiled once; a session runs it
 
 Proposed 2026-12-29 for the maintainer's decision. Decided so far (the

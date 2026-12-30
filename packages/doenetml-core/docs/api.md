@@ -527,9 +527,18 @@ The core saves nothing: storing is yours. `snapshot()` returns what to
 store so a student can resume, an envelope (`dataFormatVersion`,
 `coreKind`, `release`, `attempt`, `variantIndex`) around a `state` that
 only the core that made it reads. Resume from it with
-`load({ ..., snapshot })` or `restore(snapshot)`. A document refuses a
-snapshot made by another core or another release, and says why
-(`snapshotMismatch`).
+`load({ ..., snapshot })` or `restore(snapshot)`. A snapshot restores
+under any patch of the minor release that made it: a patch keeps every
+key a snapshot can hold, and restores every value into a usable
+document, though what a student sees may differ slightly (ADR 0148). A
+document refuses a snapshot made by another core or another minor
+release, and says why (`snapshotMismatch`).
+
+A snapshot holds what the student did, including what their submits
+wrote (the button's state, attempts used). It does not hold grades: the
+call that submits reports them (`answers`), and they are yours to record.
+A core never reloads or replays them, and after a patch the document's
+own memory of them may differ from your record.
 
 ## Failures
 

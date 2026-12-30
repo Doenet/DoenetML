@@ -52,24 +52,12 @@ expectedFailures:
         fails:
             - 'no warning at "<hint>H</hint>"'
             - 'no warning at "<p>more</p>"'
-    cells:
-        ref: "#5558"
-        reason: "no warning at what is left out"
-        fails:
-            - 'no warning at "<hint>H</hint>"'
-            - 'no warning at "<p>more</p>"'
 ```
 
 ```yaml case
 name: an answer's label and short description aren't shown beside a statement
 doenetML: <pretzel name="p" mode="circuit"><problem><statement>S1</statement><answer><label>L1</label><text>K1</text> <text>K2</text></answer></problem><problem><statement>S2</statement><answer><shortDescription>D2</shortDescription><text>K3</text></answer></problem></pretzel>
 expect: { shows: "K3 [1] S1 K1 K2 [] S2" }
-expectedFailures:
-    cells:
-        ref: "#5496"
-        reason: "the label is shown"
-        fails:
-            - 'after the load: shows'
 ```
 
 ### pretzel.problems: a problem without a statement or an answer is a warning, and one made with `copy` or `extend` is ignored
@@ -108,16 +96,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0076 at "<pretzel name=\"p\"><problem><statement>S1</statement><answer>1</answer></problem><problem><statement>S2</statement></problem></pretzel>"'
             - 'unexpected warning doenet-w0076 at "<pretzel name=\"q\" mode=\"circuit\"><problem><statement>T1</statement><answer>1</answer></problem><problem><answer>2</answer></problem></pretzel>"'
             - 'unexpected warning doenet-w0076 at "<pretzel name=\"r\" mode=\"circuit\"><problem><statement>U1</statement><answer>3</answer></problem><problem/></pretzel>"'
-    cells:
-        ref: "#5497"
-        reason: "one warning for each pretzel, at the whole pretzel"
-        fails:
-            - 'no warning at "<problem><statement>S2</statement></problem>"'
-            - 'no warning at "<problem><answer>2</answer></problem>"'
-            - 'no warning at "<problem/>"'
-            - 'unexpected warning doenet-w0076 at "<pretzel name=\"p\"><problem><statement>S1</statement><answer>1</answer></problem><problem><statement>S2</statement></problem></pretzel>"'
-            - 'unexpected warning doenet-w0076 at "<pretzel name=\"q\" mode=\"circuit\"><problem><statement>T1</statement><answer>1</answer></problem><problem><answer>2</answer></problem></pretzel>"'
-            - 'unexpected warning doenet-w0076 at "<pretzel name=\"r\" mode=\"circuit\"><problem><statement>U1</statement><answer>3</answer></problem><problem/></pretzel>"'
 ```
 
 ```yaml case
@@ -144,14 +122,6 @@ expectedFailures:
             - 'no warning at "<problem extend=\"$q3\"><statement><selectFromSequence to=\"5\"/></statement></problem>"'
             - 'unexpected warning doenet-w0176 at "<pretzel name=\"p\" mode=\"circuit\"><problem><statement>P1</statement><answer>A1</answer></problem><problem><statement>P2</statement><answer>A2</answer></problem><problem copy=\"$q3\"/><problem extend=\"$q3\"><statement><selectFromSequence to=\"5\"/></statement></problem></pretzel>"'
             - 'unexpected warning doenet-w0176 at "<pretzel name=\"r\"><problem copy=\"$q3\"/></pretzel>"'
-    cells:
-        ref: "#5498"
-        reason: "an error at each, with a box"
-        fails:
-            - 'no warning at "<problem copy=\"$q3\"/>"'
-            - 'no warning at "<problem extend=\"$q3\"><statement><selectFromSequence to=\"5\"/></statement></problem>"'
-            - 'unexpected error doenet-e0063 at "<problem copy=\"$q3\"/>"'
-            - 'unexpected error doenet-e0063 at "<problem extend=\"$q3\"><statement><selectFromSequence to=\"5\"/></statement></problem>"'
 ```
 
 ## The order
@@ -205,14 +175,6 @@ expectedFailures:
             - 'after the load: no warning at "<selectFromSequence to=\"5\"/>"'
             - 'after the load: no warning at "<hint><p><selectFromSequence to=\"7\"/></p></hint>"'
             - 'after step 1 (load): no warning at "<variantControl numVariants=\"10\"/>"'
-    cells:
-        ref: "#5499, #5558"
-        reason: "the choices are counted, with no warning at what is left out"
-        fails:
-            - 'after the load: no warning at "<selectFromSequence to=\"5\"/>"'
-            - 'after the load: no warning at "<hint><p><selectFromSequence to=\"7\"/></p></hint>"'
-            - 'after step 1 (load): no warning at "<variantControl numVariants=\"10\"/>"'
-            - 'after the load: the document has'
 ```
 
 ### pretzel.circuit: with `mode="circuit"`, the first problem is drawn first and numbered 1
@@ -247,12 +209,6 @@ expect:
     diagnostics: [{ level: error, marks: isDistractor, code: doenet-e0001 }]
 expectedFailures:
     js:
-        ref: "#5497"
-        reason: "the error is at the whole pretzel"
-        fails:
-            - 'no error at "isDistractor"'
-            - 'unexpected error doenet-e0001 at "<pretzel name=\"p\" mode=\"circuit\"><problem isDistractor><statement>D1</statement><answer>B1</answer></problem><problem><statement>P2</statement><answer>A2</answer></problem></pretzel>"'
-    cells:
         ref: "#5497"
         reason: "the error is at the whole pretzel"
         fails:
@@ -379,13 +335,6 @@ steps:
     - { do: typeText, name: p, beside: P2, value: x, expect: { showsOf: [{ name: r, shows: "1, x|2|1|1" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "A2 [1] P1 A1 [x] P2" }, { name: r, shows: "1, x|2|1|1" }] } }
     - { do: submit, name: p, expect: { showsOf: [{ name: r, shows: "1, x|x|2|0" }] } }
-expectedFailures:
-    cells:
-        ref: "#5502"
-        reason: "a response not submitted yet shows nothing, not a blank"
-        fails:
-            - 'after the load: r shows'
-            - 'after step 1 (typeText): r shows'
 ```
 
 ```yaml case
@@ -398,12 +347,6 @@ expect: {}
 steps:
     - { do: typeText, name: p, beside: P2, value: "2", expect: {} }
     - { do: submit, name: p, expect: { showsOf: [{ name: s, shows: "1, 2" }] } }
-expectedFailures:
-    cells:
-        ref: "#5561"
-        reason: "only the first is shown"
-        fails:
-            - 'after step 2 (submit): s shows'
 ```
 
 ```yaml case
@@ -506,15 +449,6 @@ expect:
     diagnostics:
         - { level: error, marks: '<pretzel extend="$p"><problem><statement>P3</statement><answer>A3</answer></problem></pretzel>', code: doenet-e0057 }
         - { level: error, marks: '<pretzel extend="$p" mode="pretzel"/>', code: doenet-e0056 }
-expectedFailures:
-    cells:
-        ref: "#5500"
-        reason: "no error, and the extend is another pretzel"
-        fails:
-            - 'after the load: a shows'
-            - 'after the load: b shows'
-            - 'no error at "<pretzel extend=\"$p\"><problem><statement>P3</statement><answer>A3</answer></problem></pretzel>"'
-            - 'no error at "<pretzel extend=\"$p\" mode=\"pretzel\"/>"'
 ```
 
 ### pretzel.copy: a `copy` is a new pretzel, which takes more problems, or another mode; a `copyWithState` starts as its source is
@@ -559,12 +493,6 @@ expectedFailures:
         fails:
             - 'no warning at "<problem copy=\"$q3\"/>"'
             - 'unexpected warning doenet-w0176 at "<pretzel name=\"p\" mode=\"circuit\">'
-    cells:
-        ref: "#5498"
-        reason: "an error at it"
-        fails:
-            - 'no warning at "<problem copy=\"$q3\"/>"'
-            - 'unexpected error doenet-e0063 at "<problem copy=\"$q3\"/>"'
 ```
 
 ```yaml case

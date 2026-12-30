@@ -3947,8 +3947,9 @@ fn a_collect_in_an_extended_container_in_a_case_shows_as_its_source() {
     assert_eq!(reference::check(&doc), None);
 }
 
-/// A collect that gathers what shows it, through a reference, is a cycle at
-/// it: the compile walked the copies of its copies without end.
+/// A collect that gathers what shows it, through a reference, is a cycle:
+/// the compile walked the copies of its copies without end. An error at
+/// each reference on it (DIAGNOSTICS-2.5, #5130).
 #[test]
 fn a_collect_of_what_shows_it_is_a_cycle() {
     for src in [
@@ -3957,7 +3958,9 @@ fn a_collect_of_what_shows_it_is_a_cycle() {
         r#"<p name="x">b $y</p><group name="g">$x</group><collect name="y" from="$g" componentType="p"/>"#,
     ] {
         let doc = load(&format!(r#"{src}<p name="q">a</p>"#)).unwrap();
-        assert_eq!(codes_of(&doc), ["doenet-e0005"], "{src}");
+        let codes = codes_of(&doc);
+        assert!(!codes.is_empty(), "{src}");
+        assert!(codes.iter().all(|c| *c == "doenet-e0005"), "{src}: {codes:?}");
         assert_eq!(text(&doc, "q"), "a", "{src}");
     }
 }

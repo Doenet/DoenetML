@@ -32,13 +32,13 @@ fn a_number_copied_from_a_text_input_is_the_number_it_holds() {
     )
     .unwrap();
     assert_eq!(text(&doc, "p"), "5|5|5|5");
-    assert!(
-        doc.diagnostics()
-            .iter()
-            .all(|d| d.code.starts_with("doenet-a")),
-        "{:?}",
-        doc.diagnostics()
-    );
+    // The extend follows what a reader types, which may be no number: an
+    // info at load there; the copies hold 5 (REFERENCES-1.4, #5180).
+    let codes: Vec<&str> = (doc.diagnostics().iter())
+        .map(|d| d.code)
+        .filter(|c| !c.starts_with("doenet-a"))
+        .collect();
+    assert_eq!(codes, ["doenet-i0053"], "{:?}", doc.diagnostics());
 }
 
 #[test]

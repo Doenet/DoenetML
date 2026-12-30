@@ -155,7 +155,11 @@ fn census() {
     // it here.
     // Nor does it count a `from`, a `step` or a `maxNumber` it doesn't write,
     // now that it is a structural sequence (#3793): 6 fewer.
-    assert_eq!(golden.0, 609, "the golden set as Context counted it");
+    // A `hide` is a value a request may set where a reference names
+    // `hidden` too (#4771), and the name is matched on any part of a
+    // path: `repeats.doenet`'s `$hidden`, a number, makes its thirteen
+    // `hide`s count here.
+    assert_eq!(golden.0, 622, "the golden set as Context counted it");
     // A label drawn where it is written has an anchor (a label in a
     // graph), two author's values at their defaults: `sir.doenet`'s three
     // legend labels count two each here. A label's `<m>` is its LaTeX, a

@@ -500,6 +500,8 @@ fn check_loops(g: &TemplateGraph, c: CompiledRef<'_>) -> std::result::Result<(),
     let mut local = vec![none; n];
     // One buffer for every component's members: most are single nodes.
     let mut members: Vec<GraphNode> = Vec::new();
+    // Each loop's failure.
+    let mut found: Vec<Failure> = Vec::new();
     for root in GraphNode::below(n) {
         if index[root.index()] != none {
             continue;
@@ -541,14 +543,70 @@ fn check_loops(g: &TemplateGraph, c: CompiledRef<'_>) -> std::result::Result<(),
                     }
                 }
                 let self_loop = members.len() == 1 && g.reads(v).contains(&v);
-                if members.len() > 1 || self_loop {
-                    check_scc(g, c, &members, &scc_of, &depth, &mut local)?;
+                if (members.len() > 1 || self_loop)
+                    && let Err(f) = check_scc(g, c, &members, &scc_of, &depth, &mut local)
+                {
+                    found.push(f);
                 }
                 n_sccs += 1;
             }
         }
     }
-    Ok(())
+    match found_first(c, found) {
+        Some(f) => Err(f),
+        None => Ok(()),
+    }
+}
+
+/// The failure of the first of the loops `found`, with the references of
+/// each other loop written inside what it boxes marked too: once it is
+/// boxed, they are compiled no more, and each is an error of its own
+/// (`$h.fixed` on a number in a group whose `fixed` reads its own,
+/// DIAGNOSTICS-2.4, #5130).
+fn found_first(c: CompiledRef<'_>, found: Vec<Failure>) -> Option<Failure> {
+    let mut found = found.into_iter();
+    let first = found.next()?;
+    let Some(node) = first.node else {
+        return Some(first);
+    };
+    let d = c.dast;
+    let mut inside: crate::fx::HashSet<NodeId> = Default::default();
+    let mut todo = vec![node];
+    while let Some(k) = todo.pop() {
+        if inside.len() > 65536 || !inside.insert(k) {
+            continue;
+        }
+        if d.kind(k) == crate::dast::NodeKind::Element {
+            todo.extend(d.attrs(k).flat_map(|a| d.attr_children(a).iter().copied()));
+            todo.extend(d.children(k).iter().copied());
+        }
+    }
+    if !matches!(first.error, Error::CycleAt { .. }) {
+        return Some(first);
+    }
+    let mut several = Vec::new();
+    for f in found {
+        if let Error::CycleAt { label, marks, .. } = f.error
+            && f.node.is_some_and(|n| n != node && inside.contains(&n))
+        {
+            let marks: Vec<NodeId> = marks.into_iter().filter(|m| inside.contains(m)).collect();
+            if !marks.is_empty() {
+                several.push(Error::CycleAt {
+                    label,
+                    marks,
+                    boxes: Vec::new(),
+                });
+            }
+        }
+    }
+    if several.is_empty() {
+        return Some(first);
+    }
+    several.insert(0, first.error);
+    Some(Failure {
+        error: Error::Several(several),
+        node: Some(node),
+    })
 }
 
 /// Whether a strongly connected component holds a loop that closes at
@@ -716,6 +774,11 @@ fn loop_references(
         .filter(|p| p.node != NodeId::NONE)
         .map(|p| (p.node, p))
         .collect();
+    // Each macro node's plans, all of them.
+    let mut plans_of: FxMap<NodeId, Vec<&RefPlan>> = FxMap::default();
+    for p in c.plans.refs.iter().filter(|p| p.node != NodeId::NONE) {
+        plans_of.entry(p.node).or_default().push(p);
+    }
     // Whether template `t` has element `x`. A macro planned in several
     // templates (an option of a select, each copy of it) has one plan
     // here, which may be another's: none where it names past its rows.
@@ -967,20 +1030,24 @@ fn loop_references(
             if d.kind(m) != crate::dast::NodeKind::Macro {
                 continue;
             }
-            let Some(p) = plan_of.get(&m) else { continue };
-            if let Some(x) = target(t, p)
-                && elems.binary_search(&x).is_ok()
-            {
+            // Every plan of the macro: one planned in several templates
+            // (a repeat's in a case, #5130) has a plan for each, and only
+            // the one of `t` reads it rightly.
+            let Some(plans) = plans_of.get(&m) else {
+                continue;
+            };
+            let on_loop = |x: &(TemplateId, ElemId)| elems.binary_search(x).is_ok();
+            if let Some(x) = plans.iter().find_map(|p| target(t, p).filter(on_loop)) {
                 let at = if makes.contains(&m) { node } else { m };
                 marks.push((declared(x), at));
                 holders.push((declared(x), node));
-            } else if let Some(x) = indexed(t, p)
-                && elems.binary_search(&x).is_ok()
-            {
+            } else if let Some(x) = plans.iter().find_map(|p| indexed(t, p).filter(on_loop)) {
                 by_index.push((declared(x), m, node));
-            } else if let Some(x) = target(t, p).or_else(|| indexed(t, p))
-                && holds_member(x.0, x.1)
-            {
+            } else if let Some(x) = plans.iter().find_map(|p| {
+                target(t, p)
+                    .or_else(|| indexed(t, p))
+                    .filter(|x| holds_member(x.0, x.1))
+            }) {
                 // Through a conditional's case too (`<math extend="$c2"/>`
                 // of one whose case holds the next on the loop, #5013).
                 let at = if makes.contains(&m) { node } else { m };

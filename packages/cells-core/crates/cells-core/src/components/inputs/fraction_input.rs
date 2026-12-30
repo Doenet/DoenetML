@@ -18,10 +18,10 @@ component! {
     /// Bound to a value (a `$ref` child, else `bindValueTo`), each box is
     /// that value's numerator or denominator, which typing writes back,
     /// and `expr` the value as a fraction. A value that is a number (a
-    /// numeric `<math>`) shows over 1, and typing into it is dropped: a
-    /// number cell holds no expression (ADR 0005).
+    /// numeric `<math>`) shows over 1, and typing into a box makes it a
+    /// fraction, `6/1` (#5246).
     tags: ["fractionInput"],
-    flags: [copyable, not_extendable, worked],
+    flags: [copyable, worked],
     reads_as: Math,
     response: Math(expr),
     text: Math(expr, value),
@@ -179,16 +179,30 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         // which a box's change writes as a fraction, `6/1` (ADR 0139,
         // fractionInput.bound, #5246); the fraction its boxes'.
         Some(p) if let Some(math) = ctx.lowered_math(p) => {
-            ctx.plan_inner(num, bound_box(math.clone(), false))?;
-            ctx.plan_inner(den, bound_box(math, true))?;
+            ctx.plan_inner(num, bound_box(math.clone(), false, false))?;
+            ctx.plan_inner(den, bound_box(math, false, true))?;
+            ctx.inner_quotient((num, at.expr), (den, at.expr))
+        }
+        // A number (`<number>5</number>`): read as math, which a box's
+        // change writes as the number the fraction is, `6` or `2.5`, as
+        // on the JavaScript core; one that is no number is dropped.
+        Some(p) if ctx.entry_kind(&ListEntry::Ref(p)) == Some(ValueKind::Number) => {
+            ctx.plan_inner(num, bound_box(Source::reference(p), true, false))?;
+            ctx.plan_inner(den, bound_box(Source::reference(p), true, true))?;
             ctx.inner_quotient((num, at.expr), (den, at.expr))
         }
         Some(p) => {
             let id = ctx
                 .operand_expr(&Source::reference(p))
                 .expect("a reference has an expression");
-            ctx.plan_inner(num, bound_box(Source::sym_expr(id, Post::None), false))?;
-            ctx.plan_inner(den, bound_box(Source::sym_expr(id, Post::None), true))?;
+            ctx.plan_inner(
+                num,
+                bound_box(Source::sym_expr(id, Post::None), false, false),
+            )?;
+            ctx.plan_inner(
+                den,
+                bound_box(Source::sym_expr(id, Post::None), false, true),
+            )?;
             Source::sym_expr(id, Post::Fraction)
         }
         None => {
@@ -216,11 +230,21 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 /// A box of a bound fraction input: the numerator (or, with `den`, the
 /// denominator) of the math `bound` reads, as the current core splits it
 /// (`SymKind::FractionPart`); typing into it writes the value with that
-/// part replaced.
-fn bound_box(bound: Source, den: bool) -> ElemWiring {
+/// part replaced. With `number`, `bound` is a number, read as math whose
+/// change writes the number it evaluates to.
+fn bound_box(bound: Source, number: bool, den: bool) -> ElemWiring {
     let at = part::Props::PORTS;
     let mut wiring = ElemWiring::of(ComponentType::FractionInputPart);
-    let bound = wiring.hidden(bound);
+    let mut bound = wiring.hidden(bound);
+    if number {
+        bound = wiring.hidden(Source::computed(
+            OpSpec::Sym(SymKind::NumberAsMath {
+                writes: true,
+                symbolic: false,
+            }),
+            vec![bound],
+        ));
+    }
     wiring.set_public(part::Props {
         value: Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![at.expr]).into(),
         expr: Source::computed(OpSpec::Sym(SymKind::FractionPart { den }), vec![bound]).into(),

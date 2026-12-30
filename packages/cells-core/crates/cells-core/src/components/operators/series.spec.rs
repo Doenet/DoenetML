@@ -28,4 +28,12 @@ spec! {
         request { "n.value" = 20 }
         expect { "s.median" = 9, "s.maximum" = 20 }
     }
+
+    // Those a box plot draws beyond its whiskers (#2960).
+    case "its outliers" {
+        doenet r#"<series name="s">44 55 58 60 62 65 66 70 72 96</series>
+                  <series name="e"/>
+                  <text name="t">$s.outliers|$s.outliers[1]|[$e.outliers]</text>"#;
+        expect { "t.value" = "96|96|[]" }
+    }
 }

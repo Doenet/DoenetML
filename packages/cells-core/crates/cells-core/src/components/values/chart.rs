@@ -65,6 +65,20 @@ component! {
         yMaxWritten: by_planner { rendered, private },
         // What `bins` lists: a count, or cut points, as one math.
         binsWritten: by_planner { rendered, private },
+        // The extents its axes are drawn with, as its drawing chooses
+        // them (#2960; unspecified, #5881): `xMin` and `xMax` only on a
+        // numeric horizontal axis (a histogram's, or a line's or
+        // scatter's whose series give `x`), none on a pie or a chart with
+        // no type.
+        xMin: by_planner,
+        yMin: by_planner,
+        xMax: by_planner,
+        yMax: by_planner,
+        // A histogram's cut points and the count in each bin, as its
+        // drawing chooses them (#2960; unspecified, #5881): empty on any
+        // other type.
+        binEdges: by_planner { expr_when: binEdges },
+        binCounts: by_planner { expr_when: binCounts },
         hide: display,
         // Whether it describes nothing, so needs no short description
         // (DIAGNOSTICS-1.3): drawn so, as a graph's.
@@ -370,6 +384,14 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             }
         }
     }
+    // Each series drawn, for the extents of its axes and a histogram's
+    // bins; with none, its own values are its one series.
+    let each_series: Vec<ListPiece> = if series_count > 0 {
+        pieces.clone()
+    } else {
+        Vec::new()
+    };
+    let bins_written = attrs.bins.clone();
     let (mut wiring, n) = plan_list(ctx, pieces, f64::INFINITY)?;
     let (r#type, has_type) = match (written.as_deref(), type_ref) {
         (Some(t), _) => {
@@ -528,6 +550,28 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let positions = plan_categories(ctx, &mut wiring, attrs.categories, n, named, &lengths)?;
     let layout = layout_following(ctx, &mut wiring, attrs.size, attrs.width, MEDIUM, false)?;
     let bins = numbers_of_attribute(ctx, &mut wiring, attrs.bins)?;
+    // What a histogram bins: its first series, else its own values.
+    let binned = match each_series.first() {
+        Some(first) => numbers_of_attribute(ctx, &mut wiring, vec![first.clone()])?,
+        None => own_values(&mut wiring, n),
+    };
+    let binned = wiring.hidden_wire(binned);
+    let bounds = axis_bounds(
+        ctx,
+        &mut wiring,
+        written.as_deref(),
+        each_series,
+        binned,
+        bins_written.clone(),
+        [
+            attrs.xMin.clone(),
+            attrs.yMin.clone(),
+            attrs.xMax.clone(),
+            attrs.yMax.clone(),
+        ],
+    )?;
+    let (bin_edges, bin_counts) =
+        histogram_bins(ctx, &mut wiring, written.as_deref(), binned, bins_written)?;
     let extent = |source: Option<Source>| source.map_or(Wire::absent(), Wire::from);
     wiring.set_planned(Planned {
         size: layout.size,
@@ -537,6 +581,12 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         yMinWritten: extent(attrs.yMin),
         yMaxWritten: extent(attrs.yMax),
         binsWritten: bins,
+        xMin: bounds[0].clone(),
+        yMin: bounds[1].clone(),
+        xMax: bounds[2].clone(),
+        yMax: bounds[3].clone(),
+        binEdges: bin_edges,
+        binCounts: bin_counts,
         r#type,
         numSeries: Wire::constant(n_series as f64),
         aspectRatio: aspect_ratio,
@@ -549,6 +599,126 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         yLabel: crate::components::containers::graph::axis_label(ctx, "yLabel"),
     });
     Ok(wiring)
+}
+
+/// Its own `n` values as one math, a list of those live
+/// ([`SymKind::LiveList`]).
+fn own_values(wiring: &mut ElemWiring, n: usize) -> Wire {
+    let mut args = vec![Props::PORTS.numValues];
+    args.extend((0..n).map(|k| wiring.entry(k)));
+    Wire::computed(
+        OpSpec::Sym(SymKind::LiveList {
+            n: crate::limits::two_bytes(n),
+            width: 1,
+            bracket: crate::sym::Bracketed::None,
+            kinds: 0,
+        }),
+        args,
+    )
+}
+
+/// The extents its axes are drawn with (#2960), `[xMin, yMin, xMax,
+/// yMax]`, on a chart of `type` of the `<series>` `series` or, with none,
+/// its own values `values` (a list), `bins` written and `written` the extents asked
+/// for ([`SymKind::ChartBound`]); none on a pie or with no type.
+fn axis_bounds(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    r#type: Option<&str>,
+    series: Vec<ListPiece>,
+    values: Port,
+    bins: Vec<ListPiece>,
+    written: [Option<Source>; 4],
+) -> Result<[Wire; 4]> {
+    use crate::program::chart_scale::ChartKind;
+    let written_lower = |ctx: &PlanCtx<'_, '_>, name: &str| {
+        ctx.written_attr_text(name)
+            .map(|t| t.trim().to_ascii_lowercase())
+    };
+    let kind = match r#type {
+        Some("bar") => ChartKind::Bar {
+            stacked: written_lower(ctx, "layout").as_deref() == Some("stacked"),
+        },
+        Some("box") => ChartKind::Box,
+        Some("histogram") => ChartKind::Histogram {
+            right: written_lower(ctx, "closed").as_deref() == Some("right"),
+        },
+        Some("line" | "scatter") => ChartKind::Point,
+        _ => {
+            return Ok([
+                Wire::missing(),
+                Wire::missing(),
+                Wire::missing(),
+                Wire::missing(),
+            ]);
+        }
+    };
+    let mut args = Vec::new();
+    for w in written {
+        let w = w.map_or(Wire::missing(), Wire::from);
+        args.push(wiring.hidden_wire(w));
+    }
+    let bins = numbers_of_attribute(ctx, wiring, bins)?;
+    args.push(wiring.hidden_wire(bins));
+    if series.is_empty() {
+        args.push(values);
+        args.push(wiring.hidden_wire(Wire::missing()));
+    } else {
+        for piece in series {
+            let ListPiece::Element(p) = piece.clone() else {
+                return Err(Error::Unsupported(
+                    "a <chart>'s series that is no <series>".into(),
+                ));
+            };
+            let values = numbers_of_attribute(ctx, wiring, vec![piece])?;
+            args.push(wiring.hidden_wire(values));
+            // Its `x` as one list, the missing value where it writes none.
+            let x = ctx
+                .with_private_prop(p, ComponentType::Series, "xValues")
+                .ok_or_else(|| Error::Unsupported("a <chart>'s series with no x".into()))?;
+            let x = Wire::from(Source::reference(x));
+            args.push(wiring.hidden_wire(x));
+        }
+    }
+    Ok([0u8, 1, 2, 3].map(|which| {
+        Wire::computed(
+            OpSpec::Sym(SymKind::ChartBound { kind, which }),
+            args.clone(),
+        )
+    }))
+}
+
+/// A histogram's cut points and counts (#2960), of the values `binned`,
+/// a list, with `bins` written, as the current core's drawing chooses them
+/// ([`crate::program::chart_scale::histogram`]); empty lists on a chart of
+/// another type.
+fn histogram_bins(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    r#type: Option<&str>,
+    binned: Port,
+    bins: Vec<ListPiece>,
+) -> Result<(Wire, Wire)> {
+    use crate::program::ChartDatum;
+    let (values, bins) = if r#type == Some("histogram") {
+        (binned, numbers_of_attribute(ctx, wiring, bins)?)
+    } else {
+        (wiring.hidden_wire(Wire::missing()), Wire::missing())
+    };
+    let right = ctx
+        .written_attr_text("closed")
+        .is_some_and(|t| t.trim().eq_ignore_ascii_case("right"));
+    let bins = wiring.hidden_wire(bins);
+    let datum = |datum| {
+        Wire::computed(
+            OpSpec::Sym(SymKind::ChartData { datum }),
+            vec![values, bins],
+        )
+    };
+    Ok((
+        datum(ChartDatum::BinEdges { right }),
+        datum(ChartDatum::BinCounts { right }),
+    ))
 }
 
 /// Whether it draws a legend (chart.legend): it has a type (`has_type`),

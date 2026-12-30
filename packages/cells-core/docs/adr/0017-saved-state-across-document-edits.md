@@ -7,6 +7,11 @@ Amended 2026-10-26: the essential cells an input writes are no longer a
 condition of their own. The derivation names every essential cell it
 reads, so an unchanged derivation already keeps them; step 4 has three
 conditions, and the old 3 and 4 are now 2 and 3.
+Superseded in part 2026-12-30 by [ADR 0148](0148-a-snapshot-restores-under-every-patch-of-its-minor-release.md):
+step 6 (state crosses patch releases of one minor release, under a
+contract on state keys and values), and the statement that an answer's
+credit is derived (it is recorded at each submission, #3009). What an
+edit may change is unchanged.
 
 When an author publishes a new version of a document, a student's saved
 state carries over to it only if the edit is *safe for every student*:
@@ -255,6 +260,9 @@ and inside its new domain, and every new input inside its domain. A failure
 is a hole in the check, found before a student finds it.
 
 ### 6. State never crosses core releases
+
+*Superseded by ADR 0148: a snapshot restores under every patch of its
+minor release.*
 
 What a derivation computes depends on the core as well as the source: an
 operator's evaluation, math lowering, the symbolic engine's revision, a

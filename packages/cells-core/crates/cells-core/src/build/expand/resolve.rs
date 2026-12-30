@@ -280,6 +280,33 @@ impl<'c> Builder<'c> {
                     Resolved::Iter(..) => return Err(Error::NotIndexable(display(self))),
                     Resolved::Chosen { .. } => unreachable!("walked above"),
                 };
+                // A written index of an iteration or of a list's points
+                // reads its one entry: collecting all of each of a
+                // repeat's iterations made a rebuild quadratic (#3576).
+                if !ip.is_dynamic() {
+                    let k = self.index_value(ip, w.scope);
+                    match step {
+                        Step::Iter(_) => {
+                            let ri = self.comp_repeat[c.index()];
+                            assert!(!ri.is_none(), "planning made an iteration step of a repeat");
+                            let scopes = &self.repeats[ri.index()].iter_scopes;
+                            return Ok(in_range(scopes.len(), k)
+                                .map_or(Resolved::Missing, |j| Resolved::Iter(c, scopes[j])));
+                        }
+                        Step::Item(Collection::ListPoints, _) => {
+                            let (s, n) = (
+                                self.components.child_start[c.index()] as usize,
+                                self.components.child_count[c.index()] as usize,
+                            );
+                            return Ok(in_range(n, k).map_or(Resolved::Missing, |j| {
+                                self.components.child_list[s + j]
+                                    .as_comp()
+                                    .map_or(Resolved::Missing, Resolved::Comp)
+                            }));
+                        }
+                        _ => {}
+                    }
+                }
                 // The entries the index reads.
                 let entries: Vec<Resolved> = match step {
                     Step::Iter(_) => {

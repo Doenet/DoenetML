@@ -2656,8 +2656,13 @@ impl<'a> SourceReader<'a> {
                             .prop
                             .as_ref()
                             .is_some_and(|p| matches!(&*p.name(), "x" | "y" | "z"))
-                            && self.elem(rt, *x).component_type.tag() == "mathInput"
-                            && !self.is_list_input(rt, *x)
+                            && match self.elem(rt, *x).component_type.tag() {
+                                "mathInput" => !self.is_list_input(rt, *x),
+                                "point" | "vector" => {
+                                    self.shape_typed(rt, *x, 0) && !self.in_binding(m)
+                                }
+                                _ => false,
+                            }
                             && !self.inside_when(m) =>
                     {
                         format!(
@@ -2757,6 +2762,17 @@ impl<'a> SourceReader<'a> {
             }
         };
         ar.warn(self.extend_mark(m), "doenet-i0054", &message);
+    }
+
+    /// Whether reference `m` is written in a `bindValueTo`, which writes
+    /// what it names rather than reading it for display.
+    fn in_binding(&self, m: NodeId) -> bool {
+        let d = self.dast;
+        NodeId::below(d.len()).any(|n| {
+            d.kind(n) == NodeKind::Element
+                && d.attr_peek(n, "bindValueTo")
+                    .is_some_and(|a| d.attr_children(a).contains(&m))
+        })
     }
 
     /// Where a diagnostic at reference `m` is marked: an extend's
@@ -3627,6 +3643,43 @@ impl<'a> SourceReader<'a> {
                         .attr_peek(el.node, "showSizeControls")
                         .and_then(|a| self.attr_text(a))
                         .is_none_or(|v| !v.trim().eq_ignore_ascii_case("false"))
+            }
+            // A point or a vector whose coordinates are one reference to
+            // what a reader types, written nowhere else (`coords="$mi"`).
+            "point" | "vector" if depth < 8 => {
+                let d = self.dast;
+                if el.node == NodeId::NONE
+                    || el.extend.is_some()
+                    || d.kind(el.node) != NodeKind::Element
+                    || ["x", "y", "z", "xs"]
+                        .iter()
+                        .any(|a| d.attr_peek(el.node, a).is_some())
+                    || d.children(el.node)
+                        .iter()
+                        .any(|&k| !(d.kind(k) == NodeKind::Text && d.str(k).trim().is_empty()))
+                {
+                    return false;
+                }
+                let attr = match el.component_type.tag() {
+                    "point" => "coords",
+                    _ => "displacement",
+                };
+                let Some(a) = d.attr_peek(el.node, attr) else {
+                    return false;
+                };
+                let [k] = d.attr_children(a) else {
+                    return false;
+                };
+                d.kind(*k) == NodeKind::Macro
+                    && d.macro_path(*k).len() == 1
+                    && !d.macro_has_index(*k)
+                    && self
+                        .lookup_in_doc(t, el.name_scope, d.macro_path(*k)[0], 0, *k)
+                        .ok()
+                        .flatten()
+                        .is_some_and(|(hops, e)| {
+                            self.shape_typed(self.template_up(t, hops), e, depth + 1)
+                        })
             }
             "math" if depth < 8 => {
                 let d = self.dast;

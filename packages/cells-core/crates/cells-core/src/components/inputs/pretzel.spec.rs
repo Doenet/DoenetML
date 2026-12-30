@@ -89,7 +89,7 @@ spec! {
         expect {
             "p.mode" = "circuit", "p.problemOrder" = [1, 2], "p.answerProblems" = [2, 1],
             "q1.response" = "1", "q1[1].disabled" = 1, "q2[1].disabled" = 0,
-            "cur1.value" = "1", "cur2.value" = "", "sub2.value" = "",
+            "cur1.value" = "1", "cur2.value" = "", "sub2.value" = "＿",
         }
         request { "q2[1].value" = "2" }
         expect { "p.creditAchievedIfSubmit" = 1, "cur2.value" = "2" }

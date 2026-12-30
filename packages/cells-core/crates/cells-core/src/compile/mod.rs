@@ -314,6 +314,7 @@ pub(crate) fn compile(
     let _s = crate::trace::span("diagnostics");
     extend_with_checks(&mut list, warnings);
     missing_without_case(&dast, &plans, &mut list);
+    made_from_what_is_typed(&dast, &mut list);
     blanks_written_to_are_infos(&dast, &mut list, &written_maths);
     tell_at_originals(&dast, &mut list);
     cycles_at_references(&dast, &mut list);
@@ -439,6 +440,127 @@ fn tell_at_originals(dast: &Dast, list: &mut Vec<Diagnostic>) {
         of_copies.push(copied);
     }
     *list = told;
+}
+
+/// An info at each tag made by an extend of what a reader types, which
+/// may come to be no value of the tag's (REFERENCES-1.4, DIAGNOSTICS-2.9,
+/// `doenet-i0053`): a `<number>` of a text input, or of a text, a case or
+/// a group holding what one reads (`<number extend="$ti"/>`); a `<point>`,
+/// a `<vector>` or an `<angle>` of a math input. One a diagnostic is at
+/// already is told there.
+fn made_from_what_is_typed(dast: &Dast, list: &mut Vec<Diagnostic>) {
+    let mut named: HashMap<&str, Vec<NodeId>> = HashMap::default();
+    let mut extends: Vec<(NodeId, NodeId)> = Vec::new();
+    for n in NodeId::below(dast.len()) {
+        if dast.kind(n) != NodeKind::Element {
+            continue;
+        }
+        if let Some(a) = dast.attr_peek(n, "name")
+            && let [k] = dast.attr_children(a)
+            && dast.kind(*k) == NodeKind::Text
+        {
+            named.entry(dast.str(*k).trim()).or_default().push(n);
+        }
+        // A copy holds the value it was made with: no reader makes it
+        // missing (COPIES-2.2).
+        if matches!(dast.str(n), "number" | "point" | "vector" | "angle")
+            && dast.copy_kind(n) == Some(CopyKind::Extend)
+            && let Some(a) = dast.attr_peek(n, "extend")
+            && let [m] = dast.attr_children(a)
+            && dast.kind(*m) == NodeKind::Macro
+            && dast.macro_path(*m).len() == 1
+            && !dast.macro_has_index(*m)
+        {
+            extends.push((n, *m));
+        }
+    }
+    if extends.is_empty() {
+        return;
+    }
+    // Whether what `nodes` write reaches a text input, `depth` read
+    // through: by its content, or a reference's.
+    fn reaches_text_input(
+        dast: &Dast,
+        named: &HashMap<&str, Vec<NodeId>>,
+        nodes: &[NodeId],
+        depth: u32,
+    ) -> bool {
+        depth < 8
+            && nodes.iter().any(|&n| match dast.kind(n) {
+                NodeKind::Macro if !dast.macro_has_index(n) && dast.macro_path(n).len() == 1 => {
+                    named
+                        .get(dast.strings.get(dast.macro_path(n)[0]))
+                        .is_some_and(|els| {
+                            els.iter().any(|&e| {
+                                dast.str(e) == "textInput"
+                                    || (dast.str(e) == "text"
+                                        && reaches_text_input(
+                                            dast,
+                                            named,
+                                            dast.children(e),
+                                            depth + 1,
+                                        ))
+                            })
+                        })
+                }
+                NodeKind::Element if matches!(dast.str(n), "text" | "case" | "else" | "group") => {
+                    reaches_text_input(dast, named, dast.children(n), depth + 1)
+                }
+                _ => false,
+            })
+    }
+    let told: HashSet<NodeId> = list.iter().filter_map(|d| d.node).collect();
+    for (n, m) in extends {
+        if told.contains(&n) {
+            continue;
+        }
+        let tag = dast.str(n);
+        let Some([e]) = named
+            .get(dast.strings.get(dast.macro_path(m)[0]))
+            .map(Vec::as_slice)
+        else {
+            continue;
+        };
+        let source = dast.str(*e);
+        // A fixed input takes nothing a reader types.
+        let fixed = |e: NodeId| {
+            dast.attr_peek(e, "fixed").is_some_and(|a| {
+                !dast.attr_children(a).iter().all(|&k| {
+                    dast.kind(k) == NodeKind::Text
+                        && dast.str(k).trim().eq_ignore_ascii_case("false")
+                }) || dast.attr_children(a).is_empty()
+            })
+        };
+        if fixed(*e) {
+            continue;
+        }
+        let what = match tag {
+            "number"
+                if source == "textInput"
+                    || (matches!(source, "text" | "conditionalContent" | "group")
+                        && reaches_text_input(dast, &named, dast.children(*e), 0)) =>
+            {
+                "no number"
+            }
+            "point" | "vector" | "angle"
+                if source == "mathInput" && dast.attr_peek(*e, "list").is_none() =>
+            {
+                match tag {
+                    "angle" => "no angle",
+                    _ => "no tuple",
+                }
+            }
+            _ => continue,
+        };
+        let written = dast.macro_written(m);
+        list.push(Diagnostic::info(
+            "doenet-i0053",
+            Some(n),
+            format!(
+                "`${written}` holds what a reader enters: while that is {what}, this `<{tag}>` is missing"
+            ),
+        ));
+    }
 }
 
 /// An info at each reference written in content that names what a case
@@ -807,6 +929,7 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
             stages::check::check(CompiledRef { dast, plans }, true).map(|found| {
                 let mut warnings = found.warnings;
                 missing_without_case(dast, plans, &mut warnings);
+                made_from_what_is_typed(dast, &mut warnings);
                 (warnings, found.written_maths)
             })
         },
@@ -1158,6 +1281,16 @@ fn plan_and_check<T>(
                     match e {
                         Error::AtNode { mark, error } => {
                             errors.push(Diagnostic::error(Some(*mark), error));
+                        }
+                        // A cycle among them, as one alone (a loop inside
+                        // a container that is on one too, #5130).
+                        Error::CycleAt { marks, boxes, .. } => {
+                            boxed.extend(boxes.iter().copied());
+                            cycle_boxed.extend(node);
+                            cycle_boxed.extend(boxes.iter().copied());
+                            for &m in marks {
+                                errors.push(Diagnostic::error(Some(m), e));
+                            }
                         }
                         e => errors.push(Diagnostic::error(node, e)),
                     }

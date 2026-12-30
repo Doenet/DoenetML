@@ -1897,6 +1897,25 @@ impl<'a> Outlining<'a> {
                     if tag == "_dynamicChildren" || tag == "_repeatSetup" {
                         continue;
                     }
+                    // A pretzel's problems are written out in it: one made
+                    // with `copy` or `extend` is ignored, with a warning at
+                    // it (pretzel.problems, #5498).
+                    if tag == "problem"
+                        && (d.attr_peek(n, "copy").is_some() || d.attr_peek(n, "extend").is_some())
+                        && owner.is_some_and(|o| {
+                            (self.outlined(t).elems[o.index()].component_type)
+                                .child_type(tag)
+                                .is_some_and(|c| c.plays(crate::components::Role::PretzelProblem))
+                        })
+                    {
+                        self.ar.warn(
+                            n,
+                            "doenet-w0176",
+                            "A `<problem>` that copies or extends another problem is not supported in a `<pretzel>` and is ignored. Write the problem out inside the `<pretzel>`.",
+                        );
+                        mark_read(d, n);
+                        continue;
+                    }
                     // A case or an else is a branch its conditional reads
                     // from its own children, never made by what holds it:
                     // anywhere else it does nothing, as the current core's

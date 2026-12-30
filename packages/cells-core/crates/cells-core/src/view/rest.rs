@@ -1374,6 +1374,18 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                         ("hide", false.into()),
                     ])
                 }),
+                // A pretzel answer's label and short description describe
+                // an input it has none of: they aren't shown (#5496).
+                exclude_child: Some(|doc, k| {
+                    // Its children are held in the container that
+                    // postpones their rendering.
+                    let mut up = doc.parent(k);
+                    while let Some(g) = up.filter(|&g| is_tag(doc, g, "_postponeRenderContainer")) {
+                        up = doc.parent(g);
+                    }
+                    (is_tag(doc, k, "label") || is_tag(doc, k, "shortDescription"))
+                        && up.is_some_and(|g| in_pretzel(doc, g))
+                }),
                 ..Contract::default()
             },
         ),

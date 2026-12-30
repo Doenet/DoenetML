@@ -38,3 +38,22 @@ fn a_denominator_change_and_a_symbol() {
     assert_eq!(before, "-5 -5/1");
     assert_eq!(after, "x/1 x/1");
 }
+
+/// Bound to a `<number>`, a box's change writes the number the fraction
+/// is, as on the JavaScript core: `6`, `2.5`; one that is no number is
+/// dropped, the number kept.
+#[test]
+fn bound_to_a_number_a_change_writes_its_value() {
+    for (part, v, want) in [
+        ("numerator", "6", "6 6 1"),
+        ("denominator", "2", "2.5 2.5 1"),
+        ("numerator", "x", "5 5 1"),
+    ] {
+        let (before, after) = after_click(&format!(
+            r#"<number name="five">5</number><fractionInput name="g">$five</fractionInput>
+<updateValue name="u" target="$g.{part}" newValue="{v}"/><p name="p">$five $g.numerator $g.denominator</p>"#
+        ));
+        assert_eq!(before, "5 5 1");
+        assert_eq!(after, want, "{part}={v}");
+    }
+}
