@@ -68,6 +68,8 @@ type DoenetMLFlagsSubset = Partial<DoenetMLFlags>;
 export const FocusedMathInputContext = React.createContext<
     React.RefObject<HTMLElement | null>
 >({ current: null });
+// Counted in the built bundles by `npm run check:state-instances`.
+FocusedMathInputContext.displayName = "DoenetFocusedMathInputContext";
 
 /**
  * Everything a math input needs in order to be driven by a keyboard tray

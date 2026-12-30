@@ -7,7 +7,7 @@ cells core. `packages/doenetml-prototype` becomes `@doenet/doenetml`.
 and the legacy viewer ship in nothing, and still run locally.
 
 **Status.** The five [decisions](#decisions) were made on 2026-12-29. PR 1
-(#5641) and PR 2 (#5642) are open.
+(#5641) and PR 2 (#5642) are merged. PR 3 is next.
 
 **Starting points.** Issues #2862, #2875, #2868, #2953 and #1962;
 [ADR 0147](../packages/cells-core/docs/adr/0147-the-prototype-viewer-is-the-product-viewer.md);
@@ -174,9 +174,10 @@ both viewers. It holds what the prototype now takes from `packages/doenetml`:
   the utilities they use, with `viewerComponent` **required**. The legacy
   package passes `DocViewer`, also from its `<codeEditor>` renderer, which mounts
   the editor; the new one passes its own viewer.
-- `i18n.ts`, `source-navigation.ts` and `mathjax-tab-order.ts`. The last is
-  used by four prototype renderers and is missing from `switch-plan.md`'s list
-  of circular imports.
+- `source-navigation.ts` and `mathjax-tab-order.ts`. (`i18n.ts` stays, since both
+  packages import `@doenet/i18n` by name, and a bundler gives them one copy.)
+  `mathjax-tab-order.ts` is used by four prototype renderers and is missing from
+  `switch-plan.md`'s list of circular imports.
 - The 18 shared stylesheets, plus `DoenetML.css` and its fonts. In the trial
   the fonts were left behind and returned 404.
 
@@ -210,11 +211,11 @@ settings as props; what it shares is the page's `doenetGlobalConfig` object,
 So give each stateful module one home, and import it from there everywhere else.
 Don't copy one into the new package. To check, for both packages:
 
-- **In the build.** `npm run check:i18n-instances` already counts the copies of
-  `@doenet/i18n` in each built script, by a string that survives minifying. Do
-  the same for each stateful module, with a string of its own. `utils/i18n` has
-  none, so give one of its contexts a `displayName`. Add up a build's chunks: two
-  copies can sit in two chunks.
+- **In the build.** `npm run check:i18n-instances` counts the copies of
+  `@doenet/i18n` in each built script, by a string that survives minifying.
+  `npm run check:state-instances` does the same for each module in the table,
+  with a string of its own, over all the chunks of a build together. CI runs
+  both.
 - **In a browser**, on the built standalone bundle: an editor with `uiLocale`
   set to another language shows its controls and its viewer's in that language,
   the virtual keyboard types into a math input in the editor's viewer, that
