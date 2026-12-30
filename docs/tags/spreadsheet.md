@@ -1943,7 +1943,6 @@ expectedFailures:
 
 ## Open items
 
-- **A column's width** in a spreadsheet, as drawn, isn't read by `renders`: no statement yet.
 - **Size properties.** `$s.width` and `$s.height` show nothing on the JavaScript core (#4006): no
   case reads them.
 - **A word in `rowNum` or `colNum`** that isn't letters (`!`): no statement yet.

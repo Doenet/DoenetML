@@ -391,8 +391,8 @@ source.
   a label, an input, a button, an image), an `<angle>`, a `<pegboard>`, a `<slopeField>`, a
   `<vectorField>`, a `<cobwebPolyline>`, and an `<equilibriumPoint>`, an `<equilibriumLine>` and an
   `<equilibriumCurve>`, each as the point, line or curve it is drawn as. A graph drawn in a graph is described by its kind alone, and an off-graph indicator isn't
-  described. A graph's tick scale factors and its controls (`addControls`) aren't described. Grading
-  isn't checked yet.
+  described. A graph's tick scale factors aren't described. A few fields are read on their own, in a graph or not
+  (`clickable`, `values`, `link`, a graph's `controls`, …), as the principles' README lists them. Grading isn't checked yet.
 - `renders` reads what a core sends. A vertex or an endpoint with a coordinate that is blank or
   isn't a number (`(a,4)`) isn't drawn; it is sent with `null` for that coordinate and the other
   kept (`[null, 4]`), as a point's `coords` are. The JavaScript core sends such a vertex of a

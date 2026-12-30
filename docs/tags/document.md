@@ -89,9 +89,9 @@ expectedFailures:
 
 ### document.marked-language: a document in another language than what is around it is marked as in that language
 
-**Statement.** The page a document is drawn on is marked as in the document's language. A document in a document
-whose language isn't the one around it is marked with its own, so that a screen reader reads it in that
-language; one in the same language, whether it writes it, in any case of letters, or not, isn't marked again.
+**Statement.** What a document draws is marked as in the document's language, so that a screen reader reads it in that
+language (no case reads the mark of the outermost document). A document in a document
+whose language isn't the one around it is marked with its own; one in the same language, whether it writes it, in any case of letters, or not, isn't marked again.
 
 ```yaml case
 name: a document in a document is marked when its language isn't the one around it

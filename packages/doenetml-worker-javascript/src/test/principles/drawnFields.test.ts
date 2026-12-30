@@ -45,7 +45,7 @@ async function failuresOf(
     }
 }
 
-describe("The fields read on their own @group5", () => {
+describe("The fields read on their own", () => {
     for (const core of CORES) {
         describe(core, () => {
             it("reads what is drawn as a button to click", async () => {

@@ -16439,7 +16439,8 @@ expect:
 ```
 
 ```yaml case
-name: an entry is drawn in its source's color and typeset as it is, and in the list's color where its source has none
+name: "an entry is drawn in its source's color and typeset as it is; one whose source has none takes its list's, or that of where the list is, which a reference to it elsewhere doesn't take"
+principle: INHERITANCE-2.4
 doenetML: |
     <setup><styleDefinition styleNumber="2" textColor="red"/><styleDefinition styleNumber="3" textColor="green"/></setup>
     <section name="s"><number styleNumber="3">4</number> <number>1</number> <math styleNumber="3" renderMode="display">x</math></section>
@@ -16453,14 +16454,15 @@ expect:
         d: { values: [{ as: display, textColor: green }] }
         e: { values: [{ textColor: red }, { textColor: green }] }
         f: { values: [{ textColor: green }] }
-        g: { values: [{ textColor: green }, { textColor: red }, { textColor: red }, { textColor: green }, { as: display, textColor: green }] }
-        h: { values: [{ textColor: green }, { textColor: red }, { as: display, textColor: green }] }
+        g: { values: [{ textColor: green }, { textColor: black }, { textColor: black }, { textColor: green }, { as: display, textColor: green }] }
+        h: { values: [{ textColor: green }, { textColor: black }, { as: display, textColor: green }] }
 expectedFailures:
     js:
-        ref: "#5813"
-        reason: "a reference to a displayed entry is in the line"
+        ref: "#5783, #5813"
+        reason: "a reference to an entry takes the color of the paragraph its list is in, and one to a displayed entry is in the line"
         fails:
             - 'after the load: renders g: values'
+            - 'after the load: renders h: values'
     cells:
         ref: "#5811"
         reason: "a sort's or a shuffle's entries aren't in their own colors, and a collect's don't take its"
@@ -16468,7 +16470,6 @@ expectedFailures:
             - 'after the load: renders e: values'
             - 'after the load: renders f: values'
             - 'after the load: renders g: values'
-            - 'after the load: renders h: values'
 ```
 
 ```yaml case

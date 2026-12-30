@@ -272,14 +272,32 @@ steps:
 ```
 
 ```yaml case
-name: a text an action names is drawn as one to click, and a click on it acts; one no action names, or that triggerWith names, isn't
+name: a text an action names is drawn as one to click, and a click on it acts; one no action names isn't
 doenetML: |
-    <number name="n">0</number><number name="m">0</number><number name="k">0</number><p><text name="t">a</text> <text name="u">b</text> <text name="v">c</text></p>
-    <updateValue target="$n" newValue="$n+1" triggerWhenObjectsClicked="$t"/><triggerSet triggerWhenObjectsClicked="$t"><updateValue target="$m" newValue="$m+2"/></triggerSet><updateValue target="$k" newValue="$k+1" triggerWith="$v"/>
-expect: { shows: 000 a b c, renders: { t: { clickable: true }, u: { clickable: false }, v: { clickable: false } } }
+    <number name="n">0</number><number name="m">0</number><p><text name="t">a</text> <text name="u">b</text></p>
+    <updateValue target="$n" newValue="$n+1" triggerWhenObjectsClicked="$t"/><triggerSet triggerWhenObjectsClicked="$t"><updateValue target="$m" newValue="$m+2"/></triggerSet>
+expect: { shows: 00 a b, renders: { t: { clickable: true }, u: { clickable: false } } }
 steps:
-    - { do: click, name: t, expect: { shows: 120 a b c } }
-    - { do: click, name: t, expect: { shows: 240 a b c } }
+    - { do: click, name: t, expect: { shows: 12 a b } }
+    - { do: click, name: t, expect: { shows: 24 a b } }
+```
+
+```yaml case
+name: a text that only a triggerWith names isn't drawn as one to click, and naming it there is an error, as it is no action or input
+principle: DIAGNOSTICS-2.8
+doenetML: <p><text name="v">c</text> <text name="t">a</text></p><number name="n">0</number><updateValue target="$n" newValue="$n+1" triggerWith="$v"/><updateValue target="$n" newValue="$n+1" triggerWhenObjectsClicked="$t"/>
+expect: { renders: { v: { clickable: false }, t: { clickable: true } }, diagnostics: [{ level: error, marks: triggerWith="$v" }] }
+expectedFailures:
+    js:
+        ref: "#5234"
+        reason: "nothing says that the triggerWith can't be used"
+        fails:
+            - 'after the load: no error at "triggerWith=\"$v\""'
+    cells:
+        ref: "#5234"
+        reason: "nothing says that the triggerWith can't be used"
+        fails:
+            - 'after the load: no error at "triggerWith=\"$v\""'
 ```
 
 ```yaml case
