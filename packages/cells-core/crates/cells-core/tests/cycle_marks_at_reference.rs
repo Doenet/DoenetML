@@ -65,3 +65,22 @@ fn an_index_alone_into_a_repeat_of_two_in_its_template_is_marked() {
     );
     assert_eq!(found.iter().map(|m| at(m)).collect::<Vec<_>>(), ["$r2[2]"]);
 }
+
+#[test]
+fn a_collect_that_gathers_what_shows_it_is_marked_at_each_reference_on_the_loop() {
+    let found = marked(
+        r#"<section name="w1"><p>A<collect from="$w2" componentType="p"/></p></section><section name="w2"><p>B<collect from="$w1" componentType="p"/></p></section>
+<div name="q">Q<point>(1,2)<label>$c</label></point></div><collect name="c" from="$w" componentType="div"/><section name="w"><div>$q</div></section>
+<div name="q1">Q<point>(1,2)<label>$c1</label></point></div><repeat name="r" for="1 2"><div>$q1</div></repeat><collect name="c1" from="$r[1]" componentType="div"/>
+<div name="q3">Q<point>(1,2)<label>$c3</label></point></div><group name="g3"><div>$q3</div></group><section name="w3">$g3</section><collect name="c3" from="$w3" componentType="div"/>
+<p>end</p>"#,
+    );
+    let mut marks: Vec<&str> = found.iter().map(|m| at(m)).collect();
+    marks.sort();
+    assert_eq!(
+        marks,
+        [
+            "$c", "$c1", "$c3", "$g3", "$q", "$q1", "$q3", "$r[1]", "$w", "$w1", "$w2", "$w3"
+        ]
+    );
+}

@@ -1050,6 +1050,98 @@ impl<'c> Stamp<'c> {
         self.place_comps();
     }
 
+    /// The references on a loop through one of `starts`: one reaches
+    /// another written in what it names, its attributes too. Each is read
+    /// by its name, one the document writes once; none where no loop is
+    /// found.
+    fn references_around(&self, starts: &[NodeId]) -> Vec<NodeId> {
+        use crate::dast::NodeKind;
+        let d = self.c.dast;
+        // Each name written once in the document, with its element.
+        let mut named: FxMap<&str, Option<NodeId>> = FxMap::default();
+        for n in (0..d.len() as u32).map(NodeId::new) {
+            if d.kind(n) != NodeKind::Element {
+                continue;
+            }
+            let Some(a) = d.attr_peek(n, "name") else {
+                continue;
+            };
+            if let [t] = d.attr_children(a)
+                && d.kind(*t) == NodeKind::Text
+            {
+                named
+                    .entry(d.str(*t).trim())
+                    .and_modify(|e| *e = None)
+                    .or_insert(Some(n));
+            }
+        }
+        // What each macro of one name names, an index after it or not.
+        let mut names: FxMap<NodeId, NodeId> = FxMap::default();
+        for m in (0..d.len() as u32).map(NodeId::new) {
+            if let [part] = d.macro_path(m)
+                && let Some(Some(x)) = named.get(d.strings.get(*part).trim())
+            {
+                names.insert(m, *x);
+            }
+        }
+        // The macros written in `n`, its attributes and what it holds.
+        let within = |n: NodeId| -> Vec<NodeId> {
+            let mut out = Vec::new();
+            let mut todo = vec![n];
+            while let Some(k) = todo.pop() {
+                if out.len() > 4096 {
+                    break;
+                }
+                match d.kind(k) {
+                    NodeKind::Macro => out.push(k),
+                    NodeKind::Element => {
+                        todo.extend(d.attrs(k).flat_map(|a| d.attr_children(a).iter().copied()));
+                        todo.extend(d.children(k).iter().copied());
+                    }
+                    _ => {}
+                }
+            }
+            out
+        };
+        let next = |m: NodeId| names.get(&m).map(|&x| within(x)).unwrap_or_default();
+        // Those reached from each start that reach it back.
+        let mut marks = Vec::new();
+        for &start in starts.iter().filter(|&&s| d.kind(s) == NodeKind::Macro) {
+            let mut from: FxMap<NodeId, NodeId> = FxMap::default();
+            let mut todo = vec![start];
+            let mut seen = crate::fx::HashSet::default();
+            seen.insert(start);
+            let mut back = None;
+            while let Some(m) = todo.pop() {
+                for k in next(m) {
+                    if k == start {
+                        back = Some(m);
+                        break;
+                    }
+                    if seen.insert(k) {
+                        from.insert(k, m);
+                        todo.push(k);
+                    }
+                }
+                if back.is_some() {
+                    break;
+                }
+            }
+            let mut at = back;
+            marks.push(start);
+            while let Some(m) = at.filter(|&m| m != start) {
+                marks.push(m);
+                at = from.get(&m).copied();
+            }
+            if back.is_none() {
+                return Vec::new();
+            }
+        }
+        marks.order();
+        marks.dedup();
+        marks
+    }
+
     /// The failure at a collect that gathers what holds it (a `<collect
     /// componentType="row">` in a table in one of those rows): a copy
     /// holds copies of what its original does, the collect's again among
@@ -1079,11 +1171,28 @@ impl<'c> Stamp<'c> {
                         let row = (on_loop.iter())
                             .find(|r| matches!(r.body, Body::Collect { .. }))
                             .or(on_loop.first());
+                        let label = row.map_or_else(String::new, |r| elem_label(self.c.dast, r));
+                        let node = row.map(|r| r.node).filter(|&n| n != NodeId::NONE);
+                        // An error at each reference on the loop, where
+                        // it can be told (DIAGNOSTICS-2.5, #5130).
+                        let froms: Vec<NodeId> = (on_loop.iter())
+                            .filter(|r| matches!(r.body, Body::Collect { .. }))
+                            .filter(|r| r.node != NodeId::NONE)
+                            .filter_map(|r| self.c.dast.attr_peek(r.node, "from"))
+                            .flat_map(|a| self.c.dast.attr_children(a).iter().copied())
+                            .collect();
+                        let marks = self.references_around(&froms);
                         return Some(Failure {
-                            error: Error::Cycle(
-                                row.map_or_else(String::new, |r| elem_label(self.c.dast, r)),
-                            ),
-                            node: row.map(|r| r.node).filter(|&n| n != NodeId::NONE),
+                            error: if marks.is_empty() {
+                                Error::Cycle(label)
+                            } else {
+                                Error::CycleAt {
+                                    label,
+                                    marks,
+                                    boxes: Vec::new(),
+                                }
+                            },
+                            node,
                         });
                     }
                     if done.insert(c) {
