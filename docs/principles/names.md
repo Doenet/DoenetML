@@ -3562,7 +3562,9 @@ label, through a group of the point alone, and a sort or a module's extend that 
 and #5627 (the cells core: a collect in a label and an `<em>` in a text are type mixes, and a `<p>`
 named in an option of a select is refused), #5546 (the JavaScript core: nothing at a group, an extend
 or an inner collect that a cycle through a collect passes), #5511 (the JavaScript core: a copy, in
-a label, of a text that reads the container is a cycle).
+a label, of a text that reads the container is a cycle), #479 (the JavaScript core: lines through each
+other's points, and a vertex that is another of its polyline's, are cycles), #5775 (the JavaScript core:
+so is a line's point that reads `.x` of the line's other point).
 
 **Cases.**
 

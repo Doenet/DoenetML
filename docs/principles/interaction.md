@@ -5878,6 +5878,31 @@ steps:
     - { do: typeMath, name: b, value: "10", expect: { shows: "[10] 10 11 [10]" } }
 ```
 
+```yaml case
+name: a polyline whose vertices are another's, alone, swapped or shifted by a repeat, passes a drag back to it, whole or by a vertex, and through its extend
+doenetML: |
+    <graph><point name="K">(5,-9)</point><polyline name="p" vertices="(-9,6) (-3,7) (4,0)"/></graph>
+    <graph>
+      <polyline name="q" vertices="$p.vertices"/><polyline name="r" vertices="$p.vertices[1] ($p.vertices[2].y,$p.vertices[2].x) $p.vertices[3]"/>
+      <repeat name="t" for="$p.vertices" valueName="v" hide><point>($v.x+<number extend="$K.x" fixed/>,$v.y)</point></repeat><polyline name="s" vertices="$t"/>
+    </graph>
+    <graph><polyline name="u" extend="$q"/></graph>
+expect:
+    renders:
+        q: { vertices: [[-9, 6], [-3, 7], [4, 0]] }
+        r: { vertices: [[-9, 6], [7, -3], [4, 0]] }
+        s: { vertices: [[-4, 6], [2, 7], [9, 0]] }
+steps:
+    - { do: drag, name: p, to: [[-8, 6], [-2, 7], [5, 0]], expect: { renders: { q: { vertices: [[-8, 6], [-2, 7], [5, 0]] }, s: { vertices: [[-3, 6], [3, 7], [10, 0]] } } } }
+    - { do: drag, name: q, part: 2, to: [1, 1], expect: { renders: { p: { vertices: [[-8, 6], [1, 1], [5, 0]] } } } }
+    - { do: drag, name: r, part: 2, to: [1, 2], expect: { renders: { p: { vertices: [[-8, 6], [2, 1], [5, 0]] } } } }
+    - { do: drag, name: r, to: [[-7, 7], [2, 3], [6, 1]], expect: { renders: { p: { vertices: [[-7, 7], [3, 2], [6, 1]] } } } }
+    - { do: drag, name: s, part: 2, to: [4, 4], expect: { renders: { p: { vertices: [[-7, 7], [-1, 4], [6, 1]] } } } }
+    - { do: drag, name: s, to: [[-1, 7], [5, 4], [12, 1]], expect: { renders: { p: { vertices: [[-6, 7], [0, 4], [7, 1]] } } } }
+    - { do: drag, name: u, to: [[-6, 6], [0, 3], [7, 0]], expect: { renders: { p: { vertices: [[-6, 6], [0, 3], [7, 0]] } } } }
+    - { do: drag, name: K, to: [-2, -9], expect: { renders: { p: { vertices: [[-6, 6], [0, 3], [7, 0]] }, s: { vertices: [[-8, 6], [-2, 3], [5, 0]] } } } }
+```
+
 ### INTERACTION-2.1: derived values are never stored
 
 **Rule.** Only the values the author wrote or the reader entered are stored and saved. A value
@@ -8048,7 +8073,8 @@ core: a drag moves a point with a coordinate that isn't a number, and the coordi
 (the cells core refuses a drag of a shape with a coordinate that can't move), #5407 (the JavaScript
 core: a vector whose third coordinate is a symbol stays where it was when it is dragged whole),
 #5415 (the cells core: so does one that extends an entry of a list), #5438 (the cells core: a ray from
-a point that can't move turns when it is dragged whole).
+a point that can't move turns when it is dragged whole), #5774 (the cells core: a circle whose through
+point reads its center or radius, or is read by them, isn't moved whole).
 
 **Cases.**
 

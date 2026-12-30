@@ -1762,7 +1762,8 @@ dimension beside points of another.
 **Status.** Known violations: #2569 (`<collect fixed|disabled|hide>` passes them to what it
 collects in one build; a name after a collect differs between the builds), #5357 (the cells core:
 `$p.vertices` names nothing where a polygon's vertices are a repeat of points or a list of points of
-three coordinates).
+three coordinates), #5777 (the cells core: a repeat whose count follows a value, as a line's `through`,
+is an error), #5779 (the cells core: a list of a math input's list gives a shape no vertices).
 
 **Cases.**
 
@@ -1968,6 +1969,24 @@ expect: { renders: { pl: { vertices: [[1, 1], [2, 2], [3, 3]] } }, showsOf: [{ n
 steps:
     - { do: drag, name: A, to: [0, 3], expect: { renders: { pl: { vertices: [[1, 3], [2, 6], [3, 9]] } }, showsOf: [{ name: p, shows: 3 4 6 }] } }
     - { do: typeMath, name: ai, value: "-2", expect: { renders: { pl: { vertices: [[1, -2], [2, -4], [3, -6]] } }, showsOf: [{ name: p, shows: -2 -1 -4 }] } }
+```
+
+```yaml case
+principle: [INTERACTION-1.3, INTERACTION-1.4, LISTS-2.2]
+name: a polyline through a repeat's points is dragged, whole or by a vertex and through its extend, where the points can be, and stays where they come from the repeat's value alone
+doenetML: |
+    <setup><sequence name="s" from="1" to="3"/></setup>
+    <repeat name="r" for="$s" valueName="v" hide><point>($v,2$v)</point></repeat>
+    <repeat name="q" for="$s" valueName="v" hide><point>($v+<math>0</math>,2$v+<math>0</math>)</point></repeat>
+    <graph><polyline name="a" vertices="$r"/><polyline name="b" vertices="$q"/></graph><graph><polyline name="c" extend="$a"/><polyline name="d" extend="$b"/></graph>
+expect:
+    renders: { a: { vertices: [[1, 2], [2, 4], [3, 6]] }, b: { vertices: [[1, 2], [2, 4], [3, 6]] } }
+steps:
+    - { do: drag, name: a, to: [[2, 3], [3, 5], [4, 7]], expect: { renders: { a: { vertices: [[1, 2], [2, 4], [3, 6]] } } } }
+    - { do: drag, name: a, part: 1, to: [5, 5], expect: { renders: { a: { vertices: [[1, 2], [2, 4], [3, 6]] } } } }
+    - { do: drag, name: c, to: [[2, 3], [3, 5], [4, 7]], expect: { renders: { a: { vertices: [[1, 2], [2, 4], [3, 6]] } } } }
+    - { do: drag, name: b, part: 1, to: [5, 5], expect: { renders: { b: { vertices: [[5, 5], [2, 4], [3, 6]] }, d: { vertices: [[5, 5], [2, 4], [3, 6]] } } } }
+    - { do: drag, name: d, to: [[6, 5], [3, 4], [4, 6]], expect: { renders: { b: { vertices: [[6, 5], [3, 4], [4, 6]] } } } }
 ```
 
 ### LISTS-1.3: one thing or many things
@@ -16009,7 +16028,9 @@ settings), #4658 (the cells core: a list's usual default digits win over what an
 brings, an extend written in a list keeps its source's settings over the list's, and a sort's or
 shuffle's settings win over an item written in it), #4283 (the JavaScript core: an extend's display
 settings override an entry's own), #4278 (the cells core: what a `<group hide>` hides in a typed
-list is drawn, or refused, and counts in a choice's text).
+list is drawn, or refused, and counts in a choice's text), #5782 (the cells core: an entry of a list or a
+collect of points loses the style of its source, its list or its graph), #5784 (the cells core:
+`styleNumber` after an index into a sort or a shuffle is refused).
 
 **Cases.**
 
@@ -16744,6 +16765,97 @@ doenetML: |
     <p name="p"><list name="l" type="number">1 $h <number hide>3</number> 4</list>|<list extend="$h" hide="false"/>|<list extend="$l" maxNumber="4"/>|<list extend="$l" maxNumber="5"/></p>
     <p name="q"><list name="m">w $hm <math hide>v</math> z</list>|<list name="t" type="text">w $ht <text hide>v</text> z</list></p><p name="n">$l.numItems $m.numItems $t.numItems $l[5]</p>
 expect: { showsOf: [{ name: p, shows: "1, 4|5, 6|1|1, 4" }, { name: q, shows: "w, z|w, z" }, { name: n, shows: "5 5 5 4" }] }
+```
+
+```yaml case
+name: a point extending an entry of a collect or a list of points is in the style its source writes, else the list's, else that of the graph the extend is in
+doenetML: |
+    <graph name="g"><point name="A" styleNumber="3">(1,2)</point><point name="B">(3,4)</point></graph>
+    <setup>
+      <collect name="c" from="$g" componentType="point" styleNumber="2"/><collect name="d" from="$g" componentType="point"/>
+      <list name="l" type="point" styleNumber="2"><point styleNumber="3">(1,2)</point><point>(3,4)</point></list><list name="m" type="point"><point styleNumber="3">(1,2)</point><point>(3,4)</point></list>
+    </setup>
+    <graph>
+      <point name="c1" extend="$c[1]"/><point name="c2" extend="$c[2]"/><point name="d1" extend="$d[1]"/><point name="d2" extend="$d[2]"/>
+      <point name="l1" extend="$l[1]"/><point name="l2" extend="$l[2]"/><point name="m1" extend="$m[1]"/><point name="m2" extend="$m[2]"/>
+    </graph>
+    <graph styleNumber="4"><point name="m3" extend="$m[2]"/></graph>
+    <p name="p">$c1.styleNumber $c2.styleNumber | $d1.styleNumber $d2.styleNumber | $l1.styleNumber $l2.styleNumber | $m1.styleNumber $m2.styleNumber | $m3.styleNumber</p>
+expect: { showsOf: [{ name: p, shows: "3 2 | 3 1 | 3 2 | 3 1 | 4" }] }
+expectedFailures:
+    cells:
+        ref: "#5782"
+        reason: "with no style from its source or its list, it is in style 1, not its graph's"
+        fails:
+            - "after the load: p shows"
+```
+
+```yaml case
+name: a collect's styleNumber fills in for a point styled only by its graph, its group or the graph its extend is in, and not for one a reference, an extend or a list gives a style
+doenetML: |
+    <setup><point name="A" styleNumber="3">(1,2)</point><point name="B">(1,2)</point></setup>
+    <graph name="g" styleNumber="4">
+      $A $B <point extend="$A"/><point>(3,4)</point><group styleNumber="6"><point>(1,1)</point></group><point styleNumber="5">(5,6)</point>
+      <list type="point"><point styleNumber="3">(1,2)</point><point>(3,4)</point></list><list type="point" styleNumber="7"><point styleNumber="3">(1,2)</point><point>(3,4)</point></list>
+    </graph>
+    <setup><collect name="c" from="$g" componentType="point" styleNumber="2"/></setup>
+    <p name="p">$c[1].styleNumber $c[2].styleNumber $c[3].styleNumber | $c[4].styleNumber $c[5].styleNumber $c[6].styleNumber | $c[7].styleNumber $c[8].styleNumber $c[9].styleNumber $c[10].styleNumber</p>
+expect: { showsOf: [{ name: p, shows: "3 2 3 | 2 2 5 | 3 2 3 7" }] }
+expectedFailures:
+    js:
+        ref: "#5783"
+        reason: "an entry of a list has the style of its graph"
+        fails:
+            - "after the load: p shows"
+    cells:
+        ref: "#5782"
+        reason: "a bare reference is in style 1, and an extend's and a list's style are lost"
+        fails:
+            - "after the load: p shows"
+```
+
+```yaml case
+name: a point extending an entry of a list isn't in the style of the graph the list is in
+doenetML: |
+    <graph styleNumber="5"><list name="l" type="point"><point styleNumber="3">(1,2)</point><point>(3,4)</point></list></graph>
+    <graph><point name="P" extend="$l[1]"/><point name="Q" extend="$l[2]"/></graph>
+    <p name="p">$l[2].styleNumber $P.styleNumber $Q.styleNumber</p>
+expect: { showsOf: [{ name: p, shows: "5 3 1" }] }
+expectedFailures:
+    js:
+        ref: "#5783"
+        reason: "it is in the style of the list's graph"
+        fails:
+            - "after the load: p shows"
+    cells:
+        ref: "#5783"
+        reason: "it is in the style of the list's graph"
+        fails:
+            - "after the load: p shows"
+```
+
+```yaml case
+name: a sort's or a shuffle's styleNumber fills in the style of each entry that writes none, one of a list it orders too
+doenetML: |
+    <setup><list name="l" type="point"><point styleNumber="3">(1,2)</point><point>(3,4)</point></list></setup>
+    <graph>
+      <sort name="s" styleNumber="2"><point styleNumber="3">(5,2)</point><point>(3,4)</point></sort><sort name="t" styleNumber="2">$l</sort>
+      <shuffle name="h" styleNumber="2"><point>(5,2)</point><point>(3,4)</point></shuffle>
+    </graph>
+    <p name="p">$s[1].styleNumber $s[2].styleNumber | $t[1].styleNumber $t[2].styleNumber | $h[1].styleNumber $h[2].styleNumber</p>
+expect: { showsOf: [{ name: p, shows: "2 3 | 3 2 | 2 2" }] }
+expectedFailures:
+    cells:
+        ref: "#5784"
+        reason: "styleNumber after an index into a sort or a shuffle is refused"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error cells-path-too-deep at "$s[1].styleNumber"'
+            - 'after the load: unexpected error cells-path-too-deep at "$s[2].styleNumber"'
+            - 'after the load: unexpected error cells-path-too-deep at "$t[1].styleNumber"'
+            - 'after the load: unexpected error cells-path-too-deep at "$t[2].styleNumber"'
+            - 'after the load: unexpected error cells-path-too-deep at "$h[1].styleNumber"'
+            - 'after the load: unexpected error cells-path-too-deep at "$h[2].styleNumber"'
 ```
 
 ### LISTS-2.7: `.hide` and `.hidden` of a list entry
