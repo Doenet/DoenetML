@@ -1263,7 +1263,7 @@ expectedFailures:
         fails:
             - 'no info at "length=\"$n\""'
     cells:
-        ref: "#3798"
+        ref: "#5891"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'after step 6 (load) (variant 1): unexpected info cells-parameter-may-empty at "length=\"$n\""'

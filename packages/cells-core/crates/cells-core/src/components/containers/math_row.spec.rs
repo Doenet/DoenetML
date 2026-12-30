@@ -33,6 +33,6 @@ spec! {
     case "an attribute nothing reads is an error, and the tag is made without it" {
         doenet r#"<md><mrow simplify>x</mrow></md><number name="n">1</number>"#;
         expect { "n.value" = 1 }
-        diagnostics["cells-unsupported-attribute"]
+        diagnostics["doenet-e0004"]
     }
 }

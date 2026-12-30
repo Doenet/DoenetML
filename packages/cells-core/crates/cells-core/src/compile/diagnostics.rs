@@ -720,7 +720,8 @@ impl Error {
             Error::ChoiceNotConstant(c) => Some(&c.attr),
             Error::ChoiceNotAnalysable { attr, .. } => Some(attr),
             Error::UnsupportedAttribute { attr, .. }
-            | Error::UndeclaredModuleAttribute { attr } => Some(attr),
+            | Error::UndeclaredModuleAttribute { attr }
+            | Error::InvalidAttribute { attr, .. } => Some(attr),
             _ => None,
         }
     }
@@ -1002,6 +1003,19 @@ impl Error {
                 ("componentType", tag.clone()),
                 ("hasSuggestion", "false".to_string()),
             ]),
+            Error::InvalidAttribute {
+                tag,
+                attr,
+                suggestion,
+            } => {
+                let mut args = Vec::from([
+                    ("attribute", attr.clone()),
+                    ("componentType", tag.clone()),
+                    ("hasSuggestion", suggestion.is_some().to_string()),
+                ]);
+                args.extend(suggestion.clone().map(|s| ("suggestion", s)));
+                args
+            }
             Error::UndeclaredModuleAttribute { attr } => Vec::from([
                 ("attribute", attr.clone()),
                 ("componentType", "module".to_string()),
@@ -1203,7 +1217,7 @@ impl Error {
             UnsupportedTag(_) | RetiredTag { .. } => "doenet-e0002",
             UnsupportedAttribute { .. } => "cells-unsupported-attribute",
             // attribute-invalid-for-component
-            UndeclaredModuleAttribute { .. } => "doenet-e0004",
+            UndeclaredModuleAttribute { .. } | InvalidAttribute { .. } => "doenet-e0004",
             // extend-module-attribute
             ExtendModuleAttribute { .. } => "doenet-e0060",
             // extend-choice-input-choices

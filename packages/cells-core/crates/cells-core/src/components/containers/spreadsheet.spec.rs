@@ -101,7 +101,7 @@ spec! {
     case "an attribute nothing reads is an error, and the tag is made without it" {
         doenet r#"<spreadsheet colour="red"><row><cell>1</cell></row></spreadsheet><number name="n">1</number>"#;
         expect { "n.value" = 1 }
-        diagnostics["cells-unsupported-attribute"]
+        diagnostics["doenet-e0004"]
     }
 
     case "its size is at least the least written, and reaches its cells" {

@@ -73,6 +73,7 @@ impl Linking<'_, '_> {
                 Error::UnsupportedAttribute { tag, attr } if tag == "module" => {
                     self.module_attribute_error(&at, node, tag, attr)
                 }
+                Error::UnsupportedAttribute { tag, attr } => invalid_attribute(tag, attr),
                 error => error,
             };
             // Marked at the reference that names the module's own
@@ -88,7 +89,9 @@ impl Linking<'_, '_> {
             }
             if matches!(
                 error,
-                Error::UnsupportedAttribute { .. } | Error::UndeclaredModuleAttribute { .. }
+                Error::UnsupportedAttribute { .. }
+                    | Error::UndeclaredModuleAttribute { .. }
+                    | Error::InvalidAttribute { .. }
             ) {
                 found.push(Diagnostic::error(Some(node), &error));
                 continue;
@@ -531,5 +534,84 @@ fn renamed_attributes(dast: &Dast, n: NodeId, tag: &str, out: &mut Vec<Diagnosti
             ("component", tag.to_string()),
         ]);
         out.push(d);
+    }
+}
+
+/// The attribute names the language gives each tag: the schema's lists,
+/// aliases included (`@doenet/static-assets`' `attribute-names.json`, as
+/// the parser reads them for NAMES-1.1).
+const ATTRIBUTE_NAMES: &str =
+    include_str!("../../../../../../../static-assets/src/generated/attribute-names.json");
+
+/// The attributes the language gives tag `tag`; None for a tag it doesn't
+/// list.
+fn language_attributes(tag: &str) -> Option<&'static [String]> {
+    use std::sync::OnceLock;
+    static TABLE: OnceLock<HashMap<String, Vec<String>>> = OnceLock::new();
+    let table = TABLE.get_or_init(|| {
+        let v: serde_json::Value = serde_json::from_str(ATTRIBUTE_NAMES).unwrap_or_default();
+        let names: Vec<String> = v["names"]
+            .as_array()
+            .map(|a| {
+                a.iter()
+                    .filter_map(|n| n.as_str().map(String::from))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let mut out = HashMap::default();
+        if let Some(tags) = v["tags"].as_object() {
+            for (t, ids) in tags {
+                let list = ids
+                    .as_array()
+                    .map(|a| {
+                        a.iter()
+                            .filter_map(|i| names.get(i.as_u64()? as usize).cloned())
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                out.insert(t.clone(), list);
+            }
+        }
+        out
+    });
+    table.get(tag).map(Vec::as_slice)
+}
+
+/// The error of attribute `attr`, which nothing read, on a `<tag>`: one
+/// the language doesn't give the tag is an attribute it doesn't have
+/// (`e0004`, #3080), suggesting the one it has in another case; one it
+/// gives that this core doesn't read stays unsupported.
+fn invalid_attribute(tag: String, attr: String) -> Error {
+    let Some(names) = language_attributes(&tag) else {
+        return Error::UnsupportedAttribute { tag, attr };
+    };
+    // What a container passes down, which every tag has in the spec
+    // though the schema doesn't list it yet (INHERITANCE-1.5, #3214).
+    const PASSED_DOWN: [&str; 7] = [
+        "displayDigits",
+        "displayDecimals",
+        "displaySmallAsZero",
+        "padZeros",
+        "avoidScientificNotation",
+        "displayBlanks",
+        "draggable",
+    ];
+    // What describes a tag that takes it as a child keeps its own message,
+    // which says to write the child.
+    let a_child = ["shortDescription", "title"].iter().any(|c| {
+        crate::dast::same_attr(c, &attr)
+            && crate::components::ComponentType::from_tag(&tag).is_some_and(|t| t.takes_child(c))
+    });
+    if names.contains(&attr) || PASSED_DOWN.contains(&attr.as_str()) || a_child {
+        return Error::UnsupportedAttribute { tag, attr };
+    }
+    let suggestion = names
+        .iter()
+        .find(|n| n.eq_ignore_ascii_case(&attr))
+        .cloned();
+    Error::InvalidAttribute {
+        tag,
+        attr,
+        suggestion,
     }
 }

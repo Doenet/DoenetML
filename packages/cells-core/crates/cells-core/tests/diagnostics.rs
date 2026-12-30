@@ -143,7 +143,7 @@ fn an_attribute_nothing_reads_is_an_error_and_the_tag_is_made_without_it() {
     assert_eq!(doc.value("p", "x"), Some(1.0));
     let errs = errors(doc.diagnostics());
     assert_eq!(errs.len(), 1, "{:?}", doc.diagnostics());
-    assert_eq!(errs[0].code, "cells-unsupported-attribute");
+    assert_eq!(errs[0].code, "doenet-e0004");
     assert!(
         errs[0].message.contains("'bogus'") && errs[0].message.contains("<point>"),
         "{}",
@@ -168,7 +168,7 @@ fn a_document_with_an_attribute_nothing_reads_loads() {
     assert!(
         doc.diagnostics()
             .iter()
-            .any(|d| d.code == "cells-unsupported-attribute" && d.message.contains("'bogus'")),
+            .any(|d| d.code == "doenet-e0004" && d.message.contains("'bogus'")),
         "{:?}",
         doc.diagnostics()
     );
@@ -573,7 +573,7 @@ fn an_unread_attribute_boxes_nothing_and_plans_once() {
     codes.sort();
     assert_eq!(
         codes,
-        ["cells-banned", "cells-unsupported-attribute"],
+        ["cells-banned", "doenet-e0004"],
         "{list:?}"
     );
     let doc = load(src).unwrap();
@@ -1307,12 +1307,32 @@ fn rarely_seen_messages_send_their_values() {
             ],
         ),
         (
-            r#"<p shortDescription="a">q</p>"#,
+            r#"<section displayDigits="2"><p>q</p></section>"#,
             "cells-unsupported-attribute",
+            &[
+                ("attribute", "displayDigits"),
+                ("componentType", "section"),
+                ("reason", "other"),
+            ],
+        ),
+        // One the tag doesn't have (#3080), suggesting it in its case.
+        (
+            r#"<p shortDescription="a">q</p>"#,
+            "doenet-e0004",
             &[
                 ("attribute", "shortDescription"),
                 ("componentType", "p"),
-                ("reason", "other"),
+                ("hasSuggestion", "false"),
+            ],
+        ),
+        (
+            r#"<p name="a" NAME="b">q</p>"#,
+            "doenet-e0004",
+            &[
+                ("attribute", "NAME"),
+                ("componentType", "p"),
+                ("hasSuggestion", "true"),
+                ("suggestion", "name"),
             ],
         ),
         (

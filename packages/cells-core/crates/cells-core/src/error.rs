@@ -136,6 +136,19 @@ pub enum Error {
         /// The tags written, as `<label>, <description>`.
         children: String,
     },
+    /// An element carries an attribute its tag doesn't have in the
+    /// language, the schema's list of its attributes (DIAGNOSTICS-2.8,
+    /// #3080): the tag is made without it. One that differs only in case
+    /// from one the tag has suggests it.
+    #[error("invalid attribute '{attr}' for a component of type <{tag}>{}", suggestion.as_ref().map_or(String::new(), |s| format!(": did you mean '{s}'?")))]
+    InvalidAttribute {
+        /// The element's tag.
+        tag: String,
+        /// The attribute written.
+        attr: String,
+        /// The tag's attribute it differs from only in case.
+        suggestion: Option<String>,
+    },
     /// A `<module>`, or a copy of one, writes an attribute that is neither
     /// one of its own nor one its `<moduleAttributes>` declares
     /// (DIAGNOSTICS-2.8, ADR 0117).
