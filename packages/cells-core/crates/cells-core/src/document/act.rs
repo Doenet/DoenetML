@@ -1202,6 +1202,17 @@ impl Document {
         {
             return None;
         }
+        // A read-only code editor takes nothing the reader enters; a button
+        // or what it is bound to still changes it (codeEditor.read-only,
+        // #5237).
+        if depth == 0
+            && ty.def().flags.read_only_attr
+            && self
+                .attr_through(comp, "readOnly")
+                .is_some_and(|t| !t.trim().eq_ignore_ascii_case("false"))
+        {
+            return None;
+        }
         // An answer and its extends are one, whose submissions one press
         // may be several of: each counts, and takes an attempt, after
         // those before it.

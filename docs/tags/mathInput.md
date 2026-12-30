@@ -2000,15 +2000,6 @@ expectedFailures:
             - 'after the load: no error at "resetFunctionNames=\"abc a x1\"" quoting ["a","x1"]'
             - 'after the load: unexpected warning doenet-w0082 at "additionalFunctionNames=\"erf e f1\""'
             - 'after the load: unexpected warning doenet-w0082 at "resetFunctionNames=\"abc a x1\""'
-    cells:
-        ref: "#5115"
-        reason: "a warning at each attribute, and no error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "additionalFunctionNames=\"erf e f1\"" quoting ["e","f1"]'
-            - 'after the load: no error at "resetFunctionNames=\"abc a x1\"" quoting ["a","x1"]'
-            - 'after the load: unexpected warning doenet-w0082 at "additionalFunctionNames=\"erf e f1\""'
-            - 'after the load: unexpected warning doenet-w0082 at "resetFunctionNames=\"abc a x1\""'
 ```
 
 ```yaml case

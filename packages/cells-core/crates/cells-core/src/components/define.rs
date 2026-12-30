@@ -577,6 +577,7 @@ pub(super) const fn definition(
             solution: false,
             presses_in_turn: false,
             navigation: false,
+            read_only_attr: false,
             warns_at_dangling_operator: false,
             warns_at_blank_content: false,
             shows_rounded_digits: false,
@@ -937,6 +938,12 @@ impl ComponentDef {
     /// A reader's navigation ([`super::Flags::navigation`]).
     pub(super) const fn navigation(mut self) -> Self {
         self.flags.navigation = true;
+        self
+    }
+
+    /// A `readOnly` that refuses a reader ([`super::Flags::read_only_attr`]).
+    pub(super) const fn read_only_attr(mut self) -> Self {
+        self.flags.read_only_attr = true;
         self
     }
 

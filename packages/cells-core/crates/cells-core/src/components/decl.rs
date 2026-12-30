@@ -1739,6 +1739,10 @@ pub struct Flags {
     /// `<hint>`, a `<section>`, a `<solution>` and a `<givenAnswer>`; a
     /// collapsible division is one too.
     pub navigation: bool,
+    /// A written `readOnly` refuses what a reader enters, a button or what
+    /// it is bound to still changing it: a `<codeEditor>`
+    /// (codeEditor.read-only, #5237).
+    pub read_only_attr: bool,
     /// Its text, written in the DoenetML, warns at an operator with
     /// nothing on one side (`8/`), which is likely a typo, and holds the
     /// blank there (#3509, DIAGNOSTICS-2.2): a `<math>`.
