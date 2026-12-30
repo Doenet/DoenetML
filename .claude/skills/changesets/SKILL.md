@@ -48,12 +48,11 @@ So `@doenet/i18n`, `@doenet/utils`, `@doenet/parser`, `@doenet/ui-components`, `
 
 Don't infer "never published" from `"private": true` alone, and don't infer "published" from its absence. Most packages in this repo — including every published one (`@doenet/doenetml`, `@doenet/standalone`, `@doenet/doenetml-iframe`, `@doenet/doenetml-headless`, `@doenet/prefigure`) — carry `"private": true` at the root and are published anyway, because their Vite build runs `scripts/transform-package-json.ts` to emit a `dist/package.json` with no `private` flag at all.
 
-**The two reliable signals**, either of which settles it:
+**The reliable signal** is where the package is published from. It appears in the publish targets in `.github/workflows/publish.yml` (`npm run build -w packages/doenetml -w packages/standalone -w packages/doenetml-iframe -w packages/doenetml-headless`, plus `@doenet/vscode-extension`), or has a publish workflow of its own (`publish-prefigure.yml`).
 
-1. The package's `vite.config.ts` runs `scripts/transform-package-json.ts`. Internal packages have no such step.
-2. The package appears in the publish targets in `.github/workflows/publish.yml` (`npm run build -w packages/doenetml -w packages/standalone -w packages/doenetml-iframe -w packages/doenetml-headless`, plus `@doenet/vscode-extension`), or has a publish workflow of its own (`publish-prefigure.yml`).
+A build step isn't a signal. Every published npm package's `vite.config.ts` runs `scripts/transform-package-json.ts`, but so does that of `@doenet/v06-to-v07`, which `main` no longer publishes.
 
-Check one of those before adding an unfamiliar package to a changeset — the enumeration above is a convenience, and new packages land as internal by default.
+Check the workflows before adding an unfamiliar package to a changeset — the enumeration above is a convenience, and new packages land as internal by default.
 
 `@doenet/v06-to-v07` is no longer published from `main` and is not in the group. The `0.7` branch still publishes it, so a converter fix needs a changeset only there.
 
