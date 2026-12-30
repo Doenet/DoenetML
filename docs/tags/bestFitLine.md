@@ -183,15 +183,9 @@ expectedFailures:
             - 'no warning at "data=\"$ps\""'
     cells:
         ref: "#5463"
-        reason: "a point with a blank coordinate makes the line blank, with no warning"
+        reason: "no warning for points a collect gathers"
         fails:
-            - "after the load: p shows"
             - 'no warning at "data=\"$ps\""'
-            - "after step 1 (drag): p shows"
-            - "after step 2 (drag): p shows"
-            - "after step 3 (drag): p shows"
-            - "after step 4 (drag): p shows"
-            - "after step 5 (reload): p shows"
 ```
 
 ```yaml case
@@ -210,13 +204,6 @@ expectedFailures:
         ref: "#5463"
         reason: "no warning"
         fails:
-            - 'after the load: no warning at "data=\"(1,2) (a,5) (3,6) (,4)\""'
-            - 'after the load: no warning at "data=\"(a,b) (,1)\""'
-    cells:
-        ref: "#5463"
-        reason: "a point with a blank coordinate makes the line blank, with no warning"
-        fails:
-            - "after the load: p shows"
             - 'after the load: no warning at "data=\"(1,2) (a,5) (3,6) (,4)\""'
             - 'after the load: no warning at "data=\"(a,b) (,1)\""'
 ```
@@ -245,11 +232,10 @@ expectedFailures:
             - 'no info at "<point name=\"C\">(5,$i)</point>"'
             - 'no info at "data=\"$A $B $C\""'
     cells:
-        ref: "#5463, #5180"
-        reason: "a blank coordinate makes the line blank, and no info at load where a reader could cause it"
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "data=\"$A $B $C\""'
-            - 'after step 2 (typeMath): p shows'
 ```
 
 ```yaml case

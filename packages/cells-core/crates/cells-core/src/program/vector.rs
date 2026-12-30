@@ -4169,9 +4169,16 @@ fn bezier_control(first: bool, last: bool, uniform: bool, inp: &[f64]) -> [[f64;
 /// x2, y2, ...`) whose coordinates are finite, as `[m, k]`: the current
 /// core's normal equations, which give slope 0 through the mean when the
 /// points share one x. NaN with no such point; the blank where one is
-/// missing (VALUES-2.3).
+/// missing, both its coordinates blank (VALUES-2.3). A point that is there
+/// with one blank coordinate (`(,4)`) is left out, as one with a symbol is
+/// (bestFitLine.not-points, #5463).
 pub(super) fn best_fit_line(p: &[f64]) -> [f64; 2] {
-    if p.iter().any(|&v| crate::program::is_blank_number(v)) {
+    let blank = crate::program::is_blank_number;
+    if p.as_chunks::<2>()
+        .0
+        .iter()
+        .any(|xy| blank(xy[0]) && blank(xy[1]))
+    {
         return [crate::program::MISSING; 2];
     }
     let points = || {

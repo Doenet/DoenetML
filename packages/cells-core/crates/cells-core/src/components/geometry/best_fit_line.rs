@@ -120,6 +120,23 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
     }
     let data = attrs.data;
+    // A point written with a coordinate that is no number (`(a, 5)`,
+    // `(, 4)`) is left out of the fit (bestFitLine.not-points, #5463).
+    let left_out = data.iter().any(|p| match p {
+        // A symbol or a blank written there (a number alone is an error).
+        GivenPoint::Tuple(xy) => xy
+            .iter()
+            .any(|c| matches!(c, Source::Flow(Flow::Symbol(_)))),
+        _ => false,
+    });
+    if left_out {
+        let _ = ctx.warn_at_attribute(
+            "data",
+            "cells-data-point-left-out",
+            "a point in `data` with a coordinate that is not a number is left out of the fit",
+            &[("attribute", "data".to_string())],
+        );
+    }
     let n = data.len();
     let reads_data = ctx.reads_prop("data");
     let mut points = None;
