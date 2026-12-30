@@ -1642,7 +1642,6 @@ expectedFailures:
             - 'after the load: no warning at "<point>(1,2)</point>"'
             - 'after the load: no warning at "<point>(3,4)</point>"'
             - 'after the load: unexpected warning doenet-w0107 at "<polygon name=\"pg\"><point>(1,2)</point><point>(3,4)</point></polygon>"'
-    cells: *pgFails
 ```
 
 ```yaml case

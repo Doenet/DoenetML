@@ -63,17 +63,6 @@ expect:
         d: { heading: "4." }
         e: { heading: "1." }
         f: { heading: "2." }
-expectedFailures:
-    cells:
-        ref: "#4091"
-        reason: "an item of the list has no number drawn"
-        fails:
-            - 'after the load: renders a: heading'
-            - 'after the load: renders b: heading'
-            - 'after the load: renders c: heading'
-            - 'after the load: renders d: heading'
-            - 'after the load: renders e: heading'
-            - 'after the load: renders f: heading'
 ```
 
 ```yaml case

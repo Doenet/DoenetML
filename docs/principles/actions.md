@@ -983,11 +983,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "length=\"$k\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$k\""'
 ```
 
 ### ACTIONS-1.2: `newValue` is evaluated when the action runs, and changes its target as an input would

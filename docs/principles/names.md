@@ -5903,18 +5903,6 @@ expectedFailures:
             - 'after step 1 (load): unexpected error doenet-e0005 at "<div name=\"v\" extend=\"$w\"/>"'
             - 'after step 1 (load): unexpected error doenet-e0005 at "<module name=\"l\" extend=\"$m\"/>"'
             - 'after step 1 (load): unexpected error doenet-e0005 at "<module name=\"n\" extend=\"$l\"/>"'
-    cells:
-        ref: "#5233"
-        reason: "a cycle through an extend is marked at the tag"
-        fails:
-            - 'after step 1 (load): no error at "$g"'
-            - 'after step 1 (load): no error at "$w"'
-            - 'after step 1 (load): no error at "$m"'
-            - 'after step 1 (load): no error at "$l"'
-            - 'after step 1 (load): unexpected error doenet-e0005 at "<group extend=\"$g\"/>"'
-            - 'after step 1 (load): unexpected error doenet-e0005 at "<div name=\"v\" extend=\"$w\"/>"'
-            - 'after step 1 (load): unexpected error doenet-e0005 at "<module name=\"l\" extend=\"$m\"/>"'
-            - 'after step 1 (load): unexpected error doenet-e0005 at "<module name=\"n\" extend=\"$l\"/>"'
 ```
 
 ```yaml case
@@ -6297,10 +6285,10 @@ expectedFailures:
         fails:
             - 'unexpected error doenet-e0005 at "$n"'
             - 'unexpected error doenet-e0005 at "$q"'
-            - 'unexpected error doenet-e0060 at "<module name=\"n\" extend=\"$m\" t=\"y\"/>"'
             - 'unexpected error doenet-e0005 at "$s"'
             - 'unexpected error doenet-e0005 at "$r"'
             - 'unexpected warning doenet-w0203 at "$c"'
+            - 'after the load: unexpected error doenet-e0005 at "$m"'
 ```
 
 ## Tier 3

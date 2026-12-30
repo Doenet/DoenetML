@@ -733,15 +733,14 @@ expectedFailures:
         ref: "#5485, #5180"
         reason: "a negative measure is its size, turned, and no info at load where a reader could cause it"
         fails:
-            - 'no info at "circumRadius=\"$n\""'
-            - "after step 1 (typeMath): p shows"
-            - "after step 1 (typeMath): renders a: vertices"
-            - "after step 3 (typeMath): p shows"
-            - "after step 3 (typeMath): cr shows"
-            - "after step 3 (typeMath): renders b: vertices"
-            - "after step 4 (typeMath): p shows"
-            - "after step 5 (typeMath): p shows"
-            - "after step 5 (typeMath): ar shows"
+            - 'after step 1 (typeMath): p shows'
+            - 'after step 1 (typeMath): renders a: vertices'
+            - 'after step 3 (typeMath): p shows'
+            - 'after step 3 (typeMath): cr shows'
+            - 'after step 3 (typeMath): renders b: vertices'
+            - 'after step 4 (typeMath): p shows'
+            - 'after step 5 (typeMath): p shows'
+            - 'after step 5 (typeMath): ar shows'
 ```
 
 ```yaml case

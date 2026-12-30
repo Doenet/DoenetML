@@ -2063,8 +2063,6 @@ expectedFailures:
         ref: "#4771"
         reason: "the button \"can never act\", an error"
         fails:
-            - 'unexpected error cells-action-never-acts at "<updateValue name=\"h\" type=\"boolean\" target=\"$ti.hidden\" newValue=\"true\"><label>hide</label></updateValue>"'
-            - 'unexpected error cells-action-never-acts at "<updateValue name=\"s\" type=\"boolean\" target=\"$ti.hidden\" newValue=\"false\"><label>show</label></updateValue>"'
             - 'after step 2 (click): p shows'
             - 'after step 2 (click): r shows'
             - 'after step 3 (reload): p shows'

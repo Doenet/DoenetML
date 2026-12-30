@@ -545,11 +545,10 @@ expectedFailures:
         reason: "the change is refused, with an info at the button once it is clicked, and no info at load where a reader could cause it"
         fails:
             - 'no info at "<subsetOfReals name=\"b\">($m,5)</subsetOfReals>"'
-            - "after step 1 (typeMath): p shows"
-            - "after step 2 (typeMath): p shows"
-            - "after step 3 (click): p shows"
-            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"u\" target=\"$a\" newValue=\"(6,7)\"/>"'
-            - "after step 4 (reload): p shows"
+            - 'after step 1 (typeMath): p shows'
+            - 'after step 2 (typeMath): p shows'
+            - 'after step 3 (click): p shows'
+            - 'after step 4 (reload): p shows'
 ```
 
 ```yaml case

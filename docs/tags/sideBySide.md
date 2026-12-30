@@ -147,9 +147,7 @@ expectedFailures:
         ref: "#5540, #5232"
         reason: "it counts as a panel, and the warning is at the side by side"
         fails:
-            - "after the load: renders a: widths"
-            - 'after the load: no warning at "<styleDefinition styleNumber=\"2\" markerColor=\"green\"/>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<sideBySide name=\"a\"><styleDefinition styleNumber=\"2\" markerColor=\"green\"/><graph><point name=\"P\" styleNumber=\"2\">(1,2)</point></graph><p>two</p></sideBySide>"'
+            - 'after the load: renders a: widths'
 ```
 
 ```yaml case

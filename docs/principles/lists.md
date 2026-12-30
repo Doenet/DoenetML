@@ -1042,11 +1042,6 @@ expectedFailures:
     reason: "once the point grabbed passes its neighbor, the rest of the drag moves the neighbor"
     fails:
       - "after step 1 (drag): shows"
-  cells:
-    ref: "#4314"
-    reason: "as on the JavaScript core: once the point grabbed passes its neighbor, the rest of the drag moves the neighbor"
-    fails:
-      - "after step 1 (drag): shows"
 ```
 
 ```yaml case
@@ -12412,13 +12407,10 @@ expectedFailures:
         ref: "#5308"
         reason: "it has neither the list's fixed nor its style, and the draggable of the entry beside it"
         fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - "after the load: s shows"
-            - "after the load: renders F2: movable"
-            - "after the load: renders V2: movable"
-            - "after the load: renders V2: headMovable"
-            - "after the load: renders V2: tailMovable"
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+            - 'after the load: s shows'
+            - 'after the load: renders F2: movable'
 ```
 
 ```yaml case

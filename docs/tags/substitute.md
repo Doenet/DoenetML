@@ -95,11 +95,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "match=\"$mi\""'
-    cells:
-        ref: "#5420"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "match=\"$mi\""'
 ```
 
 ### substitute.text: with `type="text"`, every place a text is in a text holds the replacement

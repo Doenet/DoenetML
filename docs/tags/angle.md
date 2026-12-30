@@ -275,12 +275,12 @@ expectedFailures:
         ref: "#5456, #5180"
         reason: "no angle, with an error at it, and no info at load where a reader could cause it"
         fails:
-            - "after the load: p shows"
+            - 'after the load: p shows'
             - 'no info at "through=\"$pts\""'
-            - "after step 2 (typeMath): p shows"
-            - 'after the load: unexpected error cells-unsupported at "<angle name=\"a\" through=\"$pts\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<angle name=\"a\" through=\"$pts\"/>"'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<angle name=\"a\" through=\"$pts\"/>"'
+            - 'after step 2 (typeMath): p shows'
+            - 'after the load: unexpected error cells-arity-mismatch at "<angle name=\"a\" through=\"$pts\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<angle name=\"a\" through=\"$pts\"/>"'
+            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<angle name=\"a\" through=\"$pts\"/>"'
 ```
 
 ```yaml case
@@ -765,11 +765,6 @@ steps:
 expectedFailures:
     js:
         ref: "#3949"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "radians=\"$mi\""'
-    cells:
-        ref: "#5180"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "radians=\"$mi\""'
