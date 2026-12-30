@@ -11045,10 +11045,9 @@ expectedFailures:
             - 'no info at "attractThreshold=\"$n\""'
             - "after step 2 (typeMath): p shows"
     cells:
-        ref: "#5605, #5180"
-        reason: "no info at load, and a negative threshold isn't read as not written"
+        ref: "#5605"
+        reason: "a negative threshold isn't read as not written"
         fails:
-            - 'no info at "attractThreshold=\"$n\""'
             - "after step 2 (typeMath): p shows"
 ```
 

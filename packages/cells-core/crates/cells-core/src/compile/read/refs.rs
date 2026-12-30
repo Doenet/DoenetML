@@ -3395,6 +3395,10 @@ impl<'a> SourceReader<'a> {
 
     /// Whether element `el`, a value, is what some input's `bindValueTo`
     /// names whole (`<mathInput bindValueTo="$n"/>`): a reader sets it.
+    /// So too one an element's attribute names whole where an input is
+    /// bound to that attribute's prop (`<angle name="a" radians="$m"/>`
+    /// and `<mathInput>$a.radians</mathInput>`): the input's change
+    /// passes to it.
     fn bound_by_input(&self, el: &Elem) -> bool {
         let d = self.dast;
         if el.node == NodeId::NONE
@@ -3407,6 +3411,7 @@ impl<'a> SourceReader<'a> {
         }
         let names = self.settled.bound_by_input.get_or_init(|| {
             let mut names = crate::fx::HashSet::default();
+            let mut props = Vec::new();
             for n in NodeId::below(d.len()) {
                 if d.kind(n) != NodeKind::Element
                     || !crate::components::ComponentType::from_tag(d.str(n))
@@ -3414,13 +3419,56 @@ impl<'a> SourceReader<'a> {
                 {
                     continue;
                 }
-                if let Some(a) = d.attr_peek(n, "bindValueTo")
-                    && let [m] = d.attr_children(a)
+                // What it is bound to: `bindValueTo`, or a reference alone
+                // as its content.
+                let bound = match d.attr_peek(n, "bindValueTo") {
+                    Some(a) => d.attr_children(a),
+                    None => d.children(n),
+                };
+                let bound: Vec<NodeId> = bound
+                    .iter()
+                    .copied()
+                    .filter(|&c| !(d.kind(c) == NodeKind::Text && d.str(c).trim().is_empty()))
+                    .collect();
+                let &[m] = &bound[..] else { continue };
+                if d.kind(m) != NodeKind::Macro || d.macro_has_index(m) {
+                    continue;
+                }
+                match d.macro_path(m) {
+                    [name] => {
+                        names.insert(*name);
+                    }
+                    [name, prop] => props.push((*name, *prop)),
+                    _ => {}
+                }
+            }
+            // An element's attribute an input changes through its prop,
+            // which names a value whole: that value.
+            for (name, prop) in props {
+                let name = d.strings.get(name).trim();
+                let prop = d.strings.get(prop).trim();
+                let mut found = NodeId::below(d.len()).filter(|&x| {
+                    d.kind(x) == NodeKind::Element
+                        && d.attr_peek(x, "name").is_some_and(|a| {
+                            matches!(d.attr_children(a), &[k]
+                                if d.kind(k) == NodeKind::Text && d.str(k).trim() == name)
+                        })
+                });
+                let (Some(x), None) = (found.next(), found.next()) else {
+                    continue;
+                };
+                let Some(a) = d
+                    .attrs(x)
+                    .find(|&a| d.attr_name(a).eq_ignore_ascii_case(prop))
+                else {
+                    continue;
+                };
+                if let [m] = d.attr_children(a)
                     && d.kind(*m) == NodeKind::Macro
-                    && let [name] = d.macro_path(*m)
                     && !d.macro_has_index(*m)
+                    && let [target] = d.macro_path(*m)
                 {
-                    names.insert(*name);
+                    names.insert(*target);
                 }
             }
             names
