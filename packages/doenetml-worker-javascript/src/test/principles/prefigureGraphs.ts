@@ -28,6 +28,12 @@ import {
     type Tag,
 } from "./charts";
 import { elementDrawn } from "./correctness";
+import {
+    passesThroughDifferences,
+    type CurveHeights,
+    type CurvePath,
+} from "./graphics";
+import { NoValue, readFunction, type FormulaValue } from "./pythonFormulas";
 
 type Pair = [number, number];
 
@@ -38,8 +44,16 @@ export type PrefigureObject = {
     at?: Pair;
     /** A text's words, its math in `\(…\)`. */
     text?: string;
-    /** A point's label, `""` with none. */
+    /** The label of a point or of anything else that has one, `""` with
+     * none. */
     label?: string;
+    /** The color of its label's words. */
+    labelColor?: string;
+    /** Which part of a line, a segment or a vector its label is near, of what
+     * the graph shows of it: its `left` end, its `middle` or its `right` end;
+     * of an upright one, its `bottom` or its `top` end; `outside` for a label
+     * out of the graph. `null` with no label. */
+    labelNear?: string | null;
     /** The side of `at` a text, or a point's label, is on (`null` for a point
      * with no label), in the words of `positionFromAnchor`. */
     side?: string | null;
@@ -57,6 +71,29 @@ export type PrefigureObject = {
     fillColor?: string | null;
     fillOpacity?: number | null;
     fillStyle?: string | null;
+    /** A shape's line: how wide it is, in pixels, and `solid`, `dashed` or
+     * `dotted`. */
+    lineWidth?: number;
+    lineStyle?: string;
+    /** Two points a line goes through; the ends of a segment, or of what a
+     * graph shows of a ray. */
+    through?: Pair[];
+    ends?: Pair[];
+    tail?: Pair;
+    head?: Pair;
+    center?: Pair;
+    radius?: number;
+    vertices?: Pair[];
+    /** An angle's point, and the directions of its sides, in degrees
+     * counterclockwise from the right: it is drawn from the first to the
+     * second. */
+    vertex?: Pair;
+    arc?: Pair;
+    /** Where a curve goes, as `./graphics.ts` compares it. */
+    passesThrough?: CurveHeights | CurvePath;
+    /** What a region covers at an `x`: from one height to another, `null`
+     * for nothing. */
+    covers?: (x: number) => Pair | null;
 };
 
 /** What a screen reader says at one step of a graph's annotations. */
@@ -96,6 +133,18 @@ export type PrefigureDescription = {
     spoken: PrefigureSpoken | null;
 };
 
+const isPairs = (v: unknown) => Array.isArray(v) && v.every(isPair);
+/** A list of `[x, …]`, `size` long, each after the `x` a number or `null`. */
+const isPlaces = (size: number) => (v: unknown) =>
+    Array.isArray(v) &&
+    v.every(
+        (place) =>
+            Array.isArray(place) &&
+            place.length === size &&
+            isNumber(place[0]) &&
+            place.every((n) => n === null || isNumber(n)),
+    );
+
 const OBJECT_FIELDS: Record<string, (value: unknown) => boolean> = {
     kind: isText,
     at: isPair,
@@ -110,6 +159,21 @@ const OBJECT_FIELDS: Record<string, (value: unknown) => boolean> = {
     fillColor: (v) => v === null || isText(v),
     fillOpacity: (v) => v === null || isNumber(v),
     fillStyle: (v) => v === null || isText(v),
+    labelNear: (v) => v === null || isText(v),
+    labelColor: isText,
+    lineWidth: isNumber,
+    lineStyle: isText,
+    through: isPairs,
+    ends: isPairs,
+    tail: isPair,
+    head: isPair,
+    center: isPair,
+    radius: isNumber,
+    vertices: isPairs,
+    vertex: isPair,
+    arc: isPair,
+    passesThrough: isPlaces(2),
+    covers: isPlaces(3),
 };
 
 const SPOKEN_FIELDS: Record<string, (value: unknown) => boolean> = {
@@ -181,28 +245,223 @@ function spacingOf([first, step, last]: number[], ends: Pair): number | null {
     return step;
 }
 
+/** The points of `((1,2),(3,4))`. */
+function pointsIn(value: string | undefined): Pair[] {
+    const all = numbersIn(value);
+    return all.flatMap((n, i) => (i % 2 ? [] : [[n, all[i + 1]] as Pair]));
+}
+
+const DASHES: Record<string, string> = { "9 9": "dashed", "4 4": "dotted" };
+
+/** How much of a segment is in the graph, as the parts of the way from its
+ * first end where that starts and stops, `null` for none of it. */
+function inView(
+    [start, end]: Pair[],
+    { xRange, yRange }: Drawing,
+): Pair | null {
+    let [from, to] = [0, 1];
+    for (const [i, range] of [xRange, yRange].entries()) {
+        const [low, high] = [Math.min(...range), Math.max(...range)];
+        const run = end[i] - start[i];
+        if (run === 0) {
+            if (start[i] < low || start[i] > high) return null;
+            continue;
+        }
+        const [a, b] = [(low - start[i]) / run, (high - start[i]) / run];
+        from = Math.max(from, Math.min(a, b));
+        to = Math.min(to, Math.max(a, b));
+    }
+    return from <= to ? [from, to] : null;
+}
+
+/** Which part of a line in the graph a label is near, `along` of 1 of the way
+ * between its ends, of which the graph shows `view`: `outside` for a label
+ * that isn't there. */
+function partOf([start, end]: Pair[], along: number, view: Pair): string {
+    const upright = start[0] === end[0];
+    const [first, last] = upright ? ["bottom", "top"] : ["left", "right"];
+    const length = view[1] - view[0];
+    const part = (along - view[0]) / length;
+    // One that is only a point, or only touches the graph, is all its middle.
+    if (length === 0 || Number.isNaN(along)) return "middle";
+    if (part < -1e-6 || part > 1 + 1e-6) return "outside";
+    return part < 0.35 ? first : part > 0.65 ? last : "middle";
+}
+
+/** A line's label, where it has one: its words, whether it is above the line
+ * or below it, and the part of the line it is near. */
+function lineLabelOf(tag: Tag, ends: Pair[], drawing: Drawing) {
+    const label = textOf(tag);
+    if (label === "") return { label, side: null, labelNear: null };
+    const { alignment, infinite, color } = tag.attributes;
+    const [start, end] = ends;
+    // PreFigure writes it along the line, from its first end to its second:
+    // from left to right, or up.
+    const [across, up] = [0, 1].map(
+        (i) =>
+            (end[i] - start[i]) *
+            Math.sign(
+                (i === 0 ? drawing.xRange : drawing.yRange)[1] -
+                    (i === 0 ? drawing.xRange : drawing.yRange)[0],
+            ),
+    );
+    if (across < 0 || (across === 0 && up < 0)) {
+        throw Error(`the label ${label} is upside down`);
+    }
+    const along = numbersIn(tag.attributes["label-location"])[0] ?? 0.5;
+    // Of a line, PreFigure takes it along the part in the graph.
+    const view: Pair | null =
+        infinite === "yes" ? [0, 1] : inView(ends, drawing);
+    return {
+        label,
+        labelColor: colorIn(color),
+        side: aboveOrBelow(alignment),
+        labelNear: view === null ? "outside" : partOf(ends, along, view),
+    };
+}
+
+/** Whether a line's label is above it or below it, whichever way along it the
+ * label leans. */
+function aboveOrBelow(alignment: string | undefined): string {
+    const side = sideOf(alignment);
+    if (side === "top" || side.startsWith("upper")) return "top";
+    if (side === "bottom" || side.startsWith("lower")) return "bottom";
+    throw Error(`a line's label aligned "${alignment}"`);
+}
+
+/** A curve while its pieces are read: each piece's points, or its height at
+ * an `x`. */
+type Piece = {
+    from: number;
+    to: number;
+    at: (t: number) => FormulaValue;
+    isPath: boolean;
+};
+
+/** `value()`, or `null` where a function in it has no value. */
+function valueOr<T>(value: () => T): T | null {
+    try {
+        return value();
+    } catch (e) {
+        if (e instanceof NoValue) return null;
+        throw e;
+    }
+}
+
+/** An error for a formula with no value at a place PreFigure 0.7.6 works it
+ * out at with nothing to catch that: it stops there, so that nothing after it
+ * is drawn either. */
+const stops = (what: string, at: number) =>
+    Error(`PreFigure draws nothing from ${what} on: no value at ${at}`);
+
+/** Where a curve in `pieces` goes: its height at each `x`, or, for pieces
+ * that aren't functions of `x`, the points along them. */
+function wayOf(
+    pieces: Piece[],
+    { xRange: [left, right], yRange }: Drawing,
+): CurveHeights | CurvePath {
+    if (!pieces[0].isPath) {
+        // One that comes to a complex number is lost from there on, so that
+        // one that starts at one is lost whole.
+        const drawn = pieces.map(({ from, to, at }) => {
+            const [start, end] = [
+                from === -1e300 ? left : from,
+                to === 1e300 ? right : to,
+            ];
+            const steps = Array.from(
+                { length: 101 },
+                (_, i) => start + ((end - start) * i) / 100,
+            );
+            const lost = steps.findIndex((x) =>
+                Number.isNaN(valueOr(() => at(x)) as number),
+            );
+            return { from, to: lost < 0 ? to : steps[lost - 1], at };
+        });
+        return (x) => {
+            // Up an axis with its bounds reversed, PreFigure 0.7.6 draws none.
+            if (yRange[0] > yRange[1]) return null;
+            if (x < Math.min(left, right) || x > Math.max(left, right)) {
+                return null;
+            }
+            for (const { from, to, at } of drawn) {
+                // One of no length draws nothing.
+                if (from < to && from <= x && x <= to) {
+                    const y = valueOr(() => at(x)) as number;
+                    if (Number.isFinite(y)) return y;
+                }
+            }
+            return null;
+        };
+    }
+    return pieces.flatMap(({ from, to, at }) => {
+        // It adds up its steps, so that the last may be past the end.
+        let t = from;
+        for (let i = 0; i <= 100; i++) {
+            const point = valueOr(() => at(t)) as Pair | null;
+            if (!point?.every(Number.isFinite)) throw stops("a curve", t);
+            t += (to - from) / 100;
+        }
+        return [
+            null,
+            ...Array.from({ length: 2001 }, (_, i) =>
+                valueOr(() => at(from + ((to - from) * i) / 2000) as Pair),
+            ),
+        ];
+    });
+}
+
+/** What a region between `edges` covers at each `x` from `from` to `to`. */
+function coveredBy(
+    [first, second]: Piece["at"][],
+    from: number,
+    to: number,
+): (x: number) => Pair | null {
+    // PreFigure goes along the first edge and back along the second, adding
+    // up its steps, so that the last may be past the end.
+    const step = (to - from) / 100;
+    const heights: number[] = [];
+    let x = from;
+    const height = (edge: Piece["at"]) => {
+        const value = valueOr(() => edge(x));
+        if (value === null) throw stops("a region", x);
+        heights.push(value as number);
+    };
+    for (let i = 0; i <= 100; i++) {
+        height(first);
+        x += step;
+    }
+    for (let i = 0; i <= 100; i++) {
+        x -= step;
+        height(second);
+    }
+    const isDrawn = heights.every(Number.isFinite);
+    return (x) => {
+        if (!isDrawn || !(from <= x && x <= to)) return null;
+        const [a, b] = [first(x) as number, second(x) as number];
+        return [Math.min(a, b), Math.max(a, b)];
+    };
+}
+
+/** What the drawing's tags are read with: the functions defined before them,
+ * and what the graph shows. */
+type Drawing = {
+    defined: Map<string, Piece["at"]>;
+    xRange: Pair;
+    yRange: Pair;
+};
+
 /** What one tag of the drawing draws: an object, or `null` for what draws
  * nothing itself. */
-function objectOf(tag: Tag): PrefigureObject | null {
+function objectOf(tag: Tag, drawing: Drawing): PrefigureObject | null {
     const { name, attributes } = tag;
     const number = (key: string) =>
         attributes[key] === undefined
             ? undefined
             : numbersIn(attributes[key])[0];
-    if (name === "group") {
-        // An object drawn in pieces, such as a curve.
-        const pieces = tagsOf(tag).map(objectOf);
-        if (new Set(pieces.map((piece) => written(piece))).size !== 1) {
-            throw Error(
-                `a group of pieces that aren't alike: ${written(pieces)}`,
-            );
-        }
-        return pieces[0];
-    }
     if (name === "label") {
         return {
             kind: "text",
-            at: pairIn(attributes.anchor),
+            at: pairIn(attributes.anchor ?? attributes.p),
             text: textOf(tag),
             side: sideOf(attributes.alignment),
             color: colorIn(attributes.color),
@@ -233,30 +492,86 @@ function objectOf(tag: Tag): PrefigureObject | null {
             opacity: number("stroke-opacity"),
             label,
             side: label === "" ? null : sideOf(attributes.alignment),
+            ...(label === "" ? {} : { labelColor: colorIn(attributes.color) }),
         };
     }
-    const kind =
-        name === "polygon"
-            ? attributes.closed === "yes"
-                ? "polygon"
-                : "polyline"
-            : name === "graph" || name === "parametric-curve"
-              ? "curve"
-              : name === "circle"
-                ? "circle"
-                : name === "line" && attributes.infinite !== "no"
-                  ? "line"
-                  : null;
-    if (kind === null) {
-        throw Error(`the graph draws a <${name}>, which isn't described yet`);
+
+    const { dash } = attributes;
+    if (dash !== undefined && DASHES[dash] === undefined) {
+        throw Error(`a line dashed "${dash}"`);
     }
-    // A line has no inside, though the converter gives it a fill.
-    const fill = kind === "line" ? undefined : attributes.fill;
-    const pattern = attributes["fill-pattern"];
-    return {
-        kind,
+    const line = {
         color: attributes.stroke,
         opacity: number("stroke-opacity"),
+        lineWidth: number("thickness"),
+        lineStyle: dash === undefined ? "solid" : DASHES[dash],
+    };
+    // A line or a curve has no inside, though the converter gives some a fill.
+    const noFill = { fillColor: null, fillOpacity: null, fillStyle: null };
+    if (name === "line") {
+        const ends = pointsIn(attributes.endpoints);
+        const infinite = attributes.infinite === "yes";
+        return {
+            kind: infinite ? "line" : "lineSegment",
+            [infinite ? "through" : "ends"]: ends,
+            ...line,
+            ...noFill,
+            ...lineLabelOf(tag, ends, drawing),
+        };
+    }
+    if (name === "vector") {
+        const tail = pairIn(attributes.tail);
+        const [x, y] = pairIn(attributes.v);
+        const head: Pair = [tail[0] + x, tail[1] + y];
+        return {
+            kind: "vector",
+            tail,
+            head,
+            ...line,
+            ...noFill,
+            label: "",
+            side: null,
+            labelNear: null,
+        };
+    }
+    if (name === "group" || name === "graph" || name === "parametric-curve") {
+        const pieces = name === "group" ? tagsOf(tag) : [tag];
+        // An object that draws nothing, such as a vector with no width.
+        if (pieces.length === 0) return null;
+        const alike = pieces.map((piece) => {
+            const { at, function: _, domain, ...style } = piece.attributes;
+            return written([piece.name, style]);
+        });
+        if (new Set(alike).size !== 1) {
+            throw Error(`a group of pieces that aren't alike: ${alike}`);
+        }
+        if (name === "group") {
+            const [{ name: kind, attributes: first }] = pieces;
+            if (kind !== "graph" && kind !== "parametric-curve") {
+                throw Error(`a group of <${kind}>s`);
+            }
+            const { at, ...style } = first;
+            const drawn = objectOf(
+                { name: kind, attributes: style, children: [] },
+                drawing,
+            );
+            return {
+                ...drawn!,
+                passesThrough: wayOf(pieces.map(pieceOf), drawing),
+            };
+        }
+        return {
+            kind: "curve",
+            ...line,
+            ...noFill,
+            passesThrough: wayOf([pieceOf(tag)], drawing),
+        };
+    }
+
+    const { fill } = attributes;
+    const pattern = attributes["fill-pattern"];
+    const shape = {
+        ...line,
         fillColor: fill ?? null,
         fillOpacity: fill === undefined ? null : number("fill-opacity"),
         fillStyle:
@@ -266,6 +581,74 @@ function objectOf(tag: Tag): PrefigureObject | null {
                   ? "solid"
                   : (PATTERNS[pattern] ?? pattern),
     };
+    if (name === "circle") {
+        const center = pairIn(attributes.center);
+        return { kind: "circle", center, radius: number("radius"), ...shape };
+    }
+    if (name === "polygon") {
+        const kind = attributes.closed === "yes" ? "polygon" : "polyline";
+        return { kind, vertices: pointsIn(attributes.points), ...shape };
+    }
+    if (name === "arc") {
+        if (attributes.sector !== "yes") {
+            throw Error("an angle is drawn as its rim alone");
+        }
+        const [first, vertex, second] = pointsIn(attributes.points);
+        const direction = ([x, y]: Pair) => {
+            const turn = Math.atan2(y - vertex[1], x - vertex[0]) / Math.PI;
+            return Number(((turn * 180 + 360) % 360).toPrecision(12));
+        };
+        return {
+            kind: "angle",
+            vertex,
+            arc: [direction(first), direction(second)],
+            radius: number("radius"),
+            ...shape,
+            label: "",
+        };
+    }
+    if (name === "area-between-curves") {
+        const [from, to] = numbersIn(attributes.domain);
+        const edges = [attributes.function1, attributes.function2].map((f) => {
+            const edge = drawing.defined.get(f);
+            if (!edge) throw Error(`a region of ${f}, which isn't defined`);
+            return edge;
+        });
+        return {
+            kind: "regionBetweenCurves",
+            covers: coveredBy(edges, from, to),
+            ...shape,
+        };
+    }
+    throw Error(`the graph draws a <${name}>, which isn't described yet`);
+}
+
+function pieceOf({ name, attributes }: Tag): Piece {
+    // One with no end goes on to the edge of the graph, or past it.
+    const [from, to] = numbersIn(
+        attributes.domain?.replace(/\binf\b/g, "1e300"),
+    );
+    const { at } = readFunction(attributes.function);
+    // Read once here, so that one PreFigure can't read is an error.
+    valueOr(() => at(0));
+    return { from, to, at, isPath: name === "parametric-curve" };
+}
+
+/** Give `object` the label drawn beside it, a vector's or an angle's. */
+function addLabel(object: PrefigureObject, tag: Tag, drawing: Drawing) {
+    object.label = textOf(tag);
+    object.labelColor = colorIn(tag.attributes.color);
+    if (object.kind === "angle") return;
+    const ends = [object.tail!, object.head!].sort(
+        (a, b) => a[0] - b[0] || a[1] - b[1],
+    );
+    const [[x0, y0], [x1, y1]] = ends;
+    const [x, y] = pairIn(tag.attributes.p);
+    const [dx, dy] = [x1 - x0, y1 - y0];
+    const along = ((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy);
+    object.side = aboveOrBelow(tag.attributes.alignment);
+    const view = inView(ends, drawing);
+    object.labelNear = view ? partOf(ends, along, view) : "outside";
 }
 
 /** An alignment as a side: PreFigure takes a compass point, whole or as its
@@ -281,7 +664,8 @@ function sideOf(alignment: string | undefined): string {
     const word = (alignment ?? "").replace(/^[nsewc]{1,2}$/, (short) =>
         [...short].map((letter) => letters[letter]).join(""),
     );
-    const side = word === "center" ? word : SIDES[word];
+    // With none, PreFigure centers it.
+    const side = word === "center" || word === "" ? "center" : SIDES[word];
     if (side === undefined) throw Error(`a label aligned "${alignment}"`);
     return side;
 }
@@ -312,13 +696,38 @@ export function describePrefigureDiagram(xml: string): PrefigureDescription {
     const spacings = numbersIn(gridTag?.attributes.spacings);
 
     const draws: PrefigureObject[] = [];
-    const numberOf = new Map<string, number>();
+    /** Each name's object, by its number, `null` for one that draws nothing. */
+    const numberOf = new Map<string, number | null>();
+    let lastIsEmpty = false;
+    const defined: Drawing["defined"] = new Map();
+    const drawn: Drawing = { defined, xRange, yRange };
     for (const tag of tags) {
-        const object = objectOf(tag);
+        if (tag.name === "definition") {
+            const { name, at } = readFunction(textOf(tag));
+            valueOr(() => at(0));
+            defined.set(name, at);
+            continue;
+        }
+        const handle: string | undefined = tag.attributes.at;
+        // A label with no name of its own is the last object's, but for one
+        // whose object draws nothing.
+        const last = draws[draws.length - 1];
+        if (
+            tag.name === "label" &&
+            handle === undefined &&
+            (last?.kind === "vector" || last?.kind === "angle") &&
+            last.label === "" &&
+            !lastIsEmpty
+        ) {
+            addLabel(last, tag, drawn);
+            continue;
+        }
+        const object = objectOf(tag, drawn);
         if (object) draws.push(object);
-        const handle = tag.attributes.at;
+        lastIsEmpty = object === null;
+        if (handle === undefined) continue;
         if (numberOf.has(handle)) throw Error(`two objects called ${handle}`);
-        numberOf.set(handle, draws.length);
+        numberOf.set(handle, object ? draws.length : null);
     }
 
     function spokenOf(tag: Tag): PrefigureSpoken {
@@ -328,7 +737,7 @@ export function describePrefigureDiagram(xml: string): PrefigureDescription {
             throw Error(`an annotation of ${ref}, which isn't drawn`);
         }
         return {
-            about: number ?? (ref === "figure" ? "graph" : null),
+            about: ref === "figure" ? "graph" : (number ?? null),
             text,
             speech: speech ?? null,
             sonify: sonify === "yes",
@@ -397,6 +806,31 @@ function sameField(field: string, want: unknown, got: unknown): boolean {
 const differs = (where: string, got: unknown, want: unknown) =>
     `${where} is ${written(got)}, expected ${written(want)}`;
 
+/** Whether two pairs of points are on one line. */
+function sameLine(want: Pair[], [[x0, y0], [x1, y1]]: Pair[]): boolean {
+    const [dx, dy] = [x1 - x0, y1 - y0];
+    if (dx === 0 && dy === 0) return false;
+    return want.every(([x, y]) => {
+        const away = (x - x0) * dy - (y - y0) * dx;
+        return Math.abs(away) <= 1e-9 * Math.max(1, dx * dx + dy * dy);
+    });
+}
+
+/** How what a region covers differs from `want`, each `[x, low, high]`, or
+ * `[x, null, null]` for nothing there. */
+function coversDifferences(
+    where: string,
+    want: [number, ...unknown[]][],
+    covers: (x: number) => Pair | null,
+): string[] {
+    return want.flatMap(([x, ...heights]) => {
+        const covered = covers(x) ?? [null, null];
+        return same("covers", heights, covered)
+            ? []
+            : [differs(`${where}.covers at x = ${x}`, covered, heights)];
+    });
+}
+
 function objectDifferences(
     want: Record<string, unknown>[],
     got: PrefigureObject[],
@@ -408,7 +842,29 @@ function objectDifferences(
     }
     return want.flatMap((entry, i) =>
         Object.entries(entry).flatMap(([field, value]) => {
-            const drawn = got[i][field as keyof PrefigureObject];
+            const object = got[i];
+            const drawn = object[field as keyof PrefigureObject];
+            const where = `draws[${i + 1}]`;
+            if (field === "passesThrough" && object.passesThrough) {
+                return passesThroughDifferences(
+                    value,
+                    object.passesThrough,
+                ).map((difference) => `${where}.${difference}`);
+            }
+            if (field === "covers" && object.covers) {
+                return coversDifferences(where, value as any, object.covers);
+            }
+            if (field === "through" && object.through) {
+                return sameLine(value as Pair[], object.through)
+                    ? []
+                    : [differs(`${where}.${field}`, drawn, value)];
+            }
+            if (field === "ends" && object.ends) {
+                const [a, b] = value as Pair[];
+                return same(field, [a, b], drawn) || same(field, [b, a], drawn)
+                    ? []
+                    : [differs(`${where}.${field}`, drawn, value)];
+            }
             return sameField(field, value, drawn)
                 ? []
                 : [differs(`draws[${i + 1}].${field}`, drawn, value)];

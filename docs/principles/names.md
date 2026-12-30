@@ -3460,8 +3460,8 @@ and so is one there to what shows the container again: a group, an iteration, an
 that holds it. That holds in the label of an object the container holds too. Only what the author writes in the
 container counts, so a copy, in the label, of a text or a math that reads the container is no cycle: it
 shows what a reference to that text or math shows there. For a container with no value a text can read,
-such as a `<p>` or a `<div>`, that is a blank (VALUES-1.4), with the one warning at the text's own
-reference.
+such as a `<p>` or a `<div>`, that is a blank, with the one error at the text's own reference, a type
+mismatch (REFERENCES-1.3).
 A reference inside one branch reads only that branch's names.
 
 **Examples.**
@@ -3752,7 +3752,7 @@ expect:
 ```
 
 ```yaml case
-name: a reference to a point inside a boolean, a number or a point in its own label is no cycle; the boolean warns, as for any point
+name: a reference to a point inside a boolean, a number or a point in its own label is no cycle; the boolean and the number are errors, as for any point
 doenetML: |
     <graph>
       <point name="viaBoolean">(2,3)<label><boolean>$viaBoolean</boolean></label></point>
@@ -3765,7 +3765,23 @@ expect:
         viaNumber: { coords: [2, 3] }
         viaInnerPoint: { coords: [2, 3] }
     diagnostics:
-        - { level: warning, marks: $viaBoolean }
+        - { level: error, marks: $viaBoolean }
+        - { level: error, marks: $viaNumber }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning for the boolean, with no error box, and nothing for the number"
+        fails:
+            - 'no error at "$viaBoolean"'
+            - 'no error at "$viaNumber"'
+            - 'unexpected warning doenet-w0203 at "$viaBoolean"'
+    cells:
+        ref: "#3311"
+        reason: "a warning for the boolean, with no error box, and nothing for the number"
+        fails:
+            - 'no error at "$viaBoolean"'
+            - 'no error at "$viaNumber"'
+            - 'unexpected warning doenet-w0203 at "$viaBoolean"'
 ```
 
 ```yaml case
@@ -6383,25 +6399,29 @@ doenetML: |
 expect:
     showsOf: [{ name: p, shows: "B: (1, 2)" }, { name: q, shows: "C: (3, 4)" }]
     renders: { a: { label: "B: (1, 2)" }, c: { label: ＿ } }
-    diagnostics: [{ level: warning, marks: $q }]
+    diagnostics: [{ level: error, marks: $q }]
 steps:
     - { do: drag, name: a, to: [5, 6], expect: { showsOf: [{ name: p, shows: "B: (5, 6)" }], renders: { a: { label: "B: (5, 6)" } } } }
 expectedFailures:
     js:
-        ref: "#5186"
-        reason: "a label that reads a paragraph showing an extend of its object is a cycle"
+        ref: "#3311, #5186"
+        reason: "no error, and no error box; a label that reads a paragraph showing an extend of its object is a cycle"
         fails:
             - 'after the load: p shows'
             - 'after the load: q shows'
             - 'after the load: renders a: label'
             - 'after the load: renders c: label'
-            - 'no warning at "$q"'
             - 'unexpected error doenet-e0005 at "$p"'
-            - 'unexpected error doenet-e0005 at "$q"'
             - 'unexpected error doenet-e0005 at "<point extend=\"$a\"/>"'
             - 'unexpected error doenet-e0005 at "<point extend=\"$c\"/>"'
             - 'after step 1 (drag): p shows'
             - 'after step 1 (drag): renders a: label'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'no error at "$q"'
+            - 'unexpected warning doenet-w0203 at "$q"'
 ```
 
 ```yaml case
@@ -6478,7 +6498,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a text, a math or a boolean holding a container is a blank with a warning, so it is no cycle in the label of a point the container holds, in a sort or a collect there, or in the container
+name: a text, a math or a boolean holding a container is a type mix, so it is no cycle in the label of a point the container holds, in a sort or a collect there, or in the container
 principle: VALUES-1.4
 doenetML: |
     <div name="q">Q<point>(1,2)<label>$t $m $b</label></point></div><setup><text name="t">$q</text><math name="m">$q</math><boolean name="b">$q = 1</boolean></setup>
@@ -6486,35 +6506,48 @@ doenetML: |
     <div name="v">V<point>(1,2)<label>$c</label></point></div><setup name="w"><text>$v</text></setup><setup><collect name="c" from="$w" componentType="text"/></setup>
     <p name="p">P<text name="x">$y</text></p><p name="z"><text name="y">$p</text>|$t|$m|$b</p>
 expect:
-    showsOf: [{ name: p, shows: P＿ }, { name: z, shows: "＿|＿|＿|false" }]
+    showsOf: [{ name: p, shows: P＿ }, { name: z, shows: "＿ ⟦⟧|＿|＿|false" }]
     diagnostics:
-        - { level: warning, marks: $q }
-        - { level: warning, marks: $q }
-        - { level: warning, marks: $q }
-        - { level: warning, marks: $r }
-        - { level: warning, marks: $v }
-        - { level: warning, marks: $p }
+        - { level: error, marks: $q }
+        - { level: error, marks: $q }
+        - { level: error, marks: $q }
+        - { level: error, marks: $r }
+        - { level: error, marks: $v }
+        - { level: error, marks: $p }
 expectedFailures:
     js:
-        ref: "#3210"
-        reason: "each warning marks the whole tag, and a text shows nothing, not a blank"
+        ref: "#3311, #3210"
+        reason: "a warning at the whole tag, with no error box, and a text shows nothing, not a blank"
         fails:
             - 'after the load: p shows'
             - 'after the load: z shows'
-            - 'no warning at "$q"'
-            - 'no warning at "$r"'
-            - 'no warning at "$v"'
-            - 'no warning at "$p"'
+            - 'no error at "$q"'
+            - 'no error at "$r"'
+            - 'no error at "$v"'
+            - 'no error at "$p"'
             - 'unexpected warning doenet-w0107 at "<text name=\"t\">$q</text>"'
             - 'unexpected warning doenet-w0107 at "<math name=\"m\">$q</math>"'
             - 'unexpected warning doenet-w0107 at "<boolean name=\"b\">$q = 1</boolean>"'
             - 'unexpected warning doenet-w0107 at "<text name=\"u\">$r</text>"'
             - 'unexpected warning doenet-w0107 at "<text>$v</text>"'
             - 'unexpected warning doenet-w0107 at "<text name=\"y\">$p</text>"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: z shows'
+            - 'no error at "$q"'
+            - 'no error at "$r"'
+            - 'no error at "$v"'
+            - 'no error at "$p"'
+            - 'unexpected warning doenet-w0203 at "$q"'
+            - 'unexpected warning doenet-w0203 at "$r"'
+            - 'unexpected warning doenet-w0203 at "$v"'
+            - 'unexpected warning doenet-w0203 at "$p"'
 ```
 
 ```yaml case
-name: a copy, in the label of a point, of a text or a math that reads the container of the point is a blank, as a reference to it is, with one warning at the text's reference
+name: a copy, in the label of a point, of a text or a math that reads the container of the point is a blank, as a reference to it is, with one error at the text's reference
 principle: VALUES-1.4
 doenetML: |
     <div name="q">Q<graph><point name="A">(1,2)<label>a <text copy="$t"/></label></point><point name="B">(3,4)<label>b $t</label></point></graph></div><setup><text name="t">$q</text></setup>
@@ -6523,38 +6556,48 @@ doenetML: |
 expect:
     showsOf: [{ name: end, shows: end }]
     renders: { A: { label: "a ＿" }, B: { label: "b ＿" }, C: { label: "c \\(＿\\)" } }
-    diagnostics: [{ level: warning, marks: $q }, { level: warning, marks: $r }]
+    diagnostics: [{ level: error, marks: $q }, { level: error, marks: $r }]
 expectedFailures:
     js:
-        ref: "#5511"
-        reason: "the copy is a cycle"
+        ref: "#3311, #5511"
+        reason: "no error, and no error box; the copy is a cycle"
         fails:
-            - 'renders A: label'
-            - 'renders C: label'
-            - 'no warning at "$q"'
-            - 'no warning at "$r"'
+            - 'after the load: renders A: label'
+            - 'after the load: renders C: label'
             - 'unexpected error doenet-e0005 at "<text copy=\"$t\"/>"'
-            - 'unexpected error doenet-e0005 at "$q"'
             - 'unexpected error doenet-e0005 at "<math copy=\"$m\"/>"'
-            - 'unexpected error doenet-e0005 at "$r"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'no error at "$q"'
+            - 'no error at "$r"'
+            - 'unexpected warning doenet-w0203 at "$q"'
+            - 'unexpected warning doenet-w0203 at "$r"'
 ```
 
 ```yaml case
 name: a text holding a container, written in a sort that compares texts, or read by a sort and a collect together, is no cycle in the label of a point the container holds
 principle: VALUES-1.4
 doenetML: <div name="q">Q<point>(1,2)<label>$s</label></point></div><setup><sort name="s" sortByProp="text"><text>$q</text><text>b</text></sort></setup><p name="end">end</p>
-expect: { showsOf: [{ name: end, shows: end }], diagnostics: [{ level: warning, marks: $q }] }
+expect: { showsOf: [{ name: end, shows: end }], diagnostics: [{ level: error, marks: $q }] }
 steps:
-    - { do: load, doenetML: '<div name="r">R<point>(1,2)<label>$s $c</label></point></div><setup name="w"><text name="u">$r</text></setup><setup><sort name="s">$u<text>b</text></sort><collect name="c" from="$w" componentType="text"/></setup><p name="end">end</p>', expect: { showsOf: [{ name: end, shows: end }], diagnostics: [{ level: warning, marks: $r }] } }
+    - { do: load, doenetML: '<div name="r">R<point>(1,2)<label>$s $c</label></point></div><setup name="w"><text name="u">$r</text></setup><setup><sort name="s">$u<text>b</text></sort><collect name="c" from="$w" componentType="text"/></setup><p name="end">end</p>', expect: { showsOf: [{ name: end, shows: end }], diagnostics: [{ level: error, marks: $r }] } }
 expectedFailures:
     js:
-        ref: "#5516"
-        reason: "a cycle in the first, and the second doesn't load"
+        ref: "#3311, #5516"
+        reason: "no error, and no error box; a cycle in the first, and the second doesn't load"
         fails:
-            - 'after the load: no warning at "$q"'
-            - 'after the load: unexpected error doenet-e0005 at "$s"'
-            - 'after the load: unexpected error doenet-e0005 at "$q"'
-            - 'after step 1 (load): Error'
+            - 'unexpected error doenet-e0005 at "$s"'
+            - 'after step 1 (load): Error: Circular dependency involving 5.'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'no error at "$q"'
+            - 'unexpected warning doenet-w0203 at "$q"'
+            - 'no error at "$r"'
+            - 'unexpected warning doenet-w0203 at "$r"'
 ```
 
 ```yaml case
