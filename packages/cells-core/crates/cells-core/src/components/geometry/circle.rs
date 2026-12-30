@@ -199,6 +199,30 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         |r| r.is_finite() && r >= 0.0,
         "the circle is blank",
     );
+    // A negative radius the DoenetML fixes: an error where written, a
+    // warning where a reference gives it (circle.definition, #5486).
+    if let Some(text) = ctx.attr_fixed_text("radius")
+        && let Some(r) = crate::compile::constant_math(text.trim())
+        && r < 0.0
+    {
+        let literal = ctx
+            .written_attr_nodes("radius")
+            .is_some_and(|nodes| ctx.literal_text(&nodes).is_some());
+        let message = format!(
+            "`radius` can't be `{}`, so it is ignored. It takes a number 0 or more.",
+            text.trim()
+        );
+        let args = [
+            ("attribute", "radius".to_string()),
+            ("value", text.trim().to_string()),
+            ("wanted", "notNegative".to_string()),
+        ];
+        if literal {
+            ctx.error_at_attribute("radius", "cells-bad-attribute-value", &message, &args);
+        } else {
+            ctx.warn_at_attribute("radius", "cells-bad-attribute-value", &message, &args);
+        }
+    }
     let through = attrs.through;
     let n = through.len();
     let (hc, hr) = (center.is_some(), radius.is_some());
@@ -218,7 +242,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             Wire::attr(attr::radius, radius.clone())
                 .unwrap_or_else(|| Wire::given_by(attr::radius, 1.0)),
         );
-        Wire::from(Source::computed_k(OpSpec::Max, pres, 0.0))
+        // A negative radius is read as not written (circle.definition,
+        // #5486), and one asked for is refused.
+        Wire::from(Source::computed_k(OpSpec::NonNegTo, pres, 1.0))
     };
     // Through points and the center-as-reference, for `$c.throughPoint1`
     // and `<point extend="$c.center">`. The prescribed center lives on

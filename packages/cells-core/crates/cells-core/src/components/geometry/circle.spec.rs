@@ -17,9 +17,10 @@ spec! {
         }
         request { "c.cx" = 2, "c.cy" = 3 }
         expect { "c.cx" = 2, "c.cy" = 3, "c.radius" = 1 }
-        // A negative radius is clamped to zero (projection, ADR 0003).
+        // A negative radius is refused (circle.definition, #5486).
         request { "ri.value" = -4 }
-        expect { "c.radius" = 0, "c.diameter" = 0, "c.area" = 0 }
+        dropped(1)
+        expect { "c.radius" = 1, "c.diameter" = 2, "c.area" = PI }
     }
 
     case "center only: radius 1" {
@@ -53,7 +54,8 @@ spec! {
         request { "c.radius" = 3.5 }
         expect { "c.radius" = 3.5, "c.center" = (0, 0), "c.diameter" = 7 }
         request { "c.radius" = -1 }
-        expect { "c.radius" = 0, "c.center" = (0, 0) }
+        dropped(1)
+        expect { "c.radius" = 3.5, "c.center" = (0, 0) }
     }
 
     case "the radius field of a circle through two points" {
@@ -78,12 +80,14 @@ spec! {
         // Dragging the circle moves the point that defines its center.
         request { "c.cx" = 2, "c.cy" = 3 }
         expect { "p.x" = 2, "p.y" = 3 }
-        // A negative radius reaches the input as zero.
+        // A negative radius is refused, the input keeping its value.
         request { "ri.value" = -4 }
-        expect { "r.value" = 0 }
-        // A negative value typed into the input stays; the circle shows zero.
+        dropped(1)
+        expect { "r.value" = 3 }
+        // A negative value typed into the input stays; the circle reads it
+        // as not written (circle.definition, #5486).
         request { "r.value" = -3 }
-        expect { "r.value" = -3, "c.radius" = 0 }
+        expect { "r.value" = -3, "c.radius" = 1 }
         // A point made from the center moves the defining point.
         request { "cc.x" = -6, "cc.y" = -2 }
         expect { "p.x" = -6, "p.y" = -2, "c.cx" = -6, "c.cy" = -2 }

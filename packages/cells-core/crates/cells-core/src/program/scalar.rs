@@ -501,6 +501,14 @@ scalar_ops! {
         exact |d| (!d.is_nan()).then_some((A, d)),
         range: a.hull(b),
     }
+    /// `a` unless it is negative, then `b`: a circle's radius, read as not
+    /// written while it is negative (circle.definition, #5486); a blank or
+    /// a NaN stays. A negative ask has no inverse: it is refused.
+    NonNegTo(a, b) {
+        eval: if a < 0.0 { b } else { a },
+        exact |d| (d.is_nan() || d >= 0.0).then_some((A, d)),
+        range: a.hull(b),
+    }
     /// `a` while it is a finite number, else `b`: a weight (#4813). An ask
     /// that isn't finite has no inverse.
     FiniteTo(a, b) {
