@@ -10209,7 +10209,10 @@ impl<'a> SourceReader<'a> {
     }
 
     /// Whether element `e` of template `t` is a select written with nothing
-    /// in it, an error (#3903): read past it as past a box. Told by what is
+    /// in it (#3903), or one made from another element that outlining
+    /// could not build (`<select extend="$q"/>`, #5138): an error, read
+    /// past as past a box, so a reference with an index after it is a
+    /// blank and reports nothing more (DIAGNOSTICS-2.4). Told by what is
     /// written, which no stage changes.
     pub(in crate::compile) fn select_of_nothing(
         &self,
@@ -10231,12 +10234,12 @@ impl<'a> SourceReader<'a> {
             && d.kind(el.node) == NodeKind::Element
             && d.str(el.node) == "select"
             && !matches!(el.body, Body::Choice(_))
-            && ["extend", "copy", "copyWithState"]
+            && (["extend", "copy", "copyWithState"]
                 .iter()
-                .all(|a| d.attr_peek(el.node, a).is_none())
-            && d.children(el.node)
-                .iter()
-                .all(|&c| d.kind(c) == NodeKind::Text && d.str(c).trim().is_empty())
+                .any(|a| d.attr_peek(el.node, a).is_some())
+                || d.children(el.node)
+                    .iter()
+                    .all(|&c| d.kind(c) == NodeKind::Text && d.str(c).trim().is_empty()))
     }
 
     /// Whether element `e` of template `t` is a select of no options, or a

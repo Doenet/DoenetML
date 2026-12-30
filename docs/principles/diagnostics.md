@@ -4779,14 +4779,6 @@ expect:
         - { level: error, marks: <select name="s" extend="$a"/> }
         - { level: error, marks: <foo name="f"/> }
         - { level: error, marks: <point name="P" extend="$t"/> }
-expectedFailures:
-    cells:
-        ref: "#5138"
-        reason: "an index after the select in error is a second error"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error cells-not-indexable at "$s[1].value"'
-            - 'after the load: unexpected error cells-not-indexable at "$s[1]"'
 ```
 
 ```yaml case
