@@ -589,10 +589,18 @@ The features of the case format a row may name, as `open: needs a format feature
 - `a click on a text, or on a bare reference`: a click on a math, an interval or a vector, which the `click`
   step doesn't take; or on what a bare reference draws outside a graph, which has no name for a step to give
   (in a graph, `g/point[2]` names it).
+- `one click that reaches two objects`: one gesture of a reader over two objects drawn at one place, which
+  sends a click to each; the `click` step clicks one.
 - `the whitespace between a container's children`: a space written between two children of a
   container that has no `text` to read (a `<blockQuote>`), which the core sends the renderer as a
   string between them; `shows` reads whitespace alike, space or none, and no `renders` field
   describes such a container.
+- `what a document saves`: a check of the saved state itself, what it holds and how large it is, where a
+  `reload` step shows only what comes back from it.
+- `that something isn't drawn`: a check that a component isn't drawn at all, such as a solution the host
+  hides, which `shows` reads as it reads a closed one.
+- `every property of every tag`: one check over all the schema lists, that nothing shown holds a word such as
+  `null`; a case checks one document.
 
 ### The check
 

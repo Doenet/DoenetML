@@ -1217,7 +1217,9 @@ two-valued boolean keeps every "not answered yet" condition simple.
 
 **Related.** VALUES-1.2, VALUES-2.4, VALUES-2.5, ANSWERS-1.2, ANSWERS-1.9.
 
-**Status.** Known violations: #2830 (`∋`, `⊆`, `⊇` and their negations aren't evaluated), #3509 (the JavaScript core gives no
+**Status.** Known violations: #5864 (the JavaScript core: a boolean made from an entry that isn't there takes a
+change),
+#2830 (`∋`, `⊆`, `⊇` and their negations aren't evaluated), #3509 (the JavaScript core gives no
 warning at a math that doesn't parse).
 
 **Cases.**
@@ -1514,6 +1516,52 @@ doenetML: |
 expect: { shows: "true|true|true|true|false|true|true|true, false|false|false|true|true|false|true|false, false|false|false|true|true|false|true|false" }
 ```
 
+```yaml case
+name: a boolean made from an entry an index doesn't name is false, so its not is true in a hide and a condition, follows the index, and takes no change while there is none
+principle: [VALUES-1.3, VALUES-2.3, INTERACTION-1.1]
+doenetML: |
+    <setup><list name="l" type="boolean">true false</list></setup><mathInput name="i" prefill="5"/><booleanInput name="b" bindValueTo="$e"/>
+    <p name="p"><boolean name="e" extend="$l[$i]"/> <text hide="$e">t</text><text hide="not $e">u</text> <conditionalContent><case condition="not $e">A</case><else>B</else></conditionalContent></p>
+expect: { showsOf: [{ name: p, shows: "false t A" }], diagnostics: &d [{ level: info, marks: '<boolean name="e" extend="$l[$i]"/>' }] }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "false t A" }], diagnostics: *d } }
+    - { do: typeMath, name: i, value: "1", expect: { showsOf: [{ name: p, shows: "true u B" }], diagnostics: *d } }
+    - { do: typeMath, name: i, value: "7", expect: { showsOf: [{ name: p, shows: "false t A" }], diagnostics: *d } }
+expectedFailures:
+    js:
+        ref: "#5864, #3949"
+        reason: "a change to the boolean is taken while there is no entry; an info comes and goes with the value"
+        fails:
+            - "after step 1 (setBoolean): p shows"
+            - 'after step 2 (typeMath): no info at "<boolean name=\"e\" extend=\"$l[$i]\"/>"'
+```
+
+```yaml case
+name: an answer that compares two functions' minimums where neither has one records two blanks, and earns nothing
+principle: [VALUES-1.3, function.global-extrema]
+doenetML: |
+    <setup><function name="f">x</function><function name="g">-x^2</function></setup>
+    <answer name="a"><award><when>$f.globalMinimumLocation = $g.globalMinimumLocation</when></award></answer><p name="p">$a.numResponses $a.creditAchieved</p><p name="q">[$a.submittedResponses]</p>
+expect: { showsOf: [{ name: p, shows: "2 0" }] }
+steps:
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "2 0" }, { name: q, shows: "[＿, ＿]" }] } }
+expectedFailures:
+    js:
+        ref: "#3210"
+        reason: "the responses are NaN"
+        fails:
+            - "after step 1 (submit): q shows"
+    cells:
+        ref: "#5269"
+        reason: "a function has no globalMinimumLocation"
+        fails:
+            - "after the load: p shows"
+            - 'unexpected error doenet-e0106 at "$f.globalMinimumLocation"'
+            - 'unexpected error doenet-e0106 at "$g.globalMinimumLocation"'
+            - "after step 1 (submit): p shows"
+            - "after step 1 (submit): q shows"
+```
+
 ### VALUES-2.3: what is computed from a blank: the result's type decides
 
 **Rule.** A math or a text holds a blank as a part, and is shown with it: `＿ + 1`, `x ＿ y`. A
@@ -1546,7 +1594,9 @@ hiding it behind a value: `0 × ＿` is `＿`. A math can hold the blank as a pa
 
 **Related.** VALUES-1.2, VALUES-2.5, VALUES-2.6, LISTS-1.2.
 
-**Status.** Known violations: #3210 (the JavaScript core shows `NaN` for a number computed from a
+**Status.** Known violations: #5868 (both cores: a point whose content is a tuple plus a blank), #5871 (the cells
+core: the vertex of a parabola with `a` 0),
+#3210 (the JavaScript core shows `NaN` for a number computed from a
 blank input or entry, for a number list's blank entry and `<sum>`, and for `<number
 extend="$P.z"/>`), #3949 and #5180 (no info at load at `$P.z` of a point whose dimension can
 change), #4448 (the JavaScript core gives an empty text for the value of a text choice no longer
@@ -1594,6 +1644,19 @@ expect: { shows: "[] 1, ＿, 3 1 + ＿ + 3" }
 name: NaN is kept for a computation on present values with no value
 doenetML: <number>0/0</number>
 expect: { shows: NaN }
+```
+
+```yaml case
+name: a computation with no one value, 0/0, 0^0, and with infinities one over another, less another, times 0 or as a power, is NaN, and so is what is computed from it
+doenetML: |
+    <p><number>-0/0</number> <number>0^0</number> <number>Infinity/Infinity</number> <number>Infinity-Infinity</number> <number>0*Infinity</number> <number>Infinity^0</number> <number>1^Infinity</number> <number><math>0/0</math></number> <number><number>0^0</number>^0</number></p>
+expect: { shows: NaN NaN NaN NaN NaN NaN NaN NaN NaN }
+expectedFailures:
+    cells:
+        ref: "#5840"
+        reason: "NaN to the power 0 is 1"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -2337,6 +2400,93 @@ expectedFailures:
             - 'no info at "coords=\"$mi\""'
 ```
 
+```yaml case
+name: an entry of a function's minima is a blank while there is none, alone, in a text, a math and a boolean, and on a tag, and the value once there is one
+principle: [VALUES-2.3, VALUES-1.2, VALUES-1.3]
+doenetML: |
+    <mathInput name="a" prefill="-1"/><setup><function name="f">$a x^2+1</function></setup>
+    <p name="p">[$f.minima]|$f.minima[1]|$f.minimumValues[1]|<text>x $f.minimumValues[1] y</text>|<math>$f.minimumValues[1]+1</math>|<boolean>$f.minimumValues[1]=$f.minimumValues[1]</boolean></p>
+    <p name="q"><number extend="$f.minimumValues[1]"/>|<point extend="$f.minima[1]"/></p>
+expect:
+    showsOf: [{ name: p, shows: "[]|＿|＿|x ＿ y|＿ + 1|false" }, { name: q, shows: "＿|＿" }]
+    diagnostics: &d
+        - { level: info, marks: "$f.minima[1]" }
+        - { level: info, marks: "$f.minimumValues[1]" }
+        - { level: info, marks: "$f.minimumValues[1]" }
+        - { level: info, marks: "$f.minimumValues[1]" }
+        - { level: info, marks: "$f.minimumValues[1]" }
+        - { level: info, marks: "$f.minimumValues[1]" }
+        - { level: info, marks: '<number extend="$f.minimumValues[1]"/>' }
+        - { level: info, marks: '<point extend="$f.minima[1]"/>' }
+steps:
+    - { do: typeMath, name: a, value: "2", expect: { showsOf: [{ name: p, shows: "[(0, 1)]|(0, 1)|1|x 1 y|1 + 1|true" }, { name: q, shows: "1|(0, 1)" }], diagnostics: *d } }
+expectedFailures:
+    js:
+        ref: "#3949, #3235"
+        reason: "no info: a reader could leave something missing, and nothing says so at load; the flat document gives a missing point the coordinates (0, 0)"
+        fails:
+            - "after the load: q shows"
+            - 'no info at "$f.minima[1]"'
+            - 'no info at "$f.minimumValues[1]"'
+            - 'no info at "<number extend=\"$f.minimumValues[1]\"/>"'
+            - 'after step 1 (typeMath): no info at "<point extend=\"$f.minima[1]\"/>"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$f.minima[1]"'
+            - 'no info at "$f.minimumValues[1]"'
+            - 'no info at "<number extend=\"$f.minimumValues[1]\"/>"'
+            - 'no info at "<point extend=\"$f.minima[1]\"/>"'
+```
+
+```yaml case
+name: the matrix size of an entry that isn't there is a blank, with an info at load, and of one that is, its size
+doenetML: |
+    <setup><list name="l" type="math">1 (2,3)</list></setup><mathInput name="i" prefill="5"/><p name="p">$l[$i].matrixSize</p>
+expect: { showsOf: [{ name: p, shows: "＿" }], diagnostics: &d [{ level: info, marks: "$l[$i].matrixSize" }] }
+steps:
+    - { do: typeMath, name: i, value: "2", expect: { showsOf: [{ name: p, shows: "2, 1" }], diagnostics: *d } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "$l[$i].matrixSize"'
+    cells:
+        ref: "#4378, #5180"
+        reason: "a property after an index is refused"
+        fails:
+            - "after the load: p shows"
+            - 'no info at "$l[$i].matrixSize"'
+            - 'unexpected error cells-path-too-deep at "$l[$i].matrixSize"'
+            - "after step 1 (typeMath): p shows"
+```
+
+```yaml case
+name: a point whose content is a tuple plus a blank is a blank, and the sum once there is a tuple there
+doenetML: |
+    <mathInput name="i"/><p name="p">[<point name="P">(1,2)+$i</point>]</p>
+expect: { showsOf: [{ name: p, shows: "[＿]" }], diagnostics: &d [{ level: info, marks: '<point name="P">(1,2)+$i</point>' }] }
+steps:
+    - { do: typeMath, name: i, value: "(3,4)", expect: { showsOf: [{ name: p, shows: "[(4, 6)]" }], diagnostics: *d } }
+expectedFailures:
+    js:
+        ref: "#5868, #3949"
+        reason: "the sum with a blank in it, and no info"
+        fails:
+            - "after the load: p shows"
+            - 'no info at "<point name=\"P\">(1,2)+$i</point>"'
+    cells:
+        ref: "#5868"
+        reason: "an error"
+        fails:
+            - "after the load: p shows"
+            - 'no info at "<point name=\"P\">(1,2)+$i</point>"'
+            - 'unexpected error cells-bad-math at "<point name=\"P\">(1,2)+$i</point>"'
+            - "after step 1 (typeMath): p shows"
+```
+
 ### VALUES-2.4: an empty text is the empty string, not a blank
 
 **Rule.** A math has no empty value: nothing written is no expression, so it is `＿`. A text has
@@ -2669,7 +2819,8 @@ DIAGNOSTICS-2.2 says when it is an info.
 one-dimensional in the JavaScript core), #4569 (the JavaScript core: a vector's attributes are lost
 beside an invalid tag in its content), #4071 (both cores: no warning at a point's `xs` that `coords`
 overrides, or at a vector's that `displacement` does), #5234 (both cores: a warning, or nothing, where the
-diagnostic is an error at the attribute).
+diagnostic is an error at the attribute),
+#5844 (both cores: no diagnostic at a shape's attribute that a fixed math gives an array).
 
 **Cases.**
 
@@ -2914,6 +3065,60 @@ expectedFailures:
         reason: "the vectors are blanks"
         fails:
             - "after the load: p shows"
+```
+
+```yaml case
+name: a point or a vector whose tag isn't closed, with nothing in it, has the one error, and no warning that its content isn't used
+principle: [VALUES-2.6, DIAGNOSTICS-2.4]
+doenetML: "<graph name=\"g\"><point name=\"P\" coords=\"(4,5)\"\n</graph><p name=\"p\">b</p>"
+expect: { showsOf: [{ name: p, shows: b }], diagnostics: [{ level: error, marks: "<point" }] }
+```
+
+```yaml case
+name: content of a vector that is a point or a vector isn't used where x and y give every component, with a warning, and a drag changes x and y
+doenetML: |
+    <graph><vector name="a" x="3" y="4"><point>(5,6)</point></vector><vector name="b" x="3" y="4" tail="(1,1)"><vector>(5,6)</vector></vector></graph>
+expect:
+    renders: { a: { tail: [0, 0], head: [3, 4] }, b: { tail: [1, 1], head: [4, 5] } }
+    diagnostics: &c1
+        - { level: warning, marks: '<vector name="a" x="3" y="4"><point>(5,6)</point></vector>' }
+        - { level: warning, marks: '<vector name="b" x="3" y="4" tail="(1,1)"><vector>(5,6)</vector></vector>' }
+steps:
+    - { do: drag, name: a, part: head, to: [1, 2], expect: { renders: { a: { tail: [0, 0], head: [1, 2] } }, references: [{ ref: $a.x, value: 1 }, { ref: $a.y, value: 2 }], diagnostics: *c1 } }
+expectedFailures:
+    js:
+        ref: "#4386"
+        reason: "no warning"
+        fails:
+            - 'no warning at "<vector name=\"a\" x=\"3\" y=\"4\"><point>(5,6)</point></vector>"'
+            - 'no warning at "<vector name=\"b\" x=\"3\" y=\"4\" tail=\"(1,1)\"><vector>(5,6)</vector></vector>"'
+```
+
+```yaml case
+principle: [VALUES-2.6, INTERACTION-1.4]
+name: an array a math gives as a point of a segment or a polygon is a blank point, with a warning at the attribute where nothing can change the math, and the shape doesn't move whole
+doenetML: |
+    <math name="a">[3,4]</math><graph><lineSegment name="s" endpoints="$a (1,2)"/><polygon name="q" vertices="$a (1,2) (3,4)"/></graph><p name="p">$s.endpoints[1].x $s.endpoints[2] $q.vertices[1].x $q.vertices[3]</p>
+expect:
+    showsOf: [{ name: p, shows: "＿ (1, 2) ＿ (3, 4)" }]
+    diagnostics: &w
+        - { level: warning, marks: 'endpoints="$a (1,2)"' }
+        - { level: warning, marks: 'vertices="$a (1,2) (3,4)"' }
+steps:
+    - { do: drag, name: s, to: [[1, 1], [2, 4]], expect: { showsOf: [{ name: p, shows: "＿ (1, 2) ＿ (3, 4)" }, { name: a, shows: "[3, 4]" }], diagnostics: *w } }
+expectedFailures:
+    js:
+        ref: "#5844"
+        reason: "no diagnostic"
+        fails:
+            - 'no warning at "endpoints=\"$a (1,2)\""'
+            - 'no warning at "vertices=\"$a (1,2) (3,4)\""'
+    cells:
+        ref: "#5844"
+        reason: "no diagnostic"
+        fails:
+            - 'no warning at "endpoints=\"$a (1,2)\""'
+            - 'no warning at "vertices=\"$a (1,2) (3,4)\""'
 ```
 
 ---

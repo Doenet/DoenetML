@@ -1170,7 +1170,8 @@ the first, it writes back the slope `Infinity` and the length -2. Its `length` p
 straight below its first, writes back the slope `Infinity` too, and the dragged endpoint is kept,
 not placed again from the slope, through a reload as well. A point extending an endpoint (`<point extend="$s.endpoints[1]"/>`) is
 that endpoint, so dragging it is dragging that endpoint's handle: the endpoint moves alone and the
-other holds, also for a segment placed by a `slope`, a `length` or a `midpoint`. A whole drag of a
+other holds, also for a segment placed by a `slope`, a `length` or a `midpoint`. A `midpoint` that leaves the
+other endpoint blank (a `midpointOffset` of -1) stays as written through such a drag. A whole drag of a
 segment whose endpoint is written from a point that is constrained moves the segment by where that
 point lands, and one whose endpoint is written from a fixed point doesn't move (INTERACTION-1.4);
 its other endpoint can still be dragged alone. A point written from the segment's `midpoint`,
@@ -2216,4 +2217,29 @@ steps:
           references:
               - { ref: $d.slope, value: 1 }
               - { ref: $d.length, value: 2 }
+```
+
+```yaml case
+# Pinned: both cores agree, and no principle decides it.
+name: a midpoint stays as written through a drag that leaves the other endpoint blank, and places that endpoint once it can
+doenetML: |
+    <mathInput name="off" prefill="-1"/>
+    <graph><lineSegment name="s" endpoints="(-3,1)" midpoint="(5,3)" midpointOffset="$off"/><point name="A" extend="$s.endpoints[1]"/></graph>
+expect:
+    renders: { s: { endpoints: [[-3, 1], [null, null]] } }
+    diagnostics: [{ level: info, marks: 'midpointOffset="$off"' }]
+steps:
+    - { do: drag, name: A, to: [2, -4], expect: { renders: { s: { endpoints: [[2, -4], [null, null]] } } } }
+    - { do: typeMath, name: off, value: "0", expect: { renders: { s: { endpoints: [[2, -4], [8, 10]] } } } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load, where a reader could leave something missing or unusable"
+        fails:
+            - 'no info at "midpointOffset=\"$off\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load, where a reader could leave something missing or unusable"
+        fails:
+            - 'no info at "midpointOffset=\"$off\""'
 ```

@@ -357,6 +357,29 @@ expectedFailures:
             - 'after the load: no warning at "<label>a field</label>"'
 ```
 
+```yaml case
+name: a label a group puts in a slope field is its label, and leaves the warning about its function a warning
+principle: [PLACEMENT-1.2, slopeField.not-its-function]
+doenetML: <textInput name="t"/><graph><slopeField><group><label>$t</label></group><function>(x,y)</function></slopeField></graph><graph><point name="P"><group><label>A</label></group>(1,2)</point></graph><p name="p">$P.label</p>
+expect: { showsOf: [{ name: p, shows: A }], diagnostics: [{ level: warning, marks: '<slopeField><group><label>$t</label></group><function>(x,y)</function></slopeField>' }] }
+expectedFailures:
+    js:
+        ref: "#5853"
+        reason: "the point has no label, and there is a warning at each label"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected warning doenet-w0107 at "<label>$t</label>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<label>A</label>"'
+    cells:
+        ref: "#5853"
+        reason: "an error in place of the point and of the slope field"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no warning at "<slopeField><group><label>$t</label></group><function>(x,y)</function></slopeField>"'
+            - 'after the load: unexpected error cells-unsupported at "<slopeField><group><label>$t</label></group><function>(x,y)</function></slopeField>"'
+            - 'after the load: unexpected error cells-unsupported at "<point name=\"P\"><group><label>A</label></group>(1,2)</point>"'
+```
+
 ## Its lattice
 
 ### slopeField.lattice: `dx`, `dy`, `xOffset` and `yOffset` place the marks

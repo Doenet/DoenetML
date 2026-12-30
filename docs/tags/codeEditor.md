@@ -125,6 +125,12 @@ expectedFailures:
             - 'after the load: no error at "$t1"'
 ```
 
+```yaml case
+name: a selection in its content is text, and adds no variants to the document
+doenetML: <codeEditor name="c"><selectFromSequence from="1" to="5"/></codeEditor><p name="p">$c.value</p>
+expect: { showsOf: [{ name: p, shows: '<selectFromSequence from="1" to="5"/>' }], numVariants: 1 }
+```
+
 ### codeEditor.bound: bound to a text, it shows it, and what is entered goes back to it
 
 **Statement.** A code editor with `bindValueTo` shows the text it is bound to, and what the reader

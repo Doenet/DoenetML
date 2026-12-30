@@ -1153,6 +1153,33 @@ expectedFailures:
             - 'after step 2 (reload): unexpected info doenet-i0054 at "<math copy=\"$n[2]\"/>"'
 ```
 
+```yaml case
+name: a copied award of a math, one whose references are responses, and a copy of a copied award each make their answer as the award written out does
+doenetML: |
+    <setup><award name="m">x</award><award name="r" referencesAreResponses="$mi"><math>$mi</math></award><award name="w"><when>$mi = 2</when></award><award name="ww" copy="$w"/></setup><mathInput name="mi" prefill="2"/>
+    <answer name="a"><award copy="$m"/></answer><answer name="b"><award copy="$r"/></answer><answer name="c"><award copy="$ww"/></answer>
+    <p name="p">$a.creditAchieved $b.creditAchieved $c.creditAchieved | $b.numResponses</p>
+expect: { showsOf: [{ name: p, shows: "0 0 0 | 2" }] }
+steps:
+    - { do: typeMath, name: a, value: x, expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "1 0 0 | 2" }] } }
+    - { do: submit, name: c, expect: { showsOf: [{ name: p, shows: "1 0 1 | 2" }] } }
+```
+
+```yaml case
+name: a copy of a solution, or of a section that holds one, opens on its own, with what is written in the copy after its source's content
+principle: [COPIES-1.1, COPIES-1.10]
+doenetML: |
+    <solution name="s"><p>One</p></solution><solution name="t" copy="$s"><p>Two</p></solution>
+    <section name="u"><solution name="v"><p>Three</p></solution></section><section name="w" copy="$u"/>
+expect: { shows: "" }
+steps:
+    - { do: open, name: t, expect: { shows: "One Two", renders: { s: { open: false }, t: { open: true } } } }
+    - { do: open, name: s, expect: { shows: "One One Two" } }
+    - { do: open, name: w.v, expect: { shows: "One One Two Three", renders: { u.v: { open: false }, w.v: { open: true } } } }
+    - { do: open, name: u.v, expect: { shows: "One One Two Three Three" } }
+```
+
 ### COPIES-1.2: a `copyWithState` starts from the source's current reader state, and keeps that snapshot
 
 **Rule.** `<T copyWithState="$x" …/>` is a `copy` that also carries x's state as it is when the
@@ -4097,7 +4124,9 @@ the component gathered: a copy of it keeps everything its source wrote, `styleNu
 
 **Related.** COPIES-1.7, COPIES-2.1, PROPERTIES-1.1, LISTS-1.4.
 
-**Status.** Known violation: #5241 (the cells core: a copy of an entry of a `<collect>` loses what
+**Status.** Known violations: #5858 (the cells core: a copy of an entry an index names nothing for follows the
+index),
+#5241 (the cells core: a copy of an entry of a `<collect>` loses what
 its source wrote).
 
 **Cases.**
@@ -4400,6 +4429,23 @@ expectedFailures:
             - "after the load: q shows"
 ```
 
+```yaml case
+name: a copy of an entry an index names nothing for when it is made stays a blank when the index names one, through a reload, with an info at load
+doenetML: |
+    <mathInput name="i" prefill="5"/><setup><repeatForSequence name="r" length="2" valueName="v"><math>$v</math></repeatForSequence></setup><p name="p">[<math copy="$r[$i]"/>]</p>
+expect: { showsOf: [{ name: p, shows: "[＿]" }], diagnostics: &d [{ level: info, marks: '<math copy="$r[$i]"/>' }] }
+steps:
+    - { do: typeMath, name: i, value: "1", expect: { showsOf: [{ name: p, shows: "[＿]" }], diagnostics: *d } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "[＿]" }], diagnostics: *d } }
+expectedFailures:
+    cells:
+        ref: "#5858"
+        reason: "the copy follows the index"
+        fails:
+            - "after step 1 (typeMath): p shows"
+            - "after step 2 (reload): p shows"
+```
+
 ### COPIES-1.8: a tag you write with `copy` makes that tag
 
 **Rule.** `<T copy="$x"/>` and `<T copyWithState="$x"/>` make a T, whatever x holds, as an
@@ -4552,7 +4598,7 @@ whole copy, they would make it act as `<list copy="$r"><text>x</text></list>`.
 
 **Related.** REFERENCES-1.6, REFERENCES-1.7, COPIES-1.11, COPIES-1.1, LISTS-1.8.
 
-**Status.** Known violations: #2804 (a name inside the content the copy replaced, `$P2.h`, is a
+**Status.** Known violations: #5857 (the cells core: an input added to a copy of an answer has its response first), #2804 (a name inside the content the copy replaced, `$P2.h`, is a
 blank with no message), #4519 (the JavaScript core: a constraint in a copy of a list of points is an
 error), #5232 (both cores: the warning for a misplaced tag is at what holds it, not at the tag), #5636
 (the cells core: content on a copy of an angle written with `radians` or `degrees`).
@@ -5089,6 +5135,13 @@ expectedFailures:
             - 'after the load: shows'
             - 'no error at "<line through=\"(0,0) (1,2)\"/>"'
             - 'unexpected warning doenet-w0203 at "<line through=\"(0,0) (1,2)\"/>"'
+```
+
+```yaml case
+name: a diagram written in a copy of an orbital diagram replaces the source's, and the labels stay
+doenetML: <orbitalDiagram name="o" labels="1s">(ud)</orbitalDiagram><orbitalDiagram name="c" copy="$o">(u)</orbitalDiagram>
+expect:
+    renders: { o: { orbitals: [{ label: 1s, boxes: [UD] }] }, c: { orbitals: [{ label: 1s, boxes: [U] }] } }
 ```
 
 ### COPIES-1.11: a `<label>` or description written on a copy replaces only the source's

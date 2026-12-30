@@ -4309,6 +4309,19 @@ expectedFailures:
             - 'unexpected error doenet-e0074 at "exclude=\"$q\""'
 ```
 
+```yaml case
+name: a piece of an angle that is dropped is reported once, not again by an extend or a copy of the point
+doenetML: |
+    <graph><point name="P" x="1" y="3"><constrainToAngles>45 deg</constrainToAngles></point><point extend="$P" name="Q"/><point copy="$P" name="R"/></graph>
+expect: { diagnostics: [{ level: warning, marks: <constrainToAngles>45 deg</constrainToAngles> }] }
+expectedFailures:
+    cells:
+        ref: "#4612"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<constrainToAngles>45 deg</constrainToAngles>"'
+```
+
 ### DIAGNOSTICS-2.5: an error doesn't stop the rest of the document
 
 **Rule.** The component in error shows its error box in its place, or beside what it can still show
@@ -4345,7 +4358,8 @@ from a reader.
 
 **Related.** DIAGNOSTICS-1.2, DIAGNOSTICS-2.4, VALUES-1.2, NAMES-1.7.
 
-**Status.** Known violations: #2857 (an error other than `e0104`–`e0106` inside a `<math>` makes the
+**Status.** Known violations: #5833 (the cells core: a point in error is drawn in a graph as a number),
+#2857 (an error other than `e0104`–`e0106` inside a `<math>` makes the
 whole tag the error: `<math>1 + <bogus/></math>` is one error box; a `<bogus/>` in a graph's
 `<annotations>` or `<legend>`), #2854 (cycles the load check misses hang or overflow), #3071 (a
 cycle after an update, or one where no composite can be singled out, still stops the document),
@@ -5083,6 +5097,30 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0064 at "<math extend=\"$l\"/>"'
 ```
 
+```yaml case
+name: a math in error in a setup is a blank where it is read, and a point or a vector in error drawn in a graph by a reference isn't drawn there
+doenetML: |
+    <setup><math name="m">1, 2</math><math name="n">3</math></setup><p name="p">$m $n</p>
+    <p name="a"><point name="P">1, 2</point> <vector name="v">1, 2</vector></p><p name="q">$P</p><graph name="g">$P $v</graph>
+expect:
+    shows: "⟦⟧ ＿ 3 ⟦⟧ ⟦⟧ ＿ [graph:]"
+    diagnostics:
+        - { level: error, marks: '<math name="m">1, 2</math>' }
+        - { level: error, marks: '<point name="P">1, 2</point>' }
+        - { level: error, marks: '<vector name="v">1, 2</vector>' }
+expectedFailures:
+    js:
+        ref: "#2825"
+        reason: "no error box for the math in the setup"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#5833"
+        reason: "the point and the vector are drawn as numbers"
+        fails:
+            - "after the load: shows"
+```
+
 ### DIAGNOSTICS-2.6: the diagnostics are the same after a reload
 
 **Rule.** A reload restores what the reader saw (SAVING-2.1), and that includes the diagnostics.
@@ -5255,7 +5293,8 @@ shown.
 
 **Related.** DIAGNOSTICS-1.1, DIAGNOSTICS-2.1, VALUES-1.2, NAMES-1.2, NAMES-1.3, CHOICES-1.5, LISTS-1.3.
 
-**Status.** Known violations: #4113 (the JavaScript core: `target="$P.xs[3]"` of a point written in
+**Status.** Known violations: #5867 (the cells core: a property a math doesn't have is no error when its content is
+on a cycle), #4113 (the JavaScript core: `target="$P.xs[3]"` of a point written in
 two dimensions is an info when clicked), #3886 (it marks the error of a property a component doesn't
 have, on a tag made from it, at the tag). #2674. `$P.z` of a point written in two dimensions is a
 silent `＿`. An index into a group of several (`<group
@@ -6506,6 +6545,160 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0104 at "$c[1]"'
 ```
 
+```yaml case
+name: an index into an empty group, or into a group that holds only one, is an error
+doenetML: <group name="e"/><group name="f">$e</group><p>[$e[1]] [$f[1]]</p>
+expect: { shows: "[⟦⟧] [⟦⟧]", diagnostics: [{ level: error, marks: "$e[1]" }, { level: error, marks: "$f[1]" }] }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning, and a blank"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$e[1]"'
+            - 'after the load: no error at "$f[1]"'
+            - 'after the load: unexpected warning doenet-w0188 at "$e[1]"'
+            - 'after the load: unexpected warning doenet-w0188 at "$f[1]"'
+```
+
+```yaml case
+name: an index through a group of a group that holds a conditional is an info at load, which stays once a case is shown
+principle: [DIAGNOSTICS-2.7, CHOICES-1.8]
+doenetML: |
+    <booleanInput name="b"/><conditionalContent name="c" hide><case condition="$b"><math>(1,2)</math></case></conditionalContent><group name="g" hide>$c</group><group name="h" hide>$g</group><p name="p">[$h[1]]</p>
+expect: { showsOf: [{ name: p, shows: "[＿]" }], diagnostics: [{ level: info, marks: "$h[1]" }] }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "[1]" }], diagnostics: [{ level: info, marks: "$h[1]" }] } }
+expectedFailures:
+    js:
+        ref: "#4675"
+        reason: "a warning, which stays once the case is shown"
+        fails:
+            - 'no info at "$h[1]"'
+            - 'unexpected warning doenet-w0104 at "$h[1]"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$h[1]"'
+```
+
+```yaml case
+name: a property a math doesn't have is a second error where only its content is on a cycle, and none where the math itself is
+principle: [DIAGNOSTICS-2.7, DIAGNOSTICS-2.5]
+doenetML: |
+    <math name="a">$b</math><math name="b">$a</math><p>$a.bogus</p>
+    <math name="c" extend="$d"/><math name="d" extend="$c"/><p>$c.bogus</p>
+expect:
+    diagnostics: [{ level: error, marks: $b }, { level: error, marks: $a }, { level: error, marks: $a.bogus }, { level: error, marks: '<math name="c" extend="$d"/>' }, { level: error, marks: '<math name="d" extend="$c"/>' }]
+expectedFailures:
+    cells:
+        ref: "#5867"
+        reason: "no error at the property"
+        fails:
+            - 'after the load: no error at "$a.bogus"'
+```
+
+```yaml case
+principle: [DIAGNOSTICS-2.7, LISTS-2.3, LISTS-1.3]
+name: an item's property after a collection, an index past its end, and an index into or numItems of an item that is one value are errors, for each kind of collection
+doenetML: |
+    <setup><list name="a">3 1</list><list name="n" type="number">3 1</list><list name="c" type="text">c a</list><sequence name="g" length="2"/><group name="G"><math>3</math><math>1</math></group><collect name="h" componentType="math" from="$G"/><sort name="i">3 1</sort><repeat name="j" for="3 1" valueName="v"><math>$v</math></repeat><point name="P" xs="3 1"/></setup>
+    <p name="p">$a.text $n.text $c.text $g.text $h.text $i.text $j.text $P.xs.text</p><p name="q">$a[3] $n[3] $c[3] $g[3] $h[3] $i[3] $j[3] $P.xs[3]</p>
+    <p name="r">$a[1][1] $n[1][1] $c[1][1] $g[1][1] $h[1][1] $i[1][1]</p><p name="s">$a[1].numItems $n[1].numItems $c[1].numItems $g[1].numItems $h[1].numItems $i[1].numItems</p>
+expect:
+    showsOf: [{ name: p, shows: "⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧" }, { name: q, shows: "⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧" }, { name: r, shows: "⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧" }, { name: s, shows: "⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧" }]
+    diagnostics:
+        - { level: error, marks: '$a.text' }
+        - { level: error, marks: '$n.text' }
+        - { level: error, marks: '$c.text' }
+        - { level: error, marks: '$g.text' }
+        - { level: error, marks: '$h.text' }
+        - { level: error, marks: '$i.text' }
+        - { level: error, marks: '$j.text' }
+        - { level: error, marks: '$P.xs.text' }
+        - { level: error, marks: '$a[3]' }
+        - { level: error, marks: '$n[3]' }
+        - { level: error, marks: '$c[3]' }
+        - { level: error, marks: '$g[3]' }
+        - { level: error, marks: '$h[3]' }
+        - { level: error, marks: '$i[3]' }
+        - { level: error, marks: '$j[3]' }
+        - { level: error, marks: '$P.xs[3]' }
+        - { level: error, marks: '$a[1][1]' }
+        - { level: error, marks: '$n[1][1]' }
+        - { level: error, marks: '$c[1][1]' }
+        - { level: error, marks: '$g[1][1]' }
+        - { level: error, marks: '$h[1][1]' }
+        - { level: error, marks: '$i[1][1]' }
+        - { level: error, marks: '$a[1].numItems' }
+        - { level: error, marks: '$n[1].numItems' }
+        - { level: error, marks: '$c[1].numItems' }
+        - { level: error, marks: '$g[1].numItems' }
+        - { level: error, marks: '$h[1].numItems' }
+        - { level: error, marks: '$i[1].numItems' }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "blanks, with warnings or nothing"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - "after the load: r shows"
+            - "after the load: s shows"
+            - 'after the load: no error at "$g.text"'
+            - 'after the load: no error at "$h.text"'
+            - 'after the load: no error at "$i.text"'
+            - 'after the load: no error at "$j.text"'
+            - 'after the load: no error at "$P.xs.text"'
+            - 'after the load: no error at "$a[3]"'
+            - 'after the load: no error at "$n[3]"'
+            - 'after the load: no error at "$c[3]"'
+            - 'after the load: no error at "$g[3]"'
+            - 'after the load: no error at "$h[3]"'
+            - 'after the load: no error at "$i[3]"'
+            - 'after the load: no error at "$j[3]"'
+            - 'after the load: no error at "$P.xs[3]"'
+            - 'after the load: no error at "$a[1][1]"'
+            - 'after the load: no error at "$n[1][1]"'
+            - 'after the load: no error at "$c[1][1]"'
+            - 'after the load: no error at "$g[1][1]"'
+            - 'after the load: no error at "$h[1][1]"'
+            - 'after the load: no error at "$i[1][1]"'
+            - 'after the load: no error at "$a[1].numItems"'
+            - 'after the load: no error at "$n[1].numItems"'
+            - 'after the load: no error at "$c[1].numItems"'
+            - 'after the load: no error at "$g[1].numItems"'
+            - 'after the load: no error at "$h[1].numItems"'
+            - 'after the load: no error at "$i[1].numItems"'
+            - 'after the load: unexpected warning doenet-w0200 at "$g.text"'
+            - 'after the load: unexpected warning doenet-w0200 at "$h.text"'
+            - 'after the load: unexpected warning doenet-w0200 at "$i.text"'
+            - 'after the load: unexpected warning doenet-w0200 at "$j.text"'
+            - 'after the load: unexpected warning doenet-w0200 at "$P.xs.text"'
+            - 'after the load: unexpected warning doenet-w0181 at "$j[3]"'
+            - 'after the load: unexpected warning doenet-w0104 at "$a[1].numItems"'
+            - 'after the load: unexpected warning doenet-w0104 at "$n[1].numItems"'
+            - 'after the load: unexpected warning doenet-w0104 at "$c[1].numItems"'
+            - 'after the load: unexpected warning doenet-w0104 at "$g[1].numItems"'
+            - 'after the load: unexpected warning doenet-w0104 at "$h[1].numItems"'
+            - 'after the load: unexpected warning doenet-w0104 at "$i[1].numItems"'
+            - 'after the load: unexpected warning doenet-w0100 at "$a[1][1]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$n[1][1]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$c[1][1]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$g[1][1]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$h[1][1]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$i[1][1]"'
+    cells:
+        ref: "#2674"
+        reason: "no error past the end of a point's xs, nor at an index into an entry of a sort"
+        fails:
+            - "after the load: q shows"
+            - "after the load: r shows"
+            - 'after the load: no error at "$P.xs[3]"'
+            - 'after the load: no error at "$i[1][1]"'
+```
+
 ### DIAGNOSTICS-2.8: an attribute that can't be honored is an error; one that is ignored is a warning
 
 **Rule.**
@@ -7661,6 +7854,14 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0145 at "<shuffle type=\"bad\">a</shuffle>"'
 ```
 
+```yaml case
+name: an attribute a document doesn't have is an error at the attribute, and the document is made
+doenetML: <document name="d" foo="bar" uniqueVariants="false"><p name="p">hi</p></document>
+expect:
+    showsOf: [{ name: p, shows: hi }]
+    diagnostics: [{ level: error, marks: foo="bar" }, { level: error, marks: uniqueVariants="false" }]
+```
+
 ---
 
 ## Diagnostics over time
@@ -7890,6 +8091,33 @@ expectedFailures:
         reason: "the core stops as the document loads; before that, no info at load where a reader could cause it"
         fails:
             - "does not load: RuntimeError: unreachable: The cells core stopped"
+```
+
+```yaml case
+name: an index into a conditional's tuple that another case makes a number, and into a math input with nothing entered, is an info at load, and shows what is there
+principle: [DIAGNOSTICS-2.9, NAMES-1.3]
+doenetML: |
+    <booleanInput name="b"/><mathInput name="e"/><conditionalContent name="cc" hide><case condition="$b"><math>5</math></case><else><math>(1,2)</math></else></conditionalContent>
+    <p name="p">[$cc[1]] [$e[1]]</p>
+expect:
+    showsOf: [{ name: p, shows: "[1] [＿]" }]
+    diagnostics: [{ level: info, marks: '$cc[1]' }, { level: info, marks: '$e[1]' }]
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "[＿] [＿]" }] } }
+    - { do: typeMath, name: e, value: "(3,4)", expect: { showsOf: [{ name: p, shows: "[＿] [3]" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load; one comes when the index names nothing"
+        fails:
+            - 'after the load: no info at "$cc[1]"'
+            - 'no info at "$e[1]"'
+    cells:
+        ref: "#5180, #5378"
+        reason: "no info"
+        fails:
+            - 'no info at "$cc[1]"'
+            - 'no info at "$e[1]"'
 ```
 
 ---

@@ -140,6 +140,28 @@ steps:
     - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "Section 1.3, Problem 3|Section 1.3, Problem 3|1.3 1 1.4 3 4|3" }, { name: q, shows: q }] } }
 ```
 
+### ref.url: `url` is where a ref leads, and `linkText` what it shows
+
+**Statement.** `$r.url` is the address a `<ref>` leads to: as written, for a web address or another
+document (`doenet:abc`), and `#` and the name, for a component of this document reached by its name alone.
+`$r.linkText` is the text it shows. An extend of a ref has both.
+
+Not stated: the `url` for a name inside another (`$s.q`, `$r[2].z`). The JavaScript core has `#q` and `#r:2.z`,
+the cells core `#s.q` and `#r.z`, which is the same for each iteration.
+
+```yaml case
+name: url and linkText of refs to a web address, a component and another document, and of an extend of each
+doenetML: |
+    <p name="a"><ref name="r" to="https://doenet.org"/> <ref name="s" to="$a">here</ref> <ref name="t" to="doenet:abc">there</ref></p>
+    <p name="b"><ref name="r2" extend="$r"/> <ref name="s2" extend="$s"/> <ref name="t2" extend="$t"/></p>
+    <p name="p">$r.url|$s.url|$t.url|$r.linkText|$s.linkText|$t.linkText</p><p name="q">$r2.url|$s2.url|$t2.url|$r2.linkText|$s2.linkText|$t2.linkText</p>
+expect:
+    showsOf:
+        - { name: b, shows: "https://doenet.org here there" }
+        - { name: p, shows: "https://doenet.org|#a|doenet:abc|https://doenet.org|here|there" }
+        - { name: q, shows: "https://doenet.org|#a|doenet:abc|https://doenet.org|here|there" }
+```
+
 ## Open
 
 What these refs show is left open, so no case pins it. The decision reads "any other section" as

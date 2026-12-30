@@ -109,6 +109,12 @@ expect:
         - { ref: $d.standardDeviation, value: 0.1 }
 ```
 
+```yaml case
+name: a mixture's standardDeviations on a gaussian is still read as written
+doenetML: <setup><sampleRandomNumbers name="s" type="gaussian" standardDeviations="1 2"/></setup><p>$s.standardDeviations|$s.standardDeviation</p>
+expect: { shows: "1, 2|1", diagnostics: [{ level: warning, marks: 'standardDeviations="1 2"' }] }
+```
+
 ### sampleRandomNumbers.log-normal: a log-normal draw is `e` to a normal draw, so it is positive
 
 **Statement.** `type="logNormal"` draws `e` raised to a normal draw of mean `logMean` (0 when not

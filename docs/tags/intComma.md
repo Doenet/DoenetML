@@ -23,8 +23,8 @@ expect: { shows: "1,234,567 12,345,678,901 999 0" }
 
 ```yaml case
 name: the digits after the point are kept, and a minus sign stays in front
-doenetML: <p><intComma>1234.5678</intComma> <intComma>-1000</intComma> <intComma>-1234.5</intComma> <intComma><math/></intComma></p>
-expect: { shows: "1,234.5678 -1,000 -1,234.5 ＿" }
+doenetML: <p><intComma>1234.5678</intComma> <intComma>-1000</intComma> <intComma>-1234.5</intComma> <intComma><math/></intComma> <intComma><math>25236501.35</math></intComma></p>
+expect: { shows: "1,234.5678 -1,000 -1,234.5 ＿ 25,236,501.35" }
 ```
 
 ```yaml case

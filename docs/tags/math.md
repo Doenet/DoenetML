@@ -1944,6 +1944,21 @@ expect:
         - { name: p, shows: '\frac{＿}{x}|\frac{＿}{x}|x^{＿}|＿' }
 ```
 
+```yaml case
+name: what isn't an expression at all is a blank, with a warning, and shows nothing with displayBlanks false
+doenetML: |
+    <p name="p">[<math>)</math>][<math>2(</math>][<math displayBlanks="false">)</math>]</p>
+expect: { showsOf: [{ name: p, shows: "[＿][＿][]" }], diagnostics: [{ level: warning, marks: "<math>)</math>" }, { level: warning, marks: "<math>2(</math>" }, { level: warning, marks: '<math displayBlanks="false">)</math>' }] }
+expectedFailures:
+    js:
+        ref: "#3509"
+        reason: "no warning at a math written that doesn't parse"
+        fails:
+            - 'after the load: no warning at "<math>)</math>"'
+            - 'after the load: no warning at "<math>2(</math>"'
+            - 'after the load: no warning at "<math displayBlanks=\"false\">)</math>"'
+```
+
 ### math.render-mode: `renderMode` typesets a math inline or as a display
 
 **Statement.** `renderMode` is `inline`, the default, or `display`, written in any case and with
@@ -2103,7 +2118,11 @@ three (NAMES-1.3; on a math that isn't a tuple or a vector: #3241). A math holdi
 in row `i` and column `j`, whatever the matrix's shape. A row or column matrix is a matrix, not a
 vector: `$A[1]` of a 1×n matrix is its only row, `$A[1][j]` an entry, and `$A[2]` names nothing, an
 error (NAMES-1.3). `$M.rows[i]` and `$M.columns[j]` are vectors too, and `$M.rows` and
-`$M.columns` lists of them (#3495; checked in the `<matrix>` spec).
+`$M.columns` lists of them (#3495; checked in the `<matrix>` spec). `$m.matrix` is the math as a matrix, and `$m.matrixSize` its
+numbers of rows and columns: a tuple or a vector is one column, a transposed one (`(1,2)^T`) one row, and
+a math that is none of these one entry. `$m.vector` is a tuple's, a row's or a column's entries as a tuple. An
+entry of any of these takes a change, which goes to the math (INTERACTION-1.2). `$m.numDimensions` of a matrix isn't
+stated.
 
 ```yaml case
 name: the entries of a tuple and a vector
@@ -2169,6 +2188,51 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "$A[2]"'
+```
+
+```yaml case
+# Pinning: what a tuple is as a matrix. Both cores agree, and no principle decides it.
+name: a math's matrix, its size and its vector, of a matrix, a column, a tuple, a tuple transposed and a math that is none of these
+doenetML: |
+    <setup><math name="a" format="latex">\begin{pmatrix}1&2\\3&4\\5&6\end{pmatrix}</math><math name="c" format="latex">\begin{pmatrix}1\\2\end{pmatrix}</math><math name="v">(1,2,3)</math><math name="t">(1,2,3)^T</math><math name="k">x+1</math></setup>
+    <p name="p">$a.matrixSize|$c.matrixSize|$v.matrixSize|$t.matrixSize|$k.matrixSize</p><p name="q">$c.vector|$v.vector|$t.vector|$k.vector</p>
+    <p name="r">$c.matrix|$v.matrix|$t.matrix|$k.matrix</p>
+expect:
+    showsOf:
+        - { name: p, shows: "3, 2|2, 1|3, 1|1, 3|1, 1" }
+        - { name: q, shows: "(1, 2)|(1, 2, 3)|(1, 2, 3)|x + 1" }
+        - { name: r, shows: '\begin{bmatrix} 1 \ 2 \end{bmatrix}|\begin{bmatrix} 1 \ 2 \ 3 \end{bmatrix}|\begin{bmatrix} 1 & 2 & 3 \end{bmatrix}|\begin{bmatrix} x + 1 \end{bmatrix}' }
+```
+
+```yaml case
+name: an entry of a tuple's, a transposed tuple's, a column's or a matrix's matrix, and of a vector, takes a change, and a drag of a vector made from one moves it
+principle: [math.entries, INTERACTION-1.2]
+doenetML: |
+    <setup><math name="v">(1,2)</math><math name="t">(3,4)^T</math><math name="w">⟨5,6⟩</math><math name="c" format="latex">\begin{pmatrix}5\\6\end{pmatrix}</math><math name="b" format="latex">\begin{pmatrix}1&2\\3&4\end{pmatrix}</math></setup>
+    <mathInput name="i1" bindValueTo="$v.matrix[2][1]"/><mathInput name="i2" bindValueTo="$t.matrix[1][2]"/><mathInput name="i3" bindValueTo="$b.matrix[2][1]"/><mathInput name="i4" bindValueTo="$c.matrix[2][1]"/><mathInput name="i5" bindValueTo="$w.vector[1]"/>
+    <graph><vector name="d" extend="$c.vector"/></graph><p name="p">$v|$t|$w|$c|$b</p>
+expect: { showsOf: [{ name: p, shows: '(1, 2)|(3, 4)^{T}|\langle 5, 6 \rangle|\begin{bmatrix} 5 \ 6 \end{bmatrix}|\begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix}' }] }
+steps:
+    - { do: typeMath, name: i1, value: "9", expect: { showsOf: [{ name: p, shows: '(1, 9)|(3, 4)^{T}|\langle 5, 6 \rangle|\begin{bmatrix} 5 \ 6 \end{bmatrix}|\begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix}' }] } }
+    - { do: typeMath, name: i2, value: "8", expect: { showsOf: [{ name: p, shows: '(1, 9)|(3, 8)^{T}|\langle 5, 6 \rangle|\begin{bmatrix} 5 \ 6 \end{bmatrix}|\begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix}' }] } }
+    - { do: typeMath, name: i3, value: "7", expect: { showsOf: [{ name: p, shows: '(1, 9)|(3, 8)^{T}|\langle 5, 6 \rangle|\begin{bmatrix} 5 \ 6 \end{bmatrix}|\begin{bmatrix} 1 & 2 \ 7 & 4 \end{bmatrix}' }] } }
+    - { do: typeMath, name: i4, value: "z", expect: { showsOf: [{ name: p, shows: '(1, 9)|(3, 8)^{T}|\langle 5, 6 \rangle|\begin{bmatrix} 5 \ z \end{bmatrix}|\begin{bmatrix} 1 & 2 \ 7 & 4 \end{bmatrix}' }] } }
+    - { do: typeMath, name: i5, value: "y", expect: { showsOf: [{ name: p, shows: '(1, 9)|(3, 8)^{T}|\langle y, 6 \rangle|\begin{bmatrix} 5 \ z \end{bmatrix}|\begin{bmatrix} 1 & 2 \ 7 & 4 \end{bmatrix}' }] } }
+    - { do: typeMath, name: i4, value: "6", expect: {} }
+    - { do: drag, name: d, part: head, to: [7, 8], expect: { showsOf: [{ name: p, shows: '(1, 9)|(3, 8)^{T}|\langle y, 6 \rangle|\begin{bmatrix} 7 \ 8 \end{bmatrix}|\begin{bmatrix} 1 & 2 \ 7 & 4 \end{bmatrix}' }] } }
+expectedFailures:
+    cells:
+        ref: "#3444"
+        reason: "a vector made from a math's vector is an error"
+        fails:
+            - 'after the load: unexpected error cells-arity-mismatch at "<vector name=\"d\" extend=\"$c.vector\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<vector name=\"d\" extend=\"$c.vector\"/>"'
+            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<vector name=\"d\" extend=\"$c.vector\"/>"'
+            - 'after step 3 (typeMath): unexpected error cells-arity-mismatch at "<vector name=\"d\" extend=\"$c.vector\"/>"'
+            - 'after step 4 (typeMath): unexpected error cells-arity-mismatch at "<vector name=\"d\" extend=\"$c.vector\"/>"'
+            - 'after step 5 (typeMath): unexpected error cells-arity-mismatch at "<vector name=\"d\" extend=\"$c.vector\"/>"'
+            - 'after step 6 (typeMath): unexpected error cells-arity-mismatch at "<vector name=\"d\" extend=\"$c.vector\"/>"'
+            - "after step 7 (drag): Error: a <_error> has no part head to drag"
 ```
 
 ### math.list: `list` is a tuple's entries as a list; `numListItems` is retired
