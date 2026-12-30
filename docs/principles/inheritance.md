@@ -2105,15 +2105,6 @@ steps:
     - { do: reload, expect: { showsOf: [{ name: p, shows: "" }, { name: r, shows: true|b }] } }
     - { do: click, name: s, expect: { showsOf: [{ name: p, shows: "[b]" }, { name: r, shows: false|b }] } }
     - { do: typeText, name: ti, value: c, expect: { showsOf: [{ name: p, shows: "[c]" }, { name: r, shows: false|c }] } }
-expectedFailures:
-    cells:
-        ref: "#4771"
-        reason: "the button \"can never act\", an error"
-        fails:
-            - 'after step 2 (click): p shows'
-            - 'after step 2 (click): r shows'
-            - 'after step 3 (reload): p shows'
-            - 'after step 3 (reload): r shows'
 ```
 
 ## How they are inherited
