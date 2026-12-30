@@ -1934,7 +1934,9 @@ an author, never on how it is built or on how many items it holds as the documen
   tag's own (LISTS-2.3). To reach into an item, index it: `$r[2].P`, `$l[1].x`. This holds even
   when it holds one item.
 - **One shown thing** (a `<conditionalContent>`, and a selection that picks one) stands for what it
-  shows: CHOICES-1.8.
+  shows: CHOICES-1.8. So does a `<sampleRandomNumbers>` or a `<samplePrimeNumbers>` written with no
+  `numSamples` or with `numSamples="1"`: its number's properties work on it, such as `$w.value` and
+  `$w.text`, and so do its own, such as `$w.mean`.
 - **`<indexOf>` and `<searchSorted>`** follow how their `target` is written, as a selection follows
   `numToSelect`: a `target` written as one value (`target="20"`, or a reference to one value) gives
   one number, which a math or a boolean reads, and after which an index or `numItems` names
@@ -1985,7 +1987,9 @@ with no error box), #4191 (an `<indexOf>` or `<searchSorted>` of one target is a
 JavaScript core), #3241 (`.x` of a scalar, on the JavaScript core, or of a matrix is the whole
 value, or a matrix's first row, with no error; `.z` past the last coordinate is a silent blank; a
 matrix's row is a 1×n matrix in JavaScript, not a vector), #5155 (the cells core: `.x` of a
-transposed vector is the whole vector).
+transposed vector is the whole vector), #5687 (the cells core: `$w.value` of a sampler of one value
+names nothing), #5693
+(the cells core: its `numItems` is 1).
 
 **Cases.**
 
@@ -5719,7 +5723,8 @@ refuses a `<sort>` of a referenced list of objects), #5150 (the cells core: a re
 number or a math is no error), #5328 (an `<indexOf>` or a `<searchSorted>` among points: the
 JavaScript core finds one by its first coordinate, and the cells core refuses the `<indexOf>`), #5594
 (the cells core: a `<latex>` beside a text, or a reference to an `<m>` beside a paragraph, is a type
-mix). Open: which tags are built on which (#3867).
+mix), #5690 (the cells core: an item of a `<sort type="number">` or a `<shuffle type="number">`
+written as a formula is a wrong number). Open: which tags are built on which (#3867).
 
 **Cases.**
 
@@ -6925,7 +6930,8 @@ variant names) is split the same way:
 - **only written text counts.** A comma in a reference's value never chooses commas, and in an
   operator each reference is an operand of its own (`<sum>$a$b$c</sum>` adds three). A space beside
   a reference decides the entries as it does beside text: `2$a` is one entry, `2 $a` two (the
-  editor hints at it);
+  editor hints at it). A `<sort>` and a `<shuffle>` aren't operators here: they split as a `<list>`
+  does, so `<sort type="number">$a$b 7</sort>` sorts two items, the product `$a$b` and 7;
 - **an entry that can't be a value on its own is a warning** at load, at the entry: in a list of
   maths or numbers split by spaces, an entry that is only an operator (`/`, `+`, `=`) or otherwise
   half an expression. The warning says the spaces split one expression and suggests writing it
@@ -6968,7 +6974,7 @@ another elsewhere before.
 warning, a grid's at the whole graph), #5045 (the cells core splits the lists of a
 `<variantControl>` at spaces, also when they have commas), #5234 (both cores: a warning, or nothing,
 where the diagnostic is an error at the attribute), #4885 (the cells core: references written side
-by side in a list, `$a$b`, are an entry each).
+by side in a list, `$a$b`, are an entry each), #5686 (and in a sort or a shuffle).
 
 **Cases.**
 
