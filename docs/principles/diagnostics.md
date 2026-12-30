@@ -4356,7 +4356,8 @@ function in error evaluated), #5190 (both cores: a `<sort>` or a `<shuffle>` hol
 cycle loses its place, and on the cells core every item), #5255 (the cells core: the error box of an
 unknown tag inside a list's item stands among the items, or in place of the whole list), #5380 (the
 cells core: no error box after an `<indexOf>`, a `<sum>` or a `<matrix>` holding an input, nor after
-a `<matrix>` holding any item in error).
+a `<matrix>` holding any item in error), #5766 (the cells
+core: a tag made from a list in error has an error of its own).
 
 **Cases.**
 
@@ -5055,6 +5056,31 @@ expectedFailures:
         fails:
             - 'after the load: p2 shows'
             - 'after the load: p3 shows'
+```
+
+```yaml case
+name: an index into, numItems of, or a tag made from a sort, a shuffle, a sortIndices or a list in error is a blank and reports nothing more
+principle: [DIAGNOSTICS-2.5, DIAGNOSTICS-2.4]
+doenetML: |
+    <p name="p"><sort name="s"><number>3</number><text>a</text></sort>|<shuffle name="sh"><number>3</number><text>a</text></shuffle>|<sortIndices name="si"><number>3</number><text>a</text></sortIndices>|<list name="l"><math>1</math><text>a</text></list></p>
+    <p name="q">$s[1] $s[3] $sh[1] $sh[3] $l[1]|$s.numItems $sh.numItems $si.numItems $l.numItems|<math>$sh.numItems</math>|<math>$si.numItems</math></p>
+    <p name="r"><math extend="$s"/>|<math extend="$sh"/>|<math extend="$l"/></p>
+expect:
+    showsOf: [{ name: p, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧" }, { name: q, shows: "＿ ＿ ＿ ＿ ＿|＿ ＿ ＿ ＿|＿|＿" }, { name: r, shows: "＿|＿|＿" }]
+    diagnostics:
+        - { level: error, marks: <sort name="s"><number>3</number><text>a</text></sort> }
+        - { level: error, marks: <shuffle name="sh"><number>3</number><text>a</text></shuffle> }
+        - { level: error, marks: <sortIndices name="si"><number>3</number><text>a</text></sortIndices> }
+        - { level: error, marks: <list name="l"><math>1</math><text>a</text></list> }
+expectedFailures:
+    cells:
+        ref: "#5766"
+        reason: "a math made from the sort, the shuffle or the list has an error of its own"
+        fails:
+            - "after the load: r shows"
+            - 'after the load: unexpected error doenet-e0064 at "<math extend=\"$s\"/>"'
+            - 'after the load: unexpected error doenet-e0064 at "<math extend=\"$sh\"/>"'
+            - 'after the load: unexpected error doenet-e0064 at "<math extend=\"$l\"/>"'
 ```
 
 ### DIAGNOSTICS-2.6: the diagnostics are the same after a reload
@@ -7601,6 +7627,38 @@ expectedFailures:
             - 'after the load: unexpected error cells-bad-attribute-value at "numToSelect=\"\""'
             - 'after the load: unexpected error doenet-e0074 at "to=\"\""'
             - 'after the load: unexpected error doenet-e0074 at "<selectFromSequence name=\"t\" length=\"\" numToSelect=\"10\"/>"'
+```
+
+```yaml case
+name: boxed, collapsible, weight and aggregateScores on a cascade are ignored, with a deprecation warning at each
+principle: cascade.steps
+doenetML: |
+    <cascade name="c" boxed collapsible weight="2" aggregateScores><section><p>a</p></section><section><p>b</p></section></cascade><p>$c.numCompleted</p>
+expect:
+    shows: "a b 2"
+    diagnostics:
+        - { level: warning, marks: boxed }
+        - { level: warning, marks: collapsible }
+        - { level: warning, marks: weight="2" }
+        - { level: warning, marks: aggregateScores }
+```
+
+```yaml case
+name: a type that names no type on a sort, a sortIndices or a shuffle is an error at it, and the items are read as with none
+doenetML: <p><sort type="bad">c a b</sort>|<sortIndices type="bad">c a b</sortIndices>|<shuffle type="bad">a</shuffle></p>
+expect:
+    shows: "a, b, c ⟦⟧|2, 3, 1 ⟦⟧|a ⟦⟧"
+    diagnostics: [{ level: error, marks: type="bad" }, { level: error, marks: type="bad" }, { level: error, marks: type="bad" }]
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "a warning at the tag, not an error at the attribute"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "type=\"bad\""'
+            - 'after the load: unexpected warning doenet-w0145 at "<sort type=\"bad\">c a b</sort>"'
+            - 'after the load: unexpected warning doenet-w0145 at "<sortIndices type=\"bad\">c a b</sortIndices>"'
+            - 'after the load: unexpected warning doenet-w0145 at "<shuffle type=\"bad\">a</shuffle>"'
 ```
 
 ---

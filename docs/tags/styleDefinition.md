@@ -625,7 +625,8 @@ The diagnostic marks the attribute that sets the color, which is what the author
 two that make the pair, the one the definitions write, and, where they write both a text color and
 a background color, the one written later in the document. Which of a line's or a marker's color
 and its opacity is marked, where both are written, isn't stated. A value that is no color isn't
-judged: the style keeps its own (styleDefinition.values). A reference to a property of an object
+judged: the style keeps its own (styleDefinition.values). Nor is a color a reader gives (INHERITANCE-1.15),
+alone or against one the author writes: the author can't change it. A reference to a property of an object
 drawn in the style doesn't report it again.
 
 The cases check each diagnostic's level and the text it marks; its code is a note, and no case reads
@@ -751,6 +752,18 @@ expectedFailures:
             - 'after the load: no error at "lineColor=\"stillNotAColor\""'
             - 'after the load: no error at "markerColor=\"nope\""'
             - 'after the load: no error at "highContrastColor=\"badColor\""'
+```
+
+```yaml case
+principle: INHERITANCE-1.15
+name: a reader's color with too little contrast with the page, or with a background the author writes, isn't reported
+doenetML: |
+    <setup><styleDefinition styleNumber="2" textColor="black" backgroundColor="#ffff99"/></setup>
+    <section name="s"><graph decorative><point name="P" styleNumber="2">(1,2)</point><point name="Q">(3,4)</point></graph></section>
+styleOverrides: { styles: { 1: { markerColor: yellow, textColor: yellow, lineColor: yellow }, 2: { textColor: yellow } } }
+expect:
+    renders: { s.Q: { style: { markerColor: yellow } } }
+    accessibility: []
 ```
 
 ## Open items

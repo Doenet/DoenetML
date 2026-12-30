@@ -525,7 +525,8 @@ parameter may take: CHOICES-2.6. What "can change by a reader" means is DIAGNOST
 **Status.** Known violations: #2578, #5339 (the JavaScript core: a selection that reads the value of a
 repeat over a `<selectFromSequence>` of one value is an error), #5345 (the cells core: no error for
 some parameters that read what a reader can change), #5346 (the cells core: an error where a
-parameter reads the value of a repeat over a written list, or a number a point outside a graph reads).
+parameter reads the value of a repeat over a written list, or a number a point outside a graph reads),
+#5805 (the cells core: an option's `selectWeight` written as a reference is an error).
 
 **Cases.**
 
@@ -4144,12 +4145,13 @@ branch holds a text.
 `<repeat>` of lists compared by tag), #2796 (an index into branches of different shapes), #3886 (the
 JavaScript core marks the error of a name on a tag, `<math extend="$x"/>`, at the tag), #4709 (the
 JavaScript core takes a group of several and a group made from an iteration holding a repeat as one
-type), #3949 and #5180 (the JavaScript core and the cells core: no info at load at a name in a case
-that may not be shown), #5514 (the cells core: an index after a choice, a branch of which holds
-nothing), #5627 (the cells core refuses a reference to a graph, a span, a paragraph, a div or
-a table every option names), #5615 (the JavaScript core takes a `<sum>` and a `<math>` as two types,
-and the cells core a `<latex>` and a `<text>`). Open: whether an input in one branch and a value of
-its type in another are one type.
+type), #3949 and #5180 (the JavaScript core and the cells core: no info at load at a name in a case that
+may not be shown), #5514 (the cells core: an index after a choice, a branch of which holds nothing),
+#5627 (the cells core refuses a reference to a graph, a span, a paragraph, a div or a table every option
+names), #5615 (the JavaScript core takes a `<sum>` and a `<math>` as two types, and the cells core a
+`<latex>` and a `<text>`), #5776 (the cells core: an extend of a name in a case, with an attribute of
+its own, is refused). Open: whether an input in one branch and a value of its type in another are one
+type.
 
 **Cases.**
 
@@ -8334,6 +8336,35 @@ doenetML: |
 expect:
     showsOf: [{ name: p, shows: "⟦⟧|⟦⟧" }]
     diagnostics: [{ level: error, marks: $x }, { level: error, marks: $y }]
+```
+
+```yaml case
+principle: [CHOICES-1.5, REFERENCES-1.4]
+name: an extend of a line a conditional names follows the line its case shows, a drag of it moves that line, and one that writes its first point shares the second
+doenetML: |
+    <booleanInput name="b"/>
+    <graph>
+      <conditionalContent name="cc"><case condition="$b"><line name="l" through="(1,2)"/></case><else><line name="l" through="(-5,9)"/></else></conditionalContent>
+    </graph>
+    <graph><line name="e" extend="$cc.l"/><line name="f" extend="$cc.l" through="(4,-2)"/></graph>
+expect:
+    renders: { cc.l: { points: [[-5, 9], [0, 0]] }, e: { points: [[-5, 9], [0, 0]] }, f: { points: [[4, -2], [0, 0]] } }
+steps:
+    - { do: drag, name: e, to: [[-4, 10], [1, 1]], expect: { renders: { cc.l: { points: [[-4, 10], [1, 1]] }, e: { points: [[-4, 10], [1, 1]] }, f: { points: [[4, -2], [1, 1]] } } } }
+    - { do: setBoolean, name: b, value: true, expect: { renders: { cc.l: { points: [[1, 2], [0, 0]] }, e: { points: [[1, 2], [0, 0]] }, f: { points: [[4, -2], [0, 0]] } } } }
+    - { do: drag, name: e, to: [[2, 4], [1, 2]], expect: { renders: { cc.l: { points: [[2, 4], [1, 2]] }, f: { points: [[4, -2], [1, 2]] } } } }
+    - { do: setBoolean, name: b, value: false, expect: { renders: { cc.l: { points: [[-4, 10], [1, 1]] }, e: { points: [[-4, 10], [1, 1]] }, f: { points: [[4, -2], [1, 1]] } } } }
+expectedFailures:
+    cells:
+        ref: "#5776"
+        reason: "an extend with an attribute of its own is refused"
+        fails:
+            - "after the load: renders f: it is not drawn"
+            - 'unexpected error cells-unsupported at "<line name=\"f\" extend=\"$cc.l\" through=\"(4,-2)\"/>"'
+            - "after step 1 (drag): renders f: it is not drawn"
+            - "after step 2 (setBoolean): renders f: it is not drawn"
+            - "after step 3 (drag): renders f: it is not drawn"
+            - "after step 4 (setBoolean): renders f: it is not drawn"
 ```
 
 ### CHOICES-1.8: a `<conditionalContent>` and a selection that picks one stand for what they show
