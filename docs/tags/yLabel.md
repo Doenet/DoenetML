@@ -71,11 +71,6 @@ expectedFailures:
         reason: "no info"
         fails:
             - 'after the load: no info at "<yLabel>a</yLabel>"'
-    cells:
-        ref: "#5444"
-        reason: "no info"
-        fails:
-            - 'after the load: no info at "<yLabel>a</yLabel>"'
 ```
 
 ```yaml case

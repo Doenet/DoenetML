@@ -3528,11 +3528,6 @@ expectedFailures:
         reason: "no info"
         fails:
             - 'after the load: no info at "<label>A</label>"'
-    cells:
-        ref: "#5444"
-        reason: "no info"
-        fails:
-            - 'after the load: no info at "<label>A</label>"'
 ```
 
 ```yaml case
@@ -3564,11 +3559,6 @@ expectedFailures:
         reason: "no info"
         fails:
             - 'no info at "<title>A</title>"'
-    cells:
-        ref: "#5444"
-        reason: "no info"
-        fails:
-            - 'no info at "<title>A</title>"'
 ```
 
 ```yaml case
@@ -3587,11 +3577,6 @@ expectedFailures:
         reason: "no info"
         fails:
             - 'after the load: no info at "<title>A</title>"'
-    cells:
-        ref: "#5444"
-        reason: "no info"
-        fails:
-            - 'after the load: no info at "<title>A</title>"'
 ```
 
 ```yaml case
@@ -3601,11 +3586,6 @@ expect: { shows: "[graph] B", diagnostics: [{ level: info, marks: "<shortDescrip
 expectedFailures:
     js:
         ref: "#5443"
-        reason: "no info"
-        fails:
-            - 'after the load: no info at "<shortDescription>A</shortDescription>"'
-    cells:
-        ref: "#5444"
         reason: "no info"
         fails:
             - 'after the load: no info at "<shortDescription>A</shortDescription>"'
@@ -3640,11 +3620,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0203 at "<when>$mi = x</when>"'
             - 'unexpected warning doenet-w0203 at "<when>$mi = y</when>"'
             - "after step 2 (submit): shows"
-    cells:
-        ref: "#5444"
-        reason: "no info"
-        fails:
-            - 'no info at "<when>$mi = x</when>"'
 ```
 
 ```yaml case
@@ -3663,11 +3638,6 @@ expectedFailures:
             - "after the load: shows"
             - "after the load: renders t: heading"
             - "after the load: renders t: title"
-            - 'after the load: no info at "<title>A</title>"'
-    cells:
-        ref: "#5444"
-        reason: "no info"
-        fails:
             - 'after the load: no info at "<title>A</title>"'
 ```
 
@@ -3700,11 +3670,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no info at "<caption>A</caption>"'
-    cells:
-        ref: "#5444"
-        reason: "no info"
-        fails:
-            - 'after the load: no info at "<caption>A</caption>"'
 ```
 
 ```yaml case
@@ -3722,12 +3687,6 @@ expectedFailures:
         fails:
             - 'after the load: no info at "<math format=\"latex\">\\begin{bmatrix}1 & 2\\\\3 & 4\\end{bmatrix}</math>"'
             - 'after the load: unexpected warning doenet-w0194 at "<matrix name=\"M\"><math format=\"latex\">\\begin{bmatrix}1 & 2\\\\3 & 4\\end{bmatrix}</math><math format=\"latex\">\\begin{bmatrix}5 & 6\\\\7 & 8\\end{bmatrix}</math></matrix>"'
-    cells:
-        ref: "#5444"
-        reason: "a warning at the matrix"
-        fails:
-            - 'after the load: no info at "<math format=\"latex\">\\begin{bmatrix}1 & 2\\\\3 & 4\\end{bmatrix}</math>"'
-            - 'after the load: unexpected warning doenet-w0194 at "<matrix name=\"M\"><math format=\"latex\">\\begin{bmatrix}1 & 2\\\\3 & 4\\end{bmatrix}</math><math format=\"latex\">\\begin{bmatrix}5 & 6\\\\7 & 8\\end{bmatrix}</math></matrix>"'
 ```
 
 ```yaml case
@@ -3740,11 +3699,6 @@ expect: { showsOf: [{ name: p, shows: "A B C E A B C B" }], diagnostics: [{ leve
 expectedFailures:
     js:
         ref: "#5443"
-        reason: "no info"
-        fails:
-            - 'after the load: no info at "<title>D</title>"'
-    cells:
-        ref: "#5444"
         reason: "no info"
         fails:
             - 'after the load: no info at "<title>D</title>"'

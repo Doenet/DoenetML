@@ -15,8 +15,10 @@ spec! {
         expect { "s.title" = "Vectors", "p.title" = "Warm up", "u.title" = "Section 2" }
     }
 
+    // The earlier one is an info at it (REFERENCES-1.7, #5444).
     case "the last title is the division's" {
         doenet r#"<section name="s"><title>First</title><title>Second</title></section>"#;
+        diagnostics["cells-replaced-by-a-later-one"]
         expect { "s.title" = "Second" }
     }
 

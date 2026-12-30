@@ -2350,7 +2350,7 @@ const LOOKED_THROUGH: &[&str] = &[
 
 /// Whether `<{tag}>` holds blocks or a line of text: a table's part or a
 /// description does nothing directly in one.
-fn holds_content(tag: &str) -> bool {
+pub(crate) fn holds_content(tag: &str) -> bool {
     matches!(tag, "p" | "div" | "document")
         || ComponentType::from_tag(tag)
             .is_some_and(|ty| ty.def().list_item == Some(crate::components::ListItemRole::Section))

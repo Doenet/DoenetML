@@ -488,6 +488,7 @@ impl<'a> Outlining<'a> {
         self.settle_clones_outlined();
         crate::trace::span("inner inputs").run(|| self.add_inner_inputs());
         crate::trace::span("read once").run(|| self.mark_superseded());
+        self.report_superseded();
         self.count_gathered();
         self.settle_order_kinds();
     }
@@ -540,6 +541,165 @@ impl<'a> Outlining<'a> {
                 )));
             }
             tpl.superseded = superseded;
+        }
+    }
+
+    /// An info at each child written in place that a later one of its type
+    /// replaces (a second `<title>`), at load: writing another is how one
+    /// is replaced (REFERENCES-1.7, #5444). One a copy or an extend has
+    /// from its source, which the one written there replaces, gives none.
+    fn report_superseded(&mut self) {
+        let d = self.dast;
+        let mut seen = crate::fx::HashSet::default();
+        let mut infos = Vec::new();
+        for tpl in &self.settled.templates {
+            for parent in &tpl.elems {
+                // Text beside `<math>`s makes one value of them all (a
+                // matrix's `<math>`s around `+`): none is replaced.
+                let text_beside = parent.node != NodeId::NONE
+                    && d.kind(parent.node) == crate::dast::NodeKind::Element
+                    && d.children(parent.node).iter().any(|&c| {
+                        d.kind(c) == crate::dast::NodeKind::Text && !d.str(c).trim().is_empty()
+                    });
+                // A graph's `<xLabel>`s, and its `<yLabel>`s, one type
+                // apart by their tags: of each, the last is drawn.
+                if parent.component_type.resolve_prop("xLabel").is_some() {
+                    for axis in ["xLabel", "yLabel"] {
+                        let written: Vec<NodeId> = parent
+                            .children
+                            .iter()
+                            .filter_map(|c| match *c {
+                                Child::Elem(k) => Some(&tpl.elems[k.index()]),
+                                _ => None,
+                            })
+                            .filter(|el| {
+                                el.node != NodeId::NONE
+                                    && !el.cloned
+                                    && d.kind(el.node) == crate::dast::NodeKind::Element
+                                    && d.str(el.node) == axis
+                            })
+                            .map(|el| el.node)
+                            .collect();
+                        if let [earlier @ .., _] = &written[..] {
+                            for &n in earlier {
+                                if seen.insert(n) {
+                                    infos.push((n, axis));
+                                }
+                            }
+                        }
+                    }
+                }
+                // One that every case of a later `<conditionalContent>`
+                // replaces, an `<else>` among them, whichever is shown.
+                if parent.node != NodeId::NONE
+                    && d.kind(parent.node) == crate::dast::NodeKind::Element
+                {
+                    let read_once = parent.component_type.def().read_once;
+                    let kids = d.children(parent.node);
+                    let element = |n: NodeId, tag: &str| {
+                        d.kind(n) == crate::dast::NodeKind::Element && d.str(n) == tag
+                    };
+                    for (i, &cc) in kids.iter().enumerate() {
+                        if !element(cc, "conditionalContent")
+                            || d.attr_peek(cc, "condition").is_some()
+                        {
+                            continue;
+                        }
+                        let branches: Vec<NodeId> = d
+                            .children(cc)
+                            .iter()
+                            .copied()
+                            .filter(|&b| d.kind(b) == crate::dast::NodeKind::Element)
+                            .collect();
+                        // An `<else>` is read as a `<case>` with no condition.
+                        let otherwise = |b: NodeId| {
+                            element(b, "else")
+                                || (element(b, "case") && d.attr_peek(b, "condition").is_none())
+                        };
+                        if !branches.iter().any(|&b| otherwise(b))
+                            || !branches
+                                .iter()
+                                .all(|&b| element(b, "case") || element(b, "else"))
+                        {
+                            continue;
+                        }
+                        for tag in ["title", "label", "shortDescription", "caption"] {
+                            let Some(ty) = ComponentType::from_tag(tag) else {
+                                continue;
+                            };
+                            if !read_once.contains(&ty)
+                                || !branches.iter().all(|&b| {
+                                    // A case's content, in the group it is
+                                    // read into.
+                                    d.children(b).iter().any(|&k| {
+                                        element(k, tag)
+                                            || (element(k, "group")
+                                                && d.children(k).iter().any(|&g| element(g, tag)))
+                                    })
+                                })
+                            {
+                                continue;
+                            }
+                            for &n in &kids[..i] {
+                                if element(n, tag) && d.copy_kind(n).is_none() && seen.insert(n) {
+                                    infos.push((n, tag));
+                                }
+                            }
+                        }
+                    }
+                }
+                for c in &parent.children {
+                    let Child::Elem(e) = *c else { continue };
+                    if !tpl.superseded.contains(&e) {
+                        continue;
+                    }
+                    let el = &tpl.elems[e.index()];
+                    // Written in place as an element, not a reference.
+                    if el.node == NodeId::NONE
+                        || el.cloned
+                        || d.kind(el.node) != crate::dast::NodeKind::Element
+                    {
+                        continue;
+                    }
+                    let tag = el.component_type.tag();
+                    if text_beside && tag == "math" {
+                        continue;
+                    }
+                    // A label for another, or placed at an anchor, is drawn
+                    // where it is: none replaces it. Nor does one in what
+                    // has no label, title or description of its own (a
+                    // label in a graph, a short description in a
+                    // paragraph): it is drawn there, or a stray.
+                    if tag == "label"
+                        && (d.attr_peek(el.node, "for").is_some()
+                            || d.attr_peek(el.node, "anchor").is_some())
+                    {
+                        continue;
+                    }
+                    if matches!(tag, "label" | "title" | "caption")
+                        && parent.component_type.resolve_prop(tag).is_none()
+                    {
+                        continue;
+                    }
+                    if tag == "shortDescription"
+                        && crate::compile::stages::lint::holds_content(parent.component_type.tag())
+                    {
+                        continue;
+                    }
+                    if seen.insert(el.node) {
+                        infos.push((el.node, tag));
+                    }
+                }
+            }
+        }
+        for (node, tag) in infos {
+            let mut d = crate::Diagnostic::info(
+                "cells-replaced-by-a-later-one",
+                Some(node),
+                format!("This `<{tag}>` isn't used: a later one written beside it replaces it."),
+            );
+            d.args = crate::diagnostics::texts(vec![("componentType", tag.to_string())]);
+            self.ar.report(d);
         }
     }
 
