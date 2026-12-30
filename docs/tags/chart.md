@@ -1825,8 +1825,8 @@ smaller than the one before it. One, a whole number from 1 to 1000, is how many 
 cut the range of the values into (one alone for values too close together to cut), or, when they are all the same, a range between round numbers that
 holds the value. With no `bins`, the chart picks round numbers to cut at. Unless `bins` says the cut
 points, every value is in a bin, however close the values are to each other. A value on a cut point
-is in the bin that starts there, and with `closed="right"` in the one that ends there; the first and
-the last cut point are in the first and the last bin either way.
+is in the bin that starts there, or in the last bin when none does; with `closed="right"` it is in the
+one that ends there, or in the first (binCounts.counts).
 
 The vertical axis starts at 0, unless `yMin` is written, and counts in whole numbers, unless a bound written isn't whole (chart.axes). The horizontal
 one runs from the first cut point to the last, or around them when they are all the same, unless
@@ -1917,10 +1917,14 @@ name: a value on a cut point is in the bin that starts there, or with closed rig
 doenetML: |
     <chart name="l" type="histogram" bins="0 5 10">0 5 10</chart>
     <chart name="r" type="histogram" bins="0 5 10" closed="right">0 5 10</chart>
+    <chart name="e" type="histogram" bins="0 5 5">5</chart>
+    <chart name="f" type="histogram" bins="0 0 5" closed="right">0</chart>
 expect:
     renders:
         l: { kind: chart, bars: [{ y: [0, 1] }, { y: [0, 2] }] }
         r: { kind: chart, bars: [{ y: [0, 2] }, { y: [0, 1] }] }
+        e: { kind: chart, bars: [{ y: [0, 0] }, { y: [0, 1] }] }
+        f: { kind: chart, bars: [{ y: [0, 1] }, { y: [0, 0] }] }
 ```
 
 ```yaml case
