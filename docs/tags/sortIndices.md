@@ -58,6 +58,15 @@ expect: { shows: "3, 2, 1 2, 1 2, 3, 1 3, 2, 1" }
 ```
 
 ```yaml case
+name: plain text with type boolean or number is read as it, beside a list too
+principle: [TYPES-2.6, LISTS-2.5]
+doenetML: |
+    <setup><list name="n" type="number">30 10</list></setup>
+    <p><sortIndices type="boolean">true false true</sortIndices>|<sortIndices type="number">$n 5</sortIndices></p>
+expect: { shows: "2, 1, 3|3, 2, 1" }
+```
+
+```yaml case
 name: points are ordered by a coordinate, or by sortByProp
 doenetML: |
     <p><sortIndices><point>(3,0)</point><point>(1,2)</point></sortIndices></p>
