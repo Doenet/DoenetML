@@ -33,7 +33,7 @@ following the instructions in `packages/prefigure/README.md`.
 
 ## Never Versioned
 
-Most `@doenet/*` packages are **internal**: their source is bundled into `@doenet/doenetml`, so a change to any of them rides out under `@doenet/doenetml`'s version. **Never list an internal package in a changeset** — not even when the files that changed are its own.
+Most `@doenet/*` packages are **internal**: the source of most of them is bundled into `@doenet/doenetml`, so a change to one of those rides out under `@doenet/doenetml`'s version. **Never list an internal package in a changeset** — not even when the files that changed are its own.
 
 Rather than enumerate them — the list grows — invert it. **Exactly six packages are published from `main`**, and every other `@doenet/*` package is internal:
 
@@ -44,9 +44,9 @@ Rather than enumerate them — the list grows — invert it. **Exactly six packa
 - `@doenet/vscode-extension` / `doenet-vscode-extension`
 - `@doenet/prefigure` (published, but never listed in a changeset — see above)
 
-So `@doenet/i18n`, `@doenet/utils`, `@doenet/parser`, `@doenet/ui-components`, `@doenet/static-assets`, `@doenet/lsp-tools`, `@doenet/lsp`, `@doenet/codemirror`, `@doenet/virtual-keyboard`, `@doenet/doenetml-worker`, `@doenet/doenetml-worker-javascript`, `@doenet/debug-hooks` and the rest never appear in a changeset. A change to any of them is a change to `@doenet/doenetml` — and, when it is a change to what the core computes (credit, diagnostics, saved state), to `@doenet/doenetml-headless` as well, which bundles the core; list it when its users would notice.
+So `@doenet/i18n`, `@doenet/utils`, `@doenet/parser`, `@doenet/ui-components`, `@doenet/static-assets`, `@doenet/lsp-tools`, `@doenet/lsp`, `@doenet/codemirror`, `@doenet/virtual-keyboard`, `@doenet/doenetml-worker`, `@doenet/doenetml-worker-javascript`, `@doenet/debug-hooks` and the rest never appear in a changeset. A change to any that `@doenet/doenetml` bundles is a change to `@doenet/doenetml` — and, when it is a change to what the core computes (credit, diagnostics, saved state), to `@doenet/doenetml-headless` as well, which bundles the core; list it when its users would notice.
 
-Don't infer "never published" from `"private": true` alone, and don't infer "published" from its absence. Most packages in this repo — including every published one (`@doenet/doenetml`, `@doenet/standalone`, `@doenet/doenetml-iframe`, `@doenet/doenetml-headless`, `@doenet/prefigure`) — carry `"private": true` at the root and are published anyway, because their Vite build runs `scripts/transform-package-json.ts` to emit a `dist/package.json` with no `private` flag at all.
+Don't infer "never published" from `"private": true` alone, and don't infer "published" from its absence. Most packages in this repo — including every published npm one (`@doenet/doenetml`, `@doenet/standalone`, `@doenet/doenetml-iframe`, `@doenet/doenetml-headless`, `@doenet/prefigure`) — carry `"private": true` at the root and are published anyway, because their Vite build runs `scripts/transform-package-json.ts` to emit a `dist/package.json` with no `private` flag at all.
 
 **The reliable signal** is where the package is published from. It appears in the publish targets in `.github/workflows/publish.yml` (`npm run build -w packages/doenetml -w packages/standalone -w packages/doenetml-iframe -w packages/doenetml-headless`, plus `@doenet/vscode-extension`, which publishes `doenet-vscode-extension`), or has a publish workflow of its own (`publish-prefigure.yml`).
 
