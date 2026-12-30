@@ -463,15 +463,6 @@ steps:
 name: parallel and perpendicular to a ray, and parallel to a segment
 doenetML: <graph><ray name="r" endpoint="(0,0)" through="(1,2)"/><line name="a" through="(1,2)" parallelTo="$r"/><line name="b" through="(1,2)" perpendicularTo="$r"/><lineSegment name="s" endpoints="(0,0) (1,3)"/><line name="c" parallelTo="$s"/></graph>
 expect: { references: [{ ref: $a.slope, value: 2 }, { ref: $b.slope, value: -0.5 }, { ref: $c.slope, value: 3 }] }
-expectedFailures:
-    cells:
-        ref: "#5794"
-        reason: "a ray gives no direction"
-        fails:
-            - 'after the load: $a.slope is'
-            - 'after the load: $b.slope is'
-            - 'after the load: unexpected warning doenet-w0203 at "$r"'
-            - 'after the load: unexpected warning doenet-w0203 at "$r"'
 ```
 
 ### line.overspecified: what two points leave unused is ignored, with a warning
@@ -1951,16 +1942,6 @@ steps:
     - { do: drag, name: E, to: [2, 1], expect: { references: [{ ref: $o.slope, value: -2 }] } }
     - { do: drag, name: l2, to: [2, 3], expect: { references: [{ ref: $l.slope, value: 1 }, { ref: $k.slope, value: -1 }] } }
     - { do: drag, name: k2, to: [2, 4], expect: { references: [{ ref: $l.slope, value: -0.5 }, { ref: $k.slope, value: 2 }] } }
-expectedFailures:
-    cells:
-        ref: "#5794"
-        reason: "a ray gives no direction"
-        fails:
-            - 'unexpected warning doenet-w0203 at "$r"'
-            - 'after step 3 (drag): $l.slope is'
-            - 'after step 3 (drag): $k.slope is'
-            - 'after step 4 (drag): $l.slope is'
-            - 'after step 4 (drag): $k.slope is'
 ```
 
 ```yaml case
