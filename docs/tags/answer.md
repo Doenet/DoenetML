@@ -508,6 +508,32 @@ steps:
     - { do: submit, name: a, expect: { shows: "[answer] 0 | y | 3 - x" } }
 ```
 
+```yaml case
+name: a conditional written in an answer or an award is the case it shows
+principle: CHOICES-1.8
+doenetML: |
+    <booleanInput name="b"/>
+    <answer name="a1"><conditionalContent><case condition="$b">2x</case><else>7</else></conditionalContent></answer>
+    <answer name="a2"><award><conditionalContent><case condition="$b">2x</case><else>7</else></conditionalContent></award></answer>
+    <p name="p">$a1.creditAchieved $a2.creditAchieved</p>
+expect: {}
+steps:
+    - { do: typeMath, name: a1, value: "7", expect: {} }
+    - { do: submit, name: a1, expect: { showsOf: [{ name: p, shows: "1 0" }] } }
+    - { do: typeMath, name: a2, value: "2x", expect: {} }
+    - { do: submit, name: a2, expect: { showsOf: [{ name: p, shows: "1 0" }] } }
+    - { do: setBoolean, name: b, value: true, expect: {} }
+    - { do: submit, name: a2, expect: { showsOf: [{ name: p, shows: "1 1" }] } }
+expectedFailures:
+    cells:
+        ref: "#5218"
+        reason: "a conditional there is refused"
+        fails:
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a1\">'
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a2\">'
+            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
+```
+
 ### answer.text-response: a text answer compares the response trimmed, its runs of spaces one space
 
 **Statement.** In a text answer, the response is compared with the award's text as two texts are
@@ -900,6 +926,28 @@ steps:
     - { do: choose, name: a, index: 1, expect: {} }
     - { do: click, name: first, expect: {} }
     - { do: choose, name: a, index: 2, expect: { showsOf: [{ name: p, shows: "«a»" }] } }
+```
+
+```yaml case
+name: an answer's choice disabled by a reference can be chosen while it isn't disabled
+principle: ATTRIBUTES-1.2
+doenetML: |
+    <booleanInput name="z"/>
+    <answer name="a"><choice name="c" disabled="$z">p</choice><choice credit="1">q</choice></answer>
+    <p name="p">$a.currentResponse $c.disabled</p>
+expect:
+    showsOf: [{ name: p, shows: "＿ false" }]
+steps:
+    - { do: choose, name: a, text: p, expect: { showsOf: [{ name: p, shows: "p false" }] } }
+    - { do: setBoolean, name: z, value: true, expect: { showsOf: [{ name: p, shows: "p true" }] } }
+expectedFailures:
+    cells:
+        ref: "#4874"
+        reason: "a reference or a comparison in a choice's `disabled` is refused"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error doenet-e0090 at "<answer name=\"a\">'
+            - 'after step 1 (choose): Error: "a" is a <_error>: a choose step chooses in a choice input'
 ```
 
 ### answer.when-condition: a `<when>` written in an answer, or in an award alone, is the award's condition
@@ -3254,6 +3302,28 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0071 at "<answer expandOnCompare simplifyOnCompare=\"full\"><label>b</label><award>x</award><award credit=\"0.5\">y</award></answer>"'
 ```
 
+```yaml case
+name: simplifyOnCompare on an answer counts when one of its awards compares symbolically
+principle: DIAGNOSTICS-2.1
+doenetML: |
+    <answer name="a" symbolicEquality simplifyOnCompare="normalizeOrder">
+      <mathInput name="i"/>
+      <award><when>$i = 2x</when></award>
+      <award credit="0" symbolicEquality="false"><when>$i = 3x</when></award>
+    </answer>
+    <p name="p">$a.creditAchieved</p>
+expect: {}
+steps:
+    - { do: typeMath, name: i, value: "x*2", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "1" }] } }
+expectedFailures:
+    cells:
+        ref: "#5220"
+        reason: "a false warning at `simplifyOnCompare`"
+        fails:
+            - 'unexpected warning doenet-w0071 at "simplifyOnCompare=\"normalizeOrder\""'
+```
+
 ### answer.match-partial: `matchPartial` gives credit for the part of a response that matches
 
 **Statement.** With `matchPartial`, written on the answer, an award or the award's `<when>`
@@ -4385,7 +4455,7 @@ expect:
   showsOf: [{ name: p, shows: "＿⟦⟧" }, { name: q, shows: "0" }]
   diagnostics:
     - { level: error, marks: $r }
-    - { level: error, marks: $r, occurrence: 2 }
+    - { level: error, marks: $r }
 expectedFailures:
     js:
         ref: "#2847"
@@ -4539,6 +4609,34 @@ steps:
     - { do: submit, name: l, expect: { showsOf: [{ name: c, shows: "0.5" }] } }
     - { do: typeMath, name: p2, value: "2", expect: {} }
     - { do: submit, name: l, expect: { showsOf: [{ name: c, shows: "1" }] } }
+```
+
+```yaml case
+name: products written side by side in a list are each an entry
+principle: LISTS-1.6
+doenetML: |
+    <setup>
+      <list type="number" name="products">$x$y $z$w</list>
+      <list type="number" name="right">$t[1]$f[1] $t[2]$f[2]</list>
+      <list type="number" name="t">10 20</list>
+      <list type="number" name="f">3 5</list>
+    </setup>
+    <mathInput name="x" forAnswer="$a"/> <mathInput name="y" forAnswer="$a"/>
+    <mathInput name="z" forAnswer="$a"/> <mathInput name="w" forAnswer="$a"/>
+    <answer name="a"><award><when unorderedCompare matchPartial>$products = $right</when></award></answer>
+    <p name="p">$a.creditAchieved</p>
+expect: {}
+steps:
+    - { do: typeMath, name: x, value: "10", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "0" }] } }
+    - { do: typeMath, name: y, value: "3", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "0.5" }] } }
+expectedFailures:
+    cells:
+        ref: "#4885"
+        reason: "each reference is an entry of its own"
+        fails:
+            - "after step 2 (submit): p shows"
 ```
 
 ### answer.reading-settings: `splitSymbols` and `parseScientificNotation` say how an answer reads its text
@@ -5548,7 +5646,11 @@ input outside the answer, an input a `<repeat>` makes, by its iteration's path (
 in a case not shown, a missing response until the case is shown (TYPES-2.2). A response keeps its
 kind of value, through a submission and a reload: a `<label>` is its text, a matrix a matrix, an
 angle its angle, a subset of the reals its subset, a point its coordinates. A `<mathInput list>` or
-a `<choiceInput selectMultiple>` is one response holding a list (ANSWERS-1.2).
+a `<choiceInput selectMultiple>` is one response holding a list (ANSWERS-1.2), and so is a
+`<list>`, a `<sequence>`, or a property that is a list, named by a reference (`$l`, `$pl.vertices`)
+or written there: it counts once in `$a.numResponses`, not once for each entry, and when it is
+the only response, `$a.submittedResponse` is the whole list. Each component a `<repeat>` written
+there makes is a response of its own.
 
 ```yaml case
 name: an input a repeat in the answer makes is a response, through its iteration
@@ -5769,6 +5871,82 @@ expect:
     diagnostics:
         - { level: error, marks: "$a.currentResponses.c1[1]", code: doenet-e0101 }
         - { level: error, marks: "$c.currentResponses.c1[1]", code: doenet-e0101 }
+```
+
+```yaml case
+name: a list of texts or of booleans is recorded, by a reference or written there, and so is a list of points
+doenetML: |
+    <list type="text" name="l">a b</list> <list type="boolean" name="m">true false</list>
+    <graph><polyline name="pl" vertices="(1,2) (3,4)"/></graph>
+    <answer name="a"><award><when>true</when></award><considerAsResponses>$l</considerAsResponses></answer>
+    <answer name="b"><award><when>true</when></award><considerAsResponses>$pl.vertices</considerAsResponses></answer>
+    <answer name="c"><award><when>true</when></award><considerAsResponses>$m</considerAsResponses></answer>
+    <answer name="d"><award><when>true</when></award><considerAsResponses><list type="text">x y</list></considerAsResponses></answer>
+    <p name="p">$a.submittedResponses | $a.creditAchieved</p>
+    <p name="q">$b.submittedResponses | $b.creditAchieved</p>
+    <p name="r">$c.submittedResponses | $d.submittedResponses</p>
+expect: {}
+steps:
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "a, b | 1" }] } }
+    - { do: submit, name: b, expect: { showsOf: [{ name: q, shows: "(1, 2), (3, 4) | 1" }] } }
+    - { do: submit, name: c, expect: {} }
+    - { do: submit, name: d, expect: { showsOf: [{ name: r, shows: "true, false | x, y" }] } }
+expectedFailures:
+    cells:
+        ref: "#3412"
+        reason: "a list of texts or of booleans is refused as a response"
+        fails:
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\">'
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"c\">'
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"d\">'
+            - "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
+```
+
+```yaml case
+name: a list is one response holding the list, not one for each entry
+principle: ANSWERS-1.2
+doenetML: |
+    <graph><polyline name="pl" vertices="(1,2) (3,4)"/></graph><list name="l">1 2 3</list>
+    <answer name="a"><award><when>true</when></award><considerAsResponses>$pl.vertices</considerAsResponses></answer>
+    <answer name="b"><award><when>true</when></award><considerAsResponses>$l</considerAsResponses></answer>
+    <p name="p">$a.numResponses $b.numResponses|$a.submittedResponse|$b.submittedResponse</p>
+expect: { showsOf: [{ name: p, shows: "1 1|＿|＿" }] }
+steps:
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "1 1|(1, 2), (3, 4)|＿" }] } }
+    - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "1 1|(1, 2), (3, 4)|1, 2, 3" }] } }
+expectedFailures:
+    js:
+        ref: "#5663"
+        reason: "each entry is a response of its own"
+        fails:
+            - "after the load: p shows"
+            - "after step 1 (submit): p shows"
+            - "after step 2 (submit): p shows"
+```
+
+```yaml case
+name: a sequence is one response holding its list
+principle: [ANSWERS-1.2, LISTS-1.2]
+doenetML: |
+    <sequence name="s" from="1" to="3"/>
+    <answer name="a"><award><when>true</when></award><considerAsResponses>$s</considerAsResponses></answer>
+    <answer name="b"><award><when>true</when></award><considerAsResponses><sequence from="4" to="5"/></considerAsResponses></answer>
+    <p name="p">$a.numResponses $b.numResponses</p><p name="q">$a.submittedResponse|$b.submittedResponse</p>
+expect: { showsOf: [{ name: p, shows: "1 1" }, { name: q, shows: "＿|＿" }] }
+steps:
+    - { do: submit, name: a, expect: { showsOf: [{ name: q, shows: "1, 2, 3|＿" }] } }
+    - { do: submit, name: b, expect: { showsOf: [{ name: q, shows: "1, 2, 3|4, 5" }] } }
+expectedFailures:
+    js:
+        ref: "#5663, #5670"
+        reason: "each number is a response, and `submittedResponse` is an error"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - 'unexpected error  at "$a.submittedResponse"'
+            - 'unexpected error  at "$b.submittedResponse"'
+            - "after step 1 (submit): q shows"
+            - "after step 2 (submit): q shows"
 ```
 
 ### answer.for-answer: an input written elsewhere with `forAnswer` is one of the answer's responses
@@ -7256,6 +7434,30 @@ steps:
     - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 0 }] } }
 ```
 
+```yaml case
+name: a choice's credit may be a comparison with <= or >=
+principle: DIAGNOSTICS-2.1
+doenetML: |
+    <number name="d">0.2</number>
+    <answer name="a"><choice credit="$d <= 0.25">near</choice><choice credit="$d > 0.25">far</choice></answer>
+    <answer name="c"><choice credit="$d >= 0.25">near</choice><choice credit="$d &lt;= 0.25">far</choice></answer>
+    <p name="p">$a.creditAchieved $c.creditAchieved</p>
+expect: {}
+steps:
+    - { do: choose, name: a, text: near, expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "1 0" }] } }
+    - { do: choose, name: c, text: far, expect: {} }
+    - { do: submit, name: c, expect: { showsOf: [{ name: p, shows: "1 1" }] } }
+expectedFailures:
+    cells:
+        ref: "#5223"
+        reason: "a false warning at each `<=` and `>=`"
+        fails:
+            - 'unexpected warning cells-bad-math at "<choice credit=\"$d <= 0.25\">'
+            - 'unexpected warning cells-bad-math at "<choice credit=\"$d >= 0.25\">'
+            - 'unexpected warning cells-bad-math at "<choice credit=\"$d &lt;= 0.25\">'
+```
+
 ### answer.choice-response: a choice answer's response is the text of the choice chosen
 
 **Statement.** A choice answer has one response, its choice input (ANSWERS-1.2): the text of the
@@ -7309,6 +7511,32 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after step 1 (choose): shows"
+```
+
+```yaml case
+name: the response equals a text from elsewhere, one written beside it, and the text named in the choice chosen
+principle: ANSWERS-1.2
+doenetML: |
+    <answer name="a"><choice credit="1"><text name="t1">red</text></choice><choice><text>blue</text></choice></answer>
+    <text name="u">red</text>
+    <p name="p"><boolean>$a.submittedResponse = $t1</boolean> <boolean>$a.submittedResponse = $u</boolean> <boolean>$a.submittedResponse = <text>red</text></boolean></p>
+    <p name="q"><conditionalContent><case condition="$a.submittedResponse = $u">yes</case><else>no</else></conditionalContent></p>
+expect:
+    showsOf: [{ name: p, shows: "false false false" }, { name: q, shows: "no" }]
+steps:
+    - { do: choose, name: a, text: red, expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "true true true" }, { name: q, shows: "yes" }] } }
+expectedFailures:
+    cells:
+        ref: "#4487"
+        reason: "comparing the response with a text is refused"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - 'unexpected error cells-unsupported at "<boolean>'
+            - 'unexpected error cells-unsupported at "<conditionalContent>'
+            - "after step 2 (submit): p shows"
+            - "after step 2 (submit): q shows"
 ```
 
 ### answer.credit-by-attempt: `creditByAttempt` lowers the credit after incorrect submissions

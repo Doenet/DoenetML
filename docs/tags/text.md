@@ -512,8 +512,11 @@ expectedFailures:
 **Statement.** A text whose content is written characters, or nothing, takes a change: an input
 bound to it sets it (INTERACTION-1.1), as an `<updateValue>` does (ACTIONS-1.2), and a reload keeps
 it (SAVING-2.1). A text whose whole content is one text, written there or a reference to one,
-passes the change on to it (INTERACTION-1.2). A text of several pieces takes no change and snaps
-back (INTERACTION-2.2), and so does a `fixed` one (INHERITANCE-1.1).
+passes the change on to it (INTERACTION-1.2). A text whose whole content is one list passes each item
+its part of the change, split at the commas outside brackets, as `$t.list` is (text.list). The list is
+set as a whole: a change of another count, also for a list of its own entries, or with a part an item
+can't take, snaps back (INTERACTION-1.3). A text of several pieces takes no change and snaps back
+(INTERACTION-2.2), and so does a `fixed` one (INHERITANCE-1.1).
 
 ```yaml case
 name: a text written in place or empty takes a change, and a reload keeps it
@@ -560,4 +563,51 @@ steps:
           shows: "[b] b [b] out [out]"
           references:
               - { ref: $inner, value: out }
+```
+
+```yaml case
+name: a text that is one list, or a reference to one, passes each item its part, split at the commas outside brackets, and an entry of another count snaps back, through a reload
+principle: INTERACTION-1.3
+doenetML: |
+    <list name="l" type="text">a b</list><text name="t">$l</text><textInput name="ti">$t</textInput>
+    <text name="w"><list name="k" type="text">p q</list></text><textInput name="wi">$w</textInput>
+expect: { shows: "a, b a, b [a, b] p, q [p, q]" }
+steps:
+    - { do: typeText, name: ti, value: "c, d", expect: { shows: "c, d c, d [c, d] p, q [p, q]" } }
+    - { do: typeText, name: ti, value: e, expect: { shows: "c, d c, d [c, d] p, q [p, q]" } }
+    - { do: typeText, name: ti, value: "f, g, h", expect: { shows: "c, d c, d [c, d] p, q [p, q]" } }
+    - { do: typeText, name: wi, value: "r, s", expect: { shows: "c, d c, d [c, d] r, s [r, s]", references: [{ ref: "$k[2]", value: s }] } }
+    - { do: reload, expect: { shows: "c, d c, d [c, d] r, s [r, s]", references: [{ ref: "$l[1]", value: c }] } }
+expectedFailures:
+    cells:
+        ref: "#5598"
+        reason: "every entry snaps back"
+        fails:
+            - 'after step 1 (typeText): shows'
+            - 'after step 2 (typeText): shows'
+            - 'after step 3 (typeText): shows'
+            - 'after step 4 (typeText): shows'
+            - 'after step 4 (typeText): $k[2] is'
+            - 'after step 5 (reload): shows'
+            - 'after step 5 (reload): $l[1] is'
+```
+
+```yaml case
+name: a comma in brackets doesn't split what is typed for a text that is a list
+principle: INTERACTION-1.3
+doenetML: <list name="l" type="text">a b</list><text name="t">$l</text><textInput name="ti">$t</textInput><p name="p">$l[1]|$l[2]</p>
+expect: { showsOf: [{ name: p, shows: "a|b" }] }
+steps:
+    - { do: typeText, name: ti, value: "(f,g), h", expect: { showsOf: [{ name: p, shows: "(f,g)|h" }] } }
+expectedFailures:
+    js:
+        ref: "#5598"
+        reason: "split at every comma, so it snaps back"
+        fails:
+            - 'after step 1 (typeText): p shows'
+    cells:
+        ref: "#5598"
+        reason: "every entry snaps back"
+        fails:
+            - 'after step 1 (typeText): p shows'
 ```

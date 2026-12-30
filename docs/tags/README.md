@@ -167,10 +167,10 @@ when it isn't drawn, `radius`, `square`, `label`, `labelHasLatex` and `style`. A
 one per label drawn, each with its `swatch` (`line`, `marker` or `rectangle`), `label`,
 `labelHasLatex` and `style` (the swatch's colors, width, dash, marker shape and size, fill). A
 `<graph>` drawn outside a graph is described itself: `kind`, its
-bounds `xMin`, `xMax`, `yMin`, `yMax`, `xAxis`, `yAxis`, `xTicks`, `yTicks`, `xTickLabels`,
+bounds `xMin`, `xMax`, `yMin`, `yMax`, `xAxis`, `yAxis`, `xAxisPortion`, `yAxisPortion`, `xTicks`, `yTicks`, `xTickLabels`,
 `yTickLabels`, `xLabel`, `yLabel` (`""` on an axis not drawn) with `xLabelHasLatex`,
-`yLabelHasLatex`, `xLabelPosition`, `yLabelPosition`, `yLabelAlignment`, `grid`, `border`,
-`navigable` (not with `fixAxes`), `navigationBar`, `width` (`425px`), `aspectRatio`,
+`yLabelHasLatex`, `xLabelPosition`, `yLabelPosition`, `yLabelAlignment`, `grid`, `renderer`, `border`,
+`navigable` (not with `fixAxes`, nor when PreFigure draws it), `navigationBar`, `width` (`425px`), `aspectRatio`,
 `displayMode`, `horizontalAlign`, `description`, `shortDescription` and `decorative` (below); a
 graph drawn in a graph, by its `kind` alone. A
 `navigate` step pans or zooms a graph to new bounds, `to: [xMin, xMax, yMin, yMax]`; one the core
@@ -292,6 +292,17 @@ what a screen reader says at each mark (`spoken`), described in the principles' 
 ```yaml
 renders:
     c: { kind: chart, yRange: [0, 80], xNames: [North, South], bars: [{ y: [0, 41] }, { y: [0, 63] }] }
+```
+
+What PreFigure draws for a `<graph renderer="prefigure">` is described where the check says `kind:
+prefigure`: its `width` and `aspectRatio`, its `xRange` and `yRange`, its axes, their labels and its
+`grid`, the objects it `draws`, each with where it is and its style, and what a screen reader says as a
+reader steps through it (`spoken`), described in the principles' README
+([Checks](../principles/README.md#checks)) (`src/test/principles/prefigureGraphs.ts`):
+
+```yaml
+renders:
+    g: { kind: prefigure, draws: [{ kind: point, at: [1, 2] }], spoken: { about: 1, text: A point } }
 ```
 
 A `<sideBySide>` is described by its layout, as percentages of the width: `widths` (one per
@@ -535,8 +546,9 @@ The features of the case format a row may name, as `open: needs a format feature
 - `a step that switches an endpoint`: a reader's click that opens or closes an `<endpoint>` written
   with `switchable`, which its `open` reports.
 - `statistics over draws`: a check of how values drawn at random are distributed, over many
-  variants or many draws, which a case can't make: it checks only that each draw is one the
-  statement allows.
+  variants or many draws. A case can count how often a pick comes up among a few hundred
+  selections of one document, within a range that chance leaves less than once in 100,000
+  (CHOICES-2.4); the rows that still name this wait to be screened again, or need more draws.
 - `a drag of one vertex of a polygon or an endpoint of a segment`: a drag step that moves one
   vertex of a `<polygon>` or `<polyline>`, or one endpoint of a `<lineSegment>`. The `drag` step
   now has it (`part` a vertex's number, from 1); it stays listed while screening records name it,

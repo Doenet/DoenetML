@@ -235,17 +235,247 @@ expect:
 
 ### section.as-list: `asList` lays a section's sections out as a list
 
-**Statement.** A section with `asList` shows the sections in it as the items of a list, with its
-`<introduction>` and its `<conclusion>`. In a `<problems>`, which is such a section, a paragraph
-written beside the problems isn't drawn, with a warning at it (DIAGNOSTICS-2.1); nor is one on a
-`<page>` there (page.transparent, whose cases check both). What becomes of other content beside the
-problems, or of a paragraph in another section with `asList`, isn't stated. `asList` is the section's
+**Statement.** A section with `asList`, which a `<problems>` is, shows the sections and problems in
+it as the items of a list, with its title, its `<introduction>` and its `<conclusion>`. Another
+titled block, such as an `<aside>`, a `<definition>` or an `<objectives>`, is an item too, numbered
+with the problems (PROPERTIES-2.2). So is a section or a block that a `<group>`, a `<repeat>`, a
+`<select>` or a `<conditionalContent>` puts there, or one in a `<page>` or a `<cascade>` there.
+Other content in it isn't drawn, with a warning at it (DIAGNOSTICS-2.1), such as a paragraph, a
+graph, a list, a math or a reference to one; for loose text, the warning is at the tag it is in.
+That holds on a `<page>` (page.transparent) and in a `<cascade>` there too, and for content that is
+hidden anyway: the warning doesn't depend on `hide`. A tag that may stand in any section and never
+draws there has no warning: a `<setup>`, a `<styleDefinition>`, a `<variantControl>`, an action that
+something triggers. Not stated yet: whether a `<proof>` in the list is a numbered item, whether a
+step of a `<cascade>` there that isn't drawn, such as a paragraph with an answer, still holds back
+the next one, and whether a `<cascadeMessage>` in such a cascade shows. `asList` is the section's
 own attribute, not the one `displayWithCommas` replaced (LISTS-1.1), and gives no warning.
 
 ```yaml case
 name: a list of problems shows its introduction and its conclusion
 doenetML: <problems><introduction><p>i</p></introduction><problem><p>a</p></problem><conclusion><p>c</p></conclusion></problems>
 expect: { shows: i a c }
+```
+
+```yaml case
+name: a graph, a list, a math, a reference and what a group holds, beside the problems of a list, aren't drawn, with a warning at each
+principle: DIAGNOSTICS-2.1
+doenetML: |
+    <setup><p name="q">Q</p></setup>
+    <problems name="s"><introduction>I</introduction><graph><point>(1,2)</point></graph><ol><li>o</li></ol><math>x</math><problem><p>a</p></problem>$q<group><p>g</p></group><conclusion>C</conclusion></problems>
+expect:
+    showsOf: [{ name: s, shows: I a C }]
+    diagnostics:
+        - { level: warning, marks: '<graph><point>(1,2)</point></graph>' }
+        - { level: warning, marks: '<ol><li>o</li></ol>' }
+        - { level: warning, marks: '<math>x</math>' }
+        - { level: warning, marks: '$q' }
+        - { level: warning, marks: '<p>g</p>' }
+expectedFailures:
+    js:
+        ref: "#5558"
+        reason: "no warning at what is left out"
+        fails:
+            - 'no warning at "<graph><point>(1,2)</point></graph>"'
+            - 'no warning at "<ol><li>o</li></ol>"'
+            - 'no warning at "<math>x</math>"'
+            - 'no warning at "$q"'
+            - 'no warning at "<p>g</p>"'
+    cells:
+        ref: "#5558"
+        reason: "no warning at what is left out"
+        fails:
+            - 'no warning at "<graph><point>(1,2)</point></graph>"'
+            - 'no warning at "<ol><li>o</li></ol>"'
+            - 'no warning at "<math>x</math>"'
+            - 'no warning at "$q"'
+            - 'no warning at "<p>g</p>"'
+```
+
+```yaml case
+name: loose text beside the problems of a list isn't drawn, with a warning at the list
+principle: DIAGNOSTICS-2.1
+doenetML: '<problems name="t">loose<problem><p>a</p></problem></problems>'
+expect: { shows: a, diagnostics: [{ level: warning, marks: '<problems name="t">loose<problem><p>a</p></problem></problems>' }] }
+expectedFailures:
+    js:
+        ref: "#5558"
+        reason: "no warning at what is left out"
+        fails:
+            - 'no warning at "<problems name=\"t\">loose<problem><p>a</p></problem></problems>"'
+    cells:
+        ref: "#5558"
+        reason: "no warning at what is left out"
+        fails:
+            - 'no warning at "<problems name=\"t\">loose<problem><p>a</p></problem></problems>"'
+```
+
+```yaml case
+name: in a section with asList, a paragraph, a graph and a math beside its sections aren't drawn, with a warning at each
+principle: DIAGNOSTICS-2.1
+doenetML: <section name="s" asList><p>stray</p><section><p>a</p></section><graph><point>(1,2)</point></graph><math>x</math><section><p>b</p></section></section>
+expect:
+    showsOf: [{ name: s, shows: a b }]
+    diagnostics:
+        - { level: warning, marks: '<p>stray</p>' }
+        - { level: warning, marks: '<graph><point>(1,2)</point></graph>' }
+        - { level: warning, marks: '<math>x</math>' }
+expectedFailures:
+    js:
+        ref: "#5558"
+        reason: "no warning at what is left out"
+        fails:
+            - 'no warning at "<p>stray</p>"'
+            - 'no warning at "<graph><point>(1,2)</point></graph>"'
+            - 'no warning at "<math>x</math>"'
+    cells:
+        ref: "#5558, #4092"
+        reason: "no warning at what is left out, and a deprecation warning meant for displayWithCommas"
+        fails:
+            - 'no warning at "<p>stray</p>"'
+            - 'no warning at "<graph><point>(1,2)</point></graph>"'
+            - 'no warning at "<math>x</math>"'
+            - 'unexpected warning doenet-w0108 at "asList"'
+```
+
+```yaml case
+name: loose text beside the sections of a section with asList isn't drawn, with a warning at the section
+principle: DIAGNOSTICS-2.1
+doenetML: '<section name="t" asList>loose<section><p>a</p></section></section>'
+expect: { showsOf: [{ name: t, shows: a }], diagnostics: [{ level: warning, marks: '<section name="t" asList>loose<section><p>a</p></section></section>' }] }
+expectedFailures:
+    js:
+        ref: "#5558"
+        reason: "no warning at what is left out"
+        fails:
+            - 'no warning at "<section name=\"t\" asList>loose<section><p>a</p></section></section>"'
+    cells:
+        ref: "#5558, #4092"
+        reason: "no warning at what is left out, and a deprecation warning meant for displayWithCommas"
+        fails:
+            - 'no warning at "<section name=\"t\" asList>loose<section><p>a</p></section></section>"'
+            - 'unexpected warning doenet-w0108 at "asList"'
+```
+
+```yaml case
+name: an aside in a list of problems is a numbered item, which opens
+principle: PROPERTIES-2.2
+doenetML: <problems name="s"><problem><p>a</p></problem><aside name="w"><title>T</title><p>h</p></aside><problem name="z"><p>b</p></problem></problems>
+expect: { showsOf: [{ name: s, shows: a T b }], renders: { w: { heading: "2. T" }, z: { heading: "3." } } }
+steps:
+    - { do: open, name: w, expect: { showsOf: [{ name: s, shows: a T h b }] } }
+expectedFailures:
+    cells:
+        ref: "#5657, #4091"
+        reason: "the aside is not drawn, and an item has no number"
+        fails:
+            - 's shows'
+            - 'renders w'
+            - 'renders z: heading'
+            - 'step 1'
+```
+
+```yaml case
+name: a definition, an example, a theorem, a note and an objectives in a list are items, counted with its problems
+principle: PROPERTIES-2.2
+doenetML: |
+    <problems name="s"><definition><p>d</p></definition><example><p>e</p></example><theorem><p>t</p></theorem><note><p>n</p></note><objectives><p>o</p></objectives><problem name="z"><p>a</p></problem></problems>
+    <p name="p">$z.sectionNumber</p>
+expect: { showsOf: [{ name: s, shows: d e t n o a }, { name: p, shows: "6" }] }
+```
+
+```yaml case
+name: a titled block in a group, a page or a cascade in a list is an item too
+principle: PROPERTIES-2.2
+doenetML: |
+    <problems name="s"><group><definition><p>d</p></definition></group><page><example><p>e</p></example></page><cascade><theorem><p>t</p></theorem></cascade><problem name="z"><p>a</p></problem></problems>
+    <p name="p">$z.sectionNumber</p>
+expect: { showsOf: [{ name: s, shows: d e t a }, { name: p, shows: "4" }] }
+expectedFailures:
+    cells:
+        ref: "#5633"
+        reason: "what a group puts in the list is not shown"
+        fails:
+            - 's shows'
+```
+
+```yaml case
+name: a paragraph and a math in a cascade in a list aren't drawn, with a warning at each
+principle: DIAGNOSTICS-2.1
+doenetML: <problems name="s"><cascade><p>q</p><problem><p>a</p></problem><math>x</math></cascade></problems>
+expect:
+    showsOf: [{ name: s, shows: a }]
+    diagnostics:
+        - { level: warning, marks: '<p>q</p>' }
+        - { level: warning, marks: '<math>x</math>' }
+expectedFailures:
+    js:
+        ref: "#5558"
+        reason: "no warning at what is left out"
+        fails:
+            - 'no warning at "<p>q</p>"'
+            - 'no warning at "<math>x</math>"'
+    cells:
+        ref: "#5658, #5558"
+        reason: "what should be left out is drawn, with no warning"
+        fails:
+            - 's shows'
+            - 'no warning at "<p>q</p>"'
+            - 'no warning at "<math>x</math>"'
+```
+
+```yaml case
+name: hidden content beside the problems of a list has the warning too, whether hide is written or comes from a value
+principle: DIAGNOSTICS-2.1
+doenetML: |
+    <setup><boolean name="b">true</boolean></setup>
+    <problems name="s"><p hide>h</p><graph hide><point>(1,2)</point></graph><problem><p>a</p></problem><p hide="$b">k</p></problems>
+expect:
+    showsOf: [{ name: s, shows: a }]
+    diagnostics:
+        - { level: warning, marks: '<p hide>h</p>' }
+        - { level: warning, marks: '<graph hide><point>(1,2)</point></graph>' }
+        - { level: warning, marks: '<p hide="$b">k</p>' }
+expectedFailures:
+    js:
+        ref: "#5558"
+        reason: "no warning at what is left out"
+        fails:
+            - 'no warning at "<p hide>h</p>"'
+            - 'no warning at "<graph hide><point>(1,2)</point></graph>"'
+            - 'no warning at "<p hide=\"$b\">k</p>"'
+    cells:
+        ref: "#5558"
+        reason: "no warning at what is left out"
+        fails:
+            - 'no warning at "<p hide>h</p>"'
+            - 'no warning at "<graph hide><point>(1,2)</point></graph>"'
+            - 'no warning at "<p hide=\"$b\">k</p>"'
+```
+
+```yaml case
+name: a title, and what draws nothing where it is written, have no warning in a list of problems
+doenetML: |
+    <setup><boolean name="b">false</boolean><number name="n">1</number></setup>
+    <problems name="s"><title>T</title><setup><number name="m">1</number></setup><styleDefinition styleNumber="4" lineColor="red"/><variantControl numVariants="3"/>
+      <!-- a comment -->
+      <problem><p>a</p></problem>
+      <updateValue target="$n" newValue="2" triggerWhen="$b"/><triggerSet triggerWhen="$b"><updateValue target="$m" newValue="2"/></triggerSet>
+    </problems>
+expect: { showsOf: [{ name: s, shows: T a }], diagnostics: [] }
+```
+
+```yaml case
+name: problems that a repeat, a select, a conditional or a group makes are items of the list
+doenetML: |
+    <problems name="s"><repeatForSequence to="2"><problem><p>x</p></problem></repeatForSequence><select><option><problem><p>s</p></problem></option></select><conditionalContent condition="true"><problem><p>c</p></problem></conditionalContent><group><problem><p>g</p></problem></group><problem name="p"><p>y</p></problem></problems>
+expect: { showsOf: [{ name: s, shows: x x s c g y }], renders: { p: { heading: "6." } } }
+expectedFailures:
+    cells:
+        ref: "#5633"
+        reason: "only the problem written in the list is shown"
+        fails:
+            - 's shows'
+            - 'renders p: heading'
 ```
 
 ```yaml case

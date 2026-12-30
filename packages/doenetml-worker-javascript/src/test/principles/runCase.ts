@@ -16,7 +16,8 @@
  * one component renders (`renders`: its element's props, described the
  * same way for every core, by `./graphics.ts` in a graph and for a graph
  * itself, by `./correctness.ts` outside one; a spreadsheet's, by
- * `./spreadsheets.ts`; a chart's, by `./charts.ts`), and what a
+ * `./spreadsheets.ts`; a chart's, by `./charts.ts`; a graph's that
+ * PreFigure draws, by `./prefigureGraphs.ts`), and what a
  * reference is, written where the document doesn't have it: each reference
  * check is declared to the core at the load (`references`) and read with
  * `showReference`, its value compared by `./values.ts`. A reload saves the state
@@ -55,6 +56,7 @@ import {
     UnboundDiffers,
 } from "./shows";
 import { chartFailures, isChartCheck } from "./charts";
+import { isPrefigureCheck, prefigureFailures } from "./prefigureGraphs";
 import {
     describeSpreadsheet,
     isSpreadsheetCheck,
@@ -1118,6 +1120,18 @@ async function check(
             // A check of a chart's drawing (`kind: chart`, `./charts.ts`).
             if (isChartCheck(want)) {
                 for (const difference of chartFailures(flatDast, idx, want)) {
+                    failures.push(`${when}: renders ${name}: ${difference}`);
+                }
+                continue;
+            }
+            // A check of a graph drawn by PreFigure (`kind: prefigure`,
+            // `./prefigureGraphs.ts`).
+            if (isPrefigureCheck(want)) {
+                for (const difference of prefigureFailures(
+                    flatDast,
+                    idx,
+                    want,
+                )) {
                     failures.push(`${when}: renders ${name}: ${difference}`);
                 }
                 continue;

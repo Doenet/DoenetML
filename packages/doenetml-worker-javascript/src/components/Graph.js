@@ -11,6 +11,10 @@ import {
     returnAxisLabelStateVariableDefinitions,
 } from "../utils/axisLabel";
 import {
+    returnAxisDisplayAttributes,
+    returnAxisDisplayStateVariableDefinitions,
+} from "../utils/axisDisplay";
+import {
     returnNumberDisplayAttributeComponentShadowing,
     returnNumberDisplayAttributes,
     returnNumberDisplayStateVariableDefinitions,
@@ -210,22 +214,7 @@ export default class Graph extends BlockComponent {
             defaultValue: false,
             public: true,
         };
-        attributes.displayXAxis = {
-            description: "Whether to display the x axis.",
-            createComponentOfType: "boolean",
-            createStateVariable: "displayXAxis",
-            defaultValue: true,
-            public: true,
-            forRenderer: true,
-        };
-        attributes.displayYAxis = {
-            description: "Whether to display the y axis.",
-            createComponentOfType: "boolean",
-            createStateVariable: "displayYAxis",
-            defaultValue: true,
-            public: true,
-            forRenderer: true,
-        };
+        Object.assign(attributes, returnAxisDisplayAttributes());
         attributes.addControls = {
             description: "Whether to render interactive zoom/pan controls.",
             createComponentOfType: "text",
@@ -954,6 +943,11 @@ export default class Graph extends BlockComponent {
                 };
             },
         };
+
+        Object.assign(
+            stateVariableDefinitions,
+            returnAxisDisplayStateVariableDefinitions(),
+        );
 
         stateVariableDefinitions.displayXAxisTickLabels = {
             description: "Whether x-axis tick labels are displayed.",

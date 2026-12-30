@@ -169,11 +169,14 @@ jobs:
 
                   # The wheel version is derived from packages/doenetml/package.json,
                   # so on a release it must equal the release tag — otherwise the
-                  # Python package would drift from @doenet/doenetml.
+                  # Python package would drift from @doenet/doenetml. Both are
+                  # compared in Python's spelling: the wheel of 0.8.0-alpha.1 is
+                  # 0.8.0a1, a prerelease that `pip` skips unless asked for it.
                   WHEEL_VERSION=$(python -c "import os,sys; print(os.path.basename(sys.argv[1]).split('-')[1])" "$WHEEL")
                   echo "Wheel version: $WHEEL_VERSION"
                   if [ -n "$RELEASE_VERSION" ]; then
-                      NORMALIZED="${RELEASE_VERSION#v}"
+                      python -m pip install --quiet packaging
+                      NORMALIZED=$(python -c "import sys; from packaging.version import Version; print(Version(sys.argv[1]))" "${RELEASE_VERSION#v}")
                       if [ "$WHEEL_VERSION" != "$NORMALIZED" ]; then
                           echo "Error: wheel version ($WHEEL_VERSION) does not match release tag ($NORMALIZED)." >&2
                           echo "Ensure packages/doenetml/package.json matches the release version." >&2

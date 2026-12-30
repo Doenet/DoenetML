@@ -320,6 +320,11 @@ export type GraphDescription = {
      * numbered. */
     xAxis?: boolean;
     yAxis?: boolean;
+    /** Which part of each axis is drawn, `full`, `positiveOnly` or
+     * `negativeOnly`; `undefined` when not sent. Says nothing of an axis
+     * that isn't drawn. */
+    xAxisPortion?: string;
+    yAxisPortion?: string;
     xTicks?: boolean;
     yTicks?: boolean;
     xTickLabels?: boolean;
@@ -338,6 +343,9 @@ export type GraphDescription = {
     yLabelAlignment: string;
     /** `none`, `medium`, `dense`, or the spacings `[dx, dy]`. */
     grid?: string | (number | null)[];
+    /** What draws it, `doenet` or `prefigure` (what PreFigure draws of it is
+     * `./prefigureGraphs.ts`'s). */
+    renderer: string;
     border?: boolean;
     /** Whether a reader can pan and zoom it, and whether the zoom buttons
      * are drawn. */
@@ -578,6 +586,8 @@ export const GRAPH_FIELDS = new Set([
     "yMax",
     "xAxis",
     "yAxis",
+    "xAxisPortion",
+    "yAxisPortion",
     "xTicks",
     "yTicks",
     "xTickLabels",
@@ -590,6 +600,7 @@ export const GRAPH_FIELDS = new Set([
     "yLabelPosition",
     "yLabelAlignment",
     "grid",
+    "renderer",
     "border",
     "navigable",
     "navigationBar",
@@ -1447,6 +1458,12 @@ function booleanSent(sent: unknown): boolean | undefined {
     return typeof sent === "boolean" ? sent : undefined;
 }
 
+/** The part of an axis drawn, as sent, `undefined` when a core doesn't send
+ * one. */
+function portionSent(sent: unknown): string | undefined {
+    return typeof sent === "string" ? sent : undefined;
+}
+
 /** A bound as sent: `null` when it is not a number, `undefined` when it
  * isn't sent. */
 function boundSent(sent: unknown): number | null | undefined {
@@ -1469,7 +1486,7 @@ function lowercase<T extends string | undefined>(
  * (`right`, `top`, `left`), as a point's `labelPosition` is. A reader can
  * pan and zoom unless `fixAxes` holds (a core sends it with `fixed` too),
  * and the zoom buttons are drawn when `showNavigation` holds (by default)
- * and `fixAxes` doesn't. A setting a core doesn't send (a bound, an axis,
+ * and `fixAxes` doesn't, neither in a graph PreFigure draws. A setting a core doesn't send (a bound, an axis,
  * the grid, the width) is `undefined`, so a check of it fails, saying it
  * isn't sent. */
 export function describeGraph(
@@ -1484,7 +1501,9 @@ export function describeGraph(
         drawn === true && typeof text === "string" ? text : "";
     const xLabel = axisLabel(xAxis, props.xLabel);
     const yLabel = axisLabel(yAxis, props.yLabel);
-    const fixAxes = props.fixAxes === true;
+    const renderer = props.renderer === "prefigure" ? "prefigure" : "doenet";
+    // PreFigure draws a picture, with no zoom buttons, which nothing pans.
+    const navigable = props.fixAxes !== true && renderer === "doenet";
     const grid = Array.isArray(props.grid)
         ? props.grid.map(numberOrNull)
         : lowercase(props.grid, undefined);
@@ -1496,6 +1515,8 @@ export function describeGraph(
         yMax: boundSent(props.yMax),
         xAxis,
         yAxis,
+        xAxisPortion: portionSent(props.xAxisPortion),
+        yAxisPortion: portionSent(props.yAxisPortion),
         xTicks: booleanSent(props.displayXAxisTicks),
         yTicks: booleanSent(props.displayYAxisTicks),
         xTickLabels: booleanSent(props.displayXAxisTickLabels),
@@ -1508,9 +1529,10 @@ export function describeGraph(
         yLabelPosition: lowercase(props.yLabelPosition, "top"),
         yLabelAlignment: lowercase(props.yLabelAlignment, "left"),
         grid,
+        renderer,
         border: booleanSent(props.showBorder),
-        navigable: !fixAxes,
-        navigationBar: props.showNavigation !== false && !fixAxes,
+        navigable,
+        navigationBar: props.showNavigation !== false && navigable,
         width: cssSize(props.width),
         aspectRatio: boundSent(props.aspectRatio),
         displayMode: lowercase(props.displayMode, undefined),

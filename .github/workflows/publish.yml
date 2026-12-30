@@ -79,13 +79,22 @@ jobs:
             - name: Update versions
               run: |
                   CURRENT_VERSION=$(node -p "require('./packages/doenetml/package.json').version")
-                  VERSION="${CURRENT_VERSION}-dev.${{ github.run_number }}"
+                  # On a prerelease, `dev` joins the identifiers it already
+                  # has: `0.8.0-alpha.1.dev.5` sorts between alpha.1 and
+                  # alpha.2. A second hyphen would not: semver reads
+                  # `0.8.0-alpha.1-dev.5` as `alpha`, `1-dev`, `5`, and
+                  # `1-dev`, not being a number, sorts above every alpha.N.
+                  if [[ "${CURRENT_VERSION}" == *-* ]]; then
+                      VERSION="${CURRENT_VERSION}.dev.${{ github.run_number }}"
+                  else
+                      VERSION="${CURRENT_VERSION}-dev.${{ github.run_number }}"
+                  fi
                   npm run version -- ${VERSION} --no-git-tag-version
 
             - name: Build workspaces
               run: |
                   export NODE_OPTIONS="--max_old_space_size=6114"
-                  npm run build -w packages/doenetml -w packages/standalone -w packages/doenetml-iframe -w packages/v06-to-v07 -w packages/doenetml-headless
+                  npm run build -w packages/doenetml -w packages/standalone -w packages/doenetml-iframe -w packages/doenetml-headless
               env:
                   WIREIT_CACHE: "local"
                   # Dev builds use @latest so they remain functional even when a
@@ -106,7 +115,7 @@ jobs:
             # @doenet/standalone that has taken well over an hour; see that file.
             #
             # Gated on the publish having *run*, not on it having succeeded:
-            # `npm run publish` is five independent workspace publishes and npm
+            # `npm run publish` is four independent workspace publishes and npm
             # does not stop at the first one that fails, so a failed step tells
             # you nothing about whether @doenet/standalone went out. Skipping
             # the purge on that signal would leave `dev` on the CDN a release
@@ -199,6 +208,14 @@ jobs:
                   echo "version=${NORMALIZED}" >> "$GITHUB_OUTPUT"
                   echo "Resolved release tag: ${TAG}"
 
+            # `latest` for a stable version, `alpha` for `0.8.0-alpha.1`. Fails
+            # on a version it can't place, before anything is built.
+            - name: Resolve release channel
+              id: channel
+              env:
+                  RELEASE_VERSION: ${{ steps.release-tag.outputs.version }}
+              run: node .github/scripts/release-channel.mjs
+
             - name: Validate tag matches package versions
               env:
                   RELEASE_VERSION: ${{ steps.release-tag.outputs.version }}
@@ -215,25 +232,35 @@ jobs:
             - name: Build workspaces
               run: |
                   export NODE_OPTIONS="--max_old_space_size=6114"
-                  npm run build -w packages/doenetml -w packages/standalone -w packages/doenetml-iframe -w packages/v06-to-v07 -w packages/doenetml-headless -w @doenet/vscode-extension
+                  npm run build -w packages/doenetml -w packages/standalone -w packages/doenetml-iframe -w packages/doenetml-headless -w @doenet/vscode-extension
               env:
                   WIREIT_CACHE: "local"
 
             - name: Publish production release
               id: publish-npm
               if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
-              run: npm run publish
+              # A prerelease's tag reaches each package's script as
+              # `npm_config_tag`. `latest` doesn't: it is npm's default, and npm
+              # passes on only other values. A stable release is therefore
+              # published with no tag, which npm takes as `latest`.
+              run: npm run publish -- --tag "${DIST_TAG}"
               env:
                   WIREIT_CACHE: "local"
+                  DIST_TAG: ${{ steps.channel.outputs.dist_tag }}
 
+            # The two extension steps are for stable releases only. The
+            # Marketplace accepts only `X.Y.Z`, so `0.8.0-alpha.1` can't be
+            # published there, and Open VSX is kept the same.
+            # `vscode-prerelease.yml` ships `main` to both as a pre-release
+            # every day instead.
             - name: Publish VS Code extension
-              if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
+              if: ${{ steps.channel.outputs.prerelease == 'false' && !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
               run: npm run publish -w @doenet/vscode-extension
               env:
                   VSCE_PAT: ${{ secrets.VSCE_PAT }}
 
             - name: Publish Open VSX release
-              if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
+              if: ${{ steps.channel.outputs.prerelease == 'false' && !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
               run: |
                   # Warn rather than fail when the token is missing, so a
                   # release that has already gone out to npm and the
@@ -264,11 +291,11 @@ jobs:
             # anyway, and it is tied to the npm publish instead.
             #
             # Tied to that step having *run*, though, not to it having
-            # succeeded. `npm run publish` is five independent workspace
+            # succeeded. `npm run publish` is four independent workspace
             # publishes and npm does not stop at the first one that fails, so a
             # failed step is equally consistent with @doenet/standalone — the
             # only package this purges — having published fine while
-            # `v06-to-v07` did not. Naming the two outcomes the step can have
+            # `doenetml-headless` did not. Naming the two outcomes the step can have
             # when it ran leaves out the case that genuinely has nothing to
             # purge: the dry run, where it does not run at all. Whether
             # standalone did publish is then decided where it can be — by the
@@ -285,7 +312,7 @@ jobs:
             # runner, and a slow-but-succeeding second purge is not cut off
             # partway by the backstop meant for a wedged one.
             #
-            # Two floating URLs move on a production release, not one. `latest`
+            # Two floating URLs move on a stable release, not one. `latest`
             # is the dist-tag; the line range is what a host pins when it sets
             # `doenetmlVersion="0.7"`, which jsDelivr resolves as an npm semver
             # range and caches for 12 hours like any other floating URL. It has
@@ -301,25 +328,23 @@ jobs:
               timeout-minutes: 60
               env:
                   RELEASE_VERSION: ${{ steps.release-tag.outputs.version }}
+                  DIST_TAG: ${{ steps.channel.outputs.dist_tag }}
+                  LINE: ${{ steps.channel.outputs.line }}
               run: |
                   # No line range tracks a prerelease: `@0.7` is the npm range
                   # `>=0.7.0 <0.8.0`, and a semver range never matches a
-                  # version with a prerelease part, so `0.8.0-beta1` is served
+                  # version with a prerelease part, so `0.8.0-beta.1` is served
                   # by no range URL and has nothing cached under one. Asking
                   # for it anyway would verify the range against a version it
                   # cannot serve and fail a release that is perfectly fine, so
                   # a prerelease gets the dist-tag alone — the same reason the
-                  # dev channel passes no extra spec.
-                  #
-                  # Build metadata is stripped before looking for the `-`, so
-                  # that the test means "has a prerelease part" and not "has a
-                  # hyphen": `1.0.0+build-1` carries one inside its `+` suffix
-                  # and is a plain release that `1.0` does serve.
-                  if [[ "${RELEASE_VERSION%%+*}" == *-* ]]; then
-                      echo "${RELEASE_VERSION} is a prerelease; no line range resolves to it. Purging the 'latest' dist-tag only."
-                      bash .github/scripts/purge-jsdelivr.sh latest
+                  # dev channel passes no extra spec. Its dist-tag is its
+                  # channel's (`alpha`): `latest` did not move.
+                  # `release-channel.mjs` works out both.
+                  if [ -z "${LINE}" ]; then
+                      echo "${RELEASE_VERSION} is a prerelease; no line range resolves to it. Purging the '${DIST_TAG}' dist-tag only."
+                      bash .github/scripts/purge-jsdelivr.sh "${DIST_TAG}"
                   else
-                      LINE="$(echo "${RELEASE_VERSION}" | cut -d. -f1,2)"
-                      echo "Purging the 'latest' dist-tag and the '${LINE}' line range."
-                      bash .github/scripts/purge-jsdelivr.sh latest "" "${LINE}"
+                      echo "Purging the '${DIST_TAG}' dist-tag and the '${LINE}' line range."
+                      bash .github/scripts/purge-jsdelivr.sh "${DIST_TAG}" "" "${LINE}"
                   fi

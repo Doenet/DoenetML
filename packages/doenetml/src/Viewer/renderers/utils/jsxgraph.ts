@@ -205,6 +205,34 @@ export function applyAxisTickHeights({
     }
 }
 
+/**
+ * Restore the sign of an axis's tick labels after its defining points have
+ * been reversed (as done for a negative-only axis so the arrow head is drawn
+ * on the negative side).
+ *
+ * JSXGraph computes each equidistant tick label from the *signed distance*
+ * from the origin, where the sign follows the axis's `point1 -> point2`
+ * direction (see `getDistanceFromZero` in jsxgraph's ticks.js). When the axis
+ * is defined pointing toward the negative direction, that flips the sign of
+ * every label (e.g. the tick at x = -2 would be labeled "2"). Overriding
+ * `generateLabelText` to read the tick's true coordinate restores the correct
+ * labels while leaving tick placement and bounds untouched.
+ *
+ * @param coordIndex 1 for an x axis, 2 for a y axis (JSXGraph `usrCoords` are
+ *   homogeneous: `[w, x, y]`).
+ */
+function reverseTickLabelSigns(axis: AxisJXG, coordIndex: 1 | 2): void {
+    const ticks = axis.defaultTicks as any;
+    ticks.generateLabelText = function (tick: { usrCoords: number[] }): string {
+        const scale = this.evalVisProp("scale") || 1;
+        const coord = tick.usrCoords[coordIndex];
+        if (Math.abs(coord) < 1e-12) {
+            return "0";
+        }
+        return this.formatLabelText(coord / scale);
+    };
+}
+
 export function createYAxis({
     theBoard,
     SVs,
@@ -218,13 +246,13 @@ export function createYAxis({
 }): void {
     const yaxisOptions: Record<string, any> = { highlight: false, fixed: true };
     if (SVs.yLabel) {
-        let position = "rt";
-        const offset = [-10, -5];
+        // This axis is vertical, so JSXGraph takes `lft` to be its first point
+        // and `rt` its second, and a negative-only axis points down.
+        const isNegativeOnly = SVs.yAxisPortion === "negativeOnly";
+        const isBottom = SVs.yLabelPosition === "bottom";
+        const position = isBottom === isNegativeOnly ? "rt" : "lft";
+        const offset = isBottom ? [-10, 5] : [-10, -5];
         let anchorx = "right";
-        if (SVs.yLabelPosition === "bottom") {
-            position = "lft";
-            offset[1] = 5;
-        }
         if (SVs.yLabelAlignment === "right") {
             anchorx = "left";
             offset[0] = 10;
@@ -291,16 +319,32 @@ export function createYAxis({
         yaxisOptions.ticks.drawZero = true;
     }
 
+    // Second defining point of the axis. For a negative-only axis, point it
+    // toward -y so the axis (and its default arrow head) is drawn on the
+    // negative side, mirroring the positive-only case exactly. This keeps the
+    // arrow head inside the graph's rounded border, unlike a custom
+    // `firstArrow` extending in the backward direction. The tradeoff is that
+    // JSXGraph signs tick labels by the point1->point2 direction, so the
+    // labels must have their sign restored afterward (see reverseTickLabelSigns).
+    let secondPoint = [0, 1];
+    if (SVs.yAxisPortion === "positiveOnly") {
+        yaxisOptions.straightFirst = false;
+    } else if (SVs.yAxisPortion === "negativeOnly") {
+        yaxisOptions.straightFirst = false;
+        secondPoint = [0, -1];
+    }
+
     theBoard.suspendUpdate();
 
     yaxisRef.current = theBoard.create(
         "axis",
-        [
-            [0, 0],
-            [0, 1],
-        ],
+        [[0, 0], secondPoint],
         yaxisOptions,
     ) as AxisJXG;
+
+    if (SVs.yAxisPortion === "negativeOnly") {
+        reverseTickLabelSigns(yaxisRef.current, 2);
+    }
 
     setMinorTicks(yaxisRef.current);
 
@@ -320,6 +364,9 @@ export function createXAxis({
 }): void {
     const xaxisOptions: Record<string, any> = { highlight: false, fixed: true };
     if (SVs.xLabel) {
+        // Unlike for the y axis, this doesn't depend on which way the axis
+        // points: JSXGraph takes `lft` and `rt` to be the leftmost and the
+        // rightmost end.
         let position = "rt";
         let offset = [5, 10];
         let anchorx = "right";
@@ -390,16 +437,32 @@ export function createXAxis({
         xaxisOptions.ticks.drawZero = true;
     }
 
+    // Second defining point of the axis. For a negative-only axis, point it
+    // toward -x so the axis (and its default arrow head) is drawn on the
+    // negative side, mirroring the positive-only case exactly. This keeps the
+    // arrow head inside the graph's rounded border, unlike a custom
+    // `firstArrow` extending in the backward direction. The tradeoff is that
+    // JSXGraph signs tick labels by the point1->point2 direction, so the
+    // labels must have their sign restored afterward (see reverseTickLabelSigns).
+    let secondPoint = [1, 0];
+    if (SVs.xAxisPortion === "positiveOnly") {
+        xaxisOptions.straightFirst = false;
+    } else if (SVs.xAxisPortion === "negativeOnly") {
+        xaxisOptions.straightFirst = false;
+        secondPoint = [-1, 0];
+    }
+
     theBoard.suspendUpdate();
 
     xaxisRef.current = theBoard.create(
         "axis",
-        [
-            [0, 0],
-            [1, 0],
-        ],
+        [[0, 0], secondPoint],
         xaxisOptions,
     ) as AxisJXG;
+
+    if (SVs.xAxisPortion === "negativeOnly") {
+        reverseTickLabelSigns(xaxisRef.current, 1);
+    }
 
     setMinorTicks(xaxisRef.current);
     theBoard.unsuspendUpdate();

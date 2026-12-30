@@ -18,12 +18,13 @@ a held-back untitled section shows nothing there; its heading is read with `rend
 
 **Statement.** Each child of a `<cascade>` but a `<title>`, a `<setup>` or a `<cascadeMessage>` is a
 step: a section, a problem, a paragraph, a nested cascade. A step is a tag: text written directly in
-a cascade, between its steps, is no step, and it isn't held back. A cascade shows its first step, and each
-next step once the one before is complete: its answers' credit, as last submitted, is full, or it
-has no answers to weigh. Until then, a step not yet reached that is a division (a section, a
+a cascade, between its steps, is no step, and it isn't held back. A cascade shows its first step,
+and each next step once the one before is complete: its answers' credit, as last submitted, is full,
+or it has no answers to weigh. Until then, a step not yet reached that is a division (a section, a
 problem) shows only its heading, a nested cascade nothing but, as the next step, its message
 (`cascadeMessage.next`), and any other step nothing. Steps of prose are complete when shown, so all
-of them show. A reload keeps what was shown.
+of them show. A reload keeps what was shown. In a section with `asList`, such as a `<problems>`, a
+paragraph in a cascade isn't drawn (section.as-list).
 
 ```yaml case
 name: the next step shows once the step's answer is correct, through a reload, and hides again after a wrong one
