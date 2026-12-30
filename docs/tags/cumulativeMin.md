@@ -55,7 +55,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: an item with no numerical value gives an expression from it on, and a blank does
+name: an item with no numerical value gives an expression from it on, and so does a blank
 doenetML: <p><cumulativeMin>x 1 3</cumulativeMin>|<cumulativeMin><number>2</number><math/><number>3</number></cumulativeMin></p>
 expect: { shows: "x, \\operatorname{min}( x, 1 ), \\operatorname{min}( x, 1, 3 )|2, \\operatorname{min}( 2, ＿ ), \\operatorname{min}( 2, ＿, 3 )" }
 ```
