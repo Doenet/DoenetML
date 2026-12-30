@@ -2,13 +2,12 @@ import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
 import { flatDastFilterPositionInfo } from "./flat-dast-filter";
 import type { CoreWorker } from "@doenet/doenetml-worker";
 import * as Comlink from "comlink";
-import { doenetGlobalConfig } from "../../src/global-config";
 
 // @ts-ignore
 import workerSource from "@doenet/doenetml-worker/index.js?raw";
 // The worker locates its WASM at run time; a blob-URL worker cannot, so
 // supply it up front via `self.__doenetWorkerWasmUrl` — see
-// `src/index-inline-worker.ts`, which this mirrors.
+// `src/index-inline-worker.ts`, which does the same for the cells core.
 // @ts-ignore
 import wasmUrl from "@doenet/doenetml-worker/lib_doenetml_worker_bg.wasm?url";
 
@@ -34,7 +33,6 @@ const workerBlobUrl = URL.createObjectURL(
         { type: "application/javascript" },
     ),
 );
-doenetGlobalConfig.doenetWorkerUrl = workerBlobUrl;
 
 /**
  * Create a DoenetCoreWorker that is wrapped in Comlink for a nice async API.
@@ -47,7 +45,7 @@ doenetGlobalConfig.doenetWorkerUrl = workerBlobUrl;
  * terminating for the same reason.
  */
 export function createWrappedCoreWorker() {
-    const worker = new Worker(doenetGlobalConfig.doenetWorkerUrl, {
+    const worker = new Worker(workerBlobUrl, {
         type: "classic",
     });
     return {

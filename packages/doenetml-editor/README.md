@@ -24,7 +24,8 @@ around their own viewer, and the published bundles include it.
 
 - `viewerComponent`: the viewer the document is drawn with. It gets
   `EditorEmbeddedViewerProps`.
-- `getDoenetWorkerUrl`: the core worker the language server runs.
+- `getLanguageServerCore`: the core the language server runs, as the URL of a
+  worker or of the cells core's WebAssembly.
 - `doenetmlVersion`: the version the editor's footer shows.
 
 `DoenetEditor` also takes a `frame`, drawn around the editor: `@doenet/doenetml`

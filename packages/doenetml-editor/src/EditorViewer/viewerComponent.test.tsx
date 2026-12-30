@@ -30,7 +30,7 @@ describe("EditorViewer viewerComponent", () => {
                 darkMode="dark"
                 documentLocale="es"
                 viewerComponent={FakeViewer}
-                getDoenetWorkerUrl={() => undefined}
+                getLanguageServerCore={() => ({ cellsWasmUrl: undefined })}
                 doenetmlVersion="0.0.0"
             />,
         );

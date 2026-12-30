@@ -1,18 +1,13 @@
 /**
  * The entry `@doenet/doenetml`'s `doenetml-external-worker.js` is the
- * counterpart of, with its names: the viewer, with its workers loaded from
+ * counterpart of, with its names: the viewer, with its worker loaded from
  * the `doenetml-worker/` directory served beside this bundle (this
- * package's build copies `cells-worker.js` and its WASM there, beside the
- * JavaScript core's `index.js`), not inlined in it. `@doenet/standalone`
- * imports this entry and re-points the workers with
+ * package's build copies `cells-worker.js` and its WASM there), not inlined
+ * in it. `@doenet/standalone` imports this entry and re-points the worker with
  * `setExternalCoreWorkerUrl`; see `docs/switch-plan.md`.
  */
 export * from "./index";
-import {
-    doenetGlobalConfig,
-    hostProvidedCellsWorkerUrl,
-    setCellsWorkerUrl,
-} from "./global-config";
+import { hostProvidedCellsWorkerUrl, setCellsWorkerUrl } from "./global-config";
 
 /**
  * Whether the host chose where the cells core's worker loads from before
@@ -24,24 +19,23 @@ import {
 export const hostProvidedWorkerUrl: boolean = hostProvidedCellsWorkerUrl;
 
 /**
- * Load the workers from the directory of `workerUrl`, the JavaScript core's
- * worker (`…/doenetml-worker/index.js`), as `@doenet/doenetml`'s
- * `setExternalCoreWorkerUrl` does: that worker for the code editor's
- * language server, and the cells core's `cells-worker.js` beside it for the
- * documents (wrapped for a cross-origin URL, `setCellsWorkerUrl`).
+ * Load the cells core's worker, `cells-worker.js`, from the directory of
+ * `workerUrl` (wrapped for a cross-origin URL, `setCellsWorkerUrl`). Hosts call
+ * this with the URL they give `@doenet/doenetml`'s function of the same name,
+ * `…/doenetml-worker/index.js`, so only its directory counts. It leaves the
+ * page's `doenetGlobalConfig.doenetWorkerUrl` alone: that is the JavaScript
+ * core's, for a copy of `@doenet/doenetml` on the same page.
  */
 export function setExternalCoreWorkerUrl(workerUrl: string) {
-    doenetGlobalConfig.doenetWorkerUrl = workerUrl;
     setCellsWorkerUrl(new URL("cells-worker.js", workerUrl).href);
 }
 
 // `workerPath` is held in a variable so Vite does not rewrite the `new URL`
 // below as a build-time asset reference.
-const workerPath = "./doenetml-worker/index.js";
+const workerPath = "./doenetml-worker/cells-worker.js";
 
 /**
- * The JavaScript core's worker beside this bundle, as
- * `@doenet/doenetml`'s entry resolves it: or, where this module's URL has
+ * The cells core's worker beside this bundle: or, where this module's URL has
  * no "beside" (a bundle evaluated from a `blob:` or `data:` URL, as the
  * iframe wrapper's tests load it), the origin-root `/doenetml-worker/`
  * against the document's base URL, which a `srcdoc` iframe inherits from
@@ -57,7 +51,7 @@ export function workerUrlBesideBundle(
         // No hierarchical URL to resolve against.
     }
     try {
-        return new URL("/doenetml-worker/index.js", baseUri).href;
+        return new URL("/doenetml-worker/cells-worker.js", baseUri).href;
     } catch {
         return null;
     }
@@ -69,6 +63,6 @@ if (!hostProvidedWorkerUrl) {
         typeof document === "undefined" ? undefined : document.baseURI,
     );
     if (beside !== null) {
-        setExternalCoreWorkerUrl(beside);
+        setCellsWorkerUrl(beside);
     }
 }

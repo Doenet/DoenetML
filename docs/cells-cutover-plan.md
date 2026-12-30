@@ -7,7 +7,7 @@ cells core. `packages/doenetml-prototype` becomes `@doenet/doenetml`.
 and the legacy viewer ship in nothing, and still run locally.
 
 **Status.** The five [decisions](#decisions) were made on 2026-12-29. PR 1
-(#5641) and PR 2 (#5642) are merged. PR 3 is #5702.
+(#5641), PR 2 (#5642) and PR 3 (#5702) are merged. PR 4 is next.
 
 **Starting points.** Issues #2862, #2875, #2868, #2953 and #1962;
 [ADR 0147](../packages/cells-core/docs/adr/0147-the-prototype-viewer-is-the-product-viewer.md);
@@ -232,8 +232,8 @@ Needs PR 3.
   `global-config.ts`, not a key of `window.doenetGlobalConfig`, so the shared
   editor has to be passed the URL. The legacy package passes it
   `doenetWorkerUrl` instead, as its language server still runs on the JS core.
-  Today `EditorHostProps` (`packages/doenetml-editor`) requires
-  `getDoenetWorkerUrl` of both: make it take either URL.
+  Each gives the shared editor its own through `getLanguageServerCore`
+  (`EditorHostProps` in `packages/doenetml-editor`).
   The existing `cellsWasmUrl()` helper
   in `editor-viewer.tsx` resolves against the worker's URL, which fails when
   that is a `blob:` (a CDN page or the single-file build).

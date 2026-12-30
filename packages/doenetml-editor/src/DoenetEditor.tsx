@@ -215,7 +215,7 @@ export const DoenetEditor = React.forwardRef<
         mathjaxUrl,
         useExistingMathjax = false,
         viewerComponent,
-        getDoenetWorkerUrl,
+        getLanguageServerCore,
         doenetmlVersion,
         frame: Frame = NoFrame,
     },
@@ -309,7 +309,7 @@ export const DoenetEditor = React.forwardRef<
             docsURL={docsURL}
             initialOpenTab={initialOpenTab}
             viewerComponent={viewerComponent}
-            getDoenetWorkerUrl={getDoenetWorkerUrl}
+            getLanguageServerCore={getLanguageServerCore}
             doenetmlVersion={doenetmlVersion}
         />
     );
