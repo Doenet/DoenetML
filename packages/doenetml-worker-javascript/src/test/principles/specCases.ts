@@ -668,8 +668,8 @@ export function caseProblems(c: any): string[] {
 }
 
 /** What is wrong with a `diagnostics` check: a list of `{ level, marks }`,
- * with an optional `quotes`, a list of texts, and an optional `code`. A key
- * no runner reads would check nothing, so it is refused. */
+ * with an optional `quotes`, a list of texts, and an optional `code`, a note.
+ * Any other key would check nothing, so it is refused. */
 function diagnosticsProblems(list: unknown, where: string): string[] {
     // `comingAndGoingProblems` says that one is not a list.
     if (!Array.isArray(list)) return [];

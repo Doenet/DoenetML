@@ -751,7 +751,7 @@ describe("Spec-file cases", () => {
         );
     });
 
-    it("checks the form of a diagnostic, and refuses a key no runner reads", () => {
+    it("checks the form of a diagnostic, and refuses any other key", () => {
         const problems = (diagnostics: unknown) =>
             caseProblems({ name: "x", doenetML: "", expect: { diagnostics } });
         const ok = { level: "error", marks: "$x" };
