@@ -1,5 +1,5 @@
 import { createSlice } from "@reduxjs/toolkit";
-import type { PayloadAction } from "@reduxjs/toolkit";
+import type { Draft, PayloadAction } from "@reduxjs/toolkit";
 import type { RootState } from "../../store";
 import { DastError, DastRoot } from "@doenet/parser";
 import type {
@@ -39,16 +39,17 @@ const dastSlice = createSlice({
             state.source = action.payload;
         },
         _setDastFromSource: (state, action: PayloadAction<DastRoot>) => {
-            state.dastFromSource = action.payload;
+            state.dastFromSource = action.payload as Draft<DastRoot>;
         },
         _setDastErrors: (state, action: PayloadAction<DastError[]>) => {
-            state.dastErrors = action.payload;
+            state.dastErrors = action.payload as Draft<DastError[]>;
         },
         _setFlatDastRoot: (
             state,
             action: PayloadAction<FlatDastRootWithErrors>,
         ) => {
-            state.flatDastRoot = action.payload;
+            state.flatDastRoot =
+                action.payload as Draft<FlatDastRootWithErrors>;
         },
         /**
          * Upsert elements in flatDastRoot. Payload should be an array of

@@ -176,6 +176,33 @@ describe("instanceProblems", () => {
         expect(problems).toHaveLength(2);
     });
 
+    it("accepts a copy for each viewer in the apps that draw both", () => {
+        expect(
+            instanceProblems(
+                scanned({
+                    [SINGLE_INSTANCE_SCRIPT]: 1,
+                    "packages/test-viewer/dist/assets/index-DEADBEEF.js": 2,
+                    "packages/test-cypress/dist/assets/index-DEADBEEF.js": 2,
+                }),
+            ),
+        ).toEqual([]);
+    });
+
+    it("reports more than a copy for each viewer, or two outside the apps' own chunks", () => {
+        const tooMany = {
+            "packages/test-viewer/dist/assets/index-DEADBEEF.js": 3,
+            "packages/test-cypress/dist/assets/index-DEADBEEF.js": 3,
+            // A published bundle, copied into the app.
+            "packages/test-cypress/dist/standalone/doenet-standalone-inline.js": 2,
+            "packages/doenetml/dist/index.js": 2,
+        };
+        const problems = instanceProblems(scanned(tooMany));
+        expect(problems).toHaveLength(4);
+        Object.keys(tooMany).forEach((file, i) => {
+            expect(problems[i]).toContain(file);
+        });
+    });
+
     it("reports a standalone bundle that carries none at all", () => {
         // Zero in the bundle that installs the loaders means either they were
         // tree-shaken out or the marker stopped surviving minification, and a

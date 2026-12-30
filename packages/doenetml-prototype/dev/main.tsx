@@ -1,10 +1,9 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
-import { DoenetEditor, EditorViewer } from "../src/index";
+import { DoenetEditor } from "../src/index";
+// The prototype's own editor, which the package does not export.
+import { EditorViewer } from "../src/editor/editor-viewer";
 import { createDoenetStore } from "../src/state/store";
-// The editor's stylesheet, which a host of `DoenetEditor` loads
-// itself (`src/doenet-editor.tsx`).
-import "@doenet/doenetml-editor/style.css";
 import "./main.css";
 
 // @ts-ignore

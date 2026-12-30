@@ -16,7 +16,6 @@ import {
     MathRow,
     P,
     PointInText,
-    Problem,
     Division,
     Text,
     TextValue,
@@ -25,7 +24,6 @@ import {
     Boolean,
     Title,
     _Fragment,
-    Xref,
     Ol,
     Li,
     Ul,
@@ -42,7 +40,6 @@ import {
     TagC,
     BooleanInput,
     BlockQuote,
-    AsList,
     // markup-text group
     Lorem,
     OrbitalDiagram,
@@ -61,7 +58,6 @@ import {
     FractionInput,
     MatrixInput,
     Image,
-    Embed,
     Spreadsheet,
     TabularOrSpreadsheet,
     Insert,
@@ -248,8 +244,8 @@ function renderAs(
 }
 
 /**
- * A sectioning component other than `section` itself, which the core sends
- * as `division`: drawn as a division under its own name.
+ * A sectioning component: the core sends each as a `division`, but a
+ * `<proof>` under its own name.
  */
 const Section: ComponentWithPassthroughChildren = {
     component: Division,
@@ -283,7 +279,6 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     // cell: passThroughWithRenamedTag("td"),
     _fragment: { component: _Fragment, passthroughChildren: true },
     abs: { component: M },
-    activity: Section,
     alert: passThroughWithRenamedTag("strong"),
     and: { component: Boolean },
     angle: { component: Angle },
@@ -291,7 +286,6 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     argMax: { component: M },
     argMin: { component: M },
     aside: { component: Division, passthroughChildren: true },
-    asList: { component: AsList, passthroughChildren: true },
     atom: { component: M },
     attr: { component: C, passthroughChildren: true },
     blockQuote: { component: BlockQuote, passthroughChildren: true },
@@ -313,19 +307,13 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     convertSetToList: { component: M },
     count: { component: M },
     derivative: { component: M },
-    division: {
-        component: Division,
-        passthroughChildren: true,
-        monitorVisibility: true,
-    },
+    division: Section,
     div: passThroughWithRenamedTag("div"),
     document: { component: Document, passthroughChildren: true },
     electronConfiguration: { component: M },
     ellipsis: renderAs("…", { wrapInSpanWithId: true }),
     em: NoProcessingConverter,
     equilibriumCurve: GraphOnly,
-    example: Section,
-    exercise: Section,
     evaluate: { component: M },
     extractMath: { component: M },
     feedback: { component: Feedback, passthroughChildren: true },
@@ -366,8 +354,9 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     lsq: renderAs("‘"),
     m: { component: M, passthroughChildren: true },
     matchesPattern: { component: Boolean },
-    // Drawn by the current core's flat DAST (`flatDastFromJS`): the cells
-    // core has no matching or card sort yet (#3349).
+    // The cells core sends a `<cardSort>` as a `matching`; its own name here
+    // loads the renderer early for a source that writes one
+    // (`registerLazyTags`).
     matching: {
         component: lazyRenderer("Matching", () => import("./doenet/matching")),
     },
@@ -411,7 +400,6 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     nbsp: renderAs(" "),
     ndash: renderAs("–"),
     not: { component: Boolean },
-    note: Section,
     number: { component: Number },
     numberInput: { component: NumberInput },
     odeSystem: { component: M },
@@ -421,21 +409,14 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     p: { component: P, passthroughChildren: true },
     parabola: GraphOnly,
     piecewiseFunction: { component: M },
-    paragraphs: Section,
     pluralize: { component: TextValue },
     point: { component: PointInText },
     polygon: GraphOnly,
     polyline: GraphOnly,
     pre: passThroughWithRenamedTag("pre"),
-    problem: {
-        component: Problem,
-        passthroughChildren: true,
-        monitorVisibility: true,
-    },
     proof: Section,
     product: { component: M },
     q: { component: Q, passthroughChildren: true },
-    question: Section,
     // Outside a graph a ray is nothing but its anchor, as in production.
     ray: renderAs(null, { wrapInSpanWithId: true }),
     ref: { component: Ref, passthroughChildren: true },
@@ -456,8 +437,6 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     stack: { component: Stack, passthroughChildren: true },
     standardDeviation: { component: M },
     statement: passThroughWithRenamedTag("div"),
-    subsection: Section,
-    subsubsection: Section,
     subsetOfReals: { component: M },
     sum: { component: M },
     summaryStatistics: {
@@ -469,12 +448,10 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     tag: { component: Tag, passthroughChildren: true },
     tagc: { component: TagC, passthroughChildren: true },
     text: { component: Text },
-    theorem: Section,
     textInput: { component: TextInput },
     title: { component: Title, passthroughChildren: true },
     triangle: GraphOnly,
     triggerSet: { component: Button },
-    tuple: { component: M },
     ul: { component: Ul, passthroughChildren: true },
     updateValue: { component: Button },
     variance: { component: M },
@@ -483,10 +460,8 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
         component: lazyRenderer("Video", () => import("./doenet/video")),
         passthroughChildren: true,
     },
-    // A GeoGebra material; the cells core has no `<embed>` yet (#2920).
-    embed: { component: Embed },
-    // A Handsontable grid; the cells core sends a spreadsheet as a
-    // `tabular` for now (#2923).
+    // A Handsontable grid. The cells core sends a spreadsheet as a `tabular`
+    // with `cells` (`TabularOrSpreadsheet`).
     spreadsheet: { component: Spreadsheet },
     wrapFunctionPeriodic: { component: M },
     wrapNumberPeriodic: { component: M },
@@ -540,7 +515,6 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     pretext: { component: _Fragment, passthroughChildren: true },
     article: { component: _Fragment, passthroughChildren: true },
     book: { component: _Fragment, passthroughChildren: true },
-    xref: { component: Xref, passthroughChildren: true },
 };
 
 registerLazyTags(TEXT_MODE_COMPONENTS);
@@ -551,7 +525,6 @@ const TYPESETTING = new Set<unknown>([
     MathRow,
     PointInText,
     Angle,
-    Embed,
     MathInput,
     ChoiceInput,
 ]);
@@ -631,7 +604,7 @@ const VALUES_AT_AN_ANCHOR = [
 
 /**
  * The values a graph does not draw, as in production: a boolean and the
- * boolean operators, and a tuple.
+ * boolean operators.
  */
 const VALUES_NOT_IN_A_GRAPH = [
     "and",
@@ -647,7 +620,6 @@ const VALUES_NOT_IN_A_GRAPH = [
     "isNumber",
     "not",
     "or",
-    "tuple",
     "xor",
 ];
 

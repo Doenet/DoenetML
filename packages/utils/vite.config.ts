@@ -5,7 +5,10 @@ import { ignoreWireitCachesPlugin } from "../../scripts/vite-plugins";
 // https://vitejs.dev/config/
 export default defineConfig({
     base: "./",
-    plugins: [ignoreWireitCachesPlugin(), dts({ rollupTypes: true })],
+    plugins: [
+        ignoreWireitCachesPlugin(),
+        dts({ rollupTypes: true, pathsToAliases: false }),
+    ],
     build: {
         minify: false,
         sourcemap: true,

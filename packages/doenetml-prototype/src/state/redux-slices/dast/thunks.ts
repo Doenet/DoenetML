@@ -20,7 +20,7 @@ import {
     retryDelayMs,
     withHandshakeBudget,
 } from "../../boot";
-import { initMathWasm } from "math-expressions";
+import { initMathEngine } from "@doenet/doenetml-editor/viewer-utils.js";
 import { loadGraphRenderers } from "../../../renderers/load-graph-renderers";
 import {
     preloadRenderersFor,
@@ -49,12 +49,12 @@ export const dastThunks = {
             if (isStaleLoad(instance, generation)) return;
             dispatch(_dastReducerActions._setSource(source));
 
-            // `@doenet/math` cannot compile its WASM core synchronously on the
+            // The math engine cannot compile its WASM core synchronously on the
             // browser main thread, so a renderer that reaches for math there —
             // `graph-point` does — throws until someone awaits the async
             // compile. Started here so it overlaps the parse and the worker
             // boot, awaited below so no renderer can run ahead of it.
-            const mathWasmReady = initMathWasm();
+            const mathWasmReady = initMathEngine();
             // Registering a handler now, rather than relying on the `await` below,
             // because the promise is held across several `await`s that can each throw.
             // If one does, nothing ever awaits this one and the runtime reports an

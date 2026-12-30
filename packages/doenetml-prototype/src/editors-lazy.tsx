@@ -16,7 +16,6 @@ import {
     importRendererWithRetry,
 } from "@doenet/doenetml-editor/viewer-utils.js";
 import type { DoenetEditorHandle, DoenetEditorProps } from "./doenet-editor";
-import type { EditorViewer as EditorViewerImpl } from "./editor/editor-viewer";
 
 export type { DoenetEditorHandle, DoenetEditorProps };
 
@@ -26,14 +25,6 @@ const LazyDoenetEditor = React.lazy(async () => {
         "DoenetEditor",
     );
     return { default: module.DoenetEditor };
-});
-
-const LazyEditorViewer = React.lazy(async () => {
-    const module = await importRendererWithRetry(
-        () => import("./editor/editor-viewer"),
-        "EditorViewer",
-    );
-    return { default: module.EditorViewer };
 });
 
 /** The editor both viewers share, around the prototype's viewer
@@ -50,16 +41,3 @@ export const DoenetEditor = React.forwardRef<
         </ChunkLoadErrorBoundary>
     );
 });
-
-/** The prototype's own editor (`./editor/editor-viewer`). */
-export function EditorViewer(
-    props: React.ComponentProps<typeof EditorViewerImpl>,
-) {
-    return (
-        <ChunkLoadErrorBoundary>
-            <React.Suspense fallback={null}>
-                <LazyEditorViewer {...props} />
-            </React.Suspense>
-        </ChunkLoadErrorBoundary>
-    );
-}

@@ -40,7 +40,6 @@
     },
     "packageMarkers": {
         "@doenet/codemirror": "/codemirror/",
-        "@doenet/parser/pretty-printer": "pretty-printer",
-        "@doenet/doenetml-to-pretext/pretext-xml": "doenetml-to-pretext"
+        "@doenet/parser/pretty-printer": "pretty-printer"
     }
 }
