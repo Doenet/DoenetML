@@ -1,3 +1,7 @@
+import { codedDiagnostic } from "./diagnostics";
+import { levelFromSource } from "./decidedByDoenetML";
+import { referentVariableName } from "./valueReference";
+
 /**
  * The `displayXAxis` and `displayYAxis` attributes of a `<graph>`.
  *
@@ -6,6 +10,13 @@
  * of the axis is drawn. Each also takes the words below. A boolean can't hold
  * which half of the axis is drawn, so that is a state variable of its own
  * (`xAxisPortion`, `yAxisPortion`), read from the attribute's one child.
+ *
+ * A reference to a text that is none of the words (`foo`, also `true` and
+ * `false`: a text isn't read as a boolean, VALUES-1.4) is read as if the
+ * attribute weren't written, so the whole axis is drawn, with a diagnostic at
+ * the attribute (DIAGNOSTICS-2.8): a warning, or, when the text can change, an
+ * info whatever it is at load (DIAGNOSTICS-2.9). So is a reference to a text
+ * that gives nothing, such as a `<choiceInput>` with nothing chosen.
  */
 const AXES = [
     { axis: "x", attribute: "displayXAxis", portion: "xAxisPortion" },
@@ -18,6 +29,15 @@ const PORTION_OF_WORD = {
     positiveonly: "positiveOnly",
     negativeonly: "negativeOnly",
 };
+
+/** The words a text may be, as an author writes them. */
+const WORDS = [...Object.values(PORTION_OF_WORD), "none"];
+
+const normalized = (word) => word.trim().toLowerCase();
+
+const isWord = (text) =>
+    typeof text === "string" &&
+    WORDS.some((word) => word.toLowerCase() === normalized(text));
 
 export function returnAxisDisplayAttributes() {
     const attributes = {};
@@ -54,12 +74,45 @@ export function returnAxisDisplayAttributes() {
     return attributes;
 }
 
+/** The text of `child`, one of an attribute's, or `undefined` if not a text. */
+function textOf(child) {
+    const value = typeof child === "string" ? child : child.stateValues?.value;
+    return typeof value === "string" ? value : undefined;
+}
+
+/**
+ * Whether `child` is a blank math, which stands for any reference that gives
+ * nothing. Only the attribute's `givenText`, set at load
+ * (`booleanNumberMixAtLoad.ts`), says it was to be a text.
+ */
+const isBlank = (child) => child?.stateValues?.value?.tree === "\uff3f";
+
+/** What is read of the `<choiceInput>` a reference is to (`alwaysAWord`). */
+const CHOICE_INPUT_VARIABLES = [
+    "choiceTexts",
+    "preselectChoice",
+    "selectMultiple",
+];
+
+/**
+ * Whether the text is one that a reader picks in a `<choiceInput>` whose
+ * choices are all words: always one of them, as one is chosen from the start
+ * and only one at a time.
+ */
+const alwaysAWord = ({ choiceTexts, preselectChoice, selectMultiple }) =>
+    Array.isArray(choiceTexts) &&
+    choiceTexts.every(isWord) &&
+    preselectChoice >= 1 &&
+    preselectChoice <= choiceTexts.length &&
+    !selectMultiple;
+
 export function returnAxisDisplayStateVariableDefinitions() {
     const definitions = {};
 
     for (const { axis, attribute, portion } of AXES) {
         const prelim = `${attribute}Prelim`;
         const attrCompIdx = `${attribute}AttrCompIdx`;
+        const attrChildren = `${attribute}AttrChildren`;
         const writtenPortion = `${portion}Written`;
 
         definitions[attrCompIdx] = {
@@ -76,8 +129,8 @@ export function returnAxisDisplayStateVariableDefinitions() {
             }),
         };
 
-        // The portion a word in the attribute asks for, else `null`.
-        definitions[writtenPortion] = {
+        // The attribute's children, or `null` when it isn't written.
+        definitions[attrChildren] = {
             stateVariablesDeterminingDependencies: [attrCompIdx],
             returnDependencies: ({ stateValues }) =>
                 stateValues[attrCompIdx] === null
@@ -91,22 +144,112 @@ export function returnAxisDisplayStateVariableDefinitions() {
                               variablesOptional: true,
                           },
                       },
-            definition({ dependencyValues }) {
-                const children = (dependencyValues.attrChildren ?? []).filter(
-                    (child) => typeof child !== "string" || child.trim() !== "",
-                );
-                const child = children.length === 1 ? children[0] : undefined;
-                const word =
-                    typeof child === "string"
-                        ? child
-                        : child?.stateValues?.value;
-                return {
-                    setValue: {
-                        [writtenPortion]:
-                            (typeof word === "string" &&
-                                PORTION_OF_WORD[word.trim().toLowerCase()]) ||
-                            null,
+            definition: ({ dependencyValues }) => ({
+                setValue: {
+                    [attrChildren]:
+                        dependencyValues.attrChildren?.filter(
+                            (child) =>
+                                typeof child !== "string" ||
+                                child.trim() !== "",
+                        ) ?? null,
+                },
+            }),
+        };
+
+        // The portion a word in the attribute asks for, else `null`. A text
+        // that is none of the words asks for the `full` axis, as when the
+        // attribute isn't written.
+        definitions[writtenPortion] = {
+            stateVariablesDeterminingDependencies: [attrCompIdx, attrChildren],
+            returnDependencies({ stateValues }) {
+                const children = stateValues[attrChildren];
+                if (children === null) {
+                    return {};
+                }
+                const dependencies = {
+                    attrChildren: {
+                        dependencyType: "stateVariable",
+                        variableName: attrChildren,
                     },
+                    givenText: {
+                        dependencyType: "doenetAttribute",
+                        componentIdx: stateValues[attrCompIdx],
+                        attributeName: "givenText",
+                    },
+                    // where the attribute is, and whether its value can change
+                    attr: {
+                        dependencyType: "attributeComponent",
+                        attributeName: attribute,
+                        withDecidedByDoenetML: true,
+                    },
+                };
+                if (children.length === 1 && typeof children[0] !== "string") {
+                    for (const variable of CHOICE_INPUT_VARIABLES) {
+                        dependencies[variable] = {
+                            dependencyType: "stateVariable",
+                            componentIdx: children[0].componentIdx,
+                            variableName: referentVariableName(variable),
+                            variablesOptional: true,
+                        };
+                    }
+                }
+                return dependencies;
+            },
+            definition({ dependencyValues }) {
+                const { attr } = dependencyValues;
+                const children = dependencyValues.attrChildren ?? [];
+                const givenText = dependencyValues.givenText === true;
+                const canChange = attr?.decidedByDoenetML === false;
+
+                const texts = children.map(textOf);
+                const word = texts.length === 1 ? texts[0] : undefined;
+                // A word written in the attribute is a string among its
+                // children, as is one a `<case>` holds; only the second is
+                // given by a reference.
+                const readsText =
+                    children.length > 0 &&
+                    children.every(
+                        (child, i) =>
+                            texts[i] !== undefined &&
+                            (givenText || typeof child !== "string"),
+                    );
+                const unusable =
+                    (readsText && !isWord(word)) ||
+                    (givenText && isBlank(children[0]));
+                const canBeUnusable =
+                    unusable ||
+                    (readsText && canChange && !alwaysAWord(dependencyValues));
+
+                let portionAsked = null;
+                if (unusable) {
+                    portionAsked = "full";
+                } else if (word !== undefined) {
+                    portionAsked = PORTION_OF_WORD[normalized(word)] ?? null;
+                }
+
+                const sendDiagnostics = canBeUnusable
+                    ? [
+                          codedDiagnostic({
+                              type: levelFromSource(!canChange),
+                              code: "doenet-w0279",
+                              args: {
+                                  attribute,
+                                  canChange: String(canChange),
+                                  value: readsText ? texts.join(", ") : "",
+                                  words: {
+                                      list: WORDS.map((w) => `\`${w}\``),
+                                      type: "disjunction",
+                                  },
+                              },
+                              position: attr?.position,
+                              sourceDoc: attr?.sourceDoc,
+                          }),
+                      ]
+                    : [];
+
+                return {
+                    setValue: { [writtenPortion]: portionAsked },
+                    sendDiagnostics,
                 };
             },
         };

@@ -1290,6 +1290,14 @@ property is still a boolean, whether any of the axis is drawn, so half of an axi
 change that turns off an axis drawn in half replaces the word, so turned on again it is drawn in
 full; one that turns on an axis already drawn in half leaves it so.
 
+A value the attribute can't use is read as if the attribute weren't written, so the whole axis is
+drawn. Another word written there (`foo`) is an error at the attribute, and an empty attribute a
+warning at it (ATTRIBUTES-1.1, DIAGNOSTICS-2.8). A reference to a text that is none of the four
+words is a warning at the attribute, or, when the text can change, an info there, at load
+(DIAGNOSTICS-2.2, DIAGNOSTICS-2.9). There is none for a choice input that always holds one of the
+words. A text that says `true` or `false` is none of the four words, as a text isn't read as a
+boolean (VALUES-1.4); `displayXAxis="$t = true"` tests it.
+
 ```yaml case
 name: half of an axis, and the words for all of it and none of it
 doenetML: |
@@ -1348,6 +1356,9 @@ doenetML: |
 expect:
     renders:
         g: { xAxis: true, xAxisPortion: positiveOnly, yAxis: true, yAxisPortion: positiveOnly }
+    diagnostics:
+        - { level: info, marks: 'displayXAxis="$t"' }
+        - { level: info, marks: 'displayYAxis="$t"' }
 steps:
     - do: typeText
       name: t
@@ -1382,11 +1393,29 @@ expectedFailures:
         ref: "#5630"
         reason: "`displayXAxis` and `displayYAxis` take only true and false"
         fails:
-            - 'renders g: xAxis is'
-            - 'xAxisPortion is not sent'
-            - 'renders g: yAxis is'
-            - 'yAxisPortion is not sent'
-            - 'unexpected warning doenet-w0203'
+            - "after the load: renders g: xAxis"
+            - "after the load: renders g: xAxisPortion"
+            - "after the load: renders g: yAxis"
+            - "after the load: renders g: yAxisPortion"
+            - 'no info at "displayXAxis=\"$t\""'
+            - 'no info at "displayYAxis=\"$t\""'
+            - 'unexpected warning doenet-w0203 at "$t"'
+            - "after step 1 (typeText): renders g: xAxis"
+            - "after step 1 (typeText): renders g: xAxisPortion"
+            - "after step 1 (typeText): renders g: yAxis"
+            - "after step 1 (typeText): renders g: yAxisPortion"
+            - "after step 3 (typeText): renders g: xAxis"
+            - "after step 3 (typeText): renders g: xAxisPortion"
+            - "after step 3 (typeText): renders g: yAxis"
+            - "after step 3 (typeText): renders g: yAxisPortion"
+            - "after step 4 (typeText): renders g: xAxis"
+            - "after step 4 (typeText): renders g: xAxisPortion"
+            - "after step 4 (typeText): renders g: yAxis"
+            - "after step 4 (typeText): renders g: yAxisPortion"
+            - "after step 5 (reload): renders g: xAxis"
+            - "after step 5 (reload): renders g: xAxisPortion"
+            - "after step 5 (reload): renders g: yAxis"
+            - "after step 5 (reload): renders g: yAxisPortion"
 ```
 
 ```yaml case
@@ -1425,6 +1454,212 @@ expectedFailures:
             - 'renders g: yAxis is'
             - 'yAxisPortion is not sent'
             - 'unexpected warning doenet-w0203'
+```
+
+```yaml case
+name: another word written is an error at the attribute, and an empty attribute a warning; the axis is drawn
+principle: [ATTRIBUTES-1.1, DIAGNOSTICS-2.8]
+doenetML: |
+    <graph name="g1" displayXAxis="foo"/>
+    <graph name="g2" displayYAxis=""/>
+    <graph name="g3" displayXAxis=" "/>
+expect:
+    shows: "[graph] ⟦⟧ [graph] [graph]"
+    renders:
+        g1: { xAxis: true, yAxis: true }
+        g2: { xAxis: true, yAxis: true }
+        g3: { xAxis: true, yAxis: true }
+    diagnostics:
+        - { level: error, marks: 'displayXAxis="foo"' }
+        - { level: warning, marks: 'displayYAxis=""' }
+        - { level: warning, marks: 'displayXAxis=" "' }
+expectedFailures:
+    js:
+        ref: "#5654"
+        reason: "no error or warning, and the axis isn't drawn"
+        fails:
+            - "after the load: shows"
+            - "after the load: renders g1: xAxis"
+            - "after the load: renders g2: yAxis"
+            - "after the load: renders g3: xAxis"
+            - 'after the load: no error at "displayXAxis=\"foo\""'
+            - 'after the load: no warning at "displayYAxis=\"\""'
+            - 'after the load: no warning at "displayXAxis=\" \""'
+```
+
+```yaml case
+name: a reference to a text that is none of the words, true and false among them, is a warning, and the axis is drawn
+principle: [VALUES-1.4, DIAGNOSTICS-2.2, DIAGNOSTICS-2.8]
+doenetML: |
+    <text name="w">foo</text><text name="t">true</text><text name="f">false</text><text name="e"></text>
+    <graph name="g1" displayXAxis="$w"/>
+    <graph name="g2" displayXAxis="$t"/>
+    <graph name="g3" displayYAxis="$f"/>
+    <graph name="g4" displayYAxis="$e"/>
+    <graph name="g5" extend="$g1" displayYAxis="$w"/>
+    <graph name="g6" displayXAxis="$t = true" displayYAxis="$f = true"/>
+expect:
+    renders:
+        g1: { xAxis: true, xAxisPortion: full, yAxis: true }
+        g2: { xAxis: true, xAxisPortion: full, yAxis: true }
+        g3: { xAxis: true, yAxis: true, yAxisPortion: full }
+        g4: { xAxis: true, yAxis: true, yAxisPortion: full }
+        g5: { xAxis: true, xAxisPortion: full, yAxis: true, yAxisPortion: full }
+        g6: { xAxis: true, yAxis: false }
+    references:
+        - { ref: $g1.displayXAxis, value: true }
+        - { ref: $g3.displayYAxis, value: true }
+    diagnostics:
+        - { level: warning, marks: 'displayXAxis="$w"' }
+        - { level: warning, marks: 'displayXAxis="$t"' }
+        - { level: warning, marks: 'displayYAxis="$f"' }
+        - { level: warning, marks: 'displayYAxis="$e"' }
+        - { level: warning, marks: 'displayYAxis="$w"' }
+expectedFailures:
+    cells:
+        ref: "#5630"
+        reason: "`displayXAxis` and `displayYAxis` take only true and false"
+        fails:
+            - "after the load: renders g1: xAxis"
+            - "after the load: renders g1: xAxisPortion"
+            - "after the load: renders g2: xAxis"
+            - "after the load: renders g2: xAxisPortion"
+            - "after the load: renders g3: yAxis"
+            - "after the load: renders g3: yAxisPortion"
+            - "after the load: renders g4: yAxis"
+            - "after the load: renders g4: yAxisPortion"
+            - "after the load: renders g5: xAxis"
+            - "after the load: renders g5: xAxisPortion"
+            - "after the load: renders g5: yAxis"
+            - "after the load: renders g5: yAxisPortion"
+            - "after the load: $g1.displayXAxis is"
+            - "after the load: $g3.displayYAxis is"
+            - 'after the load: no warning at "displayXAxis=\"$w\""'
+            - 'after the load: no warning at "displayXAxis=\"$t\""'
+            - 'after the load: no warning at "displayYAxis=\"$f\""'
+            - 'after the load: no warning at "displayYAxis=\"$e\""'
+            - 'after the load: no warning at "displayYAxis=\"$w\""'
+            - 'after the load: unexpected warning doenet-w0203 at "$w"'
+            - 'after the load: unexpected warning doenet-w0203 at "$t"'
+            - 'after the load: unexpected warning doenet-w0203 at "$f"'
+            - 'after the load: unexpected warning doenet-w0203 at "$e"'
+```
+
+```yaml case
+name: while a text input holds none of the words, the whole axis is drawn, with an info at load, through a reload
+principle: [VALUES-1.4, DIAGNOSTICS-2.8, DIAGNOSTICS-2.9]
+doenetML: |
+    <textInput name="t"/>
+    <graph name="g" displayXAxis="$t"/>
+expect:
+    renders:
+        g: { xAxis: true, xAxisPortion: full }
+    diagnostics:
+        - { level: info, marks: 'displayXAxis="$t"' }
+steps:
+    - { do: typeText, name: t, value: none, expect: { renders: { g: { xAxis: false } } } }
+    - { do: typeText, name: t, value: foo, expect: { renders: { g: { xAxis: true, xAxisPortion: full } } } }
+    - { do: typeText, name: t, value: NegativeOnly, expect: { renders: { g: { xAxis: true, xAxisPortion: negativeOnly } } } }
+    - { do: typeText, name: t, value: "false", expect: { renders: { g: { xAxis: true, xAxisPortion: full } } } }
+    - { do: reload, expect: { renders: { g: { xAxis: true, xAxisPortion: full } } } }
+expectedFailures:
+    cells:
+        ref: "#5630"
+        reason: "`displayXAxis` and `displayYAxis` take only true and false"
+        fails:
+            - "after the load: renders g: xAxis"
+            - "after the load: renders g: xAxisPortion"
+            - 'no info at "displayXAxis=\"$t\""'
+            - 'unexpected warning doenet-w0203 at "$t"'
+            - "after step 2 (typeText): renders g: xAxis"
+            - "after step 2 (typeText): renders g: xAxisPortion"
+            - "after step 3 (typeText): renders g: xAxis"
+            - "after step 3 (typeText): renders g: xAxisPortion"
+            - "after step 4 (typeText): renders g: xAxis"
+            - "after step 4 (typeText): renders g: xAxisPortion"
+            - "after step 5 (reload): renders g: xAxis"
+            - "after step 5 (reload): renders g: xAxisPortion"
+```
+
+```yaml case
+name: a text a button changes, a choice input with nothing chosen or with another choice, and a case that holds another word are infos
+principle: [DIAGNOSTICS-2.2, DIAGNOSTICS-2.9]
+doenetML: |
+    <text name="t">positiveOnly</text><updateValue name="u" target="$t" type="text" newValue="foo"/>
+    <choiceInput name="c1"><choice>full</choice><choice>none</choice></choiceInput>
+    <choiceInput name="c2" preselectChoice="2"><choice>foo</choice><choice>none</choice></choiceInput>
+    <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><text>foo</text></case><else><text>none</text></else></conditionalContent>
+    <graph name="g" displayXAxis="$t"/>
+    <graph name="g1" displayXAxis="$c1"/>
+    <graph name="g2" displayXAxis="$c2"/>
+    <graph name="g3" displayXAxis="$cc"/>
+expect:
+    renders:
+        g: { xAxis: true, xAxisPortion: positiveOnly }
+        g1: { xAxis: true, xAxisPortion: full }
+        g2: { xAxis: false }
+        g3: { xAxis: false }
+    diagnostics:
+        - { level: info, marks: 'displayXAxis="$t"' }
+        - { level: info, marks: 'displayXAxis="$c1"' }
+        - { level: info, marks: 'displayXAxis="$c2"' }
+        - { level: info, marks: 'displayXAxis="$cc"' }
+steps:
+    - { do: click, name: u, expect: { renders: { g: { xAxis: true, xAxisPortion: full } } } }
+    - { do: choose, name: c1, text: none, expect: { renders: { g1: { xAxis: false } } } }
+    - { do: choose, name: c2, text: foo, expect: { renders: { g2: { xAxis: true, xAxisPortion: full } } } }
+    - { do: setBoolean, name: b, value: true, expect: { renders: { g3: { xAxis: true, xAxisPortion: full } } } }
+    - { do: reload, expect: { renders: { g: { xAxisPortion: full }, g1: { xAxis: false }, g2: { xAxis: true }, g3: { xAxis: true } } } }
+expectedFailures:
+    cells:
+        ref: "#5630"
+        reason: "`displayXAxis` and `displayYAxis` take only true and false"
+        fails:
+            - "after the load: renders g: xAxis"
+            - "after the load: renders g: xAxisPortion"
+            - "after the load: renders g1: xAxis"
+            - "after the load: renders g1: xAxisPortion"
+            - 'no info at "displayXAxis=\"$t\""'
+            - 'no info at "displayXAxis=\"$c1\""'
+            - 'no info at "displayXAxis=\"$c2\""'
+            - 'no info at "displayXAxis=\"$cc\""'
+            - 'unexpected warning doenet-w0203 at "$t"'
+            - 'unexpected warning doenet-w0203 at "$c1"'
+            - 'unexpected warning doenet-w0203 at "$c2"'
+            - 'unexpected warning doenet-w0203 at "$cc"'
+            - "after step 1 (click): renders g: xAxis"
+            - "after step 1 (click): renders g: xAxisPortion"
+            - "after step 3 (choose): renders g2: xAxis"
+            - "after step 3 (choose): renders g2: xAxisPortion"
+            - "after step 4 (setBoolean): renders g3: xAxis"
+            - "after step 4 (setBoolean): renders g3: xAxisPortion"
+            - "after step 5 (reload): renders g: xAxisPortion"
+            - "after step 5 (reload): renders g2: xAxis"
+            - "after step 5 (reload): renders g3: xAxis"
+```
+
+```yaml case
+name: a word a case holds as plain text, by reference to the conditional, is read as a text is
+principle: [CHOICES-1.8, DIAGNOSTICS-2.2]
+doenetML: |
+    <booleanInput name="b"/><conditionalContent name="cc" hide><case condition="$b">foo</case><else>negativeOnly</else></conditionalContent>
+    <graph name="g" displayXAxis="$cc"/>
+expect:
+    renders:
+        g: { xAxis: true, xAxisPortion: negativeOnly }
+    diagnostics:
+        - { level: info, marks: 'displayXAxis="$cc"' }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { renders: { g: { xAxis: true, xAxisPortion: full } } } }
+expectedFailures:
+    cells:
+        ref: "#5628, #5630"
+        reason: "a reference to a conditional whose cases hold plain text has no value there"
+        fails:
+            - "after the load: renders g: it is not drawn"
+            - 'no info at "displayXAxis=\"$cc\""'
+            - 'unexpected error cells-no-default-prop at "<graph name=\"g\" displayXAxis=\"$cc\"/>"'
+            - "after step 1 (setBoolean): renders g: it is not drawn"
 ```
 
 ```yaml case
@@ -1476,9 +1711,10 @@ number may be any math (`pi/2`), and the two may be separated by a comma, as any
 (LISTS-1.6). It may come from a reference to a boolean, or to a text that is one of the keywords or two numbers, and
 follows it (ATTRIBUTES-1.2). A copy of a graph has its grid (INHERITANCE-1.7). A value that is
 none of these (`foo`, one number, a spacing that isn't positive) is an error at the attribute, and
-the graph is drawn with no grid, as if it weren't written (ATTRIBUTES-1.1, DIAGNOSTICS-2.8); from a
-value that can change, it is an info at the attribute, at load, and no grid is drawn while the value
-can't be used (DIAGNOSTICS-2.9).
+the graph is drawn with no grid, as if it weren't written (ATTRIBUTES-1.1, DIAGNOSTICS-2.8). From a
+reference, it is a warning at the attribute when the value can't change (DIAGNOSTICS-2.2), and
+otherwise an info there, at load, and no grid is drawn while the value can't be used
+(DIAGNOSTICS-2.9). An empty `grid=""` is read as not written, with a warning at it.
 
 PreFigure (`renderer="prefigure"`) leaves out a grid whose spacing is too fine for the graph's
 bounds. That is a warning at the attribute, or an info there, at load, when a value a reader can
@@ -1647,6 +1883,53 @@ expectedFailures:
         fails:
             - 'after step 1 (typeText): unexpected info doenet-w0119 at "<graph name=\"g\" grid=\"$t\"/>"'
             - 'no info at "grid=\"$t\""'
+```
+
+```yaml case
+name: a grid written empty is read as not written, and one from a text that can't change and can't be used draws none, each with a warning at it
+principle: [DIAGNOSTICS-2.2, DIAGNOSTICS-2.8]
+doenetML: |
+    <graph name="g1" grid=""/>
+    <text name="t">foo</text><graph name="g2" grid="$t"/>
+expect:
+    renders:
+        g1: { grid: none }
+        g2: { grid: none }
+    diagnostics:
+        - { level: warning, marks: 'grid=""' }
+        - { level: warning, marks: 'grid="$t"' }
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "each warning is at the whole graph"
+        fails:
+            - 'after the load: no warning at "grid=\"\""'
+            - 'after the load: no warning at "grid=\"$t\""'
+            - 'after the load: unexpected warning doenet-w0119 at "<graph name=\"g1\" grid=\"\"/>"'
+            - 'after the load: unexpected warning doenet-w0119 at "<graph name=\"g2\" grid=\"$t\"/>"'
+    cells:
+        ref: "#5656"
+        reason: "an empty grid is a medium one, and there are no warnings"
+        fails:
+            - "after the load: renders g1: grid"
+            - 'after the load: no warning at "grid=\"\""'
+            - 'after the load: no warning at "grid=\"$t\""'
+```
+
+```yaml case
+name: a grid from a boolean follows it in a document in another language
+principle: ATTRIBUTES-1.2
+doenetML: <document lang="es"><booleanInput name="b"/><graph name="g" grid="$b"/></document>
+expect: { renders: { g: { grid: none } } }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { renders: { g: { grid: medium } } } }
+expectedFailures:
+    js:
+        ref: "#5655"
+        reason: "the boolean is read as the word for it in Spanish"
+        fails:
+            - 'unexpected info doenet-w0119 at "<graph name=\"g\" grid=\"$b\"/>"'
+            - "after step 1 (setBoolean): renders g: grid"
 ```
 
 ```yaml case

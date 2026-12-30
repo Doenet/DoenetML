@@ -2282,6 +2282,19 @@ attribute-empty = The `{ $attribute }` attribute is empty, and it needs a value.
 # stays in English.
 attribute-empty-ignored = The `{ $attribute }` attribute is empty, so it is read as not written. Write a value, or remove the attribute.
 
+# An attribute that is true or false, or one of a few words, given a text by
+# reference: `displayXAxis="$t"` on a `<graph>`. A text that is none of the
+# words, `true` and `false` among them, is not used. $canChange is `true` when
+# the text can change (it is from an input, for one), where this is an info
+# shown at load whatever the text is then; otherwise it is a warning that the
+# text is none of the words. $attribute is the attribute's name, $words lists
+# the words it takes, each already in backticks, and $value is the text. The
+# words, `true`, `false` and the example are DoenetML, which stays in English.
+attribute-text-not-a-word = { $canChange ->
+        [true] `{ $attribute }` is read from a text that can change. While that text is not { $words }, `{ $attribute }` is read as if it weren't written.
+       *[other] `{ $attribute }` is read from the text `{ $value }`, which is not { $words }, so it is read as if it weren't written.
+    } To test a text for true or false, write a comparison such as `$t = true`.
+
 # An attribute that needs a number, read before anything else in the
 # document (such as `numVariants` on a `<variantControl>`), written as text
 # that isn't one: `numVariants="abc"`. The attribute is ignored. $attribute
