@@ -136,7 +136,8 @@ const BOXES = new Set([
 ]);
 
 /** The boxes of the `<matrixInput>` or `<fractionInput>` `element`, in the
- * order drawn: row by row, or the numerator and the denominator. */
+ * order drawn: row by row, or the numerator and the denominator. An input
+ * in its description isn't one. */
 export function boxElements(
     flatDast: HeadlessFlatDast,
     element: HeadlessFlatDastElement,
@@ -146,7 +147,9 @@ export function boxElements(
         const inner = (flatDast.elements as any)[child.id] as
             HeadlessFlatDastElement | undefined;
         if (inner?.type !== "element") return [];
-        return BOXES.has(inner.name) ? [inner] : boxElements(flatDast, inner);
+        if (BOXES.has(inner.name)) return [inner];
+        // The cells core's rows.
+        return inner.name === "span" ? boxElements(flatDast, inner) : [];
     });
 }
 

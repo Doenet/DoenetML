@@ -274,8 +274,10 @@ A `<slider>` drawn outside a graph is described by what it draws (`value`, `valu
 
 An input's description also says how it is presented, each size as the CSS length its renderer
 draws it at: a `<textInput>`'s `expanded`, its `width` and, when it is expanded, its `height`
-(`300px`, `50%`, `10em`); a `<mathInput>`'s `minWidth` (`120px`). A size a core doesn't send fails the
-check as not sent:
+(`300px`, `50%`, `10em`); a `<mathInput>`'s `minWidth` (`120px`); a `<matrixInput>`'s and a
+`<fractionInput>`'s `boxWidths`, the least width of each box; and a `<matrixInput>`'s `sizeControls`,
+whether they are drawn. Each box's `correctness` is in `boxCorrectness`. A size a core doesn't send
+fails the check as not sent:
 
 ```yaml
 renders:

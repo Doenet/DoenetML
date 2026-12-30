@@ -102,6 +102,7 @@ steps:
     - { do: typeMath, name: x, box: [1, 1], value: "6", expect: { showsOf: [{ name: p, shows: "[[6]]" }] } }
     - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: p, shows: "[[6]]" }] } }
     - { do: typeMath, name: x, box: [1, 1], value: "4", expect: { showsOf: [{ name: p, shows: "[[4]]" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "[[4]]" }] } }
     - { do: setBoolean, name: b, value: true, expect: { references: [{ ref: $w.text, value: "[[4]]" }], showsOf: [{ name: p, shows: "[[4]]" }] } }
     - { do: reload, expect: { references: [{ ref: $w.text, value: "[[4]]" }], showsOf: [{ name: p, shows: "[[4]]" }] } }
 expectedFailures:
@@ -115,8 +116,9 @@ expectedFailures:
             - 'after step 3 (typeMath): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"w\" bindValueTo=\"$x\"/>"'
             - 'after step 4 (setBoolean): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"w\" bindValueTo=\"$x\"/>"'
             - 'after step 5 (typeMath): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"w\" bindValueTo=\"$x\"/>"'
-            - 'after step 6 (setBoolean): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"w\" bindValueTo=\"$x\"/>"'
-            - 'after step 7 (reload): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"w\" bindValueTo=\"$x\"/>"'
+            - 'after step 6 (reload): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"w\" bindValueTo=\"$x\"/>"'
+            - 'after step 7 (setBoolean): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"w\" bindValueTo=\"$x\"/>"'
+            - 'after step 8 (reload): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"w\" bindValueTo=\"$x\"/>"'
 ```
 
 ### matrixInput.prefill: bound to nothing, the boxes start from `prefill`, cut or filled out to `numRows` and `numColumns`
@@ -786,6 +788,38 @@ steps:
 ```
 
 ```yaml case
+name: bound to a math, a box removed and added again holds what it held, down to no rows
+principle: matrixInput.size
+doenetML: |
+    <math name="t">(a,b)</math><math name="m" format="latex">\begin{matrix}a &amp; b\\c &amp; d\end{matrix}</math><matrixInput name="mt" bindValueTo="$t"/><matrixInput name="mm" bindValueTo="$m"/>
+    <updateValue name="r0" target="$mm.numRows" newValue="0"/><updateValue name="r2" target="$mm.numRows" newValue="2"/><p name="p">$t.text $mm.text</p>
+expect: { showsOf: [{ name: p, shows: "( a, b ) [[a, b], [c, d]]" }] }
+steps:
+    - { do: addRow, name: mt, expect: { showsOf: [{ name: p, shows: "( a, b, ＿ ) [[a, b], [c, d]]" }] } }
+    - { do: typeMath, name: mt, box: [3, 1], value: "q", expect: { showsOf: [{ name: p, shows: "( a, b, q ) [[a, b], [c, d]]" }] } }
+    - { do: removeRow, name: mt, expect: { showsOf: [{ name: p, shows: "( a, b ) [[a, b], [c, d]]" }] } }
+    - { do: addRow, name: mt, expect: { showsOf: [{ name: p, shows: "( a, b, q ) [[a, b], [c, d]]" }] } }
+    - { do: click, name: r0, expect: { references: [{ ref: $mm.numRows, value: 0 }] } }
+    - { do: click, name: r2, expect: { showsOf: [{ name: p, shows: "( a, b, q ) [[a, b], [c, d]]" }] } }
+```
+
+```yaml case
+name: a vector, an angle-bracket vector or a transposed tuple stays one as it grows and is typed in, and becomes a matrix with a second row and column
+doenetML: |
+    <math name="v" createVectors>(a,b)</math><math name="w">⟨a,b⟩</math><math name="x">(a,b)'</math><math name="y">(a,b)^T</math>
+    <matrixInput name="iv" bindValueTo="$v"/><matrixInput name="iw" bindValueTo="$w"/><matrixInput name="ix" bindValueTo="$x"/><matrixInput name="iy" bindValueTo="$y"/><p name="p">$v.text|$w.text|$x.text|$y.text</p>
+expect: { showsOf: [{ name: p, shows: "( a, b )|⟨ a, b ⟩|( a, b )'|( a, b )^T" }] }
+steps:
+    - { do: addRow, name: iv, expect: { showsOf: [{ name: p, shows: "( a, b, ＿ )|⟨ a, b ⟩|( a, b )'|( a, b )^T" }] } }
+    - { do: addRow, name: iw, expect: {} }
+    - { do: typeMath, name: iw, box: [3, 1], value: "q", expect: { showsOf: [{ name: p, shows: "( a, b, ＿ )|⟨ a, b, q ⟩|( a, b )'|( a, b )^T" }] } }
+    - { do: addColumn, name: ix, expect: {} }
+    - { do: typeMath, name: ix, box: [1, 3], value: "q", expect: { showsOf: [{ name: p, shows: "( a, b, ＿ )|⟨ a, b, q ⟩|( a, b, q )'|( a, b )^T" }] } }
+    - { do: removeColumn, name: ix, expect: { showsOf: [{ name: p, shows: "( a, b, ＿ )|⟨ a, b, q ⟩|( a, b )'|( a, b )^T" }] } }
+    - { do: addRow, name: iy, expect: { showsOf: [{ name: p, shows: "( a, b, ＿ )|⟨ a, b, q ⟩|( a, b )'|[[a, b], [＿, ＿]]" }] } }
+```
+
+```yaml case
 name: a reference to a matrix written in the input binds it too
 principle: INTERACTION-1.1
 doenetML: <matrix name="M"><row>a b</row></matrix><matrixInput name="mi">$M</matrixInput><matrixInput name="mj">$M.matrix</matrixInput><p name="p">$mi.text $mj.text</p>
@@ -794,7 +828,7 @@ steps:
     - { do: typeMath, name: mj, box: [1, 1], value: "1", expect: { showsOf: [{ name: p, shows: "[[1, b]] [[1, b]]" }] } }
 expectedFailures:
     cells:
-        ref: "#5824"
+        ref: "#4937"
         reason: "it has one blank box"
         fails:
             - 'after the load: p shows'
@@ -999,6 +1033,35 @@ expectedFailures:
             - 'after step 2 (typeMath): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"b\" bindValueTo=\"$a\"/>"'
             - 'after step 3 (addRow): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"b\" bindValueTo=\"$a\"/>"'
             - 'after step 4 (typeMath): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"b\" bindValueTo=\"$a\"/>"'
+```
+
+```yaml case
+name: what a reader types in an input bound to another marks that input alone, bound to the other's immediate value too
+principle: INTERACTION-1.8
+doenetML: |
+    <matrixInput name="a"/><matrixInput name="b" bindValueTo="$a"/><matrixInput name="c" prefill="(x,y)"/><matrixInput name="d" bindValueTo="$c.immediateValue"/>
+    <p name="p">$a.text $a.valueChanged $a.immediateValueChanged|$b.valueChanged $b.immediateValueChanged|$c.text $c.valueChanged $c.immediateValueChanged|$d.valueChanged $d.immediateValueChanged</p>
+expect: { showsOf: [{ name: p, shows: "[[＿]] false false|false false|[[x], [y]] false false|false false" }] }
+steps:
+    - { do: typeMath, name: b, box: [1, 1], value: "z", expect: { showsOf: [{ name: p, shows: "[[z]] false false|true true|[[x], [y]] false false|false false" }] } }
+    - { do: typeMath, name: d, box: [2, 1], value: "w", expect: { showsOf: [{ name: p, shows: "[[z]] false false|true true|[[x], [w]] false false|true true" }] } }
+expectedFailures:
+    js:
+        ref: "#3631"
+        reason: "an input a bound input writes to is marked changed"
+        fails:
+            - "after step 1 (typeMath): p shows"
+            - "after step 2 (typeMath): p shows"
+    cells:
+        ref: "#4938"
+        reason: "a warning at each input bound to another"
+        fails:
+            - 'after the load: unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"b\" bindValueTo=\"$a\"/>"'
+            - 'after the load: unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"d\" bindValueTo=\"$c.immediateValue\"/>"'
+            - 'after step 1 (typeMath): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"b\" bindValueTo=\"$a\"/>"'
+            - 'after step 1 (typeMath): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"d\" bindValueTo=\"$c.immediateValue\"/>"'
+            - 'after step 2 (typeMath): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"b\" bindValueTo=\"$a\"/>"'
+            - 'after step 2 (typeMath): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"d\" bindValueTo=\"$c.immediateValue\"/>"'
 ```
 
 ## In an answer
@@ -1541,3 +1604,9 @@ expectedFailures:
 - **`padZeros` and `avoidScientificNotation`** on its value: not stated. With
   `prefill="0.0000000007"`, the JavaScript core shows `0.0000000007000000000`, the cells core
   `0.000000000700`.
+- **An entry in the one box of an input bound to a math that is no matrix or tuple**: not stated. With
+  `<math name="m">x</math><matrixInput bindValueTo="$m"/>`, entering `y` makes `m` the 1×1 matrix of `y` on
+  the JavaScript core, and `y` on the cells core (#2581).
+- **A size written on a bound input**: a resize through its controls writes the new size back to the
+  `n` of `numRows="$n"` on the JavaScript core, though the bound input doesn't use it, and leaves `n`
+  alone on the cells core. Not stated.

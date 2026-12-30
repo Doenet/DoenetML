@@ -93,6 +93,7 @@ import { TABLE_KINDS, describeTableLike, tableDifferences } from "./tables";
 import {
     inputBox,
     resizeAction,
+    BOXED_INPUTS,
     RESIZE_STEPS,
     type InputBox,
     type Resize,
@@ -1672,6 +1673,22 @@ async function reachByChildren(
     throw Error(`component ${target} isn't below component ${from}`);
 }
 
+/** The input `componentIdx` as drawn, for a step into one of its boxes or a
+ * press of its size controls; `null` when it isn't. No viewer draws a
+ * matrix input or a fraction input in a graph, though the cells core sends
+ * one there. */
+function inputDrawn(
+    flatDast: HeadlessFlatDast,
+    componentIdx: number,
+): HeadlessFlatDastElement | null {
+    const input = elementDrawn(flatDast, componentIdx);
+    return input !== null &&
+        BOXED_INPUTS.has(input.name) &&
+        elementInGraph(flatDast, componentIdx) !== null
+        ? null
+        : input;
+}
+
 /** The box of the pretzel `componentIdx` drawn beside the statement that
  * shows `beside` (read as `shows` is, whitespace ignored): the boxes have no
  * names, and which place a problem is drawn at is drawn at random, so a
@@ -1849,7 +1866,7 @@ export async function takeStep(
         ));
     }
     if (RESIZE_STEPS.has(step.do)) {
-        const input = elementDrawn(await core.getFlatDast(), idx);
+        const input = inputDrawn(await core.getFlatDast(), idx);
         await core.dispatchAction(
             resizeAction(input, idx, step.name, step.do as Resize),
         );
@@ -1860,11 +1877,18 @@ export async function takeStep(
         const input = idx;
         idx = inputBox(
             flatDast,
-            elementDrawn(flatDast, input),
+            inputDrawn(flatDast, input),
             step.name,
             step.box,
         );
         await reachByChildren(core, input, idx);
+    } else if (
+        (step.do === "typeMath" || step.do === "editMath") &&
+        BOXED_INPUTS.has(componentType)
+    ) {
+        throw Error(
+            `"${step.name}" is a <${componentType}>: a step that types into it needs a box`,
+        );
     }
     if (step.do === "typeText" && step.beside !== undefined) {
         const pretzel = idx;
@@ -2011,7 +2035,7 @@ export async function enterEdits(
                 const from = input.componentIdx;
                 input.componentIdx = inputBox(
                     flatDast,
-                    elementDrawn(flatDast, from),
+                    inputDrawn(flatDast, from),
                     name,
                     box,
                 );

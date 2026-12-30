@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import type { HeadlessCore } from "@doenet/utils";
 import { CORES, headlessFactory, type CoreName } from "../utils/headless-cores";
 import { boxProblem } from "./inputBoxes";
-import { enterEdits, runCase, takeStep } from "./runCase";
+import { Edits, enterEdits, runCase, takeStep } from "./runCase";
 import { caseProblems } from "./specCases";
 
 async function load(core: CoreName, doenetML: string): Promise<HeadlessCore> {
@@ -137,7 +137,7 @@ describe("Steps into the boxes of an input @group5", () => {
             it("fails where a reader finds no such box, or can't press the control", async () => {
                 const made = await load(
                     core,
-                    `<matrixInput name="mi" numRows="2"/><fractionInput name="fi"/><mathInput name="x"/><matrixInput name="none" showSizeControls="false"/><matrixInput name="off" disabled/><matrixInput name="hid" hide/>`,
+                    `<matrixInput name="mi" numRows="2"/><fractionInput name="fi"/><mathInput name="x"/><matrixInput name="none" showSizeControls="false"/><matrixInput name="off" disabled/><matrixInput name="hid" hide/><matrixInput name="zero" numRows="0"/><graph><matrixInput name="mg"/><fractionInput name="fg"/></graph>`,
                 );
                 const messages: [any, string][] = [
                     [
@@ -155,6 +155,35 @@ describe("Steps into the boxes of an input @group5", () => {
                     [
                         { do: "typeMath", name: "hid", box: [1, 1] },
                         `can't type into "hid": it isn't drawn`,
+                    ],
+                    [
+                        { do: "typeMath", name: "mg", box: [1, 1] },
+                        `can't type into "mg": it isn't drawn`,
+                    ],
+                    [
+                        { do: "editMath", name: "fg", box: "numerator" },
+                        `can't type into "fg": it isn't drawn`,
+                    ],
+                    [
+                        { do: "addRow", name: "mg" },
+                        `can't resize "mg": it isn't drawn`,
+                    ],
+                    [
+                        { do: "addRow", name: "hid" },
+                        `can't resize "hid": it isn't drawn`,
+                    ],
+                    [
+                        { do: "typeMath", name: "zero", box: [1, 1] },
+                        `"zero" has no box [1,1]: it is 0 by 1`,
+                    ],
+                    [
+                        { do: "removeRow", name: "zero" },
+                        `"zero" has 0 rows: a reader can't remove one`,
+                    ],
+                    [{ do: "addRow", name: "zero" }, ""],
+                    [
+                        { do: "typeMath", name: "mi" },
+                        `"mi" is a <matrixInput>: a step that types into it needs a box`,
                     ],
                     [
                         { do: "removeColumn", name: "mi" },
@@ -179,6 +208,25 @@ describe("Steps into the boxes of an input @group5", () => {
                     ).toBe(message);
                 }
                 await made.terminate();
+            });
+
+            it("doesn't take an input in a description for a box", async () => {
+                expect(
+                    await runCase(
+                        {
+                            doenetML: `<matrixInput name="mi"><label>M</label><description>see <mathInput name="x"/></description></matrixInput>`,
+                            expect: {
+                                renders: {
+                                    mi: {
+                                        boxesNamed: true,
+                                        boxCorrectness: ["none"],
+                                    },
+                                },
+                            },
+                        } as any,
+                        core,
+                    ),
+                ).toEqual([]);
             });
 
             it("reads what each box shows, and its least width", async () => {
@@ -220,6 +268,20 @@ describe("Steps into the boxes of an input @group5", () => {
             });
         });
     }
+
+    it("keeps the edits of an input's boxes apart", () => {
+        const edits = new Edits();
+        edits.add("mi", [1, 1]);
+        edits.add("mi", [1, 2]);
+        edits.add("mi", [1, 2]);
+        edits.add("x");
+        edits.delete("mi", [1, 1]);
+        edits.delete("mi");
+        expect([...edits]).toEqual([
+            { name: "mi", box: [1, 2] },
+            { name: "x" },
+        ]);
+    });
 
     it("refuses a box of the wrong form, or on another step", () => {
         for (const box of [[1, 2], "numerator", "denominator"]) {

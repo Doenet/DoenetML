@@ -686,7 +686,7 @@ export function describeCorrectness(
                   }
                 : {}),
             ...(element.name === "matrixInput"
-                ? { sizeControls: props.showSizeControls !== false }
+                ? { sizeControls: Boolean(props.showSizeControls) }
                 : {}),
             ...inputLabel(element),
             // Only when it has one, so the description stays out of the

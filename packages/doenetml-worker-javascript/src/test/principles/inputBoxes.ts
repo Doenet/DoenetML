@@ -12,6 +12,9 @@ import type {
 } from "@doenet/utils";
 import { boxElements } from "./descriptions";
 
+/** The inputs made of boxes that have no names. */
+export const BOXED_INPUTS = new Set(["matrixInput", "fractionInput"]);
+
 /** A box, as a step names it: its row and column in a matrix input, both
  * from 1, or its part of a fraction input. */
 export type InputBox = [number, number] | "numerator" | "denominator";
@@ -99,7 +102,7 @@ export function resizeAction(
     }
     const props = propsOf(input);
     const [size, by] = RESIZES[resize];
-    if (props.showSizeControls === false) {
+    if (!props.showSizeControls) {
         throw Error(`"${name}" is drawn with no size controls`);
     }
     if (props.disabled === true) {
@@ -107,7 +110,7 @@ export function resizeAction(
     }
     if (by < 0 && props[size] < 2) {
         throw Error(
-            `"${name}" has ${props[size]} ${size === "numRows" ? "row" : "column"}: a reader can't remove one`,
+            `"${name}" has ${props[size]} ${size === "numRows" ? "row" : "column"}${props[size] === 1 ? "" : "s"}: a reader can't remove one`,
         );
     }
     return {

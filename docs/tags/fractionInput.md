@@ -147,7 +147,8 @@ expect: { showsOf: [{ name: p, shows: "2/3 -2/3" }] }
 steps:
     - { do: typeMath, name: a, box: numerator, value: "5", expect: { showsOf: [{ name: p, shows: "5/3 -2/3" }] } }
     - { do: typeMath, name: b, box: denominator, value: "7", expect: { showsOf: [{ name: p, shows: "5/7 -2/3" }] } }
-    - { do: typeMath, name: c, box: numerator, value: "-4", expect: { showsOf: [{ name: p, shows: "5/7 -4/3" }] } }
+    - { do: typeMath, name: c, box: denominator, value: "5", expect: { showsOf: [{ name: p, shows: "5/7 -2/5" }], references: [{ ref: $c.numerator, value: -2 }] } }
+    - { do: typeMath, name: c, box: numerator, value: "-4", expect: { showsOf: [{ name: p, shows: "5/7 -4/5" }] } }
 ```
 
 ```yaml case
@@ -287,7 +288,7 @@ expect: { renders: { f: { boxCorrectness: [none, none] }, g: { boxCorrectness: [
 steps:
     - { do: typeMath, name: f, box: numerator, value: "2", expect: { renders: { f: { boxCorrectness: [none, none] } } } }
     - { do: typeMath, name: f, box: denominator, value: "5", expect: { renders: { f: { boxCorrectness: [none, none] } } } }
-    - { do: submit, name: a, expect: { renders: { f: { boxCorrectness: [correct, incorrect] } }, references: [{ ref: $a.creditAchieved, value: 0.5 }] } }
+    - { do: submit, name: a, expect: { renders: { f: { correctness: partial, boxCorrectness: [correct, incorrect] } }, references: [{ ref: $a.creditAchieved, value: 0.5 }] } }
     - { do: typeMath, name: g, box: numerator, value: "7", expect: { renders: { g: { boxCorrectness: [none, none] } } } }
     - { do: typeMath, name: g, box: denominator, value: "3", expect: { renders: { g: { boxCorrectness: [none, none] } } } }
     - { do: submit, name: b, expect: { renders: { g: { boxCorrectness: [incorrect, correct] } }, references: [{ ref: $b.creditAchieved, value: 1 }] } }
@@ -402,6 +403,25 @@ as what is typed needs. It is 20 pixels unless written, room for one or two char
 `<mathInput>`'s `minWidth` is 50. It is a size, a number of pixels or a length with a unit, and one
 that can't be read, or is negative, is an error at the attribute, and the input is made as if it
 weren't written. `$fr.minComponentWidth` shows the size in its normal form (`120px`).
+
+```yaml case
+name: each box is drawn at least as wide as minComponentWidth, 20px unless written
+doenetML: <mathInput name="w" prefill="30"/><fractionInput name="a" minComponentWidth="$w"/><fractionInput name="b" minComponentWidth="120"/><fractionInput name="c"/>
+expect: { renders: { a: { boxWidths: [30px, 30px] }, b: { boxWidths: [120px, 120px] }, c: { boxWidths: [20px, 20px] } } }
+steps:
+    - { do: typeMath, name: w, value: "100", expect: { renders: { a: { boxWidths: [100px, 100px] } } } }
+expectedFailures:
+    js:
+        ref: "#5192"
+        reason: "the least width is 0 unless written"
+        fails:
+            - 'after the load: renders c: boxWidths'
+    cells:
+        ref: "#5192"
+        reason: "the least width is 0 unless written"
+        fails:
+            - 'after the load: renders c: boxWidths'
+```
 
 ```yaml case
 name: minComponentWidth is a size, shown in pixels, and 20px unless written
