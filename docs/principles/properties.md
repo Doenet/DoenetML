@@ -1146,18 +1146,18 @@ with a section's place, use `ownNumber`: as texts, `2.10` doesn't come after `2.
 | `<section name="b"><proof name="pr">x</proof></section><p>[$pr.ownNumber] [$pr.sectionNumber]</p>` | shows `[＿] [＿]`: the proof starts closed |
 | `<section name="s1"/><section name="s2"/><section name="s3"><section name="t1"/><section name="t2"/></section><p><boolean>$t2.ownNumber > 1</boolean> <boolean>$t2.ownNumber < $s3.ownNumber</boolean></p>` | shows `true true` |
 | `<section name="s"/><section name="t"/><p><number>$t.ownNumber + 1</number></p>` | shows `3` |
-| `<section name="s"/><section name="t"/><p><boolean>$t.sectionNumber > 1</boolean></p>` | shows `false`, with a warning at `$t.sectionNumber` that suggests `$t.ownNumber` |
+| `<section name="s"/><section name="t"/><p><boolean>$t.sectionNumber > 1</boolean></p>` | shows `false` and an error box; an error at `$t.sectionNumber` that suggests `$t.ownNumber` |
 
 **Exceptions.**
 - What a section is numbered among: PROPERTIES-2.2.
-- Ordering a text against a number is `false`, with a warning: VALUES-1.4.
+- Ordering a text against a number can never hold, an error: VALUES-1.4.
 
 **Why.** The number shown joins the numbers of the sections around it, so it can't be a number:
 section 2.10 follows 2.9, but the number 2.10 is less than 2.9.
 
 **Related.** PROPERTIES-2.2, PROPERTIES-1.1, VALUES-1.2, VALUES-1.4.
 
-**Status.** Known violations: #3210 (the warning marks the whole `<boolean>`), #5683 (both cores: a
+**Status.** Known violations: #3210 (the diagnostic marks the whole `<boolean>`), #5683 (both cores: a
 `<proof>` in a list of problems has no number).
 
 **Cases.**
@@ -1187,19 +1187,27 @@ expect: { shows: "3" }
 ```
 
 ```yaml case
-name: ordering sectionNumber against a number is false, with a warning
+name: ordering sectionNumber against a number can never hold, an error
 doenetML: <section name="s"/><section name="t"/><p><boolean>$t.sectionNumber > 1</boolean></p>
 expect:
-    shows: "false"
+    shows: "false ⟦⟧"
     diagnostics:
-        - { level: warning, marks: $t.sectionNumber, code: doenet-w0204 }
+        - { level: error, marks: $t.sectionNumber }
 expectedFailures:
     js:
-        ref: "#3210"
-        reason: "the warning marks the whole <boolean>"
+        ref: "#3311, #3210"
+        reason: "a warning, with no error box; the warning marks the whole <boolean>"
         fails:
-            - 'no warning at "$t.sectionNumber"'
+            - 'after the load: shows'
+            - 'no error at "$t.sectionNumber"'
             - 'unexpected warning doenet-w0204 at "<boolean>$t.sectionNumber > 1</boolean>"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$t.sectionNumber"'
+            - 'unexpected warning doenet-w0204 at "$t.sectionNumber"'
 ```
 
 ### PROPERTIES-2.2: sections are numbered among themselves, and titled blocks share a counter within their section

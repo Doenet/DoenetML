@@ -5374,7 +5374,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a name every branch declares as a list gives the shown list's items to a function, and a list of circles is a blank with a warning
+name: a name every branch declares as a list gives the shown list's items to a function, and a list of circles is an error, with a blank there
 principle: LISTS-1.7
 doenetML: |
     <setup><function name="f" variables="x y">x+y</function></setup>
@@ -5390,19 +5390,36 @@ doenetML: |
     </conditionalContent>
     <p>$$f($cc.x) | <evaluate function="$f" input="$cc.x"/> | $$f($s.y) | $$f($cc2.z) | <evaluate function="$f" input="$cc2.z"/></p>
 expect:
-    shows: "[false] 3, 4 5, 6 7 | 7 | 11 | ＿ | ＿"
+    shows: "[false] 3, 4 5, 6 7 | 7 | 11 | ＿ ⟦⟧ | ＿ ⟦⟧"
     diagnostics:
-        - { level: warning, marks: "$cc2.z", quotes: ["$cc2.z"], code: doenet-w0203 }
-        - { level: warning, marks: "$cc2.z", quotes: ["$cc2.z"], code: doenet-w0203 }
+        - { level: error, marks: "$cc2.z", quotes: ["$cc2.z"] }
+        - { level: error, marks: "$cc2.z", quotes: ["$cc2.z"] }
 steps:
     - do: setBoolean
       name: b
       value: true
       expect:
-          shows: "[true] 1, 2 5, 6 3 | 3 | 11 | ＿ | ＿"
+          shows: "[true] 1, 2 5, 6 3 | 3 | 11 | ＿ ⟦⟧ | ＿ ⟦⟧"
           diagnostics:
-              - { level: warning, marks: "$cc2.z", quotes: ["$cc2.z"], code: doenet-w0203 }
-              - { level: warning, marks: "$cc2.z", quotes: ["$cc2.z"], code: doenet-w0203 }
+              - { level: error, marks: "$cc2.z", quotes: ["$cc2.z"] }
+              - { level: error, marks: "$cc2.z", quotes: ["$cc2.z"] }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$cc2.z"'
+            - 'unexpected warning doenet-w0203 at "$cc2.z"'
+            - 'after step 1 (setBoolean): shows'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$cc2.z"'
+            - 'unexpected warning doenet-w0203 at "$cc2.z"'
+            - 'after step 1 (setBoolean): shows'
 ```
 
 ```yaml case

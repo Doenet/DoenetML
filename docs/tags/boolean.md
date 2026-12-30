@@ -13,7 +13,7 @@ their cases; a statement here names the principle:
 - a number, a math, a text, a point or a vector is not a boolean, nor a boolean a number: where one
   is read as the other it is a type mix, an error, with a blank there, so the boolean is `false`; a
   word or a symbol written as its content that isn't `true` or `false` (`hello`, `x`, `ture`) is
-  `false` too, with a warning (VALUES-1.4); `true`, `false`, the operator words and the tests
+  `false` too, with an error (VALUES-1.4); `true`, `false`, the operator words and the tests
   `isblank()`, `isnumber()` and `isinteger()` are keywords, in any case (VALUES-1.4, VALUES-1.6);
   `isnumber()` reads the expression as written (VALUES-2.9);
 - a reference read in its content acts as its value written there (VALUES-1.1), and what is written
@@ -50,14 +50,13 @@ spaces around it (VALUES-1.4: they are keywords), or a condition: a comparison (
 logic over booleans (boolean.logic). A `<boolean>` with no content, or only spaces, is `false`. A
 `<boolean>` written as its whole content is its value, and so is a reference to one (VALUES-1.1). A
 `<group>` in it is read as its content (REFERENCES-1.3).
-Content that doesn't parse (`x = `, `and true`, `(true`, `true or`) is `false`, with a warning at
-the `<boolean>`, as a math written that doesn't parse is (VALUES-1.3); it isn't an error. A word or
-a symbol that isn't `true` or `false` (`hello`, `x`, `ture`) is `false`, with a warning
-(VALUES-1.4). Two booleans with nothing between them, written in place
-(`<boolean>true</boolean><boolean>false</boolean>`) or by reference (`$a$b`), are read as a product,
-and each boolean as an operand is a type mix, so the `<boolean>` is `false`, with an error at each
-of them (VALUES-1.4). Such a pair compared with a value (`$a$b = true`) is no value, so the
-comparison is `false` (VALUES-1.3), with the same errors.
+Content that doesn't parse (`x = `, `and true`, `(true`, `true or`) is `false`, with an error at the
+`<boolean>`, and so is a word or a symbol that isn't `true` or `false` (`hello`, `x`, `ture`):
+`false` doesn't show that it can't be read, as a math's blank does (VALUES-1.4). Two booleans with
+nothing between them, written in place (`<boolean>true</boolean><boolean>false</boolean>`) or by
+reference (`$a$b`), are read as a product, and each boolean as an operand is a type mix, so the
+`<boolean>` is `false`, with an error at each of them (VALUES-1.4). Such a pair compared with a
+value (`$a$b = true`) is no value, so the comparison is `false` (VALUES-1.3), with the same errors.
 
 ```yaml case
 name: true and false in any case, with spaces around them
@@ -83,25 +82,38 @@ expect:
 ```
 
 ```yaml case
-name: content that doesn't parse is false, with a warning at the boolean
+name: content that doesn't parse is false, with an error at the boolean
 doenetML: <p><boolean>x = </boolean>|<boolean>and true</boolean>|<boolean>(true</boolean>|<boolean>true or</boolean>|<boolean>true</boolean>|<boolean>x = y</boolean></p>
 expect:
-    shows: "false|false|false|false|true|false"
+    shows: "false ⟦⟧|false ⟦⟧|false ⟦⟧|false ⟦⟧|true|false"
     diagnostics:
-        - { level: warning, marks: "<boolean>x = </boolean>" }
-        - { level: warning, marks: <boolean>and true</boolean> }
-        - { level: warning, marks: <boolean>(true</boolean> }
-        - { level: warning, marks: <boolean>true or</boolean> }
+        - { level: error, marks: "<boolean>x = </boolean>" }
+        - { level: error, marks: <boolean>and true</boolean> }
+        - { level: error, marks: <boolean>(true</boolean> }
+        - { level: error, marks: <boolean>true or</boolean> }
 expectedFailures:
     js:
-        ref: "#3540"
-        reason: "no warning, and `true or` is true"
+        ref: "#3311, #3540"
+        reason: "no error, and no error box, and `true or` is true"
         fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<boolean>x = </boolean>"'
-            - 'after the load: no warning at "<boolean>and true</boolean>"'
-            - 'after the load: no warning at "<boolean>(true</boolean>"'
-            - 'after the load: no warning at "<boolean>true or</boolean>"'
+            - 'after the load: shows'
+            - 'no error at "<boolean>x = </boolean>"'
+            - 'no error at "<boolean>and true</boolean>"'
+            - 'no error at "<boolean>(true</boolean>"'
+            - 'no error at "<boolean>true or</boolean>"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "<boolean>x = </boolean>"'
+            - 'no error at "<boolean>and true</boolean>"'
+            - 'no error at "<boolean>(true</boolean>"'
+            - 'no error at "<boolean>true or</boolean>"'
+            - 'unexpected warning cells-bad-math at "<boolean>x = </boolean>"'
+            - 'unexpected warning cells-bad-math at "<boolean>and true</boolean>"'
+            - 'unexpected warning cells-bad-math at "<boolean>(true</boolean>"'
+            - 'unexpected warning cells-bad-math at "<boolean>true or</boolean>"'
 ```
 
 ```yaml case
@@ -360,7 +372,7 @@ text written there is a text of its characters as written, even where it reads a
 hold, and `<text>2 x</text> = 2x` and `<text>x+1</text> = x + 1` don't. Two texts are equal when they are the same characters, letter
 case included, compared without the spaces at their ends, each run of spaces one space (VALUES-2.10); `!=`
 holds exactly when `=` doesn't, whatever the two sides are, a text and a math or a number among
-them. Ordering a text against a number never holds (VALUES-1.4). Texts written side
+them. Ordering a text against a number or a math never holds, an error (VALUES-1.4). Texts written side
 by side on one side of a comparison are one text, joined as written, as a `<text>`'s content is:
 `<text>hello</text> <text>there</text>` is `hello there`, and `<text>hello</text><text>there</text>`
 is `hellothere`. A text is one value, never split at commas: it equals a list of texts only when the
