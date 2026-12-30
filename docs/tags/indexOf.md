@@ -204,14 +204,6 @@ doenetML: |
     <p name="p"><indexOf name="i" target="$s">$n</indexOf>|<indexOf target="$i">1 2 3</indexOf>|<indexOf type="text" target="$t">a b c</indexOf>|<indexOf target="$t">a b c</indexOf>|<indexOf type="math" target="$m">2 x</indexOf>|<indexOf type="boolean" target="$b">false true</indexOf>|<indexOf type="text" target="$le">a b c d</indexOf>|<indexOf target="$e">3</indexOf>|<indexOf target="$c">1 2 3</indexOf></p>
     <p name="q"><searchSorted target="$n">1 2 3</searchSorted>|<indexOf target="2 $n">1 2 3</indexOf>|<indexOf target="$n $c">1 2 3</indexOf>|<indexOf target="$n[2]">1 2 3</indexOf></p>
 expect: { showsOf: [{ name: p, shows: "3, 1, 2|3, 1, 2|2, 3|2, 3|2, 1|2, 1|2, 3, 4|0, 1, 0|3, 1" }, { name: q, shows: "2, 3, 1|2, 2, 3, 1|2, 3, 1, 3, 1|3" }] }
-expectedFailures:
-    cells:
-        ref: "#5359"
-        reason: "a list beside another value is refused"
-        fails:
-            - "after the load: q shows"
-            - 'unexpected error cells-bad-math at "<indexOf target=\"2 $n\">1 2 3</indexOf>"'
-            - 'unexpected error cells-bad-math at "<indexOf target=\"$n $c\">1 2 3</indexOf>"'
 ```
 
 ```yaml case

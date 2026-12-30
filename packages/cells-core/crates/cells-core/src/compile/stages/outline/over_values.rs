@@ -287,6 +287,25 @@ impl Outlining<'_> {
                     }
                     continue;
                 }
+                // Text and references, of other than one piece
+                // (`target="y $e"`): a list, a reference one piece, joined
+                // to text written against it (#1965).
+                let pieces = d
+                    .attr_children(a)
+                    .iter()
+                    .map(|&n| match d.kind(n) {
+                        NodeKind::Text => d.str(n).to_string(),
+                        _ => "@".to_string(),
+                    })
+                    .collect::<String>()
+                    .split_whitespace()
+                    .count();
+                if pieces > 1 {
+                    let el = &mut self.outlined_mut(t).elems[e.index()];
+                    el.component_type = positions;
+                    el.planned_as = positions;
+                    continue;
+                }
                 let Some(m) = self.rd().single_macro(a) else {
                     continue;
                 };

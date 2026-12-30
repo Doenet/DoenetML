@@ -6364,14 +6364,6 @@ expectedFailures:
             - 'after the load: po2 shows'
             - 'after step 1 (reload): ps1 shows'
             - 'after step 1 (reload): po2 shows'
-    cells:
-        ref: "#1965"
-        reason: "a target of a value and a blank is refused"
-        fails:
-            - 'after the load: pi shows'
-            - 'after the load: unexpected error cells-unsupported at "<indexOf target=\"y $e\">$e y</indexOf>"'
-            - 'after step 1 (reload): pi shows'
-            - 'after step 1 (reload): unexpected error cells-unsupported at "<indexOf target=\"y $e\">$e y</indexOf>"'
 ```
 
 ```yaml case
