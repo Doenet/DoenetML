@@ -25,8 +25,8 @@ objects, its size and layout, its axis labels and its legend. What a graph holds
 another spec's: a function or a shape drawn in it, a label on an object (part B), and a
 free-standing `<label>`, `<text>` or `<math>` placed at an anchor (`graph.anchor`), or a constraint to
 the graph (`point.constraints`). The tests that read the controls a graph adds for its objects (`addControls`) read them
-through the private `graphicalDescendantsForControls`; no statement states them, and `renders`
-doesn't describe them.
+through the private `graphicalDescendantsForControls`; a case reads each control's kind and the parts it moves with
+`renders` (`controls`), `graph.controls`'s. No field reads what a control shows: its label, its values and their digits.
 
 ## [`graph.test.ts`](../../../packages/doenetml-worker-javascript/src/test/tagSpecific/graph.test.ts)
 

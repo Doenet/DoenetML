@@ -18,7 +18,7 @@ tags don't follow its category here.
 
 The tests are screened against the [`<paginator>`](../paginator.md) and
 [`<paginatorControls>`](../paginatorControls.md) specs. The controls' page and its count, which the
-core sends the renderer, are its paginator's; no `renders` field has them.
+core sends the renderer, are its paginator's; a case reads them with `renders` (`page`).
 
 ## [`paginator.test.ts`](../../../packages/doenetml-worker-javascript/src/test/tagSpecific/paginator.test.ts)
 

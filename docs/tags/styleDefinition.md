@@ -757,3 +757,5 @@ expectedFailures:
 
 - What a style's text color draws outside a graph, and a style's descriptions and the words they
   use (the `…Word` attributes, such as `lineColorWord` and `markerStyleWord`), are for a later spec.
+- `highContrastColorDarkMode` is in styleDefinition.changes with no case: no viewer draws anything in it (a
+  button is filled with `highContrastColor` in both themes), and no property reads it.

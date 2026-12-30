@@ -18,8 +18,8 @@ whatever it is sorted as, and `internal` for a test that reads private state
 tags don't follow its category here.
 
 The tests read the JavaScript core's `selectedStyle`, the resolved style it sends the renderer;
-the cases read the same styles through what a graph draws (`renders`), and a text's through its
-`textColor` property, a color word.
+the cases read the same styles through what a graph draws (`renders`), and a text's through the
+color it is drawn in (`textColor` in `renders`) and its `textColor` property, a color word.
 
 ## [`stylePalette.test.ts`](../../../packages/doenetml-worker-javascript/src/test/tagSpecific/stylePalette.test.ts)
 

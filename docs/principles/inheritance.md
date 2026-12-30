@@ -3625,7 +3625,7 @@ expect:
 ```
 
 ```yaml case
-name: a shape is filled with its style's pattern, or the one written on it, as opaque as written
+name: a shape is filled with its style's pattern, or the one written on it, as opaque as written, and is described so
 doenetML: |
     <setup><styleDefinition styleNumber="2" fillStyle="backDiagonal" fillPatternOpacity="0.5"/><function name="f">x</function><function name="h">x^2</function></setup>
     <graph><polygon name="P" vertices="(0,0) (1,0) (1,1)" filled fillStyle="horizontal" fillPatternOpacity="0.2"/><circle name="C" center="(3,0)" filled styleNumber="2"/><circle name="D" center="(6,0)" filled/><angle name="A" through="(0,0) (1,0) (1,1)" fillStyle="vertical"/><regionBetweenCurveXAxis name="R" function="$f" boundaryValues="0 1" fillStyle="dots"/><regionBetweenCurves name="B" boundaryValues="0 1" fillStyle="diamonds">$f $h</regionBetweenCurves></graph>
@@ -3637,15 +3637,21 @@ expect:
         A: { fillPattern: vertical }
         R: { fillPattern: dots }
         B: { fillPattern: diamonds }
+    references:
+        - { ref: $P.styleDescription, value: filled blue with horizontal lines and thick border }
+        - { ref: $C.styleDescription, value: filled red with reverse diagonal lines }
 ```
 
 ```yaml case
-name: lineWidth and lineStyle written on a function or a parabola draw its curve so
+name: lineWidth and lineStyle written on a function or a parabola draw its curve so, and describe it so
 doenetML: <graph><function name="f" lineWidth="1" lineStyle="dashed">x^2</function><parabola name="p" through="(0,0) (1,1) (2,0)" lineWidth="1" lineStyle="dashed"/></graph>
 expect:
     renders:
         f: { kind: curve, style: { lineWidth: 1, lineStyle: dashed } }
         p: { kind: curve, style: { lineWidth: 1, lineStyle: dashed } }
+    references:
+        - { ref: $f.styleDescription, value: thin dashed blue }
+        - { ref: $p.styleDescription, value: thin dashed blue }
 ```
 
 ```yaml case

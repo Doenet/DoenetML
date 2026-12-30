@@ -118,13 +118,14 @@ expect:
 ### image.uploaded: a `source` of `doenet:` and an id draws the image uploaded to Doenet with that id
 
 **Statement.** An image whose `source` is `doenet:` and an id, the prefix read in any case of letters, draws the
-image uploaded to Doenet with that id. Any other `source` is the address of the image, as written.
+image uploaded to Doenet with that id. With no id after the prefix, or the old form `doenet:cid=…`, it names no
+image. Any other `source` is the address of the image, as written.
 
 ```yaml case
-name: a doenet source names an uploaded image, and another is an address
+name: a doenet source names an uploaded image by its id, and one with no id, or a cid, and an address name none
 doenetML: |
-    <image name="a" source="doenet:abcDEF123" decorative/><image name="b" source="DOENET:xyz789" decorative/><image name="c" source="doenet:" decorative/><image name="d" source="./some.png" decorative/>
-expect: { renders: { a: { imageId: abcDEF123 }, b: { imageId: xyz789 }, c: { imageId: null }, d: { imageId: null } } }
+    <image name="a" source="doenet:abcDEF123" decorative/><image name="b" source="DOENET:xyz789" decorative/><image name="c" source="doenet:" decorative/><image name="d" source="./some.png" decorative/><image name="e" source="doenet:cid=bafkreiabc123" decorative/><image name="f" decorative/>
+expect: { renders: { a: { imageId: abcDEF123 }, b: { imageId: xyz789 }, c: { imageId: null }, d: { imageId: null }, e: { imageId: null }, f: { imageId: null } } }
 ```
 
 ## License

@@ -5260,10 +5260,10 @@ expect: { renders: { g: { controls: [vector displacement, point both, circle cen
 ```
 
 ```yaml case
-name: each entry of a list of points or vectors has a control
+name: each entry of a list of points or vectors has one control, a point written in it and those of a list in it too
 doenetML: |
-    <graph name="g" addControls><list type="point">(1,2) (3,4)</list><list type="vector">(1,1)</list><point>(5,5)</point></graph>
-expect: { renders: { g: { controls: [point both, point both, vector displacement, point both] } } }
+    <graph name="g" addControls><list type="point"><point>(1,2)</point> (3,4) <list type="point">(5,6)</list></list><list type="vector">(1,1)</list><point>(5,5)</point></graph>
+expect: { renders: { g: { controls: [point both, point both, point both, vector displacement, point both] } } }
 expectedFailures:
     cells:
         ref: "#5807"

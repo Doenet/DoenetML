@@ -25,9 +25,9 @@ warnings about an input that can't be drawn in the math, which the cells core do
 Open, pending a decision (#3250): `$m.text` for LaTeX that doesn't read as a math, and how a
 `<choiceInput>` is drawn in an `<m>`. The `renderMode`, `latexTemplate`,
 `embeddedInputComponentIndices`, `childIndicesToRender`, `typesetsOwnChildren` and `typesetByParent`
-the tests read are sent to the renderer, so they aren't internal; `shows` doesn't read them and
-`renders` doesn't describe an `<m>`, an `<me>` or an `<md>`, so the tests that read them wait on a
-format feature. A `<ref>`'s `linkText` is read as the paragraph's text shows it.
+the tests read are sent to the renderer, so they aren't internal: a case reads with `renders`
+how each is set (`values`) and how many inputs are drawn in it (`inputsDrawn`); which inputs those are, and
+which component typesets a row, no field reads. A `<ref>`'s `linkText` is read as the paragraph's text shows it.
 
 The text of an `<md>` (`$d.text`: its rows' text joined by `\\` and a line break, a numbered row's
 number after it as ` (1)`) is `md.rows`', with one case.

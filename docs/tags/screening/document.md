@@ -24,8 +24,8 @@ submission would record (`creditAchievedIfSubmit`), which the schema doesn't lis
 credit, `$d.creditAchieved`.
 
 The language tests read the document's `locale`, which the schema lists, and `renderedLang`, which
-it doesn't but the core sends the renderer, as the `lang` attribute drawn on a document; `renders`
-has no field for it. What a document's `lang` and `locale` are, and the language of a page
+it doesn't but the core sends the renderer, as the `lang` attribute drawn on a document:
+a case reads it with `renders` (`markedLang`), `document.marked-language`'s. What a document's `lang` and `locale` are, and the language of a page
 (`documentLocale`), is `document.language`'s.
 
 The loop at line 1060, "a section with nothing to weigh behaves as weight 0", names its tests by a

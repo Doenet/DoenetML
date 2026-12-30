@@ -112,8 +112,8 @@ expectedFailures:
 ```yaml case
 name: a part drawn as an item has its number so, passing over what is hidden
 doenetML: |
-    <problem><part name="a"><p>x</p><graph/></part><part name="b"><p hide>x</p><graph/></part><part name="c"><div><graph/></div></part></problem>
-expect: { renders: { a: { markerAt: firstLine }, b: { markerAt: top }, c: { markerAt: top } } }
+    <problem><part name="a"><p>x</p><graph/></part><part name="b"><p hide>x</p><graph/></part><part name="c"><div><graph/></div></part><part name="d"><answer><choiceInput hide><choice credit="1">x</choice></choiceInput></answer></part><part name="e"><answer><choiceInput><choice credit="1">x</choice></choiceInput></answer></part></problem>
+expect: { renders: { a: { markerAt: firstLine }, b: { markerAt: top }, c: { markerAt: top }, d: { markerAt: firstLine }, e: { markerAt: top } } }
 ```
 
 ```yaml case

@@ -991,8 +991,8 @@ An `expect` has any of:
 
   | Field | Of | What it is |
   |---|---|---|
-  | `clickable` | a text, a number, a label, an image | whether it is drawn as a button a click presses: an action names it, it isn't `fixed`, and it isn't blank (an image needs a short description, the button's name). A `click` step on one drawn plain fails, as a reader's click does nothing |
-  | `values` | anything drawn, a container or a value | each value drawn in it, in order, with a name or not (an entry of a list, what a reference draws): how it is set, `text`, or typeset `inline`, `display` (on a line of its own), `numbered` or `aligned` (rows). An entry written as a mapping checks the fields it names, `as`, `textColor`, `textColorDarkMode` and `clickable`: `p: { values: [text, { as: inline, textColor: red }] }`. What is in a graph, an input or a picture isn't listed |
+  | `clickable` | a text, a number, a label, an image | whether a click on it acts: an action names it, it isn't `fixed`, and there is something there to click. In a graph that is all. Elsewhere it is drawn as a button, unless the button would have no name (it is blank, or an image that is `decorative` or has no short description), or it is in a control or holds one (a link, a choice, an input's or a button's label), where it is drawn plain. A `click` step on one drawn plain fails, as a reader's click does nothing |
+  | `values` | anything drawn, a container or a value | each value drawn in it, in order, with a name or not (an entry of a list, what a reference draws): how it is set, `text`, or typeset `inline`, `display` (on a line of its own), `numbered` or `aligned` (rows). An entry written as a mapping checks the fields it names, `as`, `textColor`, `textColorDarkMode` and `clickable`: `p: { values: [text, { as: inline, textColor: red }] }`. A division's title is in it. What is in a graph, an input, an answer or a picture isn't listed, nor a figure's caption |
   | `link` | a `<ref>` | where it leads: a web address; `#` and the name of a component; `doenet:`, another activity's id and what follows it |
   | `markerAt` | an `<li>`, a section or a problem drawn as a list's item | where its number or bullet is: `firstLine`, on its first line of text, or `top`, at the top of the block it starts with |
   | `inputsDrawn` | an `<m>`, `<me>`, `<men>`, `<md>`, `<mdn>` | how many inputs are drawn as boxes in the math |
@@ -1003,8 +1003,8 @@ An `expect` has any of:
   | `markedLang` | a `<document>` | the language it is marked as being in, where that isn't the language around it; else `null` |
   | `imageId` | an image | the id of the uploaded file it draws, `null` for an image from elsewhere |
   | `foundOn` | an error's box, by the name of the tag in error | the lines it says its error is on, the first and the last: `[2, 2]` |
-  | `fillPattern`, `fillPatternOpacity` | a filled shape, an angle, a region | `solid`, or the pattern drawn over its fill (`none` for a shape not filled), and how opaque the pattern is |
-  | `buttonColor`, `buttonColorDarkMode` | an `<updateValue>`, a `<callAction>`, a `<triggerSet>` | the color its button is filled with, in the light and the dark theme |
+  | `fillPattern`, `fillPatternOpacity` | a filled shape, an angle, a region | `solid`, or the pattern drawn over its fill (`none` for a shape not filled), and how opaque the pattern is; only in a graph |
+  | `buttonColor` | an `<updateValue>`, a `<callAction>`, a `<triggerSet>` | the color its button is filled with, the same in the light and the dark theme |
 
   A check that says `kind: spreadsheet` reads what a `<spreadsheet>` draws, its grid as a reader
   sees it (`spreadsheets.ts`, beside `graphics.ts`): on both cores a grid (Handsontable) with

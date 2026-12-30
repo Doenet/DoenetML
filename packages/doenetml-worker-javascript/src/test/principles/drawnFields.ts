@@ -34,12 +34,15 @@ type Field = {
     form: string;
     /** Whether a case's value has the form. */
     isForm: (value: unknown) => boolean;
+    /** Whether only what is in a graph draws it. */
+    inGraph?: boolean;
     /** What is drawn; `undefined` when the core sends nothing it can be read
-     * from. */
+     * from. `around` is what the element is in, the outermost first. */
     read: (
         props: Record<string, any>,
         element: Drawn,
         flatDast: HeadlessFlatDast,
+        around: Drawn[],
     ) => unknown;
     /** Whether what is drawn is what a case writes; else, whether the two
      * are written alike. */
@@ -58,12 +61,14 @@ const isCount = (v: unknown) => Number.isInteger(v) && (v as number) >= 0;
 const isListOf = (is: (v: unknown) => boolean) => (v: unknown) =>
     Array.isArray(v) && v.every(is);
 
+const isInGraph = (around: Drawn[]) => around.some((e) => e.name === "graph");
+
 /** What is drawn as a button around its content when a click on it fires
  * something, and plain otherwise. */
 export const CLICK_TARGETS = new Set(["text", "number", "label", "image"]);
 
-/** What is drawn filled: always a region and an angle, the others only with
- * `filled`. */
+/** What is drawn filled, in a graph: always a region and an angle, the others
+ * only with `filled`. */
 const FILLED = new Set([
     "angle",
     "circle",
@@ -76,11 +81,23 @@ const FILLED = new Set([
     "regionHalfPlane",
 ]);
 
+/** The patterns the viewers draw over a fill (`FILL_PATTERN_DEFS` in
+ * `fillPatterns.ts`, which `drawnFields.test.ts` checks this against): a
+ * style's `fillStyle` that is none of them is drawn solid. */
+export const FILL_PATTERNS = new Set([
+    "horizontal",
+    "vertical",
+    "diagonal",
+    "backdiagonal",
+    "dots",
+    "diamonds",
+]);
+
 /** A color is compared without case. */
 const sameColor = (want: string, got: string) =>
     want.toLowerCase() === String(got).toLowerCase();
 
-const MATHS = new Set(["m", "me", "men", "md", "mdn", "mrow"]);
+const MATHS = new Set(["m", "me", "men", "md", "mdn"]);
 const BUTTONS = new Set(["updateValue", "callAction", "triggerSet"]);
 
 /** Whether a text or a label has no words to name a button by. */
@@ -93,18 +110,60 @@ function isBlank(props: Record<string, any>, element: Drawn): boolean {
     );
 }
 
-/** Whether it is drawn as a button around its content
- * (`ClickTargetButton`): something fires when it is clicked, it isn't
- * `fixed`, and the button would have a name: a text or a label that isn't
- * blank, an image with a short description. (The renderers also draw it
- * plain in a control, as a link or a choice, which no core sends.) */
-function isClickable(props: Record<string, any>, element: Drawn) {
+/** What is drawn as a control, or holds one: a link, an input, a button. */
+const CONTROL =
+    /^(ref|choice|answer|slider|\w*Input|updateValue|callAction|triggerSet)$/;
+
+/** Whether `element` holds a control, at any depth. */
+function holdsControl(element: Drawn, flatDast: HeadlessFlatDast): boolean {
+    return childrenDrawn(element, flatDast).some(
+        (e) => CONTROL.test(e.name ?? "") || holdsControl(e, flatDast),
+    );
+}
+
+/** Whether what is in `around` is in a control: a link, a choice, an input's
+ * or a button's label, or a title that opens and closes what it heads. */
+function isInControl(around: Drawn[]): boolean {
+    return around.some(
+        (e, i) =>
+            CONTROL.test(e.name ?? "") ||
+            (e.name === "title" &&
+                (around[i - 1]?.name === "hint" ||
+                    around[i - 1]?.data?.props?.collapsible === true)),
+    );
+}
+
+/** Whether a click on it fires something. In a graph, something waits on a
+ * click of it and it isn't `fixed`. Outside one, it is then drawn as a button
+ * around its content (`ClickTargetButton`, `_click-target.tsx`), if the button
+ * would have a name (words that aren't blank, or an image drawn, with a
+ * short description and not `decorative`) and wouldn't hold a control or be in
+ * one. */
+function isClickable(
+    props: Record<string, any>,
+    element: Drawn,
+    flatDast: HeadlessFlatDast,
+    around: Drawn[],
+) {
     if (props.clickTarget === undefined) return undefined;
     if (props.clickTarget !== true || props.fixed === true) return false;
-    if (element.name === "image") {
-        return String(props.shortDescription ?? "").trim() !== "";
+    const isImage = element.name === "image";
+    if (
+        isImage &&
+        !props.imageId &&
+        /^\s*(doenet:.*)?$/is.test(props.source ?? "")
+    )
+        return false;
+    if (!isImage && element.name !== "number" && isBlank(props, element)) {
+        return false;
     }
-    return element.name === "number" || !isBlank(props, element);
+    if (isInGraph(around)) return true;
+    if (isImage && (props.decorative === true || !props.shortDescription)) {
+        return false;
+    }
+    // The cells core's viewer draws a number with no value as a blank alone.
+    if (element.name === "number" && props.text === "\uff3f") return false;
+    return !isInControl(around) && !holdsControl(element, flatDast);
 }
 
 /** Where a link leads: a web address as written; `#` and the id of the
@@ -212,10 +271,13 @@ function setAs(element: Drawn): string | null {
             : (props.renderMode ?? "inline");
     }
     if (props.renderAsMath === true) return "inline";
-    // A container can send its text too (a `<cell>`), beside what it holds.
+    // A container can send its text too (a `<cell>`), beside what it holds,
+    // and empty when it holds nothing.
     return element.name === "text" ||
         element.name === "boolean" ||
-        (typeof props.text === "string" && !element.children?.length)
+        (typeof props.text === "string" &&
+            props.text !== "" &&
+            !element.children?.length)
         ? "text"
         : null;
 }
@@ -235,14 +297,36 @@ const VALUE_FIELDS = new Set([
     "clickable",
 ]);
 
+/** What is drawn in `element`, in the order drawn: its children, after the
+ * title or the label it names by its element's id, which is sent apart from
+ * them (a division's title, from both cores; a button's label, from the cells
+ * core). */
+function childrenDrawn(element: Drawn, flatDast: HeadlessFlatDast): Drawn[] {
+    const ids = (element.children ?? []).flatMap((c) =>
+        typeof c === "string" ? [] : [c.id],
+    );
+    const apart = [
+        element.data?.props?.title,
+        element.data?.props?.labelElementId,
+    ].filter((id) => typeof id === "number" && !ids.includes(id));
+    return [...apart, ...ids]
+        .map((id) => (flatDast.elements as any)[id] as Drawn | undefined)
+        .filter((e): e is Drawn => e !== undefined);
+}
+
 /** Each value drawn in `element`, in the order drawn, with a name or not:
  * the entries of a list, what a reference draws, a value written there. */
-function valuesDrawn(element: Drawn, flatDast: HeadlessFlatDast): ValueDrawn[] {
-    if (element.data?.props?.hidden === true) return [];
+function valuesDrawn(
+    element: Drawn,
+    flatDast: HeadlessFlatDast,
+    around: Drawn[],
+): ValueDrawn[] {
+    const props = element.data?.props ?? {};
+    if (props.hidden === true) return [];
     const as = setAs(element);
     if (as !== null) {
         const style = textStyleOf(flatDast, (e) => (e as Drawn) === element);
-        const clickable = isClickable(element.data?.props ?? {}, element);
+        const clickable = isClickable(props, element, flatDast, around);
         return [
             {
                 as,
@@ -256,19 +340,11 @@ function valuesDrawn(element: Drawn, flatDast: HeadlessFlatDast): ValueDrawn[] {
             },
         ];
     }
-    // The cells core sends a button's label apart from its children.
-    const label = element.data?.props?.labelElementId;
-    const children =
-        typeof label === "number"
-            ? [{ id: label }, ...(element.children ?? [])]
-            : (element.children ?? []);
-    return children.flatMap((child) => {
-        if (typeof child === "string") return [];
-        const inner = (flatDast.elements as any)[child.id] as Drawn | undefined;
-        return inner?.type === "element" && !NOT_VALUES.test(inner.name ?? "")
-            ? valuesDrawn(inner, flatDast)
-            : [];
-    });
+    return childrenDrawn(element, flatDast).flatMap((inner) =>
+        inner.type === "element" && !NOT_VALUES.test(inner.name ?? "")
+            ? valuesDrawn(inner, flatDast, [...around, element])
+            : [],
+    );
 }
 
 /** Whether what a case writes for a value, a word or its fields, is what is
@@ -293,7 +369,8 @@ const FIELDS: Record<string, Field> = {
                     !Array.isArray(v) &&
                     Object.keys(v).every((k) => VALUE_FIELDS.has(k))),
         ),
-        read: (_props, element, flatDast) => valuesDrawn(element, flatDast),
+        read: (_props, element, flatDast, around) =>
+            valuesDrawn(element, flatDast, around),
         same: (want: unknown[], got: ValueDrawn[]) =>
             want.length === got.length &&
             want.every((w, i) => sameValueDrawn(w, got[i])),
@@ -315,8 +392,8 @@ const FIELDS: Record<string, Field> = {
         kinds: MATHS,
         form: "a number of inputs",
         isForm: isCount,
-        // The cells core sends none for a math with no input. A row of an
-        // aligned display is drawn by the display, which holds its inputs.
+        // The cells core sends none for a math with no input. An aligned
+        // display draws its rows, and counts the inputs in them.
         read: (props) => {
             if (typeof props.latex !== "string") return undefined;
             const inputs =
@@ -380,15 +457,23 @@ const FIELDS: Record<string, Field> = {
     // fill (`none` for one that isn't filled), and how opaque the pattern is.
     fillPattern: {
         kinds: FILLED,
+        inGraph: true,
         form: "the name of a pattern, or solid",
         isForm: isText,
-        read: (props, element) =>
-            props.filled !== true && !/^(region|angle)/.test(element.name ?? "")
-                ? "none"
-                : (props.selectedStyle?.fillStyle ?? "solid"),
+        read: (props, element) => {
+            if (
+                props.filled !== true &&
+                !/^(region|angle)/.test(element.name ?? "")
+            ) {
+                return "none";
+            }
+            const pattern = props.selectedStyle?.fillStyle;
+            return FILL_PATTERNS.has(pattern) ? pattern : "solid";
+        },
     },
     fillPatternOpacity: {
         kinds: FILLED,
+        inGraph: true,
         form: "a number",
         isForm: (v) => typeof v === "number",
         read: (props) => props.selectedStyle?.fillPatternOpacity,
@@ -402,9 +487,15 @@ const FIELDS: Record<string, Field> = {
         // The JavaScript core sends the lines, the cells core the error's
         // place, from which its viewer takes them.
         read: (props, element) => {
+            const { rangeArgs } = props;
             const place = element.data?.position;
-            const first = props.rangeArgs?.startLine ?? place?.start?.line;
-            const last = props.rangeArgs?.endLine ?? place?.end?.line ?? first;
+            const [first, last] =
+                element.type === "error"
+                    ? [
+                          place?.start?.line,
+                          place?.end?.line ?? place?.start?.line,
+                      ]
+                    : [rangeArgs?.startLine, rangeArgs?.endLine];
             return first === undefined
                 ? undefined
                 : [Number(first), Number(last)];
@@ -418,18 +509,12 @@ const FIELDS: Record<string, Field> = {
         isForm: (v) => v === null || isText(v),
         read: (props) => props.imageId,
     },
+    // In both themes: no viewer reads the style's `highContrastColorDarkMode`.
     buttonColor: {
         kinds: BUTTONS,
         form: 'a color, written as a string ("#D4042D", "black")',
         isForm: isText,
         read: (props) => props.selectedStyle?.highContrastColor,
-        same: sameColor,
-    },
-    buttonColorDarkMode: {
-        kinds: BUTTONS,
-        form: 'a color, written as a string ("#D4042D", "black")',
-        isForm: isText,
-        read: (props) => props.selectedStyle?.highContrastColorDarkMode,
         same: sameColor,
     },
 };
@@ -457,24 +542,20 @@ export function drawnFieldsProblems(drawn: Record<string, unknown>): string[] {
         .map(([field]) => `${field} is not ${FIELDS[field].form}`);
 }
 
-/** The element drawn for the component `idx`, in a graph or not; `null` for
- * none, or one hidden or in something hidden. */
-function drawnElement(flatDast: HeadlessFlatDast, idx: number): Drawn | null {
-    const search = (children: unknown[]): Drawn | null => {
-        for (const child of children) {
-            if (typeof child === "string") continue;
-            const element = (flatDast.elements as any)[
-                (child as { id: number }).id
-            ] as Drawn | undefined;
-            if (!element) continue;
+/** The element drawn for the component `idx`, in a graph or not, after what it
+ * is in, the outermost first; `null` for none, or one hidden or in something
+ * hidden. */
+function pathTo(flatDast: HeadlessFlatDast, idx: number): Drawn[] | null {
+    const search = (elements: Drawn[]): Drawn[] | null => {
+        for (const element of elements) {
             if (element.data?.props?.hidden === true) continue;
-            if (element.data?.id === idx) return element;
-            const inside = search(element.children ?? []);
-            if (inside) return inside;
+            if (element.data?.id === idx) return [element];
+            const inside = search(childrenDrawn(element, flatDast));
+            if (inside) return [element, ...inside];
         }
         return null;
     };
-    return search(flatDast.children);
+    return search(childrenDrawn(flatDast as unknown as Drawn, flatDast));
 }
 
 /** Each way what the component `idx` draws differs from `drawn`, as a
@@ -484,20 +565,28 @@ export function drawnFieldsFailures(
     idx: number,
     drawn: Record<string, unknown>,
 ): string[] {
-    const element = drawnElement(flatDast, idx);
-    if (!element) {
+    const path = pathTo(flatDast, idx);
+    if (!path) {
         return ["it is not drawn (it is hidden, or inside something hidden)"];
     }
+    const element = path[path.length - 1];
+    const around = path.slice(0, -1);
     const failures: string[] = [];
     for (const [field, want] of Object.entries(drawn)) {
-        const { kinds, read, same: sameAs } = FIELDS[field];
+        const { kinds, inGraph, read, same: sameAs } = FIELDS[field];
         if (kinds && !kinds.has(kindOf(element))) {
             failures.push(
                 `${kindOf(element) === ERROR ? "an error" : `a <${element.name}>`} has no ${field}`,
             );
             continue;
         }
-        const got = read(element.data?.props ?? {}, element, flatDast);
+        if (inGraph && !isInGraph(around)) {
+            failures.push(
+                `a <${element.name}> outside a graph has no ${field}`,
+            );
+            continue;
+        }
+        const got = read(element.data?.props ?? {}, element, flatDast, around);
         const same =
             got !== undefined &&
             (sameAs

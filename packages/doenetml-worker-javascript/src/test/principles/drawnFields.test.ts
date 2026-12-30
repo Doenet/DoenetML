@@ -3,10 +3,12 @@
  * what each core sends for them is read alike, a check of one says what is
  * drawn, and a value of the wrong form is refused before a case runs.
  */
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { CORES, headlessFactory, type CoreName } from "../utils/headless-cores";
 import { takeStep } from "./runCase";
 import {
+    FILL_PATTERNS,
     controlsDrawn,
     drawnFieldsFailures,
     drawnFieldsProblems,
@@ -83,17 +85,56 @@ describe("The fields read on their own @group5", () => {
                 });
             });
 
+            it("reads as plain what the viewers draw plain, and as one to click what a click presses in a graph", async () => {
+                expect(
+                    await failuresOf(
+                        core,
+                        `
+<setup><number name="n">1</number></setup>
+<updateValue target="$n" newValue="$n+1" triggerWhenObjectsClicked="$decorative $none $inLink $aroundLink $inChoice $inLabel $inTitle $inG $imgInG $blankInG $fixedInG"/>
+<image name="decorative" source="a.png" decorative><shortDescription>x</shortDescription></image>
+<image name="none"><shortDescription>x</shortDescription></image>
+<p><ref to="https://doenet.org"><text name="inLink">a</text></ref> <label name="aroundLink">a <ref to="https://doenet.org">b</ref></label></p>
+<choiceInput><choice><text name="inChoice">a</text></choice></choiceInput>
+<updateValue target="$n" newValue="3"><label><text name="inLabel">a</text></label></updateValue>
+<section><title><text name="inTitle">a</text></title></section>
+<graph><text name="inG">a</text><image name="imgInG" source="a.png"/><text name="blankInG"/><text name="fixedInG" fixed>a</text></graph>`,
+                        {
+                            decorative: { clickable: false },
+                            none: { clickable: false },
+                            inLink: { clickable: false },
+                            aroundLink: { clickable: false },
+                            inChoice: { clickable: false },
+                            inLabel: { clickable: false },
+                            inTitle: { clickable: true },
+                            inG: { clickable: true },
+                            imgInG: { clickable: true },
+                            blankInG: { clickable: false },
+                            fixedInG: { clickable: false },
+                        },
+                    ),
+                ).toEqual({});
+            });
+
             it("clicks only what is drawn as a button", async () => {
                 const factory = await headlessFactory(core);
                 const made = await factory.create({
                     doenetML: `<text name="t">a</text> <text name="u">b</text> <number name="n">0</number><updateValue target="$n" newValue="$n+1" triggerWhenObjectsClicked="$t"/>`,
                 } as any);
-                await takeStep(made, core, { do: "click", name: "t" });
+                await takeStep(made, core, {
+                    do: "click",
+                    name: "t",
+                    expect: {},
+                });
                 expect(JSON.stringify(await made.getFlatDast())).toContain(
                     `"text":"1"`,
                 );
                 await expect(
-                    takeStep(made, core, { do: "click", name: "u" }),
+                    takeStep(made, core, {
+                        do: "click",
+                        name: "u",
+                        expect: {},
+                    }),
                 ).rejects.toThrow(
                     "no click on the text: clickable is false, expected true",
                 );
@@ -106,7 +147,9 @@ describe("The fields read on their own @group5", () => {
 <updateValue target="$n" newValue="2" triggerWhenObjectsClicked="$t"/>
 <p name="p" styleNumber="3"><text>a</text> <em><number>1</number></em> <math styleNumber="2">x</math> <text hide>b</text> $t <foo/><mathInput/> c <boolean>true</boolean></p>
 <p name="q"><math renderMode="display">x</math> <me>x</me> <men>x</men> <md><mrow>x</mrow><mrow>y</mrow></md></p>
-<p name="r"><list type="number">4 5</list> <point>(1,2)</point></p><p name="e"/>`;
+<p name="r"><list type="number">4 5</list> <point>(1,2)</point></p><p name="e"/>
+<section name="s"><title name="st"><math>x</math></title><p>$n</p></section>
+<tabular name="tab"><row><cell name="c"/><cell>$n</cell></row></tabular>`;
                 expect(
                     await failuresOf(core, doenetML, {
                         p: {
@@ -128,6 +171,10 @@ describe("The fields read on their own @group5", () => {
                         },
                         r: { values: ["text", "text", "inline"] },
                         e: { values: [] },
+                        s: { values: ["inline", "text"] },
+                        st: { values: ["inline"] },
+                        tab: { values: ["text"] },
+                        c: { values: [] },
                     }),
                 ).toEqual({});
                 expect(
@@ -180,15 +227,16 @@ describe("The fields read on their own @group5", () => {
                 expect(
                     await failuresOf(
                         core,
-                        `<m name="none">x</m><m name="one">x + <mathInput/></m><m name="hidden">x + <mathInput hide/></m><md name="rows"><mrow>a + <mathInput/></mrow><mrow><mathInput/></mrow></md>`,
+                        `<m name="none">x</m><m name="one">x + <mathInput/></m><m name="hidden">x + <mathInput hide/></m><md name="rows"><mrow name="row">a + <mathInput/></mrow><mrow><mathInput/></mrow></md>`,
                         {
                             none: { inputsDrawn: 0 },
                             one: { inputsDrawn: 1 },
                             hidden: { inputsDrawn: 0 },
                             rows: { inputsDrawn: 2 },
+                            row: { inputsDrawn: 1 },
                         },
                     ),
-                ).toEqual({});
+                ).toEqual({ row: ["a <mrow> has no inputsDrawn"] });
             });
 
             it("reads where an item's number is", async () => {
@@ -263,17 +311,18 @@ describe("The fields read on their own @group5", () => {
                 expect(
                     await failuresOf(
                         core,
-                        `<setup><styleDefinition styleNumber="4" fillStyle="dots" fillPatternOpacity="0.5"/></setup><number name="n">1</number><updateValue name="b" styleNumber="2" target="$n" newValue="2"/><graph><circle name="c" filled styleNumber="4"/><circle name="d"/></graph>`,
+                        `<setup><styleDefinition styleNumber="4" fillStyle="dots" fillPatternOpacity="0.5"/></setup><number name="n">1</number><updateValue name="b" styleNumber="2" target="$n" newValue="2"/><graph><circle name="c" filled styleNumber="4"/><circle name="d"/><circle name="e" filled/></graph><p><circle name="out" filled/></p>`,
                         {
                             c: { fillPattern: "dots", fillPatternOpacity: 0.5 },
                             d: { fillPattern: "none" },
-                            b: {
-                                buttonColor: "#d4042d",
-                                buttonColorDarkMode: "#FF7A7A",
-                            },
+                            e: { fillPattern: "solid" },
+                            out: { fillPattern: "solid" },
+                            b: { buttonColor: "#d4042d" },
                         },
                     ),
-                ).toEqual({});
+                ).toEqual({
+                    out: ["a <circle> outside a graph has no fillPattern"],
+                });
             });
         });
     }
@@ -286,6 +335,23 @@ describe("The fields read on their own @group5", () => {
                 { es: { markedLang: "es" }, same: { markedLang: null } },
             ),
         ).toEqual({});
+    });
+
+    it("knows the patterns the viewers draw", () => {
+        const source = readFileSync(
+            new URL(
+                "../../../../doenetml/src/Viewer/renderers/utils/fillPatterns.ts",
+                import.meta.url,
+            ),
+            "utf8",
+        );
+        const defs = source.slice(source.indexOf("FILL_PATTERN_DEFS"));
+        const names = defs
+            .slice(0, defs.indexOf("\n};"))
+            .matchAll(/^ {4}(\w+): \{/gm);
+        expect([...names].map((m) => m[1]).sort()).toEqual(
+            [...FILL_PATTERNS].sort(),
+        );
     });
 
     it("orders controls as the viewer does", () => {
@@ -329,9 +395,8 @@ describe("The fields read on their own @group5", () => {
                 fillPattern: 1,
                 fillPatternOpacity: "1",
                 buttonColor: 3,
-                buttonColorDarkMode: "",
             }).length,
-        ).toBe(16);
+        ).toBe(15);
         expect(
             drawnFieldsProblems({
                 markedLang: null,
