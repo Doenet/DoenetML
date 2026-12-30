@@ -6792,13 +6792,13 @@ expectedFailures:
             - 'after step 1 (reload): no error at "<group extend=\"$sub\"/>" quoting ["$sub","<group>"]'
             - 'after step 1 (reload): no error at "<group copy=\"$sub\"/>" quoting ["$sub","<group>"]'
     cells:
-        ref: "#4732"
-        reason: "a group made from a repeat's value that is a group is an error (e0065)"
+        ref: "#4732, #3825"
+        reason: "a group of several in a repeat's for is refused at the repeat, so the group made from its value is a box"
         fails:
             - "after the load: ok shows"
-            - 'after the load: unexpected error doenet-e0065 at "<group extend=\"$r[1].v\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<repeat name=\"r\" for=\"$h\" valueName=\"v\"><p>$v</p></repeat>"'
             - "after step 1 (reload): ok shows"
-            - 'after step 1 (reload): unexpected error doenet-e0065 at "<group extend=\"$r[1].v\"/>"'
+            - 'after step 1 (reload): unexpected error cells-unsupported at "<repeat name=\"r\" for=\"$h\" valueName=\"v\"><p>$v</p></repeat>"'
 ```
 
 ```yaml case

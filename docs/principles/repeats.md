@@ -1174,10 +1174,11 @@ doenetML: '<group name="g"><text>a</text><text>b</text></group><repeat for="$g" 
 expect: { shows: "ab item: ab" }
 expectedFailures:
     cells:
-        ref: "#5160"
-        reason: "a group of several is its children, not one item"
+        ref: "#5160, #3825"
+        reason: "a group of several in for is refused at the repeat, not yet one item"
         fails:
             - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$g\" valueName=\"v\"><p>item: $v</p></repeat>"'
 ```
 
 ```yaml case
@@ -1336,9 +1337,10 @@ expect: { shows: "[abc] [c], [x] abc" }
 expectedFailures:
     cells:
         ref: "#3825"
-        reason: "a group of several values in for is iterated child by child ([a], [b], [c]; parked on #4057)"
+        reason: "a group of several values alone in for is refused at the repeat, not yet one item (parked on #4057)"
         fails:
             - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$h\" valueName=\"d\" name=\"r\">[$d]</repeat>"'
 ```
 
 ```yaml case
@@ -1401,9 +1403,10 @@ expect: { shows: "[1: (1,2)3] [125]" }
 expectedFailures:
     cells:
         ref: "#3825"
-        reason: "a group holding a group, of values, is iterated child by child ([1], [2], [5]; parked on #4057)"
+        reason: "a group holding a group, of values, is refused at the repeat, not yet one item (parked on #4057)"
         fails:
             - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$nested\" valueName=\"v\">[$v]</repeat>"'
 ```
 
 ```yaml case
