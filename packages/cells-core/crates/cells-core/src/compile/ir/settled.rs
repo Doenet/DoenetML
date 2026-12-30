@@ -319,6 +319,10 @@ pub(in crate::compile) struct Settled {
     /// `forAnswer` (ADR 0094), in document order, each with a reference to
     /// it from the answer: its inputs, a response each.
     pub(in crate::compile) for_answer: HashMap<(TemplateId, ElemId), Vec<(InputKey, RefId)>>,
+    /// By (template, answer), the inputs outside it that name it with
+    /// `forAnswer` and record a value at a submission (a `<parsons>`,
+    /// #5244), in document order: a value response each.
+    pub(in crate::compile) for_answer_recorders: HashMap<(TemplateId, ElemId), Vec<ElemId>>,
     /// By (template, answer), what the references among its content and
     /// its awards' content give, when they agree on a text or a boolean
     /// and nothing else decides its type: its typed content then does

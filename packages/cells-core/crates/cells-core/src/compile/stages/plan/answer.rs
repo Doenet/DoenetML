@@ -347,6 +347,9 @@ impl<'a> Planning<'a> {
                 },
                 // The values it records beside its inputs (ADR 0098).
                 ty if ty.plays(Role::ConsiderAsResponses) => considered.push(k),
+                // An input recording a value at a submission: its response
+                // a value response, planned with the others (#5244).
+                ty if crate::compile::read::records_on_submit(ty) => {}
                 // A child boxed as an error (an unknown tag, NAMES-1.1): the
                 // error is at it, as at an award boxed for how it is made.
                 ty if ty.plays(Role::Refused) => {

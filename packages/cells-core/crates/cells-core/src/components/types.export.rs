@@ -300,6 +300,9 @@ const READ_BY_NAME: &[(&str, &[&str])] = &[
     ("fractionInput", &["forAnswer"]),
     ("booleanInput", &["forAnswer"]),
     ("choiceInput", &["forAnswer"]),
+    // A Parsons problem is an answer's response of its solution order
+    // (#5244), by `forAnswer` too.
+    ("parsons", &["forAnswer"]),
     // How a math list reads its items' text (`list_read_opts`).
     (
         "list",

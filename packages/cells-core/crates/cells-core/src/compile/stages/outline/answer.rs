@@ -274,17 +274,19 @@ impl Outlining<'_> {
             // A choice input's `forAnswer` makes it an input of the answer
             // as any other's does, so the award reading it colors it (#2995,
             // #3879); its response is the text of the choice chosen (#4604).
+            let recorder = crate::compile::read::records_on_submit(el.component_type);
             if node == NodeId::NONE
                 || el.cloned
-                || !matches!(
-                    el.component_type.response(),
-                    Some(
-                        ResponseKind::Math(_)
-                            | ResponseKind::Boolean(_)
-                            | ResponseKind::Text(_)
-                            | ResponseKind::Index(_)
+                || !recorder
+                    && !matches!(
+                        el.component_type.response(),
+                        Some(
+                            ResponseKind::Math(_)
+                                | ResponseKind::Boolean(_)
+                                | ResponseKind::Text(_)
+                                | ResponseKind::Index(_)
+                        )
                     )
-                )
             {
                 continue;
             }
@@ -350,6 +352,14 @@ impl Outlining<'_> {
             }
             let answer_node = self.outlined(at).elems[answer.index()].written();
             self.ar.for_answers.push((node, answer_node));
+            if recorder {
+                self.settled
+                    .for_answer_recorders
+                    .entry((t, answer))
+                    .or_default()
+                    .push(x);
+                continue;
+            }
             let name = d.str(node).to_string();
             let r = self.ar.push_ref(RefPlan::made(
                 0,
@@ -701,6 +711,7 @@ impl Outlining<'_> {
         let mut awards = Vec::new();
         let mut boxed_awards = false;
         let mut considered = Vec::new();
+        let mut recorders = Vec::new();
         for k in self.rd().elem_children(t, e) {
             if self
                 .rd()
@@ -728,6 +739,10 @@ impl Outlining<'_> {
                     }
                 }
                 ty if ty.plays(Role::ConsiderAsResponses) => considered.push(k),
+                // An input whose response is a value it records at a
+                // submission (a `<parsons>`'s `valueToRecordOnSubmit`, its
+                // solution order, #5244): a response of that value.
+                ty if crate::compile::read::records_on_submit(ty) => recorders.push(k),
                 // A child boxed as an error (an unknown tag, NAMES-1.1): the
                 // error is at it, as at an award boxed for how it is made.
                 ty if ty.plays(Role::Refused) => boxed_awards = true,
@@ -742,6 +757,11 @@ impl Outlining<'_> {
         }
         if choice_inputs > 0 && inputs.len() == choice_inputs {
             return Ok(());
+        }
+        // Those outside it naming it with `forAnswer`, first, in document
+        // order, as its other `forAnswer` inputs are (ADR 0094).
+        if let Some(outside) = self.settled.for_answer_recorders.get(&(t, e)) {
+            recorders.splice(0..0, outside.iter().copied());
         }
         let mut forms = Vec::with_capacity(awards.len());
         for &a in &awards {
@@ -1189,6 +1209,23 @@ impl Outlining<'_> {
                 }
             }
         }
+        for &x in &recorders {
+            let el = &self.outlined(t).elems[x.index()];
+            let ty = el.component_type;
+            let tag = d.str(el.written()).to_string();
+            let node = el.written();
+            let p = self.ar.push_ref(RefPlan::made(
+                0,
+                vec![Step::Elem(x)],
+                RefProp::named(ty, ty.canonical_prop("valueToRecordOnSubmit")),
+                RefDisplay::Spelled(format!("(the <{tag}> it records)").into()),
+            ));
+            if let Some(key) = (self.rd().considered_key(&self.ar, t, p))
+                .or_else(|| self.rd().entries_key(&self.ar, t, p))
+            {
+                held.push((node, Held::Value(key, p)));
+            }
+        }
         if placeless && types.iter().any(|&ty| ty != types[0]) {
             self.settled.undecided_responses.insert((t, e), ());
         }
@@ -1275,6 +1312,7 @@ impl Outlining<'_> {
         let has_own = needs_input
             || !inputs.is_empty()
             || !considered.is_empty()
+            || !recorders.is_empty()
             || iteration_read
             || self.rd().elem_children(t, e).into_iter().any(|k| {
                 let Body::Repeat { template: tb } = self.outlined(t).elems[k.index()].body else {
@@ -1289,6 +1327,7 @@ impl Outlining<'_> {
         // (ANSWERS-2.1).
         let any_response = selects
             || !inputs.is_empty()
+            || !recorders.is_empty()
             || iteration_read
             || !for_answer.is_empty()
             || d.attr_peek(el, "response").is_some()
