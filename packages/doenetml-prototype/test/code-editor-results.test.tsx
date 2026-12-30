@@ -35,16 +35,25 @@ import { CellsCoreWorker } from "../../doenetml-worker/src/cells/worker";
 // The editor itself is not what is tested: a plain text area stands in.
 /** The editor's cursor moves, as CodeMirror reports it. */
 const moveCursor = { to: (_offset: number) => {} };
+/** The core the editor's language server is given. */
+const languageServerCore: { last?: Record<string, unknown> } = {};
 vi.mock("@doenet/codemirror", () => ({
     CodeMirror: ({
         value,
         onCursorChange,
         languageServerRef,
+        ...props
     }: {
         value: string;
         onCursorChange?: (s: { main: { head: number } }) => void;
         languageServerRef?: { current: unknown };
+        cellsWasmUrl?: string;
+        doenetWorkerUrl?: string;
     }) => {
+        languageServerCore.last = {
+            cellsWasmUrl: props.cellsWasmUrl,
+            doenetWorkerUrl: props.doenetWorkerUrl,
+        };
         // A language server that describes the tag at the cursor.
         if (languageServerRef) {
             languageServerRef.current = {
@@ -174,6 +183,13 @@ describe("a code editor's results", () => {
             expect(container.querySelector("#q")?.textContent).toBe("outside");
             // The results run on a worker of their own.
             expect(InProcessWorker.started).toHaveLength(2);
+
+            // The editor's language server runs the cells core, in its own
+            // thread, and no other core's worker.
+            expect(languageServerCore.last).toStrictEqual({
+                cellsWasmUrl: new URL("cells_wasm_bg.wasm", location.href).href,
+                doenetWorkerUrl: undefined,
+            });
 
             // An edit is drawn there once the viewer is updated.
             const elements = store.getState().dast.flatDastRoot.elements;

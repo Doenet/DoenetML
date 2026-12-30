@@ -21,8 +21,10 @@ export type DoenetEditorProps = Omit<
 
 export type { DoenetEditorHandle };
 
-/** The core worker the editor's language server runs. */
-const getDoenetWorkerUrl = () => doenetGlobalConfig.doenetWorkerUrl;
+/** The editor's language server runs the cells core, as the viewer does. */
+const getLanguageServerCore = () => ({
+    cellsWasmUrl: doenetGlobalConfig.doenetCellsWasmUrl ?? undefined,
+});
 
 /**
  * The editor both viewers share (`@doenet/doenetml-editor`: source editor,
@@ -79,7 +81,7 @@ export const DoenetEditor = React.forwardRef<
             ref={ref}
             addVirtualKeyboard={false}
             viewerComponent={Viewer}
-            getDoenetWorkerUrl={getDoenetWorkerUrl}
+            getLanguageServerCore={getLanguageServerCore}
             doenetmlVersion={DOENETML_VERSION}
         />
     );

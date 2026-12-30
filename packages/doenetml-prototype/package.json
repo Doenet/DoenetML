@@ -108,7 +108,8 @@
                 "dist/**/*.map",
                 "dist/**/*.css",
                 "dist/**/*.d.ts",
-                "dist/**/*.json"
+                "dist/**/*.json",
+                "dist/**/*.wasm*"
             ],
             "dependencies": [
                 "../doenetml-worker:build",

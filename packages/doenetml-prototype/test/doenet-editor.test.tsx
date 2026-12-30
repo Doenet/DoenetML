@@ -73,11 +73,16 @@ describe("DoenetEditor", () => {
         });
         expect(last.props.addVirtualKeyboard).toBe(false);
         expect(last.props.frame).toBeUndefined();
-        // What the editor needs of this package: its core's worker and version.
-        expect((last.props.getDoenetWorkerUrl as () => unknown)()).toBe(
-            (await import("../src/global-config")).doenetGlobalConfig
-                .doenetWorkerUrl,
-        );
+        // What the editor needs of this package: its core, for the language
+        // server, and its version. No worker, which would be the JavaScript
+        // core's.
+        expect(
+            (last.props.getLanguageServerCore as () => unknown)(),
+        ).toStrictEqual({
+            cellsWasmUrl: expect.stringMatching(
+                /\/doenetml-worker\/cells_wasm_bg\.wasm$/,
+            ),
+        });
         expect(last.props.doenetmlVersion).toBeTruthy();
         expect(last.props.doenetML).toBe("<p>hi</p>");
         expect(last.props.height).toBe("300px");

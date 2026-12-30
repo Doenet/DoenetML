@@ -7,7 +7,7 @@ cells core. `packages/doenetml-prototype` becomes `@doenet/doenetml`.
 and the legacy viewer ship in nothing, and still run locally.
 
 **Status.** The five [decisions](#decisions) were made on 2026-12-29. PR 1
-(#5641) and PR 2 (#5642) are merged. PR 3 is #5702.
+(#5641), PR 2 (#5642) and PR 3 (#5702) are merged. PR 4 is #5880.
 
 **Starting points.** Issues #2862, #2875, #2868, #2953 and #1962;
 [ADR 0147](../packages/cells-core/docs/adr/0147-the-prototype-viewer-is-the-product-viewer.md);
@@ -94,8 +94,8 @@ So the published packages should ship the cells worker under the name
 Keep the _configuration_ key separate (`doenetCellsWorkerUrl`, not
 `doenetWorkerUrl`). Two DoenetML versions on one page share
 `window.doenetGlobalConfig`, and a 0.8 viewer must not pick up a 0.7 copy's JS
-worker. For the same reason `setExternalCoreWorkerUrl` must stop writing
-`doenetWorkerUrl`. A host that sets `doenetWorkerUrl` itself has to change the
+worker. For the same reason the prototype's `setExternalCoreWorkerUrl`
+doesn't write `doenetWorkerUrl`. A host that sets `doenetWorkerUrl` itself has to change the
 key, which belongs in the release notes.
 
 ### Where the JS core would still get in
@@ -232,11 +232,10 @@ Needs PR 3.
   `global-config.ts`, not a key of `window.doenetGlobalConfig`, so the shared
   editor has to be passed the URL. The legacy package passes it
   `doenetWorkerUrl` instead, as its language server still runs on the JS core.
-  Today `EditorHostProps` (`packages/doenetml-editor`) requires
-  `getDoenetWorkerUrl` of both: make it take either URL.
-  The existing `cellsWasmUrl()` helper
-  in `editor-viewer.tsx` resolves against the worker's URL, which fails when
-  that is a `blob:` (a CDN page or the single-file build).
+  Each gives the shared editor its own through `getLanguageServerCore`
+  (`EditorHostProps` in `packages/doenetml-editor`).
+  Don't resolve the URL against the worker's: that fails when the worker's is a
+  `blob:` (a CDN page or the single-file build).
 - Drop the JS worker from `vite.config.ts`, `index-inline-worker.ts` and
   `index-external-worker.ts`.
 - Keep the lazy editor from `claude/cells-exit` (`editors-lazy.tsx`). It is why
@@ -294,6 +293,11 @@ Needs PR 3: until then the built package imports `@doenet/doenetml`.
 - Check whether #3999 (`react-dom` subpaths bundled), #4001 (broken `.d.ts`
   paths) and #4002 (a font inlined in `style.css`) apply to the prototype, and
   fix those that do.
+- Give a second copy of the package on a page the WASM's URL. Loaded from
+  another origin, the first copy leaves a `blob:` in
+  `window.doenetGlobalConfig.doenetCellsWorkerUrl`, and only that copy knows the
+  WASM behind it. In the second, `doenetCellsWasmUrl` is `null`, so its editor
+  works but completes no references and shows none of the core's diagnostics.
 - Install the packed tarball in an empty Vite app and type-check it.
 
 ### PR 7. Rename `packages/doenetml` to `packages/doenetml-legacy`

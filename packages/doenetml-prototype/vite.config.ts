@@ -75,17 +75,9 @@ export default defineConfig({
         viteStaticCopy({
             targets: [
                 {
-                    // Copy everything from the same directory as `index.js`. This will include
-                    // `index.js.map`
-                    src: path.join(
-                        require.resolve("@doenet/doenetml-worker/index.js"),
-                        "../*",
-                    ),
-                    dest: "doenetml-worker/",
-                },
-                {
-                    // The cells core's worker and WASM, served beside the
-                    // other worker (ADR 0020 in packages/cells-core).
+                    // The cells core's worker and WASM. Not the JavaScript
+                    // core's, which `@doenet/doenetml-worker`'s own `dist/`
+                    // holds: nothing here runs it.
                     src: path.join(
                         require.resolve("@doenet/doenetml-worker/dist-cells/cells-worker.js"),
                         "../*",

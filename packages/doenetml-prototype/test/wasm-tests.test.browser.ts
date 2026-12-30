@@ -5,7 +5,9 @@ import * as Comlink from "comlink";
 
 import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
 import { flatDastFilterPositionInfo } from "./utils/flat-dast-filter";
-import { doenetGlobalConfig } from "../src/global-config";
+// The older cores' worker, which this package does not ship.
+// @ts-ignore
+import workerUrl from "@doenet/doenetml-worker/index.js?url";
 
 /**
  * Every worker this file has booted and not yet terminated.
@@ -35,7 +37,7 @@ afterEach(() => {
  * needs to outlive one.
  */
 export function createWrappedCoreWorker() {
-    const worker = new Worker(doenetGlobalConfig.doenetWorkerUrl, {
+    const worker = new Worker(workerUrl, {
         type: "classic",
     });
     liveWorkers.push(worker);

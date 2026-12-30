@@ -298,7 +298,7 @@ export const EditorViewer = React.forwardRef<
         docsURL = DEFAULT_DOCS_URL,
         initialOpenTab,
         viewerComponent: Viewer,
-        getDoenetWorkerUrl,
+        getLanguageServerCore,
         doenetmlVersion,
     },
     ref,
@@ -1219,7 +1219,7 @@ export const EditorViewer = React.forwardRef<
                 onSelectedCompletionChange={onSelectedCompletionChange}
                 languageServerRef={lspRef}
                 editorViewRef={editorViewRef}
-                doenetWorkerUrl={getDoenetWorkerUrl()}
+                {...getLanguageServerCore()}
                 darkMode={darkMode}
                 diagnosticPresentation={diagnosticPresentation}
                 extraExtensions={editorExtensions}

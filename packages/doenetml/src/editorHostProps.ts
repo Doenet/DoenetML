@@ -11,6 +11,8 @@ import { doenetGlobalConfig } from "./global-config";
  */
 export const editorHostProps: EditorHostProps = {
     viewerComponent: DocViewer,
-    getDoenetWorkerUrl: () => doenetGlobalConfig.doenetWorkerUrl,
+    getLanguageServerCore: () => ({
+        doenetWorkerUrl: doenetGlobalConfig.doenetWorkerUrl,
+    }),
     doenetmlVersion: DOENETML_VERSION,
 };

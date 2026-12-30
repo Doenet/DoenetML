@@ -12,7 +12,7 @@ around their own viewer, and the published bundles include it.
 | Import                 | What it is                                                                                                               |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | `.`                    | `DoenetEditor`, `EditorViewerLazy` (the editor without its page-level wrappers), `VariantSelect`, and their types         |
-| `viewer-utils.js`      | The chrome's language, theme, variants, diagnostics, visibility, `DynamicMath`, and the error boundary for a lazy chunk. `@doenet/doenetml`'s viewer uses it; the prototype's doesn't |
+| `viewer-utils.js`      | The chrome's language, theme, variants, diagnostics, visibility, `DynamicMath`, and the error boundary for a lazy chunk. `@doenet/doenetml`'s viewer uses it; the prototype takes only the error boundary and its retry |
 | `source-navigation.js` | Click-to-navigate between the source and the rendering                                                                   |
 | `mathjax-tab-order.js` | `useMathJaxOutOfTabOrder`                                                                                                |
 | `style.css`            | The editor's stylesheet, complete: the base styles, `@doenet/ui-components`' and the editor's own. Its fonts are in `fonts/` |
@@ -24,7 +24,8 @@ around their own viewer, and the published bundles include it.
 
 - `viewerComponent`: the viewer the document is drawn with. It gets
   `EditorEmbeddedViewerProps`.
-- `getDoenetWorkerUrl`: the core worker the language server runs.
+- `getLanguageServerCore`: the core the language server runs, as the URL of a
+  worker or of the cells core's WebAssembly.
 - `doenetmlVersion`: the version the editor's footer shows.
 
 `DoenetEditor` also takes a `frame`, drawn around the editor: `@doenet/doenetml`
