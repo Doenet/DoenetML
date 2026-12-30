@@ -745,14 +745,14 @@ expectedFailures:
 
 **Statement.** An `<award>`'s `credit` may be `fractionCorrectVerticesAdjusted`, so that an answer
 grades the cobweb as it is when it is submitted. With the vertices in a `<considerAsResponses>` they
-are the answer's responses, recorded at the submission (ANSWERS-1.2). A change after it that can
-change the fraction, a vertex added, taken away or moved, lets the answer be checked again
-(answer.just-submitted); a move of the first vertex while it is the only one, which nothing grades,
-doesn't.
+are the answer's response, one list, recorded at the submission (answer.consider-as-responses). A
+change after it that can change the fraction, a vertex added, taken away or moved, lets the answer
+be checked again (answer.just-submitted); a move of the first vertex while it is the only one, which
+nothing grades, doesn't.
 
 ```yaml case
 principle: [ANSWERS-1.2, answer.just-submitted]
-name: a cobweb built, graded at each submission, its vertices the responses
+name: a cobweb built, graded at each submission, its vertices the response
 doenetML: |
     <setup><function name="f">1/3*x*(3-x)+x</function></setup>
     <number name="n">1</number>
