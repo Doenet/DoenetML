@@ -45,6 +45,16 @@ impl SourceReader<'_> {
         {
             return true;
         }
+        // In a `<math>`, an atom or an ion is its `math`, its symbol, as
+        // one named whole is (`Flags::math_in_math`, #5526).
+        if def.children.kind == ChildrenKind::Math
+            && !owner.plays(crate::components::Role::BooleanValue)
+            && self.dast.kind(n) == NodeKind::Element
+            && ComponentType::from_tag(self.dast.str(n))
+                .is_some_and(|ty| ty.def().flags.math_in_math)
+        {
+            return true;
+        }
         // In a `<boolean>`, a `<list>` is the typed list outlining settles
         // it as, whose value is its entries, compared in the engine as a
         // reference to it is (#3536), as in a `<when>` (#3668).
@@ -765,6 +775,8 @@ impl SourceReader<'_> {
             && (self.dast.str(el.node) != "conditionalContent" || !self.holds_award(el.node))
             && (self.is_when_value_element(el.node)
                 || shows_notation(ty)
+                // An atom or an ion is its `math` (#5526).
+                || ty.def().flags.math_in_math
                 // Built, of a plain function too: the value it is.
                 || self.dast.str(el.node) == "evaluate")
             // A group with no input in it is a value as what it holds is;

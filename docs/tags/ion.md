@@ -485,15 +485,6 @@ steps:
     - { do: submit, name: b, expect: { references: [{ ref: $b.creditAchieved, value: 0 }] } }
     - { do: typeMath, name: b, value: "H^+", expect: {} }
     - { do: submit, name: b, expect: { references: [{ ref: $b.creditAchieved, value: 1 }] } }
-expectedFailures:
-    cells:
-        ref: "#5526"
-        reason: "the ion is a blank in the math, with a warning"
-        fails:
-            - 'unexpected warning doenet-w0203 at "<ion>'
-            - 'unexpected warning doenet-w0203 at "<ion extend=\"$H\"/>"'
-            - "after step 4 (submit): $a.creditAchieved is"
-            - "after step 8 (submit): $b.creditAchieved is"
 ```
 
 ```yaml case
@@ -527,13 +518,4 @@ steps:
     - { do: submit, name: b, expect: { references: [{ ref: $b.creditAchieved, value: 0 }] } }
     - { do: typeMath, name: b, value: "S^{2-}", expect: {} }
     - { do: submit, name: b, expect: { references: [{ ref: $b.creditAchieved, value: 1 }] } }
-expectedFailures:
-    cells:
-        ref: "#5526"
-        reason: "the answer is refused"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\" splitSymbols=\"false\">'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"b\" splitSymbols=\"false\">'
-            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue that the core API's adapter translates"
 ```

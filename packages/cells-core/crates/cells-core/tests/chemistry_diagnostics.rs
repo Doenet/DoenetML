@@ -54,3 +54,21 @@ fn of_two_atoms_in_an_ion_the_last_is_used_with_an_info_at_the_first() {
     );
     assert_eq!(codes(src), vec!["cells-atom-passed-over"]);
 }
+
+#[test]
+fn an_atom_written_in_a_math_is_its_symbol_and_in_a_text_its_name() {
+    let src = r#"<math name="m"><atom symbol="Cl"/>+1</math><text name="t"><atom symbol="Cl"/> gas</text>"#;
+    let doc = load(src).unwrap();
+    assert!(codes(src).is_empty(), "{:?}", codes(src));
+    assert_eq!(doc.rendered_text(doc.resolve_path("m").unwrap()), "Cl + 1");
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("t").unwrap()),
+        "Chlorine gas"
+    );
+}
+
+#[test]
+fn an_ion_written_in_an_answer_is_no_refusal() {
+    let src = r#"<setup><atom name="P" symbol="P"/></setup><answer name="a" splitSymbols="false"><ion>$P</ion></answer>"#;
+    assert!(codes(src).is_empty(), "{:?}", codes(src));
+}

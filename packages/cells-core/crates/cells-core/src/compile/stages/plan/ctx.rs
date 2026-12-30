@@ -1008,7 +1008,16 @@ impl<'a> PlanCtx<'_, 'a> {
             // One whose text is a prop of its own, with no value a reference
             // to it shows (a `<ref>`'s `linkText`): that prop (#4870).
             Some(TextKind::Text(pi)) if def.default_prop.is_none() => {
-                let name = ty.prop_defs()[pi].name;
+                // Made into a text (not drawn), one that stands in as a
+                // text prop is that prop: an atom its name (D69, #5526).
+                let name = match ty.typing().and_then(|t| t.stands_in) {
+                    Some(crate::components::types::StandsIn::Shows { prop, ty: shown })
+                        if !drawn && shown.plays(Role::TextValue) =>
+                    {
+                        prop
+                    }
+                    _ => ty.prop_defs()[pi].name,
+                };
                 return Ok(self.child_prop(k, name).map(Source::reference));
             }
             None if def.default_prop.is_none() => {

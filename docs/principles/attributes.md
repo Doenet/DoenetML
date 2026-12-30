@@ -946,12 +946,6 @@ expectedFailures:
             - 'after the load: no error at "$b"'
             - 'after the load: unexpected info doenet-i0048 at "<graph name=\"g\" size=\"$b\"/>"'
             - 'after the load: unexpected info doenet-i0048 at "<point name=\"P\" labelPosition=\"$b\">(1,2)<label>A</label></point>"'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'after the load: no error at "$b"'
-            - 'after the load: unexpected warning doenet-w0203 at "$b"'
 ```
 
 ```yaml case
@@ -1357,14 +1351,6 @@ expectedFailures:
             - 'after the load: unexpected info doenet-i0048 at "<graph name=\"h\" size=\"$Q\"/>"'
             - 'after the load: unexpected info doenet-i0048 at "<point name=\"P\" labelPosition=\"$n\">(1,2)<label>A</label></point>"'
             - 'after the load: unexpected warning doenet-w0106 at "size=\"$Q\""'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'after the load: no error at "$n"'
-            - 'after the load: no error at "$Q"'
-            - 'after the load: unexpected warning doenet-w0203 at "$n"'
-            - 'after the load: unexpected warning doenet-w0203 at "$Q"'
 ```
 
 ```yaml case
