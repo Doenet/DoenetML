@@ -6,13 +6,16 @@
  * reference draws.
  *
  * What is counted is what the graph is sent to draw (`drawnInGraph`,
- * `./graphics.ts`): each element drawn as that kind, named or not. What is
- * hidden isn't counted, nor an error box, nor what a drawn component draws
- * of its own (a polygon's vertices and their handles, the graph's axes).
+ * `./graphics.ts`), in document order, by the kinds `shows` lists
+ * (`kindOf`), the same on both cores: each element drawn as that kind, named
+ * or not, those of a group, a repeat, a list or a `<stickyGroup>` each on its
+ * own. What is hidden isn't counted, nor an error box, nor what a drawn
+ * component draws of its own (a polygon's vertices and their handles, the
+ * graph's axes and its description).
  */
 import type { HeadlessCore, HeadlessFlatDast } from "@doenet/utils";
 import { elementDrawn } from "./correctness";
-import { drawnInGraph } from "./graphics";
+import { drawnInGraph, kindOf } from "./graphics";
 
 /** What a name comes to: a component, or why it names none. */
 export type NamedComponent =
@@ -50,18 +53,27 @@ export function drawnAt(
     if (element.name !== "graph") {
         return `"${graph}" is drawn as a ${element.name}, not a graph`;
     }
-    const drawn = drawnInGraph(flatDast, element);
-    const ofKind = drawn.filter((el) => el.name === kind);
+    // A graph's description is drawn apart from it, as `shows` has it.
+    const drawn = drawnInGraph(flatDast, element).filter(
+        (el) => el.name !== "description",
+    );
+    const ofKind = drawn.filter((el) => kindOf(el) === kind);
     const found = ofKind[place - 1];
     if (!found) {
-        const kinds = drawn.map((el) => el.name).join(", ") || "nothing";
+        const kinds = drawn.map(kindOf).join(", ") || "nothing";
         return `"${graph}" draws ${ofKind.length} of kind ${kind} (it draws ${kinds})`;
     }
     const componentIdx = found.data?.id;
     if (typeof componentIdx !== "number") {
         return `the ${kind} drawn there is sent with no id`;
     }
-    return { componentIdx, componentType: found.name };
+    // The type an action is chosen by: the element's own (an `endpoint`, not
+    // the `point` it is drawn as), but for a curve the cells core sends as a
+    // `polyline`.
+    return {
+        componentIdx,
+        componentType: kind === "curve" ? "curve" : found.name,
+    };
 }
 
 /** What `name` names on `core`: a path from the document's root (a leading

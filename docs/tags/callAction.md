@@ -191,20 +191,21 @@ name: a point added is dragged as a point written there is, in each graph that s
 principle: [REFERENCES-1.4, SAVING-2.1]
 doenetML: |
     <section name="s"><title>S</title><graph name="g"><point>(1,2)</point></graph><graph name="g2" extend="$g"/></section><section name="s2" extend="$s"/>
-    <callAction name="add" target="$s.g" actionName="addChildren"><point>(3,4)</point></callAction><callAction name="del" target="$s.g" actionName="deleteChildren" number="1"/>
+    <callAction name="add" target="$s.g" actionName="addChildren"><point>(3,4)</point></callAction><callAction name="del" target="$s.g" actionName="deleteChildren" number="1"/><p name="ps"><collect componentType="point" from="$s.g"/></p>
 expect: { renders: { "s.g/point[1]": { coords: [1, 2] } } }
 steps:
     - { do: click, name: add, expect: { renders: { "s.g/point[2]": { coords: [3, 4] }, "s2.g2/point[2]": { coords: [3, 4] } } } }
-    - { do: drag, name: "s.g/point[2]", to: [-2, 5], expect: { renders: { "s.g/point[1]": { coords: [1, 2] }, "s.g/point[2]": { coords: [-2, 5] }, "s.g2/point[2]": { coords: [-2, 5] }, "s2.g/point[2]": { coords: [-2, 5] } } } }
+    - { do: drag, name: "s.g/point[2]", to: [-2, 5], expect: { renders: { "s.g/point[1]": { coords: [1, 2] }, "s.g/point[2]": { coords: [-2, 5] }, "s.g2/point[2]": { coords: [-2, 5] }, "s2.g/point[2]": { coords: [-2, 5] } }, showsOf: [{ name: ps, shows: "(1,2), (-2,5)" }] } }
     - { do: reload, expect: { renders: { "s.g/point[2]": { coords: [-2, 5] }, "s2.g2/point[2]": { coords: [-2, 5] } } } }
     - { do: drag, name: "s2.g2/point[2]", to: [6, 7], expect: { renders: { "s.g/point[2]": { coords: [6, 7] } } } }
     - { do: click, name: add, expect: { renders: { "s.g/point[2]": { coords: [6, 7] }, "s.g/point[3]": { coords: [3, 4] } } } }
     - { do: drag, name: "s.g/point[3]", to: [0, 1], expect: { renders: { "s.g/point[2]": { coords: [6, 7] }, "s.g/point[3]": { coords: [0, 1] } } } }
     - { do: click, name: del, expect: { renders: { "s.g/point[2]": { coords: [6, 7] } } } }
     - { do: click, name: add, expect: { renders: { "s.g/point[2]": { coords: [6, 7] }, "s.g/point[3]": { coords: [3, 4] } } } }
-    - { do: click, name: del, expect: { renders: { "s.g/point[2]": { coords: [6, 7] } } } }
-    - { do: reload, expect: { renders: { "s.g/point[2]": { coords: [6, 7] } } } }
+    - { do: click, name: del, expect: { showsOf: [{ name: ps, shows: "(1,2), (6,7)" }] } }
+    - { do: reload, expect: { showsOf: [{ name: ps, shows: "(1,2), (6,7)" }] } }
     - { do: click, name: add, expect: { renders: { "s.g/point[3]": { coords: [3, 4] } } } }
+    - { do: reload, expect: { renders: { "s.g/point[2]": { coords: [6, 7] }, "s.g/point[3]": { coords: [3, 4] } } } }
 expectedFailures:
     cells:
         ref: "#5798"
@@ -212,6 +213,7 @@ expectedFailures:
         fails:
             - 'after step 8 (click): renders s.g/point[3]: coords is [0,1], expected [3,4]'
             - 'after step 11 (click): renders s.g/point[3]: coords is [0,1], expected [3,4]'
+            - 'after step 12 (reload): renders s.g/point[3]: coords is [0,1], expected [3,4]'
 ```
 
 ```yaml case

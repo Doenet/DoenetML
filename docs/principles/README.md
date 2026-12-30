@@ -474,9 +474,18 @@ reached through the graph that draws it, by the kind it is drawn as and its plac
 second point drawn in the graph `g` (`drawnPaths.ts`). It serves an entry of a list, a `<collect>` or a `<sort>`, a point a
 button adds, and what a bare reference draws. In `renders`, write it in quotes: `"g/point[2]": { coords: [3, 4] }`.
 
-- **What is counted** is each element the graph is sent to draw, in the order drawn, with a name or not. What is hidden isn't
+- **What is counted** is each element the graph is sent to draw, with a name or not, in document order, as `shows`
+  lists them (a `layer` changes nothing). What is in a `<group>`, a repeat, a chosen case, a list or a `<stickyGroup>` is
+  counted one by one, the group itself not. What is hidden isn't
   counted, nor is an error box, nor what a drawn component has of its own: a polygon's vertices and their
-  handles, a point's label, the graph's axes.
+  handles, a point's label, the graph's axes and its description. A blank entry of a list of points is counted, on both
+  cores, though no mark is drawn; a reference in a graph that names nothing now (`$cc.P`, its case not chosen) is counted by the
+  cells core only, so name nothing after one in the same graph.
+- **A kind** is as `shows` lists it, not always the tag written: an `<endpoint>` and an `<equilibriumPoint>` are each a
+  `point`, a `<function>` a `curve`, a `<triangle>` a `triangle` ([`shows`](#shows)). Use only a kind both cores agree on: a
+  `<boolean>` written in a graph, for one, is a `text` on the JavaScript core and a `boolean` on the cells core.
+- **The graph** is named by a path of its own (`r[2].g/point[1]`), and must be drawn. What a graph in a graph draws is
+  counted by the inner graph's name.
 - **A place past the last** fails the check or the step, and says how many there are: `"g" draws 2 of kind point (it draws
   point, polygon, point, text)`.
 - **An action on an entry of a list** (a `<list>`, a `<pointList>`, a `<collect>` or a `<sort>`) isn't taken by the JavaScript core's
@@ -1210,7 +1219,7 @@ The rendered document as one line of text, in document order:
 - A `<graph>` shows as `[graph: ` the kinds of what it draws, in document order, `]`:
   `[graph: point, point, circle]`, with no coordinates, labels or styles (those are `renders`'
   part), and `[graph:]` when it draws nothing. What is hidden is left out; a list the JavaScript
-  core sends as one element lists its items. A kind is the name of the element a core draws,
+  core sends as one element lists its items, and a `<stickyGroup>` what is in it. A kind is the name of the element a core draws,
   but for what the point's renderer draws: a `<point>`, an `<endpoint>` and an
   `<equilibriumPoint>` are each a `point` on both cores, and an `<equilibriumLine>` a `line` and an
   `<equilibriumCurve>` a `curve`, for the same reason. A `<curve>` and a `<function>` are each

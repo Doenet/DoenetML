@@ -742,6 +742,19 @@ steps:
 ```
 
 ```yaml case
+name: a graph that reads a polygon's or a polyline's vertices draws them, and a drag of one is a drag of that vertex
+principle: [INTERACTION-1.2, INTERACTION-1.4, PROPERTIES-1.1]
+doenetML: |
+    <graph><polygon name="a" vertices="(0,0) (2,0) (1,3)"/><polygon name="r" rigid vertices="(0,0) (2,0) (1,3)"/><polyline name="b" vertices="(0,0) (2,0) (1,3)"/></graph>
+    <graph name="g">$a.vertices</graph><graph name="h">$r.vertices</graph><graph name="i">$b.vertices</graph>
+expect: { renders: { "g/point[3]": { coords: [1, 3] }, "h/point[3]": { coords: [1, 3] }, "i/point[3]": { coords: [1, 3] } } }
+steps:
+    - { do: drag, name: "g/point[2]", to: [4, 0], expect: { renders: { a: { vertices: [[0, 0], [4, 0], [1, 3]] } } } }
+    - { do: drag, name: "h/point[2]", to: [3, 3], expect: { renders: { r: { vertices: [[2, 0], [2, 2], [-1, 1]] }, "h/point[1]": { coords: [2, 0] } } } }
+    - { do: drag, name: "i/point[3]", to: [5, 5], expect: { renders: { b: { vertices: [[0, 0], [2, 0], [5, 5]] } } } }
+```
+
+```yaml case
 name: a whole polygon with vertices from points constrained to a grid moves by where they land
 doenetML: |
     <graph>
@@ -1104,6 +1117,8 @@ steps:
     - { do: drag, name: R, to: [2, 0], expect: { renders: { c: { vertices: [[0, 0], [2, 0], [2, 2]] } } } }
     - { do: drag, name: c3, to: [6, 0], expect: { renders: { c: { vertices: [[2, 4], [2, 0], [6, 0]] } } } }
     - { do: drag, name: m2, to: [0, 0.5], expect: { renders: { m: { vertices: [[1, 0], [0, 1], [-1, 0], [0, -1]] } } } }
+    - { do: drag, name: c, to: [[3, 4], [3, 0], [7, 0]], expect: { renders: { c: { vertices: [[3, 4], [3, 0], [7, 0]] } } } }
+    - { do: drag, name: c3, to: [2, 5], expect: { renders: { c: { vertices: [[-2, 1], [2, 1], [2, 5]] } } } }
 expectedFailures:
     js:
         ref: "#5796"

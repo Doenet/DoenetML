@@ -1435,11 +1435,11 @@ async function resolve(
     // The cells core takes an action on a component it has given out, by a
     // path or as a child, as this one is given out by the graph. An entry of a
     // list is no component on the JavaScript core (#3316), and is no child
-    // there: the action itself then says so.
+    // there. One not found among the children isn't an error here: the action
+    // itself then says that the core has no such component. A core that throws
+    // as its children are read does fail the step.
     if (graphIdx !== undefined) {
-        await reachByChildren(core, graphIdx, component.componentIdx).catch(
-            () => undefined,
-        );
+        await isBelow(core, graphIdx, component.componentIdx);
     }
     return component;
 }
@@ -1658,17 +1658,28 @@ async function reachByChildren(
     from: number,
     target: number,
 ): Promise<void> {
+    if (!(await isBelow(core, from, target))) {
+        throw Error(`component ${target} isn't below component ${from}`);
+    }
+}
+
+/** Whether `target` is below `from`, found by reading children. */
+async function isBelow(
+    core: HeadlessCore,
+    from: number,
+    target: number,
+): Promise<boolean> {
     const seen = new Set<number>([from]);
     const toRead = [from];
     for (let next = toRead.pop(); next !== undefined; next = toRead.pop()) {
         for (const { componentIdx } of await core.getChildren(next)) {
-            if (componentIdx === target) return;
+            if (componentIdx === target) return true;
             if (seen.has(componentIdx)) continue;
             seen.add(componentIdx);
             toRead.push(componentIdx);
         }
     }
-    throw Error(`component ${target} isn't below component ${from}`);
+    return false;
 }
 
 /** The box of the pretzel `componentIdx` drawn beside the statement that

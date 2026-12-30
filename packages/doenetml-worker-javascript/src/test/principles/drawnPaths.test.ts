@@ -87,6 +87,88 @@ describe.each(CORES)("what a graph draws, by its place (%s)", (core) => {
         expect(got).toMatch(/showsOf x\/point\[1\]: "x" does not resolve/);
     });
 
+    it("counts what is in a group, a repeat, a chosen case, a list and a stickyGroup one by one, by the kinds shows lists", async () => {
+        const at = (x: number) => ({ coords: [x, 0] });
+        const c: RunnableCase = {
+            doenetML: `
+<graph name="g">
+  <shortDescription>s</shortDescription><description>d</description>
+  <group><point>(1,0)</point><line name="k"/></group>
+  <repeatForSequence length="2" valueName="i"><point>($i+1,0)</point><line/></repeatForSequence>
+  <conditionalContent><case condition="false"><point>(9,9)</point></case><else><point>(4,0)</point></else></conditionalContent>
+  <list type="point">(5,0) <list type="point">(6,0) <point hide>(9,9)</point> (7,0)</list></list>
+  <stickyGroup><point>(8,0)</point></stickyGroup>
+  <endpoint>(9,0)</endpoint><function>x</function><curve>(t,t^2)</curve><polyline vertices="(0,0) (1,1)"/>
+  <circle radius="1" bogus="1"/>
+</graph>
+<graph name="e" extend="$g"><point>(10,0)</point></graph>
+<repeatForSequence name="r" length="2" valueName="i"><graph name="h"><point>($i,0)</point></graph></repeatForSequence>
+<graph name="o"><point>(1,0)</point><graph name="in"><point>(2,0)</point></graph></graph>
+<graph name="hid" hide><point/></graph>`,
+            expect: {
+                diagnostics: [{ level: "error", marks: 'bogus="1"' }],
+                renders: {
+                    ...Object.fromEntries(
+                        [1, 2, 3, 4, 5, 6, 7, 8, 9].map((x) => [
+                            `g/point[${x}]`,
+                            at(x),
+                        ]),
+                    ),
+                    "g/line[3]": { kind: "line" },
+                    "g/curve[2]": { kind: "curve" },
+                    "g/polyline[1]": { kind: "polyline" },
+                    "e/point[10]": at(10),
+                    "r[2].h/point[1]": at(2),
+                    "o/point[1]": at(1),
+                    "in/point[1]": at(2),
+                },
+            },
+        };
+        expect(await failures(c, core)).toBe("");
+        const past = await failures(
+            {
+                ...c,
+                expect: {
+                    renders: {
+                        "g/point[10]": {},
+                        "o/point[2]": {},
+                        "hid/point[1]": {},
+                    },
+                },
+            },
+            core,
+        );
+        expect(past).toContain(
+            '"g" draws 9 of kind point (it draws point, line, point, line, point, line, point, point, point, point, point, point, curve, curve, polyline, circle)',
+        );
+        expect(past).toContain(
+            '"o" draws 1 of kind point (it draws point, graph)',
+        );
+        expect(past).toContain(`renders hid/point[1]: "hid" isn't drawn`);
+    });
+
+    it("drags what is in a repeat, a stickyGroup and a graph's extend", async () => {
+        const c: RunnableCase = {
+            doenetML: `<graph name="g"><repeatForSequence length="2"><point>(1,0)</point><line/></repeatForSequence><stickyGroup><point>(5,5)</point></stickyGroup></graph><graph name="e" extend="$g"/>`,
+            expect: {},
+            steps: [
+                {
+                    do: "drag",
+                    name: "e/point[2]",
+                    to: [3, 4],
+                    expect: { renders: { "g/point[2]": { coords: [3, 4] } } },
+                },
+                {
+                    do: "drag",
+                    name: "g/point[3]",
+                    to: [6, 7],
+                    expect: { renders: { "e/point[3]": { coords: [6, 7] } } },
+                },
+            ],
+        };
+        expect(await failures(c, core)).toBe("");
+    });
+
     it("drags what a bare reference draws, and what a button adds", async () => {
         const drag = (claimed: number[]): RunnableCase => ({
             doenetML: `${SCENE}<graph name="h"/><callAction name="add" target="$h" actionName="addChildren"><point>(1,1)</point></callAction>`,

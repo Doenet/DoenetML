@@ -1728,8 +1728,9 @@ so dragging it moves the point the line is drawn through, in every graph the lin
 through points, written or not (line.defaults), it moves that point alone, and the other holds. Of a line that has a `slope`, a
 `parallelTo` or a `perpendicularTo`, its first point moves the line without turning it, and its second turns it about
 the first. What the line is written from takes the change (INTERACTION-1.2): a point or a math in `through`, a `slope`
-(`Infinity` for a vertical line, line.properties), or the line, segment or vector in `parallelTo` or `perpendicularTo`,
-which turns so that it still gives the line's direction.
+(`Infinity` for a vertical line, line.properties), or the line, segment, ray or vector in `parallelTo` or `perpendicularTo`,
+which turns so that it still gives the line's direction. When a change elsewhere turns the line, its second point keeps
+the distance it has from the first, in the new direction, or, with a `slope`, on the side of the first it was on.
 
 ```yaml case
 name: a line through points turns about the point that isn't dragged, in each graph, and what it is written from moves
@@ -1826,6 +1827,43 @@ steps:
 ```
 
 ```yaml case
+name: a line parallel or perpendicular to a ray turns the ray by its second point, and one perpendicular to a pair of numbers follows them
+principle: INTERACTION-1.2
+doenetML: |
+    <graph>
+      <ray name="r" endpoint="(0,0)" through="(1,2)"/><line name="l" through="(1,2)" parallelTo="$r"/><point name="l2" extend="$l.points[2]"/><line name="k" through="(1,2)" perpendicularTo="$r"/><point name="k2" extend="$k.points[2]"/>
+      <point name="E">(1,2)</point><line name="o" perpendicularTo="($E.x,$E.y)"/><point name="o2" extend="$o.points[2]"/>
+    </graph>
+expect: { references: [{ ref: $o.slope, value: -0.5 }] }
+steps:
+    - { do: drag, name: o2, to: [1, 2], expect: { references: [{ ref: $o.slope, value: 2 }] } }
+    - { do: drag, name: E, to: [2, 1], expect: { references: [{ ref: $o.slope, value: -2 }] } }
+    - { do: drag, name: l2, to: [2, 3], expect: { references: [{ ref: $l.slope, value: 1 }, { ref: $k.slope, value: -1 }] } }
+    - { do: drag, name: k2, to: [2, 4], expect: { references: [{ ref: $l.slope, value: -0.5 }, { ref: $k.slope, value: 2 }] } }
+expectedFailures:
+    cells:
+        ref: "#5794"
+        reason: "a ray gives no direction"
+        fails:
+            - 'unexpected warning doenet-w0203 at "$r"'
+            - 'after step 3 (drag): $l.slope is'
+            - 'after step 3 (drag): $k.slope is'
+            - 'after step 4 (drag): $l.slope is'
+            - 'after step 4 (drag): $k.slope is'
+```
+
+```yaml case
+name: a graph that reads a line's points, or a segment's endpoints, draws them, and a drag of one moves that point alone
+principle: [INTERACTION-1.2, PROPERTIES-1.1]
+doenetML: |
+    <graph><line name="l" through="(1,2) (4,7)"/><lineSegment name="s" endpoints="(1,2) (4,7)"/></graph><graph name="g">$l.points</graph><graph name="h">$s.endpoints</graph>
+expect: { renders: { "g/point[2]": { coords: [4, 7] }, "h/point[2]": { coords: [4, 7] } } }
+steps:
+    - { do: drag, name: "g/point[1]", to: [0, 0], expect: { renders: { l: { points: [[0, 0], [4, 7]] } } } }
+    - { do: drag, name: "h/point[2]", to: [3, 3], expect: { renders: { s: { endpoints: [[1, 2], [3, 3]] } } } }
+```
+
+```yaml case
 name: a line made from another's points or equation follows a point of the other that is dragged
 principle: PROPERTIES-1.1
 doenetML: |
@@ -1854,4 +1892,20 @@ expectedFailures:
         fails:
             - 'after the load: unexpected warning cells-request-reaches-its-source-twice at "<line name=\"c\" variables=\"u v\" equation=\"$l.coeffVar1 u + $l.coeffVar2 v + $l.coeff0 = 0\"/>"'
             - 'after step 1 (drag): unexpected warning cells-request-reaches-its-source-twice at "<line name=\"c\" variables=\"u v\" equation=\"$l.coeffVar1 u + $l.coeffVar2 v + $l.coeff0 = 0\"/>"'
+```
+
+```yaml case
+name: the second point keeps its distance as the direction it is drawn by changes otherwise
+# Pinning: the distance and, with a slope, the side; no principle decides them, and both cores agree.
+doenetML: |
+    <mathInput name="s" prefill="0"/><mathInput name="d" prefill="(1,0)"/><mathInput name="e" prefill="(0,1)"/>
+    <graph><line name="a" through="(0,0)" slope="$s"/><point name="pa" extend="$a.points[2]"/><line name="b" through="(0,0)" parallelTo="$d"/><point name="pb" extend="$b.points[2]"/><line name="c" through="(0,0)" perpendicularTo="$e"/><point name="pc" extend="$c.points[2]"/></graph>
+expect: { renders: { pa: { coords: [1, 0] }, pb: { coords: [1, 0] }, pc: { coords: [1, 0] } } }
+steps:
+    - { do: drag, name: pa, to: [-5, 0], expect: { renders: { pa: { coords: [-5, 0] } } } }
+    - { do: drag, name: pb, to: [-5, 0], expect: { renders: { pb: { coords: [-5, 0] } } } }
+    - { do: drag, name: pc, to: [-5, 0], expect: { renders: { pc: { coords: [-5, 0] } } } }
+    - { do: typeMath, name: s, value: "3/4", expect: { renders: { pa: { coords: [-4, -3] } } } }
+    - { do: typeMath, name: d, value: "(4,3)", expect: { renders: { pb: { coords: [4, 3] } } } }
+    - { do: typeMath, name: e, value: "(-3,4)", expect: { renders: { pc: { coords: [4, 3] } } } }
 ```

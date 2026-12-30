@@ -556,8 +556,9 @@ The features of the case format a row may name, as `open: needs a format feature
 - `a path to an unnamed list entry`: a step's or a check's `name` that reaches an entry a list
   made without a name (an entry of a `<collect>` or `<sort>` holding a point), to drag it or read
   what it renders. A name can now go on from a graph to what it draws, `g/point[2]` (the principles'
-  README, "A name for what a graph draws"); the rows that still name this
-  have an entry drawn outside a graph, by its list, which nothing reaches.
+  README, "A name for what a graph draws"); most rows that still name this
+  have an entry drawn outside a graph, by its list, which nothing reaches; those with one in a graph wait on another feature
+  they name, and are to be screened again.
 - `the style of a value outside a graph`: the text color a value drawn outside a graph takes
   from its `styleNumber`, and how it is drawn (its `renderMode`), which `shows` doesn't read.
 - `a check of a value's type`: which type a value has where nothing shown or read tells it
@@ -588,8 +589,9 @@ The features of the case format a row may name, as `open: needs a format feature
   made `readOnly` after the reader worked in it); a case's `flags` are the same at every load.
 - `a drag of a <boolean> in a graph`: a drag of a `<boolean>` drawn in a graph, by its anchor,
   which the `drag` step doesn't take.
-- `a click on a text, or on a bare reference`: a click on a `<text>`, or on what a bare reference draws,
-  which has no name for a step to give; the `click` step takes only buttons, points and shapes.
+- `a click on a text, or on a bare reference`: a click on a `<text>`, a math, a number, an interval, a label, an image or a
+  vector, as the `click` step takes only buttons, points and shapes; or on what a bare reference draws outside a graph,
+  which has no name for a step to give (in a graph, `g/point[2]` names it).
 - `the whitespace between a container's children`: a space written between two children of a
   container that has no `text` to read (a `<blockQuote>`), which the core sends the renderer as a
   string between them; `shows` reads whitespace alike, space or none, and no `renders` field

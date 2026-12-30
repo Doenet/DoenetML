@@ -15444,6 +15444,31 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a click on an entry of a fixed list fires nothing, and a trigger naming an index that is no entry's never fires
+principle: [INHERITANCE-1.1, DIAGNOSTICS-2.7]
+doenetML: |
+    <graph name="g"><list name="f" type="point" fixed><point>(1,2)</point> (3,4)</list><list name="l" type="point">(5,6) (7,8)</list></graph>
+    <number name="a">0</number><number name="b">0</number><number name="c">0</number><p name="p">$a $b $c</p>
+    <updateValue triggerWhenObjectsClicked="$f $f[1] $f[2]" target="$a" newValue="$a+1"/><updateValue triggerWhenObjectsClicked="$l[0]" target="$b" newValue="$b+1"/><updateValue triggerWhenObjectsClicked="$l[2.5]" target="$b" newValue="$b+1"/><updateValue triggerWhenObjectsClicked="$l[2]" target="$c" newValue="$c+1"/>
+expect: { showsOf: [{ name: p, shows: "0 0 0" }], diagnostics: &e [{ level: error, marks: "$l[0]" }, { level: error, marks: "$l[2.5]" }] }
+steps:
+    - { do: click, name: "g/point[4]", expect: { showsOf: [{ name: p, shows: "0 0 1" }], diagnostics: *e } }
+    - { do: click, name: "g/point[1]", expect: { showsOf: [{ name: p, shows: "0 0 1" }], diagnostics: *e } }
+    - { do: click, name: "g/point[2]", expect: { showsOf: [{ name: p, shows: "0 0 1" }], diagnostics: *e } }
+expectedFailures:
+    js:
+        ref: "#3316"
+        reason: "the headless adapter takes no action on a list's entry"
+        fails:
+            - 'after step 1 (click): Error: No component with index'
+    cells:
+        ref: "#5308"
+        reason: "an entry written as text doesn't have the list's fixed"
+        fails:
+            - 'after step 3 (click): p shows'
+```
+
+```yaml case
 principle: DIAGNOSTICS-2.7
 name: an action on an entry past the end of a list the DoenetML fixes does nothing, with an error at the index
 doenetML: |

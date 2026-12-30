@@ -1719,8 +1719,10 @@ function numberOf(tree: unknown): number | null {
 }
 
 /** Elements in a graph that draw only their children: the JavaScript core's
- * list of a composite's items. */
-const DRAWS_ITS_CHILDREN = new Set(["asList"]);
+ * list of a composite's items, an item of it that is more than one element
+ * (an iteration of a repeat), and its `<stickyGroup>`, for which the cells
+ * core sends what is in it alone. */
+const DRAWS_ITS_CHILDREN = new Set(["asList", "_fragment", "stickyGroup"]);
 
 function isError(element: Element): boolean {
     return (

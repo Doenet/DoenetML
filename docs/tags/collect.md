@@ -680,18 +680,90 @@ expectedFailures:
 ```
 
 ```yaml case
-name: the values of a sort and a collect are at their sources' anchors
+name: an entry has its source's style, draggable and label, which it follows, and a hidden one isn't drawn
+principle: [LISTS-1.4, INHERITANCE-1.3, INHERITANCE-1.9]
+doenetML: |
+    <textInput name="ti" prefill="S"/>
+    <graph name="g"><point name="A" styleNumber="2">(3,1)<label>$ti</label></point><point hide>(7,7)</point><point name="C" draggable="false">(5,5)</point><vector styleNumber="3" head="(2,3)"/></graph>
+    <setup><collect name="c" componentType="point" from="$g"/></setup><graph name="h">$c</graph><graph name="i">$c[1] $c[3]</graph><graph name="j"><collect componentType="vector" from="$g"/></graph>
+expect:
+    shows: "[S] [graph: point, point, vector] [graph: point, point] [graph: point, point] [graph: vector]"
+    renders: { "h/point[1]": { label: S, style: { markerColor: "#D4042D" } }, "h/point[2]": { coords: [5, 5], movable: false }, "i/point[1]": { label: S, style: { markerColor: "#D4042D" } }, "i/point[2]": { coords: [5, 5], movable: false }, "j/vector[1]": { style: { lineColor: "#a6510c" } } }
+steps:
+    - { do: typeText, name: ti, value: T, expect: { renders: { "h/point[1]": { label: T }, "i/point[1]": { label: T } } } }
+    - { do: drag, name: "i/point[2]", to: [9, 9], expect: { renders: { C: { coords: [5, 5] } } } }
+    - { do: drag, name: "h/point[2]", to: [9, 9], expect: { renders: { C: { coords: [5, 5] } } } }
+    - { do: drag, name: "h/point[1]", to: [9, 9], expect: { renders: { A: { coords: [9, 9] } } } }
+expectedFailures:
+    js:
+        ref: "#3316"
+        reason: "the headless adapter takes no action on a list's entry"
+        fails:
+            - 'after step 3 (drag): Error: No component with index'
+```
+
+```yaml case
+name: a vector gathered, sorted or shuffled is drawn as the vector, and dragged whole or by an end, read by its index too
+principle: LISTS-1.4
+doenetML: |
+    <graph name="g"><vector name="v" tail="(1,1)" head="(2,3)"/><list type="vector"><vector name="w" tail="(2,0)" head="(3,1)"/></list></graph>
+    <collect name="c" componentType="vector" from="$g"/><graph name="i">$c[1] $c[2]</graph><graph name="h">$c</graph><graph name="s"><sort name="sv">$v</sort></graph><graph name="s1">$sv[1]</graph><graph name="u"><shuffle>$v</shuffle></graph>
+    <p name="p">$v.tail $v.head $w.tail $w.head</p>
+expect: { renders: { "i/vector[1]": { tail: [1, 1], head: [2, 3] }, "i/vector[2]": { tail: [2, 0], head: [3, 1] }, "s/vector[1]": { tail: [1, 1], head: [2, 3] }, "s1/vector[1]": { tail: [1, 1], head: [2, 3] }, "u/vector[1]": { tail: [1, 1], head: [2, 3] } } }
+steps:
+    - { do: drag, name: "i/vector[1]", part: tail, to: [0, 0], expect: { showsOf: [{ name: p, shows: "(0,0) (2,3) (2,0) (3,1)" }] } }
+    - { do: drag, name: "i/vector[1]", part: head, to: [4, 4], expect: { showsOf: [{ name: p, shows: "(0,0) (4,4) (2,0) (3,1)" }] } }
+    - { do: drag, name: "i/vector[2]", part: whole, to: [[0, 0], [1, 1]], expect: { showsOf: [{ name: p, shows: "(0,0) (4,4) (0,0) (1,1)" }] } }
+    - { do: drag, name: "h/vector[1]", part: whole, to: [[1, 1], [5, 5]], expect: { showsOf: [{ name: p, shows: "(1,1) (5,5) (0,0) (1,1)" }] } }
+    - { do: drag, name: "s1/vector[1]", part: whole, to: [[1, 0], [5, 4]], expect: { showsOf: [{ name: p, shows: "(1,0) (5,4) (0,0) (1,1)" }] } }
+expectedFailures:
+    js:
+        ref: "#3316"
+        reason: "the headless adapter takes no action on a list's entry"
+        fails:
+            - 'after step 4 (drag): Error: No component with index'
+    cells:
+        ref: "#5818"
+        reason: "a vector read by a reference in a sort or a shuffle is drawn as a point, with no tail"
+        fails:
+            - 'after the load: renders s/vector[1]: "s" draws 0 of kind vector'
+            - 'after the load: renders s1/vector[1]: "s1" draws 0 of kind vector'
+            - 'after the load: renders u/vector[1]: "u" draws 0 of kind vector'
+            - 'after step 5 (drag): Error: "s1/vector[1]": "s1" draws 0 of kind vector'
+```
+
+```yaml case
+name: an entry of a shuffle, and an extend of it, have its source's LaTeX label and fixed
+principle: [LISTS-1.4, INHERITANCE-1.9, INHERITANCE-1.1]
+doenetML: |
+    <shuffle name="sh"><point fixed>(1,2)<label><m>x^2</m></label></point></shuffle><graph name="g">$sh[1] <point name="E" extend="$sh[1]"/></graph>
+expect: { renders: { "g/point[1]": { label: '\(x^2\)', labelHasLatex: true, movable: false }, E: { label: '\(x^2\)', labelHasLatex: true, movable: false } } }
+expectedFailures:
+    cells:
+        ref: "#5800"
+        reason: "an entry of a shuffle has no label, and one read by its index is movable"
+        fails:
+            - 'after the load: renders g/point[1]: label is'
+            - 'after the load: renders g/point[1]: labelHasLatex is'
+            - 'after the load: renders g/point[1]: movable is true, expected false'
+            - 'after the load: renders E: label is'
+            - 'after the load: renders E: labelHasLatex is'
+```
+
+```yaml case
+name: the values of a sort, of its extend and of a collect are at their sources' anchors
 principle: LISTS-1.4
 doenetML: |
     <setup><section name="x"><math anchor="(4,4)">2</math><math name="k" anchor="(5,5)">1</math><text anchor="(1,3)">a</text></section></setup>
-    <graph name="g"><sort>$x.k 0</sort></graph><graph name="h"><collect componentType="text" from="$x"/></graph>
-expect: { renders: { "g/math[2]": { anchor: [5, 5] }, "h/text[1]": { anchor: [1, 3] } } }
+    <graph name="g"><sort name="s">$x.k 0</sort></graph><graph name="h"><collect componentType="text" from="$x"/></graph><setup><sort name="e" extend="$s"/></setup><graph name="i">$e</graph>
+expect: { renders: { "g/math[2]": { anchor: [5, 5] }, "h/text[1]": { anchor: [1, 3] }, "i/math[2]": { anchor: [5, 5] } } }
 expectedFailures:
     cells:
         ref: "#5799"
         reason: "a value read by a reference has no anchor"
         fails:
             - 'after the load: renders g/math[2]: it is drawn as a math, which has no description yet: no anchor to check'
+            - 'after the load: renders i/math[2]: it is drawn as a math, which has no description yet: no anchor to check'
             - 'after the load: renders h/text[1]: anchor is [null,null], expected [1,3]'
 ```
 
@@ -713,6 +785,27 @@ expectedFailures:
             - 'after the load: renders f/point[2]: movable is true, expected false'
             - 'after the load: renders K: movable is true, expected false'
             - 'after step 1 (drag): renders A: coords is [7,8], expected [3,1]'
+```
+
+```yaml case
+name: an extend or a copy of an entry has its source's fixLocation, or its list's, and a vector's extend in a fixed graph is held
+principle: [INHERITANCE-1.2, INHERITANCE-1.5, INHERITANCE-1.6]
+doenetML: |
+    <graph name="g"><point name="F" fixLocation>(5,6)</point><point name="B">(3,4)</point><vector name="v" head="(1,2)"/><vector name="w" fixLocation head="(1,3)"/></graph>
+    <collect name="c" componentType="point" from="$g"/><collect name="cv" componentType="vector" from="$g"/><list type="point" name="l"><point fixLocation>(7,8)</point> (9,10)</list><list type="point" name="k" fixLocation>(1,2) <point>(3,4)</point></list>
+    <graph fixed><vector name="V" extend="$cv[1]"/><point name="L2" extend="$l[2]"/></graph>
+    <graph name="h">$c[1] <point name="E" extend="$c[1]"/><point name="U" copy="$c[1]"/><point name="L" extend="$l[1]"/><vector name="W" extend="$cv[2]"/><point name="K1" copy="$k[1]"/><point name="K2" copy="$k[2]"/><point name="free" extend="$c[2]"/></graph>
+expect: { renders: { V: { movable: false }, L2: { movable: false }, "h/point[1]": { movable: false }, E: { movable: false }, U: { movable: false }, L: { movable: false }, W: { movable: false }, K1: { movable: false }, K2: { movable: false }, free: { movable: true } } }
+steps:
+    - { do: drag, name: E, to: [0, 0], expect: { renders: { F: { coords: [5, 6] } } } }
+    - { do: drag, name: V, part: whole, to: [[1, 1], [2, 3]], expect: { renders: { v: { tail: [0, 0], head: [1, 2] } } } }
+    - { do: drag, name: free, to: [-3, 0], expect: { renders: { B: { coords: [-3, 0] } } } }
+expectedFailures:
+    cells:
+        ref: "#5308"
+        reason: "an entry written as text doesn't have the list's fixLocation"
+        fails:
+            - 'after the load: renders K1: movable is true, expected false'
 ```
 
 ### collect.max-number: `maxNumber` keeps the first that many
