@@ -11291,11 +11291,6 @@ expectedFailures:
         reason: "no info at load"
         fails:
             - 'no info at "attractThreshold=\"$n\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load"
-        fails:
-            - 'no info at "attractThreshold=\"$n\""'
 ```
 
 ```yaml case

@@ -279,11 +279,10 @@ expectedFailures:
         fails:
             - 'no info at "numPoints=\"$n\""'
     cells:
-        ref: "#5589, #5180"
-        reason: "a blank count gives 17 blank vertices more; no info at load where a reader could cause it"
+        ref: "#5589"
+        reason: "a blank count gives 17 blank vertices more"
         fails:
             - "after the load: p shows"
-            - 'no info at "numPoints=\"$n\""'
             - "after step 2 (typeMath): p shows"
 ```
 
@@ -353,11 +352,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "initialPoint=\"($mi,1)\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "initialPoint=\"($mi,1)\""'
 ```
 
 ```yaml case
@@ -379,11 +373,6 @@ steps:
 expectedFailures:
     js:
         ref: "#3949"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "numPoints=\"$n\""'
-    cells:
-        ref: "#5180"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "numPoints=\"$n\""'
@@ -480,11 +469,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "numPoints=\"$n\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "numPoints=\"$n\""'
 ```
 
 ```yaml case
@@ -542,11 +526,10 @@ expectedFailures:
             - "after the load: p shows"
             - 'no info at "initialPoint=\"$x0\""'
     cells:
-        ref: "#5535, #5180"
-        reason: "the vertices computed from a blank are NaN; no info at load where a reader could cause it"
+        ref: "#5535"
+        reason: "the vertices computed from a blank are NaN"
         fails:
             - "after the load: p shows"
-            - 'no info at "initialPoint=\"$x0\""'
 ```
 
 ```yaml case
@@ -568,14 +551,6 @@ steps:
 expectedFailures:
     js:
         ref: "#3949"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'after the load: no info at "initialPoint=\"($x0,0)\""'
-            - 'after step 1 (drag): no info at "initialPoint=\"($x0,0)\""'
-            - 'after step 2 (drag): no info at "initialPoint=\"($x0,0)\""'
-            - 'after step 3 (typeMath): no info at "initialPoint=\"($x0,0)\""'
-    cells:
-        ref: "#5180"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'after the load: no info at "initialPoint=\"($x0,0)\""'
@@ -658,11 +633,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "numPoints=\"$n\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "numPoints=\"$n\""'
 ```
 
 ```yaml case
@@ -727,11 +697,6 @@ expectedFailures:
         fails:
             - 'no info at "attractThreshold=\"$n\""'
             - "after step 2 (drag): p shows"
-    cells:
-        ref: "#5180"
-        reason: "no info at load"
-        fails:
-            - 'no info at "attractThreshold=\"$n\""'
 ```
 
 ### cobwebPolyline.adjusted: `numIterationsRequired` is how many iterations a full fraction takes
@@ -758,11 +723,6 @@ steps:
 expectedFailures:
     js:
         ref: "#3949"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "numPoints=\"$n\""'
-    cells:
-        ref: "#5180"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "numPoints=\"$n\""'
@@ -845,11 +805,6 @@ steps:
 expectedFailures:
     js:
         ref: "#3949"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "numPoints=\"$n\""'
-    cells:
-        ref: "#5180"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "numPoints=\"$n\""'

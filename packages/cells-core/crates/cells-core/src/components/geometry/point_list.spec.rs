@@ -148,7 +148,7 @@ spec! {
         doenet r#"<function name="f">x/2</function><mathInput name="n" prefill="2"/>
                   <graph><cobwebPolyline name="cw" function="$f" numPoints="$n" initialPoint="(2,0)"/></graph>
                   <pointList name="l">(9,9) $cw.vertices (7,8) (5,6)</pointList>"#;
-        diagnostics["doenet-w0267"]
+        diagnostics["cells-setting-default", "doenet-w0267"]
         expect { "l.numPoints" = 5, "l.point4" = (7, 8), "l.point5" = (5, 6) }
         request { "n.expr" = "3" }
         expect { "l.numPoints" = 6, "l.point4" = (0, 0), "l.point5" = (7, 8), "l.point6" = (5, 6) }
