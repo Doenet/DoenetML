@@ -1520,12 +1520,6 @@ expectedFailures:
         reason: "the graph's bound starts again as written"
         fails:
             - "after step 4 (setBoolean): renders $cc.rc[1].g: xMin"
-    cells:
-        ref: "#5616"
-        reason: "an index into a repeat named in a conditional is refused when its iterations hold several components: the reference reads an error"
-        fails:
-            - 'after step 4 (setBoolean): $cc.rc[1].t.hide is'
-            - 'after step 4 (setBoolean): $cc.rc[2].t.hide is'
 ```
 
 ```yaml case
@@ -1566,17 +1560,6 @@ steps:
               - { ref: "$cc.r2[1].w.through", value: "(4,0)" }
               - { ref: "$cc.r2[2].v.head", value: "(1,0)" }
               - { ref: "$cc.r2[2].w.through", value: "(3,5)" }
-expectedFailures:
-    cells:
-        ref: "#5616"
-        reason: "an index into a repeat named in a conditional is refused when its iterations hold several components: the reference reads an error"
-        fails:
-            - 'after step 5 (setBoolean): $cc.r2[1].v.tail is'
-            - 'after step 5 (setBoolean): $cc.r2[1].v.head is'
-            - 'after step 5 (setBoolean): $cc.r2[1].w.endpoint is'
-            - 'after step 5 (setBoolean): $cc.r2[1].w.through is'
-            - 'after step 5 (setBoolean): $cc.r2[2].v.head is'
-            - 'after step 5 (setBoolean): $cc.r2[2].w.through is'
 ```
 
 ```yaml case

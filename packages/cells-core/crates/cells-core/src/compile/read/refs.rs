@@ -12961,23 +12961,47 @@ impl<'a> SourceReader<'a> {
     pub(in crate::compile) fn iface_indexable(&self, cid: ChoiceId, id: &[NameId]) -> bool {
         self.choice(cid).reactive
             && self.iface_collection(cid, id).is_some()
-            && self
-                .choice(cid)
-                .branches
-                .iter()
-                .all(|&b| match self.iface_member(b, id) {
-                    Some(x) => match self.outlined(b).elems[x.index()].body {
-                        Body::Repeat { .. } => true,
-                        Body::Choice(c) => !self.choice(c).reactive,
-                        // A list of points: each is a point of its own.
-                        // One of components: each is one (LISTS-2.5).
-                        _ => {
-                            let ty = self.elem(b, x).component_type;
-                            ty.holds_list_points() || ty.plays(Role::ItemList)
-                        }
-                    },
-                    None => false,
+            && self.iface_members_indexable(cid, id)
+    }
+
+    /// [`Self::iface_indexable`] for an index with names after it
+    /// (`$cc.r[1].t`): what each case's names read there is joined, so
+    /// the iterations of a repeat may hold several components (#5616).
+    pub(in crate::compile) fn iface_indexable_by(
+        &self,
+        cid: ChoiceId,
+        id: &[NameId],
+        names_follow: bool,
+    ) -> bool {
+        self.iface_indexable(cid, id)
+            || names_follow
+                && self.choice(cid).reactive
+                && self.choice(cid).branches.iter().all(|&b| {
+                    self.iface_member(b, id).is_some_and(|x| {
+                        matches!(self.outlined(b).elems[x.index()].body, Body::Repeat { .. })
+                    })
                 })
+    }
+
+    /// Whether every branch's element for interface name `id` of `cid` is
+    /// one an index reads into case by case.
+    fn iface_members_indexable(&self, cid: ChoiceId, id: &[NameId]) -> bool {
+        self.choice(cid)
+            .branches
+            .iter()
+            .all(|&b| match self.iface_member(b, id) {
+                Some(x) => match self.outlined(b).elems[x.index()].body {
+                    Body::Repeat { .. } => true,
+                    Body::Choice(c) => !self.choice(c).reactive,
+                    // A list of points: each is a point of its own.
+                    // One of components: each is one (LISTS-2.5).
+                    _ => {
+                        let ty = self.elem(b, x).component_type;
+                        ty.holds_list_points() || ty.plays(Role::ItemList)
+                    }
+                },
+                None => false,
+            })
     }
 
     /// The plan of reference `m`, `steps` its path as far as the interface
@@ -13007,7 +13031,8 @@ impl<'a> SourceReader<'a> {
         let Some((Step::Iface(cid, path), before)) = steps.split_last() else {
             return Ok(None);
         };
-        if !self.iface_indexable(*cid, path) {
+        let names_follow = self.names_after(m, at).is_some_and(|rest| !rest.is_empty());
+        if !self.iface_indexable_by(*cid, path, names_follow) {
             return Ok(None);
         }
         let index = self.plan_index(ar, t, scope, expr, display)?;

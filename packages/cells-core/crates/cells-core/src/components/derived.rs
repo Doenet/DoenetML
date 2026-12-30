@@ -1804,6 +1804,9 @@ pub(crate) const DERIVED: &[Derived] = &[
         "10",
     ),
     echo(&[ComponentType::LooseOption], "selectWeight", "1"),
+    // The variants it is picked for, as the current core shows its text
+    // list (#2866).
+    echo_words(&[ComponentType::LooseOption], "selectForVariants", ""),
     echo(
         &[ComponentType::SlopeField, ComponentType::VectorField],
         "xOffset",

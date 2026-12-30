@@ -593,6 +593,17 @@ fn schema_prop(t: ComponentType, name: &str) -> Value {
     out
 }
 
+/// [`schema_prop`] of `name` on `t`, where `t` has it (by an alternate
+/// name too).
+fn schema_prop_of(t: ComponentType, name: &str) -> Option<Value> {
+    t.resolve_prop(name)?;
+    let mut out = schema_prop(t, name);
+    if out.get("type").is_none() {
+        out["type"] = json!("integer");
+    }
+    Some(out)
+}
+
 /// The declarations in the shape of the current core's schema
 /// (`packages/static-assets/src/schema.ts`, `doenet-schema.json`): one
 /// element per tag an author writes, with the attributes it accepts and
@@ -668,6 +679,17 @@ pub fn schema() -> Value {
         for &tag in def.tags {
             if elements.iter().any(|e| e["name"] == tag) {
                 continue;
+            }
+            let mut properties = properties.clone();
+            // An `<indexOf>` or a `<searchSorted>` of a list target is a
+            // list of positions (LISTS-1.3, #3984), whose count a
+            // reference reads (`settle_index_of_lists`); of one value, the
+            // name is an error at the reference.
+            if matches!(tag, "indexOf" | "searchSorted")
+                && let Some(n) =
+                    schema_prop_of(crate::components::Role::IndexPositions.ty(), "numItems")
+            {
+                properties.push(n);
             }
             elements.push(json!({
                 "name": tag,
