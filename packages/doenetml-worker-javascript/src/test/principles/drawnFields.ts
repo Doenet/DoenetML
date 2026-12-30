@@ -558,6 +558,11 @@ function pathTo(flatDast: HeadlessFlatDast, idx: number): Drawn[] | null {
     return search(childrenDrawn(flatDast as unknown as Drawn, flatDast));
 }
 
+/** Whether the component `idx` is drawn now, in a graph. */
+export function isDrawnInGraph(flatDast: HeadlessFlatDast, idx: number) {
+    return isInGraph(pathTo(flatDast, idx)?.slice(0, -1) ?? []);
+}
+
 /** Each way what the component `idx` draws differs from `drawn`, as a
  * sentence, or why it can't be checked. */
 export function drawnFieldsFailures(

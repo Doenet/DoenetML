@@ -1232,6 +1232,86 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 );
             });
 
+            it("an object focused, which the cells bridge doesn't translate yet", async () => {
+                const objects = [
+                    '<point name="s">(1,1)</point>',
+                    '<polygon name="s" vertices="(0,0) (1,0) (0,1)"/>',
+                    '<rectangle name="s"/>',
+                    '<triangle name="s"/>',
+                    '<regularPolygon name="s" numVertices="4"/>',
+                    '<lineSegment name="s"/>',
+                    '<polyline name="s" vertices="(0,0) (1,0) (0,1)"/>',
+                    '<line name="s" through="(0,0) (1,1)"/>',
+                    '<circle name="s" center="(0,0)" radius="1"/>',
+                    '<text name="s">a</text>',
+                    '<number name="s">5</number>',
+                    '<label name="s">a</label>',
+                    '<image name="s" source="a.png" decorative/>',
+                    '<equilibriumPoint name="s">(1,1)</equilibriumPoint>',
+                    '<equilibriumLine name="s" through="(0,0) (1,1)"/>',
+                    '<equilibriumCurve name="s">x^2</equilibriumCurve>',
+                ];
+                // `s` focused, which counts in `n`, and its count claimed.
+                const run = (object: string, claim: string) =>
+                    failures(
+                        {
+                            doenetML: `<graph>${object}<point name="P">(3,3)</point></graph><p name="p"><number name="n">0</number></p><updateValue triggerWhenObjectsFocused="$s" target="$n" newValue="$n+1"/>`,
+                            expect: {},
+                            steps: [
+                                {
+                                    do: "focus",
+                                    name: "s",
+                                    expect: {
+                                        showsOf: [{ name: "p", shows: claim }],
+                                    },
+                                },
+                            ],
+                        },
+                        core,
+                    );
+                for (const object of objects) {
+                    if (core === "cells") {
+                        // A bridge that throws is a failure of the step.
+                        // Once it translates a focus (#5903), both cores
+                        // are held to what is below.
+                        expect(await run(object, "1")).toMatch(
+                            /^after step 1 \(focus\): Error: [^\n]*Focused/,
+                        );
+                        continue;
+                    }
+                    expect(await run(object, "1")).eq("");
+                    // A false claim fails: the focus counted once.
+                    expect(await run(object, "0")).toMatch(
+                        /^after step 1 \(focus\): p shows "1", expected "0"$/,
+                    );
+                }
+            });
+
+            it("no focus on a text outside a graph, or on a button", async () => {
+                const run = (doenetML: string) =>
+                    failures(
+                        {
+                            doenetML,
+                            expect: {},
+                            steps: [{ do: "focus", name: "s", expect: {} }],
+                        },
+                        core,
+                    );
+                expect(await run('<p><text name="s">a</text></p>')).toMatch(
+                    /^after step 1 \(focus\): Error: no focus on the text: it isn't drawn in a graph$/,
+                );
+                expect(
+                    await run('<graph><text name="s" hide>a</text></graph>'),
+                ).toMatch(/no focus on the text: it isn't drawn in a graph$/);
+                expect(
+                    await run(
+                        '<number name="n">0</number><updateValue name="s" target="$n" newValue="1"/>',
+                    ),
+                ).toMatch(
+                    /^after step 1 \(focus\): Error: no focus for a <updateValue>$/,
+                );
+            });
+
             it("a cobweb's last vertex dragged, and no other", async () => {
                 const dragged = (part: number, claim: unknown) =>
                     failures(
@@ -2875,6 +2955,59 @@ describe("a click step's action", () => {
                     "_error",
                 ),
             ).toEqual([]);
+        }
+    });
+});
+
+describe("a focus step's action", () => {
+    const focused = (core: CoreName, componentType: string) =>
+        stepActions(
+            core,
+            { do: "focus", name: "x", expect: {} },
+            7,
+            componentType,
+        );
+
+    // What the JavaScript renderers send, on both cores: the focus naming
+    // the object focused, as a click does.
+    it.each([
+        ["point", "pointFocused"],
+        ["polygon", "polygonFocused"],
+        ["triangle", "polygonFocused"],
+        ["rectangle", "polygonFocused"],
+        ["regularPolygon", "polygonFocused"],
+        ["lineSegment", "lineSegmentFocused"],
+        ["polyline", "polylineFocused"],
+        ["line", "lineFocused"],
+        ["circle", "circleFocused"],
+        ["text", "textFocused"],
+        ["number", "numberFocused"],
+        ["label", "labelFocused"],
+        ["image", "imageFocused"],
+        // Not the switch a click sends first.
+        ["equilibriumPoint", "pointFocused"],
+        ["equilibriumLine", "lineFocused"],
+        ["equilibriumCurve", "curveFocused"],
+    ])("a <%s> focused sends %s", (componentType, actionName) => {
+        for (const core of ["js", "cells"] as CoreName[]) {
+            expect(focused(core, componentType)).toEqual([
+                { componentIdx: 7, actionName, args: { componentIdx: 7 } },
+            ]);
+        }
+    });
+
+    it.each(["updateValue", "callAction", "triggerSet", "angle"])(
+        "refuses a <%s>, which has no focus to send",
+        (componentType) => {
+            expect(() => focused("js", componentType)).toThrow(
+                `no focus for a <${componentType}>`,
+            );
+        },
+    );
+
+    it("sends nothing for an error box, on both cores", () => {
+        for (const core of ["js", "cells"] as CoreName[]) {
+            expect(focused(core, "_error")).toEqual([]);
         }
     });
 });

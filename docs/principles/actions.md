@@ -27,7 +27,8 @@ or when one of their triggers fires:
 - `triggerWhenObjectsClicked` and `triggerWhenObjectsFocused` fire when a reader clicks or focuses
   one of the objects named.
 
-A `triggerWhen` overrides a `triggerWith` or `triggerWhenObjectsClicked` written beside it: the
+A `triggerWhen` overrides a `triggerWith`, `triggerWhenObjectsClicked` or
+`triggerWhenObjectsFocused` written beside it: the
 action acts only when `triggerWhen` fires, and each overridden attribute is a warning at it
 (DIAGNOSTICS-2.8). An action fired by something other than a click (written with `triggerWhen`,
 `triggerWith`, `triggerWhenObjectsClicked` or `triggerWhenObjectsFocused`) is drawn with no button,
@@ -79,8 +80,8 @@ which actions run: ACTIONS-2.1. A copy of an action and its triggers: ACTIONS-2.
 **Related.** ACTIONS-1.5, ACTIONS-2.1, ACTIONS-2.2, DIAGNOSTICS-2.5, SAVING-1.1, INTERACTION-1.5,
 INTERACTION-1.8.
 
-**Status.** Known violations: #4114 (the JavaScript core gives no warning at a `triggerWith` or
-`triggerWhenObjectsClicked` that a `triggerWhen` beside it overrides); #3632 (the JavaScript core
+**Status.** Known violations: #4114 (the JavaScript core gives no warning at a `triggerWith`,
+`triggerWhenObjectsClicked` or `triggerWhenObjectsFocused` that a `triggerWhen` beside it overrides); #3632 (the JavaScript core
 fires when a boolean input is set to the value it has); #3726 (and when a choice input is given the
 choice it has); #3940 (the JavaScript core doesn't run what is chained to an action whose target
 isn't shown); #3942 (the JavaScript core fires an action in a repeat iteration that isn't shown, and
@@ -88,7 +89,8 @@ what is chained to it); #4120 (an action whose target the DoenetML never shows i
 error at load: on the JavaScript core, and on the cells core where the target is named in the case);
 #4017 (the cells core: a name declared in a case is an unknown reference outside it), #3202 (the
 JavaScript core: a number takes an entry it can't hold as `NaN`), #5291 (the cells core: an
-`<updateValue>` of a conditional that shows nothing changes the math in the case not shown).
+`<updateValue>` of a conditional that shows nothing changes the math in the case not shown), #5903 (the cells
+core: no focus fires a `triggerWhenObjectsFocused`).
 
 **Cases.**
 
@@ -880,7 +882,6 @@ steps:
 ```yaml case
 principle: DIAGNOSTICS-2.8
 name: with triggerWhen, triggerWith and triggerWhenObjectsClicked are ignored, each with a warning
-# Pinning: triggerWhen, not the triggers beside it, decides when the action acts; no principle decides which wins, and both cores agree.
 doenetML: |
     <booleanInput name="b"/>
     <graph><point name="P">(1,2)</point></graph>
@@ -922,6 +923,45 @@ expectedFailures:
         fails:
             - 'no warning at "triggerWith=\"$a\""'
             - 'no warning at "triggerWhenObjectsClicked=\"$P\""'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: with triggerWhen, triggerWhenObjectsFocused is ignored, with a warning, and the triggerWhen fires
+doenetML: |
+    <booleanInput name="b"/><graph><point name="P">(1,2)</point></graph><p name="p"><number name="n">0</number></p>
+    <updateValue target="$n" newValue="$n+1" triggerWhenObjectsFocused="$P" triggerWhen="$b"/>
+expect: { showsOf: [{ name: p, shows: "0" }], diagnostics: [{ level: warning, marks: triggerWhenObjectsFocused="$P" }] }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "1" }] } }
+expectedFailures:
+    js:
+        ref: "#4114"
+        reason: "the ignored trigger is silent: no warning"
+        fails:
+            - 'no warning at "triggerWhenObjectsFocused=\"$P\""'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: with triggerWhen, a focus doesn't fire the triggerWhenObjectsFocused beside it
+doenetML: |
+    <booleanInput name="b"/><graph><point name="P">(1,2)</point></graph><p name="p"><number name="n">0</number> <number name="m">0</number></p>
+    <updateValue target="$n" newValue="$n+1" triggerWhenObjectsFocused="$P" triggerWhen="$b"/><updateValue target="$m" newValue="$m+1" triggerWhenObjectsFocused="$P"/>
+expect: { showsOf: [{ name: p, shows: 0 0 }], diagnostics: [{ level: warning, marks: triggerWhenObjectsFocused="$P" }] }
+steps:
+    - { do: focus, name: P, expect: { showsOf: [{ name: p, shows: 0 1 }] } }
+expectedFailures:
+    js:
+        ref: "#4114"
+        reason: "the ignored trigger is silent: no warning"
+        fails:
+            - 'no warning at "triggerWhenObjectsFocused=\"$P\""'
+    cells:
+        ref: "#5903"
+        reason: "a focus isn't translated: the action throws"
+        fails:
+            - "after step 1 (focus): Error: the cells bridge has no renderer action point.pointFocused"
 ```
 
 ```yaml case
@@ -1009,6 +1049,140 @@ steps:
     - do: click
       name: c
       expect: { shows: "1 [graph: circle, circle]" }
+```
+
+```yaml case
+name: triggerWhenObjectsFocused fires each time a point, a segment, a polygon, a line, a circle or a text in a graph is focused
+doenetML: |
+    <graph>
+      <point name="P">(1,2)</point>
+      <lineSegment name="s"/>
+      <polygon name="pg" vertices="(0,0) (3,0) (1,2)"/>
+      <line name="l" through="(0,0) (1,1)"/>
+      <circle name="c" radius="1"/>
+      <text name="t" anchor="(4,4)">hi</text>
+    </graph>
+    <p name="p"><number name="n">0</number></p>
+    <updateValue triggerWhenObjectsFocused="$P $s $pg $l $c $t" target="$n" newValue="$n+1"/>
+expect: { showsOf: [{ name: p, shows: "0" }] }
+steps:
+    - { do: focus, name: P, expect: { showsOf: [{ name: p, shows: "1" }] } }
+    - { do: focus, name: s, expect: { showsOf: [{ name: p, shows: "2" }] } }
+    - { do: focus, name: pg, expect: { showsOf: [{ name: p, shows: "3" }] } }
+    - { do: focus, name: l, expect: { showsOf: [{ name: p, shows: "4" }] } }
+    - { do: focus, name: c, expect: { showsOf: [{ name: p, shows: "5" }] } }
+    - { do: focus, name: t, expect: { showsOf: [{ name: p, shows: "6" }] } }
+    - { do: focus, name: P, expect: { showsOf: [{ name: p, shows: "7" }] } }
+expectedFailures:
+    cells:
+        ref: "#5903"
+        reason: "a focus isn't translated: the action throws"
+        fails:
+            - "after step 1 (focus): Error: the cells bridge has no renderer action point.pointFocused"
+```
+
+```yaml case
+name: triggerWhenObjectsFocused fires only for the object named
+doenetML: |
+    <graph><lineSegment name="s"/><lineSegment name="u" endpoints="(0,1) (1,1)"/><point name="P">(3,3)</point></graph>
+    <p name="p"><number name="a">0</number> <number name="b">0</number></p>
+    <updateValue triggerWhenObjectsFocused="$s" target="$a" newValue="$a+1"/><updateValue triggerWhenObjectsFocused="$P" target="$b" newValue="$b+1"/>
+expect: { showsOf: [{ name: p, shows: 0 0 }] }
+steps:
+    - { do: focus, name: u, expect: { showsOf: [{ name: p, shows: 0 0 }] } }
+    - { do: focus, name: s, expect: { showsOf: [{ name: p, shows: 1 0 }] } }
+    - { do: focus, name: P, expect: { showsOf: [{ name: p, shows: 1 1 }] } }
+expectedFailures:
+    cells:
+        ref: "#5903"
+        reason: "a focus isn't translated: the action throws"
+        fails:
+            - "after step 1 (focus): Error: the cells bridge has no renderer action lineSegment.lineSegmentFocused"
+```
+
+```yaml case
+name: a click fires what names the object for a click, and a focus what names it for a focus
+# A press focuses the object and its release clicks it: each step sends one of the two.
+doenetML: |
+    <graph><lineSegment name="s"/></graph>
+    <p name="p"><number name="k">0</number> <number name="f">0</number></p>
+    <updateValue triggerWhenObjectsClicked="$s" target="$k" newValue="$k+1"/><updateValue triggerWhenObjectsFocused="$s" target="$f" newValue="$f+1"/>
+expect: { showsOf: [{ name: p, shows: 0 0 }] }
+steps:
+    - { do: click, name: s, expect: { showsOf: [{ name: p, shows: 1 0 }] } }
+    - { do: focus, name: s, expect: { showsOf: [{ name: p, shows: 1 1 }] } }
+expectedFailures:
+    cells:
+        ref: "#5903"
+        reason: "a focus isn't translated: the action throws"
+        fails:
+            - "after step 2 (focus): Error: the cells bridge has no renderer action lineSegment.lineSegmentFocused"
+```
+
+```yaml case
+name: a focus of a point fires an updateValue, a callAction and a triggerSet that name it, none of them drawn
+doenetML: |
+    <graph><point name="P">(-1,2)</point></graph>
+    <p><number name="n">0</number> <math name="x">x</math> <math name="y">y</math> <math name="z">z</math></p>
+    <setup><updateValue name="uv" target="$n" newValue="$n+1"/></setup>
+    <updateValue target="$x" newValue="3$x" simplify triggerWhenObjectsFocused="$P"/>
+    <callAction target="$uv" actionName="updateValue" triggerWhenObjectsFocused="$P"/>
+    <triggerSet triggerWhenObjectsFocused="$P"><updateValue target="$y" newValue="4$y" simplify/><updateValue target="$z" newValue="5$z" simplify/></triggerSet>
+expect: { shows: "[graph: point] 0 x y z" }
+steps:
+    - { do: focus, name: P, expect: { shows: "[graph: point] 1 3 x 4 y 5 z" } }
+    - { do: focus, name: P, expect: { shows: "[graph: point] 2 9 x 16 y 25 z" } }
+expectedFailures:
+    cells:
+        ref: "#5903"
+        reason: "a focus isn't translated: the action throws"
+        fails:
+            - "after step 1 (focus): Error: the cells bridge has no renderer action point.pointFocused"
+```
+
+```yaml case
+name: a disabled updateValue, callAction or triggerSet doesn't act by a focus, nor does what is chained to it, until enabled
+doenetML: |
+    <graph><point name="P">(1,2)</point></graph><booleanInput name="dis" prefill="true"/>
+    <p name="p"><number name="n1">0</number> <number name="n2">0</number> <number name="n3">0</number> <number name="n4">0</number></p>
+    <setup><updateValue name="uv" target="$n2" newValue="$n2+1"/></setup>
+    <updateValue name="a" target="$n1" newValue="$n1+1" triggerWhenObjectsFocused="$P" disabled="$dis"/>
+    <callAction target="$uv" actionName="updateValue" triggerWhenObjectsFocused="$P" disabled="$dis"/>
+    <triggerSet triggerWhenObjectsFocused="$P" disabled="$dis"><updateValue target="$n3" newValue="$n3+1"/></triggerSet>
+    <updateValue target="$n4" newValue="$n4+1" triggerWith="$a"/>
+expect: { showsOf: [{ name: p, shows: 0 0 0 0 }] }
+steps:
+    - { do: focus, name: P, expect: { showsOf: [{ name: p, shows: 0 0 0 0 }] } }
+    - { do: setBoolean, name: dis, value: false, expect: { showsOf: [{ name: p, shows: 0 0 0 0 }] } }
+    - { do: focus, name: P, expect: { showsOf: [{ name: p, shows: 1 1 1 1 }] } }
+expectedFailures:
+    cells:
+        ref: "#5903"
+        reason: "a focus isn't translated: the action throws"
+        fails:
+            - "after step 1 (focus): Error: the cells bridge has no renderer action point.pointFocused"
+```
+
+```yaml case
+name: an action in a case that isn't shown is triggered by no focus, and one shown again acts once
+doenetML: |
+    <graph><point name="P">(1,2)</point></graph><booleanInput name="on"/><p name="p"><number name="n">0</number></p>
+    <conditionalContent condition="$on"><updateValue target="$n" newValue="$n+1" triggerWhenObjectsFocused="$P"/></conditionalContent>
+expect: { showsOf: [{ name: p, shows: "0" }] }
+steps:
+    - { do: focus, name: P, expect: { showsOf: [{ name: p, shows: "0" }] } }
+    - { do: setBoolean, name: on, value: true, expect: { showsOf: [{ name: p, shows: "0" }] } }
+    - { do: focus, name: P, expect: { showsOf: [{ name: p, shows: "1" }] } }
+    - { do: setBoolean, name: on, value: false, expect: { showsOf: [{ name: p, shows: "1" }] } }
+    - { do: focus, name: P, expect: { showsOf: [{ name: p, shows: "1" }] } }
+    - { do: setBoolean, name: on, value: true, expect: { showsOf: [{ name: p, shows: "1" }] } }
+    - { do: focus, name: P, expect: { showsOf: [{ name: p, shows: "2" }] } }
+expectedFailures:
+    cells:
+        ref: "#5903"
+        reason: "a focus isn't translated: the action throws"
+        fails:
+            - "after step 1 (focus): Error: the cells bridge has no renderer action point.pointFocused"
 ```
 
 ```yaml case
