@@ -38,6 +38,7 @@
  * - A value sent with nothing to draw (no `latex`, `text` or `value`) is a
  *   blank, `＿`.
  */
+import { SOLUTIONS } from "./divisions";
 import type {
     HeadlessFlatDast,
     HeadlessFlatDastContent,
@@ -479,7 +480,7 @@ function renderer(flatDast: HeadlessFlatDast) {
         // A solution draws its content only while it is open
         // (`solution.tsx`, in both viewers), though a core may still send
         // it after a close.
-        if (el.name === "solution" && props.open !== true) return "";
+        if (SOLUTIONS.has(el.name) && props.open !== true) return "";
         // A collapsible division draws its content only while it is open
         // (`section.tsx`; the prototype's `division.tsx`, a `<details>`):
         // closed, only its title.
