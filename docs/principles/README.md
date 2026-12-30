@@ -237,10 +237,12 @@ A keyword in an attribute's value, such as `"full"` or `"true"`, can be written 
    attribute (`hide="1"`), the attribute is read as not written. (VALUES-1.4)
 10. An attribute is read in one of three ways:
    - plain text is parsed as the attribute's type;
-   - exactly one reference *is* that reference, in both directions;
+   - exactly one reference *is* that reference, in both directions. An attribute of `true` or
+     `false`, or of a few words, reads it by its type, so a text that says `true` is never taken for
+     a boolean (ATTRIBUTES-1.4);
    - an expression is recomputed from its references.
 
-   (ATTRIBUTES-1.1 to ATTRIBUTES-1.3)
+   (ATTRIBUTES-1.1 to ATTRIBUTES-1.4)
 
 **Grouping, repeating and choosing**
 

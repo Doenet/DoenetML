@@ -158,6 +158,11 @@ const KNOWN_CASE_PANICS: &[(&str, &str)] = &[
         "docs/tags/callAction.md",
         "a copy of a list added to a section an extend shows keeps its values when an action changes the list",
     ),
+    // An empty group in a `<math>`'s `simplify` (#5716).
+    (
+        "docs/principles/attributes.md",
+        "an empty group in an attribute of any kind is as if it were written empty, read as not written, with a warning at it",
+    ),
 ];
 
 /// Spec cases whose two views are known to differ, by file and the case's
