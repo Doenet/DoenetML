@@ -4912,3 +4912,645 @@ expectedFailures:
             - 'after the load: no warning at "<graph><point>(1,2)</point></graph>"'
             - 'after the load: unexpected warning doenet-w0107 at "<p name=\"p\">a <graph><point>(1,2)</point></graph> b</p>"'
 ```
+
+## Drawn by PreFigure
+
+### graph.prefigure: with `renderer="prefigure"`, PreFigure draws the graph as a picture, of the same size, region, axes and axis labels
+
+**Statement.** With `renderer="prefigure"` a graph is drawn by PreFigure, as a picture a screen reader
+can step through (annotations.steps), which a reader doesn't drag or navigate. It is as large as the
+graph would be (graph.size) and shows the same region (graph.bounds), with the axes that `displayXAxis`
+and `displayYAxis` leave in it, half of one where they say so (graph.half-axis), each with its label, math typeset. An axis that isn't drawn has no label.
+A graph written in it is drawn in it (graph.children), so a `renderer` on the inner graph does nothing, with
+a warning at it (DIAGNOSTICS-2.8). An extend of a graph may write a `renderer` of its own.
+
+The x-axis's label is drawn at its right end and the y-axis's at its top: PreFigure takes no other
+place. An `xLabelPosition="left"` or a `yLabelPosition="bottom"` does nothing there, with a warning at
+the attribute (DIAGNOSTICS-2.8). It always numbers the axes, and has the y-axis's label on one side: what
+it doesn't take of `displayXAxisTicks`, `displayXAxisTickLabels`, `yLabelAlignment` and the like is #877.
+
+```yaml case
+name: a graph is drawn by PreFigure only where it says so
+doenetML: <graph name="g1"/><graph name="g2" renderer="doenet"/><graph name="g3" renderer="prefigure"/>
+expect:
+    renders:
+        g1: { kind: graph, renderer: doenet }
+        g2: { kind: graph, renderer: doenet }
+        g3: { kind: graph, renderer: prefigure }
+```
+
+```yaml case
+name: a graph with nothing written has the size, region and axes any graph has
+doenetML: <graph name="g" renderer="prefigure"/>
+expect:
+    renders:
+        g: { kind: prefigure, width: 425px, aspectRatio: 1, xRange: [-10, 10], yRange: [-10, 10], xAxis: true, yAxis: true, xLabel: "", yLabel: "", grid: none, draws: [], spoken: null }
+```
+
+```yaml case
+name: its size, aspect ratio and bounds are the graph's
+doenetML: <graph name="g" renderer="prefigure" size="full" aspectRatio="2" xMin="0" yMax="4"/>
+expect:
+    renders:
+        g: { kind: prefigure, width: 850px, aspectRatio: 2, xRange: [0, 10], yRange: [-10, 4] }
+```
+
+```yaml case
+name: an axis turned off isn't drawn, nor is its label
+doenetML: |
+    <graph name="g1" renderer="prefigure" displayYAxis="false"><xLabel>a</xLabel><yLabel>b</yLabel></graph>
+    <graph name="g2" renderer="prefigure" displayXAxis="false"><xLabel>a</xLabel><yLabel>b</yLabel></graph>
+    <graph name="g3" renderer="prefigure" displayXAxis="false" displayYAxis="false"><xLabel>a</xLabel><yLabel>b</yLabel></graph>
+expect:
+    renders:
+        g1: { kind: prefigure, xAxis: true, yAxis: false, xLabel: a, yLabel: "" }
+        g2: { kind: prefigure, xAxis: false, yAxis: true, xLabel: "", yLabel: b }
+        g3: { kind: prefigure, xAxis: false, yAxis: false, xLabel: "", yLabel: "" }
+```
+
+```yaml case
+name: half of an axis is drawn where the graph says so
+principle: graph.half-axis
+doenetML: <graph name="g" renderer="prefigure" displayXAxis="positiveOnly" displayYAxis="negativeOnly"/>
+expect:
+    renders:
+        g: { kind: prefigure, xAxis: true, xAxisPortion: positiveOnly, yAxis: true, yAxisPortion: negativeOnly }
+expectedFailures:
+    js:
+        ref: "#5652"
+        reason: "the whole axis is drawn"
+        fails:
+            - 'after the load: renders g: xAxisPortion is "full", expected "positiveOnly"'
+            - 'after the load: renders g: yAxisPortion is "full", expected "negativeOnly"'
+    cells:
+        ref: "#5652, #5630"
+        reason: "the whole axis is drawn, and the words are errors"
+        fails:
+            - 'after the load: renders g: xAxisPortion is "full", expected "positiveOnly"'
+            - 'after the load: renders g: yAxisPortion is "full", expected "negativeOnly"'
+            - 'after the load: unexpected error cells-bad-keyword at "displayXAxis=\"positiveOnly\""'
+            - 'after the load: unexpected error cells-bad-keyword at "displayYAxis=\"negativeOnly\""'
+```
+
+```yaml case
+name: math in an axis label is typeset
+doenetML: <graph name="g" renderer="prefigure"><xLabel><m>x^2</m></xLabel><yLabel>rate <m>y_1</m></yLabel></graph>
+expect:
+    renders:
+        g: { kind: prefigure, xLabel: '\(x^2\)', yLabel: 'rate \(y_1\)' }
+```
+
+```yaml case
+name: an axis label placed at the left or the bottom is drawn at the usual end, with a warning at the attribute
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <graph name="g" renderer="prefigure" xLabelPosition="left" yLabelPosition="bottom">
+        <xLabel>time</xLabel><yLabel>value</yLabel>
+    </graph>
+expect:
+    renders:
+        g: { kind: prefigure, xLabel: time, yLabel: value }
+    diagnostics:
+        - { level: warning, marks: 'xLabelPosition="left"' }
+        - { level: warning, marks: 'yLabelPosition="bottom"' }
+expectedFailures:
+    js:
+        ref: "#5645"
+        reason: "the warnings are at the graph"
+        fails:
+            - 'after the load: no warning at "xLabelPosition=\"left\""'
+            - 'after the load: no warning at "yLabelPosition=\"bottom\""'
+            - 'after the load: unexpected warning doenet-w0060 at "<graph name=\"g\" renderer=\"prefigure\" xLabelPosition=\"left\" yLabelPosition=\"bottom\">\n    <xLabel>time</xLabel><yLabel>value</yLabel>\n</graph>"'
+            - 'after the load: unexpected warning doenet-w0061 at "<graph name=\"g\" renderer=\"prefigure\" xLabelPosition=\"left\" yLabelPosition=\"bottom\">\n    <xLabel>time</xLabel><yLabel>value</yLabel>\n</graph>"'
+```
+
+```yaml case
+name: a graph in it is drawn in it, and a renderer written on it is a warning
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <graph name="o" renderer="prefigure">
+        <graph renderer="doenet"><point>(1,2)</point></graph>
+    </graph>
+expect:
+    renders:
+        o: { kind: prefigure, draws: [{ kind: point, at: [1, 2] }] }
+    diagnostics:
+        - { level: warning, marks: 'renderer="doenet"' }
+expectedFailures:
+    js:
+        ref: "#5651"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "renderer=\"doenet\""'
+    cells:
+        ref: "#5651"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "renderer=\"doenet\""'
+```
+
+```yaml case
+name: an extend of a graph is drawn by PreFigure where it says so, with what its source holds
+doenetML: |
+    <styleDefinition styleNumber="7" markerStyle="square" markerSize="16" markerColor="green" markerOpacity="0.4"/>
+    <graph name="g"><point styleNumber="7">(1,2)</point></graph>
+    <graph name="h" extend="$g" renderer="prefigure"/>
+expect:
+    renders:
+        g: { kind: graph, renderer: doenet }
+        h: { kind: prefigure, draws: [{ kind: point, at: [1, 2], marker: square, size: 16, color: green, opacity: 0.4 }] }
+```
+
+### graph.prefigure-grid: PreFigure draws the grid asked for, behind everything else
+
+**Statement.** PreFigure draws the grid `grid` asks for (graph.grid), behind the axes and the objects. A
+`medium` grid has the spacing PreFigure picks from the graph's bounds. A `dense` one has five spaces to each of
+those. Two numbers are the spacings across and up, and each line is at a multiple of its spacing, not
+counted from the graph's edge; a spacing with no multiple within the bounds draws no line. It is drawn
+between reversed bounds too (graph.crossed-bounds). A grid too fine to draw is left out, with a warning
+(graph.grid).
+
+```yaml case
+name: no grid unless written, and the one that PreFigure spaces
+doenetML: |
+    <graph name="g1" renderer="prefigure"/>
+    <graph name="g2" renderer="prefigure" grid="none"/>
+    <graph name="g3" renderer="prefigure" grid/>
+    <graph name="g4" renderer="prefigure" grid="medium"><point>(1,2)</point></graph>
+expect:
+    renders:
+        g1: { kind: prefigure, grid: none }
+        g2: { kind: prefigure, grid: none }
+        g3: { kind: prefigure, grid: medium }
+        g4: { kind: prefigure, grid: medium, draws: [{ kind: point }] }
+```
+
+```yaml case
+name: a dense grid has five spaces to each of the spacing picked from the bounds
+# Pinning: PreFigure's spacings are 2.5 from -10 to 10, 0.25 over 2, 25 over 200 and 1 over 12.5.
+doenetML: |
+    <graph name="g1" renderer="prefigure" grid="dense"/>
+    <graph name="g2" renderer="prefigure" grid="dense" xMin="-1" xMax="1" yMin="-100" yMax="100"/>
+    <graph name="g3" renderer="prefigure" grid="dense" xMin="0" xMax="12.5"/>
+expect:
+    renders:
+        g1: { kind: prefigure, grid: [0.5, 0.5] }
+        g2: { kind: prefigure, grid: [0.05, 5] }
+        g3: { kind: prefigure, grid: [0.2, 0.5] }
+```
+
+```yaml case
+name: two numbers are the spacings, with lines at their multiples, and none for one with no multiple in the graph
+doenetML: |
+    <graph name="g1" renderer="prefigure" grid="2 0.5"/>
+    <graph name="g2" renderer="prefigure" grid="pi/4 .5" xMin="-0.5" xMax="2" yMin="-0.5" yMax="1.5"/>
+    <graph name="g3" renderer="prefigure" grid="7 1" xMin="1" xMax="6"/>
+expect:
+    renders:
+        g1: { kind: prefigure, grid: [2, 0.5] }
+        g2: { kind: prefigure, grid: [0.7853981633974483, 0.5] }
+        g3: { kind: prefigure, grid: [null, 1] }
+```
+
+```yaml case
+name: a grid too fine to draw is left out, with a warning at grid
+principle: graph.grid
+doenetML: <graph name="g" renderer="prefigure" grid="0.001 1"/>
+expect:
+    renders:
+        g: { kind: prefigure, grid: none }
+    diagnostics:
+        - { level: warning, marks: 'grid="0.001 1"' }
+expectedFailures:
+    js:
+        ref: "#5409"
+        reason: "the warning is at the graph"
+        fails:
+            - 'after the load: no warning at "grid=\"0.001 1\""'
+            - 'after the load: unexpected warning doenet-w0118 at "<graph name=\"g\" renderer=\"prefigure\" grid=\"0.001 1\"/>"'
+    cells:
+        ref: "#5409"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "grid=\"0.001 1\""'
+```
+
+```yaml case
+name: a grid between reversed bounds is drawn
+# This reads what PreFigure is given to draw. PreFigure 0.8 itself leaves out the lines across a reversed
+# x-axis, so giving it this grid isn't enough (#5649).
+principle: graph.crossed-bounds
+doenetML: <graph name="g" renderer="prefigure" grid="2 2" xMin="5" xMax="-5"/>
+expect:
+    renders:
+        g: { kind: prefigure, xRange: [5, -5], grid: [2, 2] }
+    diagnostics:
+        - { level: info, marks: '<graph name="g" renderer="prefigure" grid="2 2" xMin="5" xMax="-5"/>' }
+expectedFailures:
+    js:
+        ref: "#5649, #4079"
+        reason: "no grid, and no info"
+        fails:
+            - 'after the load: renders g: grid is "none", expected [2,2]'
+            - 'after the load: no info at "<graph name=\"g\" renderer=\"prefigure\" grid=\"2 2\" xMin=\"5\" xMax=\"-5\"/>"'
+    cells:
+        ref: "#5649, #4079"
+        reason: "no grid, and a warning, not an info"
+        fails:
+            - 'after the load: renders g: grid is "none", expected [2,2]'
+            - 'after the load: no info at "<graph name=\"g\" renderer=\"prefigure\" grid=\"2 2\" xMin=\"5\" xMax=\"-5\"/>"'
+            - 'after the load: unexpected warning cells-graph-bounds-cross at "<graph name=\"g\" renderer=\"prefigure\" grid=\"2 2\" xMin=\"5\" xMax=\"-5\"/>"'
+```
+
+```yaml case
+name: a spacing near the largest number, with no multiple in the graph, draws no line, and the other its own
+doenetML: <graph name="g" renderer="prefigure" grid="10^308 1" xMin="1.7e308" xMax="1.75e308"/>
+expect:
+    renders:
+        g: { kind: prefigure, grid: [null, 1] }
+expectedFailures:
+    js:
+        ref: "#5649"
+        reason: "no grid, and a warning that it is too fine"
+        fails:
+            - 'after the load: renders g: grid is "none", expected [null,1]'
+            - 'after the load: unexpected warning doenet-w0118 at "<graph name=\"g\" renderer=\"prefigure\" grid=\"10^308 1\" xMin=\"1.7e308\" xMax=\"1.75e308\"/>"'
+    cells:
+        ref: "#5649"
+        reason: "no grid"
+        fails:
+            - 'after the load: renders g: grid is "none", expected [null,1]'
+```
+
+```yaml case
+name: a graph whose ends are further apart than the largest number has no grid
+# Pinning: no principle says what such a graph draws; both cores leave its grid out.
+doenetML: |
+    <graph name="g1" renderer="prefigure" grid xMin="-1e308" xMax="1e308"/>
+    <graph name="g2" renderer="prefigure" grid="dense" xMin="-1e308" xMax="1e308"/>
+expect:
+    renders:
+        g1: { kind: prefigure, grid: none }
+        g2: { kind: prefigure, grid: none }
+```
+
+### graph.prefigure-objects: PreFigure draws an object where it is, in its style, with its label
+
+**Statement.** PreFigure draws the objects a graph draws (graph.children), each in the style it has. One
+that is hidden isn't drawn. A point is its marker, of its shape, size, color and opacity, not filled when
+it is open (an open `<endpoint>`, an unstable `<equilibriumPoint>`), and its label is on the side its
+`labelPosition` says (point.label-position) where it fits there, math typeset. A label stays inside the
+graph: one that would run past an edge is on another side of its point, where it fits. PreFigure has no triangle: it draws a point
+whose marker is one as a diamond, with a warning at the point. A closed shape that is `filled` has its
+fill's color, opacity and pattern (`fillStyle`), a pattern as opaque as its `fillPatternOpacity` says.
+
+Which objects PreFigure doesn't draw, and which parts of an object's style or label, is #877. Which of
+two objects that overlap is painted over the other isn't stated: today a function's curve is over
+everything else. No case reads where a shape is yet, nor its label or its line's width and dashes.
+
+```yaml case
+name: a point is drawn in its marker's shape, size, color and opacity
+doenetML: |
+    <styleDefinition styleNumber="7" markerStyle="square" markerSize="6" markerColor="green" markerOpacity="0.4" lineWidth="3"/>
+    <graph name="g" renderer="prefigure"><point styleNumber="7">(1,2)</point></graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws: [{ kind: point, at: [1, 2], marker: square, size: 6, filled: true, color: green, opacity: 0.4, label: "" }]
+```
+
+```yaml case
+name: an endpoint and an equilibrium point are drawn as points, not filled when open or unstable
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <endpoint>(1,2)</endpoint><endpoint open>(3,4)</endpoint>
+        <equilibriumPoint>(5,6)</equilibriumPoint><equilibriumPoint stable="false">(7,8)</equilibriumPoint>
+    </graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws:
+                - { kind: point, at: [1, 2], marker: circle, filled: true }
+                - { kind: point, at: [3, 4], marker: circle, filled: false }
+                - { kind: point, at: [5, 6], marker: circle, filled: true }
+                - { kind: point, at: [7, 8], marker: circle, filled: false }
+```
+
+```yaml case
+name: a triangle marker is drawn as a diamond, with a warning at the point
+# Pinning: PreFigure has no triangle; both cores draw a diamond and warn at the point.
+doenetML: |
+    <styleDefinition styleNumber="7" markerStyle="triangleRight" markerColor="purple"/>
+    <graph name="g" renderer="prefigure"><point styleNumber="7">(1,2)</point></graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ kind: point, at: [1, 2], marker: diamond, color: purple }] }
+    diagnostics:
+        - { level: warning, marks: '<point styleNumber="7">(1,2)</point>' }
+```
+
+```yaml case
+name: a point's label is on the side its labelPosition says, its math typeset
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <point labelPosition="upperLeft">(1,2)<label>A</label></point>
+        <point labelPosition="top">(3,4)<label><m>x^2</m></label></point>
+        <point>(5,6)<label>C</label></point>
+    </graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws:
+                - { kind: point, at: [1, 2], label: A, side: upperleft }
+                - { kind: point, at: [3, 4], label: '\(x^2\)', side: top }
+                - { kind: point, at: [5, 6], label: C, side: upperright }
+```
+
+```yaml case
+name: a point's label that would run past the edges is on the side where it fits
+# At a corner of the graph, only the side toward its middle is inside it.
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <point>(10,10)<label>A</label></point><point labelPosition="left">(-10,-10)<label>B</label></point>
+    </graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws: [{ at: [10, 10], label: A, side: lowerleft }, { at: [-10, -10], label: B, side: upperright }]
+```
+
+```yaml case
+name: a hidden point and a hidden line aren't drawn, and one hidden by a value follows it
+doenetML: |
+    <booleanInput name="b"/>
+    <graph name="g" renderer="prefigure">
+        <point>(1,2)</point><point hide>(3,4)</point><line hide through="(0,0) (1,1)"/>
+        <point hide="$b">(5,6)</point>
+    </graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ kind: point, at: [1, 2] }, { kind: point, at: [5, 6] }] }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          renders:
+              g: { kind: prefigure, draws: [{ kind: point, at: [1, 2] }] }
+```
+
+```yaml case
+name: a filled shape has its fill's color, pattern and opacity
+doenetML: |
+    <styleDefinition styleNumber="7" fillColor="green" fillStyle="dots" fillOpacity="0.3" fillPatternOpacity="0.8" lineOpacity="0.6"/>
+    <graph name="g" renderer="prefigure">
+        <polygon styleNumber="7" filled vertices="(0,0) (2,0) (1,1)"/>
+        <polygon styleNumber="7" filled fillStyle="solid" vertices="(0,0) (2,0) (1,1)"/>
+        <polygon styleNumber="7" vertices="(0,0) (2,0) (1,1)"/>
+    </graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws:
+                - { kind: polygon, opacity: 0.6, fillColor: green, fillStyle: dots, fillOpacity: 0.8 }
+                - { kind: polygon, opacity: 0.6, fillColor: green, fillStyle: solid, fillOpacity: 0.3 }
+                - { kind: polygon, opacity: 0.6, fillColor: null, fillStyle: null }
+```
+
+```yaml case
+name: a shape's line is drawn in its style's color and opacity
+doenetML: |
+    <styleDefinition styleNumber="7" lineColor="red" lineOpacity="0.4"/>
+    <graph name="g" renderer="prefigure">
+        <line styleNumber="7" through="(0,0) (1,1)"/><polyline styleNumber="7" vertices="(0,0) (2,0) (1,1)"/>
+        <circle styleNumber="7"/><polygon vertices="(0,0) (2,0) (1,1)"/>
+    </graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws:
+                - { kind: line, color: red, opacity: 0.4, fillColor: null }
+                - { kind: polyline, color: red, opacity: 0.4, fillColor: null }
+                - { kind: circle, color: red, opacity: 0.4, fillColor: null }
+                - { kind: polygon, color: "#1F5DFF", opacity: 0.7, fillColor: null }
+```
+
+```yaml case
+name: each pattern of a fill
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <circle filled fillStyle="horizontal"/><circle filled fillStyle="vertical"/>
+        <circle filled fillStyle="diagonal"/><circle filled fillStyle="backDiagonal"/>
+        <circle filled fillStyle="dots"/><circle filled fillStyle="diamonds"/>
+    </graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws:
+                - { kind: circle, fillStyle: horizontal }
+                - { kind: circle, fillStyle: vertical }
+                - { kind: circle, fillStyle: diagonal }
+                - { kind: circle, fillStyle: backdiagonal }
+                - { kind: circle, fillStyle: dots }
+                - { kind: circle, fillStyle: diamonds }
+```
+
+### graph.prefigure-text: PreFigure draws a text, a math, a number and a label at its anchor
+
+**Statement.** What a graph places at an anchor as words or math (a `<text>`, a `<number>`, a
+`<math>`, an `<m>`, an `<me>`, an `<md>`, a `<label>`, and each entry of a list of them) is drawn by
+PreFigure at its `anchor`, on the side `positionFromAnchor` says (graph.anchor), in its style's
+text color, and only once. An `<md>` keeps its rows and what it aligns, but a numbered row is drawn
+without its number. What shows nothing, such as an empty text, isn't drawn, and an empty `<math>` is
+its blank, `＿`. One whose anchor has a coordinate that isn't a number isn't drawn until it is one
+(graph.anchor).
+
+```yaml case
+name: a text, a number, a math, an m and a label are drawn at their anchors, in the page's color
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <text anchor="(1,2)">hello</text>
+        <number anchor="(3,4)">5</number>
+        <math anchor="(-1,-2)">x^2</math>
+        <m anchor="(-3,-4)">\alpha x</m>
+        <label anchor="(5,6)">L <m>y</m></label>
+        <text>a &lt; b &amp; c</text>
+    </graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws:
+                - { kind: text, at: [1, 2], text: hello, side: center, color: black }
+                - { kind: text, at: [3, 4], text: "5", side: center, color: black }
+                - { kind: text, at: [-1, -2], text: '\(x^{2}\)', side: center, color: black }
+                - { kind: text, at: [-3, -4], text: '\(\alpha x\)', side: center, color: black }
+                - { kind: text, at: [5, 6], text: 'L \(y\)', side: center, color: black }
+                - { kind: text, at: [0, 0], text: a < b & c, side: center }
+```
+
+```yaml case
+name: an integer, a value of a function, an me and an mdn are drawn as the kind each is
+doenetML: |
+    <function name="f">x^2</function>
+    <graph name="g" renderer="prefigure">
+        <integer anchor="(1,1)">3</integer>
+        <evaluate anchor="(4,4)" function="$f" input="2"/>
+        <me anchor="(3,3)">y</me>
+        <mdn anchor="(2,2)"><mrow>a = b</mrow></mdn>
+    </graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws:
+                - { kind: text, at: [1, 1], text: "3" }
+                - { kind: text, at: [4, 4], text: '\(4\)' }
+                - { kind: text, at: [3, 3], text: '\(y\)' }
+                - { kind: text, at: [2, 2], text: '\(\begin{aligned}a=b\end{aligned}\)' }
+```
+
+```yaml case
+name: an md keeps its rows aligned, and a numbered row is drawn without its number
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <md anchor="(1,1)"><mrow>a &amp;= b</mrow><mrow number>c &amp;= d</mrow></md>
+    </graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ kind: text, at: [1, 1], text: '\(\begin{aligned}a&=b\\c&=d\end{aligned}\)' }] }
+```
+
+```yaml case
+name: positionFromAnchor is the side of the anchor a text is drawn on
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <text positionFromAnchor="upperRight">1</text><text positionFromAnchor="upperLeft">2</text>
+        <text positionFromAnchor="lowerRight">3</text><text positionFromAnchor="lowerLeft">4</text>
+        <text positionFromAnchor="top">5</text><text positionFromAnchor="bottom">6</text>
+        <text positionFromAnchor="left">7</text><text positionFromAnchor="right">8</text>
+        <text positionFromAnchor="center">9</text>
+    </graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws:
+                - { text: "1", side: upperright }
+                - { text: "2", side: upperleft }
+                - { text: "3", side: lowerright }
+                - { text: "4", side: lowerleft }
+                - { text: "5", side: top }
+                - { text: "6", side: bottom }
+                - { text: "7", side: left }
+                - { text: "8", side: right }
+                - { text: "9", side: center }
+```
+
+```yaml case
+name: a text is drawn in its style's text color, white too
+doenetML: |
+    <styleDefinition styleNumber="7" textColor="red"/><styleDefinition styleNumber="8" textColor="white"/>
+    <graph name="g" renderer="prefigure"><text styleNumber="7">a</text><text styleNumber="8">b</text></graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ text: a, color: red }, { text: b, color: white }] }
+```
+
+```yaml case
+name: a hidden or empty text, an empty m and an empty md aren't drawn, and an empty math is its blank
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <text hide>hidden</text><text></text><m></m><md></md><math></math><text>shown</text>
+    </graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ text: '\(＿\)' }, { text: shown }] }
+```
+
+```yaml case
+name: a point's label is drawn with the point, not again as a text, and a short description isn't drawn
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <shortDescription>A labeled point</shortDescription>
+        <point>(1,2)<label>P</label></point>
+    </graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ kind: point, label: P }] }
+```
+
+```yaml case
+name: a text of a repeat, one from a reference and one in a graph inside are drawn
+doenetML: |
+    <text name="o">copied</text>
+    <graph name="g1" renderer="prefigure">
+        <repeatForSequence from="1" to="2" valueName="i"><text anchor="($i,-5)">R$i</text></repeatForSequence>
+        $o
+    </graph>
+    <graph name="g2" renderer="prefigure"><graph><text anchor="(-3,3)">nested</text></graph></graph>
+expect:
+    renders:
+        g1: { kind: prefigure, draws: [{ at: [1, -5], text: R1 }, { at: [2, -5], text: R2 }, { at: [0, 0], text: copied }] }
+        g2: { kind: prefigure, draws: [{ at: [-3, 3], text: nested }] }
+```
+
+```yaml case
+name: each entry of a list of texts, numbers or maths is drawn once, at its own anchor
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <list type="text">a b</list>
+        <list type="text"><text anchor="(1,2)">p</text><text anchor="(3,4)" positionFromAnchor="left">q</text></list>
+        <list type="number">7 8</list>
+        <list type="math"><math anchor="(5,5)">x</math><math anchor="(6,6)">y</math></list>
+    </graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws:
+                - { at: [0, 0], text: a }
+                - { at: [0, 0], text: b }
+                - { at: [1, 2], text: p, side: center }
+                - { at: [3, 4], text: q, side: left }
+                - { at: [0, 0], text: "7" }
+                - { at: [0, 0], text: "8" }
+                - { at: [5, 5], text: '\(x\)' }
+                - { at: [6, 6], text: '\(y\)' }
+```
+
+```yaml case
+name: a text whose anchor has a coordinate that isn't a number isn't drawn
+doenetML: <graph name="g" renderer="prefigure"><text anchor="(a,2)">T</text><text>shown</text></graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ text: shown }] }
+expectedFailures:
+    js:
+        ref: "#5644"
+        reason: "it is drawn, the coordinate read as 0"
+        fails:
+            - 'after the load: renders g: draws: 2 drawn (text, text), expected 1'
+    cells:
+        ref: "#5644"
+        reason: "it is drawn, the coordinate read as 0"
+        fails:
+            - 'after the load: renders g: draws: 2 drawn (text, text), expected 1'
+```
+
+```yaml case
+name: what a graph can't show as words, such as a periodic set, isn't drawn
+# Pinning: no principle says what a graph does with a `<periodicSet>`; both cores draw nothing for it
+# and say nothing.
+doenetML: <graph name="g" renderer="prefigure"><periodicSet offsets="1" period="2"/><text>shown</text></graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ text: shown }] }
+```
