@@ -382,8 +382,8 @@ source.
   and a math input are presented, how an input, or the one input in an answer, is labeled, what a
   `<slider>` draws, a list item's marker, what a division, a solution and a hint draw around their
   content, the description a component is drawn with and what it is named by, a side by side's
-  layout, an image's and a video's size and source, an `<orbitalDiagram>`'s rows, what a `<chart>`
-  draws, and a `<graph>` itself (its `description`
+  layout, an image's and a video's size and source, an `<orbitalDiagram>`'s rows, a
+  `<summaryStatistics>`' columns, what a `<chart>` draws, and a `<graph>` itself (its `description`
   among its fields). In a graph, what is rendered is checked, through `renders`, only for a
   `<point>`, a `<vector>`, a `<line>`, a `<lineSegment>`, a `<ray>`, a `<circle>`, a `<polygon>`
   (with a `<triangle>`, a `<rectangle>` and a `<regularPolygon>`), a `<polyline>`, a `<function>`
@@ -568,9 +568,6 @@ The features of the case format a row may name, as `open: needs a format feature
   (ready with a duration, started, a segment watched, paused, ended, a new source), which no step
   makes, so a case can't read a video's `time`, `duration`, `secondsWatched` or `fractionWatched`
   after it.
-- `a statistics table's drawn cells`: the text of each cell of the table a
-  `<summaryStatistics>` draws (its statistics rounded, padded, a count whole), which `shows` gives
-  nothing for and `renders` describes only for what a graph draws.
 - `a step for <fractionInput>`: typing into a fraction input's numerator or denominator, entered
   or not.
 - `a step for <matching>`: matching a premise of a `<matching>` to a response, or unmatching it,
