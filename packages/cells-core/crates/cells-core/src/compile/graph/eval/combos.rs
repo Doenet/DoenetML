@@ -21,6 +21,39 @@ const MAX_VISITS: usize = 50_000;
 /// The most nodes an enumeration reads, to find its leaves.
 const MAX_NODES: usize = 4_000;
 
+/// Whether a parameter may combine values with operator `spec`: those
+/// CHOICES-2.6 lists (`+`, `-`, `*`, `/`, `min`, `max`, `abs`, `floor`,
+/// `ceil` and `round`), what passes a value on as it is, and an entry of a
+/// list. A power or a function of a value that varies is no parameter the
+/// load analyses (`doenet-e0074`), however few its values.
+fn analysable(spec: OpSpec) -> bool {
+    matches!(
+        spec,
+        OpSpec::Add
+            | OpSpec::Sub
+            | OpSpec::RSub
+            | OpSpec::Mul
+            | OpSpec::Div
+            | OpSpec::RDiv
+            | OpSpec::Negate
+            | OpSpec::Min
+            | OpSpec::Max
+            | OpSpec::Abs
+            | OpSpec::Floor
+            | OpSpec::Ceil
+            | OpSpec::SnapFloor
+            | OpSpec::SnapCeil
+            | OpSpec::Round
+            | OpSpec::RoundMath
+            | OpSpec::Copy
+            | OpSpec::Shown
+            | OpSpec::ReadOnly
+            | OpSpec::Vec(VecOp::Choose { .. })
+            // A sequence's own, its `to` from its `length`.
+            | OpSpec::Vec(VecOp::SequenceParams { .. })
+    )
+}
+
 /// A random leaf: what a combination gives a value.
 #[derive(Clone, Copy)]
 enum Leaf {
@@ -187,6 +220,7 @@ impl Constants<'_, '_> {
             Def::Unset => None,
             Def::Alias(v) => read(*v, memo),
             Def::Op(op) => match **op {
+                GraphOp::Spec(spec) if !analysable(spec) => None,
                 GraphOp::Spec(OpSpec::Sym(_)) | GraphOp::Template(_) => None,
                 GraphOp::Spec(spec) => {
                     let mut rs = Vec::with_capacity(op.inputs().len());
@@ -198,7 +232,7 @@ impl Constants<'_, '_> {
             },
             Def::VecOut(head, k) => match &g.defs[head.index()] {
                 Def::Op(op) => match **op {
-                    GraphOp::Spec(spec @ OpSpec::Vec(_)) => {
+                    GraphOp::Spec(spec @ OpSpec::Vec(_)) if analysable(spec) => {
                         let mut rs = Vec::with_capacity(op.inputs().len());
                         for &v in op.inputs() {
                             if self.edge(*head, v) == Verdict::Missing {
