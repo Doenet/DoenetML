@@ -8343,7 +8343,8 @@ doesn't follow a conditional written in it), #5218 (the cells core refuses a con
 an answer or an award), #5626 (the cells core refuses a conditional in a math when a case holds an
 evaluation in an expression, or another conditional), #4876 (the cells core refuses a number that is
 a `copy` of a sampler of one value), #5224 (the cells core: a selection from a sequence that picks
-one has no `text`, `latex` or `math`).
+one has no `text`, `latex` or `math`), #5687 (the cells core: one number selected or sampled has no
+`value` or `text`).
 
 **Cases.**
 

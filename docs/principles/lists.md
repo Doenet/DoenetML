@@ -1872,9 +1872,9 @@ an author, never on how it is built or on how many items it holds as the documen
   tag's own (LISTS-2.3). To reach into an item, index it: `$r[2].P`, `$l[1].x`. This holds even
   when it holds one item.
 - **One shown thing** (a `<conditionalContent>`, and a selection that picks one) stands for what it
-  shows: CHOICES-1.8. So is a sampler of one value, written with no `numSamples` or with
-  `numSamples="1"`: its number's properties work on it, `$w.value` and `$w.text`, beside its own,
-  such as `$w.mean`.
+  shows: CHOICES-1.8. So does a `<sampleRandomNumbers>` or a `<samplePrimeNumbers>` written with no
+  `numSamples` or with `numSamples="1"`: its number's properties work on it, such as `$w.value` and
+  `$w.text`, and so do its own, such as `$w.mean`.
 - **`<indexOf>` and `<searchSorted>`** follow how their `target` is written, as a selection follows
   `numToSelect`: a `target` written as one value (`target="20"`, or a reference to one value) gives
   one number, which a math or a boolean reads, and after which an index or `numItems` names
@@ -5660,7 +5660,8 @@ refuses a `<sort>` of a referenced list of objects), #5150 (the cells core: a re
 number or a math is no error), #5328 (an `<indexOf>` or a `<searchSorted>` among points: the
 JavaScript core finds one by its first coordinate, and the cells core refuses the `<indexOf>`), #5594
 (the cells core: a `<latex>` beside a text, or a reference to an `<m>` beside a paragraph, is a type
-mix). Open: which tags are built on which (#3867).
+mix), #5690 (the cells core: an item of a `<sort type="number">` or a `<shuffle type="number">`
+written as a formula is a wrong number). Open: which tags are built on which (#3867).
 
 **Cases.**
 

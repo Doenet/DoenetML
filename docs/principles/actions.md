@@ -3269,7 +3269,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: "a value a reader enters keeps a list of numbers as it was while it isn't a number"
+name: "a newValue that reads an input changes nothing in a list of numbers while the input is blank or isn't a number"
 principle: DIAGNOSTICS-2.9
 doenetML: |
     <list name="l" type="number">1 2 3</list><mathInput name="g"/>
@@ -3280,6 +3280,8 @@ expect:
     diagnostics: [{ level: info, marks: '<updateValue name="u" target="$l" newValue="4 $g 6"/>' }]
 steps:
     - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "1, 2, 3" }] } }
+    - { do: typeMath, name: g, value: "x", expect: {} }
+    - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "1, 2, 3" }] } }
     - { do: typeMath, name: g, value: "5", expect: {} }
     - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "4, 5, 6" }] } }
 expectedFailures:
@@ -3289,11 +3291,13 @@ expectedFailures:
         fails:
             - 'no info at "<updateValue name=\"u\" target=\"$l\" newValue=\"4 $g 6\"/>"'
             - "after step 1 (click): p shows"
+            - "after step 3 (click): p shows"
     cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
+        ref: "#5179"
+        reason: "the info comes with a click that is refused, not at load"
         fails:
             - 'no info at "<updateValue name=\"u\" target=\"$l\" newValue=\"4 $g 6\"/>"'
+            - 'unexpected info doenet-w0223 at "<updateValue name=\"u\" target=\"$l\" newValue=\"4 $g 6\"/>"'
 ```
 
 ```yaml case

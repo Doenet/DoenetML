@@ -5648,10 +5648,9 @@ kind of value, through a submission and a reload: a `<label>` is its text, a mat
 angle its angle, a subset of the reals its subset, a point its coordinates. A `<mathInput list>` or
 a `<choiceInput selectMultiple>` is one response holding a list (ANSWERS-1.2), and so is a
 `<list>`, a `<sequence>`, or a property that is a list, named by a reference (`$l`, `$pl.vertices`)
-or written there: it counts once in `$a.numResponses`, not once for each entry, and once while
-it is empty too (VALUES-1.7), and when it is the only response, `$a.submittedResponse` is the whole
-list. Each component a `<repeat>` written
-there makes is a response of its own.
+or written there. It counts once in `$a.numResponses`, not once for each entry, and also while it is
+empty (VALUES-1.7). When it is the only response, `$a.submittedResponse` is the whole list. Each
+component a `<repeat>` written there makes is a response of its own.
 
 ```yaml case
 name: an input a repeat in the answer makes is a response, through its iteration

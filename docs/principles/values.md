@@ -1087,7 +1087,8 @@ to give, so what comes after it must not move when it is given.
 
 **Status.** Known violations: #5009 (both cores: what holds nothing, or is in error, is counted among
 what a group holds), #5253 (the cells core: a `<conditionalContent>` with no case shown is a blank
-item of a `for`).
+item of a `for`), #5663 (the JavaScript core: an empty list in a `<considerAsResponses>` is no
+response).
 
 **Cases.**
 

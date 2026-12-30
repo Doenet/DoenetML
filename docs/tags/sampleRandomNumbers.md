@@ -554,8 +554,8 @@ expectedFailures:
 `numSamples` that isn't a whole number is rounded to the nearest one, a half up, as a sequence's
 `length` is: `numSamples="1.4"` draws one value, `numSamples="2.5"` three, and `numSamples="0.4"`
 none. With no `numSamples`, or with `numSamples="1"`, it stands for its one number, whose properties
-work on it, as `$w.value` and `$w.text` (LISTS-1.3). Parameters that can't be drawn from give as many
-blanks.
+work on it, such as `$w.value` and `$w.text` (LISTS-1.3). Parameters that can't be drawn from give as
+many blanks.
 
 ```yaml case
 name: a numSamples that isn't whole is rounded to the nearest whole number
@@ -611,8 +611,8 @@ doenetML: |
     <sampleRandomNumbers name="w" type="discreteUniform" from="4" to="4"/>
     <sampleRandomNumbers name="v" type="discreteUniform" from="5" to="5" numSamples="1"/>
     <selectRandomNumbers name="s" type="discreteUniform" from="6" to="6"/>
-    <p name="p">$w.value $w.text $w.mean|$v.value $v.text|$s.value $s.text</p>
-expect: { showsOf: [{ name: p, shows: "4 4 4|5 5|6 6" }] }
+    <p name="p">$w.value $w.text $w.mean $w.variance|$v.value $v.text|$s.value $s.text</p>
+expect: { showsOf: [{ name: p, shows: "4 4 4 0|5 5|6 6" }] }
 expectedFailures:
     cells:
         ref: "#5687"
