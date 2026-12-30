@@ -10170,7 +10170,7 @@ negative (DIAGNOSTICS-2.9). A negative one typed into an input bound to the thre
 the entry snaps back (INTERACTION-1.1).
 
 A blank threshold, as from an input a reader has cleared, attracts nothing, not even an object exactly
-in place, for every tag that has one. An `angleThreshold` that is blank turns nothing. A vertex of a
+in place, for every tag that has one. A blank `angleThreshold` turns nothing. A vertex of a
 cobweb that is exactly where it belongs is still right (cobwebPolyline.correct). There is an info at
 the attribute, at load, where a reader can clear it (DIAGNOSTICS-2.9). An attribute written empty
 (`threshold=""`) isn't blank: it is read as not written (DIAGNOSTICS-2.8).
@@ -10188,9 +10188,9 @@ point or a shorter segment.
 | `<mathInput name="n"/><graph><line name="l" through="(0,0) (1,0)"/><point name="P">(1,0.25)<attractTo threshold="$n">$l</attractTo></point></graph><p>$P</p>` | shows `[] [graph] (1,0.25)`; info at `threshold="$n"` |
 
 **Exceptions.** `<setSmallToZero>`'s `threshold` attracts nothing: a number at it is kept
-(setSmallToZero.threshold). Not stated: how far a `<stickyGroup>` counts two sides or a segment and a
-side to be as a whole, when their ends are at different distances (#5653 looks into it); and how near
-an object being turned has to be to line up with another's side.
+(setSmallToZero.threshold). Not stated: how far apart a `<stickyGroup>` counts two sides or
+segments to be when their ends are at different distances (#5653 looks into it); and how near an object
+being turned has to be to line up with another's side.
 
 **Why.** An author who writes `threshold="0.25"` means that 0.25 counts, and a point the reader puts
 exactly in place is in place. One rule for every tag is easier to rely on than one for each.
@@ -11592,15 +11592,18 @@ doenetML: |
       <point name="D">(1,0.375)<attractToConstraint threshold=""><constrainTo>$l</constrainTo></attractToConstraint></point>
       <point name="E">(3,5)<attractToAngles threshold="">0</attractToAngles></point>
       <point name="F">(3,0.125)<attractToAngles threshold="">0</attractToAngles></point>
-      <point name="G">(1.125,2.125)<attractToGrid xThreshold="" yThreshold=""/></point>
+      <point name="G">(1.125,2.125,3.125)<attractToGrid xThreshold="" yThreshold="" zThreshold=""/></point>
     </graph>
     <graph><stickyGroup threshold=""><point>(3,0)</point><point name="S">(-5,-5)</point></stickyGroup><cobwebPolyline name="a" function="$f" initialPoint="(4,0)" numPoints="2" attractThreshold=""/></graph>
+    <graph><stickyGroup angleThreshold=""><polygon name="R" rigid vertices="(-5,-5) (5,-5) (5,5) (-5,5)"/></stickyGroup></graph>
     <p name="p">$A $B $C $D $E $F $G</p>
     <p name="q">$S $a.vertices</p>
+    <p name="r">$R.vertices</p>
 expect:
     showsOf:
-        - { name: p, shows: "(1,5) (1,0) (1,5) (1,0) (3,5) (3,0) (1,2)" }
+        - { name: p, shows: "(1,5) (1,0) (1,5) (1,0) (3,5) (3,0) (1,2,3)" }
         - { name: q, shows: "(-5,-5) (4,0), (0,0)" }
+        - { name: r, shows: "(-5,-5), (5,-5), (5,5), (-5,5)" }
     diagnostics:
         - { level: warning, marks: 'threshold=""' }
         - { level: warning, marks: 'threshold=""' }
@@ -11610,11 +11613,14 @@ expect:
         - { level: warning, marks: 'threshold=""' }
         - { level: warning, marks: 'xThreshold=""' }
         - { level: warning, marks: 'yThreshold=""' }
+        - { level: warning, marks: 'zThreshold=""' }
         - { level: warning, marks: 'threshold=""' }
         - { level: warning, marks: 'attractThreshold=""' }
+        - { level: warning, marks: 'angleThreshold=""' }
 steps:
     - { do: drag, name: S, to: [3.375, 0], expect: { showsOf: [{ name: q, shows: "(3,0) (4,0), (0,0)" }] } }
     - { do: drag, name: a, part: 2, to: [4, 2.375], expect: { showsOf: [{ name: q, shows: "(3,0) (4,0), (4,2)" }] } }
+    - { do: drag, name: R, part: 2, to: [5.25, -4.75], expect: { showsOf: [{ name: r, shows: "(-5,-5), (5,-5), (5,5), (-5,5)" }] } }
 expectedFailures:
     js:
         ref: "#5697"
@@ -11624,9 +11630,12 @@ expectedFailures:
             - 'no warning at "threshold=\"\""'
             - 'no warning at "xThreshold=\"\""'
             - 'no warning at "yThreshold=\"\""'
+            - 'no warning at "zThreshold=\"\""'
             - 'no warning at "attractThreshold=\"\""'
+            - 'no warning at "angleThreshold=\"\""'
             - "after step 1 (drag): q shows"
             - "after step 2 (drag): q shows"
+            - "after step 3 (drag): r shows"
     cells:
         ref: "#5697"
         reason: "an empty threshold of an attractToAngles attracts nothing, with no warning"
