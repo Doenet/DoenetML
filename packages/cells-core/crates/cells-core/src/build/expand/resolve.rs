@@ -384,11 +384,34 @@ impl<'c> Builder<'c> {
         if pi >= self.slots().n_public(c) {
             return None;
         }
+        // Only one whose length a value gives: a fixed one has its entries.
+        let i = *self.comp_instance.get(c.index())?;
+        if i.is_none() {
+            return None;
+        }
+        let inst = self.instances[i.index()];
+        if !self
+            .compiled
+            .plans
+            .live_length_varies(inst.template, inst.elem)
+        {
+            return None;
+        }
         let live = self.slot(c, pi);
         let k = self.const_slot(k as f64);
         let over = self.op_slot(OpSpec::Lt, &[live, k], scope);
         let one = self.const_slot(1.0);
         Some(self.op_slot(OpSpec::Add, &[over, one], scope))
+    }
+
+    /// `s`, what entry `k` of `c` gives, while `k` is within `c`'s live
+    /// length; nothing past it (#4378). `s` itself where `c` has none.
+    fn gated(&mut self, c: CompIdx, k: Option<i64>, s: SlotId, scope: ScopeId) -> SlotId {
+        let Some(gate) = k.and_then(|k| self.live_gate(c, k, scope)) else {
+            return s;
+        };
+        let missing = self.missing_slot();
+        self.choose_over(gate, &[s, missing], false, scope)
     }
 
     /// The slot holding a dynamic index's value in `scope`: its one cell,
@@ -829,7 +852,16 @@ impl<'c> Builder<'c> {
         // A generated entry's hide: false (#4378), as the template graph
         // makes it.
         if then.hide {
-            return Ok(vec![self.const_slot(0.0)]);
+            let s = self.const_slot(0.0);
+            // None past the live end of a list (#4378).
+            let k = self.compiled.plans.refs[plan.index()]
+                .entries
+                .first()
+                .and_then(|e| e.index.constant_value());
+            if let Resolved::Comp(c) = target {
+                return Ok(vec![self.gated(c, k, s, scope)]);
+            }
+            return Ok(vec![s]);
         }
         // A generated entry's function symbols, the default's.
         if let Some(k) = then.words {
@@ -866,9 +898,10 @@ impl<'c> Builder<'c> {
                 && let [list] =
                     self.value_targets(Resolved::Comp(c), Some(hidden), plan, None, scope)?[..]
             {
-                return Ok(vec![self.op_slot(OpSpec::Max, &[own, list], scope)]);
+                let s = self.op_slot(OpSpec::Max, &[own, list], scope);
+                return Ok(vec![self.gated(c, k.map(|k| k as i64), s, scope)]);
             }
-            return Ok(vec![own]);
+            return Ok(vec![self.gated(c, k.map(|k| k as i64), own, scope)]);
         }
         // A math's text or LaTeX after its prop (#4417), as the template
         // graph makes it.
@@ -935,6 +968,14 @@ impl<'c> Builder<'c> {
             let spec = OpSpec::Sym(SymKind::MathIs { numeric: false });
             let s = self.op_slot(spec, &[expr, node, nan], scope);
             self.derived.insert(s, crate::program::ValueType::Number);
+            // Past the live end of a list, no entry to be one (#4378).
+            if let Some(c) = of_list {
+                let k = self.compiled.plans.refs[plan.index()]
+                    .entries
+                    .first()
+                    .and_then(|e| e.index.constant_value());
+                return Ok(vec![self.gated(c, k, s, scope)]);
+            }
             return Ok(vec![s]);
         }
         // A math's number, as a math (#3646).

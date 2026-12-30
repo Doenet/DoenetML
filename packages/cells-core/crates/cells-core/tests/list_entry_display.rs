@@ -47,3 +47,16 @@ fn past_the_live_end_an_entry_and_its_properties_are_blank() {
     common::type_into(&mut doc, "n", "2");
     assert_eq!(common::text(&doc, "p"), "2 2|true 0 (0, 0)|true");
 }
+
+#[test]
+fn past_the_live_end_an_entrys_is_number_and_hide_are_blank() {
+    let src = r#"<mathInput name="n" prefill="3"/><setup><sequence name="src" length="$n" from="1.23456" step="1.23456"/>
+        <cumulativeSum name="c">$src</cumulativeSum></setup>
+        <p name="p">$c[2].isNumber $c[2].hide</p>"#;
+    let mut doc = load(src).unwrap();
+    assert_eq!(common::text(&doc, "p"), "true false");
+    common::type_into(&mut doc, "n", "1");
+    assert_eq!(common::text(&doc, "p"), "＿ ＿");
+    common::type_into(&mut doc, "n", "2");
+    assert_eq!(common::text(&doc, "p"), "true false");
+}

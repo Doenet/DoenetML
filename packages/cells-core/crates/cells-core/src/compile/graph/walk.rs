@@ -326,10 +326,9 @@ impl<'c> Stamp<'c> {
                 };
                 // An entry of a list whose length is live: nothing while
                 // the index passes it (#4378), as a build has it.
-                let ty = self.component_type(c);
-                let gate = match (step, ty.live_len()) {
+                let gate = match (step, self.live_len_of(&At::Comp(c))) {
                     (Step::Item(Collection::Items, _), Some(pi))
-                        if ip.constant_value().is_some() && pi < self.n_public(c) =>
+                        if ip.constant_value().is_some() =>
                     {
                         let live = self.slot(c, pi);
                         let k = self.constant(k as f64);
@@ -776,7 +775,14 @@ impl<'c> Stamp<'c> {
         };
         // A generated entry's hide: false (#4378).
         if then.hide {
-            return (vec![Some(self.constant(0.0))], Label::new());
+            let s = self.constant(0.0);
+            // None past the live end of a list, as a build has it (#4378).
+            let k = self.c.plans.refs[p.index()]
+                .entries
+                .first()
+                .and_then(|e| e.index.constant_value());
+            let s = self.gated(at, k, s, &Label::new(), t);
+            return (vec![Some(s)], Label::new());
         }
         // A generated entry's function symbols, the default's.
         if let Some(k) = then.words {
@@ -813,6 +819,13 @@ impl<'c> Stamp<'c> {
             {
                 let s = self.op(t, OpSpec::Max, vec![own, list]);
                 self.label(s, own, &label);
+                let s = self.gated(at.clone(), k.map(|k| k as i64), s, &Label::new(), t);
+                return (vec![Some(s)], Label::new());
+            }
+            if let Some(own) = node
+                && self.live_len_of(&at).is_some()
+            {
+                let s = self.gated(at.clone(), k.map(|k| k as i64), own, &label, t);
                 return (vec![Some(s)], Label::new());
             }
             return (vec![node], label);
@@ -881,6 +894,16 @@ impl<'c> Stamp<'c> {
             let spec = OpSpec::Sym(SymKind::MathIs { numeric: false });
             let s = self.op(t, spec, vec![expr, node, nan]);
             self.label(s, node, &label);
+            // Past the live end of a list, no entry to be one, as a build
+            // has it (#4378).
+            if let Some(c) = of_list {
+                let k = self.c.plans.refs[p.index()]
+                    .entries
+                    .first()
+                    .and_then(|e| e.index.constant_value());
+                let s = self.gated(At::Comp(c), k, s, &Label::new(), t);
+                return (vec![Some(s)], Label::new());
+            }
             return (vec![Some(s)], Label::new());
         }
         // A math's number, as a math (#3646).
@@ -930,6 +953,42 @@ impl<'c> Stamp<'c> {
             self.label(s, setting, &label);
         }
         (vec![Some(s)], Label::new())
+    }
+
+    /// The live length's position of `at`, a list with one.
+    fn live_len_of(&self, at: &At) -> Option<usize> {
+        // Only one whose length a value gives, as a build asks.
+        let At::Comp(c @ Comp::Elem(t, e)) = at else {
+            return None;
+        };
+        if !self.c.plans.live_length_varies(*t, *e) {
+            return None;
+        }
+        let pi = self.component_type(*c).live_len()?;
+        (pi < self.n_public(*c)).then_some(pi)
+    }
+
+    /// `s`, read with `label`, while entry `k` is within `at`'s live
+    /// length; nothing past it (#4378), as a build gates it. `s` itself
+    /// where `at` has none.
+    fn gated(
+        &mut self,
+        at: At,
+        k: Option<i64>,
+        s: GraphNode,
+        label: &Label,
+        t: TemplateId,
+    ) -> GraphNode {
+        let (Some(k), Some(pi), At::Comp(c)) = (k, self.live_len_of(&at), at) else {
+            return s;
+        };
+        let live = self.slot(c, pi);
+        let k = self.constant(k as f64);
+        let over = self.op(t, OpSpec::Lt, vec![live, k]);
+        let one = self.constant(1.0);
+        let index = self.op(t, OpSpec::Add, vec![over, one]);
+        let missing = self.missing();
+        self.choose_over(index, &[], &[s, missing], label, false, t)
     }
 
     /// The piece `p`'s one index takes of the text `node` holds, as a build

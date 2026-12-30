@@ -287,6 +287,21 @@ impl Plans {
         Some(x)
     }
 
+    /// Whether element `e` of template `t` is a list whose live length
+    /// can change (one that a value counts): an entry past it is nothing
+    /// (#4378). The template graph and the build ask the same.
+    pub(crate) fn live_length_varies(&self, t: TemplateId, e: ElemId) -> bool {
+        use crate::compile::ir::{Leaf, Source};
+        let tpl = &self.templates[t.index()];
+        let Some(pi) = tpl.row(e).component_type.live_len() else {
+            return false;
+        };
+        !matches!(
+            tpl.plan(e).props.get(pi),
+            None | Some(Source::Leaf(Leaf::Const(_) | Leaf::Given(..)))
+        )
+    }
+
     /// Whether element `e` of template `t` is the item of a repeat over
     /// content (ADR 0144): built in each iteration, hidden, no component
     /// of the current core's, so it takes no number (#4346). The template
