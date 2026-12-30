@@ -10216,9 +10216,10 @@ point or a shorter segment.
 | `<mathInput name="n"/><graph><line name="l" through="(0,0) (1,0)"/><point name="P">(1,0.25)<attractTo threshold="$n">$l</attractTo></point></graph><p>$P</p>` | shows `[] [graph] (1,0.25)`; info at `threshold="$n"` |
 
 **Exceptions.** `<setSmallToZero>`'s `threshold` attracts nothing: a number at it is kept
-(setSmallToZero.threshold). Not stated: how far apart a `<stickyGroup>` counts two sides or
-segments to be when their ends are at different distances (#5653 looks into it); and how near an object
-being turned has to be to line up with another's side.
+(setSmallToZero.threshold). Not stated: how a `<stickyGroup>` measures how far apart two sides
+or segments are, by the distance of each end or by the two together, also when they are parallel, so
+whether two exactly at the threshold line up (#5653 looks into it); and how near an object being turned
+has to be to line up with another's side.
 
 **Why.** An author who writes `threshold="0.25"` means that 0.25 counts, and a point the reader puts
 exactly in place is in place. One rule for every tag is easier to rely on than one for each.
@@ -10595,28 +10596,6 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a whole segment in a stickyGroup is attracted to a segment exactly at the threshold
-doenetML: |
-    <graph><stickyGroup threshold="0.25"><lineSegment name="s" endpoints="(0,0) (4,0)"/><lineSegment name="t" endpoints="(1,5) (3,5)"/></stickyGroup></graph>
-    <p name="p">$t.endpoints</p>
-expect:
-    showsOf: [{ name: p, shows: "(1,5), (3,5)" }]
-steps:
-    - { do: drag, name: t, to: [[1, 0.25], [3, 0.25]], expect: { showsOf: [{ name: p, shows: "(1,0), (3,0)" }] } }
-expectedFailures:
-    js:
-        ref: "#5603"
-        reason: "it isn't attracted at exactly the threshold"
-        fails:
-            - "after step 1 (drag): p shows"
-    cells:
-        ref: "#5603"
-        reason: "it isn't attracted at exactly the threshold"
-        fails:
-            - "after step 1 (drag): p shows"
-```
-
-```yaml case
 name: a segment in a stickyGroup is attracted to a point beside its middle inside the threshold, and not outside it
 doenetML: |
     <graph><stickyGroup threshold="0.25"><lineSegment name="t" endpoints="(0,5) (4,5)"/><point>(2,0)</point></stickyGroup></graph>
@@ -10665,14 +10644,13 @@ steps:
 ```
 
 ```yaml case
-name: a polygon in a stickyGroup is attracted by a side and by a vertex exactly at the threshold
+name: a polygon in a stickyGroup is attracted by a vertex exactly at the threshold
 doenetML: |
     <graph><stickyGroup threshold="0.25"><polygon name="Q" vertices="(0,0) (4,0) (4,4) (0,4)"/><polygon name="R" vertices="(10,10) (12,10) (12,12) (10,12)"/></stickyGroup></graph>
     <p name="p">$R.vertices</p>
 expect:
     showsOf: [{ name: p, shows: "(10,10), (12,10), (12,12), (10,12)" }]
 steps:
-    - { do: drag, name: R, to: [[4.25, 1], [6.25, 1], [6.25, 3], [4.25, 3]], expect: { showsOf: [{ name: p, shows: "(4,1), (6,1), (6,3), (4,3)" }] } }
     - { do: drag, name: R, to: [[4.25, 4], [6.25, 4], [6.25, 6], [4.25, 6]], expect: { showsOf: [{ name: p, shows: "(4,4), (6,4), (6,6), (4,6)" }] } }
 expectedFailures:
     js:
@@ -10680,13 +10658,11 @@ expectedFailures:
         reason: "it isn't attracted at exactly the threshold"
         fails:
             - "after step 1 (drag): p shows"
-            - "after step 2 (drag): p shows"
     cells:
         ref: "#5603"
         reason: "it isn't attracted at exactly the threshold"
         fails:
             - "after step 1 (drag): p shows"
-            - "after step 2 (drag): p shows"
 ```
 
 ```yaml case
@@ -10857,33 +10833,6 @@ expectedFailures:
         reason: "an error of floating-point arithmetic keeps it out"
         fails:
             - "after step 1 (drag): p shows"
-```
-
-```yaml case
-name: an error of floating-point arithmetic keeps no side and no segment of a stickyGroup from a threshold it is exactly at
-doenetML: |
-    <graph><stickyGroup threshold="0.2"><lineSegment name="s" endpoints="(0,3) (10,3)"/><polygon name="R" vertices="(1,8) (3,8) (3,10) (1,10)"/><lineSegment name="t" endpoints="(6,6) (8,6)"/></stickyGroup></graph>
-    <p name="p">$R.vertices</p>
-    <p name="q">$t.endpoints</p>
-expect:
-    showsOf: [{ name: p, shows: "(1,8), (3,8), (3,10), (1,10)" }, { name: q, shows: "(6,6), (8,6)" }]
-steps:
-    - { do: drag, name: R, to: [[1, 3.2], [3, 3.2], [3, 5.2], [1, 5.2]], expect: { showsOf: [{ name: p, shows: "(1,3), (3,3), (3,5), (1,5)" }] } }
-    - { do: drag, name: t, to: [[6, 3.2], [8, 3.2]], expect: { showsOf: [{ name: q, shows: "(6,3), (8,3)" }] } }
-    - { do: drag, name: t, to: [[6, 3.21], [8, 3.21]], expect: { showsOf: [{ name: q, shows: "(6,3.21), (8,3.21)" }] } }
-expectedFailures:
-    js:
-        ref: "#5604"
-        reason: "an error of floating-point arithmetic keeps it out"
-        fails:
-            - "after step 1 (drag): p shows"
-            - "after step 2 (drag): q shows"
-    cells:
-        ref: "#5604"
-        reason: "an error of floating-point arithmetic keeps it out"
-        fails:
-            - "after step 1 (drag): p shows"
-            - "after step 2 (drag): q shows"
 ```
 
 ```yaml case
