@@ -4942,14 +4942,6 @@ expect:
         i2: { kind: image, anchor: [1, 2] }
         mi2: { kind: mathInput, anchor: [3, 4] }
         u2: { kind: updateValue, anchor: [5, 6] }
-expectedFailures:
-    cells:
-        ref: "#5828"
-        reason: "its anchor isn't sent, so it isn't drawn"
-        fails:
-            - "after the load: renders i2: anchor"
-            - "after the load: renders mi2: anchor"
-            - "after the load: renders u2: anchor"
 ```
 
 ```yaml case
@@ -4994,24 +4986,6 @@ steps:
     - { do: drag, name: t2, to: [6, 1], expect: { renders: { Q: { coords: [6, 1] }, t2: { anchor: [6, 1] }, m2: { anchor: [6, 2] } } } }
     - { do: drag, name: m2, to: [-3, 4], expect: { renders: { Q: { coords: [-3, 3] }, t2: { anchor: [-3, 3] }, m2: { anchor: [-3, 4] } } } }
     - { do: reload, expect: { renders: { Q: { coords: [-3, 3] }, t2: { anchor: [-3, 3] }, m2: { anchor: [-3, 4] } } } }
-expectedFailures:
-    cells:
-        ref: "#5828"
-        reason: "its anchor isn't sent, so it isn't drawn, and a drag of it moves nothing"
-        fails:
-            - "after the load: renders t2: anchor"
-            - "after the load: renders m2: anchor"
-            - "after step 1 (drag): renders t2: anchor"
-            - "after step 1 (drag): renders m2: anchor"
-            - "after step 2 (drag): renders Q: coords"
-            - "after step 2 (drag): renders t2: anchor"
-            - "after step 2 (drag): renders m2: anchor"
-            - "after step 3 (drag): renders Q: coords"
-            - "after step 3 (drag): renders t2: anchor"
-            - "after step 3 (drag): renders m2: anchor"
-            - "after step 4 (reload): renders Q: coords"
-            - "after step 4 (reload): renders t2: anchor"
-            - "after step 4 (reload): renders m2: anchor"
 ```
 
 ### graph.controls: with `addControls`, a graph has a control beside it for each object a reader can move
@@ -6921,14 +6895,6 @@ doenetML: |
     <setup><text name="t" anchor="(1,2)">a</text><number name="n" anchor="(5,6)">7</number></setup><p><math name="m" anchor="(3,4)">x</math></p>
     <graph name="g" renderer="prefigure">$t $m $n</graph>
 expect: { renders: { g: { kind: prefigure, draws: [{ at: [1, 2], text: a }, { at: [3, 4], text: '\(x\)' }, { at: [5, 6], text: "7" }] } } }
-expectedFailures:
-    cells:
-        ref: "#5828"
-        reason: "its anchor isn't sent, so it is drawn at the origin"
-        fails:
-            - "after the load: renders g: draws[1].at"
-            - "after the load: renders g: draws[2].at"
-            - "after the load: renders g: draws[3].at"
 ```
 
 ```yaml case

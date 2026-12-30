@@ -11,6 +11,51 @@ use crate::compile::*;
 /// props, after the type's own planner. Reads the element's own attribute,
 /// never another element's plan (ADR 0029).
 impl Planning<'_> {
+    /// Whether a graph draws element `e` of template `t`, outside any
+    /// graph, by a reference: an extend of it in a graph that is drawn at
+    /// an anchor, or a bare `$name` of it directly in a graph, which shares
+    /// its anchor (graph.anchor,
+    /// INHERITANCE-2.4, #5828).
+    fn drawn_by_reference(&mut self, t: TemplateId, e: ElemId) -> bool {
+        if self.drawn_by_reference.is_none() {
+            let mut drawn = HashSet::default();
+            for t in TemplateId::below(self.tables.len()) {
+                for e in ElemId::below(self.rd.elem_count(t)) {
+                    // One drawn at an anchor of its own, the source's.
+                    let row = self.rd.own_row(t, e);
+                    if let Some(p) = row.extend
+                        && row.component_type.anchor_props().is_some()
+                        && self.rd.under_graph(t, e)
+                        && let Some(target) = self.rd.static_target(&self.ar, t, p)
+                    {
+                        drawn.insert(target);
+                    }
+                }
+                let d = self.rd.dast;
+                for child in self.rd.ref_children(t) {
+                    let Some(owner) = child.owner else { continue };
+                    let m = child.node;
+                    // Directly in a graph: one in a point is its content.
+                    let in_graph = (self.rd.own_row(t, owner).component_type)
+                        .graph_bounds()
+                        .is_some();
+                    if d.macro_has_index(m) || !in_graph {
+                        continue;
+                    }
+                    let &[name] = d.macro_path(m) else { continue };
+                    let scope = self.rd.child_scope(t, owner);
+                    if let Ok(Some((hops, target))) = self.rd.lookup_in_doc(t, scope, name, 0, m) {
+                        drawn.insert((self.rd.template_up(t, hops), target));
+                    }
+                }
+            }
+            self.drawn_by_reference = Some(drawn);
+        }
+        self.drawn_by_reference
+            .as_ref()
+            .is_some_and(|drawn| drawn.contains(&(t, e)))
+    }
+
     /// Plan the anchor props of element `e`, which its planner left absent.
     /// In a graph, the coordinates of its own `anchor` (`(1,2)`, a given
     /// point a drag writes, or `$P`, which a drag moves), else under
@@ -45,8 +90,9 @@ impl Planning<'_> {
             .flatten();
         // One the DoenetML shows is no point of the plane (`x`, `(1,2,3)`)
         // is an error at it, and as if not written (DIAGNOSTICS-2.8, #3488).
+        let drawn = self.anchor_named || self.rd.under_graph(t, e) || self.drawn_by_reference(t, e);
         let attr = match attr {
-            Some(a) if self.anchor_named || self.rd.under_graph(t, e) => {
+            Some(a) if drawn => {
                 match (
                     self.rd.plan_point_attr(&mut self.ar, t, scope, a),
                     self.rd.attr_text(a),
@@ -69,7 +115,7 @@ impl Planning<'_> {
             _ => None,
         };
         let coords: [Source; 2] = match attr {
-            _ if !self.anchor_named && !self.rd.under_graph(t, e) => return Ok(()),
+            _ if !drawn => return Ok(()),
             Some(given) => self.anchor_coords(t, given),
             None => match extend {
                 Some(p) if copy.unlinked() => self.copied_anchor(t, e, p, at)?,

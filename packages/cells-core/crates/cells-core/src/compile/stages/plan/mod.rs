@@ -117,6 +117,11 @@ struct Planning<'a> {
     /// Whether a reference names an `anchor`, which is then planned outside
     /// a graph too.
     anchor_named: bool,
+    /// The elements outside a graph that a graph draws by a reference (an
+    /// extend in a graph, or a bare `$name` there), whose anchor is then
+    /// planned (graph.anchor, INHERITANCE-2.4, #5828); found on the first
+    /// anchor planned outside a graph.
+    drawn_by_reference: Option<HashSet<(TemplateId, ElemId)>>,
     /// Whether the source has an input: where it has none, nothing reads
     /// what a reader enters, and no chain of references is followed to
     /// find one (DIAGNOSTICS-2.9).
@@ -296,6 +301,7 @@ impl<'a> Planning<'a> {
             digits_said,
             settings_said,
             anchor_named,
+            drawn_by_reference: None,
             entry_flag_depth: 0,
             rd: Rows::new(rd),
             parsed,
