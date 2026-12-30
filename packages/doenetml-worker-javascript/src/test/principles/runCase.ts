@@ -80,7 +80,7 @@ import {
 import { describeMade, describeValue, valueMatches } from "./values";
 import { describeCorrectness, elementDrawn } from "./correctness";
 import { descriptionOf } from "./descriptions";
-import { SECTIONING } from "./divisions";
+import { SECTIONING, SOLUTIONS } from "./divisions";
 import {
     describeOrbitalDiagram,
     orbitalDiagramDifferences,
@@ -238,7 +238,7 @@ function disclose(
 ): HeadlessAction[] {
     let actionName: string;
     let args: Record<string, unknown> = {};
-    if (componentType !== "solution" && componentType !== "hint") {
+    if (!SOLUTIONS.has(componentType) && componentType !== "hint") {
         // A division, by the tag written (`section`, `aside`) or as the
         // cells core names it.
         if (!SECTIONING.has(componentType) && componentType !== "section") {
@@ -247,7 +247,7 @@ function disclose(
             );
         }
     }
-    if (componentType === "solution") {
+    if (SOLUTIONS.has(componentType)) {
         actionName = open ? "revealSolution" : "closeSolution";
     } else if (componentType === "hint") {
         if (coreName === "cells") {
@@ -1793,7 +1793,7 @@ async function checkDisclosable(
         );
     }
     if (
-        element.name === "solution" &&
+        SOLUTIONS.has(element.name) &&
         what === "close" &&
         props.canBeClosed === false
     ) {

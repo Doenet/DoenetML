@@ -180,6 +180,15 @@ describe("a solution and a hint", () => {
             heading: "Solution",
             open: false,
         });
+        // A given answer is one, which the JavaScript core sends by its name.
+        const givenAnswer = dast([
+            ["givenAnswer", { sectionName: "Answer", open: true }],
+        ]);
+        expect(described(givenAnswer, 0)).toEqual({
+            kind: "solution",
+            heading: "Answer",
+            open: true,
+        });
         // The cells core names the title by its id; the JavaScript core
         // sends its text.
         const cellsHint = dast([
