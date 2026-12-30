@@ -551,7 +551,7 @@ its range, too, which a renderer rounds first but the core API can be sent); for
 the JavaScript renderers send it, on both: a point's `pointClicked`, a polygon's (and a triangle's, a
 rectangle's and a regular polygon's) `polygonClicked`, a segment's `lineSegmentClicked`, a
 polyline's `polylineClicked`, a line's `lineClicked` and a circle's `circleClicked` (the cells
-prototype's renderers send the same); for `focus`, on both, the action the JavaScript renderers send, naming the object
+prototype's renderers send the same names); for `focus`, on both, the action the JavaScript renderers send, naming the object
 focused as a click does: a point's `pointFocused`, and `polygonFocused`, `lineSegmentFocused`, `polylineFocused`, `lineFocused`, `circleFocused`,
 `textFocused`, `numberFocused`, `labelFocused` and `imageFocused` for what `click` sends the `…Clicked` of; an equilibrium object's is that of its point, line or curve (`curveFocused`), and switches nothing (the core API's adapter
 translates none yet, so a focus step throws on the cells core, #5903); for `submit`, `submitAnswer` on

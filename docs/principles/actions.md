@@ -882,7 +882,6 @@ steps:
 ```yaml case
 principle: DIAGNOSTICS-2.8
 name: with triggerWhen, triggerWith and triggerWhenObjectsClicked are ignored, each with a warning
-# Pinning: triggerWhen, not the triggers beside it, decides when the action acts; no principle decides which wins, and both cores agree.
 doenetML: |
     <booleanInput name="b"/>
     <graph><point name="P">(1,2)</point></graph>

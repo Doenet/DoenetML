@@ -16112,7 +16112,7 @@ steps:
 ### LISTS-2.6: a list entry is a target as the component it came from is
 
 **Rule.** A list entry such as `$l[2]` stands for the component it came from as a target too: of
-a trigger, a label, a `<ref>` or an action. Clicking the component counts as clicking the entry.
+a trigger, a label, a `<ref>` or an action. Clicking or focusing the component counts as clicking or focusing the entry.
 
 **Examples.**
 
@@ -17785,4 +17785,5 @@ steps:
   items on the page under `displayWithCommas="false"`, and the spaces kept in `<m>`, `<me>` and
   `<md>`. Only a `<text>`'s value is checked exactly, through `references`.
 - LISTS-2.6: a step clicks an entry drawn in a graph by its place there (`g/point[2]`), but none that is a
-  math, an interval or a vector, nor any drawn outside a graph.
+  math, an interval or a vector, nor any drawn outside a graph; and on the JavaScript core a `click` on one that is
+  a number or a text fails, as it is drawn as not one to click.
