@@ -332,9 +332,9 @@ export async function createJavascriptHeadlessCore({
      * the list what is sent to that index
      * (`RendererInstructionBuilder.rendererIdxForListEntry`).
      *
-     * The core ignores an action on an index that is neither, on an entry it
-     * doesn't draw or draws as a blank, and one that an entry doesn't have,
-     * so each is an error here.
+     * The core ignores an action on an index that is neither or on an entry
+     * it no longer draws, and one that an entry doesn't have, so each is an
+     * error here.
      */
     function actionTarget(componentIdx: number, actionName: string): string {
         const builder = core.rendererInstructionBuilder;
@@ -348,11 +348,6 @@ export async function createJavascriptHeadlessCore({
         if (!entry.list || !(componentIdx in core.componentsToRender)) {
             throw Error(
                 `No component with index ${componentIdx}: it is of ${name}, which isn't drawn.`,
-            );
-        }
-        if (builder.listEntryDrawnMissing.get(componentIdx)) {
-            throw Error(
-                `No action on index ${componentIdx}: it is of ${name}, which is a blank.`,
             );
         }
         const entryType = entry.list.constructor.listEntryComponentType;
