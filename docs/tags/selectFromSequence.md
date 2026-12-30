@@ -655,8 +655,6 @@ expectedFailures:
             - 'after the load: no error at "sort=\"$b\""'
             - 'after the load: no error at "sort=\"$t\""'
             - 'after the load: unexpected info doenet-i0027 at "<selectFromSequence to=\"3\" numToSelect=\"3\" sort=\"$b\"/>"'
-            - 'after the load: unexpected info doenet-i0048 at "<selectFromSequence to=\"3\" numToSelect=\"3\" sort=\"$b\"/>"'
-            - 'after the load: unexpected info doenet-i0048 at "<selectPrimeNumbers to=\"6\" numToSelect=\"3\" sort=\"$b\"/>"'
 ```
 
 ```yaml case
