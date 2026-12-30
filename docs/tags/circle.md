@@ -137,6 +137,67 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0098 at "<circle center=\"&lt;1,2&gt;\"/>"'
 ```
 
+```yaml case
+principle: [NAMES-1.7, INTERACTION-1.2, INTERACTION-2.4]
+name: a radius that reads the center, a center that reads the radius or the diameter, and one coordinate of a center that reads the other, follow each drag
+doenetML: |
+    <graph>
+      <circle name="a" center="(1,2)" radius="$a.center.y"/><point name="A" extend="$a.center"/>
+      <circle name="b" radius="$b.center.y"/>
+      <circle name="c" center="(1,$c.radius)" radius="2"/><point name="C" extend="$c.center"/>
+      <circle name="d" center="(1,$d.radius)"/>
+      <circle name="e" center="(1,$e.diameter)" radius="2"/>
+      <circle name="f" center="(1,$f.center.x+1)"/>
+    </graph>
+expect:
+    renders:
+        a: { center: [1, 2], radius: 2 }
+        b: { center: [0, 0], radius: 0 }
+        c: { center: [1, 2], radius: 2 }
+        d: { center: [1, 1], radius: 1 }
+        e: { center: [1, 4], radius: 2 }
+        f: { center: [1, 2], radius: 1 }
+    diagnostics:
+        - { level: info, marks: 'radius="$a.center.y"' }
+        - { level: info, marks: 'radius="$b.center.y"' }
+steps:
+    - { do: drag, name: a, to: [3, 5], expect: { renders: { a: { center: [3, 5], radius: 5 } } } }
+    - { do: drag, name: A, to: [4, 3], expect: { renders: { a: { center: [4, 3], radius: 3 } } } }
+    # below the axis the radius it reads is negative, so it is read as not written
+    - { do: drag, name: a, to: [4, -2], expect: { renders: { a: { center: [4, -2], radius: 1 } } } }
+    - { do: drag, name: b, to: [3, 5], expect: { renders: { b: { center: [3, 5], radius: 5 } } } }
+    - { do: drag, name: c, to: [3, 5], expect: { renders: { c: { center: [3, 5], radius: 5 } } } }
+    - { do: drag, name: C, to: [4, 3], expect: { renders: { c: { center: [4, 3], radius: 3 } } } }
+    # a radius takes no negative, so the coordinate that reads it stays, and the other moves
+    - { do: drag, name: c, to: [6, -2], expect: { renders: { c: { center: [6, 3], radius: 3 } } } }
+    - { do: drag, name: d, to: [3, 5], expect: { renders: { d: { center: [3, 5], radius: 5 } } } }
+    - { do: drag, name: e, to: [3, 6], expect: { renders: { e: { center: [3, 6], radius: 3 } } } }
+    # both coordinates write the first one, whose write wins
+    - { do: drag, name: f, to: [3, 6], expect: { renders: { f: { center: [3, 4], radius: 1 } } } }
+    - { do: reload, expect: { renders: { a: { center: [4, -2], radius: 1 }, d: { center: [3, 5], radius: 5 }, f: { center: [3, 4] } } } }
+expectedFailures:
+    js:
+        ref: "#5486, #3949"
+        reason: "below 0 the radius is 0, and no info where a reader could make it negative"
+        fails:
+            - 'no info at "radius=\"$a.center.y\""'
+            - 'no info at "radius=\"$b.center.y\""'
+            - "after step 3 (drag): renders a: radius"
+            - "after step 7 (drag): renders c: center"
+            - "after step 7 (drag): renders c: radius"
+            - "after step 11 (reload): renders a: radius"
+    cells:
+        ref: "#5486, #5180"
+        reason: "below 0 the radius is 0, and no info where a reader could make it negative"
+        fails:
+            - 'no info at "radius=\"$a.center.y\""'
+            - 'no info at "radius=\"$b.center.y\""'
+            - "after step 3 (drag): renders a: radius"
+            - "after step 7 (drag): renders c: center"
+            - "after step 7 (drag): renders c: radius"
+            - "after step 11 (reload): renders a: radius"
+```
+
 ### circle.through: points written as `through` the circle passes through
 
 **Statement.** `through` lists points the circle passes through, separated by spaces or by commas,
@@ -146,8 +207,11 @@ point by the radius. A `center` and one point: the radius is their distance. Two
 smallest circle through them, centered at their midpoint (for two that are the same, radius 0 at
 them). Two points and a `radius`: the circle of that radius through them whose center is to the
 left of the chord going from the first point to the second. Three points: the circle through all
-three. A point may be a reference to a point (a drag of the circle moves it, INTERACTION-1.2), and a
-list of points written as `through` gives one point per entry (LISTS-2.2).
+three. Of three points, two at one place count as one, so the circle is the smallest one through the two
+places, and three at one place give radius 0 there. Two at one place beside a `radius` count as one too: the
+center is straight below them by the radius. A point may be a reference to a point (a drag of the
+circle moves it, INTERACTION-1.2), and a list of points written as `through` gives one point per entry
+(LISTS-2.2).
 
 ```yaml case
 # Pinning: where the center of a circle through one point, with or without a radius, is placed
@@ -234,6 +298,87 @@ doenetML: |
 expect:
     renders:
         c: { center: [0, 0], radius: 2 }
+```
+
+```yaml case
+# Pinning: no principle decides what points at one place give. Both cores do this.
+name: of three points, two at one place count as one, and so do two beside a radius; three at one place give a radius of 0
+doenetML: |
+    <graph>
+      <point name="A">(0,0)</point><point name="B">(4,0)</point><point name="C">(0,6)</point>
+      <circle name="a" through="$A $B $C"/>
+      <circle name="b" through="(1,1) (1,1)" radius="3"/>
+    </graph>
+expect:
+    renders:
+        a: { center: [2, 3] }
+        b: { center: [1, -2], radius: 3 }
+steps:
+    - { do: drag, name: C, to: [0, 0], expect: { renders: { a: { center: [2, 0], radius: 2 } } } }
+    - { do: drag, name: C, to: [4, 0], expect: { renders: { a: { center: [2, 0], radius: 2 } } } }
+    - { do: drag, name: A, to: [4, 0], expect: { renders: { a: { center: [4, 0], radius: 0 } } } }
+    - { do: drag, name: C, to: [2, 0], expect: { renders: { a: { center: [3, 0], radius: 1 } } } }
+```
+
+```yaml case
+principle: [NAMES-1.7, INTERACTION-1.2]
+name: through points that read each other follow each drag, of the circle or of a point
+doenetML: |
+    <graph>
+      <point name="A">(1,2)</point><circle name="a" through="$A ($a.throughPoints[1].x+1,3)"/><point name="B" extend="$a.throughPoints[2]"/>
+      <point name="T">(1,2)</point><circle name="b" through="($b.throughPoints[2].x+1,3) $T ($b.throughPoints[1].x+1,5)"/><point name="U" extend="$b.throughPoints[3]"/>
+    </graph>
+expect:
+    renders:
+        a: { center: [1.5, 2.5] }
+        B: { coords: [2, 3] }
+        b: { center: [-2.5, 6.5] }
+        U: { coords: [3, 5] }
+steps:
+    - { do: drag, name: a, to: [3, 5], expect: { renders: { a: { center: [3, 5], radius: 0.7071067811865476 }, A: { coords: [2.5, 4.5] }, B: { coords: [3.5, 5.5] } } } }
+    - { do: drag, name: A, to: [4, 8], expect: { renders: { a: { center: [4.5, 6.75] }, B: { coords: [5, 5.5] } } } }
+    - { do: drag, name: B, to: [-3, 2], expect: { renders: { a: { center: [-3.5, 5] }, A: { coords: [-4, 8] } } } }
+    - { do: drag, name: b, to: [3, 5], expect: { renders: { b: { center: [3, 5] }, T: { coords: [6.5, 0.5] }, U: { coords: [8.5, 3.5] } } } }
+    - { do: drag, name: U, to: [0, 7], expect: { renders: { T: { coords: [-2, 0.5] }, U: { coords: [0, 7] } } } }
+```
+
+```yaml case
+principle: [NAMES-1.7, INTERACTION-1.2]
+name: a radius that reads the through points, and a through point that reads the radius, follow each drag, with an info at the radius
+doenetML: |
+    <graph>
+      <point name="A">(1,2)</point><point name="B">(3,4)</point><circle name="a" radius="abs($a.throughPoints[1].x-$a.throughPoints[2].x)" through="$A $B"/>
+      <point name="C">(1,2)</point><circle name="b" radius="$b.throughPoints[1].x" through="$C ($b.radius+1,3)"/><point name="D" extend="$b.throughPoints[2]"/>
+    </graph>
+expect:
+    renders:
+        a: { center: [1, 4], radius: 2 }
+        b: { center: [1, 3], radius: 1 }
+        D: { coords: [2, 3] }
+    diagnostics:
+        - { level: info, marks: 'radius="abs($a.throughPoints[1].x-$a.throughPoints[2].x)"' }
+        - { level: info, marks: 'radius="$b.throughPoints[1].x"' }
+steps:
+    - { do: drag, name: a, to: [3, 5], expect: { renders: { a: { center: [3, 5], radius: 2 }, A: { coords: [3, 3] }, B: { coords: [5, 5] } } } }
+    # the points are farther apart than twice the radius, so there is no circle
+    - { do: drag, name: B, to: [4, 9], expect: { renders: { a: { center: [null, null] } } } }
+    - { do: drag, name: B, to: [1, 1], expect: { renders: { a: { center: [3, 1], radius: 2 } } } }
+    - { do: drag, name: C, to: [2, 4], expect: { renders: { b: { radius: 2 }, D: { coords: [3, 3] } } } }
+    - { do: drag, name: D, to: [5, 3], expect: { renders: { b: { radius: 4 }, C: { coords: [4, 4] } } } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could leave no circle, and one comes once they do"
+        fails:
+            - 'no info at "radius=\"abs($a.throughPoints[1].x-$a.throughPoints[2].x)\""'
+            - 'no info at "radius=\"$b.throughPoints[1].x\""'
+            - 'after step 2 (drag): unexpected info doenet-w0031 at "<circle name=\"a\" radius=\"abs($a.throughPoints[1].x-$a.throughPoints[2].x)\" through=\"$A $B\"/>"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "radius=\"abs($a.throughPoints[1].x-$a.throughPoints[2].x)\""'
+            - 'no info at "radius=\"$b.throughPoints[1].x\""'
 ```
 
 ### circle.overspecified: what a circle can't use is ignored, with a warning at `through`
@@ -3243,4 +3388,122 @@ doenetML: |
 expect: { renders: { c: { center: [1, 0], radius: 2 } } }
 steps:
     - { do: drag, name: c, to: [4, 3], expect: { renders: { c: { center: [4, 3], radius: 2 } }, references: [{ ref: $x, value: 4 }] } }
+```
+
+```yaml case
+principle: [INTERACTION-1.4, NAMES-1.7]
+name: a whole circle whose through point and radius read each other, or whose center and through point do, deforms, the center's write first
+doenetML: |
+    <graph>
+      <circle name="a" radius="2" through="(1,2$a.radius)"/>
+      <circle name="b" through="(1,2$b.radius)"/>
+      <circle name="c" radius="$c.throughPoints[1].y/2" through="(1,4)"/>
+      <circle name="d" center="($d.throughPoints[1].x,$d.throughPoints[1].y/2)" through="(1,4)"/><point name="D" extend="$d.center"/>
+      <circle name="e" center="(1,2)" through="($e.center.x,2$e.center.y)"/>
+    </graph>
+expect:
+    renders:
+        a: { center: [1, 2], radius: 2 }
+        b: { center: [1, 1], radius: 1 }
+        c: { center: [1, 2], radius: 2 }
+        d: { center: [1, 2], radius: 2 }
+        e: { center: [1, 2], radius: 2 }
+    diagnostics:
+        - { level: info, marks: 'radius="$c.throughPoints[1].y/2"' }
+steps:
+    # the through point moves by the drag, and the radius it is written from follows
+    - { do: drag, name: a, to: [3, 5], expect: { renders: { a: { center: [3, 3.5], radius: 3.5 } } } }
+    - { do: drag, name: b, to: [3, 5], expect: { renders: { b: { center: [3, 3], radius: 3 } } } }
+    - { do: drag, name: c, to: [3, 5], expect: { renders: { c: { center: [3, 3.5], radius: 3.5 } } } }
+    - { do: drag, name: d, to: [3, 5], expect: { renders: { d: { center: [3, 5], radius: 5 } } } }
+    - { do: drag, name: D, to: [2, 3], expect: { renders: { d: { center: [2, 3], radius: 3 } } } }
+    - { do: drag, name: e, to: [3, 5], expect: { renders: { e: { center: [3, 5], radius: 5 } } } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "radius=\"$c.throughPoints[1].y/2\""'
+    cells:
+        ref: "#5774, #5180"
+        reason: "the whole circle doesn't move, with a warning at three of them, and no info at load where a reader could cause it"
+        fails:
+            - 'no info at "radius=\"$c.throughPoints[1].y/2\""'
+            - 'unexpected warning cells-request-reaches-its-source-twice at "<circle name=\"a\" radius=\"2\" through=\"(1,2$a.radius)\"/>"'
+            - 'unexpected warning cells-request-reaches-its-source-twice at "<circle name=\"b\" through=\"(1,2$b.radius)\"/>"'
+            - 'unexpected warning cells-request-reaches-its-source-twice at "<circle name=\"c\" radius=\"$c.throughPoints[1].y/2\" through=\"(1,4)\"/>"'
+            - "after step 1 (drag): renders a: center"
+            - "after step 1 (drag): renders a: radius"
+            - "after step 2 (drag): renders b: center"
+            - "after step 2 (drag): renders b: radius"
+            - "after step 3 (drag): renders c: center"
+            - "after step 3 (drag): renders c: radius"
+            - "after step 4 (drag): renders d: center"
+            - "after step 4 (drag): renders d: radius"
+            - "after step 6 (drag): renders e: center"
+            - "after step 6 (drag): renders e: radius"
+```
+
+```yaml case
+principle: [INTERACTION-1.2, circle.properties]
+name: a circle through a triangle's vertices moves the triangle, dragged, through its center or one coordinate of it, and scales it by its radius
+doenetML: |
+    <graph>
+      <triangle name="t" vertices="(0,0) (6,0) (0,8)"/><circle name="c" through="$t.vertices"/>
+      <point name="C" extend="$c.center"/><point name="X">($c.center.x,<number fixed>0</number>)</point>
+    </graph>
+    <mathInput name="r" bindValueTo="$c.radius"/>
+expect:
+    renders: { c: { center: [3, 4], radius: 5 }, X: { coords: [3, 0] } }
+steps:
+    - { do: drag, name: c, to: [4, 5], expect: { renders: { t: { vertices: [[1, 1], [7, 1], [1, 9]] }, c: { center: [4, 5], radius: 5 } } } }
+    - { do: drag, name: C, to: [3, 4], expect: { renders: { t: { vertices: [[0, 0], [6, 0], [0, 8]] } } } }
+    - { do: drag, name: X, to: [5, 0], expect: { renders: { t: { vertices: [[2, 0], [8, 0], [2, 8]] }, c: { center: [5, 4], radius: 5 } } } }
+    - { do: typeMath, name: r, value: "10", expect: { renders: { t: { vertices: [[-1, -4], [11, -4], [-1, 12]] }, c: { center: [5, 4], radius: 10 } } } }
+    - { do: drag, name: t, part: 1, to: [11, 12], expect: { renders: { c: { center: [5, 4], radius: 10 } } } }
+```
+
+```yaml case
+# Each coordinate runs backward on its own (INTERACTION-1.3): the radius scales the circle about the
+# center it has when the drag is made (circle.properties), and the center goes where the drag asks.
+principle: [INTERACTION-1.3, INTERACTION-1.2, circle.properties]
+name: a point written from the center's y and the radius, dragged, writes both, the radius from the center the circle had
+doenetML: |
+    <graph>
+      <point name="A">(3,0)</point><point name="B">(-1,3)</point><circle name="c" center="$A" through="$B"/>
+      <point name="P">($c.center.y,$c.radius)</point>
+    </graph>
+expect:
+    renders: { c: { center: [3, 0], radius: 5 }, P: { coords: [0, 5] } }
+steps:
+    - { do: drag, name: P, to: [2, 10], expect: { renders: { A: { coords: [3, 2] }, B: { coords: [-5, 6] }, c: { center: [3, 2], radius: 8.94427190999916 } } } }
+    - { do: drag, name: P, to: [2, 5], expect: { renders: { A: { coords: [3, 2] }, c: { center: [3, 2], radius: 5 } } } }
+```
+
+```yaml case
+principle: [INTERACTION-1.4, circle.degenerate]
+name: a circle through points on two different grids, dragged whole to where both land by one move, moves whole by it
+doenetML: |
+    <graph>
+      <point name="A">(3,-2)<constrainToGrid dx="3" dy="2"/></point><point name="B">(4,4)<constrainToGrid dx="2" dy="2"/></point>
+      <point name="C">(-3,4)</point><circle name="c" through="$A $B $C"/>
+    </graph>
+expect:
+    renders: { c: { center: [0.5, 1.5], radius: 4.301162633521313 } }
+    # on their grids, A and B can be put exactly in a line with C
+    diagnostics: [{ level: info, marks: 'through="$A $B $C"' }]
+steps:
+    # A is dropped at (9.4, 1.6) and B at (10.4, 7.6): each lands (6, 4) from where it was
+    - { do: drag, name: c, to: [6.9, 5.1], expect: { renders: { A: { coords: [9, 2] }, B: { coords: [10, 8] }, C: { coords: [3, 8] }, c: { center: [6.5, 5.5], radius: 4.301162633521313 } } } }
+expectedFailures:
+    js:
+        ref: "#3949, #4168"
+        reason: "no info at load where a reader could put the points in a line"
+        fails:
+            - 'no info at "through=\"$A $B $C\""'
+    cells:
+        ref: "#4168, #5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "through=\"$A $B $C\""'
 ```

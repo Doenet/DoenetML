@@ -2797,6 +2797,39 @@ expectedFailures:
             - "after step 4 (submit): p shows"
 ```
 
+```yaml case
+name: the answers in a cascade, and in one nested in it, count one each for the section around it, as without the cascade, and a step with nothing to weigh adds nothing
+principle: cascade.num-completed
+doenetML: |
+    <document name="d"><section name="s" aggregateScores><cascade name="c"><p>prose</p><p><answer name="a1">1</answer></p><cascadeMessage>m</cascadeMessage><ul><li>more</li></ul><p><answer weight="0">0</answer></p><cascade><p><answer name="a2">2</answer></p><p><answer name="a3">3</answer></p></cascade></cascade><p><answer name="a4">4</answer></p></section>
+    <p name="p">$s.creditAchieved $d.creditAchieved|$c.numCompleted</p></document>
+expect: { showsOf: [{ name: p, shows: "0 0|1" }] }
+steps:
+    - { do: typeMath, name: a1, value: "1", expect: {} }
+    - { do: submit, name: a1, expect: { showsOf: [{ name: p, shows: "0.25 0.25|4" }] } }
+    - { do: typeMath, name: a2, value: "2", expect: {} }
+    - { do: submit, name: a2, expect: { showsOf: [{ name: p, shows: "0.5 0.5|4" }] } }
+    - { do: typeMath, name: a3, value: "3", expect: {} }
+    - { do: submit, name: a3, expect: { showsOf: [{ name: p, shows: "0.75 0.75|5" }] } }
+    - { do: typeMath, name: a4, value: "4", expect: {} }
+    - { do: submit, name: a4, expect: { showsOf: [{ name: p, shows: "1 1|5" }] } }
+```
+
+```yaml case
+name: a cascade's steps with aggregateScores count as one part each for the section, or the document, around the cascade
+doenetML: |
+    <document name="d"><section name="s" aggregateScores><cascade><section name="t" aggregateScores><answer name="a1">1</answer><answer name="a2">2</answer></section><section aggregateScores><answer name="a3">3</answer></section></cascade><answer name="a4">4</answer></section>
+    <cascade><section aggregateScores><answer name="b1">1</answer><answer name="b2">2</answer></section></cascade><p name="p">$t.creditAchieved $s.creditAchieved $d.creditAchieved</p></document>
+expect: { showsOf: [{ name: p, shows: "0 0 0" }] }
+steps:
+    - { do: typeMath, name: a1, value: "1", expect: {} }
+    - { do: submit, name: a1, expect: { showsOf: [{ name: p, shows: "0.5 0.167 0.0833" }] } }
+    - { do: typeMath, name: a2, value: "2", expect: {} }
+    - { do: submit, name: a2, expect: { showsOf: [{ name: p, shows: "1 0.333 0.167" }] } }
+    - { do: typeMath, name: b1, value: "1", expect: {} }
+    - { do: submit, name: b1, expect: { showsOf: [{ name: p, shows: "1 0.333 0.417" }] } }
+```
+
 ### ANSWERS-1.6: a value compares as written: a lone value never matches a set
 
 **Rule.** A value compares as written, in any comparison of maths: an award, a `<when>`, `=` and

@@ -490,6 +490,20 @@ expectedFailures:
             - 'unexpected warning doenet-w0203 at "<sequence length=\"2\" asList=\"false\"/>"'
 ```
 
+```yaml case
+name: a sort's displayWithCommas="false", written asList before, shows its items with nothing between them
+doenetML: <p name="p"><sort name="s">3 1 2</sort>|<sort extend="$s" asList="false"/></p><p name="q"><sort extend="$s" displayWithCommas="false"/></p>
+expect: { showsOf: [{ name: p, shows: "1, 2, 3|123" }, { name: q, shows: "123" }], diagnostics: [{ level: warning, marks: asList="false" }] }
+expectedFailures:
+    js:
+        ref: "#2845"
+        reason: "displayWithCommas is not a name yet: e0004, and asList is read with no warning"
+        fails:
+            - "after the load: q shows"
+            - 'after the load: no warning at "asList=\"false\""'
+            - 'after the load: unexpected error doenet-e0004 at "displayWithCommas=\"false\""'
+```
+
 ### LISTS-2.1: in nested lists the innermost decides its commas, and each item of the outer list is one item
 
 **Rule.** Where lists and groups nest, each list puts commas between its own items:
@@ -1693,6 +1707,54 @@ expectedFailures:
             - 'after the load: unexpected error cells-no-entry at "$l[3]"'
 ```
 
+```yaml case
+principle: [LISTS-1.2, NAMES-1.7]
+name: a value typed into an entry that extends another entry of its list goes to that one, and both follow
+doenetML: |
+    <p name="p"><list name="l"><math>p</math><math extend="$l[1]"/><math>r</math></list></p><mathInput name="a" bindValueTo="$l[1]"/><mathInput name="b" bindValueTo="$l[2]"/>
+expect: { showsOf: [{ name: p, shows: "p, p, r" }] }
+steps:
+    - { do: typeMath, name: b, value: q, expect: { showsOf: [{ name: p, shows: "q, q, r" }] } }
+    - { do: typeMath, name: a, value: s, expect: { showsOf: [{ name: p, shows: "s, s, r" }] } }
+expectedFailures:
+    js:
+        ref: "#4281"
+        reason: "an extend of an entry of its own list is a false cycle, an error"
+        fails:
+            - "after the load: p shows"
+            - 'unexpected error doenet-e0005 at "<math extend=\"$l[1]\"/>"'
+            - "after step 1 (typeMath): p shows"
+            - "after step 2 (typeMath): p shows"
+```
+
+```yaml case
+principle: [LISTS-1.2, SAVING-2.1]
+name: a value typed for an entry of a list that reads another list, or a repeat's maths, or dragged in a point of two, goes to what the entry comes from, through a reload
+doenetML: |
+    <p name="p"><list name="ml"><math>1/2</math> <math>4</math></list>|<list name="nl" type="number">$ml</list></p><mathInput name="a" bindValueTo="$nl[1]"/><graph><point name="P">($nl[1],$nl[2])</point></graph>
+    <mathInput name="n" prefill="1"/><p name="q"><list name="l"><repeatForSequence length="$n" valueName="v"><math>$v <math>x</math></math></repeatForSequence></list></p><mathInput name="b" bindValueTo="$l[1]"/>
+expect: { showsOf: [{ name: p, shows: '\frac{1}{2}, 4|0.5, 4' }, { name: q, shows: "1 x" }], diagnostics: [{ level: info, marks: 'length="$n"' }, { level: info, marks: "$l[1]" }] }
+steps:
+    - { do: typeMath, name: a, value: "7", expect: { showsOf: [{ name: p, shows: "7, 4|7, 4" }] } }
+    - { do: drag, name: P, to: [3, 5], expect: { showsOf: [{ name: p, shows: "3, 5|3, 5" }] } }
+    - { do: typeMath, name: n, value: "3", expect: { showsOf: [{ name: q, shows: "1 x, 2 x, 3 x" }] } }
+    - { do: typeMath, name: b, value: y, expect: { showsOf: [{ name: q, shows: "1 y, 2 x, 3 x" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "3, 5|3, 5" }, { name: q, shows: "1 y, 2 x, 3 x" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+            - 'no info at "$l[1]"'
+    cells:
+        ref: "#5180, #3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
+            - 'no info at "$l[1]"'
+```
+
 ### LISTS-2.2: how a list is built never shows
 
 **Rule.** A repeat, a collect, a sort or a shuffle may be built as one list or as its items, and
@@ -1713,7 +1775,8 @@ dimension beside points of another.
 **Status.** Known violations: #2569 (`<collect fixed|disabled|hide>` passes them to what it
 collects in one build; a name after a collect differs between the builds), #5357 (the cells core:
 `$p.vertices` names nothing where a polygon's vertices are a repeat of points or a list of points of
-three coordinates).
+three coordinates), #5777 (the cells core: a repeat whose count follows a value, as a line's `through`,
+is an error), #5779 (the cells core: a list of a math input's list gives a shape no vertices).
 
 **Cases.**
 
@@ -1919,6 +1982,24 @@ expect: { renders: { pl: { vertices: [[1, 1], [2, 2], [3, 3]] } }, showsOf: [{ n
 steps:
     - { do: drag, name: A, to: [0, 3], expect: { renders: { pl: { vertices: [[1, 3], [2, 6], [3, 9]] } }, showsOf: [{ name: p, shows: 3 4 6 }] } }
     - { do: typeMath, name: ai, value: "-2", expect: { renders: { pl: { vertices: [[1, -2], [2, -4], [3, -6]] } }, showsOf: [{ name: p, shows: -2 -1 -4 }] } }
+```
+
+```yaml case
+principle: [INTERACTION-1.3, INTERACTION-1.4, LISTS-2.2]
+name: a polyline through a repeat's points is dragged, whole or by a vertex and through its extend, where the points can be, and stays where they come from the repeat's value alone
+doenetML: |
+    <setup><sequence name="s" from="1" to="3"/></setup>
+    <repeat name="r" for="$s" valueName="v" hide><point>($v,2$v)</point></repeat>
+    <repeat name="q" for="$s" valueName="v" hide><point>($v+<math>0</math>,2$v+<math>0</math>)</point></repeat>
+    <graph><polyline name="a" vertices="$r"/><polyline name="b" vertices="$q"/></graph><graph><polyline name="c" extend="$a"/><polyline name="d" extend="$b"/></graph>
+expect:
+    renders: { a: { vertices: [[1, 2], [2, 4], [3, 6]] }, b: { vertices: [[1, 2], [2, 4], [3, 6]] } }
+steps:
+    - { do: drag, name: a, to: [[2, 3], [3, 5], [4, 7]], expect: { renders: { a: { vertices: [[1, 2], [2, 4], [3, 6]] } } } }
+    - { do: drag, name: a, part: 1, to: [5, 5], expect: { renders: { a: { vertices: [[1, 2], [2, 4], [3, 6]] } } } }
+    - { do: drag, name: c, to: [[2, 3], [3, 5], [4, 7]], expect: { renders: { a: { vertices: [[1, 2], [2, 4], [3, 6]] } } } }
+    - { do: drag, name: b, part: 1, to: [5, 5], expect: { renders: { b: { vertices: [[5, 5], [2, 4], [3, 6]] }, d: { vertices: [[5, 5], [2, 4], [3, 6]] } } } }
+    - { do: drag, name: d, to: [[6, 5], [3, 4], [4, 6]], expect: { renders: { b: { vertices: [[6, 5], [3, 4], [4, 6]] } } } }
 ```
 
 ### LISTS-1.3: one thing or many things
@@ -5725,7 +5806,10 @@ JavaScript core finds one by its first coordinate, and the cells core refuses th
 (the cells core: a `<latex>` beside a text, or a reference to an `<m>` beside a paragraph, is a type
 mix), #5690 (the cells core: an item of a `<sort type="number">` or a `<shuffle type="number">`
 written as a formula is a wrong number), #5730 (the cells core: a `<group>` or a `<select>` holding
-one reference is an item of another type in a list with no `type`). Open: which tags are built on
+one reference is an item of another type in a list with no `type`), #5762 (the JavaScript core: two lists beside a written `type` are a blank),
+#5763 (a single number written as text beside a point, a vector or a boolean in a `<sort>`), #5764, #5765 and
+#5769 (the cells core: objects or content of two types with no error, and a shuffle of polygons that is one), #5768
+(an empty `sortByProp` with no warning). Open: which tags are built on
 which (#3867).
 
 **Cases.**
@@ -6926,6 +7010,210 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0076 at "<list>2<select><option>$a</option></select></list>"'
 ```
 
+```yaml case
+name: a list by reference beside a word or another list in a sort with a type written is its items
+doenetML: |
+    <setup><list name="tl" type="text">Zoe Ann Cal</list><list name="n1" type="number">9 2</list><list name="n2" type="number">5</list></setup>
+    <p><sort type="text">$tl Bob</sort>|<sort type="number">$n1 $n2</sort></p>
+expect: { shows: "Ann, Bob, Cal, Zoe|2, 5, 9" }
+expectedFailures:
+    js:
+        ref: "#5762"
+        reason: "two lists beside a type are each read as one math, a blank with a warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected warning doenet-w0203 at "$n1"'
+            - 'after the load: unexpected warning doenet-w0203 at "$n2"'
+```
+
+```yaml case
+name: text beside maths, texts or numbers in a sort is read as their type, beside a reference too
+doenetML: |
+    <setup><text name="t">x</text><math name="m">x</math></setup>
+    <p name="p"><sort><math>d</math> a <math>b</math></sort>|<sort><text>x</text> 3 1</sort>|<sort><number>4</number> 2 <math>1</math></sort>|<sort>$m c</sort></p>
+    <p name="q"><sort>$t c</sort>|<sort>$t 3 1</sort></p>
+expect: { showsOf: [{ name: p, shows: "a, b, d|1, 3, x|1, 2, 4|c, x" }, { name: q, shows: "c, x|1, 3, x" }] }
+expectedFailures:
+    js:
+        ref: "#2569"
+        reason: "text beside a reference to a text is read as a math, so the sort is a type mix, an error"
+        fails:
+            - "after the load: q shows"
+            - 'after the load: unexpected error doenet-e0076 at "<sort>$t c</sort>"'
+            - 'after the load: unexpected error doenet-e0076 at "<sort>$t 3 1</sort>"'
+```
+
+```yaml case
+principle: [LISTS-2.5, LISTS-1.8]
+name: text beside a point or a vector in a sort is one, of one coordinate where it has one, as in a list, and the words true and false beside a boolean are booleans
+doenetML: |
+    <p name="p"><sort><point>(5,2)</point> (3,4) (1,1)+(1,0)</sort>|<sort><boolean>true</boolean> false FALSE</sort></p>
+    <p name="q"><list><point>(4,2)</point> 3</list>|<sort><point>(4,2)</point> 3</sort>|<sort><vector>(4,2)</vector> 3</sort></p>
+expect: { showsOf: [{ name: p, shows: "(2, 1), (3, 4), (5, 2)|false, false, true" }, { name: q, shows: "(4, 2), 3|3, (4, 2)|3, (4, 2)" }] }
+expectedFailures:
+    js:
+        ref: "#5763"
+        reason: "3 is read as a math, so the sort is a type mix, an error"
+        fails:
+            - "after the load: q shows"
+            - 'after the load: unexpected error doenet-e0076 at "<sort><point>(4,2)</point> 3</sort>"'
+            - 'after the load: unexpected error doenet-e0076 at "<sort><vector>(4,2)</vector> 3</sort>"'
+    cells:
+        ref: "#5763"
+        reason: "a point or a vector beside 3 is refused"
+        fails:
+            - "after the load: q shows"
+            - 'after the load: unexpected error cells-unsupported at "<sort><point>(4,2)</point> 3</sort>"'
+            - 'after the load: unexpected error cells-unsupported at "<sort><vector>(4,2)</vector> 3</sort>"'
+```
+
+```yaml case
+principle: [LISTS-2.5, VALUES-1.4]
+name: a number written as text beside a boolean in a sort is an error, and false there, as in a `<boolean>`
+doenetML: <p><sort><boolean>true</boolean> 3</sort></p>
+expect:
+    shows: "false, true ⟦⟧"
+    diagnostics: [{ level: error, marks: <sort><boolean>true</boolean> 3</sort> }]
+expectedFailures:
+    js:
+        ref: "#5763"
+        reason: "3 is read as a math, so the sort is a type mix, an error at it, with no items"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#5763"
+        reason: "3 is false, with no error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<sort><boolean>true</boolean> 3</sort>"'
+```
+
+```yaml case
+name: two objects of tags with no common tag, an object beside a value or content, a value beside a group of several, and text beside content are two types, an error at the tag
+doenetML: |
+    <setup><line name="l"/><circle name="c"/></setup>
+    <p name="p"><shuffle>$l $c</shuffle>|<sort><matrix>(1,2)</matrix><math>1</math></sort>|<sort><interval>(1,2)</interval><math>1</math></sort>|<sort><point>(1,2)</point><vector>(0,1)</vector></sort>|<shuffle><math>1</math><group><math>2</math><math>3</math></group></shuffle></p>
+    <div><shuffle><atom symbol="H"/><p>x</p></shuffle></div><div><shuffle><p>a</p> b</shuffle></div>
+expect:
+    showsOf: [{ name: p, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧" }]
+    diagnostics:
+        - { level: error, marks: <shuffle>$l $c</shuffle> }
+        - { level: error, marks: '<sort><matrix>(1,2)</matrix><math>1</math></sort>' }
+        - { level: error, marks: '<sort><interval>(1,2)</interval><math>1</math></sort>' }
+        - { level: error, marks: '<sort><point>(1,2)</point><vector>(0,1)</vector></sort>' }
+        - { level: error, marks: <shuffle><math>1</math><group><math>2</math><math>3</math></group></shuffle> }
+        - { level: error, marks: <shuffle><atom symbol="H"/><p>x</p></shuffle> }
+        - { level: error, marks: <shuffle><p>a</p> b</shuffle> }
+expectedFailures:
+    cells:
+        ref: "#5764, #5151"
+        reason: "only the line beside the circle, the math beside the group and the text beside the paragraph are errors"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "<sort><matrix>(1,2)</matrix><math>1</math></sort>"'
+            - 'after the load: no error at "<sort><interval>(1,2)</interval><math>1</math></sort>"'
+            - 'after the load: no error at "<sort><point>(1,2)</point><vector>(0,1)</vector></sort>"'
+            - 'after the load: no error at "<shuffle><atom symbol=\"H\"/><p>x</p></shuffle>"'
+```
+
+```yaml case
+name: objects of tags built on one tag, paragraphs beside a group of several and a feedback, and two atoms are each of one type in a shuffle
+doenetML: |
+    <graph><shuffle name="sh1"><triangle/><rectangle/><polygon vertices="(0,0) (1,0) (0,1)"/></shuffle></graph>
+    <div><shuffle name="sh2"><p>a</p><group><p>a</p><p>a</p></group><feedback condition="true"><p>a</p></feedback></shuffle></div>
+    <p name="p">$sh1.numItems $sh2.numItems <shuffle><atom symbol="H"/><atom symbol="H"/></shuffle></p>
+expect: { showsOf: [{ name: p, shows: '3 3 \text{H}, \text{H}' }] }
+expectedFailures:
+    cells:
+        ref: "#5769"
+        reason: "the shuffle of a triangle, a rectangle and a polygon is an error"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error cells-no-default-prop at "<shuffle name=\"sh1\"><triangle/><rectangle/><polygon vertices=\"(0,0) (1,0) (0,1)\"/></shuffle>"'
+```
+
+```yaml case
+principle: [LISTS-1.2, LISTS-2.5]
+name: a sort, a sequence and a collect among the items of a sort or a sortIndices are their entries
+doenetML: |
+    <setup><list name="a" type="number">7 2 9</list><group name="h"><math>y</math><math>x</math></group><repeat name="r" for="3 1 2" valueName="v"><number>$v</number><text>a$v</text></repeat></setup>
+    <p><sort><sort>3 1</sort><sequence from="5" to="6"/> 4</sort>|<sort>$a <collect componentType="number" from="$a"/></sort>|<sort><collect componentType="math" from="$h"/></sort>|<sort><collect componentType="number" from="$r"/></sort>|<sortIndices><collect componentType="number" from="$r"/></sortIndices></p>
+expect: { shows: "1, 3, 4, 5, 6|2, 2, 7, 7, 9, 9|x, y|1, 2, 3|2, 3, 1" }
+```
+
+```yaml case
+name: a group of one, and an iteration of one, in a sort, a shuffle and a sortIndices is that component
+doenetML: |
+    <p><sort><group><math>3</math></group><math>1</math><group><math>2</math></group></sort>|<shuffle name="sh"><group><math>3</math></group><math>3</math></shuffle> $sh.numItems|<sort><repeat for="3 1 2" valueName="v"><math>$v</math></repeat></sort>|<sortIndices><group><number>3</number></group><number>1</number></sortIndices></p>
+expect: { shows: "1, 2, 3|3, 3 2|1, 2, 3|2, 1" }
+```
+
+```yaml case
+name: a sort or a sortIndices of atoms, intervals or spans needs sortByProp, and one written empty is not written
+principle: [LISTS-2.5, DIAGNOSTICS-2.8]
+doenetML: |
+    <p name="p"><sort><atom symbol="O"/><atom symbol="C"/></sort>|<sort><interval>(1,2)</interval><interval>(0,2)</interval></sort>|<sortIndices><span>b</span><span>a</span></sortIndices></p>
+    <p name="q"><sort sortByProp=""><atom symbol="O"/><atom symbol="C"/></sort></p>
+expect:
+    showsOf: [{ name: p, shows: "⟦⟧|⟦⟧|⟦⟧" }, { name: q, shows: "⟦⟧" }]
+    diagnostics:
+        - { level: error, marks: <sort><atom symbol="O"/><atom symbol="C"/></sort> }
+        - { level: error, marks: '<sort><interval>(1,2)</interval><interval>(0,2)</interval></sort>' }
+        - { level: error, marks: <sortIndices><span>b</span><span>a</span></sortIndices> }
+        - { level: error, marks: <sort sortByProp=""><atom symbol="O"/><atom symbol="C"/></sort> }
+        - { level: warning, marks: sortByProp="" }
+expectedFailures:
+    js:
+        ref: "#5768"
+        reason: "no warning at an empty sortByProp"
+        fails:
+            - 'after the load: no warning at "sortByProp=\"\""'
+    cells:
+        ref: "#5764, #5768"
+        reason: "intervals are sorted, and no warning at an empty sortByProp"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "<sort><interval>(1,2)</interval><interval>(0,2)</interval></sort>"'
+            - 'after the load: no warning at "sortByProp=\"\""'
+```
+
+```yaml case
+name: an m, an me or a span beside a math, and a label beside a text, are two types, and an m or a label in a math or a text sorts with them
+doenetML: |
+    <setup><m name="mm">x^2+1</m></setup>
+    <p name="p"><sort><m>x</m><math>1</math></sort>|<shuffle><me>x</me><math>1</math></shuffle>|<shuffle><span>a</span><math>1</math></shuffle>|<sort><label>Speed</label><text>a</text></sort></p>
+    <p name="q"><sort><math><m>\frac{x^2}{2}</m></math><math>1</math></sort>|<sort><math>$mm</math><math>3</math></sort>|<sort><text><label>Speed</label></text><text>Acceleration</text></sort></p>
+expect:
+    showsOf: [{ name: p, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧" }, { name: q, shows: '1, \frac{x^{2}}{2}|3, x^{2} + 1|Acceleration, Speed' }]
+    diagnostics:
+        - { level: error, marks: <sort><m>x</m><math>1</math></sort>, quotes: [<sort>] }
+        - { level: error, marks: <shuffle><me>x</me><math>1</math></shuffle>, quotes: [<shuffle>] }
+        - { level: error, marks: <shuffle><span>a</span><math>1</math></shuffle> }
+        - { level: error, marks: <sort><label>Speed</label><text>a</text></sort> }
+expectedFailures:
+    cells:
+        ref: "#5765"
+        reason: "the label is left out, with a warning at it"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "<sort><label>Speed</label><text>a</text></sort>"'
+            - 'after the load: unexpected warning cells-label-labels-nothing at "<label>Speed</label>"'
+```
+
+```yaml case
+principle: [LISTS-2.5, REFERENCES-1.3, REPEATS-2.1]
+name: a reference to a choice input among the items of a sort, a shuffle or a for is of its value's type, a text or a math
+doenetML: |
+    <choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><choiceInput name="cm"><choice><math>1</math></choice><choice><math>2</math></choice></choiceInput>
+    <p name="p"><sort>$ci <math>1</math></sort>|<shuffle>$cm <text>a</text></shuffle>|<sort>$cm <math>1</math></sort>|<sort>$ci <text>c</text></sort>|<repeat for="$ci 1" valueName="v">[$v]</repeat></p>
+expect:
+    showsOf: [{ name: p, shows: "⟦⟧|⟦⟧|1, ＿|c, ＿|⟦⟧" }]
+    diagnostics:
+        - { level: error, marks: <sort>$ci <math>1</math></sort>, quotes: [<text>] }
+        - { level: error, marks: <shuffle>$cm <text>a</text></shuffle>, quotes: [<text>] }
+        - { level: error, marks: for="$ci 1" }
+```
+
 ### LISTS-1.6: a list written as text is split by one rule: commas if there is one, spaces otherwise
 
 **Rule.** Every list written as text (a `<list>`, an attribute made as a list such as `vertices`
@@ -7014,7 +7302,8 @@ orders, finds or counts, such as a `<sort>` or an `<indexOf>`, `$a $b` with text
 item, and `$a$b` with a tag beside them and no text two), #5723 (both cores: a tag inside brackets
 breaks them up, or is refused, and on the JavaScript core so does a reference in an operator), #4704
 and #5724 (the cells core: an entry that is half an expression has no warning, and is an error in an
-operator), #4726 (the cells core refuses a comparison as an operand of a logical operator). Open:
+operator), #4726 (the cells core refuses a comparison as an operand of a logical operator), #5771 (the
+cells core: a point's `xs` with an operator and commas is refused). Open:
 what references to objects with nothing between them are (`<sort>$P$Q</sort>` of points,
 `<intersection>$l$m</intersection>` of lines).
 
@@ -7698,6 +7987,21 @@ expectedFailures:
         reason: "each reference is an entry of its own"
         fails:
             - "after the load: p shows"
+```
+
+```yaml case
+name: a point's xs written with references is split into coordinates at its spaces, or at its commas
+doenetML: |
+    <setup><number name="n1">3</number><number name="n2">4</number><math name="m1">x</math></setup>
+    <p name="p"><point xs="$n1-$n2 $n1$m1"/>|<point xs="$n1 -$n2"/></p><p name="q"><point xs="$n1+$n2, $n2 $m1"/></p>
+expect: { showsOf: [{ name: p, shows: "(-1, 3 x)|(3, -4)" }, { name: q, shows: "(7, 4 x)" }] }
+expectedFailures:
+    cells:
+        ref: "#5771"
+        reason: "an xs with commas and operators is refused"
+        fails:
+            - "after the load: q shows"
+            - 'after the load: unexpected error cells-bad-attribute-value at "xs=\"$n1+$n2, $n2 $m1\""'
 ```
 
 ### LISTS-1.7: a math is one value; several values are a `<list>`
@@ -9677,7 +9981,8 @@ function), #5316, #5320 and #5331 (the cells core: a list of objects written in 
 loses an item, an entry of a list of objects or content is refused in another list, and a property
 of an item of a list made from a sort's or a repeat's items is refused), #5225 (the cells core
 refuses a list with an evaluation inside brackets), #5639 (the cells core: a function in a
-list in a graph is drawn as its formula).
+list in a graph is drawn as its formula), #5770 (the cells core: a
+piece that doesn't parse has no warning, and is `NaN` in a list of numbers).
 
 **Cases.**
 
@@ -10376,6 +10681,30 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported at "<list type=\"point\" name=\"l\">'
             - 'after the load: unexpected error cells-unsupported at "<list type=\"vector\" name=\"v\">'
             - 'after the load: unexpected error cells-unsupported at "<list name=\"m\">'
+```
+
+```yaml case
+principle: [LISTS-1.8, VALUES-1.2, VALUES-2.3]
+name: a piece of a list that doesn't parse is a blank entry, in maths and in numbers, with a warning at the list
+doenetML: <p><list>a @ 1+1</list>|<list type="number">5 @ 2</list></p>
+expect:
+    shows: "a, ＿, 1 + 1|5, ＿, 2"
+    diagnostics: [{ level: warning, marks: <list>a @ 1+1</list> }, { level: warning, marks: <list type="number">5 @ 2</list> }]
+expectedFailures:
+    js:
+        ref: "#2581, #3210"
+        reason: "no warning, and NaN in the list of numbers"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "<list>a @ 1+1</list>"'
+            - 'after the load: no warning at "<list type=\"number\">5 @ 2</list>"'
+    cells:
+        ref: "#5770"
+        reason: "no warning, and NaN in the list of numbers"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "<list>a @ 1+1</list>"'
+            - 'after the load: no warning at "<list type=\"number\">5 @ 2</list>"'
 ```
 
 ### LISTS-2.8: a list's `type` names a value type, an object tag, or `content`
@@ -13815,6 +14144,28 @@ doenetML: <p>[<math>{<sort/>, 7}</math>|<math>(<shuffle/>, 7, 8)</math>]</p>
 expect: { shows: "[\\{ 7 \\}|(7, 8)]" }
 ```
 
+```yaml case
+principle: [VALUES-2.7, LISTS-2.9]
+name: a list of texts in brackets in a math is its texts read as maths
+doenetML: <setup><list name="tl" type="text"><text>1</text> <text>abc</text><text>3x</text></list></setup><p><math>($tl)</math>|<text>$tl</text></p>
+expect: { shows: "(1, a b c, 3 x)|1, abc, 3x" }
+expectedFailures:
+    cells:
+        ref: "#4279"
+        reason: "a text in a math is refused"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<math>($tl)</math>"'
+```
+
+```yaml case
+name: in a repeat, a group, a conditional and a select, brackets holding an empty list are as anywhere
+doenetML: |
+    <setup><list name="e"/></setup>
+    <p><repeat for="1 2" valueName="v">[<math>{$e, $v}</math> <math>($e)</math>]</repeat> <group><math>($e, 7)</math></group> <conditionalContent condition="true"><math>[$e]</math></conditionalContent> <select><option><math>{$e}</math></option></select></p>
+expect: { shows: '[\{1\} ＿], [\{2\} ＿] 7 ＿ \{ \}', diagnostics: [{ level: info, marks: $e }, { level: info, marks: $e }] }
+```
+
 ### LISTS-2.10: a list of points takes vectors, and a list of vectors takes points
 
 **Rule.** Every list of points takes vectors, and every list of vectors takes points, entry by
@@ -15690,7 +16041,9 @@ settings), #4658 (the cells core: a list's usual default digits win over what an
 brings, an extend written in a list keeps its source's settings over the list's, and a sort's or
 shuffle's settings win over an item written in it), #4283 (the JavaScript core: an extend's display
 settings override an entry's own), #4278 (the cells core: what a `<group hide>` hides in a typed
-list is drawn, or refused, and counts in a choice's text).
+list is drawn, or refused, and counts in a choice's text), #5782 (the cells core: an entry of a list or a
+collect of points loses the style of its source, its list or its graph), #5784 (the cells core:
+`styleNumber` after an index into a sort or a shuffle is refused).
 
 **Cases.**
 
@@ -15840,8 +16193,10 @@ name: a list's reading settings act on its pieces and fill in for a math in it, 
 doenetML: |
     <p><list>f(x) h(x) a(x)</list>|<list functionSymbols="h">f(x) h(x) a(x)</list>|<list functionSymbols="h a"><math functionSymbols="g">h(x)</math> <math functionSymbols="g">g(x)</math> a(x)</list></p>
     <p><list splitSymbols="false">xy yz</list>|<list splitSymbols="false">xy <math splitSymbols>yz</math> <math>zx</math></list></p>
+    <setup><math name="s">u</math><math name="t">w</math></setup><p><list referencesAreFunctionSymbols="$s">$s(x) $t(x)</list>|<list referencesAreFunctionSymbols="$s"><math>$s(x)</math> <math referencesAreFunctionSymbols="$t">$s(x)</math></list></p>
+    <p><list>1E-12 3E2</list>|<list parseScientificNotation>3E2 <math>2E1</math> <math parseScientificNotation="false">2E1</math></list></p>
 expect:
-    shows: "f(x), h x, a x|f x, h(x), a x|h x, g(x), a(x) \\operatorname{xy}, \\operatorname{yz}|\\operatorname{xy}, y z, \\operatorname{zx}"
+    shows: "f(x), h x, a x|f x, h(x), a x|h x, g(x), a(x) \\operatorname{xy}, \\operatorname{yz}|\\operatorname{xy}, y z, \\operatorname{zx} u(x), w x|u(x), u x 1 E - 12, 3 \\operatorname{E2}|300, 20, 2 \\operatorname{E1}"
 ```
 
 ```yaml case
@@ -16413,6 +16768,107 @@ doenetML: |
     <p name="p">$pl</p>
 expect:
     shows: "[graph: point, point] [graph: point, point] (1, 2), (5, 6)"
+```
+
+```yaml case
+principle: [LISTS-1.5, INHERITANCE-2.4]
+name: a hidden list by reference and a hidden component among the items of a list keep their places, and aren't drawn
+doenetML: |
+    <p><list name="h" type="number" hide>5 6</list><list name="hm" hide>x y</list><list name="ht" type="text" hide>x y</list></p>
+    <p name="p"><list name="l" type="number">1 $h <number hide>3</number> 4</list>|<list extend="$h" hide="false"/>|<list extend="$l" maxNumber="4"/>|<list extend="$l" maxNumber="5"/></p>
+    <p name="q"><list name="m">w $hm <math hide>v</math> z</list>|<list name="t" type="text">w $ht <text hide>v</text> z</list></p><p name="n">$l.numItems $m.numItems $t.numItems $l[5]</p>
+expect: { showsOf: [{ name: p, shows: "1, 4|5, 6|1|1, 4" }, { name: q, shows: "w, z|w, z" }, { name: n, shows: "5 5 5 4" }] }
+```
+
+```yaml case
+name: a point extending an entry of a collect or a list of points is in the style its source writes, else the list's, else that of the graph the extend is in
+doenetML: |
+    <graph name="g"><point name="A" styleNumber="3">(1,2)</point><point name="B">(3,4)</point></graph>
+    <setup>
+      <collect name="c" from="$g" componentType="point" styleNumber="2"/><collect name="d" from="$g" componentType="point"/>
+      <list name="l" type="point" styleNumber="2"><point styleNumber="3">(1,2)</point><point>(3,4)</point></list><list name="m" type="point"><point styleNumber="3">(1,2)</point><point>(3,4)</point></list>
+    </setup>
+    <graph>
+      <point name="c1" extend="$c[1]"/><point name="c2" extend="$c[2]"/><point name="d1" extend="$d[1]"/><point name="d2" extend="$d[2]"/>
+      <point name="l1" extend="$l[1]"/><point name="l2" extend="$l[2]"/><point name="m1" extend="$m[1]"/><point name="m2" extend="$m[2]"/>
+    </graph>
+    <graph styleNumber="4"><point name="m3" extend="$m[2]"/></graph>
+    <p name="p">$c1.styleNumber $c2.styleNumber | $d1.styleNumber $d2.styleNumber | $l1.styleNumber $l2.styleNumber | $m1.styleNumber $m2.styleNumber | $m3.styleNumber</p>
+expect: { showsOf: [{ name: p, shows: "3 2 | 3 1 | 3 2 | 3 1 | 4" }] }
+expectedFailures:
+    cells:
+        ref: "#5782"
+        reason: "with no style from its source or its list, it is in style 1, not its graph's"
+        fails:
+            - "after the load: p shows"
+```
+
+```yaml case
+name: a collect's styleNumber fills in for a point styled only by its graph, its group or the graph its extend is in, and not for one a reference, an extend or a list gives a style
+doenetML: |
+    <setup><point name="A" styleNumber="3">(1,2)</point><point name="B">(1,2)</point></setup>
+    <graph name="g" styleNumber="4">
+      $A $B <point extend="$A"/><point>(3,4)</point><group styleNumber="6"><point>(1,1)</point></group><point styleNumber="5">(5,6)</point>
+      <list type="point"><point styleNumber="3">(1,2)</point><point>(3,4)</point></list><list type="point" styleNumber="7"><point styleNumber="3">(1,2)</point><point>(3,4)</point></list>
+    </graph>
+    <setup><collect name="c" from="$g" componentType="point" styleNumber="2"/></setup>
+    <p name="p">$c[1].styleNumber $c[2].styleNumber $c[3].styleNumber | $c[4].styleNumber $c[5].styleNumber $c[6].styleNumber | $c[7].styleNumber $c[8].styleNumber $c[9].styleNumber $c[10].styleNumber</p>
+expect: { showsOf: [{ name: p, shows: "3 2 3 | 2 2 5 | 3 2 3 7" }] }
+expectedFailures:
+    js:
+        ref: "#5783"
+        reason: "an entry of a list has the style of its graph"
+        fails:
+            - "after the load: p shows"
+    cells:
+        ref: "#5782"
+        reason: "a bare reference is in style 1, and an extend's and a list's style are lost"
+        fails:
+            - "after the load: p shows"
+```
+
+```yaml case
+name: a point extending an entry of a list isn't in the style of the graph the list is in
+doenetML: |
+    <graph styleNumber="5"><list name="l" type="point"><point styleNumber="3">(1,2)</point><point>(3,4)</point></list></graph>
+    <graph><point name="P" extend="$l[1]"/><point name="Q" extend="$l[2]"/></graph>
+    <p name="p">$l[2].styleNumber $P.styleNumber $Q.styleNumber</p>
+expect: { showsOf: [{ name: p, shows: "5 3 1" }] }
+expectedFailures:
+    js:
+        ref: "#5783"
+        reason: "it is in the style of the list's graph"
+        fails:
+            - "after the load: p shows"
+    cells:
+        ref: "#5783"
+        reason: "it is in the style of the list's graph"
+        fails:
+            - "after the load: p shows"
+```
+
+```yaml case
+name: a sort's or a shuffle's styleNumber fills in the style of each entry that writes none, one of a list it orders too
+doenetML: |
+    <setup><list name="l" type="point"><point styleNumber="3">(1,2)</point><point>(3,4)</point></list></setup>
+    <graph>
+      <sort name="s" styleNumber="2"><point styleNumber="3">(5,2)</point><point>(3,4)</point></sort><sort name="t" styleNumber="2">$l</sort>
+      <shuffle name="h" styleNumber="2"><point>(5,2)</point><point>(3,4)</point></shuffle>
+    </graph>
+    <p name="p">$s[1].styleNumber $s[2].styleNumber | $t[1].styleNumber $t[2].styleNumber | $h[1].styleNumber $h[2].styleNumber</p>
+expect: { showsOf: [{ name: p, shows: "2 3 | 3 2 | 2 2" }] }
+expectedFailures:
+    cells:
+        ref: "#5784"
+        reason: "styleNumber after an index into a sort or a shuffle is refused"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error cells-path-too-deep at "$s[1].styleNumber"'
+            - 'after the load: unexpected error cells-path-too-deep at "$s[2].styleNumber"'
+            - 'after the load: unexpected error cells-path-too-deep at "$t[1].styleNumber"'
+            - 'after the load: unexpected error cells-path-too-deep at "$t[2].styleNumber"'
+            - 'after the load: unexpected error cells-path-too-deep at "$h[1].styleNumber"'
+            - 'after the load: unexpected error cells-path-too-deep at "$h[2].styleNumber"'
 ```
 
 ### LISTS-2.7: `.hide` and `.hidden` of a list entry

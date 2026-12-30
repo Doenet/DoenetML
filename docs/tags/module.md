@@ -438,6 +438,70 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0004 at "asList=\"true\""'
 ```
 
+```yaml case
+name: a declared asList or isResponse written on the definition, a copy or an extend is one warning at the declaration, and keeps its default
+doenetML: |
+    <module name="n" isResponse="false"><moduleAttributes><text name="isResponse">d</text></moduleAttributes><p name="p">$isResponse</p></module>
+    <module name="m"><moduleAttributes><text name="asList">d</text></moduleAttributes><p name="p">$asList</p></module>
+    <module name="e" extend="$m" asList="false"/>
+expect:
+    showsOf: [{ name: n.p, shows: d }, { name: m.p, shows: d }, { name: e.p, shows: d }]
+    diagnostics:
+        - { level: warning, marks: '<text name="isResponse">d</text>' }
+        - { level: warning, marks: '<text name="asList">d</text>' }
+expectedFailures:
+    js:
+        ref: "#4256"
+        reason: "no warning when only an extend writes the name"
+        fails:
+            - 'after the load: no warning at "<text name=\"asList\">d</text>"'
+    cells:
+        ref: "#5076"
+        reason: "asList itself is taken for an attribute a module doesn't have, an error at it"
+        fails:
+            - 'after the load: unexpected error doenet-e0004 at "asList=\"false\""'
+```
+
+```yaml case
+name: a copy of one module inside another, given a sum of the outer module's attributes, takes drags on its own, and writes to the one that isn't fixed
+principle: [COPIES-1.7, INTERACTION-2.2]
+doenetML: |
+    <module name="m"><moduleAttributes><math name="x">3</math><math name="y">5</math></moduleAttributes><graph><point name="p" x="$x" y="$y"/></graph></module>
+    <module name="n"><moduleAttributes><math name="u">1</math><math name="v">-2</math></moduleAttributes><graph><point name="q" x="$u" y="$v"/></graph><math name="vfixed" fixed hide>$v</math><module name="m2" copy="$m" x="$u+$vfixed" y="9"/></module>
+    <mathInput name="px" prefill="7"/><mathInput name="py" prefill="-7"/><module name="n2" copy="$n" u="$px" v="$py"/>
+expect:
+    renders: { m.p: { coords: [3, 5] }, n.q: { coords: [1, -2] }, n.m2.p: { coords: [-1, 9] }, n2.q: { coords: [7, -7] }, n2.m2.p: { coords: [0, 9] } }
+    diagnostics:
+        - { level: info, marks: 'u="$px"' }
+        - { level: info, marks: 'v="$py"' }
+steps:
+    - do: drag
+      name: n.m2.p
+      to: [-5, -7]
+      expect: { renders: { m.p: { coords: [3, 5] }, n.q: { coords: [-3, -2] }, n.m2.p: { coords: [-5, -7] }, n2.q: { coords: [7, -7] }, n2.m2.p: { coords: [0, 9] } } }
+    - do: drag
+      name: n2.q
+      to: [4, 5]
+      expect: { renders: { n.q: { coords: [-3, -2] }, n2.q: { coords: [4, 5] }, n2.m2.p: { coords: [9, 9] } } }
+    - do: drag
+      name: n2.m2.p
+      to: [-5, -6]
+      expect: { showsOf: [{ name: px, shows: "[-10]" }, { name: py, shows: "[5]" }], renders: { m.p: { coords: [3, 5] }, n.m2.p: { coords: [-5, -7] }, n2.q: { coords: [-10, 5] }, n2.m2.p: { coords: [-5, -6] } } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "u=\"$px\""'
+            - 'no info at "v=\"$py\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "u=\"$px\""'
+            - 'no info at "v=\"$py\""'
+```
+
 ## Types
 
 ### module.types: a supplied value is read as the declared attribute's type

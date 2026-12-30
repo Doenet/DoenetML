@@ -1057,6 +1057,29 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0106 at "$poly.VERTEX100000"'
 ```
 
+```yaml case
+name: an index from an input into a circle's through points, a line's points or a polyline's vertices follows it, a blank where it names nothing
+doenetML: |
+    <graph><circle name="c" through="(2,-3) (3,4) (-3,4)"/><line name="l" through="(5,6) (7,8)"/><polyline name="p" vertices="(1,2) (3,4) (5,6)"/></graph>
+    <mathInput name="n"/>
+    <p name="q">$c.throughPoints[$n] | $l.points[$n] | $p.vertices[$n]</p>
+    <p name="r">$c.throughPoints[2][$n] | $l.points[2][$n] | $p.vertices[2][$n]</p>
+expect:
+    showsOf: [{ name: q, shows: "＿ | ＿ | ＿" }, { name: r, shows: "＿ | ＿ | ＿" }]
+    diagnostics:
+        - { level: info, marks: "$c.throughPoints[$n]" }
+        - { level: info, marks: "$l.points[$n]" }
+        - { level: info, marks: "$p.vertices[$n]" }
+        - { level: info, marks: "$c.throughPoints[2][$n]" }
+        - { level: info, marks: "$l.points[2][$n]" }
+        - { level: info, marks: "$p.vertices[2][$n]" }
+steps:
+    - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: q, shows: "(2, -3) | (5, 6) | (1, 2)" }, { name: r, shows: "3 | 7 | 3" }] } }
+    - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: q, shows: "(3, 4) | (7, 8) | (3, 4)" }, { name: r, shows: "4 | 8 | 4" }] } }
+    - { do: typeMath, name: n, value: "3", expect: { showsOf: [{ name: q, shows: "(-3, 4) | ＿ | (5, 6)" }, { name: r, shows: "＿ | ＿ | ＿" }] } }
+    - { do: typeMath, name: n, value: "4", expect: { showsOf: [{ name: q, shows: "＿ | ＿ | ＿" }, { name: r, shows: "＿ | ＿ | ＿" }] } }
+```
+
 ### PROPERTIES-2.1: a property with an attribute's name is the attribute's value
 
 **Rule.** Where a tag has a property with the same name as one of its attributes, the property
@@ -1210,6 +1233,23 @@ expectedFailures:
             - 'after the load: shows'
             - 'no error at "$t.sectionNumber"'
             - 'unexpected warning doenet-w0204 at "$t.sectionNumber"'
+```
+
+```yaml case
+name: a problem that is an item of a list has both numbers, and ownNumber follows as a section is added before it
+doenetML: |
+    <section asList><problem name="q1"/><problem name="q2"/></section>
+    <booleanInput name="b"/><conditionalContent condition="$b"><section/></conditionalContent><section name="s"/>
+    <p name="p">$q2.ownNumber $q2.sectionNumber|$s.ownNumber <number>$s.ownNumber+1</number></p>
+expect: { showsOf: [{ name: p, shows: "2 2|2 3" }] }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "2 2|3 4" }] } }
+expectedFailures:
+    cells:
+        ref: "#4092"
+        reason: "asList on a section is warned about as the deprecated attribute"
+        fails:
+            - 'unexpected warning doenet-w0108 at "asList"'
 ```
 
 ### PROPERTIES-2.2: sections are numbered among themselves, and titled blocks share a counter within their section
@@ -1450,6 +1490,67 @@ expectedFailures:
         reason: "the div starts the count over"
         fails:
             - "after the load: p shows"
+```
+
+```yaml case
+name: sections and titled blocks that repeats make are numbered on their two counters with the ones written around them, and renumber as a count changes
+doenetML: |
+    <mathInput name="n" prefill="2"/>
+    <section name="s1"/><repeatForSequence length="$n"><aside startOpen><title>A</title></aside></repeatForSequence>
+    <section name="s2"/><repeatForSequence name="r" length="$n"><section name="x"/></repeatForSequence><aside name="a"/><section name="s3"/>
+    <p name="p">$s1.sectionNumber $s2.sectionNumber $s3.sectionNumber $a.sectionNumber</p>
+expect: { showsOf: [{ name: p, shows: "1 2 5 3" }], diagnostics: [{ level: info, marks: 'length="$n"' }, { level: info, marks: 'length="$n"' }] }
+steps:
+    - { do: typeMath, name: n, value: "4", expect: { showsOf: [{ name: p, shows: "1 2 7 5" }] } }
+    - { do: typeMath, name: n, value: "0", expect: { showsOf: [{ name: p, shows: "1 2 3 1" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
+```
+
+```yaml case
+name: sections in a statement, an introduction or a conclusion are counted with those beside them, and one in a div without its parent's number keeps its place
+doenetML: |
+    <problem><statement><subsection name="a"/></statement><subsection name="b"/></problem>
+    <section><introduction><subsection name="c"/></introduction><subsection name="d"/><conclusion><subsection name="e"/></conclusion></section>
+    <section><subsection name="f"/><div><subsection name="g" includeParentNumber="false"/></div><subsection name="h"/></section>
+    <p name="p">$a.sectionNumber $b.sectionNumber|$c.sectionNumber $d.sectionNumber $e.sectionNumber|$f.sectionNumber $g.sectionNumber $h.sectionNumber</p>
+expect: { showsOf: [{ name: p, shows: "1.1 1.2|1.1 1.2 1.3|2.1 2 2.3" }] }
+```
+
+```yaml case
+name: sections in a paragraph are numbered from 1, and the count around it goes on
+principle: section.placement
+doenetML: |
+    <section name="a"/><p><section name="b"/><section name="c"/></p><section name="d"/><p name="p">$a.sectionNumber $b.sectionNumber $c.sectionNumber $d.sectionNumber</p>
+expect:
+    showsOf: [{ name: p, shows: "1 1 2 2" }]
+    diagnostics:
+        - { level: warning, marks: <section name="b"/> }
+        - { level: warning, marks: <section name="c"/> }
+expectedFailures:
+    js:
+        ref: "#5232"
+        reason: "one warning, at the paragraph"
+        fails:
+            - 'after the load: no warning at "<section name=\"b\"/>"'
+            - 'after the load: no warning at "<section name=\"c\"/>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<p><section name=\"b\"/><section name=\"c\"/></p>"'
+    cells:
+        ref: "#5232"
+        reason: "one warning, at the paragraph"
+        fails:
+            - 'after the load: no warning at "<section name=\"b\"/>"'
+            - 'after the load: no warning at "<section name=\"c\"/>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<p><section name=\"b\"/><section name=\"c\"/></p>"'
 ```
 
 ---

@@ -732,6 +732,22 @@ expectedFailures:
             - 'after the load: unexpected info doenet-i0058 at "<textList name=\"tl\">a) apple, b) banana</textList>"'
 ```
 
+```yaml case
+principle: [INHERITANCE-1.8, LISTS-1.5]
+name: a math or a number written in a list of numbers or of maths keeps its display settings, and takes the list's, or its extend's, for the rest
+doenetML: |
+    <p name="p"><list type="number" displayDigits="4" padZeros><math displayDigits="5">2345.1535268</math><math displayDecimals="4">3.52343</math><math>0.5</math></list>|<list displayDigits="4" padZeros><math displayDigits="5">2345.1535268</math><number displayDecimals="4">3.52343</number> 0.5 0.000000000000000000006</list></p>
+    <p name="q"><list name="l">34.245023482352345 <math displayDigits="7">0.0023823452358234234</math></list>|<list extend="$l" displayDigits="6"/></p>
+    <p name="r"><list name="a" displayDecimals="4" displayDigits="3" displaySmallAsZero="false">2345.1535268 0.5 0.000000000000000000006</list>|<list extend="$a"/>|<list displayDecimals="3">2345.1535268 0.00000000000052523 x</list></p>
+expect: { showsOf: [{ name: p, shows: "2345.2, 3.5234, 0.5000|2345.2, 3.5234, 0.5000, 0.000" }, { name: q, shows: "34.25, 0.002382345|34.245, 0.002382345" }, { name: r, shows: '2345.1535, 0.5, 6 10^{-21}|2345.1535, 0.5, 6 10^{-21}|2345.154, 0, x' }] }
+expectedFailures:
+    js:
+        ref: "#4283"
+        reason: "an extend's displayDigits replaces the entry's own"
+        fails:
+            - "after the load: q shows"
+```
+
 ## How many entries
 
 ### list.max-number: `maxNumber` keeps the first that many entries, and may follow a value that changes
@@ -946,4 +962,30 @@ name: a maxNumber below 1 keeps no entries, and one that isn't whole keeps the w
 doenetML: |
     <setup><list name="nl" type="number" maxNumber="-1">1 2 3</list><list name="nz" type="number" maxNumber="0.5">1 2 3</list><list name="nlf" type="number" maxNumber="2.5">1 2 3 4</list><list name="tlf" type="text" maxNumber="1.2">a b c</list></setup><p>[$nl] [$nz] $nl.numItems $nz.numItems; $nlf; $tlf; $nlf.numItems $tlf.numItems</p>
 expect: { shows: "[] [] 0 0; 1, 2; a; 2 1" }
+```
+
+```yaml case
+principle: [list.max-number, REFERENCES-1.5]
+name: a maxNumber from an input, written on an extend, is followed over its source's from another input
+doenetML: |
+    <mathInput name="m" prefill="2"/><mathInput name="k" prefill="4"/><p name="p"><list name="l" maxNumber="$m">1 2 3 4 5</list>|<list extend="$l" maxNumber="$k"/></p>
+expect: { showsOf: [{ name: p, shows: "1, 2|1, 2, 3, 4" }], diagnostics: [{ level: info, marks: 'maxNumber="$m"' }, { level: info, marks: 'maxNumber="$k"' }] }
+steps:
+    - { do: typeMath, name: k, value: "1", expect: { showsOf: [{ name: p, shows: "1, 2|1" }] } }
+    - { do: typeMath, name: m, value: "5", expect: { showsOf: [{ name: p, shows: "1, 2, 3, 4, 5|1" }] } }
+    - { do: typeMath, name: k, value: "3", expect: { showsOf: [{ name: p, shows: "1, 2, 3, 4, 5|1, 2, 3" }] } }
+expectedFailures:
+    js:
+        ref: "#4282, #4306"
+        reason: "the extend's larger maxNumber is ignored, and no info where a reader could leave a maxNumber blank"
+        fails:
+            - "after the load: p shows"
+            - 'no info at "maxNumber=\"$m\""'
+            - 'no info at "maxNumber=\"$k\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "maxNumber=\"$m\""'
+            - 'no info at "maxNumber=\"$k\""'
 ```
