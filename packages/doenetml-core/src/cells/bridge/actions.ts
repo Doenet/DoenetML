@@ -1197,13 +1197,21 @@ for (const [type, name] of [
         "rectangle",
         sized(1, "height"),
     );
-    // A regular polygon's radius: its vertices scaled about its center.
+    // A regular polygon's radius: its vertices scaled about its center. As
+    // the current core's changeRadius (`Math.max(1e-15, radius)`), one
+    // taken to 0 keeps a size, so it can grow back (#5282), and a negative
+    // one is that size too. Its vertices are all the bridge has of it, so
+    // that size is one whose direction a vertex keeps beside its center:
+    // 1e-15 beside a center at (2, 1) is two steps of a double, and its
+    // angle is lost. A billionth of the center's size, or of 1, is drawn
+    // as 0 and keeps the angle to about 1e-7.
     RENDERER_ACTIONS.regularPolygon.changeRadius = placeVertices(
         "regularPolygon",
         ([x, y], [cx, cy], { radius }) => {
             const r0 = Math.hypot(x - cx, y - cy);
-            if (!finite(radius) || radius < 0 || r0 === 0) return [x, y];
-            const k = radius / r0;
+            if (!finite(radius) || r0 === 0) return [x, y];
+            const least = 1e-9 * Math.max(1, Math.abs(cx), Math.abs(cy));
+            const k = Math.max(least, radius) / r0;
             return [cx + (x - cx) * k, cy + (y - cy) * k];
         },
     );
