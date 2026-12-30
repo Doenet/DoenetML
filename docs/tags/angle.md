@@ -76,6 +76,186 @@ expect:
         - { ref: $a.degrees, value: 360/pi }
 ```
 
+### angle.extend: an extend can't write its measure; a copy can
+
+**Statement.** An extend of an angle is the same angle again, so `radians` or `degrees` on it is an
+error at the attribute, whatever its value, even the source's, with the error box in place of the
+angle (REFERENCES-1.9); an empty one is an open item, below. The message names the source, and suggests `inDegrees`, which says how the
+measure is shown, or a `copy`, for an angle with a measure of its own. `inDegrees`, the display
+settings, a style and a label may be written on an extend. A measure written on a copy, in
+`radians`, in `degrees` or as content, replaces one its source is written with, in whichever way,
+with no warning (COPIES-1.10, COPIES-2.3).
+
+```yaml case
+name: a measure written on an extend is an error at it, in either unit, over a source written in radians, in degrees, as content or by points
+principle: REFERENCES-1.9
+doenetML: |
+    <setup><angle name="a" radians="pi/3"/><angle name="b" degrees="60"/><angle name="c">pi/3</angle><angle name="d" through="(1,0) (0,0) (0,1)"/></setup>
+    <p name="p"><angle extend="$a" radians="1"/>|<angle extend="$a" degrees="11"/></p>
+    <p name="q"><angle extend="$b" radians="2"/>|<angle extend="$b" degrees="12"/></p>
+    <p name="r"><angle extend="$c" radians="3"/>|<angle extend="$c" degrees="13"/></p>
+    <p name="s"><angle extend="$d" radians="4"/>|<angle extend="$d" degrees="14"/></p>
+expect:
+    showsOf: [{ name: p, shows: "⟦⟧|⟦⟧" }, { name: q, shows: "⟦⟧|⟦⟧" }, { name: r, shows: "⟦⟧|⟦⟧" }, { name: s, shows: "⟦⟧|⟦⟧" }]
+    diagnostics:
+        - { level: error, marks: 'radians="1"', quotes: ["$a", inDegrees, copy] }
+        - { level: error, marks: 'degrees="11"', quotes: ["$a", inDegrees, copy] }
+        - { level: error, marks: 'radians="2"', quotes: ["$b", inDegrees, copy] }
+        - { level: error, marks: 'degrees="12"', quotes: ["$b", inDegrees, copy] }
+        - { level: error, marks: 'radians="3"', quotes: ["$c", inDegrees, copy] }
+        - { level: error, marks: 'degrees="13"', quotes: ["$c", inDegrees, copy] }
+        - { level: error, marks: 'radians="4"', quotes: ["$d", inDegrees, copy] }
+        - { level: error, marks: 'degrees="14"', quotes: ["$d", inDegrees, copy] }
+expectedFailures:
+    js:
+        ref: "#5635"
+        reason: "no error, and the measure is taken or ignored"
+        fails:
+            - 'p shows'
+            - 'q shows'
+            - 'r shows'
+            - 's shows'
+            - 'no error at "radians=\"1\""'
+            - 'no error at "degrees=\"11\""'
+            - 'no error at "radians=\"2\""'
+            - 'no error at "degrees=\"12\""'
+            - 'no error at "radians=\"3\""'
+            - 'no error at "degrees=\"13\""'
+            - 'no error at "radians=\"4\""'
+            - 'no error at "degrees=\"14\""'
+    cells:
+        ref: "#5635"
+        reason: "no error, and the measure is taken or ignored"
+        fails:
+            - 'p shows'
+            - 'q shows'
+            - 'r shows'
+            - 's shows'
+            - 'no error at "radians=\"1\""'
+            - 'no error at "degrees=\"11\""'
+            - 'no error at "radians=\"2\""'
+            - 'no error at "degrees=\"12\""'
+            - 'no error at "radians=\"3\""'
+            - 'no error at "degrees=\"13\""'
+            - 'no error at "radians=\"4\""'
+            - 'no error at "degrees=\"14\""'
+```
+
+```yaml case
+name: a measure on an extend is an error with its source's own value too, and over an extend or a copy, and a reference to such an extend is a blank
+principle: REFERENCES-1.9
+doenetML: |
+    <setup><angle name="a" radians="pi/3"/><angle name="b" extend="$a"/><angle name="c" copy="$a"/></setup>
+    <p name="p"><angle name="e" extend="$a" radians="pi/3"/>|<angle extend="$b" degrees="20"/>|<angle extend="$c" degrees="30"/></p><p name="q">$e</p>
+expect:
+    showsOf: [{ name: p, shows: "⟦⟧|⟦⟧|⟦⟧" }, { name: q, shows: "＿" }]
+    diagnostics:
+        - { level: error, marks: 'radians="pi/3"', quotes: ["$a", inDegrees, copy] }
+        - { level: error, marks: 'degrees="20"', quotes: ["$b", inDegrees, copy] }
+        - { level: error, marks: 'degrees="30"', quotes: ["$c", inDegrees, copy] }
+expectedFailures:
+    js:
+        ref: "#5635"
+        reason: "no error, and the measure is taken or ignored"
+        fails:
+            - 'p shows'
+            - 'q shows'
+            - 'no error at "radians=\"pi/3\""'
+            - 'no error at "degrees=\"20\""'
+            - 'no error at "degrees=\"30\""'
+    cells:
+        ref: "#5635"
+        reason: "no error, and the measure is taken or ignored"
+        fails:
+            - 'p shows'
+            - 'q shows'
+            - 'no error at "radians=\"pi/3\""'
+            - 'no error at "degrees=\"20\""'
+            - 'no error at "degrees=\"30\""'
+```
+
+```yaml case
+name: a measure on an extend of a submitted angle is an error at it
+principle: REFERENCES-1.9
+doenetML: |
+    <setup><angle name="A">pi/3</angle></setup>
+    <answer name="ans"><considerAsResponses>$A</considerAsResponses><award><when>true</when></award></answer>
+    <p name="p"><angle extend="$ans.submittedResponse" degrees="30"/></p>
+expect:
+    showsOf: [{ name: p, shows: "⟦⟧" }]
+    diagnostics: [{ level: error, marks: 'degrees="30"', quotes: ["$ans.submittedResponse", inDegrees, copy] }]
+expectedFailures:
+    js:
+        ref: "#5635"
+        reason: "no error, and the measure is taken or ignored"
+        fails:
+            - 'p shows'
+            - 'no error at "degrees=\"30\""'
+    cells:
+        ref: "#5635"
+        reason: "no error, and the measure is taken or ignored"
+        fails:
+            - 'p shows'
+            - 'no error at "degrees=\"30\""'
+```
+
+```yaml case
+name: inDegrees, digits, a radius and a label on an extend are its own, and its measure its source's
+principle: REFERENCES-1.9
+doenetML: |
+    <mathInput name="mi" prefill="pi/3"/><graph><angle name="a" radians="$mi"/><angle name="e" extend="$a" radius="2"><label>L</label></angle></graph>
+    <angle name="d" extend="$a" inDegrees/> <setup><angle name="b">1.2345</angle></setup><angle name="f" extend="$b" displayDigits="2"/>
+expect:
+    showsOf: [{ name: d, shows: '60^\circ' }, { name: f, shows: '1.2' }]
+    renders: { a: { arc: [0, 60], radius: 1, label: "" }, e: { arc: [0, 60], radius: 2, label: L } }
+    diagnostics: [{ level: info, marks: 'radians="$mi"' }]
+steps:
+    - do: typeMath
+      name: mi
+      value: \pi/4
+      expect:
+          showsOf: [{ name: d, shows: '45^\circ' }]
+          renders: { e: { arc: [0, 45], radius: 2, label: L } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "radians=\"$mi\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "radians=\"$mi\""'
+```
+
+```yaml case
+name: a measure written on a copy replaces its source's, in either unit or as content, whichever way that is written
+principle: [COPIES-1.9, COPIES-1.10, COPIES-2.3]
+doenetML: |
+    <setup><angle name="a" radians="pi/3"/><angle name="b" degrees="60"/><angle name="c">pi/3</angle></setup>
+    <p name="p"><angle name="a1" copy="$a" radians="pi/6"/><angle name="a2" copy="$a" degrees="30"/><angle name="a3" copy="$a">pi/6</angle></p>
+    <p name="q"><angle name="b1" copy="$b" radians="pi/6"/><angle name="b2" copy="$b" degrees="30"/><angle name="b3" copy="$b">pi/6</angle></p>
+    <p name="r"><angle name="c1" copy="$c" radians="pi/6"/><angle name="c2" copy="$c" degrees="30"/><angle name="c3" copy="$c">pi/6</angle></p>
+expect:
+    references: [{ ref: $a.degrees, value: 60 }, { ref: $a1.degrees, value: 30 }, { ref: $a2.degrees, value: 30 }, { ref: $a3.degrees, value: 30 }, { ref: $b1.degrees, value: 30 }, { ref: $b2.degrees, value: 30 }, { ref: $b3.degrees, value: 30 }, { ref: $c1.degrees, value: 30 }, { ref: $c2.degrees, value: 30 }, { ref: $c3.degrees, value: 30 }]
+    diagnostics: []
+expectedFailures:
+    js:
+        ref: "#5636"
+        reason: "degrees written on a copy is ignored beside the radians or the content of its source"
+        fails:
+            - '$a2.degrees is'
+            - '$c2.degrees is'
+    cells:
+        ref: "#5636"
+        reason: "degrees written on a copy is ignored beside the radians of its source, and content beside its radians or degrees"
+        fails:
+            - '$a2.degrees is'
+            - '$a3.degrees is'
+            - '$b3.degrees is'
+```
+
 ### angle.no-measure: an angle whose measure nothing gives is blank
 
 **Statement.** With no measure written, and fewer than three points or two lines to work it out
@@ -742,7 +922,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: an angle extending a submitted angle takes its measure, turned from its own points or line, unless it writes a measure, through a reload
+name: an angle extending a submitted angle takes its measure, turned from its own points or line, through a reload
 principle: REFERENCES-1.5
 doenetML: |
     <mathInput name="mi"/><setup><angle name="A" radians="$mi"/></setup>
@@ -751,7 +931,6 @@ doenetML: |
       <line name="l" through="(0,0) (1,1)"/>
       <angle name="a" extend="$ans.submittedResponse"/>
       <angle name="p" extend="$ans.submittedResponse" through="(1,1) (0,0)"/>
-      <angle name="d" extend="$ans.submittedResponse" degrees="30"/>
       <angle name="b" extend="$ans.submittedResponse" betweenLines="$l"/>
     </graph>
 expect:
@@ -761,19 +940,19 @@ steps:
     - do: submit
       name: ans
       expect:
-          renders: { a: { arc: [0, 60] }, p: { arc: [45, 105] }, d: { arc: [0, 30] }, b: { arc: [45, 105] } }
+          renders: { a: { arc: [0, 60] }, p: { arc: [45, 105] }, b: { arc: [45, 105] } }
           references: [{ ref: $a.radians, value: pi/3 }]
     - do: reload
       expect:
-          renders: { a: { arc: [0, 60] }, p: { arc: [45, 105] }, d: { arc: [0, 30] }, b: { arc: [45, 105] } }
+          renders: { a: { arc: [0, 60] }, p: { arc: [45, 105] }, b: { arc: [45, 105] } }
     - { do: typeMath, name: mi, value: x, expect: {} }
     - do: submit
       name: ans
       expect:
-          renders: { a: { arc: null }, p: { arc: null }, d: { arc: [0, 30] }, b: { arc: null } }
+          renders: { a: { arc: null }, p: { arc: null }, b: { arc: null } }
           references: [{ ref: $p.radians, value: x }]
     - { do: typeMath, name: mi, value: "", expect: {} }
-    - { do: submit, name: ans, expect: { renders: { a: { arc: null }, p: { arc: null }, d: { arc: [0, 30] }, b: { arc: null } } } }
+    - { do: submit, name: ans, expect: { renders: { a: { arc: null }, p: { arc: null }, b: { arc: null } } } }
 expectedFailures:
     js:
         ref: "#3949"
@@ -810,14 +989,14 @@ steps:
 
 **Statement.** Points in `through` past the third, and lines in `betweenLines` past the second, are
 ignored, with a warning at the attribute (DIAGNOSTICS-2.1), as a triangle's fourth vertex is
-(triangle.overspecified). Of what gives the measure, an angle uses `radians`, then `degrees`; a measure
-written comes before what the points or the lines give, and places the second side: its first side is
-the one they give (angle.partly-placed). `betweenLines` comes before `through`. What isn't used is
-ignored, with a warning at it (DIAGNOSTICS-2.8). A measure in `radians` or `degrees` comes before one that
-is the angle's content, which is ignored, with a warning at the angle, as a point's content is
-(point.attribute-order). An extend that writes no measure of its own keeps the one its
-source is written with (REFERENCES-1.5), beside three points or two lines of its own too: they place its
-first side, with a warning at them, as on one tag.
+(triangle.overspecified). Of what gives the measure, an angle uses `radians`, then `degrees`; a
+measure written comes before what the points or the lines give, and places the second side: its
+first side is the one they give (angle.partly-placed). `betweenLines` comes before `through`. What
+isn't used is ignored, with a warning at it (DIAGNOSTICS-2.8). A measure in `radians` or `degrees`
+comes before one that is the angle's content, which is ignored, with a warning at the angle, as a
+point's content is (point.attribute-order). An extend keeps the measure its source is written with
+(angle.extend), beside three points or two lines of its own too: they place its first side, with a
+warning at them, as on one tag.
 
 ```yaml case
 name: a measure in radians or degrees is used before the content, with a warning at the angle
@@ -1643,8 +1822,13 @@ expectedFailures:
 
 ## Open items
 
-- **An extend that writes its measure in another way than its source** (`degrees` on an extend of an angle
-  written with `radians`, or with its measure as its content): which one is used, and whether there is a
-  warning, isn't stated. Beside a source's `radians`, both cores leave the extend's `degrees` unused, with
-  no warning. Beside a source's content, the JavaScript core uses the content, and the cells core the
-  `degrees`.
+- **Points or lines on an extend of an angle made by points or lines**: they replace its source's
+  (REFERENCES-1.5) on both cores, and so change its measure, which `radians` and `degrees` can't
+  (angle.extend). Whether they may isn't stated.
+- **A measure on an angle that extends something else** (`<angle extend="$m" degrees="30"/>` of a
+  `<math>`): whether it is an error too isn't stated. The JavaScript core ignores it, and the cells core
+  uses it, with no diagnostic on either.
+- **A measure on a copy of an angle made by points or lines**: both cores use the measure. Whether what the
+  copy then leaves unused (a third point, a second line) has a warning (angle.overspecified) isn't stated.
+- **An empty `radians` or `degrees` on an extend**: whether it is the error too isn't stated. Elsewhere, an
+  empty one is read as not written, with a warning (angle.empty-attribute).
