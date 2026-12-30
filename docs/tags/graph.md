@@ -1260,6 +1260,213 @@ steps:
     - { do: setBoolean, name: l, value: false, expect: { renders: { g: { xTicks: true, xTickLabels: false, yTickLabels: true, yAxis: false } } } }
 ```
 
+```yaml case
+name: an axis turned off by an expression, and by an input in a language with its own word for true
+principle: ATTRIBUTES-1.3
+doenetML: |
+    <document lang="es">
+    <booleanInput name="b"/>
+    <graph name="g" displayXAxis="$b" displayYAxis="not $b"/>
+    </document>
+expect:
+    renders:
+        g: { xAxis: false, yAxis: true }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          renders:
+              g: { xAxis: true, yAxis: false }
+```
+
+### graph.half-axis: an axis can be drawn on only its positive or its negative side
+
+**Statement.** `displayXAxis` and `displayYAxis` also take a word: `positiveOnly` draws only the
+half of the axis from the origin toward the positive numbers, and `negativeOnly` only the half
+toward the negative numbers. `full` is the same as `true` and `none` the same as `false`. The word
+is read in any case, and may come from a reference, which it follows (ATTRIBUTES-1.2). The
+property is still a boolean, whether any of the axis is drawn, so half of an axis is `true`. A
+change that turns off an axis drawn in half replaces the word, so turned on again it is drawn in
+full; one that turns on an axis already drawn in half leaves it so.
+
+```yaml case
+name: half of an axis, and the words for all of it and none of it
+doenetML: |
+    <graph name="g1" displayXAxis="positiveOnly" displayYAxis="negativeOnly"/>
+    <graph name="g2" displayXAxis="NegativeOnly" displayYAxis="positiveonly"/>
+    <graph name="g3" displayXAxis="full" displayYAxis="none"/>
+    <graph name="g4"/>
+expect:
+    renders:
+        g1: { xAxis: true, xAxisPortion: positiveOnly, yAxis: true, yAxisPortion: negativeOnly }
+        g2: { xAxis: true, xAxisPortion: negativeOnly, yAxis: true, yAxisPortion: positiveOnly }
+        g3: { xAxis: true, xAxisPortion: full, yAxis: false }
+        g4: { xAxis: true, xAxisPortion: full, yAxis: true, yAxisPortion: full }
+    references:
+        - { ref: $g1.displayXAxis, value: true }
+        - { ref: $g1.displayYAxis, value: true }
+        - { ref: $g3.displayXAxis, value: true }
+        - { ref: $g3.displayYAxis, value: false }
+expectedFailures:
+    cells:
+        ref: "#5630"
+        reason: "`displayXAxis` and `displayYAxis` take only true and false"
+        fails:
+            - 'xAxisPortion is not sent'
+            - 'yAxisPortion is not sent'
+            - 'renders g3: yAxis'
+            - '$g3.displayYAxis is'
+            - 'unexpected error cells-bad-keyword'
+```
+
+```yaml case
+name: a graph that extends or copies one has the half it has, unless it is written
+doenetML: |
+    <graph name="g" displayXAxis="positiveOnly"/>
+    <graph name="e" extend="$g"/><graph name="c" copy="$g"/><graph name="w" extend="$g" displayXAxis="false"/>
+expect:
+    renders:
+        e: { xAxis: true, xAxisPortion: positiveOnly }
+        c: { xAxis: true, xAxisPortion: positiveOnly }
+        w: { xAxis: false }
+expectedFailures:
+    cells:
+        ref: "#5630"
+        reason: "`displayXAxis` and `displayYAxis` take only true and false"
+        fails:
+            - 'xAxisPortion is not sent'
+            - 'unexpected error cells-bad-keyword'
+```
+
+```yaml case
+name: the half from a reference follows it, kept on reload
+principle: ATTRIBUTES-1.2
+doenetML: |
+    <textInput name="t" prefill="positiveOnly"/>
+    <graph name="g" displayXAxis="$t" displayYAxis="$t"/>
+expect:
+    renders:
+        g: { xAxis: true, xAxisPortion: positiveOnly, yAxis: true, yAxisPortion: positiveOnly }
+steps:
+    - do: typeText
+      name: t
+      value: negativeOnly
+      expect:
+          renders:
+              g: { xAxis: true, xAxisPortion: negativeOnly, yAxis: true, yAxisPortion: negativeOnly }
+    - do: typeText
+      name: t
+      value: none
+      expect:
+          renders:
+              g: { xAxis: false, yAxis: false }
+    - do: typeText
+      name: t
+      value: full
+      expect:
+          renders:
+              g: { xAxis: true, xAxisPortion: full, yAxis: true, yAxisPortion: full }
+    - do: typeText
+      name: t
+      value: positiveOnly
+      expect:
+          renders:
+              g: { xAxis: true, xAxisPortion: positiveOnly, yAxis: true, yAxisPortion: positiveOnly }
+    - do: reload
+      expect:
+          renders:
+              g: { xAxis: true, xAxisPortion: positiveOnly, yAxis: true, yAxisPortion: positiveOnly }
+expectedFailures:
+    cells:
+        ref: "#5630"
+        reason: "`displayXAxis` and `displayYAxis` take only true and false"
+        fails:
+            - 'renders g: xAxis is'
+            - 'xAxisPortion is not sent'
+            - 'renders g: yAxis is'
+            - 'yAxisPortion is not sent'
+            - 'unexpected warning doenet-w0203'
+```
+
+```yaml case
+name: the half chosen in a choice input
+principle: ATTRIBUTES-1.2
+doenetML: |
+    <choiceInput name="ci" preselectChoice="1"><choice>full</choice><choice>none</choice><choice>positiveOnly</choice><choice>negativeOnly</choice></choiceInput>
+    <graph name="g" displayYAxis="$ci"/>
+expect:
+    renders:
+        g: { yAxis: true, yAxisPortion: full }
+steps:
+    - do: choose
+      name: ci
+      text: positiveOnly
+      expect:
+          renders:
+              g: { yAxis: true, yAxisPortion: positiveOnly }
+    - do: choose
+      name: ci
+      text: negativeOnly
+      expect:
+          renders:
+              g: { yAxis: true, yAxisPortion: negativeOnly }
+    - do: choose
+      name: ci
+      text: none
+      expect:
+          renders:
+              g: { yAxis: false }
+expectedFailures:
+    cells:
+        ref: "#5630"
+        reason: "`displayXAxis` and `displayYAxis` take only true and false"
+        fails:
+            - 'renders g: yAxis is'
+            - 'yAxisPortion is not sent'
+            - 'unexpected warning doenet-w0203'
+```
+
+```yaml case
+name: turned off and on again through an input, half of an axis is drawn in full
+doenetML: |
+    <graph name="g" displayXAxis="negativeOnly"/>
+    <booleanInput name="b" bindValueTo="$g.displayXAxis"/>
+expect:
+    renders:
+        g: { xAxis: true, xAxisPortion: negativeOnly }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          renders:
+              g: { xAxis: true, xAxisPortion: negativeOnly }
+    - do: setBoolean
+      name: b
+      value: false
+      expect:
+          renders:
+              g: { xAxis: false }
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          renders:
+              g: { xAxis: true, xAxisPortion: full }
+    - do: reload
+      expect:
+          renders:
+              g: { xAxis: true, xAxisPortion: full }
+expectedFailures:
+    cells:
+        ref: "#5630"
+        reason: "`displayXAxis` and `displayYAxis` take only true and false"
+        fails:
+            - 'xAxisPortion is not sent'
+            - 'unexpected error cells-bad-keyword'
+```
+
 ### graph.grid: `grid` draws grid lines, `medium` or `dense`, or at the spacings written
 
 **Statement.** A graph draws no grid unless `grid` is written. `grid` with no value, or `true`, is

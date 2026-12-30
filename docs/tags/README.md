@@ -167,7 +167,7 @@ when it isn't drawn, `radius`, `square`, `label`, `labelHasLatex` and `style`. A
 one per label drawn, each with its `swatch` (`line`, `marker` or `rectangle`), `label`,
 `labelHasLatex` and `style` (the swatch's colors, width, dash, marker shape and size, fill). A
 `<graph>` drawn outside a graph is described itself: `kind`, its
-bounds `xMin`, `xMax`, `yMin`, `yMax`, `xAxis`, `yAxis`, `xTicks`, `yTicks`, `xTickLabels`,
+bounds `xMin`, `xMax`, `yMin`, `yMax`, `xAxis`, `yAxis`, `xAxisPortion`, `yAxisPortion`, `xTicks`, `yTicks`, `xTickLabels`,
 `yTickLabels`, `xLabel`, `yLabel` (`""` on an axis not drawn) with `xLabelHasLatex`,
 `yLabelHasLatex`, `xLabelPosition`, `yLabelPosition`, `yLabelAlignment`, `grid`, `border`,
 `navigable` (not with `fixAxes`), `navigationBar`, `width` (`425px`), `aspectRatio`,

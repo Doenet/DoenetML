@@ -1,4 +1,4 @@
-import { useEffect, type RefObject } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 import JXG from "jsxgraph";
 import {
     applyAxisTickHeights,
@@ -28,6 +28,9 @@ export default function useGridAndAxesSync({
     previousXaxisWithLabelRef,
     previousYaxisWithLabelRef,
 }: UseGridAndAxesSyncParams) {
+    const previousXAxisPortionRef = useRef(SVs.xAxisPortion);
+    const previousYAxisPortionRef = useRef(SVs.yAxisPortion);
+
     useEffect(() => {
         if (!enabled || !board) {
             return;
@@ -82,6 +85,27 @@ export default function useGridAndAxesSync({
             board.removeObject(yaxisRef.current);
             yaxisRef.current = null;
         }
+
+        // Which half is drawn is part of how an axis is made, so an axis whose
+        // portion changed is removed here and made again below. This comes
+        // after whether each axis is shown is compared with what is drawn, so
+        // it doesn't count as a change of that.
+        if (
+            SVs.xAxisPortion !== previousXAxisPortionRef.current &&
+            xaxisRef.current
+        ) {
+            board.removeObject(xaxisRef.current);
+            xaxisRef.current = null;
+        }
+        if (
+            SVs.yAxisPortion !== previousYAxisPortionRef.current &&
+            yaxisRef.current
+        ) {
+            board.removeObject(yaxisRef.current);
+            yaxisRef.current = null;
+        }
+        previousXAxisPortionRef.current = SVs.xAxisPortion;
+        previousYAxisPortionRef.current = SVs.yAxisPortion;
 
         // Reconcile x-axis existence and label/tick presentation.
         if (SVs.displayXAxis) {
@@ -146,13 +170,12 @@ export default function useGridAndAxesSync({
                 });
                 // Invariant: see x-axis above — `hasLabel` ⇒ `label` defined.
                 if (yaxisRef.current.hasLabel && yaxisRef.current.label) {
-                    let position = "rt";
-                    let offset = [-10, -5];
+                    // See `createYAxis` for why a negative-only axis differs.
+                    const isNegativeOnly = SVs.yAxisPortion === "negativeOnly";
+                    const isBottom = SVs.yLabelPosition === "bottom";
+                    const position = isBottom === isNegativeOnly ? "rt" : "lft";
+                    const offset = isBottom ? [-10, 5] : [-10, -5];
                     let anchorx = "right";
-                    if (SVs.yLabelPosition === "bottom") {
-                        position = "lft";
-                        offset[1] = 5;
-                    }
                     if (SVs.yLabelAlignment === "right") {
                         anchorx = "left";
                         offset[0] = 10;
