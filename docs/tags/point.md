@@ -700,6 +700,49 @@ steps:
               follower: { coords: [5, -2] }
 ```
 
+```yaml case
+name: a drag moves a point whose attraction's threshold is computed from its own coordinate
+principle: INTERACTION-1.2
+doenetML: |
+    <number name="h">5</number>
+    <number name="t">0.1*max($h, 1/$h)</number>
+    <graph><point name="q">(2, $h)<attractTo threshold="$t"><point>(2, 3)</point></attractTo></point></graph>
+    <p name="p">$h</p>
+expect:
+    showsOf: [{ name: p, shows: "5" }]
+steps:
+    - { do: drag, name: q, to: [2, 1], expect: { showsOf: [{ name: p, shows: "1" }] } }
+expectedFailures:
+    cells:
+        ref: "#5221"
+        reason: "the drag is refused, with a warning at the point"
+        fails:
+            - 'unexpected warning cells-request-reaches-its-source-twice at "<point name=\"q\">'
+            - "after step 1 (drag): p shows"
+```
+
+```yaml case
+name: a drag moves a point whose attraction's threshold is chosen by a condition on its own coordinate
+principle: INTERACTION-1.2
+doenetML: |
+    <number name="h">5</number>
+    <number name="d">abs($h - 3)</number>
+    <number name="t"><conditionalContent><case condition="$d > 0.01 and $d < 0.5">0</case><else>0.1</else></conditionalContent></number>
+    <graph><point name="q">(2, $h)<attractTo threshold="$t"><point>(2, 3)</point></attractTo></point></graph>
+    <p name="p">$h</p>
+expect:
+    showsOf: [{ name: p, shows: "5" }]
+steps:
+    - { do: drag, name: q, to: [2, 1], expect: { showsOf: [{ name: p, shows: "1" }] } }
+expectedFailures:
+    cells:
+        ref: "#5221"
+        reason: "the drag is refused, with a warning at the point"
+        fails:
+            - 'unexpected warning cells-request-reaches-its-source-twice at "<point name=\"q\">'
+            - "after step 1 (drag): p shows"
+```
+
 ### point.fixed: `draggable`, `fixed` and `fixLocation` hold a point as they hold every graphical object
 
 **Statement.** `draggable="false"` refuses the reader's drag (INHERITANCE-1.3), `fixLocation`
@@ -2120,6 +2163,33 @@ expectedFailures:
             - 'no info at "dx=\"$d\""'
             - "after step 3 (drag): p shows"
             - "after step 4 (typeMath): p shows"
+```
+
+```yaml case
+name: a point whose draggable is a reference takes an attraction and a constraint
+principle: ATTRIBUTES-1.2
+doenetML: |
+    <booleanInput name="on" prefill="true"/>
+    <graph>
+      <point name="P" coords="(1,2)" draggable="$on"><attractTo threshold="0.5"><point>(1,1)</point></attractTo></point>
+      <point name="Q" coords="(5,2)" draggable="$on"><constrainTo><point>(5,1)</point></constrainTo></point>
+    </graph>
+    <p name="p">$P $Q</p>
+expect:
+    showsOf: [{ name: p, shows: "(1, 2) (5, 1)" }]
+steps:
+    - { do: drag, name: P, to: [1, 1.2], expect: { showsOf: [{ name: p, shows: "(1, 1) (5, 1)" }] } }
+    - { do: drag, name: P, to: [3, 4], expect: { showsOf: [{ name: p, shows: "(3, 4) (5, 1)" }] } }
+    - { do: setBoolean, name: on, value: false, expect: {} }
+    - { do: drag, name: P, to: [5, 5], expect: { showsOf: [{ name: p, shows: "(3, 4) (5, 1)" }] } }
+expectedFailures:
+    cells:
+        ref: "#5222"
+        reason: "the point is refused"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error cells-unsupported at "<point>'
+            - "after step 1 (drag): Error: no drag for a <_error>"
 ```
 
 ### point.attraction: an attraction moves a point only when it is near
