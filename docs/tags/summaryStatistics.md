@@ -93,19 +93,19 @@ expectedFailures:
 
 ```yaml case
 name: the statistics follow the items
-doenetML: <mathInput name="n" prefill="3"/><mathInput name="m" prefill="5"/><summaryStatistics name="s" statisticsToDisplay="count mean"><sequence length="$n"/> $m</summaryStatistics><p name="p">$s.count $s.mean $s.maximum</p>
+doenetML: <mathInput name="n" prefill="3"/><mathInput name="m" prefill="5"/><summaryStatistics name="s" statisticsToDisplay="count mean"><sequence length="$n"/> $m 6</summaryStatistics><p name="p">$s.count $s.mean $s.maximum</p>
 expect:
-    showsOf: [{ name: p, shows: "4 2.75 5" }]
-    renders: { s: { kind: summaryStatistics, statistics: [[mean, "2.75"], [count, "4"]] } }
+    showsOf: [{ name: p, shows: "5 3.4 6" }]
+    renders: { s: { kind: summaryStatistics, statistics: [[mean, "3.4"], [count, "5"]] } }
     diagnostics: [{ level: info, marks: 'length="$n"' }]
 steps:
     - do: typeMath
       name: n
       value: "1"
       expect:
-          showsOf: [{ name: p, shows: "2 3 5" }]
-          renders: { s: { statistics: [[mean, "3"], [count, "2"]] } }
-    - { do: typeMath, name: m, value: "9", expect: { showsOf: [{ name: p, shows: "2 5 9" }] } }
+          showsOf: [{ name: p, shows: "3 4 6" }]
+          renders: { s: { statistics: [[mean, "4"], [count, "3"]] } }
+    - { do: typeMath, name: m, value: "9", expect: { showsOf: [{ name: p, shows: "3 5.33 9" }] } }
 expectedFailures:
     js:
         ref: "#3949"
@@ -123,10 +123,24 @@ expectedFailures:
             - 'after step 2 (typeMath): no info at "length=\"$n\""'
 ```
 
+```yaml case
+name: a hidden item counts, and an extend and a copy have the same items, with the statistics and digits written on them
+principle: [LISTS-1.5, REFERENCES-2.4, COPIES-1.1]
+doenetML: |
+    <summaryStatistics name="s"><number hide>1</number> 2.25</summaryStatistics>
+    <summaryStatistics name="e" extend="$s" statisticsToDisplay="sum"/><summaryStatistics name="c" copy="$s" statisticsToDisplay="count maximum" displayDigits="2"/>
+    <p>$s.count $s.sum|$e.count $e.sum|$c.count $c.sum</p>
+expect:
+    shows: "2 3.25|2 3.25|2 3.3"
+    renders:
+        e: { kind: summaryStatistics, statistics: [[sum, "3.25"]] }
+        c: { kind: summaryStatistics, statistics: [[count, "2"], [maximum, "2.3"]] }
+```
+
 ### summaryStatistics.missing: an item that isn't a number is left out, and a summary of none is blank
 
-**Statement.** An item with no numerical value, an infinite one and a blank are left out, as missing data: `count` is how
-many are left. With no numbers left, `count` is `0` and the mean, the minimum and the like have no value: a
+**Statement.** An item with no numerical value, an infinite one and a blank are left out, as
+in a box plot (chart.boxes): `count` is how many are left. With no numbers left, `count` is `0` and the mean, the minimum and the like have no value: a
 blank where one is read (VALUES-2.3), and an empty cell in the table. No items at all is a warning
 at the summaryStatistics when the DoenetML shows it has none (DIAGNOSTICS-2.2), as for a `<mean>` (mean.value).
 

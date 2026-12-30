@@ -16,9 +16,9 @@ no error (LISTS-2.5, LISTS-2.8). Its result is a list, which an index reads and 
 
 **Statement.** `bins` is a list of cut points, each no smaller than the one before it, and the k-th count is
 how many items are from the k-th cut point to the next: `bins="0 1 2"` has two bins. An item on a cut
-point is in the bin that starts there, and with `closed="right"` in the one that ends there; the first and
-the last cut point are in the first and the last bin either way. So a bin between two equal cut points
-holds nothing, but for the first or the last of all where that is its end. An item outside the cut points isn't counted. A
+point is in the bin that starts there, or in the last bin when none does; with `closed="right"` it is in
+the bin that ends there, or in the first. So a bin between two equal cut points holds nothing, unless it is
+the last one, or with `closed="right"` the first. An item outside the cut points isn't counted. A
 bin with no items counts `0`, so no items gives a `0` for each bin.
 
 ```yaml case
@@ -52,9 +52,9 @@ expect: { shows: "3|1, 2" }
 ```
 
 ```yaml case
-name: two equal cut points are a bin with nothing in it, but at an end
-doenetML: <p><binCounts bins="0 1 1 2">0 0.5 1 1.5 2</binCounts>|<binCounts bins="0 1 1">1</binCounts>|<binCounts bins="0 0 1" closed="right">0</binCounts></p>
-expect: { shows: "2, 0, 3|0, 1|1, 0" }
+name: two equal cut points are a bin with nothing in it, but for the last one, or the first with closed right
+doenetML: <p><binCounts bins="0 1 1 2">0 0.5 1 1.5 2</binCounts>|<binCounts bins="0 1 1">1</binCounts>|<binCounts bins="0 0 1">0</binCounts>|<binCounts bins="0 0 1" closed="right">0</binCounts>|<binCounts bins="0 1 1" closed="right">1</binCounts></p>
+expect: { shows: "2, 0, 3|0, 1|0, 1|1, 0|1, 0" }
 ```
 
 ```yaml case
@@ -80,11 +80,19 @@ expectedFailures:
             - 'after the load: no error at "<binCounts bins=\"0 2 5\"><group><number>1</number><number>2</number></group><group><number>3</number><number>4</number></group></binCounts>"'
 ```
 
+```yaml case
+name: a hidden item counts, and an extend and a copy have the same counts
+principle: [LISTS-1.5, REFERENCES-2.4, COPIES-1.1]
+doenetML: <p><binCounts name="b" bins="0 1 2"><number hide>0.5</number> 1 2</binCounts>|<binCounts extend="$b"/>|<binCounts copy="$b"/></p>
+expect: { shows: "1, 2|1, 2|1, 2" }
+```
+
 ### binCounts.not-a-number: an item that isn't a number is in no bin
 
 **Statement.** An item that reads as a number is counted as it, a `<text>` too. One that doesn't, such as a
-`<number>x</number>` or the text `apple`, or a blank, is in no bin, with a warning at it
-(DIAGNOSTICS-2.1), as in a histogram (chart.bins), and the other items are counted as they are without it.
+`<number>x</number>` or the text `apple`, or a blank, is in no bin, with a warning at it, or at the
+binCounts for plain text (DIAGNOSTICS-2.1), as in a histogram (chart.bins); from a value that can change, it
+is an info at the value, at load (DIAGNOSTICS-2.9). The other items are counted as they are without it.
 
 ```yaml case
 name: a text that reads as a number is counted as it
@@ -113,23 +121,28 @@ doenetML: |
     <p><binCounts bins="0 1 2"><number>x</number> <number>1.5</number></binCounts></p>
     <p><binCounts bins="0 1 2"><math>y</math> <number>1.5</number></binCounts></p>
     <p><binCounts bins="0 1 2"><text>apple</text> <number>1.5</number></binCounts></p>
+    <p><binCounts bins="0 1 2"><math/> <number>1.5</number></binCounts></p><p><binCounts bins="0 1 2">z 1.5</binCounts></p>
 expect:
-    shows: "0, 1 0, 1 0, 1"
+    shows: "0, 1 0, 1 0, 1 0, 1 0, 1"
     diagnostics:
         - { level: warning, marks: <number>x</number> }
         - { level: warning, marks: <math>y</math> }
         - { level: warning, marks: <text>apple</text> }
+        - { level: warning, marks: <math/> }
+        - { level: warning, marks: '<binCounts bins="0 1 2">z 1.5</binCounts>' }
 expectedFailures:
     js:
         ref: "#5704"
-        reason: "every count is 0 beside a math or a text, with a warning at the tag, and there is none for the number"
+        reason: "every count is 0 beside a math, a text or a blank, with a warning at the tag, and there is none for the number"
         fails:
             - 'after the load: shows'
             - 'after the load: no warning at "<number>x</number>"'
             - 'after the load: no warning at "<math>y</math>"'
             - 'after the load: no warning at "<text>apple</text>"'
+            - 'after the load: no warning at "<math/>"'
             - 'after the load: unexpected warning doenet-w0140 at "<binCounts bins=\"0 1 2\"><math>y</math> <number>1.5</number></binCounts>"'
             - 'after the load: unexpected warning doenet-w0140 at "<binCounts bins=\"0 1 2\"><text>apple</text> <number>1.5</number></binCounts>"'
+            - 'after the load: unexpected warning doenet-w0140 at "<binCounts bins=\"0 1 2\"><math/> <number>1.5</number></binCounts>"'
     cells:
         ref: "#5704"
         reason: "every count is 0 beside a text, with a warning at the tag, and there is none for the others"
@@ -138,6 +151,8 @@ expectedFailures:
             - 'after the load: no warning at "<number>x</number>"'
             - 'after the load: no warning at "<math>y</math>"'
             - 'after the load: no warning at "<text>apple</text>"'
+            - 'after the load: no warning at "<math/>"'
+            - 'after the load: no warning at "<binCounts bins=\"0 1 2\">z 1.5</binCounts>"'
             - 'after the load: unexpected warning doenet-w0140 at "<binCounts bins=\"0 1 2\"><text>apple</text> <number>1.5</number></binCounts>"'
 ```
 
@@ -292,12 +307,32 @@ expectedFailures:
 cut points are more or fewer, so are the counts.
 
 ```yaml case
-name: the counts follow a change to an item
+name: the counts follow a change to an item, which a reader may leave blank
 doenetML: <mathInput name="mi" prefill="1"/><p><binCounts bins="0 2 4">0 $mi 3</binCounts></p>
-expect: { shows: "[1] 2, 1" }
+expect: { shows: "[1] 2, 1", diagnostics: [{ level: info, marks: $mi }] }
 steps:
     - { do: typeMath, name: mi, value: "2", expect: { shows: "[2] 1, 2" } }
     - { do: typeMath, name: mi, value: "9", expect: { shows: "[9] 1, 1" } }
+    - { do: typeMath, name: mi, value: "", expect: { shows: "[] 1, 1" } }
+expectedFailures:
+    js:
+        ref: "#3949, #5704"
+        reason: "no info at load where a reader could cause it, and every count is 0 beside a blank"
+        fails:
+            - 'after the load: no info at "$mi"'
+            - 'after step 1 (typeMath): no info at "$mi"'
+            - 'after step 2 (typeMath): no info at "$mi"'
+            - 'after step 3 (typeMath): shows'
+            - 'after step 3 (typeMath): no info at "$mi"'
+            - 'after step 3 (typeMath): unexpected info doenet-w0140 at "<binCounts bins=\"0 2 4\">0 $mi 3</binCounts>"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'after the load: no info at "$mi"'
+            - 'after step 1 (typeMath): no info at "$mi"'
+            - 'after step 2 (typeMath): no info at "$mi"'
+            - 'after step 3 (typeMath): no info at "$mi"'
 ```
 
 ```yaml case
