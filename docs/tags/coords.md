@@ -10,7 +10,7 @@ number or an angle is an error, and a reference beside others in it that names n
 
 ### coords.value: a coords is a math of coordinates
 
-**Statement.** A coords holds the expression written in it, shows it as a math does, and has its coordinates as `x`, `y`,
+**Statement.** A coords holds the expression written in it, shows it as a math does, and, when that is a tuple, has its coordinates as `x`, `y`,
 `z` and `[1]`, `[2]`, …, and how many there are as `numDimensions`. Simplified, coordinates add and multiply as
 a vector's: `(1,2)+(3,4)` is `(4,6)`. An expression that isn't coordinates, such as `x`, is held as it is, with no error,
 and an empty one is a blank.
@@ -72,6 +72,13 @@ doenetML: <setup><coords name="c">(1.234,2)</coords><point name="P">(3,4)</point
 expect: { shows: "(1.23,2)|(1.2,2)|(1.23,2)|(1.23,2)|(3,4)" }
 ```
 
+```yaml case
+name: an extend and a copy read the content with their own simplify
+principle: [REFERENCES-2.4, COPIES-1.1]
+doenetML: <p><coords name="c" simplify>(1,2)+(3,4)</coords>|<coords extend="$c" simplify="none"/>|<coords copy="$c" simplify="none"/></p>
+expect: { shows: "(4,6)|(1,2)+(3,4)|(1,2)+(3,4)" }
+```
+
 ### coords.use: a coords is a location, or a vector, where one is read
 
 **Statement.** Where a point is read, such as in a `<point>`, in its `coords`, in a `<line>`'s `through` or a `<circle>`'s `center`, a
@@ -88,6 +95,45 @@ expect: { showsOf: [{ name: p, shows: "(2,4) (2,4) (2,4) 2 (2,4)" }] }
 ```
 
 ```yaml case
+name: a segment, a polygon and a vector's tail read it
+doenetML: |
+    <setup><coords name="c">(2,4)</coords></setup>
+    <graph><lineSegment name="s" endpoints="$c (0,0)"/><polygon name="g" vertices="$c (0,0) (1,3)"/><vector name="v" tail="$c" head="(3,6)"/></graph>
+    <p name="p">$s.endpoints|$g.vertices|$v.displacement</p>
+expect: { showsOf: [{ name: p, shows: "(2,4), (0,0)|(2,4), (0,0), (1,3)|(1,2)" }] }
+```
+
+```yaml case
+name: three coordinates are a point, a vector and a point of a line of three dimensions
+doenetML: |
+    <setup><coords name="c">(2,4,6)</coords><point name="P">$c</point><vector name="v">$c</vector><line name="l" through="(0,0,0) $c"/></setup>
+    <p>$P $P.z|$v.displacement|$l.points</p>
+expect: { shows: "(2,4,6) 6|(2,4,6)|(0,0,0), (2,4,6)" }
+```
+
+```yaml case
+name: one value is a point of one dimension
+doenetML: <setup><coords name="c">5</coords></setup><p>$c|<point>$c</point></p>
+expect: { shows: "5|5" }
+expectedFailures:
+    cells:
+        ref: "#2989"
+        reason: "an error: a point has two coordinates"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-arity-mismatch at "<point>$c</point>"'
+```
+
+```yaml case
+name: a drag of a point that reads it changes it, and what else reads it
+doenetML: |
+    <setup><coords name="d">(5,6)</coords></setup><graph><point name="Q">$d</point><point name="R">$d</point></graph><p name="p">$d $Q $R</p>
+expect: { showsOf: [{ name: p, shows: "(5,6) (5,6) (5,6)" }] }
+steps:
+    - { do: drag, name: Q, to: [1, 2], expect: { showsOf: [{ name: p, shows: "(1,2) (1,2) (1,2)" }] } }
+```
+
+```yaml case
 name: a coordinate from a slider moves the point, and an input bound to a coordinate changes it
 doenetML: |
     <slider name="a" from="0" to="10" initialValue="1"/><setup><coords name="c">($a,2)</coords><coords name="d">(5,6)</coords></setup><mathInput name="x" bindValueTo="$d.x"/>
@@ -97,3 +143,11 @@ steps:
     - { do: slide, name: a, to: 3, expect: { showsOf: [{ name: p, shows: "(3,2) (3,2)|(5,6) (5,6)" }] } }
     - { do: typeMath, name: x, value: "7", expect: { showsOf: [{ name: p, shows: "(3,2) (3,2)|(7,6) (7,6)" }] } }
 ```
+
+## Open items
+
+- **`$c.x` of what isn't written as a tuple.** The cores differ, and no case checks it: of `(1,2)+(3,4)`, not simplified, it is
+  the whole sum on the JavaScript core and a blank on the cells core; of `5`, it is 5 and an error; of `2,3`, it is 2
+  and a blank.
+- **A `<math>` that extends a coords, with a `simplify` of its own.** The JavaScript core reads the content again, so with
+  `simplify="none"` it is `(1,2)+(3,4)`; the cells core takes the value, `(4,6)`.

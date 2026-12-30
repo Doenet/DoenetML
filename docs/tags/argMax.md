@@ -15,8 +15,8 @@ larger: the argMax of `1 x 3` is `2`.
 
 ```yaml case
 name: the position of the largest item, the first of equal ones
-doenetML: <p><argMax>3 1 4 1 5 9 2 9</argMax> <argMax>7</argMax>|<argMax>1/2 0.3 2/3</argMax> <argMax>0.5 1/2</argMax>|<argMax>1 x 3</argMax></p>
-expect: { shows: "6 1|3 1|2" }
+doenetML: <p><argMax>3 1 4 1 5 9 2 9</argMax> <argMax>7</argMax>|<argMax>1/2 0.3 2/3</argMax> <argMax>0.5 1/2</argMax>|<argMax>1 x 3</argMax> <argMax>1 Infinity 5 Infinity</argMax> <argMax>Infinity x 3</argMax></p>
+expect: { shows: "6 1|3 1|2 2 2" }
 ```
 
 ```yaml case
@@ -30,11 +30,11 @@ expect:
 ```
 
 ```yaml case
-name: texts are ordered by the alphabet, numbers by size, and true comes after false
+name: texts are ordered by their characters, numbers by size, and true comes after false
 doenetML: |
     <setup><list name="l" type="text">pear apple fig</list></setup>
-    <p><argMax>$l</argMax> <argMax type="text">pear apple fig</argMax>|<argMax type="number">9 10</argMax> <argMax type="text">9 10</argMax>|<argMax type="boolean">false true false</argMax></p>
-expect: { shows: "1 1|2 1|2" }
+    <p><argMax>$l</argMax> <argMax type="text">pear apple fig</argMax> <argMax type="text">b a C</argMax>|<argMax type="number">9 10</argMax> <argMax type="text">9 10</argMax>|<argMax type="boolean">false true false</argMax></p>
+expect: { shows: "1 1 1|2 1|2" }
 ```
 
 ```yaml case
@@ -53,6 +53,25 @@ expect: { showsOf: [{ name: p, shows: "1" }] }
 steps:
     - { do: typeMath, name: a, value: "9", expect: { showsOf: [{ name: p, shows: "2" }] } }
     - { do: typeMath, name: a, value: "5", expect: { showsOf: [{ name: p, shows: "1" }] } }
+```
+
+```yaml case
+name: an argMax made from an argMin is an error, as an extend or a copy
+principle: [REFERENCES-2.2, COPIES-2.2]
+doenetML: <setup><argMin name="m">1 2</argMin></setup><p><argMax extend="$m"/>|<argMax copy="$m"/></p>
+expect:
+    shows: "⟦⟧|⟦⟧"
+    diagnostics:
+        - { level: error, marks: <argMax extend="$m"/> }
+        - { level: error, marks: <argMax copy="$m"/> }
+expectedFailures:
+    js:
+        ref: "#5741"
+        reason: "the argMin's result, with no error"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no error at "<argMax extend=\"$m\"/>"'
+            - 'after the load: no error at "<argMax copy=\"$m\"/>"'
 ```
 
 ### argMax.blank: a blank is no largest item, and no items gives 0
@@ -110,3 +129,13 @@ expectedFailures:
             - 'after the load: no warning at "<argMax/>"'
             - 'after the load: unexpected info doenet-i0049 at "<argMax/>"'
 ```
+
+## Open items
+
+These are questions of the `<argMin>` too, and no case checks them.
+
+- **A value that holds a blank,** such as `2+＿`. The JavaScript core takes it as the largest item, and the cells core skips
+  it, as LISTS-2.5 says of a blank.
+- **Items that are all written as blanks,** as in `<argMax><math/></argMax>`: whether that is a warning, as no items is.
+- **A `<choiceInput>` with nothing selected.** It is no item on the JavaScript core, and a blank item, which counts in the
+  position, on the cells core.

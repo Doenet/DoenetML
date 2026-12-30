@@ -8,7 +8,9 @@ What it shares with the other list operators is the principles':
 
 - **Its items** are found as a `<list>`'s are, with one type decided at load, or `type` where it is written, which
   converts an item of another value type (LISTS-2.5). Plain text is maths unless `type` says otherwise (TYPES-2.6).
-- **Which item is smaller** is LISTS-2.5's: by value where both have one, `false` before `true`, and else by their text.
+- **Which item is smaller** is LISTS-2.5's: by value where both have one, an item with a numerical value before one with
+  none, and by their text where neither has one, as a `<sort>` orders texts (an uppercase letter before every lowercase
+  one, sort.ascending). `false` is before `true`.
 - **An input written in it** is an error; a reference to one is its value (REFERENCES-1.3).
 
 ## The position
@@ -21,8 +23,8 @@ where `$m` is smallest. A hidden item counts (LISTS-1.5), and the position chang
 
 ```yaml case
 name: the position of the smallest item, the first of equal ones
-doenetML: <p><argMin>3 1 4 1 5</argMin> <argMin>7</argMin>|<argMin>1/2 0.3 2/3</argMin> <argMin>0.5 1/2</argMin></p>
-expect: { shows: "2 1|2 1" }
+doenetML: <p><argMin>3 1 4 1 5</argMin> <argMin>7</argMin>|<argMin>1/2 0.3 2/3</argMin> <argMin>0.5 1/2</argMin>|<argMin>x 2 -Infinity</argMin> <argMin>x 5 a</argMin></p>
+expect: { shows: "2 1|2 1|3 2" }
 ```
 
 ```yaml case
@@ -51,11 +53,11 @@ expect:
 ```
 
 ```yaml case
-name: texts are ordered by the alphabet, numbers by size, and false comes before true
+name: texts are ordered by their characters, numbers by size, and false comes before true
 doenetML: |
     <setup><list name="l" type="text">pear apple fig</list></setup>
-    <p><argMin>$l</argMin> <argMin type="text">pear apple fig</argMin>|<argMin type="number">3 1 4</argMin>|<argMin type="number">10 9</argMin> <argMin type="text">10 9</argMin>|<argMin type="boolean">true false true</argMin> <argMin><boolean>true</boolean> <boolean>false</boolean></argMin></p>
-expect: { shows: "2 2|2|2 1|2 2" }
+    <p><argMin>$l</argMin> <argMin type="text">pear apple fig</argMin> <argMin type="text">b a C</argMin>|<argMin type="number">3 1 4</argMin>|<argMin type="number">10 9</argMin> <argMin type="text">10 9</argMin>|<argMin type="boolean">true false true</argMin> <argMin><boolean>true</boolean> <boolean>false</boolean></argMin></p>
+expect: { shows: "2 2 3|2|2 1|2 2" }
 ```
 
 ```yaml case
@@ -72,6 +74,36 @@ name: a hidden item counts, and an extend and a copy have the same position
 principle: [LISTS-1.5, REFERENCES-2.4, COPIES-1.1]
 doenetML: <p><argMin name="m"><number>3</number> <number hide>1</number></argMin>|<argMin extend="$m"/>|<argMin copy="$m"/></p>
 expect: { shows: "2|2|2" }
+```
+
+```yaml case
+name: an extend applies its own type to the same items
+principle: REFERENCES-2.4
+doenetML: <p><argMin name="m">10 9</argMin>|<argMin extend="$m" type="text"/></p>
+expect: { shows: "2|1" }
+expectedFailures:
+    js:
+        ref: "#5736"
+        reason: "the type is ignored"
+        fails:
+            - 'after the load: shows'
+```
+
+```yaml case
+name: "a group of several is one item, which can't be compared: an error at the argMin"
+principle: LISTS-2.5
+doenetML: <argMin><group><number>1</number><number>2</number></group><group><number>3</number><number>4</number></group></argMin><p>c</p>
+expect:
+    shows: "⟦⟧ c"
+    diagnostics:
+        - { level: error, marks: <argMin><group><number>1</number><number>2</number></group><group><number>3</number><number>4</number></group></argMin> }
+expectedFailures:
+    js:
+        ref: "#4190"
+        reason: "the groups' components are read as items, with no error"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no error at "<argMin><group><number>1</number><number>2</number></group><group><number>3</number><number>4</number></group></argMin>"'
 ```
 
 ```yaml case
@@ -126,6 +158,19 @@ name: a blank is skipped, and counts in the position
 principle: LISTS-2.5
 doenetML: <p><argMin><math/> <number>3</number> <number>2</number></argMin>|<argMin><number>3</number> <math/></argMin></p>
 expect: { shows: "3|1" }
+```
+
+```yaml case
+name: a reference that names nothing is a blank item, so it counts in the position
+principle: [LISTS-2.5, VALUES-1.2]
+doenetML: <p><argMin>3 $nothing 1</argMin></p>
+expect: { shows: "3⟦⟧", diagnostics: [{ level: error, marks: $nothing }] }
+expectedFailures:
+    js:
+        ref: "#2857"
+        reason: "2: the reference is no item, so it isn't counted"
+        fails:
+            - 'after the load: shows'
 ```
 
 ```yaml case
