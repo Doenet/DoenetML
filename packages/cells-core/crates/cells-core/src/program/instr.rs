@@ -513,8 +513,8 @@ pub enum SymKind {
     /// One bound of a chart's axes as its drawing chooses them (#2960),
     /// as the current core's `xMin`, `yMin`, `xMax` or `yMax`: inputs the
     /// four bounds written (NaN for none), what `bins` lists (the missing
-    /// value for none), then each series' values and its `x`, as lists:
-    /// a series gives `x` where that has entries. The missing value
+    /// value for none), then each series' values and its `x`, as lists,
+    /// the missing value for a series that writes no `x`. The missing value
     /// where it has none ([`crate::program::chart_scale::bounds`]).
     ChartBound {
         /// How it is drawn.

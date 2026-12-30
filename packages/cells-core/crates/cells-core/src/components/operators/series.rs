@@ -34,6 +34,9 @@ component! {
         // How many coordinates its `x` gives; NaN for a series with none,
         // drawn at 1, 2, 3 and so on.
         numX: by_planner { rendered, private },
+        // Its `x` as one math, a list, for the chart around it to read
+        // (#2960); the missing value where it writes none.
+        xValues: by_planner { private },
         styleNumber: by_planner,
         minimum: by_planner,
         quartile1: by_planner,
@@ -144,12 +147,28 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut wiring = ElemWiring::with_list(ty, n);
     // A text is data when it reads as a number (LISTS-2.5).
     let args = operands(ctx, &mut wiring, pieces, PieceKind::Math, false)?;
-    let (mut coordinates, num_x) = match xs {
+    let (mut coordinates, num_x, x_values) = match xs {
         Some(xs) => {
             let (wires, live) = xs.wire(ctx, &mut wiring)?;
-            (wires, Wire::own(live))
+            let ports: Vec<Port> = wires.into_iter().map(|w| wiring.hidden_wire(w)).collect();
+            let mut args = vec![live];
+            args.extend_from_slice(&ports);
+            let listed = Wire::computed(
+                crate::program::OpSpec::Sym(crate::program::SymKind::LiveList {
+                    n: crate::limits::two_bytes(ports.len()),
+                    width: 1,
+                    bracket: crate::sym::Bracketed::None,
+                    kinds: 0,
+                }),
+                args,
+            );
+            (
+                ports.into_iter().map(Wire::own).collect(),
+                Wire::own(live),
+                listed,
+            )
         }
-        None => (Vec::new(), Wire::absent()),
+        None => (Vec::new(), Wire::absent(), Wire::missing()),
     };
     coordinates.resize_with(n, Wire::absent);
     wiring.set_sequence("x", coordinates);
@@ -175,6 +194,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         maximum: stat(Statistic::Maximum),
         outliers: outliers_of(&mut wiring, &args),
         numX: num_x,
+        xValues: x_values,
     };
     let mut entries: Vec<Wire> = args.iter().map(|&p| Wire::own(p)).collect();
     if !trailing {

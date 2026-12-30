@@ -1473,15 +1473,13 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             let written =
                 [v(0), v(1), v(2), v(3)].map(|x| if is_missing(x) { f64::NAN } else { x });
             let bins = numbers(v(4));
-            // A series gives `x` where that lists any.
+            // A series gives `x` where it writes one: none the missing
+            // value.
             let series: Vec<chart_scale::Series> = (5..inputs.len())
                 .step_by(2)
-                .map(|i| {
-                    let x = numbers(v(i + 1));
-                    chart_scale::Series {
-                        values: numbers(v(i)),
-                        x: (!x.is_empty()).then_some(x),
-                    }
+                .map(|i| chart_scale::Series {
+                    values: numbers(v(i)),
+                    x: (!is_missing(v(i + 1))).then(|| numbers(v(i + 1))),
                 })
                 .collect();
             let bound = chart_scale::bounds(kind, &series, written, &bins)[usize::from(which)];

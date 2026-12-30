@@ -1,7 +1,8 @@
 //! The scale a `<chart>` is drawn on, as the current core's drawing
 //! chooses it (`utils/src/prefigure/chart/scale.ts` and `histogram.ts`):
 //! the ticks an axis lands on and the cut points a histogram divides its
-//! data at, which a chart reports back (`binEdges`, `binCounts`, #2960).
+//! data at, which a chart reports back (`binEdges`, `binCounts`, #2960;
+//! the spec is silent on them, #5881).
 //! Each function follows its namesake there, rounding for rounding.
 
 /// How many labeled intervals an axis aims to be divided into.

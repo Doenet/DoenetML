@@ -171,4 +171,18 @@ spec! {
                  "r.xMin" = 0, "r.xMax" = 4, "l.yMax" = 10, "u.value" = "[＿][＿]" }
         diagnostics []
     }
+
+    // A series a repeat makes gives its `x` as one written does (#2960).
+    case "the extents of a line of series a repeat makes" {
+        doenet r#"<chart name="r" type="scatter" decorative>
+                    <repeat for="1 2" valueName="v"><series x="$v 3">4 9</series></repeat>
+                  </chart>
+                  <chart name="n" type="line" decorative>
+                    <repeatForSequence length="2" valueName="v"><series>$v 1 2</series></repeatForSequence>
+                  </chart>
+                  <text name="u">[$n.xMin]</text>"#;
+        expect { "r.xMin" = 0, "r.xMax" = 4, "r.yMin" = 2, "r.yMax" = 10,
+                 "n.yMin" = 0, "n.yMax" = 3, "u.value" = "[＿]" }
+        diagnostics []
+    }
 }

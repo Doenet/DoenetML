@@ -65,16 +65,18 @@ component! {
         yMaxWritten: by_planner { rendered, private },
         // What `bins` lists: a count, or cut points, as one math.
         binsWritten: by_planner { rendered, private },
-        // A histogram's cut points and the count in each bin, as its
-        // drawing chooses them (#2960): empty on any other type.
         // The extents its axes are drawn with, as its drawing chooses
-        // them (#2960): `xMin` and `xMax` only on a numeric horizontal
-        // axis (a histogram's, or a line's or scatter's whose series give
-        // `x`), none on a pie or a chart with no type.
+        // them (#2960; unspecified, #5881): `xMin` and `xMax` only on a
+        // numeric horizontal axis (a histogram's, or a line's or
+        // scatter's whose series give `x`), none on a pie or a chart with
+        // no type.
         xMin: by_planner,
         yMin: by_planner,
         xMax: by_planner,
         yMax: by_planner,
+        // A histogram's cut points and the count in each bin, as its
+        // drawing chooses them (#2960; unspecified, #5881): empty on any
+        // other type.
         binEdges: by_planner { expr_when: binEdges },
         binCounts: by_planner { expr_when: binCounts },
         hide: display,
@@ -618,8 +620,7 @@ fn own_values(wiring: &mut ElemWiring, n: usize) -> Wire {
 /// The extents its axes are drawn with (#2960), `[xMin, yMin, xMax,
 /// yMax]`, on a chart of `type` of the `<series>` `series` or, with none,
 /// its own values `values` (a list), `bins` written and `written` the extents asked
-/// for ([`SymKind::ChartBound`]); none on a pie or with no type, nor on a
-/// line or scatter with a series a repeat makes, whose `x` isn't read.
+/// for ([`SymKind::ChartBound`]); none on a pie or with no type.
 fn axis_bounds(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
@@ -669,35 +670,13 @@ fn axis_bounds(
                     "a <chart>'s series that is no <series>".into(),
                 ));
             };
-            let prop = |ctx: &mut PlanCtx<'_, '_>, name: &str| {
-                ctx.ref_prop(p, name)
-                    .ok_or_else(|| Error::Unsupported(format!("a <chart>'s series with no {name}")))
-            };
             let values = numbers_of_attribute(ctx, wiring, vec![piece])?;
             args.push(wiring.hidden_wire(values));
-            // Its `x`, where it is written: as text, or by a reference on
-            // a series written as one. A series a repeat makes isn't looked
-            // at, so a line's or scatter's extents are blank with one.
-            let x = match ctx.ref_attr_written(p, "x") {
-                Some(None) => Wire::missing(),
-                Some(Some(_)) => {
-                    let x = prop(ctx, "x")?;
-                    numbers_of_attribute(ctx, wiring, vec![ListPiece::Reference(x)])?
-                }
-                None if ctx.ref_written_alone(p) => {
-                    let x = prop(ctx, "x")?;
-                    numbers_of_attribute(ctx, wiring, vec![ListPiece::Reference(x)])?
-                }
-                None if kind == ChartKind::Point => {
-                    return Ok([
-                        Wire::missing(),
-                        Wire::missing(),
-                        Wire::missing(),
-                        Wire::missing(),
-                    ]);
-                }
-                None => Wire::missing(),
-            };
+            // Its `x` as one list, the missing value where it writes none.
+            let x = ctx
+                .with_private_prop(p, ComponentType::Series, "xValues")
+                .ok_or_else(|| Error::Unsupported("a <chart>'s series with no x".into()))?;
+            let x = Wire::from(Source::reference(x));
             args.push(wiring.hidden_wire(x));
         }
     }
