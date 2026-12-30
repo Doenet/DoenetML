@@ -1559,6 +1559,29 @@ impl Reader<'_> {
                 content.push(n);
                 continue;
             }
+            // Among math members, a `<list>` writing no attribute, of text
+            // and references alone, is what it holds (a `<controlVectors>`'s
+            // `<list>$v1 $v2</list>`, #2995). One with attributes is no
+            // member, an error below.
+            if decl.kind == ChildrenKind::Math
+                && tag == "list"
+                && d.attrs(n).next().is_none()
+                && d.children(n)
+                    .iter()
+                    .all(|&c| d.kind(c) != NodeKind::Element)
+                && !decl
+                    .groups
+                    .iter()
+                    .any(|g| g.types.iter().any(|k| k.def().tags.contains(&tag)))
+            {
+                content.extend(
+                    d.children(n)
+                        .iter()
+                        .copied()
+                        .filter(|&c| !self.is_not_content(c)),
+                );
+                continue;
+            }
             let member = self.parse_member(ar, t, scope, n, decl, None)?;
             // A choice made with `extend` or `copyWithState` is an error at
             // it, boxed before its input, and no choice of it (ANSWERS-2.2).
