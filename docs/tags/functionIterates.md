@@ -26,7 +26,8 @@ no `function` is (functionIterates.function). An iterate at which the function
 isn't defined (outside its `domain`, function.domain) is a blank (VALUES-1.2), and the iterates
 after it are the function applied to that blank, which VALUES-2.3 decides: a function's formula
 holds the blank as a part (`2 ＿` for `2x`), and a numerical function (`symbolic="false"`) gives a
-blank. Read as numbers, in a number list or a `<number>`, each of them is a blank (VALUES-2.3).
+blank. From an initial value with a symbol in it, a numerical function's iterates are `NaN` (evaluate.symbolic).
+Read as numbers, in a number list or a `<number>`, each of them is a blank (VALUES-2.3).
 
 ```yaml case
 name: the iterates, the final iterate, and with the initial value
@@ -86,6 +87,33 @@ expectedFailures:
         reason: "a numerical function evaluated at a blank is NaN"
         fails:
             - "after the load: p shows"
+```
+
+```yaml case
+name: a numerical function's iterates from an initial value with a symbol in it are NaN
+principle: [functionIterates.iterates, evaluate.symbolic]
+doenetML: |
+    <mathInput name="u" prefill="(2,1)"/>
+    <setup><function name="f" variables="x y" symbolic="false">(x y, x+y)</function><function name="g" symbolic="false">2x</function></setup>
+    <p name="p"><functionIterates function="$f" initialValue="$u" numIterates="3"/></p><p name="q"><functionIterates function="$g" initialValue="a" numIterates="2"/></p>
+expect:
+    showsOf: [{ name: p, shows: "(2, 3), (6, 5), (30, 11)" }, { name: q, shows: "NaN, NaN" }]
+    diagnostics: [{ level: info, marks: 'function="$f"' }]
+steps:
+    - { do: typeMath, name: u, value: "(2,1a)", expect: { showsOf: [{ name: p, shows: "(NaN, NaN), (NaN, NaN), (NaN, NaN)" }] } }
+expectedFailures:
+    js:
+        ref: "#5841, #3949"
+        reason: "blanks, not NaN; no info at load where a reader could cause it"
+        fails:
+            - "after the load: q shows"
+            - 'no info at "function=\"$f\""'
+    cells:
+        ref: "#5841, #5180"
+        reason: "blanks, not NaN; no info at load where a reader could cause it"
+        fails:
+            - "after the load: q shows"
+            - 'no info at "function=\"$f\""'
 ```
 
 ```yaml case

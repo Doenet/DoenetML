@@ -764,7 +764,8 @@ function.constrain-to), and with several objects in it, the nearest of them. `<c
 leaves a point inside the object where it is, and puts one outside at the nearest point of the
 object's edge. `<constrainToGraph/>` holds the point inside the graph's bounds, a `buffer` (0.01 by
 default) of the graph's width or height in from each edge: in a graph from -10 to 10, no farther
-right than 9.8. Several constraints apply in the order written, each to where the one before put the
+right than 9.8. A constraint is evaluated where its point is written: an extend of the point in another graph
+is at the source's place, held by the source's graph and not by its own (#3332). Several constraints apply in the order written, each to where the one before put the
 point. A constraint's attributes may come from other values, and when they change the point moves at
 once. When the object a point is constrained to moves, the constraint applies again to the point's
 own coordinates, where it was written or where a drag last left it (point.drag-constrained), not to
@@ -1213,6 +1214,30 @@ steps:
           references:
               - { ref: $A.x, value: 9.8 }
               - { ref: $A.y, value: 3 }
+```
+
+```yaml case
+name: a constraint to a graph holds an extend in a larger graph where it holds the point, with a buffer or not
+principle: [point.constraints, point.reference]
+doenetML: |
+    <graph>
+      <point name="A">(1,2)<constrainToGraph/></point>
+      <point name="C">(3,4)<constrainToGraph buffer="0.025"/></point>
+    </graph>
+    <graph xMin="-20" xMax="20" yMin="-20" yMax="20"><point name="B" extend="$A"/><point name="D" extend="$C"/></graph>
+expect: { renders: { A: { coords: [1, 2] }, B: { coords: [1, 2] }, C: { coords: [3, 4] }, D: { coords: [3, 4] } } }
+steps:
+    - { do: drag, name: A, to: [105, 3], expect: { renders: { A: { coords: [9.8, 3] }, B: { coords: [9.8, 3] } } } }
+    - { do: drag, name: B, to: [-17, 18], expect: { renders: { A: { coords: [-9.8, 9.8] }, B: { coords: [-9.8, 9.8] } } } }
+    - { do: drag, name: C, to: [-30, 11], expect: { renders: { C: { coords: [-9.5, 9.5] }, D: { coords: [-9.5, 9.5] } } } }
+    - { do: drag, name: D, to: [56, -91], expect: { renders: { C: { coords: [9.5, -9.5] }, D: { coords: [9.5, -9.5] } } } }
+expectedFailures:
+    js:
+        ref: "#3332"
+        reason: "the extend is held by its own graph"
+        fails:
+            - "after step 2 (drag): renders B: coords"
+            - "after step 4 (drag): renders D: coords"
 ```
 
 ```yaml case

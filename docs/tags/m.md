@@ -282,7 +282,8 @@ expect: { shows: "a true hi \\beta" }
 
 **Statement.** A `<mathInput>` or a `<textInput>` written in an `<m>` is drawn in the math (how a
 `<choiceInput>` is drawn is open): while it is empty, the LaTeX has a blank in its place, and once
-it is filled, its value; cleared, it is a blank again. `$m.latex` holds the value of each input and
+it is filled, its value; cleared, it is a blank again. An inline `<choiceInput>` puts a blank in the LaTeX
+until a choice is chosen, and then that choice. `$m.latex` holds the value of each input and
 reference in it. An `<m>` is a value (VALUES-1.5), so a hidden input or math written in it still
 takes part in it (INHERITANCE-1.12): a filled hidden input's value goes in, and an empty one leaves
 a blank. A `<shortDescription>` in the input changes nothing drawn.
@@ -302,6 +303,18 @@ doenetML: <m name="a">x = <mathInput name="mi"/></m><p>{$a.latex}</p>
 expect: { shows: "x = ＿ {x = \\underline{\\hspace{2em}}}" }
 steps:
     - { do: typeMath, name: mi, value: "5", expect: { shows: "x = 5 {x = 5}" } }
+```
+
+```yaml case
+# Pinning: both cores agree. How the choice input is drawn in the math is open.
+name: an inline choice input is a blank until a choice is chosen, then that choice
+doenetML: |
+    <m name="a">x = <choiceInput inline name="c"><shortDescription>x</shortDescription><choice>1</choice><choice>2</choice></choiceInput></m>
+    <m name="b">y = <choiceInput inline preselectChoice="2"><shortDescription>y</shortDescription><choice>1</choice><choice>2</choice></choiceInput></m>
+    <p name="p">{$a.latex} {$b.latex} {$b.text}</p>
+expect: { showsOf: [{ name: p, shows: '{x = \underline{\hspace{2em}}} {y = 2} {y = 2}' }] }
+steps:
+    - { do: choose, name: c, index: 1, expect: { showsOf: [{ name: p, shows: "{x = 1} {y = 2} {y = 2}" }] } }
 ```
 
 ```yaml case
@@ -391,5 +404,6 @@ expect: { shows: "x^2+y\\frac{1}{2}x^2x² + y; 1/2; x²; a x² + y b" }
 These are not decided, so no case pins them:
 - **`$m.text` for LaTeX that doesn't read as a math** (`\approx`, a chain of `\div`): `text` is
   pinned only for LaTeX that reads as a math.
-- **A `<choiceInput>` inside an `<m>`**: how it is drawn in the math. On both cores an
-  inline one is a blank there until the reader chooses, then the choice.
+- **A `<choiceInput>` inside an `<m>`**: how it is drawn in the math, and what one that isn't `inline`
+  gives. On the JavaScript core that one isn't shown, with a warning at it (`doenet-w0125`); on the
+  cells core it is a blank, with no diagnostic.

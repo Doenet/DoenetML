@@ -78,6 +78,24 @@ expect:
 ```
 
 ```yaml case
+name: the values are read by an index, one past the last is an error, and a sum adds them
+principle: [chart.values, PROPERTIES-1.5, DIAGNOSTICS-2.7]
+doenetML: |
+    <chart name="c" type="bar" categories="N S E W"><shortDescription>Four bars</shortDescription>41 63 18 78</chart>
+    <p name="p">$c.values[1] $c.values[2] [$c.values[9]] <sum>$c.values</sum></p>
+expect:
+    showsOf: [{ name: p, shows: "41 63 [⟦⟧] 200" }]
+    diagnostics: [{ level: error, marks: "$c.values[9]" }]
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a literal index past a fixed end is a silent blank"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "$c.values[9]"'
+```
+
+```yaml case
 name: the values follow a number the reader enters
 doenetML: |
     <mathInput name="mi" prefill="4"/>

@@ -1621,6 +1621,19 @@ expect: { shows: NaN }
 ```
 
 ```yaml case
+name: a computation with no one value, 0/0, 0^0, and with infinities one over another, less another, times 0 or as a power, is NaN, and so is what is computed from it
+doenetML: |
+    <p><number>-0/0</number> <number>0^0</number> <number>Infinity/Infinity</number> <number>Infinity-Infinity</number> <number>0*Infinity</number> <number>Infinity^0</number> <number>1^Infinity</number> <number><math>0/0</math></number> <number><number>0^0</number>^0</number></p>
+expect: { shows: NaN NaN NaN NaN NaN NaN NaN NaN NaN }
+expectedFailures:
+    cells:
+        ref: "#5840"
+        reason: "NaN to the power 0 is 1"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
 name: an angle whose measure nothing gives is a blank
 doenetML: <angle/><p>end</p>
 expect: { shows: ＿ end }
