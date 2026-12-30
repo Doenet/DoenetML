@@ -155,6 +155,36 @@ steps:
     - { do: typeMath, name: i, value: "z", expect: { showsOf: [{ name: p, shows: "x z|2 x z^{2}" }] } }
 ```
 
+```yaml case
+name: a reference beside a derivative
+doenetML: |
+    <number name="k">4</number>
+    <p name="p"><math>dy/dx = $k</math>|<math>$k dy/dx</math>|<math>$k + dy/dx</math>|<math>d^2y/dx^2 = $k</math></p>
+    <p name="q"><math format="latex">\frac{dy}{dx} = $k</math>|<math format="latex">$k\frac{dy}{dx}</math></p>
+    <mathInput name="i"/>
+    <answer name="a"><award><when>$i = $k dy/dx</when></award></answer>
+    <p name="r">$a.creditAchieved</p>
+expect:
+    showsOf: [{ name: p, shows: '\frac{dy}{dx} = 4|4 \frac{dy}{dx}|4 + \frac{dy}{dx}|\frac{d^2y}{dx^2} = 4' }, { name: q, shows: '\frac{dy}{dx} = 4|4 \frac{dy}{dx}' }]
+steps:
+    - { do: typeMath, name: i, value: '4\frac{dy}{dx}', expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: r, shows: "1" }] } }
+expectedFailures:
+    cells:
+        ref: "#5215"
+        reason: "a math with a reference and a derivative is refused"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - 'after the load: unexpected error cells-bad-math at "<math>'
+            - 'after the load: unexpected error cells-unsupported at "<math format=\"latex\">'
+            - 'after the load: unexpected error cells-bad-math at "<when>'
+            - 'after step 1 (typeMath): unexpected error cells-bad-math at "<math>'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<math format=\"latex\">'
+            - 'after step 1 (typeMath): unexpected error cells-bad-math at "<when>'
+            - "after step 2 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
+```
+
 ### math.notation: text notation
 
 **Statement.** In text notation (`format="text"`, the default): `+`, `-`, `*` and `/`; `^` for a
@@ -338,6 +368,22 @@ expectedFailures:
             - 'after the load: r shows'
             - 'after the load: no error at "format=\"new1\""'
             - 'after the load: no error at "format=\"new2\""'
+```
+
+```yaml case
+name: a reference after a plus-minus, and in the subscript of an overlined or arrowed letter
+doenetML: |
+    <number name="k">4</number>
+    <p name="p"><math format="latex">\pm $k</math>|<math format="latex">\overline{x}_{$k}</math>|<math format="latex">\vec{x}_{$k}</math></p>
+expect:
+    showsOf: [{ name: p, shows: '\pm 4|\overline{x}_{4}|\vec{x}_{4}' }]
+expectedFailures:
+    cells:
+        ref: "#5216"
+        reason: "LaTeX with a reference there is refused"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error cells-unsupported at "<math format=\"latex\">'
 ```
 
 ### math.split-symbols: a word is the product of its letters, unless `splitSymbols="false"`

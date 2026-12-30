@@ -1408,6 +1408,7 @@ const DEFAULT_GRAPH = {
     yLabelPosition: "top",
     yLabelAlignment: "left",
     grid: "none",
+    renderer: "doenet",
     border: true,
     navigable: true,
     navigationBar: true,
@@ -1423,6 +1424,13 @@ const DEFAULT_GRAPH = {
 describe("describeGraph", () => {
     it("describes the default graph alike from the JavaScript core's props and the cells core's", () => {
         expect(describeGraph(JS_GRAPH)).toEqual(DEFAULT_GRAPH);
+        expect(
+            describeGraph({ ...JS_GRAPH, renderer: "prefigure" }),
+        ).toMatchObject({
+            renderer: "prefigure",
+            navigable: false,
+            navigationBar: false,
+        });
         // The cells core sends no short description (#3345): not sent.
         expect(describeGraph(CELLS_GRAPH)).toEqual({
             ...DEFAULT_GRAPH,
