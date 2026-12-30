@@ -315,10 +315,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#5257"
-        reason: "drawn nowhere"
+        reason: "the function itself is drawn nowhere"
         fails:
             - "after the load: renders f: passesThrough"
-            - "after the load: renders c: passesThrough"
 ```
 
 ```yaml case
