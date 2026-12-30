@@ -3236,15 +3236,18 @@ the attribute read as not written that a type mix has:
   tag, a side of a comparison among them, or a label, or as a function's argument (among the items of
   a list or an operator: LISTS-2.5 and LISTS-2.8). It is marked at the reference, or at the component
   written there. A container, such as a `<p>`, is a type mismatch (REFERENCES-1.3);
-- **content read as a boolean that can't be:** in a `<boolean>`, a `<when>`, a logic tag such as
-  `<and>` or an entry of a list of booleans, a word or a symbol that isn't `true` or `false`, alone or in an expression (`hello`, `not x`, `x + 1`), or content that doesn't parse (`(true`). What
-  can't be read isn't true, so `hello` is `false` and `not x` is `true`. It is marked at the tag. An expression of numbers alone (`2*3`) is a number, a type mix;
+- **a word or a symbol that isn't `true` or `false`, read as a boolean:** in a `<boolean>`, a `<when>`,
+  a logic tag such as `<and>` or an entry of a list of booleans, alone or in an expression (`hello`,
+  `not x`, `x + 1`). It isn't true, so `hello` is `false` and `not x` is `true`. It is marked at the
+  tag. An expression of numbers alone (`2*3`) is a number, a type mix;
 - **ordering a text against a number or a math** (`<`, `>`, `≤`, `≥`), marked at the text;
 - **award content of another type than its input,** which can never earn credit: ANSWERS-1.3;
 - **one value compared with, or ordered against, a list of several:** LISTS-1.7.
 
 Content that can't be read stays a warning where it leaves a blank, as `<math>@</math>` does: the
-blank shows that something is missing. A `<boolean>` has no blank. It shows `false`, as if it worked.
+blank shows that something is missing. A word in a `<boolean>` leaves no blank. It shows `false`, as
+if it worked. Content that doesn't parse in a `<boolean>` or a `<when>` (`(true`, `true or`) is `false`
+with a warning (boolean.content); whether it should be an error is open (#3540).
 A blank in a side of a comparison (`2+ = 3`), or in the math an award holds (`x^`), is a math's, and
 follows the `<math>` rule: a warning (boolean.written-blanks, answer.compare). Unbalanced brackets
 among the operands of a logic tag, or the entries of a list of booleans, are ignored, a warning
@@ -3711,16 +3714,15 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a math that can't be read is a warning, as its blank shows, and a boolean or a when that can't be is an error
+name: a math that can't be read is a warning, as its blank shows, and a word in a boolean or a when is an error
 principle: DIAGNOSTICS-2.1
 doenetML: |
-    <p name="p"><math>@</math>|<boolean>@</boolean>|<boolean>hello</boolean></p>
+    <p name="p"><math>@</math>|<boolean>hello</boolean></p>
     <answer name="a"><award><when>hello</when></award></answer>
 expect:
-    shows: "＿|false ⟦⟧|false ⟦⟧ [answer] ⟦⟧"
+    shows: "＿|false ⟦⟧ [answer] ⟦⟧"
     diagnostics:
         - { level: warning, marks: <math>@</math> }
-        - { level: error, marks: <boolean>@</boolean> }
         - { level: error, marks: <boolean>hello</boolean> }
         - { level: error, marks: <when>hello</when> }
 expectedFailures:
@@ -3730,7 +3732,6 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'no warning at "<math>@</math>"'
-            - 'no error at "<boolean>@</boolean>"'
             - 'no error at "<boolean>hello</boolean>"'
             - 'no error at "<when>hello</when>"'
     cells:
@@ -3738,10 +3739,8 @@ expectedFailures:
         reason: "a warning, with no error box"
         fails:
             - 'after the load: shows'
-            - 'no error at "<boolean>@</boolean>"'
             - 'no error at "<boolean>hello</boolean>"'
             - 'no error at "<when>hello</when>"'
-            - 'unexpected warning cells-bad-math at "<boolean>@</boolean>"'
             - 'unexpected warning doenet-w0203 at "<boolean>hello</boolean>"'
             - 'unexpected warning doenet-w0203 at "<when>hello</when>"'
 ```

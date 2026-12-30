@@ -50,13 +50,14 @@ spaces around it (VALUES-1.4: they are keywords), or a condition: a comparison (
 logic over booleans (boolean.logic). A `<boolean>` with no content, or only spaces, is `false`. A
 `<boolean>` written as its whole content is its value, and so is a reference to one (VALUES-1.1). A
 `<group>` in it is read as its content (REFERENCES-1.3).
-Content that doesn't parse (`x = `, `and true`, `(true`, `true or`) is `false`, with an error at the
-`<boolean>`, and so is a word or a symbol that isn't `true` or `false` (`hello`, `x`, `ture`):
-`false` doesn't show that it can't be read, as a math's blank does (VALUES-1.4). Two booleans with
-nothing between them, written in place (`<boolean>true</boolean><boolean>false</boolean>`) or by
-reference (`$a$b`), are read as a product, and each boolean as an operand is a type mix, so the
-`<boolean>` is `false`, with an error at each of them (VALUES-1.4). Such a pair compared with a
-value (`$a$b = true`) is no value, so the comparison is `false` (VALUES-1.3), with the same errors.
+Content that doesn't parse (`x = `, `and true`, `(true`, `true or`) is `false`, with a warning at
+the `<boolean>`, as a math written that doesn't parse is (VALUES-1.3); it isn't an error. A word or
+a symbol that isn't `true` or `false` (`hello`, `x`, `ture`) is `false`, with an error
+(VALUES-1.4). Two booleans with nothing between them, written in place
+(`<boolean>true</boolean><boolean>false</boolean>`) or by reference (`$a$b`), are read as a product,
+and each boolean as an operand is a type mix, so the `<boolean>` is `false`, with an error at each
+of them (VALUES-1.4). Such a pair compared with a value (`$a$b = true`) is no value, so the
+comparison is `false` (VALUES-1.3), with the same errors.
 
 ```yaml case
 name: true and false in any case, with spaces around them
@@ -82,38 +83,25 @@ expect:
 ```
 
 ```yaml case
-name: content that doesn't parse is false, with an error at the boolean
+name: content that doesn't parse is false, with a warning at the boolean
 doenetML: <p><boolean>x = </boolean>|<boolean>and true</boolean>|<boolean>(true</boolean>|<boolean>true or</boolean>|<boolean>true</boolean>|<boolean>x = y</boolean></p>
 expect:
-    shows: "false ⟦⟧|false ⟦⟧|false ⟦⟧|false ⟦⟧|true|false"
+    shows: "false|false|false|false|true|false"
     diagnostics:
-        - { level: error, marks: "<boolean>x = </boolean>" }
-        - { level: error, marks: <boolean>and true</boolean> }
-        - { level: error, marks: <boolean>(true</boolean> }
-        - { level: error, marks: <boolean>true or</boolean> }
+        - { level: warning, marks: "<boolean>x = </boolean>" }
+        - { level: warning, marks: <boolean>and true</boolean> }
+        - { level: warning, marks: <boolean>(true</boolean> }
+        - { level: warning, marks: <boolean>true or</boolean> }
 expectedFailures:
     js:
-        ref: "#3311, #3540"
-        reason: "no error, and no error box, and `true or` is true"
+        ref: "#3540"
+        reason: "no warning, and `true or` is true"
         fails:
-            - 'after the load: shows'
-            - 'no error at "<boolean>x = </boolean>"'
-            - 'no error at "<boolean>and true</boolean>"'
-            - 'no error at "<boolean>(true</boolean>"'
-            - 'no error at "<boolean>true or</boolean>"'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'after the load: shows'
-            - 'no error at "<boolean>x = </boolean>"'
-            - 'no error at "<boolean>and true</boolean>"'
-            - 'no error at "<boolean>(true</boolean>"'
-            - 'no error at "<boolean>true or</boolean>"'
-            - 'unexpected warning cells-bad-math at "<boolean>x = </boolean>"'
-            - 'unexpected warning cells-bad-math at "<boolean>and true</boolean>"'
-            - 'unexpected warning cells-bad-math at "<boolean>(true</boolean>"'
-            - 'unexpected warning cells-bad-math at "<boolean>true or</boolean>"'
+            - "after the load: shows"
+            - 'after the load: no warning at "<boolean>x = </boolean>"'
+            - 'after the load: no warning at "<boolean>and true</boolean>"'
+            - 'after the load: no warning at "<boolean>(true</boolean>"'
+            - 'after the load: no warning at "<boolean>true or</boolean>"'
 ```
 
 ```yaml case

@@ -1446,8 +1446,8 @@ What the author wrote decides the level:
 | ----------------------------------------------------------------------------------------------- | ---------------------------------- |
 | A tag, a name or an attribute that doesn't exist, or an attribute value the attribute can't use | error                              |
 | A tag without an attribute it can't work without                                                | error, at the tag                  |
-| What can never work, whatever the values, as VALUES-1.4 lists: a value of one type where another is read, a component with no value read as one, a text ordered against a number, one value compared with a list of several, award content of another type than its input | error |
-| Content inside a tag that can't be read, such as `<math>@</math>`                               | warning, with a blank there; in a `<boolean>`, which shows no blank, an error |
+| What can never work, whatever the values, as VALUES-1.4 lists: a value of one type where another is read, a component with no value read as one, a word read as a boolean, a text ordered against a number, one value compared with a list of several, award content of another type than its input | error |
+| Content inside a tag that can't be read, such as `<math>@</math>`                               | warning, with a blank there        |
 | A tag without content it needs                                                                  | warning, at the tag                |
 | Something valid that is ignored or does nothing, such as a fourth vertex of a triangle          | warning, at what is ignored        |
 | A child that a later one of its kind always replaces, as the first of two titles (REFERENCES-1.7) | info, at the child replaced       |
@@ -1457,7 +1457,7 @@ An attribute value and content that can't be read differ because of what the aut
 that can't be read leaves a blank where it is, which shows. A bad attribute leaves a tag that looks
 as if it worked, so without an error box it is easy to miss. So `<point>[5,6]</point>` is a warning,
 and `vertices="(1,2) [5,6] (7,8)"` on a `<polygon>` an error. What can never work is an error in
-both (VALUES-1.4), and so is content a `<boolean>` can't read: it shows `false`, as if it worked.
+both (VALUES-1.4), and so is a word in a `<boolean>`: it shows `false`, as if it worked.
 
 What can never work is judged by what the DoenetML fixes whatever the values are: types, and what is
 written as text. Where another value in the same place would work, it is a warning, or an info when the
