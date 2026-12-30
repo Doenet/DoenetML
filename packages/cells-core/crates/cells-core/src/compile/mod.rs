@@ -1282,6 +1282,16 @@ fn plan_and_check<T>(
                         Error::AtNode { mark, error } => {
                             errors.push(Diagnostic::error(Some(*mark), error));
                         }
+                        // A cycle among them, as one alone (a loop inside
+                        // a container that is on one too, #5130).
+                        Error::CycleAt { marks, boxes, .. } => {
+                            boxed.extend(boxes.iter().copied());
+                            cycle_boxed.extend(node);
+                            cycle_boxed.extend(boxes.iter().copied());
+                            for &m in marks {
+                                errors.push(Diagnostic::error(Some(m), e));
+                            }
+                        }
                         e => errors.push(Diagnostic::error(node, e)),
                     }
                 }

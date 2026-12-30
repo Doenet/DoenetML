@@ -84,3 +84,20 @@ fn a_collect_that_gathers_what_shows_it_is_marked_at_each_reference_on_the_loop(
         ]
     );
 }
+
+#[test]
+fn a_setting_reading_its_own_inside_a_container_whose_setting_does_is_marked_too() {
+    let found = marked(
+        r#"<group name="g" fixed="$g.fixed"><number name="h" fixed="$h.fixed">1</number></group>
+<group name="i" hide="$i.hidden"><number name="j" hide="$j.hidden">1</number></group><p>end</p>"#,
+    );
+    assert_eq!(
+        found,
+        [
+            "Circular dependency involving component 'g.fixed'. (at `$g.fixed`)",
+            "Circular dependency involving component 'h.fixed'. (at `$h.fixed`)",
+            "Circular dependency involving component 'i.hide'. (at `$i.hidden`)",
+            "Circular dependency involving component 'j.hide'. (at `$j.hidden`)",
+        ]
+    );
+}

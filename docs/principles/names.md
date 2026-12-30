@@ -5484,13 +5484,6 @@ expect:
         - { level: error, marks: $h.fixed }
         - { level: error, marks: $i.hidden }
         - { level: error, marks: $j.hidden }
-expectedFailures:
-    cells:
-        ref: "#5130"
-        reason: "one that reads its own in a container that does has none"
-        fails:
-            - 'after the load: no error at "$h.fixed"'
-            - 'after the load: no error at "$j.hidden"'
 ```
 
 ```yaml case
