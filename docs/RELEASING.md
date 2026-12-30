@@ -139,6 +139,9 @@ performance work.
    must become `patch` here. CI enforces this (`check-changeset-bumps.mjs`); a
    `minor` on the maintenance line would compute the next line's version and
    collide with `main`.
+
+   A fix to `@doenet/v06-to-v07` has no changeset on `main`, which doesn't publish
+   it. Write one in the backport PR.
 4. Merge, let the `changeset-release/0.7` version PR accumulate, and release when
    there is enough to warrant one.
 

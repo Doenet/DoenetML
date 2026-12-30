@@ -48,13 +48,15 @@ So `@doenet/i18n`, `@doenet/utils`, `@doenet/parser`, `@doenet/ui-components`, `
 
 Don't infer "never published" from `"private": true` alone, and don't infer "published" from its absence. Most packages in this repo — including every published one (`@doenet/doenetml`, `@doenet/standalone`, `@doenet/doenetml-iframe`, `@doenet/doenetml-headless`, `@doenet/prefigure`) — carry `"private": true` at the root and are published anyway, because their Vite build runs `scripts/transform-package-json.ts` to emit a `dist/package.json` with no `private` flag at all.
 
-**The reliable signal** is where the package is published from. It appears in the publish targets in `.github/workflows/publish.yml` (`npm run build -w packages/doenetml -w packages/standalone -w packages/doenetml-iframe -w packages/doenetml-headless`, plus `@doenet/vscode-extension`), or has a publish workflow of its own (`publish-prefigure.yml`).
+**The reliable signal** is where the package is published from. It appears in the publish targets in `.github/workflows/publish.yml` (`npm run build -w packages/doenetml -w packages/standalone -w packages/doenetml-iframe -w packages/doenetml-headless`, plus `@doenet/vscode-extension`, which publishes `doenet-vscode-extension`), or has a publish workflow of its own (`publish-prefigure.yml`).
+
+`publish-doenetml-to-pretext-python.yml` is the exception. It publishes a Python wheel to PyPI, versioned from `@doenet/doenetml`, so `doenetml-to-pretext-python` is never listed.
 
 A build step isn't a signal. Every published npm package's `vite.config.ts` runs `scripts/transform-package-json.ts`, but so does that of `@doenet/v06-to-v07`, which `main` no longer publishes.
 
 Check the workflows before adding an unfamiliar package to a changeset — the enumeration above is a convenience, and new packages land as internal by default.
 
-`@doenet/v06-to-v07` is no longer published from `main` and is not in the group. The `0.7` branch still publishes it, so a converter fix needs a changeset only there.
+`@doenet/v06-to-v07` is no longer published from `main` and is not in the group. The `0.7` branch still publishes it, so a converter fix needs a changeset only there. Nothing on `main` bundles it, so don't list `@doenet/doenetml` for one either.
 
 ## Which packages to list
 
