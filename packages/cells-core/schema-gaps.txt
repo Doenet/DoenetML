@@ -104,8 +104,6 @@ ionicCompound@symbol               #2866  accepted: the current core declares it
 matrix@unordered                   #2866  accepted: the current core ignores it, its $m.unordered always false
 matrix.x                           #2866  accepted: LISTS-1.3, a matrix has no coordinates
 matrix.y                           #2866  accepted: LISTS-1.3, a matrix has no coordinates
-option@selectForVariants           #3900  read by the select of an <option copy>
-option@selectWeight                #3900  read by the select of an <option copy>
 parabola@flipFunction              #5111  accepted: DIAGNOSTICS-2.8, a parabola has no flipFunction (docs/tags/parabola.md)
 parabola.flipFunction              #5111  accepted: DIAGNOSTICS-2.8, a parabola has no flipFunction (docs/tags/parabola.md)
 periodicSet@assumptions            #2866  loud: refused where written; to wire under a full simplify (orchestrator, C5)
@@ -125,4 +123,3 @@ wrapNumberPeriodic.assumptions     #2866  accepted: a number-valued operator, wh
 wrapNumberPeriodic.x               #2866  accepted: LISTS-1.3, a number has no coordinates
 wrapNumberPeriodic.y               #2866  accepted: LISTS-1.3, a number has no coordinates
 
-hasSameFactoring@numSignErrorsMatched #2866  refused: the current core compares by it, not modelled in its factoring here (has_same_factoring.rs)

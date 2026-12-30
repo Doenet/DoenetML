@@ -349,6 +349,10 @@ const READ_BY_NAME: &[(&str, &[&str])] = &[
         ],
     ),
     ("select", &["numToSelect", "withReplacement", "type"]),
+    // How often a select picks an option, and for which variants, read by
+    // the select it is in, or the one an `<option copy>` is in
+    // (compile/stages/outline/choice.rs, variants.rs).
+    ("option", &["selectWeight", "selectForVariants"]),
     ("group", &["rendered"]),
     ("sampleRandomNumbers", &["variantDeterminesSeed"]),
     ("samplePrimeNumbers", &["variantDeterminesSeed"]),
