@@ -4215,6 +4215,14 @@ shape-reader-can-unmake =
        *[other] A reader can drag the two points this `<line>` goes through to one place, where they make no line: while they are there, the line is blank.
     }
 
+# A circle's radius reads its own center or through points, which a reader
+# can drag; $through is `true` where it has points to go through.
+radius-follows-drag =
+    { $through ->
+        [true] `radius` is read from where a reader can drag this circle. While that makes it negative, it is read as not written, and while it is too small for the points the circle goes through, there is no circle.
+       *[other] `radius` is read from where a reader can drag this circle. While that makes it negative, it is read as not written.
+    }
+
 # $componentType is the tag, such as `point`.
 coords-overridden-now = `x` and `y` give every coordinate of this `<{ $componentType }>` now, so `coords`, which is read from what a reader enters, isn't used unless it gives more coordinates.
 

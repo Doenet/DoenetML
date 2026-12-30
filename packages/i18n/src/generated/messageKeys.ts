@@ -947,6 +947,7 @@ export type MessageKey =
     | "graph-bounds-cross"
     | "position-from-input"
     | "shape-reader-can-unmake"
+    | "radius-follows-drag"
     | "coords-overridden-now"
     | "chart-value-from-input"
     | "graph-bounds-may-cross"
@@ -2018,6 +2019,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "graph-bounds-cross",
     "position-from-input",
     "shape-reader-can-unmake",
+    "radius-follows-drag",
     "coords-overridden-now",
     "chart-value-from-input",
     "graph-bounds-may-cross",

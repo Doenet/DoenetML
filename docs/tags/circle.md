@@ -174,16 +174,6 @@ expectedFailures:
             - "after step 7 (drag): renders c: center"
             - "after step 7 (drag): renders c: radius"
             - "after step 11 (reload): renders a: radius"
-    cells:
-        ref: "#5486, #5180"
-        reason: "below 0 the radius is 0, and no info where a reader could make it negative"
-        fails:
-            - 'no info at "radius=\"$a.center.y\""'
-            - 'no info at "radius=\"$b.center.y\""'
-            - "after step 3 (drag): renders a: radius"
-            - "after step 7 (drag): renders c: center"
-            - "after step 7 (drag): renders c: radius"
-            - "after step 11 (reload): renders a: radius"
 ```
 
 ### circle.through: points written as `through` the circle passes through
@@ -361,12 +351,6 @@ expectedFailures:
             - 'no info at "radius=\"abs($a.throughPoints[1].x-$a.throughPoints[2].x)\""'
             - 'no info at "radius=\"$b.throughPoints[1].x\""'
             - 'after step 2 (drag): unexpected info doenet-w0031 at "<circle name=\"a\" radius=\"abs($a.throughPoints[1].x-$a.throughPoints[2].x)\" through=\"$A $B\"/>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "radius=\"abs($a.throughPoints[1].x-$a.throughPoints[2].x)\""'
-            - 'no info at "radius=\"$b.throughPoints[1].x\""'
 ```
 
 ### circle.overspecified: what a circle can't use is ignored, with a warning at `through`
@@ -3277,10 +3261,9 @@ expectedFailures:
         fails:
             - 'no info at "radius=\"$c.throughPoints[1].y/2\""'
     cells:
-        ref: "#5774, #5180"
-        reason: "the whole circle doesn't move, with a warning at three of them, and no info at load where a reader could cause it"
+        ref: "#5774"
+        reason: "the whole circle doesn't move, with a warning at three of them"
         fails:
-            - 'no info at "radius=\"$c.throughPoints[1].y/2\""'
             - 'unexpected warning cells-request-reaches-its-source-twice at "<circle name=\"a\" radius=\"2\" through=\"(1,2$a.radius)\"/>"'
             - 'unexpected warning cells-request-reaches-its-source-twice at "<circle name=\"b\" through=\"(1,2$b.radius)\"/>"'
             - 'unexpected warning cells-request-reaches-its-source-twice at "<circle name=\"c\" radius=\"$c.throughPoints[1].y/2\" through=\"(1,4)\"/>"'
