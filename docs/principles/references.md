@@ -3688,7 +3688,8 @@ makes, why an extend can't change it, and what to write instead.
   its extend are an error, which suggests a new tag holding the reference (`<math>$m+1</math>`) or a
   `copy`.
 - **An `<angle>`'s measure is what it holds:** an `<angle>` that extends another, however that one is
-  made, or anything else with a value (a `<math>`, a number), has its source's measure
+  made, or anything else it can be made from (a `<math>`, a number; REFERENCES-2.2), has its source's
+  measure
   (`angle.extend`; decided on #3250). `radians` or `degrees` on it is an error at the attribute,
   whatever its value, even the source's; an empty one is read as not written, with a warning
   (DIAGNOSTICS-2.8). The message suggests `inDegrees`, which changes how the measure is shown, or a
@@ -3771,11 +3772,12 @@ makes its content, through a copy or an index into what a case shows), #3075 (th
 written inside a `<spreadsheet>`'s extend are error `e0057`, and a copy's rows replace its
 source's), #5635 (both cores: a measure on an extend of an `<angle>` is no error), #5659 (both
 cores: points, lines or `chooseReflexAngle` on an extend of an `<angle>` made by points or lines
-change its measure), #4132 (the JavaScript core: an extended solution or collapsible section shares
-its source's `open`), #5425 (the JavaScript core: a `sortByProp` written with a reference on a
-`<sort>`'s extend has its error at the attribute), #4827 (the JavaScript core takes a slider's and a
-choice input's starting value written on an extend, and gives no warning at one on any input), #2825
-(the JavaScript core: no error box in a case that isn't shown).
+change its measure), #5544 and #4071 (both cores: no warning at what such an extend doesn't use),
+#4132 (the JavaScript core: an extended solution or collapsible section shares its source's `open`),
+#5425 (the JavaScript core: a `sortByProp` written with a reference on a `<sort>`'s extend has its
+error at the attribute), #4827 (the JavaScript core takes a slider's and a choice input's starting
+value written on an extend, and gives no warning at one on any input), #2825 (the JavaScript core:
+no error box in a case that isn't shown).
 
 **Cases.**
 

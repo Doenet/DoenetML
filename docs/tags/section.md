@@ -245,10 +245,10 @@ graph, a list, a math or a reference to one; for loose text, the warning is at t
 That holds on a `<page>` (page.transparent) and in a `<cascade>` there too, and for content that is
 hidden anyway: the warning doesn't depend on `hide`. A tag that may stand in any section and never
 draws there has no warning: a `<setup>`, a `<styleDefinition>`, a `<variantControl>`, an action that
-something triggers. Not stated yet: whether a `<proof>` in the list is a numbered item, and whether
-content in a `<cascade>` that isn't drawn still holds back the step after it, as an answer in it
-would. `asList` is the section's own attribute, not the one `displayWithCommas` replaced
-(LISTS-1.1), and gives no warning.
+something triggers. Not stated yet: whether a `<proof>` in the list is a numbered item, whether a
+step of a `<cascade>` there that isn't drawn, such as a paragraph with an answer, still holds back
+the next one, and whether a `<cascadeMessage>` there shows. `asList` is the section's own attribute,
+not the one `displayWithCommas` replaced (LISTS-1.1), and gives no warning.
 
 ```yaml case
 name: a list of problems shows its introduction and its conclusion
@@ -381,6 +381,21 @@ doenetML: |
     <problems name="s"><definition><p>d</p></definition><example><p>e</p></example><theorem><p>t</p></theorem><note><p>n</p></note><objectives><p>o</p></objectives><problem name="z"><p>a</p></problem></problems>
     <p name="p">$z.sectionNumber</p>
 expect: { showsOf: [{ name: s, shows: d e t n o a }, { name: p, shows: "6" }] }
+```
+
+```yaml case
+name: a titled block in a group, a page or a cascade in a list is an item too
+principle: PROPERTIES-2.2
+doenetML: |
+    <problems name="s"><group><definition><p>d</p></definition></group><page><example><p>e</p></example></page><cascade><theorem><p>t</p></theorem></cascade><problem name="z"><p>a</p></problem></problems>
+    <p name="p">$z.sectionNumber</p>
+expect: { showsOf: [{ name: s, shows: d e t a }, { name: p, shows: "4" }] }
+expectedFailures:
+    cells:
+        ref: "#5633"
+        reason: "what a group puts in the list is not shown"
+        fails:
+            - 's shows'
 ```
 
 ```yaml case

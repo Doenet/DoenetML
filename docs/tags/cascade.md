@@ -23,8 +23,8 @@ and each next step once the one before is complete: its answers' credit, as last
 or it has no answers to weigh. Until then, a step not yet reached that is a division (a section, a
 problem) shows only its heading, a nested cascade nothing but, as the next step, its message
 (`cascadeMessage.next`), and any other step nothing. Steps of prose are complete when shown, so all
-of them show. A reload keeps what was shown. In a `<problems>`, a paragraph in a cascade isn't drawn
-(section.as-list).
+of them show. A reload keeps what was shown. In a section with `asList`, such as a `<problems>`, a
+paragraph in a cascade isn't drawn (section.as-list).
 
 ```yaml case
 name: the next step shows once the step's answer is correct, through a reload, and hides again after a wrong one

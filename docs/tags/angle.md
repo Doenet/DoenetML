@@ -80,12 +80,13 @@ expect:
 
 **Statement.** An extend of an angle is the same angle again: its measure is its source's, however
 the source is made, by a measure, by points or by lines, and so is the measure of an `<angle>` that
-extends anything else with a value, such as a `<math>` or a number (REFERENCES-1.9). What is written
-on the extend only places it, and the measure is turned from the first side, as on an angle written
-with a measure (angle.partly-placed): two points in `through`, or one line in `betweenLines`, in
-place of the points or the lines of its source. What it doesn't use is ignored, with a warning at
-the attribute (DIAGNOSTICS-2.8): a third point, a second line, and `chooseReflexAngle`, as the
-source has chosen. The extend follows its source's measure as that changes, and keeps its own place.
+extends anything else an angle can be made from, such as a `<math>` or a number (REFERENCES-1.9,
+REFERENCES-2.2). What is written on the extend only places it, and the measure is turned from the
+first side, as on an angle written with a measure (angle.partly-placed): two points in `through`, or
+one line in `betweenLines`, in place of the points or the lines of its source. With neither, it is
+where its source is. What it doesn't use is ignored, with a warning at the attribute
+(DIAGNOSTICS-2.8): a third point, a second line, and `chooseReflexAngle`, as the source has chosen.
+The extend follows its source's measure as that changes, and keeps its own place.
 
 `radians` or `degrees` on an extend is an error at the attribute, whatever its value, even the
 source's, with the error box in place of the angle. An empty one is read as not written, with a
@@ -96,9 +97,9 @@ own. `inDegrees`, the display settings, a style and a label may be written on an
 A copy may have a measure, points or lines of its own. A measure written on it, in `radians`, in
 `degrees` or as content, replaces one its source is written with, in whichever way, with no warning
 (COPIES-1.10, COPIES-2.3). On a copy of an angle made by points or lines it is used too, turned from
-the first side they give (angle.partly-placed), with no warning at a point or a line that the copy
-then doesn't use. Points written on a copy of an angle made by points replace them, and so do lines
-beside either (COPIES-1.9).
+the first side they give (angle.partly-placed), with no warning at a point or a line of its source's
+that it then doesn't use. Points on a copy of an angle made by points replace them, and lines on a
+copy of an angle made by points or by lines replace those, with no warning (COPIES-1.9).
 
 ```yaml case
 name: a measure written on an extend is an error at it, in either unit, over a source written in radians, in degrees, as content or by points
@@ -585,10 +586,11 @@ expect:
 
 ### angle.no-measure: an angle whose measure nothing gives is blank
 
-**Statement.** With no measure written, and fewer than three points or two lines to work it out
-from, an angle's measure is a blank (VALUES-2.3), and in a graph it isn't drawn. So `<angle/>` is
-blank, not a right angle, and so are `<angle through="$A $B"/>` and an angle along one line. An angle
-whose points come from values blank for now is blank until they are there (VALUES-1.2).
+**Statement.** With no measure written, no source to take one from (angle.extend), and fewer than
+three points or two lines to work it out from, an angle's measure is a blank (VALUES-2.3), and in a
+graph it isn't drawn. So `<angle/>` is blank, not a right angle, and so are
+`<angle through="$A $B"/>` and an angle along one line. An angle whose points come from values blank
+for now is blank until they are there (VALUES-1.2).
 
 ```yaml case
 name: no measure, with nothing written, one or two points, or one line
@@ -1155,14 +1157,17 @@ steps:
 
 ### angle.partly-placed: with a measure, fewer points or one line place its first side
 
-**Statement.** An angle written with a measure, or one that extends another or a math and so has its
-source's (angle.extend), needs only its first side placed, and turns counterclockwise from it by the measure:
+**Statement.** An angle written with a measure needs only its first side placed, and turns
+counterclockwise from it by the measure:
 - nothing else written: its vertex is the origin, and its first side goes along the positive x-axis;
 - `through` with one point: its vertex is the origin, and its first side goes toward the point;
 - `through` with two points: its vertex is the second, and its first side goes toward the first;
 - `betweenLines` with one line: its vertex is the line's point nearest the origin, and its first side
   goes along the line, toward its second point, or, for a line written as an equation, to the right
   (which way it goes along a vertical one isn't stated).
+
+An extend with two points or one line of its own is placed in the same way, by its source's measure
+(angle.extend).
 
 ```yaml case
 name: a measure alone, with one point, and with two, as the points move
@@ -1250,7 +1255,7 @@ expectedFailures:
 
 ```yaml case
 name: an angle extending a submitted angle takes its measure, turned from its own points or line, through a reload
-principle: REFERENCES-1.5
+principle: REFERENCES-1.9
 doenetML: |
     <mathInput name="mi"/><setup><angle name="A" radians="$mi"/></setup>
     <answer name="ans"><considerAsResponses>$A</considerAsResponses><award><when>true</when></award></answer>
@@ -1449,7 +1454,7 @@ expectedFailures:
 
 ```yaml case
 name: three points or two lines on an extend of an angle written with a measure leave the measure, and place its first side, with a warning at what isn't used
-principle: REFERENCES-1.5
+principle: REFERENCES-1.9
 doenetML: |
     <graph>
       <line name="l1" through="(0,0) (1,1)"/><line name="l2" through="(0,0) (1,0)"/><angle name="a" radians="pi/3"/><angle name="b">pi/3</angle>
@@ -1484,7 +1489,7 @@ expectedFailures:
 
 ```yaml case
 name: three points on an extend of a submitted angle leave its measure, in a copy of the extend that a condition shows too
-principle: REFERENCES-1.5
+principle: REFERENCES-1.9
 doenetML: |
     <setup><angle name="A">pi/3</angle></setup>
     <answer name="ans"><considerAsResponses>$A</considerAsResponses><award><when>true</when></award></answer>
@@ -2152,3 +2157,6 @@ expectedFailures:
 - **Points on a copy of an angle made by lines, or points or lines on a copy of one written with a measure**:
   on both cores the source's lines, or its measure, stay (angle.overspecified), with no warning. Whether
   what is written on the copy replaces them isn't stated.
+- **One point, or an empty `through` or `betweenLines`, on an extend**: whether it places the extend, as it
+  does an angle written with a measure (angle.partly-placed), isn't stated. Over a source made by points,
+  one point gives a blank on both cores.
