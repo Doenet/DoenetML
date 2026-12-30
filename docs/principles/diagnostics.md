@@ -1463,7 +1463,9 @@ What can never work is judged by what the DoenetML fixes whatever the values are
 written as text. Where another value in the same place would work, it is a warning, or an info when the
 value can change (DIAGNOSTICS-2.2): an index that a `<number>` puts past the end, two points at one
 place. What a tag ignores, working as it would without it, is a warning too, and so is a binding that
-can never write (INTERACTION-1.1): the input still shows the value.
+can never write (INTERACTION-1.1): the input still shows the value. Open: some conditions that no
+value changes are still warnings, as a function given too many arguments written out (LISTS-1.7) is
+(#3250).
 
 A value of the right type that is out of the attribute's range is one it can't use, an error too:
 `width="150%"`, `numVariants="2000"`. So is a value that the DoenetML shows to be missing, such as

@@ -3233,11 +3233,11 @@ case of it. These are others, each an error at load at what can't work, with the
 the attribute read as not written that a type mix has:
 
 - **a component with no value,** such as a circle or a polyline, read where a value is: in a value
-  tag or a label, or as a function's argument (among the items of a list or an operator it is
-  LISTS-2.5's error). It is marked at the reference, or at the component written there. A container,
-  such as a `<p>`, is a type mismatch (REFERENCES-1.3);
-- **content a `<boolean>` or a `<when>` can't read:** a word or a symbol that isn't `true` or `false`,
-  alone or in an expression (`hello`, `not x`, `x + 1`), or content that doesn't parse (`(true`). What
+  tag, a side of a comparison among them, or a label, or as a function's argument (among the items of
+  a list or an operator: LISTS-2.5 and LISTS-2.8). It is marked at the reference, or at the component
+  written there. A container, such as a `<p>`, is a type mismatch (REFERENCES-1.3);
+- **content read as a boolean that can't be:** in a `<boolean>`, a `<when>`, a logic tag such as
+  `<and>` or an entry of a list of booleans, a word or a symbol that isn't `true` or `false`, alone or in an expression (`hello`, `not x`, `x + 1`), or content that doesn't parse (`(true`). What
   can't be read isn't true, so `hello` is `false` and `not x` is `true`. It is marked at the tag. An expression of numbers alone (`2*3`) is a number, a type mix;
 - **ordering a text against a number or a math** (`<`, `>`, `≤`, `≥`), marked at the text;
 - **award content of another type than its input,** which can never earn credit: ANSWERS-1.3;
@@ -3245,8 +3245,9 @@ the attribute read as not written that a type mix has:
 
 Content that can't be read stays a warning where it leaves a blank, as `<math>@</math>` does: the
 blank shows that something is missing. A `<boolean>` has no blank. It shows `false`, as if it worked.
-A blank in a side of a comparison (`2+ = 3`) is a math's, and follows the `<math>` rule: a warning
-(boolean.written-blanks).
+A blank in a side of a comparison (`2+ = 3`), or in the math an award holds (`x^`), is a math's, and
+follows the `<math>` rule: a warning (boolean.written-blanks, answer.compare). Unbalanced brackets
+among the operands of a logic tag are ignored, a warning (LISTS-1.6).
 
 `<number convertBoolean>` counts every boolean in its expression as `1` or `0`, and a comparison
 (`$n != 0`, `$t = true`) decides a boolean. `true` and `false` written in a boolean or a boolean
@@ -3294,10 +3295,11 @@ warning, with no error box);
 #3210 (the JavaScript core marks the whole `<boolean>` or attribute,
 not the reference, and shows `NaN` for `<number>$b</number>`); #2854 (some mixes aren't reported:
 `$b $c`, a group reached by reference); #3540 (the JavaScript core: a word or a symbol written in a `<boolean>` has no diagnostic); #3553 (the JavaScript core reads a number written as an expression in a `<boolean>`, such
-as `abs(-2)`, as `true` when it isn't zero, with no warning), #4513 (the cells core: a component a
-value tag can't read is an error or has no warning), #5234 (both cores: a warning, or nothing, where
+as `abs(-2)`, as `true` when it isn't zero, with no warning), #4513 (the cells core: some components
+a value tag can't read have no diagnostic, or give `NaN`, not a blank), #5234 (both cores: a warning, or nothing, where
 the diagnostic is an error at the attribute), #5596 (the cells core reads a number written in an
-`<and>`, a `<not>` or another logical tag as `true`, with no warning).
+`<and>`, a `<not>` or another logical tag as `true`, with no warning). Open: which orderings of other
+types (two texts, a point, two lists of several) can never work (#3250).
 
 **Cases.**
 
@@ -3661,18 +3663,19 @@ expectedFailures:
 name: a component with no value read as one is an error in each value tag, by reference or written there, and stays one whatever a reader does
 doenetML: |
     <graph><circle name="c" radius="1" center="(0,0)"/><polyline name="pl" vertices="(0,0) (1,1)"/></graph>
-    <p name="p"><math>$c + 1</math>|<number>$c</number>|<boolean>$c</boolean>|<text>a $pl</text>|<point>$c</point>|<math><circle/> + 1</math>|<math>$c.radius + 1</math></p>
+    <p name="p"><math>$c + 1</math>|<number>$c</number>|<boolean>$c</boolean>|<text>a $pl</text>|<point>$c</point>|<math><circle/> + 1</math>|<math>$c.radius + 1</math>|<boolean>$c = 1</boolean></p>
 expect:
-    showsOf: [{ name: p, shows: "＿ + 1 ⟦⟧|＿ ⟦⟧|false ⟦⟧|a ＿ ⟦⟧|＿ ⟦⟧|＿ + 1 ⟦⟧|1 + 1" }]
+    showsOf: [{ name: p, shows: "＿ + 1 ⟦⟧|＿ ⟦⟧|false ⟦⟧|a ＿ ⟦⟧|＿ ⟦⟧|＿ + 1 ⟦⟧|1 + 1|false ⟦⟧" }]
     diagnostics:
         - { level: error, marks: $c, quotes: [$c] }
+        - { level: error, marks: $c }
         - { level: error, marks: $c }
         - { level: error, marks: $c }
         - { level: error, marks: $c }
         - { level: error, marks: $pl }
         - { level: error, marks: <circle/> }
 steps:
-    - { do: drag, name: c, to: [3, 4], expect: { showsOf: [{ name: p, shows: "＿ + 1 ⟦⟧|＿ ⟦⟧|false ⟦⟧|a ＿ ⟦⟧|＿ ⟦⟧|＿ + 1 ⟦⟧|1 + 1" }] } }
+    - { do: drag, name: c, to: [3, 4], expect: { showsOf: [{ name: p, shows: "＿ + 1 ⟦⟧|＿ ⟦⟧|false ⟦⟧|a ＿ ⟦⟧|＿ ⟦⟧|＿ + 1 ⟦⟧|1 + 1|false ⟦⟧" }] } }
 expectedFailures:
     js:
         ref: "#3311, #5187"
@@ -3687,6 +3690,7 @@ expectedFailures:
             - 'unexpected warning doenet-w0107 at "<boolean>$c</boolean>"'
             - 'unexpected warning doenet-w0107 at "<text>a $pl</text>"'
             - 'unexpected warning doenet-w0107 at "<math><circle/> + 1</math>"'
+            - 'unexpected warning doenet-w0107 at "<boolean>$c = 1</boolean>"'
             - 'unexpected warning doenet-w0107 at "$c"'
             - 'after step 1 (drag): p shows'
     cells:
@@ -3779,6 +3783,37 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a word in a logic tag or a list of booleans can't be read, so it isn't true, with an error at the tag
+principle: LISTS-2.8
+doenetML: <boolean name="b">true</boolean> <p><and>hello $b</and>|<not>hello</not>|<or>hello $b</or>|<list type="boolean">hello true</list></p>
+expect:
+    shows: "true false ⟦⟧|true ⟦⟧|true ⟦⟧|false, true ⟦⟧"
+    diagnostics:
+        - { level: error, marks: <and>hello $b</and> }
+        - { level: error, marks: <not>hello</not> }
+        - { level: error, marks: <or>hello $b</or> }
+        - { level: error, marks: <list type="boolean">hello true</list> }
+expectedFailures:
+    js:
+        ref: "#3311, #3540"
+        reason: "no error, and no error box: the content is read as a math, with no diagnostic"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "<and>hello $b</and>"'
+            - 'no error at "<not>hello</not>"'
+            - 'no error at "<or>hello $b</or>"'
+            - 'no error at "<list type=\"boolean\">hello true</list>"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, or nothing in a list, with no error box; an `<and>` or an `<or>` holding a word beside a boolean is refused, so it shows no value"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "<not>hello</not>"'
+            - 'no error at "<list type=\"boolean\">hello true</list>"'
+            - 'unexpected warning doenet-w0203 at "<not>hello</not>"'
+```
+
+```yaml case
 principle: INTERACTION-2.2
 name: a word beside texts in a boolean can't be read, so it is false, with an error, and an input bound to it snaps back
 doenetML: <boolean name="b1">can't <text>update</text> <text>me</text></boolean><booleanInput name="bi" bindValueTo="$b1"/>
@@ -3786,7 +3821,6 @@ expect:
     shows: "false ⟦⟧ [false]"
     diagnostics:
         - { level: error, marks: <boolean name="b1">can't <text>update</text> <text>me</text></boolean> }
-        - { level: warning, marks: '<booleanInput name="bi" bindValueTo="$b1"/>' }
 steps:
     - do: setBoolean
       name: bi
@@ -3795,23 +3829,22 @@ steps:
           shows: "false ⟦⟧ [false]"
           diagnostics:
               - { level: error, marks: <boolean name="b1">can't <text>update</text> <text>me</text></boolean> }
-              - { level: warning, marks: '<booleanInput name="bi" bindValueTo="$b1"/>' }
 expectedFailures:
     js:
-        ref: "#3311, #3540, #3178"
-        reason: "no error, and no error box: the content is read as a math, with no diagnostic; nor a warning at the binding"
+        ref: "#3311, #3540"
+        reason: "no error, and no error box: the content is read as a math, with no diagnostic"
         fails:
             - 'after the load: shows'
             - 'no error at "<boolean name=\"b1\">can''t <text>update</text> <text>me</text></boolean>"'
-            - 'no warning at "<booleanInput name=\"bi\" bindValueTo=\"$b1\"/>"'
             - 'after step 1 (setBoolean): shows'
     cells:
         ref: "#3311"
-        reason: "a warning, with no error box"
+        reason: "a warning, with no error box, and a warning at the input bound to it"
         fails:
             - 'after the load: shows'
             - 'no error at "<boolean name=\"b1\">can''t <text>update</text> <text>me</text></boolean>"'
             - 'unexpected warning doenet-w0203 at "<boolean name=\"b1\">can''t <text>update</text> <text>me</text></boolean>"'
+            - 'unexpected warning cells-request-lands-nowhere at "<booleanInput name=\"bi\" bindValueTo=\"$b1\"/>"'
             - 'after step 1 (setBoolean): shows'
 ```
 

@@ -1919,29 +1919,29 @@ expect:
     diagnostics:
         - { level: error, marks: <award><group copy="$g"/></award> }
         - { level: error, marks: <award><group><p><when>true</when></p></group></award> }
-        - { level: warning, marks: <award><group><p><when>true</when></p></group></award> }
+        - { level: warning, marks: <p><when>true</when></p> }
         - { level: warning, marks: <when>true</when> }
 expectedFailures:
     js:
         ref: "#3311, #5232"
-        reason: "a warning, with no error box; the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'no error at "<award><group copy=\"$g\"/></award>"'
-            - 'no error at "<award><group><p><when>true</when></p></group></award>"'
-            - 'no warning at "<when>true</when>"'
-            - 'unexpected warning doenet-w0206 at "<award><group copy=\"$g\"/></award>"'
-            - 'unexpected warning doenet-w0107 at "<award><group><p><when>true</when></p></group></award>"'
-            - 'unexpected warning doenet-w0107 at "<p><when>true</when></p>"'
-    cells:
-        ref: "#3311, #5232"
-        reason: "a warning, with no error box; the warning is at the tag that holds the misplaced one, not at it"
+        reason: "a warning, with no error box; the warning for a misplaced tag is at the tag that holds it, not at it"
         fails:
             - 'no error at "<award><group copy=\"$g\"/></award>"'
             - 'no error at "<award><group><p><when>true</when></p></group></award>"'
             - 'no warning at "<when>true</when>"'
             - 'unexpected warning doenet-w0206 at "<award><group copy=\"$g\"/></award>"'
             - 'unexpected warning doenet-w0206 at "<award><group><p><when>true</when></p></group></award>"'
-            - 'unexpected warning doenet-w0107 at "<p><when>true</when></p>"'
+            - 'unexpected warning doenet-w0107 at "<award><group><p><when>true</when></p></group></award>"'
+    cells:
+        ref: "#3311, #5232"
+        reason: "a warning, with no error box; the warning for a misplaced tag is at the tag that holds it, not at it"
+        fails:
+            - 'no error at "<award><group copy=\"$g\"/></award>"'
+            - 'no error at "<award><group><p><when>true</when></p></group></award>"'
+            - 'no warning at "<when>true</when>"'
+            - 'unexpected warning doenet-w0206 at "<award><group copy=\"$g\"/></award>"'
+            - 'unexpected warning doenet-w0107 at "<award><group><p><when>true</when></p></group></award>"'
+            - 'unexpected warning doenet-w0206 at "<award><group><p><when>true</when></p></group></award>"'
 ```
 
 ```yaml case
