@@ -1218,7 +1218,7 @@ function rendersProblems(renders: unknown, where: string): string[] {
                 );
             } else if (field === "marks" && !isMarkList(value)) {
                 problems.push(
-                    `${where}: renders ${name}: marks is not a list of marks [x, y, mark] (a slope, a vector [u, v], or null for none drawn)`,
+                    `${where}: renders ${name}: marks is not a list of marks [x, y, mark] (a slope, upright, a vector [u, v], or null for none drawn)`,
                 );
             } else if (
                 field === "handles" &&

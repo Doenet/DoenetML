@@ -13,8 +13,8 @@ import {
     type HeadlessFlatDastElement,
 } from "@doenet/utils";
 
-/** The mark a field draws at a point: a slope field's slope there, a vector
- * field's vector; `null` where it draws none (its function has no value
+/** The mark a field draws at a point: a slope field's slope there, infinite for
+ * an upright mark, a vector field's vector; `null` where it draws none (its function has no value
  * there, or its marks no length); a sentence for a point that isn't on its lattice. */
 export type FieldMarks = (
     x: number,
@@ -54,7 +54,8 @@ function numberOrNull(value: unknown): number | null {
 }
 
 /** One output of a field's function: its value at a point, `null` where it
- * has none. A function of one input ignores `y`: the second argument of one
+ * has none, or an infinite one, where both cores' renderers draw no mark (an
+ * upright one is asked of a slope field: #5698). A function of one input ignores `y`: the second argument of one
  * is another setting, not an input. */
 function outputOf(
     definition: any,
@@ -126,8 +127,12 @@ export function describeField(
     };
 }
 
-/** Whether `want` is a list of marks, each `[x, y, mark]`: a slope, a
- * vector `[u, v]`, or `null` for none drawn there. */
+/** What a case writes for a slope field's upright mark, as at an infinite
+ * slope of either sign. */
+const UPRIGHT = "upright";
+
+/** Whether `want` is a list of marks, each `[x, y, mark]`: a slope,
+ * `upright`, a vector `[u, v]`, or `null` for none drawn there. */
 export function isMarkList(want: unknown): boolean {
     const numbers = (list: unknown[]) =>
         list.every((n) => typeof n === "number" && Number.isFinite(n));
@@ -139,6 +144,7 @@ export function isMarkList(want: unknown): boolean {
                 m.length === 3 &&
                 numbers(m.slice(0, 2)) &&
                 (m[2] === null ||
+                    m[2] === UPRIGHT ||
                     numbers([m[2]]) ||
                     (Array.isArray(m[2]) &&
                         m[2].length === 2 &&
@@ -153,11 +159,17 @@ export function marksDifferences(want: unknown, marks: FieldMarks): string[] {
     if (!isMarkList(want)) return ["marks is not a list of marks [x, y, mark]"];
     const near = (a: number, b: number) =>
         Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a));
+    const written = (mark: unknown) =>
+        mark === null
+            ? "none"
+            : mark === UPRIGHT || Math.abs(mark as number) === Infinity
+              ? "an upright mark"
+              : JSON.stringify(mark);
     const differences: string[] = [];
     for (const [x, y, mark] of want as [
         number,
         number,
-        number | [number, number] | null,
+        number | typeof UPRIGHT | [number, number] | null,
     ][]) {
         const got = marks(x, y);
         const same =
@@ -165,12 +177,14 @@ export function marksDifferences(want: unknown, marks: FieldMarks): string[] {
                 ? near(mark, got)
                 : Array.isArray(mark) && Array.isArray(got)
                   ? near(mark[0], got[0]) && near(mark[1], got[1])
-                  : mark === got;
+                  : mark === UPRIGHT
+                    ? Math.abs(got as number) === Infinity
+                    : mark === got;
         if (same) continue;
         differences.push(
             typeof got === "string"
                 ? `marks: at (${x}, ${y}): ${got}`
-                : `marks: at (${x}, ${y}) it draws ${got === null ? "none" : JSON.stringify(got)}, expected ${mark === null ? "none" : JSON.stringify(mark)}`,
+                : `marks: at (${x}, ${y}) it draws ${written(got)}, expected ${written(mark)}`,
         );
     }
     return differences;

@@ -5217,6 +5217,19 @@ expectedFailures:
             - 'no info at "positionFromAnchor=\"$w\""'
 ```
 
+### graph.painting-order: objects that overlap are painted by kind and `layer`, with text over everything
+
+**Statement.** Objects in a graph that overlap are painted over each other in one order, whichever renderer
+draws the graph (decided on #3250):
+- Text is painted over everything else, whatever the `layer` of either: a text, a math, a number, and a
+  label.
+- Of the rest, one with a larger `layer` (0 unless written) is painted over one with a smaller.
+- In one layer, points are painted over lines, curves and shapes, whose fills are painted with them.
+- Of those of one kind in one layer, a later one is over an earlier, in the order written, wherever a
+  function or a repeat makes it.
+
+The cases are under graph.prefigure-order, where a picture's order can be checked.
+
 ### graph.placement: a graph may be written in a figure, a table, a cell or a list item
 
 **Statement.** A graph is drawn where it is written (PLACEMENT-1.1), and may be written in a
@@ -5714,15 +5727,9 @@ expect:
 
 ### graph.prefigure-order: PreFigure paints objects over each other as an interactive graph does
 
-**Statement.** PreFigure's picture has the objects that overlap painted over each other as an
-interactive graph has them (decided on #3250). A point, a line, a curve or a shape with a larger `layer` is
-painted over one with a smaller. Of those in one layer (0 unless written), points are painted over lines,
-curves and shapes, whose fills are painted with them. Text (a text, a math, a number or a label placed in the
-graph) is painted over all of these in its layer. Of those of one kind, a later one is over an earlier, in the
-order written, wherever a function or a repeat makes it.
-
-Whether an object in a larger layer than a text is painted over it is open: by `layer` it would be, and an
-interactive graph paints text over everything.
+**Statement.** PreFigure's picture has the objects that overlap painted over each other in the order of
+graph.painting-order: text over everything, then by `layer`, then points over lines, curves and shapes, then
+as written.
 
 ```yaml case
 name: in a layer, points are painted over lines and text over points, whatever the order written
@@ -5793,6 +5800,34 @@ expectedFailures:
         fails:
             - 'after the load: renders g: draws[1].kind is "circle", expected "line"'
             - 'after the load: renders g: draws[3].kind is "line", expected "circle"'
+```
+
+```yaml case
+name: a text, a math, a number and a label are painted over a shape and a point in a larger layer
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <text>t</text><math>x</math><number>3</number><label>L</label><circle layer="2" filled/><point layer="1">(1,0)</point>
+    </graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ kind: point }, { kind: circle }, { kind: text }, { kind: text }, { kind: text }, { kind: text }] }
+expectedFailures:
+    js:
+        ref: "#5680"
+        reason: "they are painted in the order written"
+        fails:
+            - "after the load: renders g: draws[1].kind"
+            - "after the load: renders g: draws[2].kind"
+            - "after the load: renders g: draws[5].kind"
+            - "after the load: renders g: draws[6].kind"
+    cells:
+        ref: "#5680"
+        reason: "they are painted in the order written"
+        fails:
+            - "after the load: renders g: draws[1].kind"
+            - "after the load: renders g: draws[2].kind"
+            - "after the load: renders g: draws[5].kind"
+            - "after the load: renders g: draws[6].kind"
 ```
 
 ```yaml case
@@ -6495,7 +6530,7 @@ expectedFailures:
 
 **Statement.** PreFigure draws the marks of a `<slopeField>` and the arrows of a `<vectorField>` as a graph
 does without it: at the points of the field's lattice, fewer of them past `maxMarks`, each with its function's slope or
-along its vector there, and none where the function has no value (slopeField.marks,
+along its vector there, upright where a slope is infinite, and none where the function has no value (slopeField.marks,
 slopeField.lattice, vectorField.arrows). They are in the field's line color and width, an arrow's width
 rounded to a whole pixel, as a vector's is. An arrow under 2 pixels long isn't drawn.
 
@@ -6802,23 +6837,12 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a slope field has no mark where its function divides by 0
+name: a slope field has an upright mark where its slope is infinite, of either sign, and none at 0/0
 principle: slopeField.marks
 doenetML: <graph name="g" renderer="prefigure"><slopeField>y/x</slopeField></graph>
 expect:
     renders:
-        g: { kind: prefigure, draws: [{ kind: slopeField, marks: [[1, 4, 4], [0, 0, null], [0, 4, null]] }] }
-expectedFailures:
-    js:
-        ref: "#5698"
-        reason: "an upright mark there"
-        fails:
-            - 'after the load: renders g: draws[1].marks: at (0, 4): it draws an upright mark'
-    cells:
-        ref: "#5698"
-        reason: "an upright mark there"
-        fails:
-            - 'after the load: renders g: draws[1].marks: at (0, 4): it draws an upright mark'
+        g: { kind: prefigure, draws: [{ kind: slopeField, marks: [[1, 4, 4], [0, 4, upright], [0, -4, upright], [0, 0, null]] }] }
 ```
 
 ```yaml case
