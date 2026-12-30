@@ -6924,12 +6924,6 @@ doenetML: |
     <setup><list name="a" type="number">7 2 9</list><group name="h"><math>y</math><math>x</math></group><repeat name="r" for="3 1 2" valueName="v"><number>$v</number><text>a$v</text></repeat></setup>
     <p><sort><sort>3 1</sort><sequence from="5" to="6"/> 4</sort>|<sort>$a <collect componentType="number" from="$a"/></sort>|<sort><collect componentType="math" from="$h"/></sort>|<sort><collect componentType="number" from="$r"/></sort>|<sortIndices><collect componentType="number" from="$r"/></sortIndices></p>
 expect: { shows: "1, 3, 4, 5, 6|2, 2, 7, 7, 9, 9|x, y|1, 2, 3|2, 3, 1" }
-expectedFailures:
-  cells:
-    ref: "#5884"
-    reason: "a collect from a list, in a sort beside the list, adds nothing"
-    fails:
-      - "after the load: shows"
 ```
 
 ```yaml case
