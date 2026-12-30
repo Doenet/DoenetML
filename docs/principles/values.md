@@ -761,7 +761,8 @@ nothing and appears later; a blank shows where something is expected.
 LISTS-2.4, ANSWERS-1.2.
 
 **Status.** Known violations: #2581 (a `<math>` the author wrote that doesn't parse has no
-diagnostic).
+diagnostic), #5767 (the
+cells core: a math made from an `<m>` whose LaTeX isn't math has no diagnostic).
 
 **Cases.**
 
@@ -1046,6 +1047,35 @@ expectedFailures:
         reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
             - 'after step 1 (typeMath): no info at "$l[$i]"'
+```
+
+```yaml case
+principle: [VALUES-1.2, DIAGNOSTICS-2.2, DIAGNOSTICS-2.9]
+name: a math made from an m whose LaTeX isn't math is a blank, with a warning at the m, or an info where an input gives the LaTeX, which stays
+doenetML: |
+    <setup><m name="mm">\text{hi}</m></setup><textInput name="t" prefill="\text{a}"/>
+    <p name="p"><math><m>\text{ho}</m></math>|<math>$mm</math>|<m>\text{shown}</m>|<math><m></m></math>|<math><m>$t</m></math></p>
+expect:
+    showsOf: [{ name: p, shows: '＿|＿|\text{shown}|＿|＿' }]
+    diagnostics:
+        - { level: warning, marks: '<m>\text{ho}</m>' }
+        - { level: warning, marks: '<m name="mm">\text{hi}</m>' }
+        - { level: info, marks: <m>$t</m> }
+steps:
+    - { do: typeText, name: t, value: x^2, expect: { showsOf: [{ name: p, shows: '＿|＿|\text{shown}|＿|x^{2}' }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "the info goes once the LaTeX is math"
+        fails:
+            - 'after step 1 (typeText): no info at "<m>$t</m>"'
+    cells:
+        ref: "#5767"
+        reason: "no diagnostic"
+        fails:
+            - 'no warning at "<m>\\text{ho}</m>"'
+            - 'no warning at "<m name=\"mm\">\\text{hi}</m>"'
+            - 'no info at "<m>$t</m>"'
 ```
 
 ### VALUES-1.7: something that holds nothing acts as if nothing were written there

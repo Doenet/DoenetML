@@ -1429,6 +1429,22 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported at "<boolean>'
 ```
 
+```yaml case
+name: an unordered list equals one with the same entries in another order while its unordered, from an input, is true, and so do its extend and its copy
+doenetML: |
+    <booleanInput name="u" prefill="true"/><setup><list name="a" unordered="$u">3x-2 y/z f(x)</list><list name="b">f(x) 3x-2 y/z</list><list name="ae" extend="$a"/><list name="ac" copy="$a"/></setup>
+    <p name="p"><boolean>$a = $b</boolean> <boolean>$ae = $b</boolean> <boolean>$ac = $b</boolean> $a.unordered $ae.unordered $ac.unordered</p>
+expect: { showsOf: [{ name: p, shows: "true true true true true true" }] }
+steps:
+    - { do: setBoolean, name: u, value: false, expect: { showsOf: [{ name: p, shows: "false false false false false false" }] } }
+expectedFailures:
+    cells:
+        ref: "#5413"
+        reason: "an extend and a copy are compared in order"
+        fails:
+            - "after the load: p shows"
+```
+
 ### boolean.intervals: an interval is the set of the reals in it
 
 **Statement.** In a membership or a containment, an interval is a set (ANSWERS-1.6): the set of the

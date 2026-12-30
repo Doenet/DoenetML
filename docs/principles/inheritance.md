@@ -2055,6 +2055,27 @@ doenetML: |
 expect: { shows: "c" }
 ```
 
+```yaml case
+name: a point's label is read while the point or its section is hidden, and is the label of a copy and an extend that are shown
+doenetML: |
+    <booleanInput name="h" prefill="true"/><section hide="$h"><graph><point name="P"><label>A</label>(1,2)</point></graph></section>
+    <graph><point name="Q" hide="$h"><label>B</label>(3,4)</point><point name="Qc" copy="$Q" hide="false"/><point name="Qe" extend="$Q" hide="false"/></graph><p name="p">$P.label $Q.label</p>
+expect: { showsOf: [{ name: p, shows: A B }], renders: { Qc: { label: B }, Qe: { label: B } } }
+steps:
+    - { do: setBoolean, name: h, value: false, expect: { showsOf: [{ name: p, shows: A B }], renders: { P: { label: A }, Q: { label: B }, Qc: { label: B }, Qe: { label: B } } } }
+    - { do: setBoolean, name: h, value: true, expect: { showsOf: [{ name: p, shows: A B }], renders: { Qc: { label: B }, Qe: { label: B } } } }
+```
+
+```yaml case
+principle: [INHERITANCE-1.12, INHERITANCE-2.4, PROPERTIES-1.1]
+name: the label of a hidden point leaves out only what is hidden by its own hide, a hidden text or a reference to a hidden point, and a hidden label is no label, its text still read
+doenetML: |
+    <setup><label name="lh" hide>Ho <text>there</text></label></setup>
+    <graph><point name="P" hide><label><text>A</text> and <m>x^2</m><text hide>gone</text></label>(1,2)</point><point name="Pc" copy="$P" hide="false"/><point name="K">(1,2)</point><point name="H" hide>(3,4)</point><point name="R" hide><label>a $K b $H c</label>(5,6)</point><point name="U"><label hide>A</label>(1,2)</point><point name="V" hide><label hide>B</label>(3,4)</point><point name="Vc" copy="$V" hide="false"/></graph>
+    <p name="p">$P.label|$R.label|[$U.label][$V.label]|$lh.text</p>
+expect: { showsOf: [{ name: p, shows: "A and x^2|a (1, 2) b c|[][]|Ho there" }], renders: { Pc: { label: 'A and \(x^2\)' }, U: { label: "" }, Vc: { label: "" } } }
+```
+
 ---
 
 ```yaml case
@@ -4253,6 +4274,16 @@ expect:
         - { ref: $o.styleDescription, value: thin blue }
 ```
 
+```yaml case
+name: a label's colors and its description follow its styleNumber, from an input too, and a reference to it in a graph is drawn in its style
+doenetML: |
+    <setup><styleDefinition styleNumber="2" textColor="green"/><styleDefinition styleNumber="3" textColor="red" backgroundColor="blue"/></setup><mathInput name="sn" prefill="1"/>
+    <setup><label name="a">one</label><label name="b" styleNumber="2">two: <m>x^3</m></label><label name="c" styleNumber="$sn">three</label></setup>
+    <p name="p">$b.textColor|$b.textStyleDescription|$c.backgroundColor</p><p name="q">$c.textColor|$c.textStyleDescription</p><graph><label name="gb" extend="$b"/><label name="gc" extend="$c"/></graph>
+expect: { showsOf: [{ name: p, shows: "green|green|none" }], renders: { gb: { textColor: green } } }
+steps:
+    - { do: typeMath, name: sn, value: "3", expect: { showsOf: [{ name: p, shows: "green|green|blue" }, { name: q, shows: "red|red with a blue background" }], renders: { gc: { textColor: red } } } }
+```
 
 ### INHERITANCE-2.3: generated values are fixed by default
 
@@ -7174,6 +7205,16 @@ expectedFailures:
             - 'no info at "displayDigits=\"$dd\""'
 ```
 
+```yaml case
+name: a value in a point's label is rounded by the point's display settings, in the label of an extend by the extend's, and in another point's label by the point's the label is of
+doenetML: |
+    <graph><point name="P" displayDecimals="1" padZeros>(1,2)<label>We have $P.x</label></point><point name="Q" displayDigits="3" extend="$P"><label>No: $Q.x</label></point><point name="R" displayDecimals="2"><label>$P.label and $R.x</label>(5,6)</point></graph><p name="p">$P.label|$Q.label|$R.label</p>
+expect: { showsOf: [{ name: p, shows: "We have 1.0|No: 1.00|We have 1.0 and 5" }] }
+steps:
+    - { do: drag, name: P, to: [3.14159, 2.71828], expect: { showsOf: [{ name: p, shows: "We have 3.1|No: 3.14|We have 3.1 and 5" }] } }
+    - { do: drag, name: R, to: [1.23456, 2], expect: { showsOf: [{ name: p, shows: "We have 3.1|No: 3.14|We have 3.1 and 1.23" }] } }
+```
+
 ### INHERITANCE-1.9: an object's label, and the label of a reference to it
 
 **Rule.** An object's label is the first of these that exists:
@@ -7216,7 +7257,9 @@ with several children is refused: INTERACTION-2.2.
 
 **Status.** Known violations: #2537 (a `<label for>` inside an extend labels the source's input);
 #3636 (the JavaScript core splits before every capital, and changes the case of some words: `ABCdef`
-is `A B Cdef`, `aBC` `a b c`, `x2Go` `x2 go`).
+is `A B Cdef`, `aBC` `a b c`, `x2Go` `x2 go`), #5789 (the cells
+core: a button's and a slider's label is drawn with no markup), #5790 (the cells core: math in a label read in a
+`<text>` is LaTeX), #5791 (the cells core: a change to a label held in markup is refused).
 
 **Cases.**
 
@@ -7533,6 +7576,81 @@ principle: [REFERENCES-1.5, REFERENCES-1.7]
 doenetML: |
     <graph><point name="A"><label>a</label>(1,2)</point><point name="B" extend="$A"/><point name="C" extend="$B"/><point name="D" extend="$C"><label>d</label></point><point name="E" extend="$D"><label>e</label></point><point name="F" extend="$E"/></graph>
 expect: { renders: { A: { label: a }, B: { label: a }, C: { label: a }, D: { label: d }, E: { label: e }, F: { label: e } } }
+```
+
+```yaml case
+name: the label of an input, a point, a button, a slider and an answer, and a label that extends one, keep their markup, and a slider and a button draw it
+doenetML: |
+    <boolean name="bo"/><textInput name="ti"><label>T <q>A</q></label></textInput><graph><point name="P"><label>P <q>Q</q></label></point></graph><p name="b"><updateValue name="bu" target="$bo" newValue="true"><label>B <q>C</q></label></updateValue></p><div name="s"><slider name="sl"><label>S <q>D</q></label></slider></div><answer name="ans"><label>Y <q>Z</q></label>x</answer>
+    <p name="p">$ti.label|$P.label|$bu.label|$sl.label|$ans.label|<group>$ti.label</group>|<label extend="$ti.label"/></p>
+expect: { showsOf: [{ name: b, shows: "B “C”" }, { name: s, shows: "S “D”" }, { name: p, shows: "T “A”|P “Q”|B “C”|S “D”|Y “Z”|T “A”|T “A”" }] }
+expectedFailures:
+    cells:
+        ref: "#5789"
+        reason: "the label of a button and of a slider is drawn as its text, with no markup"
+        fails:
+            - "after the load: b shows"
+            - "after the load: s shows"
+```
+
+```yaml case
+name: a label read in a text, a boolean, an input or a graph's label is its text, its value in a text too
+doenetML: |
+    <textInput name="ti"><label name="l">T <em>A</em> <m>x^2</m></label></textInput><textInput name="tj"><label><em>B C</em></label></textInput>
+    <p name="p"><text>$ti.label</text>|<text>$l.value</text>|<text>$l</text></p><p name="q"><boolean>$tj.label = B C</boolean>|<text>$t2</text></p><textInput name="t2" bindValueTo="$tj.label"/><graph><label name="g" extend="$tj.label"/></graph>
+expect: { showsOf: [{ name: p, shows: "T A x²|T A x²|T A x²" }, { name: q, shows: "true|B C" }], renders: { g: { text: B C } } }
+expectedFailures:
+    cells:
+        ref: "#5790"
+        reason: "the math in it is LaTeX with its delimiters"
+        fails:
+            - "after the load: p shows"
+```
+
+```yaml case
+principle: [INHERITANCE-1.9, INTERACTION-1.2]
+name: a change to a label that holds its text in markup lands in the markup
+doenetML: |
+    <textInput name="a"><label><em>Hello</em></label></textInput><textInput name="b"><label><q><em>Hi</em></q></label></textInput>
+    <p name="p">$a.label|$b.label</p><updateValue name="ua" target="$a.label" newValue="Bye" type="text"/><textInput name="tb" bindValueTo="$a.label"/>
+expect: { showsOf: [{ name: p, shows: "Hello|“Hi”" }] }
+steps:
+    - { do: click, name: ua, expect: { showsOf: [{ name: p, shows: "Bye|“Hi”" }], renders: { a: { label: Bye } } } }
+    - { do: typeText, name: tb, value: Yes, expect: { showsOf: [{ name: p, shows: "Yes|“Hi”" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "Yes|“Hi”" }] } }
+expectedFailures:
+    cells:
+        ref: "#5791"
+        reason: "the change is refused"
+        fails:
+            - "after step 1 (click): p shows"
+            - "after step 1 (click): renders a: label"
+            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"ua\" target=\"$a.label\" newValue=\"Bye\" type=\"text\"/>"'
+            - "after step 2 (typeText): p shows"
+            - 'after step 2 (typeText): unexpected info doenet-w0223 at "<updateValue name=\"ua\" target=\"$a.label\" newValue=\"Bye\" type=\"text\"/>"'
+            - "after step 3 (reload): p shows"
+```
+
+```yaml case
+name: a reference to a label in a section's text, before or inside what it labels, is the label, with no diagnostic
+doenetML: |
+    <boolean name="flag"/><section name="s1">Click the $toggle.label button.<triggerSet name="toggle"><label>Toggle the flag</label><updateValue target="$flag" newValue="!$flag" type="boolean"/></triggerSet></section>
+    <section name="s2">See $P.label.<p><mathInput name="P"><label>the input</label></mathInput></p></section>
+expect: { showsOf: [{ name: s1, shows: "Click the Toggle the flag button.Toggle the flag" }, { name: s2, shows: "See the input.[]" }] }
+```
+
+```yaml case
+name: labelIsName in a repeat labels each triangle, line segment, line, circle, vector and point by its name, in an extend of the graph too
+doenetML: |
+    <graph name="g"><repeat name="r" for="1 2" valueName="v"><triangle name="T" labelIsName vertices="($v,1)"/><lineSegment name="S" labelIsName endpoints="($v,1)"/><line name="L" labelIsName through="($v,1)"/><circle name="C" labelIsName center="($v,1)"/><vector name="V" labelIsName>($v,1)</vector><point name="P" labelIsName>($v,1)</point></repeat></graph>
+    <graph name="gx" extend="$g"/>
+expect: { renders: { "r[1].T": { label: T }, "r[2].S": { label: S }, "r[1].L": { label: L }, "r[2].C": { label: C }, "r[1].V": { label: V }, "r[2].P": { label: P }, "gx.r[1].T": { label: T }, "gx.r[2].S": { label: S } } }
+```
+
+```yaml case
+name: an underscore and a caret in a point's label drawn in a graph are as written, beside math that is typeset
+doenetML: <graph><point name="A"><label>x_1</label></point><point name="B"><label><m>x_1</m></label></point><point name="C"><label>x^1 or <m>x^2</m> or x_3</label></point></graph>
+expect: { renders: { A: { label: x_1, labelHasLatex: false }, B: { label: '\(x_1\)', labelHasLatex: true }, C: { label: 'x^1 or \(x^2\) or x_3' } } }
 ```
 
 ### INHERITANCE-1.10: an answer that takes no more submissions disables the inputs in it

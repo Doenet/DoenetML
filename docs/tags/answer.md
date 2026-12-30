@@ -9249,6 +9249,26 @@ expect:
         a1: { label: 'Enter \(y\):', labelPosition: start }
 ```
 
+```yaml case
+name: the input of an extend or a copy of an answer has the label of that answer, its own where it writes one, though its source's is hidden, and in a copied module too
+principle: [answer.label, REFERENCES-1.7, COPIES-1.11]
+doenetML: |
+    <answer name="src"><label>Source</label><award>1</award></answer><answer name="ext" extend="$src"><label>Extends</label></answer><answer name="cp" copy="$src"><label>Copies</label></answer><answer name="same" extend="$src"/>
+    <answer name="s2"><label hide>Hidden</label><award>1</award></answer><answer name="c2" copy="$s2"><label>Shown</label></answer>
+    <answer name="e"><label>E</label><mathInput name="mi"/><award>1</award></answer><answer name="c3" copy="$e"><label>E2</label></answer>
+    <setup><module name="mm"><answer name="ans"><label>Estimate <em>p</em></label><award>1</award></answer></module></setup><module name="m" copy="$mm"/>
+expect: { renders: { src: { label: Source }, ext: { label: Extends }, cp: { label: Copies }, same: { label: Source }, s2: { label: "" }, c2: { label: Shown }, e.mi: { label: E }, c3.mi: { label: E2 }, m.ans: { label: Estimate p } } }
+expectedFailures:
+    cells:
+        ref: "#5792"
+        reason: "the input is labeled by the source's label"
+        fails:
+            - "after the load: renders ext: label"
+            - "after the load: renders cp: label"
+            - "after the load: renders c2: label"
+            - "after the load: renders c3.mi: label"
+```
+
 ### answer.focused: an answer is focused while one of its inputs is
 
 **Statement.** `$a.focused` is `true` while one of the answer's inputs has the reader's focus: the
