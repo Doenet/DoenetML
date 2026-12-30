@@ -286,12 +286,6 @@ steps:
 name: parameters written empty is an empty list, so the pattern has no placeholders
 doenetML: <p><matchesPattern pattern="3x+()" parameters="">3x+5</matchesPattern> <matchesPattern pattern="3x+()">3x+5</matchesPattern> <matchesPattern pattern="3x+5" parameters="">3x+5</matchesPattern></p>
 expect: { shows: "false true true" }
-expectedFailures:
-    cells:
-        ref: "#5246"
-        reason: "an empty parameters is read as not written, so blanks are placeholders"
-        fails:
-            - "after the load: shows"
 ```
 
 ### matchesPattern.parameter-warnings: a parameter the pattern lacks is a warning at `parameters`, and an entry that isn't a variable is an error there, left out

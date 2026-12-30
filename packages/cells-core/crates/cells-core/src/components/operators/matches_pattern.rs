@@ -119,7 +119,16 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         .flatten()
         .map(|v| v.wire)
         .collect();
-    let parameters = list_of(&mut wiring, parameters, "parameters")?;
+    // Written empty (`parameters=""`), an empty list: no placeholders, and
+    // each blank matched as written, unlike none written (#5246).
+    let parameters = if parameters.is_empty() && ctx.written_attr_text("parameters").is_some() {
+        wiring.hidden(Source::computed(
+            OpSpec::Sym(SymKind::ListOf { n: 0, kinds: 0 }),
+            vec![],
+        ))
+    } else {
+        list_of(&mut wiring, parameters, "parameters")?
+    };
     let excluded: Vec<Wire> = ctx
         .list_entries(attrs.excludeMatches, f64::INFINITY)?
         .into_iter()

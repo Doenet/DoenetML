@@ -43,6 +43,13 @@ spec! {
         expect { "m.value" = 0, "m.numMatches" = 0 }
     }
 
+    case "parameters written empty: no placeholders, its blanks matched as written (#5246)" {
+        doenet r#"<matchesPattern name="e" pattern="3x+()" parameters="">3x+5</matchesPattern>
+                  <matchesPattern name="n" pattern="3x+()">3x+5</matchesPattern>
+                  <matchesPattern name="s" pattern="3x+5" parameters="">3x+5</matchesPattern>"#;
+        expect { "e.value" = 0, "n.value" = 1, "s.value" = 1, "s.numMatches" = 0 }
+    }
+
     case "no pattern, a math with a blank" {
         doenet r#"<matchesPattern name="none">hello</matchesPattern>
                   <matchesPattern name="b" pattern="()^2">x^2 + ()</matchesPattern>
