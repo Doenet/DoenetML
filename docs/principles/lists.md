@@ -1926,7 +1926,8 @@ JavaScript core), #3241 (`.x` of a scalar, on the JavaScript core, or of a matri
 value, or a matrix's first row, with no error; `.z` past the last coordinate is a silent blank; a
 matrix's row is a 1×n matrix in JavaScript, not a vector), #5155 (the cells core: `.x` of a
 transposed vector is the whole vector), #5687 (the cells core: `$w.value` of a sampler of one value
-names nothing).
+names nothing), #5693
+(the cells core: its `numItems` is 1).
 
 **Cases.**
 

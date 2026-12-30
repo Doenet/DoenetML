@@ -627,6 +627,35 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0106 at "$s.text"'
 ```
 
+```yaml case
+name: one that samples one value has no numItems
+principle: LISTS-1.3
+doenetML: |
+    <sampleRandomNumbers name="w" type="discreteUniform" from="4" to="4"/>
+    <samplePrimeNumbers name="v" from="3" to="4" numSamples="1"/>
+    <p name="p">$w.numItems|$v.numItems</p>
+expect:
+    showsOf: [{ name: p, shows: "⟦⟧|⟦⟧" }]
+    diagnostics: [{ level: error, marks: $w.numItems }, { level: error, marks: $v.numItems }]
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning with no error box"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "$w.numItems"'
+            - 'after the load: no error at "$v.numItems"'
+            - 'after the load: unexpected warning doenet-w0104 at "$w.numItems"'
+            - 'after the load: unexpected warning doenet-w0104 at "$v.numItems"'
+    cells:
+        ref: "#5693"
+        reason: "it is 1"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "$w.numItems"'
+            - 'after the load: no error at "$v.numItems"'
+```
+
 ## Reported moments
 
 ### sampleRandomNumbers.moments: `mean`, `variance` and `standardDeviation` are the distribution's, not the draws'
