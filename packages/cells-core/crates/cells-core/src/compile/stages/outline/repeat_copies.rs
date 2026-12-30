@@ -682,6 +682,20 @@ impl Outlining<'_> {
             self.outlined_mut(t).elems[e.index()].extend = None;
             return Err(Error::BoxedReferent(written));
         }
+        // A repeat in error is a box: a copy of it is the blank, and
+        // reports nothing, the error being the repeat's alone
+        // (DIAGNOSTICS-2.4, #5079).
+        if plan.prop.is_none()
+            && plan.entries.is_empty()
+            && let Some((rt, re)) = self.rd().static_target(&self.ar, t, p)
+            && self.tables[rt.index()].is_box(re)
+        {
+            let blank = crate::components::Role::MathValue.ty();
+            let el = &mut self.outlined_mut(t).elems[e.index()];
+            el.component_type = blank;
+            el.planned_as = blank;
+            return Ok(());
+        }
         let target = (plan.prop.is_none() && plan.entries.is_empty())
             .then(|| {
                 known

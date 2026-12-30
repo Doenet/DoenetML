@@ -463,13 +463,6 @@ steps:
     - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«b»" }] } }
     - { do: load, variant: 1, doenetML: &commas '<variantControl numVariants="3" uniqueVariants="false" seeds="50, 20, 30"/><p name="p"><selectFromSequence to="1000000" numToSelect="3"/></p>', expect: { showsOf: [{ name: p, shows: "«a»" }] } }
     - { do: load, variant: 2, doenetML: *commas, expect: { showsOf: [{ name: p, shows: "«b»" }] } }
-expectedFailures:
-    cells:
-        ref: "#5045"
-        reason: "the commas are part of the seeds"
-        fails:
-            - "after step 2 (load): p shows"
-            - "after step 3 (load): p shows"
 ```
 
 ```yaml case

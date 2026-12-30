@@ -1290,6 +1290,23 @@ impl Engine {
         self.push(out)
     }
 
+    /// A subset `h` as a `<subsetOfReals>` writes it: an open interval a
+    /// pair and a closed one brackets, as its math is read
+    /// ([`me::to_intervals`]), so a change solves for what it is written
+    /// from (`($m, 5)`, #5493); else `h`.
+    pub fn subset_as_written(&mut self, h: Handle) -> Handle {
+        let Expr::Interval { endpoints, closed } = &self.exprs[h.index()] else {
+            return h;
+        };
+        let kind = match closed {
+            (false, false) => me::expr::SeqKind::Tuple,
+            (true, true) => me::expr::SeqKind::Array,
+            _ => return h,
+        };
+        let (a, b) = (**endpoints).clone();
+        self.push(Expr::Seq(kind, vec![a, b]))
+    }
+
     /// The matrix of `rows` by `cols` whose entries, by row, are `h`'s:
     /// the entries of a list, or `h` alone for one entry; none for no
     /// entry. The blank expression when they do not fill it.

@@ -389,6 +389,19 @@ impl Planning<'_> {
             && self.ar.refs[p.index()].node != NodeId::NONE
         {
             self.boxes.record(self.ar.refs[p.index()].node, &error);
+        } else if row.node == NodeId::NONE && row.cloned {
+            // One a copy made inside what it copies (a select in a module
+            // copy, planned from its own record): at the nearest element
+            // around it written in the source, not dropped (#4944).
+            let mut at = row.name_scope;
+            while at != ROOT_SCOPE {
+                let node = self.rd.own_row(t, at).node;
+                if node != NodeId::NONE {
+                    self.boxes.record(node, &error);
+                    break;
+                }
+                at = self.rd.own_row(t, at).name_scope;
+            }
         }
         self.boxes.box_in_place(
             &self.rd.whole.settled().templates,

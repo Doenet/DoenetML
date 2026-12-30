@@ -1147,16 +1147,10 @@ expectedFailures:
             - "after step 2 (typeMath): p shows"
             - "after step 4 (click): p shows"
     cells:
-        ref: "#5249, #4939, #5179"
-        reason: "no error at the action that can never work, and no info at the other or at the input, at load"
+        ref: "#5249, #4939"
+        reason: "no error at the action that can never work, at load"
         fails:
             - 'no error at "<updateValue name=\"u\" target=\"$m\" newValue=\"(9,9,9)\"/>"'
-            - 'no info at "<mathInput name=\"mi\" bindValueTo=\"$m2\"/>"'
-            - 'after the load: no info at "<updateValue name=\"u2\" target=\"$m2\" newValue=\"$n\"/>"'
-            - 'after step 1 (typeMath): no info at "<updateValue name=\"u2\" target=\"$m2\" newValue=\"$n\"/>"'
-            - 'after step 2 (typeMath): no info at "<updateValue name=\"u2\" target=\"$m2\" newValue=\"$n\"/>"'
-            - 'after step 3 (typeMath): no info at "<updateValue name=\"u2\" target=\"$m2\" newValue=\"$n\"/>"'
-            - 'after step 4 (click): no info at "<updateValue name=\"u2\" target=\"$m2\" newValue=\"$n\"/>"'
 ```
 
 ## Errors

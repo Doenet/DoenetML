@@ -1654,9 +1654,20 @@ impl<'a> Outlining<'a> {
             Some(Settle::FromMathText(settled)) => {
                 let read = self.math_read(el);
                 // A module's attribute naming it is its text (ADR 0117).
+                // So is its `initialValue`, where it writes no content and
+                // is made from nothing (COPIES-1.7, #3244); with either,
+                // the record's error.
                 let text = match self.rd().module_attr(&self.ar, t, e) {
                     Some((_, a)) => d.attr_children(a),
-                    None => d.children(el),
+                    None => match d.attr(el, "initialValue") {
+                        Some(a)
+                            if d.extend_attr_count(el) == 0
+                                && d.children(el).iter().all(|&n| self.rd().is_blank(n)) =>
+                        {
+                            d.attr_children(a)
+                        }
+                        _ => d.children(el),
+                    },
                 };
                 let mt = self.rd().own_math_text(text, read);
                 if let Ok(mt) = &mt {

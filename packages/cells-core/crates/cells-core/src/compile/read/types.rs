@@ -63,6 +63,25 @@ impl SourceReader<'_> {
         None
     }
 
+    /// The `type` attribute that decides element `e` of template `t`'s
+    /// entries: its own where written, else that of what it extends, an
+    /// extend being the same element again.
+    pub(in crate::compile) fn type_written(
+        &self,
+        ar: &Arenas,
+        mut t: TemplateId,
+        mut e: ElemId,
+    ) -> Option<crate::dast::AttrId> {
+        for _ in 0..16 {
+            let n = self.written_node(ar, t, e)?;
+            if let Some(a) = self.dast.attr_peek(n, "type") {
+                return Some(a);
+            }
+            (t, e) = self.static_target(ar, t, self.elem(t, e).extend?)?;
+        }
+        None
+    }
+
     /// The type of element `e` of template `t` (ADR 0076 §5): its
     /// declared type, or for a composite the type of what is written in
     /// it. `None` where that is no one type.
@@ -536,8 +555,7 @@ impl SourceReader<'_> {
         let read = match read {
             Some(PropType::ByElement) if ty.entries_by_type() => {
                 let written = cur
-                    .and_then(|c| self.written_node(ar, t, c))
-                    .and_then(|n| self.dast.attr_peek(n, "type"))
+                    .and_then(|c| self.type_written(ar, t, c))
                     .and_then(|a| self.attr_text(a));
                 match ty
                     .entry_by_type(written.as_deref())

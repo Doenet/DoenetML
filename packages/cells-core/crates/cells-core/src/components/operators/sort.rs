@@ -709,14 +709,22 @@ pub(crate) fn wire_order(
         }
     }
     let mut ops = operands_of(ctx, entries, pieces)?;
-    // The entries of lists by `value` are what they sort by anyway.
-    let by_prop = by_prop.filter(|name| {
+    // The entries of lists by `value` are what they sort by anyway; one
+    // written in another case is told (#5344).
+    let kept = by_prop.clone().filter(|name| {
         !name.eq_ignore_ascii_case("value")
             || ops.iter().any(|o| match o.entry {
                 ListEntry::Ref(p) => ctx.ref_of_elem(p).is_some(),
                 _ => false,
             })
     });
+    if kept.is_none()
+        && let Some(name) = by_prop.as_deref()
+        && name != "value"
+    {
+        value_in_another_case(ctx, name);
+    }
+    let by_prop = kept;
     let converted = how
         .r#type
         .as_deref()
@@ -783,6 +791,7 @@ pub(crate) fn wire_order(
     };
     if let Some(name) = &by_prop {
         prop_names_nothing(ctx, &ops, name);
+        prop_in_another_case(ctx, &ops, name);
     }
     let mut live_len = Wire::constant(n as f64);
     if n > 0 {
@@ -1393,6 +1402,62 @@ fn component_of(kind: ValueKind) -> Option<ComponentType> {
         ValueKind::Point => ComponentType::Point,
         _ => return None,
     })
+}
+
+/// `doenet-w0197` for `sortByProp="name"` naming `value` in another
+/// letter case, of entries sorted by their values anyway (#5344).
+fn value_in_another_case(ctx: &mut PlanCtx<'_, '_>, name: &str) {
+    case_warning(ctx, "value", name);
+}
+
+/// `doenet-w0197`, a warning at `sortByProp="name"`, when it names a prop
+/// of an operand only in another letter case (`X` for `x`): applied for
+/// now, as a `type` written so is (TYPES-2.5, #5344).
+fn prop_in_another_case(ctx: &mut PlanCtx<'_, '_>, ops: &[Operand], name: &str) {
+    let mut found = None;
+    for o in ops {
+        let elem = match o.entry {
+            ListEntry::Ref(p) => ctx.ref_of_elem(p),
+            _ => None,
+        };
+        let ty = match (elem, o.kind) {
+            (Some(q), _) => ctx.ref_elem_type(q),
+            (None, kind) => component_of(kind),
+        };
+        let Some(ty) = ty else { continue };
+        let defs = ty.prop_defs();
+        if defs.iter().any(|d| d.name == name) {
+            return;
+        }
+        if found.is_none() {
+            found = defs
+                .iter()
+                .find(|d| d.name.eq_ignore_ascii_case(name))
+                .map(|d| d.name);
+        }
+    }
+    let Some(canon) = found else { return };
+    case_warning(ctx, canon, name);
+}
+
+/// The warning that `sortByProp="name"` is `canon` written in another
+/// letter case, applied for now (`doenet-w0197`, TYPES-2.5).
+fn case_warning(ctx: &mut PlanCtx<'_, '_>, canon: &str, name: &str) {
+    let tag = ctx.component_type().tag();
+    ctx.warn_at_attribute(
+        "sortByProp",
+        "doenet-w0197",
+        &format!(
+            "Names are case-sensitive: write `sortByProp=\"{canon}\"`, not `sortByProp=\"{name}\"`, on a `<{tag}>`. It is applied for now, but will be an error in a later release."
+        ),
+        &[
+            ("kind", "value".to_string()),
+            ("attribute", "sortByProp".to_string()),
+            ("suggestion", canon.to_string()),
+            ("value", name.to_string()),
+            ("componentType", tag.to_string()),
+        ],
+    );
 }
 
 /// `doenet-w0198`, an error at `sortByProp="name"` (DIAGNOSTICS-2.7), when

@@ -347,6 +347,9 @@ impl<'a> Planning<'a> {
                 },
                 // The values it records beside its inputs (ADR 0098).
                 ty if ty.plays(Role::ConsiderAsResponses) => considered.push(k),
+                // An input recording a value at a submission: its response
+                // a value response, planned with the others (#5244).
+                ty if crate::compile::read::records_on_submit(ty) => {}
                 // A child boxed as an error (an unknown tag, NAMES-1.1): the
                 // error is at it, as at an award boxed for how it is made.
                 ty if ty.plays(Role::Refused) => {
@@ -5552,6 +5555,12 @@ impl<'a> Planning<'a> {
                 let p = self
                     .rd
                     .plan_value_ref(&mut self.ar, t, scope, n, "a text")?;
+                // One that names nothing is the missing text, held as a
+                // text (its error is at it).
+                if self.ar.refs[p.index()].names_nothing() {
+                    parts.push(wiring.hidden(Source::Leaf(Leaf::missing_text())));
+                    continue;
+                }
                 let p = match self.rd.ref_value_kind(&self.ar, t, p) {
                     // A number, a math or a boolean is the text it shows
                     // (`<text>$n</text>`), alone or among text (`<math>x</math>

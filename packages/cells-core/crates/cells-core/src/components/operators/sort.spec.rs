@@ -149,6 +149,8 @@ spec! {
         doenet r#"<graph><point name="A">(0,5)</point><point name="B">(-2,6)</point>
                   <point name="C">(7,-3)</point></graph>
                   <sort name="s" sortByProp="Y">$A $B $C</sort>"#;
+        // Applied, with a warning that names are case-sensitive (#5344).
+        diagnostics["doenet-w0197"]
         expect { "s.values" = [7, -3, 0, 5, -2, 6] }
     }
 

@@ -315,12 +315,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#5257"
-        reason: "drawn nowhere"
+        reason: "the function itself is drawn nowhere"
         fails:
-            - 'after the load: renders f: passesThrough'
-            - 'after the load: shows'
-            - 'after the load: renders c: it is not drawn (it is hidden, or inside something hidden)'
-            - 'after the load: unexpected error cells-unsupported at "<curve name=\"c\">$f</curve>"'
+            - "after the load: renders f: passesThrough"
 ```
 
 ```yaml case

@@ -1,6 +1,7 @@
 //! A point constrained to a curve given by a function returning a pair
-//! (#5258): `$$g(t)` is the parametric curve, so the point is held on it;
-//! `$g` alone is refused loudly rather than leaving the point free.
+//! (#5258): `$$g(t)` and `$g` alone are the parametric curve, so the
+//! point is held on it; a pair written with a reference in it is refused
+//! loudly rather than leaving the point free.
 
 use cells_core::testing::test_utils::load;
 
@@ -25,9 +26,18 @@ fn an_evaluation_of_a_pair_valued_function_holds_the_point() {
 }
 
 #[test]
-fn a_pair_valued_function_named_alone_is_refused() {
+fn a_pair_valued_function_named_alone_is_its_pair() {
+    let (p, errs) = shows(
+        r#"<function name="g" variables="t">(t^2, t)</function><graph><curve name="c">$g</curve><point name="P" x="5" y="2"><constrainTo>$c</constrainTo></point></graph><p name="p">($P.x,$P.y) $c.curveType</p>"#,
+    );
+    assert!(errs.is_empty(), "{errs:?}");
+    assert_eq!(p, "(4.95,2.22) parameterization");
+}
+
+#[test]
+fn a_pair_written_with_a_reference_is_refused() {
     let (_, errs) = shows(
-        r#"<function name="g" variables="t">(t^2, t)</function><graph><curve name="c" variable="t">$g</curve><point name="P" x="5" y="2"><constrainTo>$c</constrainTo></point></graph><p name="p">($P.x,$P.y)</p>"#,
+        r#"<math name="m">1</math><function name="g" variables="t">(t^2, $m t)</function><graph><curve name="c">$g</curve><point name="P" x="5" y="2"><constrainTo>$c</constrainTo></point></graph><p name="p">($P.x,$P.y)</p>"#,
     );
     assert!(
         errs.iter().any(|m| m.contains("returning a pair")),

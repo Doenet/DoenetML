@@ -1,5 +1,5 @@
 (a, b) is the open interval, [a, b] the closed one: cells 16 · essential 0 · constant 16 · instrs 0 · components 6
 an end may be a reference: cells 11 · essential 0 · constant 11 · instrs 0 · components 4
-a set's text, latex and shape read back as a math's: cells 32 · essential 0 · constant 32 · instrs 0 · components 5
+a set's text, latex and shape read back as a math's: cells 34 · essential 0 · constant 34 · instrs 0 · components 5
 renderMode on the values drawn as math: cells 24 · essential 0 · constant 24 · instrs 0 · components 8
-unordered on an interval, a subset of the reals and a matrix: cells 34 · essential 0 · constant 34 · instrs 0 · components 10
+unordered on an interval, a subset of the reals and a matrix: cells 37 · essential 0 · constant 37 · instrs 0 · components 10

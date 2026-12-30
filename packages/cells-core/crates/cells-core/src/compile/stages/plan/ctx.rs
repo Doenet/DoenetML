@@ -5293,6 +5293,47 @@ impl<'a> PlanCtx<'_, 'a> {
         cases > 0
     }
 
+    /// Whether `p` names a `<conditionalContent>` that a value that can
+    /// change may make show no case: one with no `<else>` and no case
+    /// whose condition is `true` as written, whose own condition, or one
+    /// of whose cases', is a value (#5179, ACTIONS-1.5). An action on it
+    /// does nothing while it shows none.
+    pub(crate) fn ref_may_show_no_case(&self, p: RefId) -> bool {
+        let Some(row) = self.ref_written_row(p) else {
+            return false;
+        };
+        let (d, rd) = (self.p.rd.dast, &self.p.rd);
+        let node = row.node;
+        if node == NodeId::NONE || d.str(node) != "conditionalContent" {
+            return false;
+        }
+        // Its condition as written: Some(Some(text)) a literal,
+        // Some(None) a value, None not written.
+        let condition = |n: NodeId| d.attr_peek(n, "condition").map(|a| rd.attr_text(a));
+        if let Some(own) = condition(node) {
+            return own.is_none();
+        }
+        let mut by_a_value = false;
+        for &k in d.children(node) {
+            if d.kind(k) != NodeKind::Element {
+                continue;
+            }
+            match d.str(k) {
+                "else" => return false,
+                // A case with no condition (an `<else>`, as the tree
+                // may write it) is always shown.
+                "case" => match condition(k) {
+                    None => return false,
+                    Some(Some(t)) if t.trim().eq_ignore_ascii_case("true") => return false,
+                    Some(None) => by_a_value = true,
+                    Some(Some(_)) => {}
+                },
+                _ => {}
+            }
+        }
+        by_a_value
+    }
+
     /// Whether `p`, a name a `<conditionalContent>` writes in its cases
     /// (`$n` of `<case condition="false"><number name="n"/></case>`), is
     /// written only in cases whose condition is `false` as written, so
@@ -5917,6 +5958,141 @@ impl<'a> PlanCtx<'_, 'a> {
         })
     }
 
+    /// How many coordinates the point reference `p` names has at load where
+    /// a reader decides them: its `coords` one `$name` of a `<mathInput>`,
+    /// whose prefill, or content, is written as a tuple (`(1,2)`: 2). None
+    /// otherwise. Names are matched as written, wherever they are (#5179,
+    /// INTERACTION-1.6).
+    pub(crate) fn ref_dims_at_load(&self, p: RefId) -> Option<usize> {
+        let (d, rd) = (self.p.rd.dast, &self.p.rd);
+        let plan = &self.p.ar.refs[p.index()];
+        if plan.node == NodeId::NONE {
+            return None;
+        }
+        let k = match &plan.entries[..] {
+            [] if plan.prop.is_none() => None,
+            [one] => Some(usize::try_from(one.index.constant_value()?).ok()?),
+            _ => return None,
+        };
+        let named = |tag: &str, name: &str| {
+            let mut found = (0..d.len() as u32).map(NodeId::new).filter(|&n| {
+                d.kind(n) == NodeKind::Element
+                    && d.str(n).eq_ignore_ascii_case(tag)
+                    && d.attr_peek(n, "name")
+                        .and_then(|a| rd.attr_text(a))
+                        .is_some_and(|t| t.trim() == name)
+            });
+            // One of that name, else none: a name written twice is not
+            // guessed at.
+            match (found.next(), found.next()) {
+                (Some(n), None) => Some(n),
+                _ => None,
+            }
+        };
+        let [last] = d.macro_path(plan.node) else {
+            return None;
+        };
+        let written = d.strings.get(*last).trim();
+        // An entry of a list (`$l[1]`) written as references
+        // (`<list>$P $Q</list>`): the k-th of them.
+        let point = match k {
+            None => written,
+            Some(k) => {
+                let list = named("list", written)?;
+                let mut refs = Vec::new();
+                for &c in d.children(list) {
+                    match d.kind(c) {
+                        NodeKind::Text if d.str(c).trim().is_empty() => {}
+                        _ if d.is_macro(c) && !d.macro_has_index(c) => refs.push(c),
+                        _ => return None,
+                    }
+                }
+                let m = *refs.get(k.checked_sub(1)?)?;
+                let [one] = d.macro_path(m) else {
+                    return None;
+                };
+                d.strings.get(*one).trim()
+            }
+        };
+        let node = named("point", point)?;
+        let name = match d.attr_children(d.attr_peek(node, "coords")?) {
+            [m] if d.is_macro(*m) && !d.macro_has_index(*m) => match d.macro_path(*m) {
+                [last] => d.strings.get(*last).trim(),
+                _ => return None,
+            },
+            _ => return None,
+        };
+        let input = named("mathInput", name)?;
+        if d.attr_peek(input, "bindValueTo").is_some() {
+            return None;
+        }
+        let text = match d.attr_peek(input, "prefill") {
+            Some(a) => rd.attr_text(a)?,
+            None => {
+                if !d
+                    .children(input)
+                    .iter()
+                    .all(|&n| d.kind(n) == NodeKind::Text)
+                {
+                    return None;
+                }
+                d.children(input).iter().map(|&n| d.str(n)).collect()
+            }
+        };
+        crate::compile::tuple_dims(&text)
+    }
+
+    /// Whether `p` names a `<matrixInput>` that keeps its size: its
+    /// `showSizeControls` is `false` as written (#5179, ACTIONS-1.4).
+    pub(crate) fn ref_is_fixed_size_matrix(&self, p: RefId) -> bool {
+        self.ref_written_tag(p)
+            .is_some_and(|t| t.eq_ignore_ascii_case("matrixInput"))
+            && self
+                .ref_attr_written(p, "showSizeControls")
+                .flatten()
+                .is_some_and(|t| t.trim().eq_ignore_ascii_case("false"))
+    }
+
+    /// The dimensions of the points other `<updateValue>`s set the whole
+    /// list that `p`, an entry of it (`$l[1]`), indexes into, each the
+    /// first tuple of a newValue written as tuples (`(1,2,3) (4,5,6)`): a
+    /// write to the entry of another dimension then changes nothing
+    /// (#5179, INTERACTION-1.6). Names are matched as written, wherever
+    /// they are.
+    pub(crate) fn entry_dims_set_elsewhere(&self, p: RefId) -> Vec<usize> {
+        let plan = &self.p.ar.refs[p.index()];
+        let d = self.p.rd.dast;
+        if plan.node == NodeId::NONE || !d.is_macro(plan.node) || !d.macro_has_index(plan.node) {
+            return Vec::new();
+        }
+        let Some(&last) = d.macro_path(plan.node).last() else {
+            return Vec::new();
+        };
+        let name = d.strings.get(last).trim();
+        let rd = &self.p.rd;
+        (0..d.len() as u32)
+            .map(NodeId::new)
+            .filter(|&n| {
+                d.kind(n) == NodeKind::Element && d.str(n).eq_ignore_ascii_case("updateValue")
+            })
+            .filter(|&n| {
+                d.attr_peek(n, "target")
+                    .is_some_and(|a| match d.attr_children(a) {
+                        [m] if d.is_macro(*m) && !d.macro_has_index(*m) => d
+                            .macro_path(*m)
+                            .last()
+                            .is_some_and(|&l| d.strings.get(l).trim() == name),
+                        _ => false,
+                    })
+            })
+            .filter_map(|n| {
+                let text = rd.attr_text(d.attr_peek(n, "newValue")?)?;
+                let first = text.trim().split_inclusive(')').next()?.to_string();
+                crate::compile::tuple_dims(&first)
+            })
+            .collect()
+    }
+
     /// The tags of the elements a document writes with the name that
     /// reference `p` ends on, as written: the components a target whose
     /// type a value decides may be (`$t`, one in each case of a
@@ -6004,6 +6180,29 @@ impl<'a> PlanCtx<'_, 'a> {
         let rt = self.p.rd.template_up(t, plan.hops);
         let row = self.p.rd.referent_row(rt, e);
         let ty = row.component_type;
+        // A module attribute an instance writes: its text there, not the
+        // default's (ADR 0117, #4944).
+        if let Some((module, a)) = self.p.rd.module_attr(&self.p.ar, rt, e) {
+            // One a `copyWithState` writes is not taken: not known here.
+            if self.p.rd.referent_row(rt, module).copy == CopyKind::CopyWithState {
+                return None;
+            }
+            let text = self.p.rd.attr_text(a)?;
+            return match &plan.entries[..] {
+                // A list's, [`Self::known_list_texts`].
+                [] if plan.prop.is_none() && ty.entry_row().is_none() => {
+                    Some(text.trim().to_string())
+                }
+                [entry] if ty.entry_row().is_some() => {
+                    let k = usize::try_from(entry.index.constant_value()?).ok()?;
+                    let pieces = crate::components::values::list::split_pieces(&text);
+                    k.checked_sub(1)
+                        .and_then(|i| pieces.get(i))
+                        .map(|t| t.trim().to_string())
+                }
+                _ => None,
+            };
+        }
         let record = self.p.parsed.record_ref(rt, e)?;
         if let [entry] = &plan.entries[..] {
             let k = usize::try_from(entry.index.constant_value()?).ok()?;
@@ -6059,6 +6258,79 @@ impl<'a> PlanCtx<'_, 'a> {
             .map(|&k| (d.kind(k) == NodeKind::Text).then(|| d.str(k)))
             .collect::<Option<String>>()
             .map(|text| text.trim().to_string())
+    }
+
+    /// The text of each entry of the list reference `p` names whole by a
+    /// path of names alone, where the DoenetML fixes each: the list a
+    /// module attribute gives, written by the instance or its default
+    /// (#4944). None for anything else, or an entry not known so.
+    pub(crate) fn known_list_texts(&self, p: RefId) -> Option<Vec<String>> {
+        let plan = &self.p.ar.refs[p.index()];
+        if plan.then.is_some()
+            || plan.prop.is_some()
+            || !plan.entries.is_empty()
+            || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+        {
+            return None;
+        }
+        let Some(&Step::Elem(e)) = plan.steps.last() else {
+            return None;
+        };
+        let rt = self.p.rd.template_up(self.t, plan.hops);
+        let row = self.p.rd.referent_row(rt, e);
+        // Capped, as a copy of its module may give it any count.
+        if row.component_type.entry_row().is_none()
+            || row.extend.is_some() && !row.cloned
+            || !self.p.rd.declares_module_attr(&self.p.ar, rt, e)
+        {
+            return None;
+        }
+        // What the module instance writes; one a `copyWithState` writes is
+        // not taken (a warning at it), as its referent's state is kept.
+        // Else the default's, a clone's its original's (a list in a copy's
+        // iteration).
+        let (mut at, mut x) = (rt, e);
+        let record = loop {
+            if let Some(a) = self.given_attr(at, x) {
+                let text = self.p.rd.attr_text(a)?;
+                return Some(crate::components::values::list::split_pieces(&text));
+            }
+            let row = self.p.rd.referent_row(at, x);
+            if self.p.rd.module_attr(&self.p.ar, at, x).is_none()
+                && let Some(record) = self.p.parsed.record_ref(at, x)
+            {
+                break record;
+            }
+            if !row.cloned {
+                return None;
+            }
+            (at, x) = self.p.rd.static_target(&self.p.ar, at, row.extend?)?;
+        };
+        record
+            .list_pieces()
+            .iter()
+            .map(|piece| match piece {
+                record::ListPiece::Text(text) => Some(text.trim().to_string()),
+                record::ListPiece::Math(_) => None,
+                record::ListPiece::Reference(q) | record::ListPiece::Element(q) => {
+                    self.known_text_from(at, *q, 1)
+                }
+            })
+            .collect()
+    }
+
+    /// The module attribute an instance that isn't a `copyWithState`
+    /// writes for element `x` of template `at`.
+    fn given_attr(&self, at: TemplateId, x: ElemId) -> Option<crate::dast::AttrId> {
+        let (module, a) = self.p.rd.module_attr(&self.p.ar, at, x)?;
+        (self.p.rd.referent_row(at, module).copy != CopyKind::CopyWithState).then_some(a)
+    }
+
+    /// `doenet-w0186` at each `copyWithState` of a module whose attribute
+    /// reaches this element, made in an iteration in it: its picks are the
+    /// state the copy keeps (COPIES-1.3, #4944). False when none reaches it.
+    pub(crate) fn warn_held_module_attrs(&mut self) -> bool {
+        self.p.warn_held_module_attrs(self.t, self.e, None)
     }
 
     /// The literal text the element reference `p` names by a path of names

@@ -712,6 +712,42 @@ impl<'a> SourceReader<'a> {
         }
     }
 
+    /// What element `e` of template `t`, a selection, picks where it picks
+    /// one: Some of its entries' kind, read from its source through
+    /// extends; Some(None) where it picks several, or its kind can't be
+    /// read; None while an extend of it isn't resolved, which is judged
+    /// once it is.
+    fn one_pick(&self, ar: &Arenas, t: TemplateId, e: ElemId) -> Option<Option<EntryKind>> {
+        let el = &self.outlined(t).elems[e.index()];
+        let node = el.node;
+        let unresolved = el.extend.is_none()
+            && node != NodeId::NONE
+            && ["extend", "copy", "copyWithState"]
+                .iter()
+                .any(|a| self.dast.attr_peek(node, a).is_some());
+        if unresolved {
+            return None;
+        }
+        if !self.makes_one_value(ar, t, e, 0) {
+            return Some(None);
+        }
+        let (mut st, mut se) = (t, e);
+        for _ in 0..8 {
+            let Some(p) = self.outlined(st).elems[se.index()].extend else {
+                break;
+            };
+            let Some(next) = self.static_target(ar, st, p) else {
+                return Some(None);
+            };
+            (st, se) = next;
+        }
+        let source = self.outlined(st).elems[se.index()].node;
+        if source == NodeId::NONE {
+            return Some(None);
+        }
+        Some(self.own_entry_kind(el.component_type, source))
+    }
+
     /// Whether element `e` of template `t` makes one value it picks or
     /// samples (a `<selectFromSequence>` with no `numToSelect`, a
     /// `<sampleRandomNumbers>` with no `numSamples`), which it stands for:
@@ -6912,6 +6948,17 @@ impl<'a> SourceReader<'a> {
                                 Some(itself) if name == "value" => itself,
                                 _ => name,
                             };
+                            // A selection that picks one letter stands for
+                            // it: its text is the letter (CHOICES-1.8).
+                            let name = if name == "text"
+                                && component_type.shows_its_one_number()
+                                && self.one_pick(ar, cur_t, e)
+                                    == Some(Some(crate::components::EntryKind::Text))
+                            {
+                                "value"
+                            } else {
+                                name
+                            };
                             if component_type.entry_itself() == Some(name)
                                 && matches!(
                                     steps.last(),
@@ -7649,38 +7696,11 @@ impl<'a> SourceReader<'a> {
                                 // number are that one number's: none where it
                                 // picks several, or picks no number (#5224).
                                 let shown = || {
-                                    let el = &self.outlined(cur_t).elems[e.index()];
-                                    let node = el.node;
-                                    // An extend not yet resolved is judged once
-                                    // it is.
-                                    let unresolved = el.extend.is_none()
-                                        && node != NodeId::NONE
-                                        && ["extend", "copy", "copyWithState"]
-                                            .iter()
-                                            .any(|a| self.dast.attr_peek(node, a).is_some());
-                                    // Its kind is its source's, through
-                                    // extends.
-                                    let source = || {
-                                        let (mut st, mut se) = (cur_t, e);
-                                        for _ in 0..8 {
-                                            let Some(p) =
-                                                self.outlined(st).elems[se.index()].extend
-                                            else {
-                                                break;
-                                            };
-                                            (st, se) = self.static_target(ar, st, p)?;
-                                        }
-                                        Some(self.outlined(st).elems[se.index()].node)
-                                            .filter(|&n| n != NodeId::NONE)
-                                    };
                                     matches!(own, "text" | "latex" | "math")
                                         && component_type.shows_its_one_number()
-                                        && !unresolved
-                                        && (!self.makes_one_value(ar, cur_t, e, 0)
-                                            || source().is_none_or(|n| {
-                                                self.own_entry_kind(component_type, n)
-                                                    != Some(crate::components::EntryKind::Number)
-                                            }))
+                                        && self.one_pick(ar, cur_t, e).is_some_and(|kind| {
+                                            kind != Some(crate::components::EntryKind::Number)
+                                        })
                                 };
                                 // An attribute the core reads is no property
                                 // (LISTS-2.3).
@@ -12961,23 +12981,47 @@ impl<'a> SourceReader<'a> {
     pub(in crate::compile) fn iface_indexable(&self, cid: ChoiceId, id: &[NameId]) -> bool {
         self.choice(cid).reactive
             && self.iface_collection(cid, id).is_some()
-            && self
-                .choice(cid)
-                .branches
-                .iter()
-                .all(|&b| match self.iface_member(b, id) {
-                    Some(x) => match self.outlined(b).elems[x.index()].body {
-                        Body::Repeat { .. } => true,
-                        Body::Choice(c) => !self.choice(c).reactive,
-                        // A list of points: each is a point of its own.
-                        // One of components: each is one (LISTS-2.5).
-                        _ => {
-                            let ty = self.elem(b, x).component_type;
-                            ty.holds_list_points() || ty.plays(Role::ItemList)
-                        }
-                    },
-                    None => false,
+            && self.iface_members_indexable(cid, id)
+    }
+
+    /// [`Self::iface_indexable`] for an index with names after it
+    /// (`$cc.r[1].t`): what each case's names read there is joined, so
+    /// the iterations of a repeat may hold several components (#5616).
+    pub(in crate::compile) fn iface_indexable_by(
+        &self,
+        cid: ChoiceId,
+        id: &[NameId],
+        names_follow: bool,
+    ) -> bool {
+        self.iface_indexable(cid, id)
+            || names_follow
+                && self.choice(cid).reactive
+                && self.choice(cid).branches.iter().all(|&b| {
+                    self.iface_member(b, id).is_some_and(|x| {
+                        matches!(self.outlined(b).elems[x.index()].body, Body::Repeat { .. })
+                    })
                 })
+    }
+
+    /// Whether every branch's element for interface name `id` of `cid` is
+    /// one an index reads into case by case.
+    fn iface_members_indexable(&self, cid: ChoiceId, id: &[NameId]) -> bool {
+        self.choice(cid)
+            .branches
+            .iter()
+            .all(|&b| match self.iface_member(b, id) {
+                Some(x) => match self.outlined(b).elems[x.index()].body {
+                    Body::Repeat { .. } => true,
+                    Body::Choice(c) => !self.choice(c).reactive,
+                    // A list of points: each is a point of its own.
+                    // One of components: each is one (LISTS-2.5).
+                    _ => {
+                        let ty = self.elem(b, x).component_type;
+                        ty.holds_list_points() || ty.plays(Role::ItemList)
+                    }
+                },
+                None => false,
+            })
     }
 
     /// The plan of reference `m`, `steps` its path as far as the interface
@@ -13007,7 +13051,8 @@ impl<'a> SourceReader<'a> {
         let Some((Step::Iface(cid, path), before)) = steps.split_last() else {
             return Ok(None);
         };
-        if !self.iface_indexable(*cid, path) {
+        let names_follow = self.names_after(m, at).is_some_and(|rest| !rest.is_empty());
+        if !self.iface_indexable_by(*cid, path, names_follow) {
             return Ok(None);
         }
         let index = self.plan_index(ar, t, scope, expr, display)?;

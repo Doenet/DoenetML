@@ -330,11 +330,25 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         // No more points than `usable`.
         _ => unreachable!("a circle uses no more through points than it can"),
     };
+    // Two points and a radius may make no circle: its area is then blank
+    // (circle.degenerate, #4168); an ask still writes the radius.
+    let area = if (hc, hr, n.min(usable)) == (false, true, 2) {
+        let area = wiring.hidden(Source::computed_k(
+            OpSpec::MulCoord,
+            r2,
+            std::f64::consts::PI,
+        ));
+        let zero = wiring.hidden(Source::constant(0.0));
+        let made = wiring.hidden(Source::computed(OpSpec::BlankWith, vec![at.cx, zero]));
+        Source::computed(OpSpec::Add, vec![area, made]).into()
+    } else {
+        Source::computed_k(OpSpec::MulCoord, r2, std::f64::consts::PI).into()
+    };
     wiring.set_planned(Planned {
         cx,
         cy,
         radius,
-        area: Source::computed_k(OpSpec::MulCoord, r2, std::f64::consts::PI).into(),
+        area,
         centerX: center_x,
         centerY: center_y,
         numThroughPoints: Wire::constant(n as f64),

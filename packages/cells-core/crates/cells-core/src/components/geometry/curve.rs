@@ -373,13 +373,15 @@ type Evaluated = (Wire, [Wire; 2]);
 /// for what is no reference to a function.
 fn named_coordinate(ctx: &mut PlanCtx<'_, '_>, toks: &[Token]) -> Result<Option<Coordinate>> {
     // A function returning a pair, named or applied, is no one coordinate:
-    // read as one it would draw no curve and hold no point (#5258).
+    // read as one it would draw no curve and hold no point (#5258). One
+    // named alone, written with no reference, is read as its pair
+    // (`pair_coordinates`) before this.
     for t in toks {
         if let Token::Cell(p) = t
             && returns_pair(ctx, *p)?
         {
             return Err(Error::Unsupported(
-                "a <curve> of a <function> returning a pair, by a reference: write the pair in the curve, `(t^2, t)`, or each coordinate's <function> in it".into(),
+                "a <curve> of a <function> returning a pair written with a reference, or among other coordinates: write the pair in the curve, `(t^2, t)`, or each coordinate's <function> in it".into(),
             ));
         }
     }
@@ -390,6 +392,42 @@ fn named_coordinate(ctx: &mut PlanCtx<'_, '_>, toks: &[Token]) -> Result<Option<
         let spline = e.spline.map_or_else(no_spline, |s| s.map(Wire::from));
         (expr, parts, Some((Wire::from(e.eval), spline)))
     }))
+}
+
+/// A pair-valued function's entries, and its variable when it names one.
+type PairCoordinates = (Vec<Vec<Token>>, Option<Wire>);
+
+/// The coordinates of the `<function>` math `toks` names alone, when its
+/// formula is a pair written with no reference (`<curve>$f</curve>` of
+/// `(t^2, t)`): each entry, in the function's first variable, else `x`
+/// (curve.md, #5258). None otherwise.
+fn pair_coordinates(ctx: &mut PlanCtx<'_, '_>, toks: &[Token]) -> Result<Option<PairCoordinates>> {
+    let [Token::Cell(p)] = toks else {
+        return Ok(None);
+    };
+    if ctx.ref_prop_name(*p).is_some() || ctx.reference_type(*p)? != Some(ComponentType::Function) {
+        return Ok(None);
+    }
+    let Some((_, record)) = ctx.target_record(*p)? else {
+        return Ok(None);
+    };
+    let Some(entries) = crate::components::values::curve::tuple_coordinates(ctx, &record)? else {
+        return Ok(None);
+    };
+    if entries.len() < 2
+        || entries
+            .iter()
+            .flatten()
+            .any(|t| matches!(t, Token::Cell(_)))
+    {
+        return Ok(None);
+    }
+    let f = function::Attrs::of(&record);
+    // Its name, a symbol here: the wire is the function's own.
+    let variable = first_variable(ctx, &f)?
+        .and_then(|v| v.name)
+        .map(|name| Wire::from(ctx.symbol(&name)));
+    Ok(Some((entries, variable)))
 }
 
 /// Whether reference `p` names a `<function>` whose formula is a pair.
@@ -553,6 +591,16 @@ fn children_coordinates(
         // The function each entry names, `$f` alone or in `($f, $g)`, else
         // its formula.
         let (toks, _) = ctx.math_tokens(nodes)?;
+        if let Some((entries, var)) = pair_coordinates(ctx, &toks)? {
+            for entry in entries {
+                let mut parts = in_variable(variable);
+                if let Some(var) = &var {
+                    parts.variable = var.clone();
+                }
+                out.push((ctx.sym_tokens(&entry)?, parts, None));
+            }
+            return Ok(out);
+        }
         let entries = tuple_entries(unwrapped(&toks)).unwrap_or_else(|| vec![toks.clone()]);
         for entry in entries {
             out.push(match named_coordinate(ctx, &entry)? {
@@ -929,6 +977,10 @@ pub(crate) fn constrain_target(
         // As the planner reads them (`children_coordinates`).
         let (toks, _) = ctx.math_tokens(nodes)?;
         let toks = &toks[..];
+        if let Some((entries, _)) = pair_coordinates(ctx, toks)? {
+            n += entries.len();
+            return Ok(());
+        }
         n += tuple_entries(unwrapped(toks)).map_or(usize::from(!toks.is_empty()), |e| e.len());
         Ok(())
     };

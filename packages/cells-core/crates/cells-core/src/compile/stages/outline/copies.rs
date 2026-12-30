@@ -3093,8 +3093,11 @@ impl Outlining<'_> {
                 component_type.tag()
             );
             let node = self.outlined(t).elems[e.index()].node;
-            // A select in error says why itself (DIAGNOSTICS-2.4).
-            if !self.rd().stands_for_a_select_of_nothing(&self.ar, rt_t, g) {
+            // A select in error says why itself, and a box has its error
+            // (DIAGNOSTICS-2.4, #5079).
+            if !self.rd().stands_for_a_select_of_nothing(&self.ar, rt_t, g)
+                && !self.tables[rt_t.index()].is_box(g)
+            {
                 self.ar.warn(node, "doenet-i0055", &message);
             }
             let r = self.ar.ref_mut(p);

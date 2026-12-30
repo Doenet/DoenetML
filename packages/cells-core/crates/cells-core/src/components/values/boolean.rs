@@ -38,6 +38,11 @@ component! {
         caseInsensitiveMatch: echo("false"),
         matchBlanks: echo("false"),
     }
+    attributes {
+        // Its first value, read once when it is made and then its own
+        // (COPIES-1.7, #3244): parsed as its content would be.
+        initialValue: Written,
+    }
     children: Value,
     planner: Plan(plan),
 }

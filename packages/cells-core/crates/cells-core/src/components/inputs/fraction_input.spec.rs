@@ -88,9 +88,9 @@ spec! {
     case "bound to a number, it shows it over 1" {
         doenet r#"<math name="five">5</math><fractionInput name="f5" bindValueTo="$five"/>"#;
         expect { "f5.expr" = "5/1" }
+        // A box's change makes it a fraction, `5/2` (#5246).
         request { "f5[2].expr" = "2" }
-        dropped(1)
-        expect { "five.value" = 5 }
+        expect { "f5.expr" = "5/2", "f5.denominator" = "2" }
     }
 
     // An element child binds it as a reference to the element would

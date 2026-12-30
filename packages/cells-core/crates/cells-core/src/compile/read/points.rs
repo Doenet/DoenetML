@@ -41,10 +41,10 @@ pub(in crate::compile) fn collect_as_points() -> Error {
 /// `through="(1,2) $r"`) where a value gives its count: not read as one
 /// point (#4852). A polygon's or a polyline's vertices take one, alone or
 /// beside other points: the shape is over its points (ADR 0075).
-pub(in crate::compile) fn repeat_beside_points() -> Error {
-    Error::Unsupported(
-        "a repeat whose count a value gives, read as points beside other points: only a polygon's or a polyline's vertices take one there; write it alone, or give the repeat a count the DoenetML fixes".into(),
-    )
+pub(in crate::compile) fn repeat_beside_points(attr: &str) -> Error {
+    Error::Unsupported(format!(
+        "a repeat whose count a value gives, read as points beside other points in `{attr}`: only a polygon's or a polyline's vertices take one there; write it alone in `{attr}`, or give the repeat a count the DoenetML fixes"
+    ))
 }
 
 /// Whether path `steps` goes by an index into a repeat or into what a
@@ -215,7 +215,7 @@ impl<'a> SourceReader<'a> {
                             && toks.len() > 1
                             && self.names_repeat_of_points(ar, t, p) =>
                         {
-                            return Err(repeat_beside_points());
+                            return Err(repeat_beside_points(d.attr_name(a)));
                         }
                         None => out.push(GivenPoint::Ref(p)),
                     }

@@ -1131,6 +1131,9 @@ impl<'a> Planning<'a> {
         {
             self.seed_what_reads(t, e, p);
         }
+        if r.is_ok() {
+            self.seed_initial_value(t, e);
+        }
         // A copy of a value in error, writing nothing of its own, is
         // missing, not a box: it shows the blank, and the error is reported
         // once, at its cause (DIAGNOSTICS-2.5, VALUES-1.2, #3668). It
@@ -1322,6 +1325,31 @@ impl<'a> Planning<'a> {
                 crate::components::AttrKind::Literal { .. } | crate::components::AttrKind::Limit
             ) && mine.literal_at(i) != theirs.literal_at(i)
         })
+            // Or an attribute's reference names a component a module's
+            // attribute gives other content than its original's: what
+            // the original's plan read as text (a select's letters to
+            // exclude) is the copy's own (#4944).
+            || !matches!(self.rd.own_row(t, e).body, Body::Repeat { .. })
+                && (mine.value_references().into_iter())
+                .zip(theirs.value_references())
+                .any(|(q, r)| self.module_giver(t, q) != self.module_giver(wt, r))
+    }
+
+    /// The module attribute that gives the content of the component
+    /// reference `q` names by a path of names alone, if one declared in a
+    /// `<moduleAttributes>`: None for anything else, Some(None) for the
+    /// default.
+    fn module_giver(&self, t: TemplateId, q: RefId) -> Option<Option<AttrId>> {
+        let plan = &self.ar.refs[q.index()];
+        if !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+            return None;
+        }
+        let &Step::Elem(x) = plan.steps.last()? else {
+            return None;
+        };
+        let rt = self.rd.template_up(t, plan.hops);
+        (self.rd.declares_module_attr(&self.ar, rt, x))
+            .then(|| self.rd.module_attr(&self.ar, rt, x).map(|(_, a)| a))
     }
 
     /// Plans clone `e` from its own record, parsed where it sits as an

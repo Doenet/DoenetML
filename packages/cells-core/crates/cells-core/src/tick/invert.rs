@@ -1709,22 +1709,28 @@ impl RequestEngine<'_> {
                     let inputs = self.program.operands_at(start, 2);
                     let d = desired[0].expect("the first output is asked: checked above");
                     let var = self.cells[inputs[1].index()];
-                    let h = if d.is_nan() {
-                        f64::NAN
+                    let h = if d.is_nan() || self.sym.engine.is_blank(Handle::from_value(d)) {
+                        Some(f64::NAN)
                     } else {
                         let var = (!var.is_nan()).then(|| Handle::from_value(var));
-                        self.sym
-                            .engine
-                            .subset(
-                                Handle::from_value(d),
-                                var,
-                                crate::sym::SubsetPart::Value,
-                                inequalities,
-                            )
-                            .to_value()
+                        let engine = &mut *self.sym.engine;
+                        let h = engine.subset(
+                            Handle::from_value(d),
+                            var,
+                            crate::sym::SubsetPart::Value,
+                            inequalities,
+                        );
+                        // What is no subset (`x`) is refused, the subset
+                        // kept (INTERACTION-1.1, #5493); a blank clears it.
+                        (!engine.is_blank(h)).then(|| engine.subset_as_written(h).to_value())
                     };
-                    produced.write(inputs[0], h);
-                    true
+                    match h {
+                        Some(h) => {
+                            produced.write(inputs[0], h);
+                            true
+                        }
+                        None => false,
+                    }
                 }
                 // A `<matrix>` of its entries (ADR 0060): a desired matrix
                 // of its size writes each entry that is one cell alone

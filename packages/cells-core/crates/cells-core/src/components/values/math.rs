@@ -123,6 +123,9 @@ component! {
         anchor: [anchorX, anchorY],
     }
     attributes {
+        // Its first value, read once when it is made and then its own
+        // (COPIES-1.7, #3244): parsed as its content would be.
+        initialValue: Written,
         expand: On,
         // `full` (bare, `true`), `none` (`false`), or a level short of
         // full (`numbers`, ADR 0095); one reference, followed as the
@@ -798,6 +801,9 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &MathKind) -> Result<ElemWiring> {
             made => wiring.hidden(made),
         };
         let level = match level_of {
+            // One that names nothing is the missing text, a text as the
+            // level is (#5398's screening found it held as a number).
+            Err(p) if ctx.is_nothing(p) => Source::Leaf(Leaf::missing_text()),
             Err(p) => crate::components::values::text::text_of(ctx, &mut wiring, p),
             Ok(level) => level,
         };

@@ -1520,12 +1520,6 @@ expectedFailures:
         reason: "the graph's bound starts again as written"
         fails:
             - "after step 4 (setBoolean): renders $cc.rc[1].g: xMin"
-    cells:
-        ref: "#5616"
-        reason: "an index into a repeat named in a conditional is refused when its iterations hold several components: the reference reads an error"
-        fails:
-            - 'after step 4 (setBoolean): $cc.rc[1].t.hide is'
-            - 'after step 4 (setBoolean): $cc.rc[2].t.hide is'
 ```
 
 ```yaml case
@@ -1566,17 +1560,6 @@ steps:
               - { ref: "$cc.r2[1].w.through", value: "(4,0)" }
               - { ref: "$cc.r2[2].v.head", value: "(1,0)" }
               - { ref: "$cc.r2[2].w.through", value: "(3,5)" }
-expectedFailures:
-    cells:
-        ref: "#5616"
-        reason: "an index into a repeat named in a conditional is refused when its iterations hold several components: the reference reads an error"
-        fails:
-            - 'after step 5 (setBoolean): $cc.r2[1].v.tail is'
-            - 'after step 5 (setBoolean): $cc.r2[1].v.head is'
-            - 'after step 5 (setBoolean): $cc.r2[1].w.endpoint is'
-            - 'after step 5 (setBoolean): $cc.r2[1].w.through is'
-            - 'after step 5 (setBoolean): $cc.r2[2].v.head is'
-            - 'after step 5 (setBoolean): $cc.r2[2].w.through is'
 ```
 
 ```yaml case
@@ -2170,12 +2153,6 @@ expect: &left
         - { level: warning, marks: '<module name="bw" copyWithState="$b1" ex="5 7 11 13 17"/>', quotes: ["`ex`"] }
 steps:
     - { do: reload, expect: *left }
-expectedFailures:
-    cells:
-        ref: "#4944"
-        reason: "the document doesn't load: a list given to a copied module as what a selection excludes is refused with an error about the number of cells"
-        fails:
-            - 'does not load: Error: prop ''args'' of <selectPrimeNumbers> expects 1 cell(s) but the reference supplies'
 ```
 
 ```yaml case
@@ -2207,25 +2184,6 @@ expect: &left
         - { level: warning, marks: '<module name="ew" copyWithState="$e1" ex="c"/>', quotes: ["`ex`"] }
 steps:
     - { do: reload, expect: *left }
-expectedFailures:
-    cells:
-        ref: "#4944"
-        reason: "an exclude read from a list of texts or maths is refused, so the choice is an error box, its picks can't be read, and the copyWithState has no warning"
-        fails:
-            - 'after the load: t shows'
-            - 'after the load: no warning at "<module name=\"cw\" copyWithState=\"$c1\" ex=\"d e f g h\"/>"'
-            - 'after the load: no warning at "<module name=\"dw\" copyWithState=\"$d1\" ex=\"3x\"/>"'
-            - 'after the load: no warning at "<module name=\"ew\" copyWithState=\"$e1\" ex=\"c\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<selectFromSequence type=\"letters\" from=\"a\" to=\"z\" numToSelect=\"4\" exclude=\"$ex\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<selectFromSequence type=\"math\" from=\"x\" step=\"x\" length=\"5\" numToSelect=\"4\" exclude=\"$ex\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<selectFromSequence name=\"s\" type=\"letters\" from=\"a\" to=\"e\" numToSelect=\"5\" exclude=\"$ex\"/>"'
-            - 'after step 1 (reload): t shows'
-            - 'after step 1 (reload): no warning at "<module name=\"cw\" copyWithState=\"$c1\" ex=\"d e f g h\"/>"'
-            - 'after step 1 (reload): no warning at "<module name=\"dw\" copyWithState=\"$d1\" ex=\"3x\"/>"'
-            - 'after step 1 (reload): no warning at "<module name=\"ew\" copyWithState=\"$e1\" ex=\"c\"/>"'
-            - 'after step 1 (reload): unexpected error cells-unsupported at "<selectFromSequence type=\"letters\" from=\"a\" to=\"z\" numToSelect=\"4\" exclude=\"$ex\"/>"'
-            - 'after step 1 (reload): unexpected error cells-unsupported at "<selectFromSequence type=\"math\" from=\"x\" step=\"x\" length=\"5\" numToSelect=\"4\" exclude=\"$ex\"/>"'
-            - 'after step 1 (reload): unexpected error cells-unsupported at "<selectFromSequence name=\"s\" type=\"letters\" from=\"a\" to=\"e\" numToSelect=\"5\" exclude=\"$ex\"/>"'
 ```
 
 ```yaml case
@@ -2335,19 +2293,6 @@ expect: &rep
         - { level: warning, marks: '<module name="fw" copyWithState="$f1" ex="c"/>', quotes: ["`ex`"] }
 steps:
     - { do: reload, expect: *rep }
-expectedFailures:
-    cells:
-        ref: "#4944"
-        reason: "an exclude read from a list of texts is refused, so the count of what is chosen is a blank, and the copyWithState has no warning"
-        fails:
-            - 'after the load: t shows'
-            - 'after the load: no warning at "<module name=\"ew\" copyWithState=\"$e1\" ex=\"c\"/>"'
-            - 'after the load: no warning at "<module name=\"fw\" copyWithState=\"$f1\" ex=\"c\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<selectFromSequence name=\"s\" type=\"letters\" from=\"a\" to=\"e\" numToSelect=\"5\" exclude=\"$ex\"/>"'
-            - 'after step 1 (reload): t shows'
-            - 'after step 1 (reload): no warning at "<module name=\"ew\" copyWithState=\"$e1\" ex=\"c\"/>"'
-            - 'after step 1 (reload): no warning at "<module name=\"fw\" copyWithState=\"$f1\" ex=\"c\"/>"'
-            - 'after step 1 (reload): unexpected error cells-unsupported at "<selectFromSequence name=\"s\" type=\"letters\" from=\"a\" to=\"e\" numToSelect=\"5\" exclude=\"$ex\"/>"'
 ```
 
 ```yaml case
@@ -3640,14 +3585,6 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0004 at "initialValue=\"$x0\""'
             - "after step 1 (drag): shows"
             - 'after step 1 (drag): unexpected error doenet-e0004 at "initialValue=\"$x0\""'
-    cells:
-        ref: "#3244"
-        reason: "no `initialValue`: an unsupported attribute, and `x` is NaN"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (drag): shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "initialValue=\"$x0\""'
-            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "initialValue=\"$x0\""'
 ```
 
 ```yaml case
@@ -3665,13 +3602,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "<number initialValue=\"$x0\">5</number>'
             - 'after the load: unexpected error doenet-e0004 at "initialValue=\"$x0\""'
-    cells:
-        ref: "#3244"
-        reason: "no `initialValue`: an unsupported-attribute error, and the number shows its content and a box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<number initialValue=\"$x0\">5</number>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "initialValue=\"$x0\""'
 ```
 
 ## What a copy makes

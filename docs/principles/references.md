@@ -614,8 +614,8 @@ expectedFailures:
         ref: "#4885, #5718"
         reason: "each reference is an item of its own"
         fails:
-            - 'after the load: q shows'
-            - 'after the load: r shows'
+            - "after the load: q shows"
+            - "after the load: r shows"
 ```
 
 ### REFERENCES-2.1: `$x` and `<T extend="$x"/>` agree on every property
@@ -1356,8 +1356,8 @@ expectedFailures:
         ref: "#5217"
         reason: "the input doesn't follow the condition, and bare text in the conditional is refused"
         fails:
-            - 'after the load: u shows'
-            - 'after step 2 (setBoolean): u shows'
+            - "after the load: u shows"
+            - "after step 2 (setBoolean): u shows"
 ```
 
 ```yaml case
@@ -1881,11 +1881,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#5340"
-        reason: "there is no error in a matrix input, and one in a group or a paragraph is another error, or a warning"
+        reason: "one in a matrix input, a group or a paragraph is another error at the outer input, or a warning"
         fails:
             - 'no error at "<mathInput/>"'
             - 'no error at "<slider/>"'
             - 'no error at "<textInput/>"'
+            - 'unexpected error cells-unsupported at "<matrixInput><mathInput/></matrixInput>"'
             - 'unexpected error cells-unsupported at "<textInput><label>x</label><group><slider/></group></textInput>"'
             - 'unexpected warning doenet-w0203 at "<p><textInput/></p>"'
             - 'after the load: unexpected error cells-unsupported at "<matrixInput><mathInput/></matrixInput>"'

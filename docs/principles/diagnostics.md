@@ -3824,15 +3824,6 @@ expect:
     showsOf: [{ name: p1, shows: "[＿]" }, { name: p2, shows: "[＿]" }]
     diagnostics:
         - { level: error, marks: '<repeat name="r2" extend="$r" for="3 4"/>', code: doenet-e0056 }
-expectedFailures:
-    cells:
-        ref: "#5079"
-        reason: "the reference and the extend are each an error of their own, with a box"
-        fails:
-            - 'after the load: p1 shows'
-            - 'after the load: p2 shows'
-            - 'after the load: unexpected error cells-banned at "$r2"'
-            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$r2\"/>"'
 ```
 
 ```yaml case
@@ -4092,13 +4083,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#5398"
-        reason: "the error is at the parameter, and doesn't say that the name is wrong"
+        reason: "a name inside a repeat, which names nothing from outside it, is an error at the parameter"
         fails:
-            - 'no error at "$nothing"'
-            - 'no error at "$nothing.x"'
             - 'no error at "$q"'
-            - 'unexpected error doenet-e0074 at "exclude=\"$nothing\""'
-            - 'unexpected error doenet-e0074 at "exclude=\"$a $nothing.x\""'
             - 'unexpected error doenet-e0074 at "exclude=\"$q\""'
 ```
 

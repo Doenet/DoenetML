@@ -1,7 +1,7 @@
 //! A `<selectFromSequence>` that picks one number stands for it: its
-//! `text`, `latex` and `math` are the number's (CHOICES-1.8, #5224). One
-//! that picks several, or picks letters, has none: an error, not the
-//! first pick's or a number for a letter.
+//! `text`, `latex` and `math` are the number's (CHOICES-1.8, #5224); one
+//! that picks one letter has the letter as its text. One that picks
+//! several has none: an error, not the first pick's.
 
 use cells_core::testing::test_utils::load;
 
@@ -23,16 +23,23 @@ fn a_selection_of_one_number_has_its_text_latex_and_math() {
 }
 
 #[test]
-fn several_picks_or_letters_have_no_number_text() {
+fn several_picks_have_no_text_and_one_letter_is_its_text() {
     let doc = load(
         r#"<selectFromSequence name="two" from="1" to="2" numToSelect="2"/>
         <selectFromSequence name="l" type="letters" from="c" to="c"/>
         <selectFromSequence name="el" extend="$l"/>
-        <p>$two.text $l.text $el.text</p>"#,
+        <p>$two.text</p><text name="lt">$l.text</text><text name="et">$el.text</text>
+        <text name="ev">$el.value</text><text name="e">$el</text>"#,
     )
     .unwrap();
-    let n = (doc.diagnostics().iter())
+    let errors: Vec<_> = (doc.diagnostics().iter())
         .filter(|d| d.code == "doenet-e0106")
-        .count();
-    assert_eq!(n, 3, "{:?}", doc.diagnostics());
+        .collect();
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    // An extend of a selection of letters reads letters, its source's
+    // `type`, not the index numbers it draws.
+    for name in ["lt", "et", "ev", "e"] {
+        let value = doc.value(name, "value").unwrap_or_else(|| panic!("{name}"));
+        assert_eq!(doc.text_of(value), Some("c"), "{name}");
+    }
 }

@@ -756,6 +756,10 @@ impl Planning<'_> {
             refs: Vec::new(),
         });
         let mut r = self.plan_elem_body(wt, w);
+        // Its `initialValue` read once, as the original's (#3244).
+        if r.is_ok() {
+            self.seed_initial_value(wt, w);
+        }
         // An owned element its owner leaves to plan itself (a bare
         // `<when>` in an answer, read as a boolean, #4591) is planned
         // here too, so its clone has a plan.

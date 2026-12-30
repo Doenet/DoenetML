@@ -61,6 +61,9 @@ component! {
         live [problemOrder: numProblems, answerProblems: numProblems, currentResponses: numProblems],
     props {
         numProblems: by_planner,
+        // How many responses the last submission recorded: none before
+        // the first, then one per problem, as a matching's.
+        numSubmittedResponses: by_planner,
         mode: by_planner { text, rendered },
         maxNumColumns: by_planner { rendered },
         creditAchievedIfSubmit: by_planner { read_by_action },
@@ -478,9 +481,11 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         out_of_attempts,
         at.credit,
     )?;
+    let submitted_once = wiring.hidden(Source::computed_k(OpSpec::Min, at.numSubmissions, 1.0));
     wiring.set_planned(Planned {
         submitLabel: crate::components::containers::section::submit_label_if_read(ctx),
         numProblems: Wire::constant(n as f64),
+        numSubmittedResponses: Source::computed_k(OpSpec::Mul, submitted_once, n as f64).into(),
         mode: Source::Leaf(Leaf::GivenText(Some(mode))).into(),
         maxNumColumns: max_columns,
         creditAchievedIfSubmit: credit_if_submit,

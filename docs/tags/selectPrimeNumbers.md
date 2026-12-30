@@ -349,12 +349,6 @@ expectedFailures:
             - 'no info at "to=\"$m+3\""'
             - 'no info at "$s[1]"'
             - 'no info at "$s[2]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$s[1]"'
-            - 'no info at "$s[2]"'
 ```
 
 ```yaml case

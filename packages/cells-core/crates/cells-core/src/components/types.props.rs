@@ -585,6 +585,7 @@ impl ComponentType {
             AnyOrder => &[],
             Pretzel => &[
                 ("numProblems", Is(Integer)),
+                ("numSubmittedResponses", Is(Integer)),
                 ("mode", Is(Text)),
                 ("maxNumColumns", Is(Integer)),
                 ("creditAchievedIfSubmit", Is(Number)),

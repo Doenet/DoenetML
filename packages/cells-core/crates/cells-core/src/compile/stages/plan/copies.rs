@@ -1320,8 +1320,96 @@ impl<'a> Planning<'a> {
     /// how it is held or shown, which follows as written (LISTS-1.4).
     pub(super) fn seed_what_reads(&mut self, t: TemplateId, e: ElemId, p: RefId) {
         let node = self.ar.refs[p.index()].node;
-        let names = |q: RefId| q == p || self.ar.refs[q.index()].node == node;
-        let of = |a: &Arg| matches!(*a, Arg::Ref(q, _) if names(q));
+        self.seed_reads_of(t, e, &|q, n| q == p || n == node);
+    }
+
+    /// A value tag planned from its `initialValue` as its content: each
+    /// port that reads a reference written there, a seed of what it reads,
+    /// so the value is read once, when the tag is made, and then is its
+    /// own, never written back (COPIES-1.7, #3244).
+    pub(super) fn seed_initial_value(&mut self, t: TemplateId, e: ElemId) {
+        let d = self.rd.dast;
+        let row = self.rd.own_row(t, e);
+        // A clone's, its source's (a copy of a module that holds it).
+        let node = match row.node {
+            NodeId::NONE => row.source(),
+            node => node,
+        };
+        if node == NodeId::NONE || d.kind(node) != NodeKind::Element {
+            return;
+        }
+        let Some(a) = d.attr(node, "initialValue") else {
+            return;
+        };
+        if !(self.rd.own_row(t, e).component_type.def().attributes.iter())
+            .any(|decl| decl.name == "initialValue")
+        {
+            return;
+        }
+        let mut macros = Vec::new();
+        let mut stack = d.attr_children(a).to_vec();
+        while let Some(n) = stack.pop() {
+            match d.kind(n) {
+                NodeKind::Macro => macros.push(n),
+                NodeKind::Element => {
+                    stack.extend_from_slice(d.children(n));
+                    for at in d.attrs(n) {
+                        stack.extend_from_slice(d.attr_children(at));
+                    }
+                }
+                _ => {}
+            }
+        }
+        if macros.is_empty() {
+            return;
+        }
+        let named = |q: RefId| macros.contains(&self.ar.refs[q.index()].node);
+        // A math held as a copy of a math's value is: its expression
+        // seeded, and its value that expression's, so a change is its own
+        // and reaches nothing it was read from.
+        let ty = self.rd.own_row(t, e).component_type;
+        if let (Some(expr), Some(value)) = (ty.prop_index("expr"), ty.prop_index("value")) {
+            let props = &self.tables[t.index()].plans[e.index()].props;
+            if let (
+                Some(&Source::Flow(Flow::MathHandle(id, post))),
+                Some(Source::Flow(Flow::MathValue(_))),
+            ) = (props.get(expr), props.get(value))
+            {
+                let mut cells = Vec::new();
+                self.ar.arena.cell_leaves(id, &mut cells);
+                if cells.into_iter().any(named) {
+                    let props = &mut self.tables[t.index()].plans[e.index()].props;
+                    let held = Port::table(props.len());
+                    props.push(Source::Flow(Flow::SymExpr(id, post)));
+                    props[expr] = Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(Arg::Own(held))));
+                    props[value] = Source::computed(
+                        OpSpec::Sym(crate::program::SymKind::Evaluate),
+                        vec![Port::table(expr)],
+                    );
+                    for p in props.iter_mut() {
+                        if matches!(p, Source::Flow(Flow::MathWritten(..))) {
+                            *p = Source::absent();
+                        }
+                    }
+                }
+                return;
+            }
+        }
+        self.seed_reads_of(t, e, &|_, n| macros.contains(&n));
+    }
+
+    /// Each port of planned element `e` that reads a reference `names`
+    /// picks, a seed of what it reads.
+    fn seed_reads_of(&mut self, t: TemplateId, e: ElemId, names: &dyn Fn(RefId, NodeId) -> bool) {
+        let refs = &self.ar.refs;
+        let arena = &self.ar.arena;
+        let named = |q: RefId| names(q, refs[q.index()].node);
+        let of = |a: &Arg| matches!(*a, Arg::Ref(q, _) if named(q));
+        let in_expr = |id: ExprId| {
+            let mut cells = Vec::new();
+            arena.cell_leaves(id, &mut cells);
+            cells.into_iter().any(named)
+        };
         let defs = self.rd.own_row(t, e).component_type.prop_defs();
         let props = &mut self.tables[t.index()].plans[e.index()].props;
         let n = props.len();
@@ -1337,9 +1425,13 @@ impl<'a> Planning<'a> {
             let reads = match &props[k] {
                 Source::Flow(Flow::Alias(a)) => of(a),
                 Source::Flow(Flow::Op(_, args)) => args.iter().any(of),
-                Source::Flow(Flow::MathHandle(id, _)) => {
-                    matches!(*self.ar.arena.get(*id), Expr::Cell(q) if names(q))
-                }
+                Source::Flow(
+                    Flow::MathHandle(id, _)
+                    | Flow::SymExpr(id, _)
+                    | Flow::MathWritten(id, _)
+                    | Flow::Math(id),
+                ) => in_expr(*id),
+                // A math's value reads its own `expr`, which is seeded.
                 _ => false,
             };
             if reads {

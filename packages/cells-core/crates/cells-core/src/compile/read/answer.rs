@@ -1494,3 +1494,13 @@ impl SourceReader<'_> {
 /// ([`SourceReader::iteration_record`]): by repeat, its count and its inputs'
 /// responses, each with whether it is a boolean's.
 pub(in crate::compile) type IterationRecord = Vec<(ElemId, usize, Vec<(ElemId, bool)>)>;
+
+/// Whether an input of type `ty` is a response of a value it records at a
+/// submission, not of a response kind (a `<parsons>`'s solution order,
+/// `valueToRecordOnSubmit`, #5244).
+pub(in crate::compile) fn records_on_submit(ty: ComponentType) -> bool {
+    ty.response().is_none()
+        && ty
+            .resolve_prop(ty.canonical_prop("valueToRecordOnSubmit"))
+            .is_some()
+}

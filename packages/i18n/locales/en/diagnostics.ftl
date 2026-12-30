@@ -4416,6 +4416,13 @@ change-reaches-source-twice =
 matrix-default-entry-from-input =
     A reader can set this `<matrix>`'s `defaultEntry`: the entries filled in with it show what they enter, a blank while it is blank.
 
+best-fit-line-data-point-left-out =
+    A point in `{ $attribute }` with a coordinate that is not a number is left out of the fit.
+
+# $reference is a value, such as `$m`.
+matrix-input-size-from-input =
+    This `<mathInput>` is bound to `{ $reference }`, which keeps its size: what a reader enters of another size changes nothing.
+
 coordinate-third-dropped =
     { $reason ->
         [slope] The third coordinate of a point in `{ $attribute }` is dropped: a slope and a length place the segment in the plane.

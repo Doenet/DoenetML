@@ -1216,6 +1216,9 @@ pub mod number {
             valueOnBlank: Scalar,
             // Its value when it isn't a number, `＿` too (#2987).
             valueOnNaN: Scalar,
+            // Its first value, read once when it is made and then its own
+            // (COPIES-1.7, #3244): parsed as its content would be.
+            initialValue: Written,
         }
         // A click or a focus: what waits on it acts (ADR 0092).
         actions {

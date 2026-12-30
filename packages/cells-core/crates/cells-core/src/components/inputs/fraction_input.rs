@@ -128,7 +128,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let bound = match (&attrs.children.value, attrs.bindValueTo.as_ref()) {
         _ if attrs.children.element.is_some() => None,
-        (ChildValue::Reference(p), _) | (ChildValue::Blank, Some(p)) => Some(Source::reference(*p)),
+        (ChildValue::Reference(p), _) | (ChildValue::Blank, Some(p)) => Some(*p),
         (ChildValue::Blank, None) => None,
         _ => None,
     };
@@ -175,12 +175,20 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let ports = Props::PORTS;
     let mut wiring = ElemWiring::of(ComponentType::FractionInput);
     let expr = match bound {
-        Some(source) => {
+        // A `<math>` lowered to numbers (`<math>5</math>`): read as math,
+        // which a box's change writes as a fraction, `6/1` (ADR 0139,
+        // fractionInput.bound, #5246); the fraction its boxes'.
+        Some(p) if let Some(math) = ctx.lowered_math(p) => {
+            ctx.plan_inner(num, bound_box(math.clone(), false))?;
+            ctx.plan_inner(den, bound_box(math, true))?;
+            ctx.inner_quotient((num, at.expr), (den, at.expr))
+        }
+        Some(p) => {
             let id = ctx
-                .operand_expr(&source)
+                .operand_expr(&Source::reference(p))
                 .expect("a reference has an expression");
-            ctx.plan_inner(num, bound_box(id, false))?;
-            ctx.plan_inner(den, bound_box(id, true))?;
+            ctx.plan_inner(num, bound_box(Source::sym_expr(id, Post::None), false))?;
+            ctx.plan_inner(den, bound_box(Source::sym_expr(id, Post::None), true))?;
             Source::sym_expr(id, Post::Fraction)
         }
         None => {
@@ -206,13 +214,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 }
 
 /// A box of a bound fraction input: the numerator (or, with `den`, the
-/// denominator) of the value expression `id` stands for, as the current
-/// core splits it (`SymKind::FractionPart`); typing into it writes the
-/// value with that part replaced.
-fn bound_box(id: ExprId, den: bool) -> ElemWiring {
+/// denominator) of the math `bound` reads, as the current core splits it
+/// (`SymKind::FractionPart`); typing into it writes the value with that
+/// part replaced.
+fn bound_box(bound: Source, den: bool) -> ElemWiring {
     let at = part::Props::PORTS;
     let mut wiring = ElemWiring::of(ComponentType::FractionInputPart);
-    let bound = wiring.hidden(Source::sym_expr(id, Post::None));
+    let bound = wiring.hidden(bound);
     wiring.set_public(part::Props {
         value: Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![at.expr]).into(),
         expr: Source::computed(OpSpec::Sym(SymKind::FractionPart { den }), vec![bound]).into(),

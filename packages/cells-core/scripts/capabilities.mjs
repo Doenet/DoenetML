@@ -92,7 +92,7 @@ export default [
         name: "diagnostics and lint",
         what: "Errors, warnings and lint findings tied to the source (ADR 0013, ADR 0014).",
         entries: [
-            "diagnostics.rs",
+            "compile/diagnostics.rs",
             "compile/stages/lint.rs",
             "dast/parse_errors.rs",
         ],

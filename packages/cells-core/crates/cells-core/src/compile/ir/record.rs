@@ -458,6 +458,33 @@ impl Record {
         })
     }
 
+    /// Every attribute's references, in declaration order: a `Ref`'s, a
+    /// scalar's that is one, and a list's pieces' (#4944).
+    pub(in crate::compile) fn value_references(&self) -> Vec<RefId> {
+        use crate::compile::ir::Sel;
+        use crate::compile::ir::source::{Arg, Flow};
+        let scalar = |s: &Source| match s {
+            Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) => Some(*p),
+            _ => None,
+        };
+        let mut refs = Vec::new();
+        for v in &self.values {
+            match v {
+                AttrValue::Ref(p) => refs.push(*p),
+                AttrValue::Scalar(s) => refs.extend(scalar(s)),
+                AttrValue::Scalars(xs) => refs.extend(xs.iter().filter_map(scalar)),
+                AttrValue::Entries(pieces) => {
+                    refs.extend(pieces.iter().filter_map(|piece| match piece {
+                        ListPiece::Reference(p) | ListPiece::Element(p) => Some(*p),
+                        _ => None,
+                    }))
+                }
+                _ => {}
+            }
+        }
+        refs
+    }
+
     /// A `Ref` or a `Component`: the reference, none when absent.
     #[allow(dead_code)]
     pub(crate) fn reference(&self, attr: Attr) -> Option<RefId> {
@@ -968,6 +995,26 @@ impl Reader<'_> {
         if let Some(a) = given {
             record.children = self.given_children(ar, t, given_scope, a, planned_as)?;
         }
+        // A value tag's `initialValue` is its content, which planning
+        // holds once made (COPIES-1.7, #3244); with content, `copy` or
+        // `extend`, which give the value too, an error.
+        if let Some(a) = self.dast.attr(node, "initialValue")
+            && planned_as
+                .def()
+                .attributes
+                .iter()
+                .any(|d| d.name == "initialValue")
+        {
+            if !matches!(record.children.content, Content::Absent)
+                || self.dast.extend_attr_count(node) > 0
+            {
+                return Err(Error::Banned(format!(
+                    "a <{}> with initialValue and also content, copy or extend: each gives its value; write one",
+                    self.dast.str(node)
+                )));
+            }
+            record.children = self.given_children(ar, t, scope, a, planned_as)?;
+        }
         Ok(record)
     }
 
@@ -1077,6 +1124,21 @@ impl Reader<'_> {
                     .attr_peek(node, decl.name)
                     .is_some_and(|a| self.attr_text(a).is_none())
         });
+        // Or one reference to a component a module's attribute may give
+        // content (a select's letters to exclude), which the plan may read
+        // as text (#4944).
+        // A repeat's count follows its own way (a structural sequence).
+        let given = || {
+            !matches!(el.body, Body::Repeat { .. })
+                && self.dast.attrs(node).any(|a| {
+                    self.attr_text(a).is_none()
+                        && self
+                            .single_macro(a)
+                            .and_then(|m| self.literal_target(t, el.name_scope, m))
+                            .is_some_and(|(tt, x)| self.declares_module_attr(ar, tt, x))
+                })
+        };
+        let referenced = referenced || given();
         if !referenced {
             return None;
         }
@@ -1242,7 +1304,10 @@ impl Reader<'_> {
             false
         };
         let held_here = match el.copy {
-            CopyKind::CopyWithState => el.cloned || made_again,
+            // Or made in an iteration of a repeat in one (#4944).
+            CopyKind::CopyWithState => {
+                el.cloned || made_again || el.node != NodeId::NONE && in_copy(t)
+            }
             _ => el.node != NodeId::NONE && in_copy(t),
         };
         if !held_here {

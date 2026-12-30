@@ -3,7 +3,7 @@
 use super::select_random_numbers::plan_draws;
 use crate::compile::api::*;
 use crate::components::define::*;
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::limits::byte;
 use crate::program::{Dist, Reduction, VecOp};
 
@@ -109,6 +109,26 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         std::mem::take(&mut attrs.numInCategories),
     )?;
     let k = attrs.numInCategories.len();
+    // None written is no population to draw from: an error at the tag, an
+    // error box in its place (#5284).
+    if k == 0 && untyped.is_none() && ctx.written_attr_text("numInCategories").is_none() {
+        let draws = ctx
+            .written_attr_text("numDraws")
+            .map(|t| t.trim().to_string())
+            .filter(|t| !t.is_empty());
+        let shown = draws.clone().unwrap_or_else(|| "not set".into());
+        return Err(Error::UnusableParameters {
+            code: "doenet-w0135",
+            attr: None,
+            message: format!(
+                "Invalid numInCategories (not set) or numDraws ({shown}) for a multivariate hypergeometric random variable. numInCategories must list at least one category, each a non-negative whole number, and numDraws must be a non-negative whole number no larger than their total."
+            ),
+            args: vec![
+                ("numInCategories", "not-set".into()),
+                ("numDraws", draws.unwrap_or_else(|| "not-set".into())),
+            ],
+        });
+    }
     // No categories describe no population: no numbers, with a warning
     // (`doenet-w0135`), as in the current core (#3913).
     if k == 0 {

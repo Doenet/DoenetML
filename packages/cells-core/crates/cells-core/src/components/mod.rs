@@ -3730,6 +3730,12 @@ mod tests {
         // slider whose range keeps it valid (DIAGNOSTICS-2.9).
         // `ref_may_be_hidden`, `ref_entry_past_end`, `attr_ref_written`: an
         // action a value can make change nothing is an info at load (#5179).
+        // `ref_may_show_no_case`: and one on a conditional whose case a
+        // value decides (#5179). `entry_dims_set_elsewhere`: and a write
+        // to a list's entry another action may give another dimension.
+        // `ref_dims_at_load`: and one to an entry an input's dimension
+        // decides, refused at load. `ref_is_fixed_size_matrix`: and one,
+        // or an input bound, to a matrix input that keeps its size.
         // `error_at_attribute`: an attribute value that can't be used is an
         // error at it, read as not written (#5234).
         // `info_at_attribute_of`: an info at a member's attribute, a
@@ -3793,7 +3799,11 @@ mod tests {
         // take is refused, not left out (#4937).
         // `entry_may_be_one_coordinate`: a point's content an input picks
         // from a list, beside `x`, is an info at load (#4608).
-        const PLAN_CTX_METHODS: usize = 361;
+        // `known_list_texts`: a select's exclude read from a list a
+        // module's attribute gives is the instance's (#4944).
+        // `warn_held_module_attrs`: a select in an iteration in a
+        // `copyWithState` that a module attribute reaches (#4944).
+        const PLAN_CTX_METHODS: usize = 367;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

@@ -318,6 +318,23 @@ impl Outlining<'_> {
         for n in no_options {
             self.warn_no_option(n);
         }
+        // A select whose `numToSelect` is 0 or below picks nothing,
+        // silently, with no options too (CHOICES-2.5, #5475): it is given
+        // one empty option it never picks.
+        if !reactive
+            && branches.is_empty()
+            && d.attr(el, "numToSelect").is_some_and(|a| {
+                self.rd()
+                    .attr_text(a)
+                    .and_then(|t| t.trim().parse::<f64>().ok())
+                    .is_some_and(|n| n <= 0.0)
+            })
+        {
+            branches.push((None, Vec::new(), 1.0));
+            branch_keys.push("option#0".into());
+            keeps_blank.push(self.blank_receiver);
+            for_variants.push(Vec::new());
+        }
         if branches.is_empty() {
             return Err(if reactive {
                 Error::Unsupported(format!("<{tag}> with no branches"))

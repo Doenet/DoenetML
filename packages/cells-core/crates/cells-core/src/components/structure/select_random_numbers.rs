@@ -800,6 +800,18 @@ fn list_excludes(
             out.push(s);
             continue;
         };
+        // A list a module attribute gives, fixed at the load, each entry
+        // a number (#4944).
+        if let Some(texts) = ctx.known_list_texts(p) {
+            for text in texts {
+                let v = text.trim().parse::<f64>().map_err(|_| Error::BadValue {
+                    attr: "exclude".into(),
+                    text: text.trim().into(),
+                })?;
+                out.push(Source::given(v));
+            }
+            continue;
+        }
         let entries = ctx.list_entries(vec![ListPiece::Reference(p)], f64::INFINITY)?;
         match entries.as_slice() {
             [ListEntry::Ref(q)] if ctx.ref_kind(*q) == Some(ValueKind::Math) => {
@@ -864,6 +876,18 @@ pub(super) fn spliced_numbers(
             out.push(s);
             continue;
         };
+        // A list a module attribute gives, fixed at the load, each entry
+        // a number (#4944).
+        if let Some(texts) = ctx.known_list_texts(p) {
+            for text in texts {
+                let v = text.trim().parse::<f64>().map_err(|_| Error::BadValue {
+                    attr: "exclude".into(),
+                    text: text.trim().into(),
+                })?;
+                out.push(Source::given(v));
+            }
+            continue;
+        }
         let entries = ctx.list_entries(vec![ListPiece::Reference(p)], f64::INFINITY)?;
         if entries.len() != 1 && entries.iter().all(|e| matches!(e, ListEntry::Ref(_))) {
             out.extend(entries.iter().map(|e| match e {
