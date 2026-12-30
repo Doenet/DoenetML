@@ -240,7 +240,7 @@ function formatGrade(file: string, result: GradeStateResult): string {
         `Document credit: ${result.document.credit} (stored: ${result.document.stored.creditAchieved})`,
         ...(result.answers.length > 0
             ? [
-                  "Answers (credit recomputed; stored values are the browser's claim):",
+                  "Answers (credit if submitted now; stored values are the browser's claim):",
               ]
             : []),
         ...result.answers.map(

@@ -33,34 +33,37 @@ So, in a result:
   checked against the inputs.
 - `stored.creditAchieved` and `stored.numSubmissions` are what the state
   itself says. They are restored exactly as stored, so they are the browser's
-  claim, shown beside the recomputed credit for comparison and nothing more.
+  claim, shown beside `credit` for comparison and nothing more.
 - `document.credit` is the credit the document would have if every answer were
   submitted now, on the same terms. The document weighs its parts itself, by
-  their weights, and a section with `sectionWideCheckWork` counts as the one part it is; read this, do not add
-  up the answers. A document that weighs nothing (no answers, or every
-  weight 0) gets full credit, as it does in `creditAchieved`. A `<problem>`
-  or other aggregating section that weighs nothing has full credit of its
-  own, but carries no weight in the document, so it adds nothing to
-  `document.credit`.
+  their weights, and a section with `sectionWideCheckWork` counts as the one
+  part it is; read this, do not add up the answers. A document that weighs
+  nothing (no answers, or every weight 0) gets full credit, as it does in
+  `creditAchieved`. A `<problem>` or other aggregating section that weighs
+  nothing has full credit of its own, but carries no weight in the document, so
+  it adds nothing to `document.credit`.
 
 `answers` are the document's scored parts in the order a reader meets them (a
 repeat's iteration by iteration, a select's in the order selected): each
 `<answer>`, and each component scored as a whole, such as a `<pretzel>`
 (`componentType: "pretzel"`, with no `inputs`). A reference to an answer
 (`$ans`) is not reported beside it, but the answers in a section or other
-container that a reference shows again are, with no stable key. An answer inside
-a `<solution>` is among them, opened or not, and counts in `document.credit`.
-The `<answer>` that gives each of a pretzel's problems' answer is not among
-them, since the pretzel turns it into text.
+container that a reference shows again are, and they count in `document.credit`
+too. Each has a stable key only if a path reaches it there: `t.ans` for `$s`
+written in `<section name="t">`, and none for `$s` written outside any named
+container. An answer inside a `<solution>` is among them, opened or not, and
+counts in `document.credit`. The `<answer>` that gives each of a pretzel's
+problems' answer is not among them, since the pretzel turns it into text.
 
-**Snapshot the state at the moment of submission.** `credit`
-reflects the inputs as they were when the state was saved, not as they were
-when the student last submitted. A state saved after the student changed an
-input grades work they never submitted. The viewer reports a state in the same
-update as each submission, marked `onSubmission: true` inside the payload; a
-host that stores those reports as the snapshots of its checks, and treats the
-other reports as the running state only, grades what was submitted. A graded
-result carries `savedState.onSubmission` so a host can tell which it has.
+**Snapshot the state at the moment of submission.** `credit` reflects the
+inputs as they were when the state was saved, not as they were when the student
+last submitted. A state saved after the student changed an input grades work
+they never submitted. The viewer reports a state in the same update as each
+submission, marked `onSubmission: true` inside the payload; a host that stores
+those reports as the snapshots of its checks, and treats the other reports as
+the running state only, grades what was submitted. In such a snapshot the
+answer just submitted has the credit the state says it has. A graded result
+carries `savedState.onSubmission` so a host can tell which it has.
 
 **There is no grading from events.** The `response` in a `submitted` event is
 what the author chose to show an instructor, and need not determine the
@@ -112,9 +115,9 @@ with the viewer that reported it. A state with no `cid` is not checked against
 the source.
 
 Options: `flags` (viewer flags, as `DoenetViewer` takes them; none of them
-changes the credit, and `allowLoadState` is not consulted, since the state is
-always applied), `attemptNumber` (a state that records no attempt is not
-checked), and `coreFactory` (see [Cores](#cores)).
+changes how the credit is worked out, and `allowLoadState` is not consulted,
+since the state is always applied), `attemptNumber` (a state that records no
+attempt is not checked), and `coreFactory` (see [Cores](#cores)).
 
 ## Checking a document
 

@@ -393,12 +393,12 @@ window.addEventListener("message", (e) => {
 });
 ```
 
-To recompute on a server the credit a stored state earns, rather than trust
-the reported `score`, see
+To read on a server the credit a stored state earns, answer by answer, see
 [`@doenet/doenetml-headless`](../doenetml-headless/README.md)'s `gradeState`.
-It grades only a state the cells core saved, and refuses one from the
-JavaScript core (see
-[Which core and release wrote a saved state](#which-core-and-release-wrote-a-saved-state)).
+For an answer already submitted and not changed since, that is the credit the
+state holds, which is not checked. It grades only a state the cells core saved,
+and refuses one from the JavaScript core (see [Which core and release wrote a
+saved state](#which-core-and-release-wrote-a-saved-state)).
 
 To restore, remount the viewer with the saved state:
 

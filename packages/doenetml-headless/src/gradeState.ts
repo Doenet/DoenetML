@@ -55,7 +55,8 @@ export type GradeStateResult = {
     answers: GradedAnswer[];
     document: {
         /**
-         * The document's own `creditAchievedIfSubmit`, recomputed on load.
+         * The credit the document would have if every answer were submitted
+         * now, each with its `credit` above.
          * Read from the document, which weighs its answers, pretzels and
          * sections itself; not a sum of `answers`. Full credit for a document
          * that weighs nothing, as in `creditAchieved`; an aggregating section

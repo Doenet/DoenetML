@@ -328,6 +328,10 @@ A docs page and the changeset text. Include:
 - Saved work from 0.7 doesn't load in 0.8 (#2940).
 - A variant number shows different values than in 0.7 (see
   [Decisions](#decisions)).
+- Headless's `gradeState` reads only states that its own release's cells core
+  saved. For some answers it returns the credit the state holds, unless that has
+  changed by then
+  ([PR 5](#pr-5-take-the-js-core-out-of-headless-the-pretext-export-and-vs-code)).
 - What was removed: headless's JS options, `doenetWorkerUrl`, the tags and
   attributes in
   [`removed-in-0.8.md`](../packages/cells-core/docs/removed-in-0.8.md), and

@@ -87,12 +87,11 @@ describe("gradeState", () => {
         expect(result.savedState.onSubmission).toBe(false);
     });
 
-    // The cells core takes no second submission of an answer that hasn't changed
-    // since its last, so its credit is what the state says (see the README).
-    it.fails(
-        "does not take the state's word for the credit of a submitted answer",
-        async () => {
-            const doenetML = `<answer name="a">x</answer>`;
+    describe("with a submitted answer's credit changed in the state", () => {
+        const doenetML = `<answer name="a">x</answer>`;
+
+        /** Submit a wrong answer, and grade its state with the credit made 1. */
+        async function gradeChangedState() {
             const state = await stateAfter(doenetML, async (core) => {
                 const a = await answerIdx(core, "a");
                 await typeMath(core, a.inputs[0].componentIdx, "y");
@@ -107,12 +106,24 @@ describe("gradeState", () => {
                 ...state,
                 coreState: JSON.stringify(snapshot),
             });
-            // The changed state was read: this much must hold for the test to fail
-            // for the reason above.
-            if (result.answers[0].stored.creditAchieved !== 1) return;
-            expect(result.answers[0].credit).toBe(0);
-        },
-    );
+            return result.answers[0];
+        }
+
+        // Without this, the test below could fail for another reason.
+        it("reads the changed credit as the stored one", async () => {
+            expect((await gradeChangedState()).stored).toEqual({
+                creditAchieved: 1,
+                numSubmissions: 1,
+            });
+        });
+
+        // The cells core takes no second submission of an answer that hasn't
+        // changed since its last, so its credit is what the state says (see the
+        // README).
+        it.fails("works out the credit from the inputs", async () => {
+            expect((await gradeChangedState()).credit).toBe(0);
+        });
+    });
 
     it("grades an answer whose attempts are used up", async () => {
         const doenetML = `<answer name="a" maxNumAttempts="2">x</answer>`;
