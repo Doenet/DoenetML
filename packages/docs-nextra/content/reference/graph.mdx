@@ -525,7 +525,12 @@ expect:
 
 
 Use the `displayXAxis` and `displayYAxis` attributes to set rendering of the axes 
-to `true` or `false`.
+to `true` or `false`. To display only half of an axis, set its attribute to
+`positiveOnly` or `negativeOnly`.
+
+The words `full` and `none` mean the same as `true` and `false`. As properties of the
+graph, `displayXAxis` and `displayYAxis` are always `true` or `false`: whether any of the
+axis is displayed.
 
 
 

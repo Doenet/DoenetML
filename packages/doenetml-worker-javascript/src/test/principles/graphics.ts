@@ -320,6 +320,11 @@ export type GraphDescription = {
      * numbered. */
     xAxis?: boolean;
     yAxis?: boolean;
+    /** Which part of each axis is drawn, `full`, `positiveOnly` or
+     * `negativeOnly`; `undefined` when not sent. Says nothing of an axis
+     * that isn't drawn. */
+    xAxisPortion?: string;
+    yAxisPortion?: string;
     xTicks?: boolean;
     yTicks?: boolean;
     xTickLabels?: boolean;
@@ -578,6 +583,8 @@ export const GRAPH_FIELDS = new Set([
     "yMax",
     "xAxis",
     "yAxis",
+    "xAxisPortion",
+    "yAxisPortion",
     "xTicks",
     "yTicks",
     "xTickLabels",
@@ -1447,6 +1454,12 @@ function booleanSent(sent: unknown): boolean | undefined {
     return typeof sent === "boolean" ? sent : undefined;
 }
 
+/** The part of an axis drawn, as sent, `undefined` when a core doesn't send
+ * one. */
+function portionSent(sent: unknown): string | undefined {
+    return typeof sent === "string" ? sent : undefined;
+}
+
 /** A bound as sent: `null` when it is not a number, `undefined` when it
  * isn't sent. */
 function boundSent(sent: unknown): number | null | undefined {
@@ -1496,6 +1509,8 @@ export function describeGraph(
         yMax: boundSent(props.yMax),
         xAxis,
         yAxis,
+        xAxisPortion: portionSent(props.xAxisPortion),
+        yAxisPortion: portionSent(props.yAxisPortion),
         xTicks: booleanSent(props.displayXAxisTicks),
         yTicks: booleanSent(props.displayYAxisTicks),
         xTickLabels: booleanSent(props.displayXAxisTickLabels),

@@ -850,4 +850,101 @@ describe("Graph Tag Tests", { tags: ["@group1"] }, function () {
         );
         cy.get("#graph-description").should("not.have.attr", "aria-details");
     });
+
+    it("half of an axis, with its labels, as it is switched", () => {
+        // What is drawn of an axis, in the graph's coordinates: its span, the
+        // numbers on its ticks, and which end its label is by.
+        function assertAxis(graphName, axis, expected) {
+            cy.get(cesc(`#${graphName}`)).then(($graph) => {
+                cy.window().should((win) => {
+                    const board = Object.values(
+                        win.JXG?.boards || win.JXG?.JSXGraph?.boards || {},
+                    ).find((b) => b?.containerObj === $graph[0]);
+                    expect(board, `board for ${graphName}`).to.exist;
+
+                    const coord = axis === "x" ? 1 : 2;
+                    const drawn = Object.values(board.objects).filter(
+                        (obj) =>
+                            obj.elType === "axis" &&
+                            obj.point1.coords.usrCoords[coord] !==
+                                obj.point2.coords.usrCoords[coord],
+                    );
+                    expect(drawn.length, `${axis} axes drawn`).to.equal(
+                        expected ? 1 : 0,
+                    );
+                    if (!expected) {
+                        return;
+                    }
+
+                    const numbers = drawn[0].defaultTicks.labels
+                        .filter((label) => label?.visPropCalc.visible)
+                        .map((label) =>
+                            Number(label.plaintext.replace("\u2212", "-")),
+                        );
+                    expect(numbers.length).to.be.greaterThan(1);
+                    expect(
+                        numbers.some((n) => n < 0),
+                        `negative numbers on ${axis}`,
+                    ).to.equal(expected.negative);
+                    expect(
+                        numbers.some((n) => n > 0),
+                        `positive numbers on ${axis}`,
+                    ).to.equal(expected.positive);
+
+                    const anchor = drawn[0].getLabelAnchor().usrCoords[coord];
+                    expect(anchor, `${axis} label`).to.be.closeTo(
+                        expected.labelAt,
+                        1,
+                    );
+                });
+            });
+        }
+
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    doenetML: `
+    <text name="a">a</text>
+    <graph name="ends" displayXAxis="negativeOnly" displayYAxis="negativeOnly" showNavigation="false">
+      <xLabel>x</xLabel><yLabel>y</yLabel>
+    </graph>
+    <graph name="starts" displayXAxis="negativeOnly" displayYAxis="negativeOnly" xLabelPosition="left" yLabelPosition="bottom" showNavigation="false">
+      <xLabel>x</xLabel><yLabel>y</yLabel>
+    </graph>
+    <textInput name="disp" prefill="full" />
+    <graph name="switched" displayXAxis="$disp" displayYAxis="$disp" showNavigation="false">
+      <xLabel>x</xLabel><yLabel>y</yLabel>
+    </graph>
+    `,
+                },
+                "*",
+            );
+        });
+        cy.get("#a").should("have.text", "a"); //wait for page to load
+
+        const full = { negative: true, positive: true, labelAt: 10 };
+        const positive = { negative: false, positive: true, labelAt: 10 };
+        // its label is at the right or the top by default, which is the origin
+        const negative = { negative: true, positive: false, labelAt: 0 };
+
+        for (const axis of ["x", "y"]) {
+            assertAxis("ends", axis, negative);
+            assertAxis("starts", axis, { ...negative, labelAt: -10 });
+            assertAxis("switched", axis, full);
+        }
+
+        for (const [word, expected] of [
+            ["positiveOnly", positive],
+            ["negativeOnly", negative],
+            ["full", full],
+            ["negativeOnly", negative],
+            ["none", null],
+            ["positiveOnly", positive],
+        ]) {
+            cy.get("#disp_input").clear().type(`${word}{enter}`);
+            for (const axis of ["x", "y"]) {
+                assertAxis("switched", axis, expected);
+            }
+        }
+    });
 });
