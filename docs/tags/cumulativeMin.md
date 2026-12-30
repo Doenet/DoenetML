@@ -8,7 +8,8 @@ What it shares with the other list operators is the principles': its items are f
 (LISTS-2.5); an item of another value type, such as a `<text>`, converts as in a `<list>` with
 `type` written, with no error (LISTS-2.5, LISTS-2.8); its result is a list, which an index reads and
 whose `numItems` is its own (LISTS-1.2, LISTS-1.3); a blank item makes a number entry a blank
-(VALUES-2.3); and what `forceSymbolic` and `forceNumeric` do on it (VALUES-2.11).
+(VALUES-2.3). `forceSymbolic` and `forceNumeric` do to each entry what they do to a `<min>`
+(VALUES-2.11).
 
 ## The entries
 
@@ -77,9 +78,9 @@ expectedFailures:
 ```
 
 ```yaml case
-name: forceNumeric gives numbers, and a text that reads as a number is one
-doenetML: <p><cumulativeMin forceNumeric>pi 3</cumulativeMin>|<cumulativeMin><number>4</number> <text>5</text></cumulativeMin></p>
-expect: { shows: "3.14, 3|4, 4" }
+name: forceSymbolic keeps the entries as written, forceNumeric gives numbers, and a text that reads as a number is one
+doenetML: <p><cumulativeMin forceSymbolic>3 1</cumulativeMin>|<cumulativeMin forceNumeric>pi 3</cumulativeMin>|<cumulativeMin><number>4</number> <text>5</text></cumulativeMin></p>
+expect: { shows: "3, \\operatorname{min}( 3, 1 )|3.14, 3|4, 4" }
 ```
 
 ```yaml case

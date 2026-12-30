@@ -8,7 +8,8 @@ What it shares with the other list operators is the principles': its items are f
 (LISTS-2.5); an item of another value type, such as a `<text>`, converts as in a `<list>` with
 `type` written, with no error (LISTS-2.5, LISTS-2.8); its result is a list, which an index reads and
 whose `numItems` is its own (LISTS-1.2, LISTS-1.3); a blank item makes a number entry a blank
-(VALUES-2.3); and what `forceSymbolic` and `forceNumeric` do on it (VALUES-2.11).
+(VALUES-2.3). `forceSymbolic` and `forceNumeric` do to each entry what they do to a `<sum>`
+(VALUES-2.11).
 
 ## The entries
 
@@ -42,9 +43,9 @@ expect: { shows: "y - x, z - y|\\frac{1}{3} - \\frac{1}{2}|＿ - 2, 3 - ＿" }
 ```
 
 ```yaml case
-name: forceNumeric gives numbers, and a text that reads as a number is one
-doenetML: <p><differences forceNumeric>1/2 1/4</differences>|<differences><number>1</number> <text>5</text></differences></p>
-expect: { shows: "-0.25|4" }
+name: forceSymbolic keeps the entries as written, forceNumeric gives numbers, and a text that reads as a number is one
+doenetML: <p><differences forceSymbolic>1 3</differences>|<differences forceNumeric>1/2 1/4</differences>|<differences><number>1</number> <text>5</text></differences></p>
+expect: { shows: "3 - 1|-0.25|4" }
 ```
 
 ```yaml case

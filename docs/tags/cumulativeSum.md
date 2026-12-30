@@ -18,8 +18,8 @@ number result a blank (VALUES-2.3).
 **Statement.** A cumulativeSum has one entry for each item, the k-th the sum of the first k items:
 `1 2 3` gives `1, 3, 6`. Items with no numerical value give expressions (`x 1` gives `x, x + 1`),
 and a blank item stays in every total after it. No items gives no entries. With `forceSymbolic` each total
-is the sum as written, and with `forceNumeric` a number, `NaN` from an item with no numerical value on
-(VALUES-2.11). `displayDigits` and the like say how each total is written, as on a `<number>`.
+is the sum as written, and with `forceNumeric` a number, `NaN` from an item with no numerical value on,
+as on a `<sum>` (VALUES-2.11). `displayDigits` and the like say how each total is written, as on a `<number>`.
 
 ```yaml case
 name: the running totals of the items

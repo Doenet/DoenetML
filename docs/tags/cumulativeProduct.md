@@ -8,7 +8,8 @@ What it shares with the other list operators is the principles': its items are f
 (LISTS-2.5); an item of another value type, such as a `<text>`, converts as in a `<list>` with
 `type` written, with no error (LISTS-2.5, LISTS-2.8); its result is a list, which an index reads and
 whose `numItems` is its own (LISTS-1.2, LISTS-1.3); a blank item makes a number entry a blank
-(VALUES-2.3); and what `forceSymbolic` and `forceNumeric` do on it (VALUES-2.11).
+(VALUES-2.3). `forceSymbolic` and `forceNumeric` do to each entry what they do to a `<product>`
+(VALUES-2.11).
 
 ## The products
 
@@ -45,6 +46,13 @@ expect: { shows: "x, x 2, x 2 y|\\frac{1}{2}, \\frac{1}{2} \\frac{2}{3}|2, 2 ＿
 name: no items gives no entries
 doenetML: <p>a<cumulativeProduct/>b</p>
 expect: { shows: "ab" }
+```
+
+```yaml case
+principle: VALUES-2.11
+name: forceSymbolic keeps the products as written, and forceNumeric gives numbers
+doenetML: <p><cumulativeProduct forceSymbolic>1 2 3</cumulativeProduct>|<cumulativeProduct forceNumeric>1/2 4 x</cumulativeProduct></p>
+expect: { shows: "1, 1 2, 1 2 3|0.5, 2, NaN" }
 ```
 
 ```yaml case
