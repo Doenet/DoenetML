@@ -2290,6 +2290,14 @@ describe("regressions found by the second review pass", () => {
         expect(res.xml).toContain(`<text extend="$_group1[2]" />`);
         expect(res.vfile.messages).toEqual([]);
 
+        // With the only index in what a `<map>` iterates over.
+        source = `<sequence name="s" to="3" /><group name="g"><copy source="s" /><text>t</text></group><map><template><copy source="v" /></template><sources alias="v">$g[2]</sources></map>`;
+        res = await updateSyntaxFromV06toV07(source);
+        expect(res.xml).toContain(
+            `<repeat for="$g[2]" valueName="v"><text extend="$v" /></repeat>`,
+        );
+        expect(res.vfile.messages).toEqual([]);
+
         // A name that is a composite's in another section only: what holds the copy is
         // still typed, although the copy itself is not.
         source = `<section name="a" newNamespace><sequence name="s" to="3" /></section><section name="b" newNamespace><math name="s">x</math><math name="q"><copy source="s" /></math></section><copy source="b/q" /><copy source="b" componentIndex="1" />`;
@@ -2325,6 +2333,15 @@ describe("regressions found by the second review pass", () => {
         expect(res.vfile.messages).toEqual([]);
     });
 
+    it("leaves a copy of a composite the document did not create", async () => {
+        source = `<conditionalContent condition="false"><sequence name="s" to="3" /><copy source="s" /></conditionalContent>`;
+        const res = await updateSyntaxFromV06toV07(source);
+        expect(res.xml).toEqual(source);
+        expect(res.vfile.messages.map((m) => m.ruleId)).toEqual([
+            "copy/unresolved-referent",
+        ]);
+    });
+
     it("does not guess between two components with the same name", async () => {
         source = `<conditionalContent condition="false"><section><math name="m">x</math></section><section><text name="m">y</text></section><copy source="m" /></conditionalContent>`;
         const res = await updateSyntaxFromV06toV07(source);
@@ -2355,6 +2372,12 @@ describe("regressions found by the second review pass", () => {
         expect(res.xml).toEqual(
             `<answer name="a">x</answer>$a.submittedResponse$a.submittedResponse`,
         );
+        expect(res.vfile.messages).toEqual([]);
+
+        // A `<choiceInput>`'s `values` have a type that varies.
+        source = `<choiceInput name="c"><choice>a</choice></choiceInput><copy source="c" prop="values" />`;
+        res = await updateSyntaxFromV06toV07(source);
+        expect(res.xml).toContain(`</choiceInput>$c.values`);
         expect(res.vfile.messages).toEqual([]);
 
         // Anything more needs an element, and a reference is always linked.

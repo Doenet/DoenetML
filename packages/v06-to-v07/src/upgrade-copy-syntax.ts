@@ -156,7 +156,8 @@ async function resolveAllCopyTags(
 }
 
 /**
- * Load `tree`, with its `<copy>` tags stood in for by {@link lookupTree}.
+ * Load `tree`, with its `<copy>` tags stood in for by {@link lookupTree}, or as written if
+ * that does not load.
  */
 async function loadForLookup(
     tree: DastRoot,
@@ -498,13 +499,13 @@ function copyReference(
 /**
  * The tree to load for looking referents up in.
  *
- * A `<copy>` not converted yet is not something v0.7 accepts, and whatever holds one
- * loads as an error. Converting it fixes that for the next round, but not for a copy
- * inside the component it copies — `$p1.x{displayDecimals="2"}` in `p1`'s own label —
- * which can never be typed while `p1` is an error. So here an unnamed `<copy>` stands in
- * as the plain reference it makes: only the type of what holds it matters. A named one is
- * left, as anything copying it has to see the type it will really have, and only
- * converting it says that.
+ * A `<copy>` not converted yet is not something v0.7 accepts, and many a component that
+ * holds one, such as a `<math>` or a `<point>`, loads as an error. Converting it fixes
+ * that for the next round, but not for a copy inside the component it copies —
+ * `$p1.x{displayDecimals="2"}` in `p1`'s own label — which can never be typed while `p1`
+ * is an error. So here an unnamed `<copy>` stands in as the plain reference it makes: only
+ * the type of what holds it matters. A named one is left, as anything copying it has to
+ * see the type it will really have, and only converting it says that.
  *
  * The copies in `leave`, nodes of `tree`, are left too: see {@link miscountedCopies}.
  */
@@ -551,7 +552,7 @@ function isUnnamedCopy(node: DastElement) {
  * `<sequence extend="$s" />`, which counts as one when a reference indexes the group or
  * option that holds it, while the plain `$s` counts once for each value. With `$s`
  * standing in, `$g[2]` would be typed as the second value rather than as what follows the
- * copy. If no copy has an index, nothing is counted, and none is returned.
+ * copy. If no reference has an index, nothing is counted, and none is returned.
  */
 async function miscountedCopies(
     core: Awaited<ReturnType<typeof createCoreForLookup>>,
@@ -564,7 +565,9 @@ async function miscountedCopies(
         parents: DastElement[];
         referentName: string;
     }[] = [];
-    let anyIndexed = false;
+    // A reference with an index, such as the `$g[2]` a `<map>` iterates over, may say the
+    // type of a copy that has none.
+    let anyIndexed = /\$[^\s[]*\[/.test(toXml(tree));
     visit(tree, (node, info) => {
         if (!isDastElement(node) || node.name !== "copy") {
             return;
@@ -594,7 +597,7 @@ async function miscountedCopies(
                 miscounted.add(node);
             }
         } catch (e) {
-            // With no type yet, it does not convert in this round either.
+            // What cannot be typed is not known to be a composite, so its stand-in stays.
         }
     }
     return miscounted;
