@@ -81,7 +81,12 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 wiring.hidden_wire(Wire::scalar(number, GivenId::Attr(attr::atomicNumber, 0)));
             Source::computed(OpSpec::Round, vec![given])
         }
-        (None, None) => Source::constant(f64::NAN),
+        (None, None) => {
+            wiring.set_planned(Planned {
+                atomicNumber: Wire::absent(),
+            });
+            return Ok(wiring);
+        }
     };
     let named = wiring.hidden(named);
     wiring.set_planned(Planned {

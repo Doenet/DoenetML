@@ -18,7 +18,7 @@ spec! {
             "h.atomicNumber" = 1, "h.symbol" = "H", "h.name" = "Hydrogen",
             "h.group" = 1, "h.atomicMass" = 1.00794, "h.phaseAtSTP" = "Gas",
             "h.chargeOfCommonIon" = 1, "h.metalCategory" = "Non Metal",
-            "h.groupName" = "", "h.period" = 1, "h.ionizationEnergy" = 13.5984,
+            "h.groupName" = "＿", "h.period" = 1, "h.ionizationEnergy" = 13.5984,
             "h.meltingPoint" = -259.14, "h.boilingPoint" = -252.87,
             "h.atomicRadius" = 53, "h.density" = 0.0899, "h.electronegativity" = 2.2,
             "h.latex" = r"\text{H}", "h.text" = "H", "h.math" = "H",
@@ -28,11 +28,12 @@ spec! {
         }
     }
 
-    case "what the table lacks is not a number" {
+    case "what the table lacks is a blank" {
         doenet r#"<atom name="he" symbol="He"/>"#;
         expect {
-            "he.chargeOfCommonIon" = f64::NAN, "he.meltingPoint" = f64::NAN,
-            "he.electronegativity" = f64::NAN, "he.boilingPoint" = -268.93,
+            "he.chargeOfCommonIon" = crate::program::MISSING,
+            "he.meltingPoint" = crate::program::MISSING,
+            "he.electronegativity" = crate::program::MISSING, "he.boilingPoint" = -268.93,
         }
     }
 
