@@ -1123,6 +1123,42 @@ fn a_graph_leading_a_list_item_says_so() {
     assert_eq!(prop("h"), Some(false.into()));
 }
 
+/// A `<setup>` or a `<moduleAttributes>` is drawn as nothing, so it is no
+/// panel of a `<sideBySide>`: the widths it sends are for the panels drawn
+/// (#5540).
+#[test]
+fn a_setup_or_module_attributes_is_no_panel() {
+    let m = r#"<module><moduleAttributes><number name="k">1</number></moduleAttributes><setup><number>1</number></setup><graph/></module>"#;
+    let rows = [
+        "<group><graph/></group><group><graph/></group>".to_string(),
+        "<group><setup><number>1</number></setup><graph/></group>".repeat(2),
+        r#"<module><moduleAttributes><number name="k">1</number></moduleAttributes><graph/></module>"#.repeat(2),
+        m.repeat(2),
+        r#"<repeat for="1 2"><setup><number>1</number></setup><graph/></repeat>"#.to_string(),
+        "<setup><number>1</number></setup><graph/><graph/>".to_string(),
+    ];
+    for (i, inside) in rows.iter().enumerate() {
+        for wrap in [false, true] {
+            let sbs = format!(r#"<sideBySide name="s">{inside}</sideBySide>"#);
+            let src = if wrap {
+                format!("<sbsGroup>{sbs}</sbsGroup>")
+            } else {
+                sbs
+            };
+            let doc = load(&src).unwrap();
+            let (view, root) = view(&doc, DisplayFlags::default());
+            let widths = props(element(&root, &view, &doc, "s"))
+                .get("widths")
+                .cloned();
+            assert_eq!(
+                widths,
+                Some(serde_json::json!([50.0, 50.0])),
+                "row {i}: {src}"
+            );
+        }
+    }
+}
+
 /// A graph sends its short description, its accessible name (#3345).
 #[test]
 fn a_graph_sends_its_short_description() {

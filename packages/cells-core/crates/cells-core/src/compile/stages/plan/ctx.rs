@@ -9774,7 +9774,11 @@ impl<'a> PlanCtx<'_, 'a> {
                     if ty.structure_kind().is_some() || ty.def().machinery.is_some() {
                         return None;
                     }
-                    n += 1;
+                    // A panel is drawn: a child that never renders (a
+                    // `<setup>`) is none (#5540).
+                    if !(texts && ty.def().renders == crate::components::Renders::Never) {
+                        n += 1;
+                    }
                 }
                 _ => n += 1,
             }

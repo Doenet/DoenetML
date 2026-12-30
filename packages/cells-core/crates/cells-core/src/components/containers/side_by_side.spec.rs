@@ -97,6 +97,14 @@ spec! {
         diagnostics []
     }
 
+    // A `<setup>` directly in it is drawn as nothing, so it is no panel
+    // of the layout it plans (#5540). In a group, a module or a repeat,
+    // the view counts them: see tests/view.rs.
+    case "a setup in it is no panel" {
+        doenet r#"<sideBySide name="a"><setup><number>1</number></setup><graph/><graph/></sideBySide>"#;
+        expect { "a.widths" = [50, 50] }
+    }
+
     // A reader's change to the layout is refused (ATTRIBUTES-2.1).
     case "a change to its layout is refused" {
         doenet r#"<sideBySide name="s" widths="30% 50%"><p>l</p><p>r</p></sideBySide>

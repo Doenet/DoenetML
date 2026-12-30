@@ -82,25 +82,6 @@ expect:
         f: { widths: [50, 50], valigns: [top, top] }
         g: { widths: [50, 50], valigns: [top, top] }
         h: { widths: [30, 70], valigns: [top, bottom] }
-expectedFailures:
-    cells:
-        ref: "#5540"
-        reason: "each one counts as a panel"
-        fails:
-            - "after the load: renders a: widths"
-            - "after the load: renders a: valigns"
-            - "after the load: renders b: widths"
-            - "after the load: renders b: valigns"
-            - "after the load: renders c: widths"
-            - "after the load: renders c: valigns"
-            - "after the load: renders d: widths"
-            - "after the load: renders d: valigns"
-            - "after the load: renders e: widths"
-            - "after the load: renders e: valigns"
-            - "after the load: renders f: widths"
-            - "after the load: renders f: valigns"
-            - "after the load: renders h: widths"
-            - "after the load: renders h: valigns"
 ```
 
 ```yaml case
@@ -143,11 +124,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<styleDefinition styleNumber=\"2\" markerColor=\"green\"/>"'
             - 'after the load: unexpected warning doenet-w0107 at "<sideBySide name=\"a\"><styleDefinition styleNumber=\"2\" markerColor=\"green\"/><graph><point name=\"P\" styleNumber=\"2\">(1,2)</point></graph><p>two</p></sideBySide>"'
-    cells:
-        ref: "#5540, #5232"
-        reason: "it counts as a panel, and the warning is at the side by side"
-        fails:
-            - 'after the load: renders a: widths'
 ```
 
 ```yaml case
