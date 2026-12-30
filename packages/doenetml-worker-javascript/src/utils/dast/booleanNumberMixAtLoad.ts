@@ -2098,7 +2098,7 @@ export function checkBooleanNumberMixAtLoad({
      * `attributeName`, is one text (`displayXAxis="$t"`) in a boolean
      * attribute that also takes words (it has `validValues`): it may be one of
      * them, so it isn't a type mix. The attribute is marked `givenText`, and
-     * its component says when the text is none of them (`axisDisplay.js`).
+     * the graph says when the text is none of them (`axisDisplay.js`).
      */
     function isWordOfAttribute(
         component: SerializedComponent,

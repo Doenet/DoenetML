@@ -1290,12 +1290,12 @@ property is still a boolean, whether any of the axis is drawn, so half of an axi
 change that turns off an axis drawn in half replaces the word, so turned on again it is drawn in
 full; one that turns on an axis already drawn in half leaves it so.
 
-A value the attribute can't use is read as if the attribute weren't written, so the whole axis is
-drawn. Another word written there (`foo`) is an error at the attribute, and an empty attribute a
-warning at it (ATTRIBUTES-1.1, DIAGNOSTICS-2.8). A reference to a text that is none of the four
-words is a warning at the attribute, or, when the text can change, an info there, at load
-(DIAGNOSTICS-2.2, DIAGNOSTICS-2.9). There is none for a choice input that always holds one of the
-words. A text that says `true` or `false` is none of the four words, as a text isn't read as a
+A word or a text the attribute can't use is read as if the attribute weren't written, so the whole
+axis is drawn. Another word written there (`foo`) is an error at the attribute, and an empty
+attribute a warning at it (ATTRIBUTES-1.1, DIAGNOSTICS-2.8). A reference to a text that is none of
+the four words is a warning at the attribute, or, when the text can change, an info there, at load
+(DIAGNOSTICS-2.2, DIAGNOSTICS-2.9). A choice input that always holds one of the words gives no
+info. A text that says `true` or `false` is none of the four words, as a text isn't read as a
 boolean (VALUES-1.4); `displayXAxis="$t = true"` tests it.
 
 ```yaml case
@@ -1765,7 +1765,8 @@ none of these (`foo`, one number, a spacing that isn't positive) is an error at 
 the graph is drawn with no grid, as if it weren't written (ATTRIBUTES-1.1, DIAGNOSTICS-2.8). From a
 reference, it is a warning at the attribute when the value can't change (DIAGNOSTICS-2.2), and
 otherwise an info there, at load, and no grid is drawn while the value can't be used
-(DIAGNOSTICS-2.9). An empty `grid=""` is read as not written, with a warning at it.
+(DIAGNOSTICS-2.9). An empty `grid=""` is read as not written, with a warning at it
+(DIAGNOSTICS-2.8).
 
 PreFigure (`renderer="prefigure"`) leaves out a grid whose spacing is too fine for the graph's
 bounds. That is a warning at the attribute, or an info there, at load, when a value a reader can

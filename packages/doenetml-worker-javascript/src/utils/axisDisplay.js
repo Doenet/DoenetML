@@ -198,6 +198,7 @@ export function returnAxisDisplayStateVariableDefinitions() {
                     (givenText && isBlank(children[0]));
                 const alwaysAWord =
                     dependencyValues.textsAlwaysHeld?.every(isWord) ?? false;
+                const text = readsText ? texts.join(", ") : "";
                 const canBeUnusable =
                     unusable || (readsText && canChange && !alwaysAWord);
 
@@ -216,7 +217,8 @@ export function returnAxisDisplayStateVariableDefinitions() {
                               args: {
                                   attribute,
                                   canChange: String(canChange),
-                                  value: readsText ? texts.join(", ") : "",
+                                  isEmpty: String(text.trim() === ""),
+                                  value: text,
                                   words: {
                                       list: WORDS.map((w) => `\`${w}\``),
                                       type: "disjunction",

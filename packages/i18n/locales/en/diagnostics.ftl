@@ -2287,12 +2287,16 @@ attribute-empty-ignored = The `{ $attribute }` attribute is empty, so it is read
 # words, `true` and `false` among them, is not used. $canChange is `true` when
 # the text can change (it is from an input, for one), where this is an info
 # shown at load whatever the text is then; otherwise it is a warning that the
-# text is none of the words. $attribute is the attribute's name, $words lists
-# the words it takes, each already in backticks, and $value is the text. The
-# words, `true`, `false` and the example are DoenetML, which stays in English.
+# text is none of the words. $isEmpty is `true` when the text is empty or only
+# spaces. $attribute is the attribute's name, $words lists the words it takes,
+# each already in backticks, and $value is the text. The words, `true`, `false`
+# and the example are DoenetML, which stays in English.
 attribute-text-not-a-word = { $canChange ->
         [true] `{ $attribute }` is read from a text that can change. While that text is not { $words }, `{ $attribute }` is read as if it weren't written.
-       *[other] `{ $attribute }` is read from the text `{ $value }`, which is not { $words }, so it is read as if it weren't written.
+       *[other] `{ $attribute }` is read from { $isEmpty ->
+            [true] an empty text
+           *[other] the text `{ $value }`
+        }, which is not { $words }, so `{ $attribute }` is read as if it weren't written.
     } To test a text for true or false, write a comparison such as `$t = true`.
 
 # An attribute that needs a number, read before anything else in the

@@ -58,8 +58,8 @@ export default class Choiceinput extends Input {
 
     /**
      * `textsAlwaysHeld`, made only when asked for (by a `<graph>` whose
-     * `displayXAxis` names this input, `utils/axisDisplay.js`): the texts of
-     * the choices when the input always holds exactly one of them, else
+     * `displayXAxis` or `displayYAxis` names this input,
+     * `utils/axisDisplay.js`): the texts of the choices when the input always holds exactly one of them, else
      * `null`. It does when one is chosen from the start, only one can be
      * chosen, no `bindValueTo` can leave it with none, and neither the
      * choices nor which one is preselected can change.
