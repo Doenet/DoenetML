@@ -537,8 +537,9 @@ function lookupTree(tree: DastRoot): DastRoot {
  *
  * A curve's `<controlVectors>` is a composite too, but a copy in it can be of the curve
  * itself, which loads as an error until that copy has a stand-in. A `<mathList>` or a
- * `<sort>` that holds a `<copy>` is an error too. So a copy written in one, of the
- * component around the list, is left and reported.
+ * `<sort>` that holds a `<copy>` is an error too. So a copy written in one, of a
+ * component around the list that is then an error as well, such as a `<point>`, is left
+ * and reported.
  */
 function isCountedByIndex(elementName: string) {
     return (

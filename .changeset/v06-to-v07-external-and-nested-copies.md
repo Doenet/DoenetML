@@ -4,7 +4,7 @@
 
 Convert more v0.6 documents:
 - A `<copy>` of a component that itself holds a `<copy>`, or of a named `<copy>`, converts instead of being left as a `<copy>`.
-- A `<copy>` inside the component it copies, such as `$p.x{displayDecimals="2"}` in `p`'s own label, converts unless the reference would be circular, or the `<copy>` is written directly in a `<mathList>`, a `<sort>` or the like.
+- A `<copy>` inside the component it copies, such as `$p.x{displayDecimals="2"}` in `p`'s own label, now converts in most cases. One that would be circular, that has a name, or that is written directly in a `<mathList>`, a `<sort>` or the like may still be left as a `<copy>`, with a diagnostic.
 - The prop of a `<copy>` or `<collect>` is spelled as v0.7 spells it: v0.6 matched `prop="numericalsolution"` to `numericalSolution`.
 - A `<copy>` of a component inside an unselected `<option>` or a `<case>` whose condition is false converts, when only one component has that name. A copy of a component that stands for others, such as a `<sequence>`, a `<select>` or a `<group>`, is still left there.
 - A `<copy>` of a prop with no single type, such as an `<answer>`'s `submittedResponse`, becomes a bare reference like `$a.submittedResponse` when it has no other attributes.
