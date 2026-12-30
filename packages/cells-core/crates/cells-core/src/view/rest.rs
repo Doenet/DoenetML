@@ -875,12 +875,21 @@ fn pretzel_places(r: &mut Reader<'_>, c: CompIdx) -> Value {
         };
         let shown = pick(r.cell(cells[i]));
         let paired = pick(r.cell(cells[n + i]));
+        // A hidden statement isn't drawn; its problem's answer and box
+        // are (#5044).
+        let statement_hidden = shown
+            .and_then(|k| children_of_type(doc, k, "statement").last().copied())
+            .is_some_and(|st| super::read::hidden_by_hide(r, st));
         let mut last = |k: Option<CompIdx>, ty: &str| -> Value {
             k.and_then(|k| children_of_type(doc, k, ty).last().copied())
                 .and_then(|f| r.id_of(f))
                 .map_or(Value::Null, Value::from)
         };
-        let statement = last(shown, "statement");
+        let statement = if statement_hidden {
+            Value::Null
+        } else {
+            last(shown, "statement")
+        };
         let answer = last(paired, "givenAnswer");
         let response = last(shown, "_pretzelResponse");
         out.push(json!({ "statement": statement, "answer": answer, "response": response }));
