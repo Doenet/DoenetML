@@ -4,8 +4,7 @@ What an `<orbitalDiagram>` does: rows of boxes holding the electrons of an atom 
 are written, their labels, and a diagram that is another's. This is a tag spec
 ([README](README.md)): each statement has an id from what it says, `orbitalDiagram.content`, and
 under it the cases that check it, run on the JavaScript core and the cells core. An atom's own is
-its `orbitalDiagram` (atom.properties). No spec states yet what an `<orbitalDiagramInput>` does, in
-which a reader builds a diagram.
+its `orbitalDiagram` (atom.properties). An [`<orbitalDiagramInput>`](orbitalDiagramInput.md), in which a reader builds a diagram, has a page of its own.
 
 A diagram isn't text: `shows` gives nothing for it. A `renders` check reads its `orbitals`, its rows
 from the bottom up, each its `label` and its `boxes`, a box's arrows from left to right as `U` and

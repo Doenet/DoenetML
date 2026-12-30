@@ -548,3 +548,31 @@ expectedFailures:
             - "after step 4 (click): t shows"
             - "after step 4 (click): t2 shows"
 ```
+
+```yaml case
+name: a copy of a list added to a section an extend shows keeps its values when an action changes the list
+principle: [COPIES-1.2, REFERENCES-1.9]
+doenetML: |
+    <section name="g"><p>a</p></section>
+    <section name="h" extend="$g"/>
+    <list name="l" type="number">1 2</list>
+    <updateValue name="u" target="$l" newValue="3 4"/>
+    <callAction name="add" target="$g" actionName="addChildren">
+      <label>add</label>
+      <list type="number" copyWithState="$l"/>
+    </callAction>
+expect: {}
+steps:
+    - do: click
+      name: add
+      expect: { showsOf: [{ name: g, shows: "a 1, 2" }, { name: h, shows: "a 1, 2" }, { name: l, shows: "1, 2" }] }
+    - do: click
+      name: u
+      expect: { showsOf: [{ name: g, shows: "a 1, 2" }, { name: h, shows: "a 1, 2" }, { name: l, shows: "3, 4" }] }
+expectedFailures:
+    cells:
+        ref: "#5178"
+        reason: "the core stops at load"
+        fails:
+            - "does not load: RuntimeError: unreachable: The cells core stopped"
+```

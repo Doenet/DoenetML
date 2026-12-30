@@ -2,7 +2,7 @@
     "name": "@doenet/doenetml-worker-javascript",
     "type": "module",
     "description": "Repo for compiled WebWorker code for DoenetML",
-    "version": "*",
+    "version": "0.0.0",
     "license": "AGPL-3.0-or-later",
     "homepage": "https://github.com/Doenet/DoenetML#readme",
     "private": true,

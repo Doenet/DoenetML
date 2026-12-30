@@ -167,10 +167,10 @@ when it isn't drawn, `radius`, `square`, `label`, `labelHasLatex` and `style`. A
 one per label drawn, each with its `swatch` (`line`, `marker` or `rectangle`), `label`,
 `labelHasLatex` and `style` (the swatch's colors, width, dash, marker shape and size, fill). A
 `<graph>` drawn outside a graph is described itself: `kind`, its
-bounds `xMin`, `xMax`, `yMin`, `yMax`, `xAxis`, `yAxis`, `xTicks`, `yTicks`, `xTickLabels`,
+bounds `xMin`, `xMax`, `yMin`, `yMax`, `xAxis`, `yAxis`, `xAxisPortion`, `yAxisPortion`, `xTicks`, `yTicks`, `xTickLabels`,
 `yTickLabels`, `xLabel`, `yLabel` (`""` on an axis not drawn) with `xLabelHasLatex`,
-`yLabelHasLatex`, `xLabelPosition`, `yLabelPosition`, `yLabelAlignment`, `grid`, `border`,
-`navigable` (not with `fixAxes`), `navigationBar`, `width` (`425px`), `aspectRatio`,
+`yLabelHasLatex`, `xLabelPosition`, `yLabelPosition`, `yLabelAlignment`, `grid`, `renderer`, `border`,
+`navigable` (not with `fixAxes`, nor when PreFigure draws it), `navigationBar`, `width` (`425px`), `aspectRatio`,
 `displayMode`, `horizontalAlign`, `description`, `shortDescription` and `decorative` (below); a
 graph drawn in a graph, by its `kind` alone. A
 `navigate` step pans or zooms a graph to new bounds, `to: [xMin, xMax, yMin, yMax]`; one the core
@@ -236,7 +236,7 @@ content (`src/test/principles/divisions.ts`). A division's (a `<section>`, a `<p
 …); `heading`, the words of
 its heading, read as `shows` reads text; `depth`, its heading's level; and `boxed`, `collapsible`
 and `open`. A solution's and a hint's are `heading` (a solution's "Solution", a hint's title, else
-"Hint") and `open`. A step `open` or `close` is a reader's click on the heading of a solution, a hint
+"Hint") and `open`; a `<givenAnswer>` is a solution headed "Answer". A step `open` or `close` is a reader's click on the heading of a solution, a hint
 or a collapsible division, which opens it or closes it:
 
 ```yaml
@@ -281,6 +281,28 @@ check as not sent:
 renders:
     ti: { expanded: true, width: "50%", height: "200px" }
     mi: { minWidth: "120px" }
+```
+
+A `<chart>`'s drawing is described where the check says `kind: chart`: its axes (`xRange`, `yRange`,
+`xNumbers`, `yNumbers`, `xNames`, `xLabel`, `yLabel`), its `bars`, `points`, `lines`, `slices` and `boxes`, each
+with its `color`, the values `printed`, its `legend`, its `title`, its `width` and `aspectRatio`, and
+what a screen reader says at each mark (`spoken`), described in the principles' README
+([Checks](../principles/README.md#checks)) (`src/test/principles/charts.ts`):
+
+```yaml
+renders:
+    c: { kind: chart, yRange: [0, 80], xNames: [North, South], bars: [{ y: [0, 41] }, { y: [0, 63] }] }
+```
+
+What PreFigure draws for a `<graph renderer="prefigure">` is described where the check says `kind:
+prefigure`: its `width` and `aspectRatio`, its `xRange` and `yRange`, its axes, their labels and its
+`grid`, the objects it `draws`, each with where it is and its style, and what a screen reader says as a
+reader steps through it (`spoken`), described in the principles' README
+([Checks](../principles/README.md#checks)) (`src/test/principles/prefigureGraphs.ts`):
+
+```yaml
+renders:
+    g: { kind: prefigure, draws: [{ kind: point, at: [1, 2] }], spoken: { about: 1, text: A point } }
 ```
 
 A `<sideBySide>` is described by its layout, as percentages of the width: `widths` (one per
@@ -360,7 +382,8 @@ source.
   and a math input are presented, how an input, or the one input in an answer, is labeled, what a
   `<slider>` draws, a list item's marker, what a division, a solution and a hint draw around their
   content, the description a component is drawn with and what it is named by, a side by side's
-  layout, an image's and a video's size and source, an `<orbitalDiagram>`'s rows, and a `<graph>` itself (its `description`
+  layout, an image's and a video's size and source, an `<orbitalDiagram>`'s rows, a
+  `<summaryStatistics>`' columns, what a `<chart>` draws, and a `<graph>` itself (its `description`
   among its fields). In a graph, what is rendered is checked, through `renders`, only for a
   `<point>`, a `<vector>`, a `<line>`, a `<lineSegment>`, a `<ray>`, a `<circle>`, a `<polygon>`
   (with a `<triangle>`, a `<rectangle>` and a `<regularPolygon>`), a `<polyline>`, a `<function>`
@@ -523,8 +546,9 @@ The features of the case format a row may name, as `open: needs a format feature
 - `a step that switches an endpoint`: a reader's click that opens or closes an `<endpoint>` written
   with `switchable`, which its `open` reports.
 - `statistics over draws`: a check of how values drawn at random are distributed, over many
-  variants or many draws, which a case can't make: it checks only that each draw is one the
-  statement allows.
+  variants or many draws. A case can count how often a pick comes up among a few hundred
+  selections of one document, within a range that chance leaves less than once in 100,000
+  (CHOICES-2.4); the rows that still name this wait to be screened again, or need more draws.
 - `a drag of one vertex of a polygon or an endpoint of a segment`: a drag step that moves one
   vertex of a `<polygon>` or `<polyline>`, or one endpoint of a `<lineSegment>`. The `drag` step
   now has it (`part` a vertex's number, from 1); it stays listed while screening records name it,
@@ -536,9 +560,10 @@ The features of the case format a row may name, as `open: needs a format feature
   from its `styleNumber`, and how it is drawn (its `renderMode`), which `shows` doesn't read.
 - `a check of a value's type`: which type a value has where nothing shown or read tells it
   apart (a number typed `math`), which a reference check compares by value.
-- `a load in a host's locale`: a load with the language a host gives the document
-  (`documentLocale`), which the case's `flags` can't set, or the translated words of a document
-  that writes its own `lang`: a case loads no translations, so its words are English.
+- `a document at a URI`: a document that another one copies by its URI (`copy="doenet:abc"`), which a case
+  has no place to give.
+- `the contrast of a drawn color`: whether text can be read on a color a component is drawn in, such as a
+  title's in the dark theme, where no statement says which color it is.
 - `a load with a host's initial counters`: a load with the counters a hosting page starts the
   document's numbering at (`initializeCounters`), which the case's `flags` can't set.
 - `a load from the variant a document reports`: a `load` step in the variant an earlier load
@@ -547,9 +572,6 @@ The features of the case format a row may name, as `open: needs a format feature
   (ready with a duration, started, a segment watched, paused, ended, a new source), which no step
   makes, so a case can't read a video's `time`, `duration`, `secondsWatched` or `fractionWatched`
   after it.
-- `a statistics table's drawn cells`: the text of each cell of the table a
-  `<summaryStatistics>` draws (its statistics rounded, padded, a count whole), which `shows` gives
-  nothing for and `renders` describes only for what a graph draws.
 - `a step for <fractionInput>`: typing into a fraction input's numerator or denominator, entered
   or not.
 - `a step for <matching>`: matching a premise of a `<matching>` to a response, or unmatching it,

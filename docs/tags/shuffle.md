@@ -128,7 +128,7 @@ name: an item dragged shows in its place, and the order of the others is kept
 variants: [1, 2]
 doenetML: |
     <graph><point name="A">(0,1)</point><point name="B">(-2,1)</point><point name="C">(7,1)</point></graph>
-    <setup><shuffle name="sh">$A$B$C</shuffle></setup>
+    <setup><shuffle name="sh">$A $B $C</shuffle></setup>
     <p>start [$sh[1]] [$sh[2]] [$sh[3]] end</p>
 expect: { shows: "[graph: point, point, point] «x»[(0, 1)]«y»" }
 steps:
@@ -207,6 +207,21 @@ steps:
     - { do: load, variant: 5, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«≠d»" }, { name: p, shows: "«e»" }, { name: q, shows: "blue, green, red" }] } }
     - { do: load, variant: 6, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«≠d»" }, { name: p, shows: "«≠e»" }, { name: q, shows: "blue, green, red" }] } }
     - { do: load, variant: 7, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
+```
+
+```yaml case
+name: references written side by side in a shuffle are one item, their product
+principle: LISTS-1.6
+doenetML: |
+    <number name="x">10</number><number name="y">3</number>
+    <p name="p"><shuffle name="s" type="number">$x$y 30</shuffle>; $s.numItems</p>
+expect: { showsOf: [{ name: p, shows: "30, 30; 2" }] }
+expectedFailures:
+    cells:
+        ref: "#5686"
+        reason: "each reference is an item of its own"
+        fails:
+            - "after the load: p shows"
 ```
 
 ### shuffle.follows: a shuffle holds every item when it has more or fewer

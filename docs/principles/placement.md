@@ -40,10 +40,11 @@ is its content, with or without commas.
 | `<math>(<group asList><math>x</math><math>t</math></group>)</math>` | shows `x t`, the product, as without `asList` |
 
 **Exceptions.**
-- Several items that a tag repeats, picks or gathers are a list: they show with commas, and in a
-  `<math>` outside brackets a list is a blank: LISTS-1.1.
+- Several items that a tag repeats, picks or gathers are a list: they show with commas, and in a `<math>` outside brackets a list is an error, with a blank there: LISTS-1.1, LISTS-1.7.
 - In a `<list>`, a `<sort>`, a `<shuffle>` or any tag that computes over a list, a `<group>` of
-  several components is one item, not its components: LISTS-2.5.
+  several components is one item, not its components: LISTS-2.5. Nor does any of these tags join
+  what is beside it there, whatever it holds: with `a` 3, `<list>2<group>$a</group></list>` is two
+  entries, where `<list>2$a</list>` is one (LISTS-1.6).
 - A `<group>` of several where one value is read other than in the content of a `<math>`, a
   `<number>`, an `<integer>`, a `<text>` or a `<boolean>` is a type mismatch: REFERENCES-1.3.
 - A `<setup>` shows nothing, wherever it is written: PLACEMENT-1.4.

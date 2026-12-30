@@ -751,6 +751,49 @@ describe("Spec-file cases", () => {
         );
     });
 
+    it("checks the form of a diagnostic, and refuses any other key", () => {
+        const problems = (diagnostics: unknown) =>
+            caseProblems({ name: "x", doenetML: "", expect: { diagnostics } });
+        const ok = { level: "error", marks: "$x" };
+        expect(problems([])).eqls([]);
+        expect(problems([ok, { ...ok, quotes: ["$x"], code: "e1" }])).eqls([]);
+        expect(problems([{ ...ok, says: "numItems" }])).eqls([
+            'expect: a diagnostic: unknown key "says"',
+        ]);
+        expect(problems([{ ...ok, level: "err" }])).eqls([
+            "expect: a diagnostic's level is not error, warning or info",
+        ]);
+        expect(problems([{ level: "error" }])).eqls([
+            "expect: a diagnostic's marks is not text",
+        ]);
+        expect(problems([{ ...ok, quotes: "$x" }])).eqls([
+            "expect: a diagnostic's quotes is not a list of texts",
+        ]);
+        expect(problems(["$x"])).eqls([
+            "expect: a diagnostic is not { level, marks }",
+        ]);
+        expect(
+            caseProblems({
+                name: "x",
+                doenetML: "",
+                expect: { diagnostics: [ok] },
+                steps: [
+                    {
+                        do: "load",
+                        doenetML: "",
+                        expect: { diagnostics: [{ ...ok, says: "y" }] },
+                    },
+                ],
+            }),
+        ).eqls(['step 1\'s expect: a diagnostic: unknown key "says"']);
+        // A docs example's expectation is checked alike.
+        expect(
+            docsExpectationProblems({
+                expect: { diagnostics: [{ ...ok, says: "y" }] },
+            }),
+        ).eqls(['expect: a diagnostic: unknown key "says"']);
+    });
+
     it("checks the form of flags", () => {
         const problems = (flags: unknown) =>
             caseProblems({ name: "x", doenetML: "", expect: {}, flags });
@@ -823,6 +866,36 @@ describe("Spec-file cases", () => {
             }),
         ).eqls([
             'no "styleOverrides" in an expectation: an example is shown as an author sees it, with no reader\'s style overrides',
+        ]);
+    });
+
+    it("a turnPage names a page by its number", () => {
+        const problems = (to: unknown) =>
+            caseProblems({
+                name: "x",
+                doenetML: "",
+                expect: {},
+                steps: [{ do: "turnPage", name: "c", to, expect: {} }],
+            });
+        expect(problems(2)).eqls([]);
+        for (const to of [undefined, "2", 1.5, null, 0, -1]) {
+            expect(problems(to)).eqls([
+                "step 1 (turnPage): to is not a page's number",
+            ]);
+        }
+    });
+
+    it("a locale is a language tag, and a docs expectation has none", () => {
+        const problems = (locale: unknown) =>
+            caseProblems({ name: "x", doenetML: "", expect: {}, locale });
+        for (const tag of ["es", "hi-IN", "zh-Hant"]) {
+            expect(problems(tag)).eqls([]);
+        }
+        for (const tag of ["", "not a tag", "e", 2, null, ["es"]]) {
+            expect(problems(tag)).eqls(["locale is not a language tag"]);
+        }
+        expect(docsExpectationProblems({ expect: {}, locale: "es" })).eqls([
+            'no "locale" in an expectation: an example is shown with no host\'s language',
         ]);
     });
 
@@ -1028,7 +1101,7 @@ describe("Spec-file cases", () => {
         ).eqls([]);
         for (const marks of [3, [[0, 1]], [[0, null, 1]], [[0, 1, [2]]]]) {
             expect(problems({ f: { marks } })).eqls([
-                "expect: renders f: marks is not a list of marks [x, y, mark] (a slope, a vector [u, v], or null for none drawn)",
+                "expect: renders f: marks is not a list of marks [x, y, mark] (a slope, upright, a vector [u, v], or null for none drawn)",
             ]);
         }
         expect(

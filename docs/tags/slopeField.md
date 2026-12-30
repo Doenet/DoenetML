@@ -7,7 +7,7 @@ core. A `<vectorField>` draws arrows instead ([vectorField.md](vectorField.md));
 stated here.
 
 A case checks a field by `renders`: `marks`, each `[x, y, slope]`, the slope of the mark at a point of
-its lattice, or `null` where it draws none ([principles README](../principles/README.md)). Which
+its lattice, `upright`, or `null` where it draws none ([principles README](../principles/README.md)). Which
 marks are in view, how a field thins past `maxMarks`, and how a mark is drawn are the renderer's.
 
 ## Its function
@@ -17,8 +17,9 @@ marks are in view, how a field thins past `maxMarks`, and how a mark is drawn ar
 **Statement.** The function is the field's content. An expression is one of `x` and `y`; a
 `<function>`, or a reference to one, is used as it is, by its own variables: the first is the
 horizontal coordinate and the second the vertical one. A function of one variable has the same slope
-all the way up. No mark is drawn where the function has no value: outside its domain, where it isn't
-defined, or everywhere for a formula with another symbol in it.
+all the way up. Where the slope is `∞` or `-∞`, as for `y/x` at (0, 4) and (0, -4), the mark is upright, as a
+line of that slope is (line.defaults). No mark is drawn where the function has no value: outside its
+domain, where it isn't defined, as for `y/x` at (0, 0), or everywhere for a formula with another symbol in it.
 
 ```yaml case
 name: an expression of x and y, of x alone, and with another symbol
@@ -28,8 +29,44 @@ expect:
     renders:
         a: { kind: slopeField, marks: [[3, 5, 2], [-1, -4, -3], [2, 2, 0]] }
         b: { marks: [[3, 5, 9], [3, -1, 9]] }
-        c: { marks: [[6, 3, 2], [6, 0, null]] }
+        c: { marks: [[6, 3, 2], [0, 0, null]] }
         d: { marks: [[1, 1, null], [0, 0, null]] }
+```
+
+```yaml case
+name: where the slope is infinite, of either sign, the mark is upright, at a domain's end too, and there is none at 0/0
+doenetML: |
+    <graph>
+        <slopeField name="a">y/x</slopeField><slopeField name="b">x/y</slopeField><slopeField name="c">ln(|x|)</slopeField>
+        <slopeField name="d"><function domain="[0,3)">1/x + 1/(3-x)</function></slopeField>
+    </graph>
+expect:
+    renders:
+        a: { marks: [[1, 4, 4], [0, 4, upright], [0, -4, upright], [0, 0, null]] }
+        b: { marks: [[6, 0, upright], [-6, 0, upright], [0, 0, null]] }
+        c: { marks: [[1, 3, 0], [0, 3, upright]] }
+        d: { marks: [[1, 3, 1.5], [0, 3, upright], [3, 3, null], [-1, 3, null]] }
+expectedFailures:
+    js:
+        ref: "#5698"
+        reason: "no mark there"
+        fails:
+            - "after the load: renders a: marks: at (0, 4) it draws none, expected an upright mark"
+            - "after the load: renders a: marks: at (0, -4) it draws none, expected an upright mark"
+            - "after the load: renders b: marks: at (6, 0) it draws none, expected an upright mark"
+            - "after the load: renders b: marks: at (-6, 0) it draws none, expected an upright mark"
+            - "after the load: renders c: marks: at (0, 3) it draws none, expected an upright mark"
+            - "after the load: renders d: marks: at (0, 3) it draws none, expected an upright mark"
+    cells:
+        ref: "#5698"
+        reason: "no mark there"
+        fails:
+            - "after the load: renders a: marks: at (0, 4) it draws none, expected an upright mark"
+            - "after the load: renders a: marks: at (0, -4) it draws none, expected an upright mark"
+            - "after the load: renders b: marks: at (6, 0) it draws none, expected an upright mark"
+            - "after the load: renders b: marks: at (-6, 0) it draws none, expected an upright mark"
+            - "after the load: renders c: marks: at (0, 3) it draws none, expected an upright mark"
+            - "after the load: renders d: marks: at (0, 3) it draws none, expected an upright mark"
 ```
 
 ```yaml case
@@ -333,7 +370,8 @@ the attribute, read as not written, and one written empty is read as not written
 (DIAGNOSTICS-2.8). A `dx` or a `dy` that a reader could make 0, or
 not a number, has an info at it, at load (DIAGNOSTICS-2.9), and is read as not written while it is 0 or
 holds something that isn't a number, as `k`, or nothing, once it is cleared
-(DIAGNOSTICS-2.8).
+(DIAGNOSTICS-2.8). A `markLength` that isn't a number is an error at
+it, read as not written.
 
 ```yaml case
 name: the settings when nothing is written, and as written
@@ -411,6 +449,30 @@ expectedFailures:
             - 'after the load: no error at "dx=\"0\""'
             - 'after the load: no error at "dy=\"0\""'
             - 'after the load: no error at "dx=\"k\""'
+```
+
+```yaml case
+name: a markLength that isn't a number is an error at it, and the marks are as long as with none
+principle: DIAGNOSTICS-2.8
+doenetML: <graph><slopeField name="a" markLength="q">x</slopeField></graph>
+expect:
+    renders: { a: { markLength: 20, marks: [[1, 1, 1]] } }
+    diagnostics: [{ level: error, marks: 'markLength="q"' }]
+expectedFailures:
+    js:
+        ref: "#5234"
+        reason: "no diagnostic, and no arrows"
+        fails:
+            - 'after the load: renders a: markLength is null, expected 20'
+            - 'after the load: renders a: marks: at (1, 1) it draws none, expected 1'
+            - 'after the load: no error at "markLength=\"q\""'
+    cells:
+        ref: "#5234"
+        reason: "no diagnostic, and no arrows"
+        fails:
+            - 'after the load: renders a: markLength is null, expected 20'
+            - 'after the load: renders a: marks: at (1, 1) it draws none, expected 1'
+            - 'after the load: no error at "markLength=\"q\""'
 ```
 
 ```yaml case

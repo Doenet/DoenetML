@@ -82,12 +82,6 @@ expect:
     shows: "a0b"
     diagnostics:
         - { level: warning, marks: <sum/> }
-expectedFailures:
-    js:
-        ref: "#4235"
-        reason: "a blank, not 0"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -102,10 +96,9 @@ steps:
       expect: { shows: "[0] 0" }
 expectedFailures:
     js:
-        ref: "#4235, #3949"
-        reason: "a blank, not 0; no info at load where a reader could cause it"
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after step 1 (typeMath): shows'
             - 'no info at "length=\"$n\""'
 ```
 
@@ -117,10 +110,10 @@ expect: { shows: "4, 1, 3, 2 10" }
 
 ```yaml case
 principle: [LISTS-1.6, LISTS-2.5, REFERENCES-2.4, VALUES-2.11]
-name: items written as text, references side by side, a list or a sum among them, and an extend
+name: items written as text, references, a list or a sum among them, and an extend
 doenetML: |
     <setup><number name="a">3</number><number name="b">17</number><number name="c">5-4</number><math name="q">6/2</math></setup>
-    <p><sum name="t">3 17 1</sum>|<sum>6/2 17 5-4</sum>|<sum name="n">$a$b$c</sum>|<sum>$a $b $c</sum>|<sum>$q$b$c</sum>|<sum><list type="number">3 17 5-4</list></sum>|<sum name="w"><math>3</math><sum><number>17</number><number>1</number></sum></sum>|<sum name="s">x x+y x+y+z</sum>|<sum><list type="math">x x+y x+y+z</list></sum>|<sum name="en" extend="$n"/>|<sum name="es" extend="$s"/></p>
+    <p><sum name="t">3 17 1</sum>|<sum>6/2 17 5-4</sum>|<sum name="n">$a $b $c</sum>|<sum>$a, $b, $c</sum>|<sum>$q $b $c</sum>|<sum><list type="number">3 17 5-4</list></sum>|<sum name="w"><math>3</math><sum><number>17</number><number>1</number></sum></sum>|<sum name="s">x x+y x+y+z</sum>|<sum><list type="math">x x+y x+y+z</list></sum>|<sum name="en" extend="$n"/>|<sum name="es" extend="$s"/></p>
 expect:
     shows: "21|\\frac{6}{2} + 17 + 5 - 4|21|21|\\frac{6}{2} + 17 + 1|21|21|x + x + y + x + y + z|x + x + y + x + y + z|21|x + x + y + x + y + z"
     references:

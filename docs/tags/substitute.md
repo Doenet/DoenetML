@@ -218,7 +218,6 @@ expectedFailures:
             - 'no info at "match=\"$m\""'
             - 'no info at "replacement=\"$r\""'
             - 'no info at "simplify=\"$t\""'
-            - 'unexpected info doenet-i0048 at "<substitute match=\"x\" replacement=\"y\" simplify=\"$t\">x+y</substitute>"'
     cells:
         ref: "#5362, #5180"
         reason: "simplify can't be written with a reference; no info at load where a reader could cause it"

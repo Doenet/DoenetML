@@ -58,6 +58,15 @@ expect: { shows: "3, 2, 1 2, 1 2, 3, 1 3, 2, 1" }
 ```
 
 ```yaml case
+name: plain text with type boolean or number is read as it, beside a list too
+principle: [TYPES-2.6, LISTS-2.5]
+doenetML: |
+    <setup><list name="n" type="number">30 10</list></setup>
+    <p><sortIndices type="boolean">true false true</sortIndices>|<sortIndices type="number">$n 5</sortIndices></p>
+expect: { shows: "2, 1, 3|3, 2, 1" }
+```
+
+```yaml case
 name: points are ordered by a coordinate, or by sortByProp
 doenetML: |
     <p><sortIndices><point>(3,0)</point><point>(1,2)</point></sortIndices></p>
@@ -119,6 +128,17 @@ expect:
     shows: "⟦⟧ c"
     diagnostics:
         - { level: error, marks: <sortIndices><group><number>1</number><number>2</number></group><group><number>3</number><number>4</number></group></sortIndices> }
+```
+
+```yaml case
+principle: LISTS-2.5
+name: text beside a vector is a vector, and iterations of several components are an error at the sortIndices
+doenetML: |
+    <p name="p"><sortIndices><vector>(1,2)</vector> (0,1)</sortIndices></p>
+    <p name="q"><sortIndices><repeat for="3 1" valueName="v"><number>$v</number><text>a$v</text></repeat></sortIndices></p>
+expect:
+    showsOf: [{ name: p, shows: "2, 1" }, { name: q, shows: "⟦⟧" }]
+    diagnostics: [{ level: error, marks: '<sortIndices><repeat for="3 1" valueName="v"><number>$v</number><text>a$v</text></repeat></sortIndices>' }]
 ```
 
 ## As the document runs

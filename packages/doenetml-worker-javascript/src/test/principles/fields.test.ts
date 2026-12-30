@@ -94,6 +94,42 @@ describe("the description of a field", () => {
         ]);
     });
 
+    it("draws none where the slope is infinite, as the renderers do", () => {
+        const got = field("slopeField", [formula(["/", "y", "x"])]);
+        expect(
+            marks(got, [
+                [0, 2, null],
+                [0, 0, null],
+            ]),
+        ).eqls([]);
+        expect(
+            marks(got, [
+                [0, 2, "upright"],
+                [1, 2, "upright"],
+            ]),
+        ).eqls([
+            "marks: at (0, 2) it draws none, expected an upright mark",
+            "marks: at (1, 2) it draws 2, expected an upright mark",
+        ]);
+        expect(marks(got, [[1, 2, "vertical"]])).eqls([
+            "marks is not a list of marks [x, y, mark]",
+        ]);
+        // No arrow of a vector field is an upright mark, not even one straight up.
+        const arrows = field("vectorField", [
+            formula(["/", 0, "x"]),
+            formula("y"),
+        ]);
+        expect(
+            marks(arrows, [
+                [1, 2, "upright"],
+                [0, 2, "upright"],
+            ]),
+        ).eqls([
+            "marks: at (1, 2) it draws [0,2], expected an upright mark",
+            "marks: at (0, 2) it draws none, expected an upright mark",
+        ]);
+    });
+
     it("has no mark to check off its lattice, and none where the lattice has no step", () => {
         const got = field("slopeField", [formula("y")]);
         expect(marks(got, [[0.5, 2, 2]])).eqls([

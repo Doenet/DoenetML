@@ -438,5 +438,6 @@
     "doenet-w0275": "variant-seeds-no-effect",
     "doenet-w0276": "variant-seeds-too-few",
     "doenet-w0277": "attribute-empty-ignored",
-    "doenet-w0278": "weight-below-zero-counts-zero"
+    "doenet-w0278": "weight-below-zero-counts-zero",
+    "doenet-w0279": "attribute-text-not-a-word"
 }

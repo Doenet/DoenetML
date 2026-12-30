@@ -58,6 +58,15 @@ expect: { shows: "2" }
 ```
 
 ```yaml case
+name: plain text is read as the type written, beside a list too
+principle: [TYPES-2.6, LISTS-2.5]
+doenetML: |
+    <setup><list name="n" type="text">Ann Bob</list></setup>
+    <p><indexOf type="number" target="4">3 1 4</indexOf>|<indexOf type="boolean" target="true">false true false</indexOf>|<indexOf type="text" target="Bob">$n Z</indexOf> <indexOf type="text" target="Z">$n Z</indexOf></p>
+expect: { shows: "3|2|2 3" }
+```
+
+```yaml case
 principle: LISTS-2.5
 name: points and vectors are compared whole, and a number equals none of them
 doenetML: |

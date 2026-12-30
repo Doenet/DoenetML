@@ -320,6 +320,11 @@ export type GraphDescription = {
      * numbered. */
     xAxis?: boolean;
     yAxis?: boolean;
+    /** Which part of each axis is drawn, `full`, `positiveOnly` or
+     * `negativeOnly`; `undefined` when not sent. Says nothing of an axis
+     * that isn't drawn. */
+    xAxisPortion?: string;
+    yAxisPortion?: string;
     xTicks?: boolean;
     yTicks?: boolean;
     xTickLabels?: boolean;
@@ -338,6 +343,9 @@ export type GraphDescription = {
     yLabelAlignment: string;
     /** `none`, `medium`, `dense`, or the spacings `[dx, dy]`. */
     grid?: string | (number | null)[];
+    /** What draws it, `doenet` or `prefigure` (what PreFigure draws of it is
+     * `./prefigureGraphs.ts`'s). */
+    renderer: string;
     border?: boolean;
     /** Whether a reader can pan and zoom it, and whether the zoom buttons
      * are drawn. */
@@ -578,6 +586,8 @@ export const GRAPH_FIELDS = new Set([
     "yMax",
     "xAxis",
     "yAxis",
+    "xAxisPortion",
+    "yAxisPortion",
     "xTicks",
     "yTicks",
     "xTickLabels",
@@ -590,6 +600,7 @@ export const GRAPH_FIELDS = new Set([
     "yLabelPosition",
     "yLabelAlignment",
     "grid",
+    "renderer",
     "border",
     "navigable",
     "navigationBar",
@@ -706,7 +717,9 @@ export function describePoint(props: Record<string, any>): PointDescription {
         coords.push(c);
     }
     const label =
-        typeof props.labelForGraph === "string" ? props.labelForGraph : "";
+        typeof props.labelForGraph === "string"
+            ? unescapedLabel(props.labelForGraph)
+            : "";
     const selected = props.selectedStyle as Record<string, any> | undefined;
     const style: PointStyle = {};
     if (selected) {
@@ -767,6 +780,12 @@ function endpoint(sent: unknown): (number | null)[] {
     );
 }
 
+/** A label sent for a graph as it is drawn: the JavaScript core writes a `_`
+ * and a `^` outside math as entities, so that the board shows them as written. */
+function unescapedLabel(label: string): string {
+    return label.replaceAll("&UnderBar;", "_").replaceAll("&Hat;", "^");
+}
+
 /** The label of a line-like object's element, and whether it has math. */
 function labelOf(props: Record<string, any>): {
     label: string;
@@ -774,7 +793,9 @@ function labelOf(props: Record<string, any>): {
 } {
     return {
         label:
-            typeof props.labelForGraph === "string" ? props.labelForGraph : "",
+            typeof props.labelForGraph === "string"
+                ? unescapedLabel(props.labelForGraph)
+                : "",
         labelHasLatex: props.labelHasLatex === true,
     };
 }
@@ -1447,6 +1468,12 @@ function booleanSent(sent: unknown): boolean | undefined {
     return typeof sent === "boolean" ? sent : undefined;
 }
 
+/** The part of an axis drawn, as sent, `undefined` when a core doesn't send
+ * one. */
+function portionSent(sent: unknown): string | undefined {
+    return typeof sent === "string" ? sent : undefined;
+}
+
 /** A bound as sent: `null` when it is not a number, `undefined` when it
  * isn't sent. */
 function boundSent(sent: unknown): number | null | undefined {
@@ -1469,7 +1496,7 @@ function lowercase<T extends string | undefined>(
  * (`right`, `top`, `left`), as a point's `labelPosition` is. A reader can
  * pan and zoom unless `fixAxes` holds (a core sends it with `fixed` too),
  * and the zoom buttons are drawn when `showNavigation` holds (by default)
- * and `fixAxes` doesn't. A setting a core doesn't send (a bound, an axis,
+ * and `fixAxes` doesn't, neither in a graph PreFigure draws. A setting a core doesn't send (a bound, an axis,
  * the grid, the width) is `undefined`, so a check of it fails, saying it
  * isn't sent. */
 export function describeGraph(
@@ -1484,7 +1511,9 @@ export function describeGraph(
         drawn === true && typeof text === "string" ? text : "";
     const xLabel = axisLabel(xAxis, props.xLabel);
     const yLabel = axisLabel(yAxis, props.yLabel);
-    const fixAxes = props.fixAxes === true;
+    const renderer = props.renderer === "prefigure" ? "prefigure" : "doenet";
+    // PreFigure draws a picture, with no zoom buttons, which nothing pans.
+    const navigable = props.fixAxes !== true && renderer === "doenet";
     const grid = Array.isArray(props.grid)
         ? props.grid.map(numberOrNull)
         : lowercase(props.grid, undefined);
@@ -1496,6 +1525,8 @@ export function describeGraph(
         yMax: boundSent(props.yMax),
         xAxis,
         yAxis,
+        xAxisPortion: portionSent(props.xAxisPortion),
+        yAxisPortion: portionSent(props.yAxisPortion),
         xTicks: booleanSent(props.displayXAxisTicks),
         yTicks: booleanSent(props.displayYAxisTicks),
         xTickLabels: booleanSent(props.displayXAxisTickLabels),
@@ -1508,9 +1539,10 @@ export function describeGraph(
         yLabelPosition: lowercase(props.yLabelPosition, "top"),
         yLabelAlignment: lowercase(props.yLabelAlignment, "left"),
         grid,
+        renderer,
         border: booleanSent(props.showBorder),
-        navigable: !fixAxes,
-        navigationBar: props.showNavigation !== false && !fixAxes,
+        navigable,
+        navigationBar: props.showNavigation !== false && navigable,
         width: cssSize(props.width),
         aspectRatio: boundSent(props.aspectRatio),
         displayMode: lowercase(props.displayMode, undefined),
@@ -1912,7 +1944,7 @@ function entriesDifferences(want: unknown, got: LegendEntry[]): string[] {
  * size, for a height larger than 1: the cells core sends points along the
  * curve, read between them on a line), or not drawn there, for `y`
  * `null`. */
-function passesThroughDifferences(
+export function passesThroughDifferences(
     want: unknown,
     heights: CurveHeights | CurvePath,
 ): string[] {

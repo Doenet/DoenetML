@@ -128,6 +128,26 @@ doenetML: |
 expect: { shows: "2 10, 20, 30 2 3.1 20 2 4 2 + 1" }
 ```
 
+```yaml case
+name: one that draws one value has that value's properties
+principle: CHOICES-1.8
+doenetML: |
+    <selectFromSequence name="s" from="4" to="4"/> <selectFromSequence name="l" type="letters" from="c" to="c"/>
+    <p name="p">$s.value|$s.text|$s.latex|$s.math|$l.value|$l.text</p>
+expect:
+    showsOf: [{ name: p, shows: "4|4|4|4|c|c" }]
+expectedFailures:
+    cells:
+        ref: "#5224"
+        reason: "the properties name nothing"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error doenet-e0106 at "$s.text"'
+            - 'after the load: unexpected error doenet-e0106 at "$s.latex"'
+            - 'after the load: unexpected error doenet-e0106 at "$s.math"'
+            - 'after the load: unexpected error doenet-e0106 at "$l.text"'
+```
+
 ## How many
 
 ### selectFromSequence.num-to-select: `numToSelect` values, all different unless `withReplacement`
@@ -583,8 +603,8 @@ expectedFailures:
 **Statement.** `sort="increasing"` puts the values drawn in increasing order, `sort="decreasing"` in
 decreasing order, and `sort="unsorted"`, the default, leaves them in the order drawn. `sort` written
 with no value, or `true`, is `increasing`, and `false` is `unsorted`, in any case (ATTRIBUTES-1.1).
-From a value a reader can change it is an error at the attribute, as the selection's other
-parameters are (CHOICES-2.6). Letters are ordered as their sequence counts them, so `z` comes before
+A constant it refers to is read by its type (ATTRIBUTES-1.4); from a value a reader can change, it
+is an error at the attribute, as the selection's other parameters are (CHOICES-2.6). Letters are ordered as their sequence counts them, so `z` comes before
 `aa`. A value drawn more than once, with `withReplacement`, appears that many times, side by side.
 Maths have no order, so on a selection of maths `sort` does nothing, and is a warning at it
 (DIAGNOSTICS-2.8).
@@ -650,8 +670,6 @@ expectedFailures:
             - 'after the load: no error at "sort=\"$b\""'
             - 'after the load: no error at "sort=\"$t\""'
             - 'after the load: unexpected info doenet-i0027 at "<selectFromSequence to=\"3\" numToSelect=\"3\" sort=\"$b\"/>"'
-            - 'after the load: unexpected info doenet-i0048 at "<selectFromSequence to=\"3\" numToSelect=\"3\" sort=\"$b\"/>"'
-            - 'after the load: unexpected info doenet-i0048 at "<selectPrimeNumbers to=\"6\" numToSelect=\"3\" sort=\"$b\"/>"'
 ```
 
 ```yaml case

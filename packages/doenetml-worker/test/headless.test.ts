@@ -773,7 +773,7 @@ describe("cells headless core", () => {
 
     it("translates a renderer's actions on widgets into requests", async () => {
         const core = await factory.create({
-            doenetML: `<graph name="g" /><hint name="h"><p>x</p></hint><solution name="so"><p>y</p></solution><matrixInput name="mi" /><orbitalDiagramInput name="oi" /><codeEditor name="ce" />`,
+            doenetML: `<graph name="g" /><hint name="h"><p>x</p></hint><solution name="so"><p>y</p></solution><matrixInput name="mi" /><orbitalDiagramInput name="oi" /><codeEditor name="ce" /><paginator name="pg"><p>a</p><p>b</p></paginator>`,
         });
         const at = (name: string) => componentIdx(core, name);
         const act = async (
@@ -801,6 +801,8 @@ describe("cells headless core", () => {
             yMin: -4,
             yMax: 5,
         });
+        await act("pg", "setPage", { number: 2 });
+        expect(await read("pg", ["currentPage"])).toEqual({ currentPage: 2 });
         await act("h", "revealHint");
         expect(await read("h", ["open"])).toEqual({ open: true });
         await act("h", "toggle", { open: false });

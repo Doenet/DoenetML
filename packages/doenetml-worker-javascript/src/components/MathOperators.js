@@ -16,6 +16,9 @@ const { mod, median } = me.math;
 export class Sum extends MathBaseOperator {
     static componentType = "sum";
 
+    // the empty sum is 0
+    static hasValueWithNoItems = true;
+
     static componentDocs = {
         summary: "Sum of the child math or number values",
     };
@@ -27,7 +30,7 @@ export class Sum extends MathBaseOperator {
             definition: () => ({
                 setValue: {
                     numericOperator: function (inputs) {
-                        return inputs.reduce((a, c) => a + c);
+                        return inputs.reduce((a, c) => a + c, 0);
                     },
                 },
             }),
@@ -38,6 +41,9 @@ export class Sum extends MathBaseOperator {
             definition: () => ({
                 setValue: {
                     mathOperator: function (inputs) {
+                        if (inputs.length === 0) {
+                            return me.fromAst(0);
+                        }
                         return inputs.reduce((a, c) => a.add(c));
                     },
                 },
@@ -51,6 +57,9 @@ export class Sum extends MathBaseOperator {
 export class Product extends MathBaseOperator {
     static componentType = "product";
 
+    // the empty product is 1
+    static hasValueWithNoItems = true;
+
     static componentDocs = {
         summary: "Product of the child math or number values",
     };
@@ -62,7 +71,7 @@ export class Product extends MathBaseOperator {
             definition: () => ({
                 setValue: {
                     numericOperator: function (inputs) {
-                        return inputs.reduce((a, c) => a * c);
+                        return inputs.reduce((a, c) => a * c, 1);
                     },
                 },
             }),
@@ -73,6 +82,9 @@ export class Product extends MathBaseOperator {
             definition: () => ({
                 setValue: {
                     mathOperator: function (values) {
+                        if (values.length === 0) {
+                            return me.fromAst(1);
+                        }
                         return values.reduce((a, c) => a.multiply(c));
                     },
                 },
@@ -870,6 +882,9 @@ export class StandardDeviation extends Variance {
 
 export class Count extends MathBaseOperator {
     static componentType = "count";
+
+    // no items counts 0
+    static hasValueWithNoItems = true;
 
     // a missing operand is counted, as it is an operand (VALUES-1.2)
     static countsMissingOperands = true;

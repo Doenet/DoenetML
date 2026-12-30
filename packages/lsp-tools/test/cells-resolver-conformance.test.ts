@@ -108,20 +108,6 @@ const KNOWN_MISSES: [string, string][] = [
         "reference/mathInput.mdx $roots.numItems @numItems",
         "a property not listed",
     ],
-    ...Array.from(
-        { length: 3 },
-        () =>
-            [
-                [
-                    "reference/odeSystem.mdx $pendulum.numericalSolution1 @numericalSolution1",
-                    "an array's entry by number",
-                ],
-                [
-                    "reference/odeSystem.mdx $pendulum.numericalSolution2 @numericalSolution2",
-                    "an array's entry by number",
-                ],
-            ] as [string, string][],
-    ).flat(),
     ["reference/ray.mdx $dirVector.x1 @x1", "an array's entry by number"],
     ["reference/ray.mdx $dirVector.x2 @x2", "an array's entry by number"],
     [

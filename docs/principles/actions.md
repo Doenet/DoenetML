@@ -1903,7 +1903,7 @@ expectedFailures:
 
 ```yaml case
 principle: LISTS-1.7
-name: a list of points as a point's newValue is a blank, a warning at the reference and an error at load
+name: a list of points as a point's newValue is an error at load at the `<updateValue>`
 doenetML: |
     <point name="P">(1,2)</point>
     <list name="Qs" type="point">(1,2,3) (4,5,6)</list>
@@ -1911,15 +1911,20 @@ doenetML: |
 expect:
     shows: "(1, 2) (1, 2, 3), (4, 5, 6) ⟦⟧"
     diagnostics:
-        - { level: warning, marks: $Qs }
         - { level: error, marks: '<updateValue name="u" target="$P" newValue="$Qs"/>' }
 expectedFailures:
     js:
-        ref: "#4120"
-        reason: "no error at load: the click is refused with a warning"
+        ref: "#3311, #4120"
+        reason: "no error at load, but a warning at the reference: the click is refused with a warning"
         fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<updateValue name=\"u\" target=\"$P\" newValue=\"$Qs\"/>"'
+            - 'after the load: shows'
+            - 'no error at "<updateValue name=\"u\" target=\"$P\" newValue=\"$Qs\"/>"'
+            - 'unexpected warning doenet-w0203 at "$Qs"'
+    cells:
+        ref: "#3311"
+        reason: "a second diagnostic, a warning at the reference"
+        fails:
+            - 'unexpected warning doenet-w0203 at "$Qs"'
 ```
 
 ```yaml case
@@ -1947,6 +1952,10 @@ steps:
 the list's entry type, split as the list's own content is (`newValue="$l 4"` appends 4).
 - **A list of its own entries** (literal pieces, or none) takes any number of entries, kept
   through a reload.
+- **A list of numbers refuses, whole, a value with an entry a `<number>` refuses,** a blank too
+  (ACTIONS-1.3): `newValue="1 () 3"`, `"1,,3"` or `"1 x 3"` changes nothing. When the DoenetML settles
+  it, the action can never act: an error at load, at the action, with an error box in its place. When a
+  value that can change decides it, it is an info at load (DIAGNOSTICS-2.9).
 - **A list whose entries come from elsewhere** (`<list>$a $b</list>`, `$P.xs`, a mix of the two, or
   components written in it): a value with the same number of entries writes each entry through to
   where it comes from. Another number can't be applied, and nothing changes. When the DoenetML fixes
@@ -1969,10 +1978,11 @@ the list's entry type, split as the list's own content is (`newValue="$l 4"` app
   `maxNumber`, of a count the DoenetML fixes, can never act: an error at load, at the action, with
   an error box in its place. Where a value decides the count (`newValue="$l 4"`), it is an info at
   load (DIAGNOSTICS-2.9).
-- **One entry is one target:** `target="$l[2]"` sets entry 2. A target is named as any reference
-  is: a name after a repeat or another collection names nothing, an error at load that suggests an
-  index, with an error box after the action's tag (LISTS-2.3, DIAGNOSTICS-2.7), so `target="$r.n"`
-  changes nothing and `target="$r[1].n"` sets the `n` of iteration 1.
+- **One entry is one target:** `target="$l[2]"` sets entry 2. In a list of numbers, it refuses what a
+  `<number>` refuses, a blank (`newValue="()"`) too (ACTIONS-1.3). A target is named as any
+  reference is: a name after a repeat or another collection names nothing, an error at load that
+  suggests an index, with an error box after the action's tag (LISTS-2.3, DIAGNOSTICS-2.7), so
+  `target="$r.n"` changes nothing and `target="$r[1].n"` sets the `n` of iteration 1.
 
 **Examples.**
 | Written | Result |
@@ -2002,8 +2012,11 @@ SAVING-2.1.
 is a warning when clicked, not an error at load), #4112 (the JavaScript core: a count or a
 `maxNumber` the DoenetML fixes is a warning when clicked, not an error at load), #5419 (both cores:
 a point's or a vector's `xs` takes a tuple, and refuses a list, but for one written with commas on
-the cells core), #2674 (a name after a collection in
-a target is a warning, `w0200`, with no error box).
+the cells core), #2674 (a name after a collection in a target is a warning, `w0200`, with no error
+box), #3988 (the cells core: `newValue="()"` makes an entry of a math list `NaN`), #5669 (both
+cores: `newValue="()"` for an entry of a list of numbers is no error, and the JavaScript core's entry
+becomes `NaN`), #5688 (the same for the whole list), #5689 (the cells core: an empty entry of a
+`newValue`, `1,,3`, is dropped).
 
 **Cases.**
 
@@ -3138,6 +3151,133 @@ expectedFailures:
         fails:
             - 'after the load: b shows'
             - 'after the load: no error at "<updateValue name=\"u3\" target=\"$e\" newValue=\"1,2,3\"/>"'
+```
+
+```yaml case
+name: an entry of a math list set to a blank is a blank
+principle: VALUES-1.2
+doenetML: |
+    <list name="l">1 2 3</list>
+    <updateValue name="v" target="$l[2]" newValue="()"/>
+    <p name="p">$l</p>
+expect:
+    showsOf: [{ name: p, shows: "1, 2, 3" }]
+steps:
+    - { do: click, name: v, expect: { showsOf: [{ name: p, shows: "1, ＿, 3" }] } }
+expectedFailures:
+    cells:
+        ref: "#3988"
+        reason: "the entry becomes `NaN`, with a warning at load"
+        fails:
+            - 'unexpected warning cells-bad-math at "<updateValue name=\"v\" target=\"$l[2]\" newValue=\"()\"/>'
+            - "after step 1 (click): p shows"
+```
+
+```yaml case
+name: an entry of a list of numbers can't be set to a blank
+principle: ACTIONS-1.3
+doenetML: |
+    <list name="l" type="number">1 2 3</list>
+    <p name="p">a<updateValue name="v" target="$l[2]" newValue="()"/></p>
+expect:
+    showsOf: [{ name: p, shows: "a⟦⟧" }, { name: l, shows: "1, 2, 3" }]
+    diagnostics:
+        - { level: error, marks: '<updateValue name="v" target="$l[2]" newValue="()"/>' }
+expectedFailures:
+    js:
+        ref: "#5669"
+        reason: "no error, and a click makes the entry `NaN`"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "<updateValue name=\"v\" target=\"$l[2]\" newValue=\"()\"/>'
+    cells:
+        ref: "#5669"
+        reason: "a warning, not an error"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "<updateValue name=\"v\" target=\"$l[2]\" newValue=\"()\"/>'
+            - 'after the load: unexpected warning cells-bad-math at "<updateValue name=\"v\" target=\"$l[2]\" newValue=\"()\"/>'
+```
+
+```yaml case
+name: "a whole list of numbers can't be set to a value with a blank, or with an entry that isn't a number"
+principle: ACTIONS-1.3
+doenetML: |
+    <list name="l" type="number">1 2 3</list>
+    <p name="p">a<updateValue name="u" target="$l" newValue="1 () 3"/><updateValue name="v" target="$l" newValue="1,,3"/><updateValue name="w" target="$l" newValue="1 x 3"/></p>
+expect:
+    showsOf: [{ name: p, shows: "a⟦⟧⟦⟧⟦⟧" }, { name: l, shows: "1, 2, 3" }]
+    diagnostics:
+        - { level: error, marks: '<updateValue name="u" target="$l" newValue="1 () 3"/>' }
+        - { level: error, marks: '<updateValue name="v" target="$l" newValue="1,,3"/>' }
+        - { level: error, marks: '<updateValue name="w" target="$l" newValue="1 x 3"/>' }
+expectedFailures:
+    js:
+        ref: "#5688"
+        reason: "each is a button, whose click makes the entry `NaN`"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "<updateValue name=\"u\" target=\"$l\" newValue=\"1 () 3\"/>"'
+            - 'after the load: no error at "<updateValue name=\"v\" target=\"$l\" newValue=\"1,,3\"/>"'
+            - 'after the load: no error at "<updateValue name=\"w\" target=\"$l\" newValue=\"1 x 3\"/>"'
+    cells:
+        ref: "#5688"
+        reason: "each is a button, whose click changes nothing, or drops the empty entry"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "<updateValue name=\"u\" target=\"$l\" newValue=\"1 () 3\"/>"'
+            - 'after the load: no error at "<updateValue name=\"v\" target=\"$l\" newValue=\"1,,3\"/>"'
+            - 'after the load: no error at "<updateValue name=\"w\" target=\"$l\" newValue=\"1 x 3\"/>"'
+```
+
+```yaml case
+name: "a newValue that reads an input changes nothing in a list of numbers while the input is blank or isn't a number"
+principle: DIAGNOSTICS-2.9
+doenetML: |
+    <list name="l" type="number">1 2 3</list><mathInput name="g"/>
+    <updateValue name="u" target="$l" newValue="4 $g 6"/>
+    <p name="p">$l</p>
+expect:
+    showsOf: [{ name: p, shows: "1, 2, 3" }]
+    diagnostics: [{ level: info, marks: '<updateValue name="u" target="$l" newValue="4 $g 6"/>' }]
+steps:
+    - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "1, 2, 3" }] } }
+    - { do: typeMath, name: g, value: "x", expect: {} }
+    - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "1, 2, 3" }] } }
+    - { do: typeMath, name: g, value: "5", expect: {} }
+    - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "4, 5, 6" }] } }
+expectedFailures:
+    js:
+        ref: "#3949, #5688"
+        reason: "no info at load, and the entry becomes `NaN`"
+        fails:
+            - 'no info at "<updateValue name=\"u\" target=\"$l\" newValue=\"4 $g 6\"/>"'
+            - "after step 1 (click): p shows"
+            - "after step 3 (click): p shows"
+    cells:
+        ref: "#5179"
+        reason: "the info comes with a click that is refused, not at load"
+        fails:
+            - 'no info at "<updateValue name=\"u\" target=\"$l\" newValue=\"4 $g 6\"/>"'
+            - 'unexpected info doenet-w0223 at "<updateValue name=\"u\" target=\"$l\" newValue=\"4 $g 6\"/>"'
+```
+
+```yaml case
+name: an empty entry in the value a math list is set to is a blank
+principle: LISTS-1.6
+doenetML: |
+    <list name="l">1 2 3</list>
+    <updateValue name="u" target="$l" newValue="1,,3"/>
+    <p name="p">$l; $l.numItems</p>
+expect: { showsOf: [{ name: p, shows: "1, 2, 3; 3" }] }
+steps:
+    - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "1, ＿, 3; 3" }] } }
+expectedFailures:
+    cells:
+        ref: "#5689"
+        reason: "the empty entry is dropped"
+        fails:
+            - "after step 1 (click): p shows"
 ```
 
 ### ACTIONS-1.5: a `<callAction>` runs its target's action, with one `value` read as that action declares

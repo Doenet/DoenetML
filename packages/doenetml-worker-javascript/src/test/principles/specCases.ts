@@ -53,8 +53,11 @@ import {
 import { isMarkList } from "./fields";
 import { CHECK_WORK_STATES, INPUT_CORRECTNESS } from "./correctness";
 import { orbitalsProblems } from "./orbitalDiagrams";
+import { statisticsProblems } from "./statisticsTables";
 import { TABLE_RENDERS_FIELDS, tableFieldProblems } from "./tables";
 import { failsProblem, type NamedFailure } from "./namedFailures";
+import { chartFieldsProblems, isChartCheck } from "./charts";
+import { isPrefigureCheck, prefigureFieldsProblems } from "./prefigureGraphs";
 import { isSpreadsheetCheck, spreadsheetFieldsProblems } from "./spreadsheets";
 import { splitTextStyle, textStyleProblems } from "./textStyles";
 
@@ -165,6 +168,9 @@ export type Step = (
      * heading. */
     | { do: "open"; name: string }
     | { do: "close"; name: string }
+    /** A press of the button, among a `<paginator>`'s controls, that leads
+     * to page `to`, from 1. */
+    | { do: "turnPage"; name: string; to: number }
     | { do: "submit"; name: string }
     | {
           do: "drag";
@@ -230,6 +236,11 @@ export type Case = {
      * at every `reload` and `load` step, as they are then (a
      * `setStyleOverrides` step changes them). */
     styleOverrides?: CaseStyleOverrides;
+    /** The host's language (`locale`), a BCP 47 tag, as a page gives it to
+     * the viewer: each core is created with it and with its translations,
+     * at the load and at every `reload` and `load` step. A `lang` the
+     * document writes comes before it. */
+    locale?: string;
     expect: Expectation;
     steps?: Step[];
     expectedFailures?: Partial<Record<CoreName, ExpectedFailure>>;
@@ -263,6 +274,7 @@ const CASE_KEYS = new Set([
     "variants",
     "flags",
     "styleOverrides",
+    "locale",
     "expect",
     "steps",
     "expectedFailures",
@@ -278,6 +290,7 @@ const EXPECT_KEYS = new Set([
     "variantNames",
     "variant",
 ]);
+const DIAGNOSTIC_KEYS = new Set(["level", "marks", "quotes", "code"]);
 const ACCESSIBILITY_KEYS = new Set(["level", "marks", "code"]);
 const REFERENCE_KEYS = new Set(["ref", "at", "value"]);
 const CORE_NAMES = new Set(["js", "cells"]);
@@ -442,6 +455,12 @@ export function caseProblems(c: any): string[] {
             ...styleOverridesProblems(c.styleOverrides, "styleOverrides"),
         );
     }
+    if (
+        c.locale !== undefined &&
+        (typeof c.locale !== "string" || !isLanguageTag(c.locale))
+    ) {
+        problems.push("locale is not a language tag");
+    }
     const expectations: [string, any][] = [["expect", c.expect]];
     if (c.steps !== undefined && !Array.isArray(c.steps)) {
         problems.push("steps is not a list");
@@ -452,6 +471,14 @@ export function caseProblems(c: any): string[] {
         }
         if (step?.do === "navigate") {
             problems.push(...navigateProblems(step, i));
+        }
+        if (
+            step?.do === "turnPage" &&
+            !(Number.isInteger(step.to) && step.to >= 1)
+        ) {
+            problems.push(
+                `step ${i + 1} (turnPage): to is not a page's number`,
+            );
         }
         if (step?.do === "typeCell") {
             problems.push(...typeCellProblems(step, i));
@@ -607,6 +634,9 @@ export function caseProblems(c: any): string[] {
         if (e.renders !== undefined) {
             problems.push(...rendersProblems(e.renders, where));
         }
+        if (e.diagnostics !== undefined) {
+            problems.push(...diagnosticsProblems(e.diagnostics, where));
+        }
         if (e.accessibility !== undefined) {
             problems.push(...accessibilityProblems(e.accessibility, where));
         }
@@ -633,6 +663,46 @@ export function caseProblems(c: any): string[] {
                     );
                 }
             }
+        }
+    }
+    return problems;
+}
+
+/** What is wrong with a `diagnostics` check: a list of `{ level, marks }`,
+ * with an optional `quotes`, a list of texts, and an optional `code`, a note.
+ * Any other key would check nothing, so it is refused. */
+function diagnosticsProblems(list: unknown, where: string): string[] {
+    // `comingAndGoingProblems` says that one is not a list.
+    if (!Array.isArray(list)) return [];
+    const problems: string[] = [];
+    for (const d of list) {
+        if (!isMapping(d)) {
+            problems.push(`${where}: a diagnostic is not { level, marks }`);
+            continue;
+        }
+        for (const key of Object.keys(d)) {
+            if (!DIAGNOSTIC_KEYS.has(key)) {
+                problems.push(`${where}: a diagnostic: unknown key "${key}"`);
+            }
+        }
+        if (!["error", "warning", "info"].includes(d.level as string)) {
+            problems.push(
+                `${where}: a diagnostic's level is not error, warning or info`,
+            );
+        }
+        if (typeof d.marks !== "string") {
+            problems.push(`${where}: a diagnostic's marks is not text`);
+        }
+        if (
+            d.quotes !== undefined &&
+            !(
+                Array.isArray(d.quotes) &&
+                d.quotes.every((q) => typeof q === "string")
+            )
+        ) {
+            problems.push(
+                `${where}: a diagnostic's quotes is not a list of texts`,
+            );
         }
     }
     return problems;
@@ -805,6 +875,7 @@ const NOT_IN_DOCS_EXPECTATIONS: Record<string, string> = {
     flags: "an example is shown with the viewer's flags as they are",
     styleOverrides:
         "an example is shown as an author sees it, with no reader's style overrides",
+    locale: "an example is shown with no host's language",
     expectedFailures:
         "a core's known failures are listed in the docs-example runner (knownFailures/expectations.ts), not on the page",
 };
@@ -859,6 +930,15 @@ function expectedFailuresProblems(expectedFailures: unknown): string[] {
         if (form) problems.push(`${where}: ${form}`);
     }
     return problems;
+}
+
+/** Whether `tag` is a well-formed BCP 47 language tag (`es`, `hi-IN`). */
+function isLanguageTag(tag: string): boolean {
+    try {
+        return Intl.getCanonicalLocales(tag).length === 1;
+    } catch {
+        return false;
+    }
 }
 
 /** What is wrong with a reader's style overrides (`CaseStyleOverrides`),
@@ -969,8 +1049,32 @@ function rendersProblems(renders: unknown, where: string): string[] {
             );
             continue;
         }
+        // A chart's fields (`./charts.ts`).
+        if (isChartCheck(fields)) {
+            problems.push(
+                ...chartFieldsProblems(fields).map(
+                    (p) => `${where}: renders ${name}: ${p}`,
+                ),
+            );
+            continue;
+        }
+        // The fields of a graph PreFigure draws (`./prefigureGraphs.ts`).
+        if (isPrefigureCheck(fields)) {
+            problems.push(
+                ...prefigureFieldsProblems(fields).map(
+                    (p) => `${where}: renders ${name}: ${p}`,
+                ),
+            );
+            continue;
+        }
         for (const [field, value] of Object.entries(fields)) {
-            if (field === "orbitals") {
+            if (field === "statistics") {
+                problems.push(
+                    ...statisticsProblems(value).map(
+                        (p) => `${where}: renders ${name}: ${p}`,
+                    ),
+                );
+            } else if (field === "orbitals") {
                 problems.push(
                     ...orbitalsProblems(value).map(
                         (p) => `${where}: renders ${name}: ${p}`,
@@ -1121,7 +1225,7 @@ function rendersProblems(renders: unknown, where: string): string[] {
                 );
             } else if (field === "marks" && !isMarkList(value)) {
                 problems.push(
-                    `${where}: renders ${name}: marks is not a list of marks [x, y, mark] (a slope, a vector [u, v], or null for none drawn)`,
+                    `${where}: renders ${name}: marks is not a list of marks [x, y, mark] (a slope, upright, a vector [u, v], or null for none drawn)`,
                 );
             } else if (
                 field === "handles" &&

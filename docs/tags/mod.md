@@ -18,14 +18,37 @@ are (LISTS-2.5); whether it is a number or an expression, and what `forceSymboli
 
 ```yaml case
 principle: [LISTS-1.6, REFERENCES-2.4]
-name: numbers written as text, references side by side, a mod among them, and an extend
+name: numbers written as text, references, a mod among them, and an extend
 doenetML: |
     <setup><number name="s">17</number><number name="t">3</number><math name="u">3</math></setup>
-    <p><mod>17 3</mod>|<mod name="mn"><number>17</number><number>3</number></mod>|<mod>$s$t</mod>|<mod>$s $t</mod>|<mod>$s$u</mod>|<mod name="o"><math>17</math><mod><number>16</number><number>9</number></mod></mod>|<mod name="em" extend="$mn"/></p>
+    <p><mod>17 3</mod>|<mod name="mn"><number>17</number><number>3</number></mod>|<mod>$s $t</mod>|<mod>$s, $t</mod>|<mod>$s $u</mod>|<mod name="o"><math>17</math><mod><number>16</number><number>9</number></mod></mod>|<mod name="em" extend="$mn"/></p>
 expect:
     shows: "2|2|2|2|2|3|2"
     references:
         - { ref: $mn.isNumber, value: true }
         - { ref: $o.isNumber, value: true }
         - { ref: $em.isNumber, value: true }
+```
+
+```yaml case
+name: the remainder of a number just below a multiple of the divisor is just below the divisor
+principle: math.functions
+doenetML: |
+    <p name="p"><mod displayDigits="14"><number>3 - 10^(-12)</number><number>1</number></mod></p>
+    <p name="q"><number displayDigits="14">mod(3 - 10^(-12), 1)</number></p>
+    <p name="r"><boolean>mod(3 - 10^(-12), 1) > 0.5</boolean></p>
+expect:
+    showsOf: [{ name: p, shows: "0.999999999999" }, { name: q, shows: "0.999999999999" }, { name: r, shows: "true" }]
+expectedFailures:
+    js:
+        ref: "#4889"
+        reason: "`<mod>` is negative"
+        fails:
+            - "after the load: p shows"
+    cells:
+        ref: "#4889"
+        reason: "both are negative"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
 ```

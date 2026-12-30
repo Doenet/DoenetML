@@ -5,8 +5,8 @@ periodic table, and what it is when nothing names an element. This is a tag spec
 ([README](README.md)): each statement has an id from what it says, `atom.element`, and under it the
 cases that check it, run on the JavaScript core and the cells core. What a list or a sort does
 with atoms is stated by the principles (LISTS-1.8, LISTS-2.5), and an atom with a charge is an
-[`<ion>`](ion.md). The words of its `name` in another language are not checked
-here.
+[`<ion>`](ion.md). Its `name`, and what it shows with no element, are in
+the document's language (document.language).
 
 A result reads as the principle cases do: `shows` is what the document shows, an atom its symbol as
 upright text, `\text{Cl}`; a reference check is a reference's exact `value`.
@@ -168,7 +168,8 @@ tag without an attribute it can't work without is (DIAGNOSTICS-2.1), and one who
 `atomicNumber`, as written, names no element (`symbol="Xx"`, `atomicNumber="0"`) is an error at the
 attribute (DIAGNOSTICS-2.8). With no element named, its error box is all that is shown for it. Where
 the value can change, there is an info at the attribute at load (DIAGNOSTICS-2.9); while it names no
-element the atom shows `[Invalid Chemical Symbol]`, its `text` and `latex` say the same, and its
+element the atom shows `[Invalid Chemical Symbol]`, its `text` and `latex` say the same, in the
+document's language (document.language), and its
 other properties are blanks (VALUES-1.2), as is a math or a text made from it.
 
 ```yaml case
@@ -295,6 +296,31 @@ expectedFailures:
             - "after step 2 (typeMath): q shows"
 ```
 
+```yaml case
+name: what it shows with no element is in the document's language, the brackets outside the words in LaTeX
+principle: document.language
+locale: es
+doenetML: <textInput name="ti" prefill="Xx"/><setup><atom name="a" symbol="$ti"/><ion name="i" symbol="$ti" charge="1"/></setup><p name="p">$a|$a.text|$a.latex</p><p name="q">$i.text|$i.latex</p>
+expect:
+    showsOf:
+        - { name: p, shows: "[\\text{Símbolo químico no válido}]|[Símbolo químico no válido]|[\\text{Símbolo químico no válido}]" }
+        - { name: q, shows: "[Símbolo químico no válido]|[\\text{Símbolo químico no válido}]" }
+    diagnostics: [{ level: info, marks: 'symbol="$ti"' }, { level: info, marks: 'symbol="$ti"' }]
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "symbol=\"$ti\""'
+    cells:
+        ref: "#5573, #5180"
+        reason: "the words are in English; no info at load where a reader could cause it"
+        fails:
+            - 'p shows'
+            - 'q shows'
+            - 'no info at "symbol=\"$ti\""'
+```
+
 ### atom.content: it takes no content
 
 **Statement.** An element is named by an attribute, never by content: what is written in an `<atom>`
@@ -370,7 +396,8 @@ expectedFailures:
 
 **Statement.** An `<atom>`'s properties are its element's:
 
-- texts: `symbol`, `name`, `groupName`, `phaseAtSTP` (`Solid`, `Liquid`, `Gas` or `Synthetic`) and
+- texts: `symbol`, `name`, which is in the document's language (document.language), and, the same in
+  every language, `groupName`, `phaseAtSTP` (`Solid`, `Liquid`, `Gas` or `Synthetic`) and
   `metalCategory` (`Metal`, `Non Metal` or `Metalloid`);
 - numbers: `atomicNumber`, `group`, `period`, `atomicMass`, `chargeOfCommonIon`,
   `ionizationEnergy`, `meltingPoint`, `boilingPoint`, `atomicRadius`, `density` and
@@ -468,6 +495,25 @@ doenetML: |
 expect:
     showsOf:
         - { name: p, shows: "Liquid, Synthetic" }
+```
+
+```yaml case
+name: its name is in the document's language, and its symbol, its group's name, its phase and its category, which an answer may compare, are the same in every language
+principle: document.language
+locale: es
+doenetML: |
+    <setup><atom name="h" symbol="H"/><atom name="fe" symbol="Fe"/><atom name="au" symbol="Au"/><atom name="w" symbol="W"/><atom name="he" symbol="He"/></setup>
+    <p name="n">$h.name|$fe.name|$au.name|$w.name|<text>$fe</text></p><p name="g">$h.symbol|$fe.symbol|$fe.groupName|$he.groupName|$fe.phaseAtSTP|$he.phaseAtSTP|$fe.metalCategory|$he.metalCategory</p>
+expect: { showsOf: [{ name: n, shows: Hidrógeno|Hierro|Oro|Wolframio|Hierro }, { name: g, shows: H|Fe|Transition Metal|Noble Gas|Solid|Gas|Metal|Non Metal }] }
+steps:
+    - { do: load, doenetML: '<document lang="fr"><atom name="fe" symbol="Fe"/><p name="n">$fe.name|$fe.groupName</p></document>', expect: { showsOf: [{ name: n, shows: Fer|Transition Metal }] } }
+expectedFailures:
+    cells:
+        ref: "#5573"
+        reason: "its name is in English"
+        fails:
+            - 'after the load: n shows'
+            - 'after step 1 (load): n shows'
 ```
 
 ```yaml case

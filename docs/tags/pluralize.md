@@ -169,3 +169,21 @@ expectedFailures:
         fails:
             - "after the load: shows"
 ```
+
+```yaml case
+name: in a page's Spanish, pluralForm works, whatever number it is based on, and a regional English is English
+locale: es
+doenetML: <p><pluralize>gato</pluralize>|<pluralize pluralForm="lápices">lápiz</pluralize>|<pluralize pluralForm="lápices" basedOnNumber="3">lápiz</pluralize>|<pluralize pluralForm="lápices" basedOnNumber="1">lápiz</pluralize></p>
+expect:
+    shows: gato|lápices|lápices|lápiz
+    diagnostics: [{ level: warning, marks: <pluralize>gato</pluralize>, code: doenet-w0111 }]
+steps:
+    - { do: load, doenetML: '<document lang="en-GB"><p><pluralize>cat</pluralize></p></document>', expect: { shows: cats, diagnostics: [] } }
+expectedFailures:
+    cells:
+        ref: "#4935"
+        reason: "the English plural is made in any language, with no warning"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no warning at "<pluralize>gato</pluralize>"'
+```

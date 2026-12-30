@@ -1377,7 +1377,8 @@ expectedFailures:
 
 **Rule.**
 
-- **Error:** the DoenetML is invalid, or can't be honored as written. The author must change it.
+- **Error:** the DoenetML is invalid, can't be honored as written, or asks for what can never work,
+  whatever the values (VALUES-1.4). The author must change it.
 - **Warning:** the DoenetML is valid, but almost certainly not what was meant, or part of it does
   nothing. The author should change it.
 - **Info:** the DoenetML is valid, and with values it has now, or that a reader could give it, part
@@ -1394,6 +1395,7 @@ What the author wrote decides the level:
 | ----------------------------------------------------------------------------------------------- | ---------------------------------- |
 | A tag, a name or an attribute that doesn't exist, or an attribute value the attribute can't use | error                              |
 | A tag without an attribute it can't work without                                                | error, at the tag                  |
+| What can never work, whatever the values, as VALUES-1.4 lists: a value of one type where another is read, a component with no value read as one, a word read as a boolean, a text ordered against a number, one value compared with a list of several, award content of another type than its input | error |
 | Content inside a tag that can't be read, such as `<math>@</math>`                               | warning, with a blank there        |
 | A tag without content it needs                                                                  | warning, at the tag                |
 | Something valid that is ignored or does nothing, such as a fourth vertex of a triangle          | warning, at what is ignored        |
@@ -1403,7 +1405,16 @@ What the author wrote decides the level:
 An attribute value and content that can't be read differ because of what the author sees. Content
 that can't be read leaves a blank where it is, which shows. A bad attribute leaves a tag that looks
 as if it worked, so without an error box it is easy to miss. So `<point>[5,6]</point>` is a warning,
-and `vertices="(1,2) [5,6] (7,8)"` on a `<polygon>` an error.
+and `vertices="(1,2) [5,6] (7,8)"` on a `<polygon>` an error. What can never work is an error in
+both (VALUES-1.4), and so is a word in a `<boolean>`: it shows `false`, as if it worked.
+
+What can never work is judged by what the DoenetML fixes whatever the values are: types, and what is
+written as text. Where another value in the same place would work, it is a warning, or an info when the
+value can change (DIAGNOSTICS-2.2): an index that a `<number>` puts past the end, two points at one
+place. What a tag ignores, working as it would without it, is a warning too, and so is a binding that
+can never write (INTERACTION-1.1): the input still shows the value. Open: some conditions that no
+value changes are still warnings, as a function given too many arguments written out (LISTS-1.7) is
+(#3250).
 
 A value of the right type that is out of the attribute's range is one it can't use, an error too:
 `width="150%"`, `numVariants="2000"`. So is a value that the DoenetML shows to be missing, such as
@@ -1473,10 +1484,15 @@ drawn either, with a warning that suggests an input in the math answered with `f
   level it has no diagnostic, and in a `<p>` or other container that holds text it is a warning
   (`w0107`). A `<point>` or a `<line>` is shown there as its coordinates or its equation (decided on
   #3250).
+- Content beside the sections and the titled blocks of a section with `asList`, such as the problems
+  of a `<problems>`, isn't drawn, though it means something on its own, with a warning at it
+  (`section.as-list`): the section shows those as a list, with its title, its `<introduction>` and
+  its `<conclusion>` (decided on #3250).
 
 **Related.** DIAGNOSTICS-2.2, DIAGNOSTICS-2.7, DIAGNOSTICS-2.8, DIAGNOSTICS-1.3.
 
-**Status.** Known violations: #3872 (the JavaScript core: a `<collect>` with no `componentType` is a
+**Status.** Known violations: #3311 (both cores: what can never work is a
+warning, or gets no diagnostic), #3872 (the JavaScript core: a `<collect>` with no `componentType` is a
 warning, `w0252`, with no error box), #4035 (the JavaScript core: no warning for a `<cell>` outside
 a table, nor for a `<row>` at the top level), #4061 (the cells core: no warning for a `<point>` in a
 shape other than a `<polygon>` or a `<polyline>`, such as a `<lineSegment>` or a `<circle>`, nor for
@@ -1487,7 +1503,11 @@ and a `<slider>` in a `<sideBySide>` is warned about), #4261 (a `<slider>` whose
 the tag), #5234, #5235 and #5284 (both cores: values an attribute can't use, and a tag without an
 attribute it can't work without, are warnings, or silent), #5290 (the cells core: no warning for a
 `<p>` or a `<figure>` in a `<p>`, nor for text in a selection, a sequence or a sampler), #5351 (the
-cells core: a tag a `<point>` doesn't take makes the point the error).
+cells core: a tag a `<point>` doesn't take makes the point the error), #5558 (both cores: no warning
+at content beside the sections of a section with `asList`), #4870, #4871, #4875, #5220 and #5223
+(the cells core: false warnings, at every `<ref>` when a short description reads a value, at an
+`<ndash/>` or a `<br/>` in a cell, at a repeat over a `<tally>`, at a comparison setting one award
+uses, and at a `<=` or a `>=` in a choice's `credit`).
 
 **Cases.**
 
@@ -1642,6 +1662,7 @@ expectedFailures:
             - 'after the load: no warning at "<point>(1,2)</point>"'
             - 'after the load: no warning at "<point>(3,4)</point>"'
             - 'after the load: unexpected warning doenet-w0107 at "<polygon name=\"pg\"><point>(1,2)</point><point>(3,4)</point></polygon>"'
+    cells: *pgFails
 ```
 
 ```yaml case
@@ -1887,6 +1908,25 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported at "<point><graph/></point>"'
 ```
 
+```yaml case
+name: a repeat over a tally of values from a repeat of points is no problem
+doenetML: |
+    <setup>
+      <repeatForSequence name="r" from="1" to="3" valueName="i"><point name="P">($i,1)</point></repeatForSequence>
+      <list type="number" name="v"><repeatForSequence from="1" to="3" valueName="j">$r[$j].P.x</repeatForSequence></list>
+      <tally name="t">$v</tally>
+    </setup>
+    <p name="p"><repeat for="$t" valueName="c" indexName="i">$t.categories[$i]:$c </repeat></p>
+expect:
+    showsOf: [{ name: p, shows: "1:1, 2:1, 3:1" }]
+expectedFailures:
+    cells:
+        ref: "#4875"
+        reason: "a false warning at the repeat"
+        fails:
+            - 'after the load: unexpected warning cells-repeat-count-reads-iterations at "<repeat for=\"$t\" valueName=\"c\" indexName=\"i\">'
+```
+
 ### DIAGNOSTICS-2.2: the level follows where the condition comes from
 
 **Rule.** The same condition can be reported at different levels, so the level is decided where
@@ -1895,8 +1935,10 @@ it is reported, not by its code.
 - **From what the author wrote** (literals, the structure of the document), a condition is a
   mistake: a warning, or an error by DIAGNOSTICS-2.1.
 - **From a value that can change**, it is an info, there at load whatever the value is then
-  (DIAGNOSTICS-2.9). Finding the condition only as the document runs doesn't make it an info: a `copyWithState` whose nested choices kept the source's is a warning,
-  since the author should write `copy` (COPIES-1.3).
+  (DIAGNOSTICS-2.9). A value's type never changes (TYPES-1.1), so a type mismatch comes from what
+  the author wrote, also where the value can change: it is an error (VALUES-1.4). Finding the
+  condition only as the document runs doesn't make it an info: a `copyWithState` whose nested
+  choices kept the source's is a warning, since the author should write `copy` (COPIES-1.3).
 
 **A value can change** when it is, or reads:
 
@@ -1932,6 +1974,9 @@ display or rounding attribute, `hide` or `fixed` written with a changing value
 
 - **A condition the DoenetML decides can't be an info**, even inside a case, option or iteration:
   what is written there is still the author's.
+  One exception: a value of a chart left out of view by a bound or by a histogram's cut points the
+  author wrote (`chart.axes`, `chart.bins`). Showing only the main part of the data can be what the
+  author means, and neither a warning nor an error is for what may be meant (decided on #3250).
 - **When it isn't clear whether a value can change, the level leans to info.** A false info costs
   less than a false warning on a document that is fine. So a whole write target's subtree counts
   as writable, `fixed="$b"` counts as not fixed, and a reference from inside a graph that isn't
@@ -2232,23 +2277,35 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a type mix in a case not shown is a warning at load
+name: a type mix in a case not shown is an error at load, boxed where the case would be
 principle: VALUES-1.4
 doenetML: |
     <setup><boolean name="b">true</boolean><number name="n">2</number></setup>
     <conditionalContent><case condition="false"><math>$b + 1</math><boolean>$n</boolean></case></conditionalContent><p>end</p>
 expect:
-    shows: "end"
+    shows: "⟦⟧ ⟦⟧ end"
     diagnostics:
-        - { level: warning, marks: "$b" }
-        - { level: warning, marks: "$n" }
+        - { level: error, marks: "$b" }
+        - { level: error, marks: "$n" }
 expectedFailures:
     js:
-        ref: "#3210"
-        reason: "the warnings mark the whole tag or attribute"
+        ref: "#3311, #3210"
+        reason: "a warning, with no error box; the warnings mark the whole tag or attribute"
         fails:
-            - 'after the load: no warning at "$n"'
-            - 'after the load: unexpected warning doenet-w0203 at "<boolean>$n</boolean>"'
+            - 'after the load: shows'
+            - 'no error at "$b"'
+            - 'no error at "$n"'
+            - 'unexpected warning doenet-w0203 at "$b"'
+            - 'unexpected warning doenet-w0203 at "<boolean>$n</boolean>"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$b"'
+            - 'no error at "$n"'
+            - 'unexpected warning doenet-w0203 at "$b"'
+            - 'unexpected warning doenet-w0203 at "$n"'
 ```
 
 ```yaml case
@@ -3560,14 +3617,19 @@ doenetML: <select name="cc"><option><text name="x">a</text></option><option><mat
 expect:
     diagnostics:
         - { level: error, marks: $cc.x, code: doenet-e0094 }
-        - { level: error, marks: grid="$P", code: doenet-w0106 }
+        - { level: error, marks: $P }
 expectedFailures:
     js:
-        ref: "#3072"
-        reason: "a grid from a reference to a point is a warning (w0106), not an error"
+        ref: "#5712"
+        reason: "a grid from a reference to a point is a warning at the attribute (w0106), not an error at the reference"
         fails:
-            - 'after the load: no error at "grid=\"$P\""'
+            - 'after the load: no error at "$P"'
             - 'after the load: unexpected warning doenet-w0106 at "grid=\"$P\""'
+    cells:
+        ref: "#3072"
+        reason: "the reference in error boxes the graph (CHOICES-1.5) before its settings are read, so the grid isn't reported"
+        fails:
+            - 'after the load: no error at "$P"'
 ```
 
 ```yaml case
@@ -4093,7 +4155,8 @@ function in error evaluated), #5190 (both cores: a `<sort>` or a `<shuffle>` hol
 cycle loses its place, and on the cells core every item), #5255 (the cells core: the error box of an
 unknown tag inside a list's item stands among the items, or in place of the whole list), #5380 (the
 cells core: no error box after an `<indexOf>`, a `<sum>` or a `<matrix>` holding an input, nor after
-a `<matrix>` holding any item in error).
+a `<matrix>` holding any item in error), #5766 (the cells
+core: a tag made from a list in error has an error of its own).
 
 **Cases.**
 
@@ -4779,6 +4842,31 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0203 at "$i"'
 ```
 
+```yaml case
+name: an index into, numItems of, or a tag made from a sort, a shuffle, a sortIndices or a list in error is a blank and reports nothing more
+principle: [DIAGNOSTICS-2.5, DIAGNOSTICS-2.4]
+doenetML: |
+    <p name="p"><sort name="s"><number>3</number><text>a</text></sort>|<shuffle name="sh"><number>3</number><text>a</text></shuffle>|<sortIndices name="si"><number>3</number><text>a</text></sortIndices>|<list name="l"><math>1</math><text>a</text></list></p>
+    <p name="q">$s[1] $s[3] $sh[1] $sh[3] $l[1]|$s.numItems $sh.numItems $si.numItems $l.numItems|<math>$sh.numItems</math>|<math>$si.numItems</math></p>
+    <p name="r"><math extend="$s"/>|<math extend="$sh"/>|<math extend="$l"/></p>
+expect:
+    showsOf: [{ name: p, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧" }, { name: q, shows: "＿ ＿ ＿ ＿ ＿|＿ ＿ ＿ ＿|＿|＿" }, { name: r, shows: "＿|＿|＿" }]
+    diagnostics:
+        - { level: error, marks: <sort name="s"><number>3</number><text>a</text></sort> }
+        - { level: error, marks: <shuffle name="sh"><number>3</number><text>a</text></shuffle> }
+        - { level: error, marks: <sortIndices name="si"><number>3</number><text>a</text></sortIndices> }
+        - { level: error, marks: <list name="l"><math>1</math><text>a</text></list> }
+expectedFailures:
+    cells:
+        ref: "#5766"
+        reason: "a math made from the sort, the shuffle or the list has an error of its own"
+        fails:
+            - "after the load: r shows"
+            - 'after the load: unexpected error doenet-e0064 at "<math extend=\"$s\"/>"'
+            - 'after the load: unexpected error doenet-e0064 at "<math extend=\"$sh\"/>"'
+            - 'after the load: unexpected error doenet-e0064 at "<math extend=\"$l\"/>"'
+```
+
 ### DIAGNOSTICS-2.6: the diagnostics are the same after a reload
 
 **Rule.** A reload restores what the reader saw (SAVING-2.1), and that includes the diagnostics.
@@ -4933,7 +5021,7 @@ a case or iteration not made yet.
 **Exceptions.**
 
 - Wrong content inside a tag that is still made is not covered: an invalid child is a warning
-  (`w0107`), and a type mix in content is a warning with `＿` in its place (VALUES-1.4).
+  (`w0107`), and a reference to a value of the wrong type is an error by VALUES-1.4.
 - Where the load can't tell, the reference stays a warning or an info: a false error is worse than
   a missed one.
 - **A `<collect>`'s `from` may name what only some branches hold.** A collect gathers whatever is
@@ -6204,7 +6292,8 @@ expectedFailures:
 - **An attribute that takes one value, written empty**, is read as not written, with a warning at
   it (#3250). One that reads a number is written empty when it holds only spaces, as spaces around a
   number don't count (ATTRIBUTES-1.1); so is a boolean one, such as `isResponse=" "` (decided on
-  #3250). One written with no value isn't empty: it is the boolean `true`, an error where the attribute
+  #3250). So is one whose whole value is a reference to what holds nothing, such as an empty `<group>`
+  (VALUES-1.7). One written with no value isn't empty: it is the boolean `true`, an error where the attribute
   gives `true` no meaning (ATTRIBUTES-1.1). An empty `name`, and an empty `for` on a repeat, are
   errors: a component's name and a repeat's items can't be nothing.
 - **An attribute ignored in deference to another** is a warning at the ignored one: one that
@@ -6235,23 +6324,25 @@ expectedFailures:
 | `<mathInput name="mi" prefill="x"/><textInput name="ti" prefill="t"/><answer name="a"><award><when><math extend="$mi" isResponse=" "/> = x and <text isResponse>$ti</text> = t</when></award></answer><p>$a.numResponses</p>` | shows `[x] [t] [answer] 1`: the math is no response; warning at `isResponse=" "`                        |
 
 **Exceptions.** An empty `replacement` of a text `<substitute>` is an empty text, which deletes each
-match, with no warning (`substitute.text`). A value that comes from a reference that can change is
-judged as the document runs: while it is invalid, the attribute is read as not written. That is an
-info at the attribute, at load, wherever a reader could make the value invalid (DIAGNOSTICS-2.9):
-`<number displayDigits="$n">` with `n` from a math input is an info, not an error. A selection's
-parameter that reads a number, and is given none, is an error, and nothing is selected
-(CHOICES-2.5). A `credit` and a
-`condition` that can't be used are errors, but aren't read as not written, which would give full
-credit, or show the case: `credit="abc"` is 0, `credit="2"` is 1 (`answer.credit-formula`), and the
-case with `condition="1"` isn't shown. A `<slider>` whose `step` is 0 or less because of a value
-stays at its `from` instead (`slider.impossible`).
+match, with no warning (`substitute.text`). A value of the right type that comes from a reference
+that can change is judged as the document runs: while it is invalid, the attribute is read as not
+written. That is an info at the attribute, at load, wherever a reader could make the value invalid
+(DIAGNOSTICS-2.9): `<number displayDigits="$n">` with `n` from a math input is an info, not an
+error. One of the wrong type (`hide="$n"` of a number) is an error at the reference, whatever its
+value (VALUES-1.4). A selection's parameter that reads a number, and is given none, is an error, and
+nothing is selected (CHOICES-2.5). A `credit` and a `condition` that can't be used are errors, but
+aren't read as not written, which would give full credit, or show the case: `credit="abc"` is 0,
+`credit="2"` is 1 (`answer.credit-formula`), and the case with `condition="1"` isn't shown. A
+`<slider>` whose `step` is 0 or less because of a value stays at its `from` instead
+(`slider.impossible`). A threshold of attraction that is blank because of a value attracts nothing
+(INTERACTION-2.5).
 
 **Why.** An attribute the tag doesn't have, or a value it can't read, can do nothing reasonable,
 so it is an error: a misspelled keyword is the same mistake as a misspelled attribute, and as easy
 to miss when the tag still works. Making the
 tag without it keeps what can still be shown (DIAGNOSTICS-2.5).
 
-**Related.** DIAGNOSTICS-1.2, DIAGNOSTICS-2.1, DIAGNOSTICS-2.5, REFERENCES-1.9, COPIES-1.9.
+**Related.** VALUES-1.4, DIAGNOSTICS-1.2, DIAGNOSTICS-2.1, DIAGNOSTICS-2.5, REFERENCES-1.9, COPIES-1.9.
 
 **Status.** Known violations: #3072 (an invalid value is error `e0099` only on `<list type>`; `<sort
 type="banana">` is warning `w0145`, `<math simplify="banana">` and a sampler's or slider's `type`
@@ -6636,21 +6727,29 @@ doenetML: |
     <setup><boolean name="b">true</boolean><number name="k" convertBoolean/></setup>
     <p name="p"><number convertBoolean="">$b</number>|<number copy="$k" convertBoolean="">$b</number>|<number convertBoolean>$b</number></p>
 expect:
-    showsOf: [{ name: p, shows: "＿|1|1" }]
+    showsOf: [{ name: p, shows: "＿ ⟦⟧|1|1" }]
     diagnostics:
         [
             { level: warning, marks: 'convertBoolean=""' },
             { level: warning, marks: 'convertBoolean=""' },
-            { level: warning, marks: $b },
+            { level: error, marks: $b },
         ]
 expectedFailures:
     js:
-        ref: "#4615, #3210"
-        reason: 'convertBoolean="" is read as false, with no warning, and a number of a blank is NaN'
+        ref: "#3311, #4615, #3210"
+        reason: "a warning, with no error box; convertBoolean=\"\" is read as false, with no warning, and a number of a blank is NaN"
         fails:
-            - "after the load: p shows"
-            - 'after the load: no warning at "convertBoolean=\"\""'
-            - 'after the load: unexpected warning doenet-w0203 at "$b"'
+            - 'after the load: p shows'
+            - 'no warning at "convertBoolean=\"\""'
+            - 'no error at "$b"'
+            - 'unexpected warning doenet-w0203 at "$b"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: p shows'
+            - 'no error at "$b"'
+            - 'unexpected warning doenet-w0203 at "$b"'
 ```
 
 ```yaml case
@@ -7286,6 +7385,38 @@ expectedFailures:
             - 'after the load: unexpected error cells-bad-attribute-value at "numToSelect=\"\""'
             - 'after the load: unexpected error doenet-e0074 at "to=\"\""'
             - 'after the load: unexpected error doenet-e0074 at "<selectFromSequence name=\"t\" length=\"\" numToSelect=\"10\"/>"'
+```
+
+```yaml case
+name: boxed, collapsible, weight and aggregateScores on a cascade are ignored, with a deprecation warning at each
+principle: cascade.steps
+doenetML: |
+    <cascade name="c" boxed collapsible weight="2" aggregateScores><section><p>a</p></section><section><p>b</p></section></cascade><p>$c.numCompleted</p>
+expect:
+    shows: "a b 2"
+    diagnostics:
+        - { level: warning, marks: boxed }
+        - { level: warning, marks: collapsible }
+        - { level: warning, marks: weight="2" }
+        - { level: warning, marks: aggregateScores }
+```
+
+```yaml case
+name: a type that names no type on a sort, a sortIndices or a shuffle is an error at it, and the items are read as with none
+doenetML: <p><sort type="bad">c a b</sort>|<sortIndices type="bad">c a b</sortIndices>|<shuffle type="bad">a</shuffle></p>
+expect:
+    shows: "a, b, c ⟦⟧|2, 3, 1 ⟦⟧|a ⟦⟧"
+    diagnostics: [{ level: error, marks: type="bad" }, { level: error, marks: type="bad" }, { level: error, marks: type="bad" }]
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "a warning at the tag, not an error at the attribute"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "type=\"bad\""'
+            - 'after the load: unexpected warning doenet-w0145 at "<sort type=\"bad\">c a b</sort>"'
+            - 'after the load: unexpected warning doenet-w0145 at "<sortIndices type=\"bad\">c a b</sortIndices>"'
+            - 'after the load: unexpected warning doenet-w0145 at "<shuffle type=\"bad\">a</shuffle>"'
 ```
 
 ---

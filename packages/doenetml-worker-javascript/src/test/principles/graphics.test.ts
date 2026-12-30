@@ -90,6 +90,13 @@ describe("describePoint", () => {
         expect("labelColor" in unlabeled.style).toBe(false);
     });
 
+    it("reads the entities of a label's underscore and caret as the characters drawn", () => {
+        const label = "x&UnderBar;1 and x&Hat;2 and \\(x_1^2\\) & y";
+        const drawn = "x_1 and x^2 and \\(x_1^2\\) & y";
+        expect(describePoint({ labelForGraph: label }).label).toBe(drawn);
+        expect(describeLine({ labelForGraph: label }).label).toBe(drawn);
+    });
+
     it("draws a point open when markerFilled is false, when it is open, and for a cross", () => {
         for (const props of [
             { selectedStyle: { ...style1, markerFilled: false } },
@@ -1408,6 +1415,7 @@ const DEFAULT_GRAPH = {
     yLabelPosition: "top",
     yLabelAlignment: "left",
     grid: "none",
+    renderer: "doenet",
     border: true,
     navigable: true,
     navigationBar: true,
@@ -1423,6 +1431,13 @@ const DEFAULT_GRAPH = {
 describe("describeGraph", () => {
     it("describes the default graph alike from the JavaScript core's props and the cells core's", () => {
         expect(describeGraph(JS_GRAPH)).toEqual(DEFAULT_GRAPH);
+        expect(
+            describeGraph({ ...JS_GRAPH, renderer: "prefigure" }),
+        ).toMatchObject({
+            renderer: "prefigure",
+            navigable: false,
+            navigationBar: false,
+        });
         // The cells core sends no short description (#3345): not sent.
         expect(describeGraph(CELLS_GRAPH)).toEqual({
             ...DEFAULT_GRAPH,

@@ -233,14 +233,16 @@ A keyword in an attribute's value, such as `"full"` or `"true"`, can be written 
    the referent's current value written there. (VALUES-1.1) Every value a reference reaches has one
    type, decided from the DoenetML; what the reader enters, and saved state, never change it.
    (TYPES-1.1) A boolean is never read as a number, nor a number or a text as a boolean:
-   written where the other is wanted, it is a blank with a warning, and an error in an attribute
-   (`hide="1"`). (VALUES-1.4)
+   written where the other is wanted, it is an error, and a blank is in its place, or, in an
+   attribute (`hide="1"`), the attribute is read as not written. (VALUES-1.4)
 10. An attribute is read in one of three ways:
    - plain text is parsed as the attribute's type;
-   - exactly one reference *is* that reference, in both directions;
+   - exactly one reference *is* that reference, in both directions. An attribute of `true` or
+     `false`, or of a few words, reads it by its type, so a text that says `true` is never taken for
+     a boolean (ATTRIBUTES-1.4);
    - an expression is recomputed from its references.
 
-   (ATTRIBUTES-1.1 to ATTRIBUTES-1.3)
+   (ATTRIBUTES-1.1 to ATTRIBUTES-1.4)
 
 **Grouping, repeating and choosing**
 
@@ -400,6 +402,11 @@ expectedFailures:
   and `load` step, as they are then (a `setStyleOverrides` step changes them). A core that doesn't
   take them fails the case at the load (`does not load: Error: the cells core takes no reader's
   style overrides`). A docs expectation has none: an example is shown as an author sees it.
+- `locale` (optional): the host's language, a language tag, as a page gives it to the viewer:
+  `locale: es`. Each core is created with it at the load and at every `reload` and `load` step, with
+  the translations the viewer loads for it. Without it the host's language is English. A `lang` the
+  document writes comes before it, and its translations are loaded without a `locale`. A docs
+  expectation has none.
 - `expect`: what must hold after the load.
 - `steps` (optional): what the reader does next, each followed by its own `expect`.
 - `expectedFailures` (optional): `{ js: { ref, reason, fails }, cells: { ref, reason, fails } }`,
@@ -477,6 +484,7 @@ runner refuses an expected failure with no `fails`, or one that isn't a list of 
 | `typeCell` | `name`, `cell`, `value` (text) | types `value` into the cell at `cell`, an address (`B3`, column letters then a row from 1), of the spreadsheet `name`, and leaves the cell: a cell a `<cell>` is written at or a place none fills; `value: ""` clears it. It edits one cell, as a reader typing does (not a paste over a range). The step fails, unless a check has failed before it, on what isn't a spreadsheet's grid drawn now, and on a cell outside the grid or in a hidden row or column, which no reader can reach. An edit the core refuses (a fixed cell or spreadsheet) leaves the cell as it was; the step itself doesn't fail, so the case checks what is drawn after it |
 | `navigate` | `name`, `to` | pans or zooms the graph `name` until its bounds are `to`, `[xMin, xMax, yMin, yMax]`, four finite numbers |
 | `open`, `close` | `name` | clicks the heading of the solution, hint or collapsible division `name` to open it, or to close it |
+| `turnPage` | `name`, `to` (a page's number, from 1) | presses the button that leads to page `to`, among the controls of the `<paginator>` `name`. The step doesn't check that the controls have such a button: they lead one page back or forward |
 | `wait` | `ms` (a number above 0) | waits `ms` milliseconds: each running animation (`<animateFromSequence>`) takes the steps due in that time, in the order they are due; steps due at the same time run in an order that differs between the cores. The time is the core's own clock, not the test's: it passes only in a `wait`, so between waits an animation stands still however long the case takes |
 | `setStyleOverrides` | `styleOverrides` (as the case's, or `null`) | the host gives the document a reader's new style overrides, or clears them with `null`, as a reader who picks other colors; they stay the host's from then on, at a later `reload` or `load` too |
 | `reload` | | the document is saved, and loaded again from what was saved |
@@ -526,7 +534,7 @@ cell; for `navigate`, the graph's `changeAxisLimits` (the cells core's
 `changeBoundingBox`) with `xMin`, `xMax`, `yMin` and `yMax`, as a renderer sends when a pan or a
 zoom changes the bounds; for `open` and `close`, `revealSolution`/`closeSolution` on a solution,
 `revealSection`/`closeSection` on a division, and on a hint `revealHint`/`closeHint` (the cells
-core's `toggle` with `open`). A drag or a navigation the core refuses (a fixed point, a graph with
+core's `toggle` with `open`); for `turnPage`, `setPage` with `number` on the paginator, on both. A drag or a navigation the core refuses (a fixed point, a graph with
 `fixAxes` or `fixed`) leaves what it moves where it was; the step itself doesn't fail, so the case
 checks what is drawn after it. On the cells core, the core API's `HeadlessCore` turns each action into the
 request or the call it means. `wait` is no action: it is `advanceTime`, which each core's
@@ -537,8 +545,8 @@ core what was left of it, so a case that waits again reloads just after a step.
 `setStyleOverrides`, which the JavaScript core's runs as the document-level action the viewer sends
 when its host's overrides change, and the cells core's as its document's.
 `reload` is `serializeState`, then a new core created with that as its `savedState`; `load` is a
-new core created with no `savedState`. Each core is created with the case's `flags`, and with the
-reader's style overrides the host gives then.
+new core created with no `savedState`. Each core is created with the case's `flags` and `locale`,
+and with the reader's style overrides the host gives then.
 
 ### Checks
 
@@ -556,6 +564,8 @@ An `expect` has any of:
     - `code` (optional): today's code for the situation, a note for readers. **No runner compares
       it**: which code a situation gets, and a message's wording, can change without failing a
       case.
+
+  Any other key is refused as not well formed.
 
   Left out after the load, or empty, the document must report none. **A step leaves them out:** every
   diagnostic is there at load and stays (DIAGNOSTICS-1.1, DIAGNOSTICS-2.9), so a step that writes
@@ -742,7 +752,8 @@ An `expect` has any of:
   A `<graph>`'s own fields, `kind: graph`, where it is drawn outside a graph:
     - `xMin`, `xMax`, `yMin`, `yMax`: the visible ranges, numbers (`null` for one that isn't a
       number), as a reader's pan or zoom leaves them.
-    - `xAxis`, `yAxis`: whether each axis is drawn; `xTicks`, `yTicks`: whether it has tick
+    - `xAxis`, `yAxis`: whether each axis is drawn; `xAxisPortion`, `yAxisPortion`: which part of
+      it is, `full`, `positiveOnly` or `negativeOnly`; `xTicks`, `yTicks`: whether it has tick
       marks; `xTickLabels`, `yTickLabels`: whether its ticks are numbered.
     - `xLabel`, `yLabel`: each axis's label as typeset, math in `\(…\)`, `""` when it has none
       or its axis isn't drawn (the renderers draw the label on the axis); `xLabelHasLatex`,
@@ -751,10 +762,11 @@ An `expect` has any of:
       or `bottom`) and `yLabelAlignment` (`left`, the default, or `right`): where the labels are
       drawn, in lowercase.
     - `grid`: `none`, `medium`, `dense`, or the spacings `[dx, dy]`, two numbers.
+    - `renderer`: what draws it, `doenet` or `prefigure`.
     - `border`: whether its border is drawn.
     - `navigable`: whether a reader can pan and zoom it: not when `fixAxes` (or `fixed`) holds.
       `navigationBar`: whether the zoom buttons are drawn: with `showNavigation`, and not when
-      it isn't navigable.
+      it isn't navigable. Both are `false` for a graph PreFigure draws, from its `renderer`.
     - `width`: the width it is drawn at, a CSS length (`425px`): the pixels of its `size` (70,
       255, 425, 595 or 850 for `tiny` … `full`), which a `width` is snapped to. Its `size` isn't
       a field: check `$g.size` with a reference check.
@@ -794,11 +806,12 @@ An `expect` has any of:
     a whole number of `dx` and `dy` from its offsets (`null` for one that isn't a number).
   - A `<slopeField>`'s and a `<vectorField>`'s, `kind: slopeField` and `vectorField`: its lattice, as a
     pegboard's; `markLength`, in pixels, and `maxMarks`; a vector field's `normalize`; and `marks`,
-    checked at the points a case names, each `[x, y, mark]`: a slope field's slope there, a vector
-    field's vector `[u, v]`, or `null` where it draws none (its function has no value there, its
-    vector no length, or `markLength` is 0 or not a number), compared to within 1e-9 (1e-9 of its
-    size, for a number larger than 1). A point that isn't on the lattice fails the check. Which marks are in view, and which are
-    left out past `maxMarks`, aren't described.
+    checked at the points a case names, each `[x, y, mark]`. The mark is a slope field's slope
+    there, or `upright` where that is infinite; a vector field's vector, `[u, v]`; or `null` where none is
+    drawn: the function has no value there, a part of its vector is infinite, the vector has no length, or
+    `markLength` is 0 or not a number. Numbers are compared to within 1e-9 (1e-9 of its size, for one larger
+    than 1). A point that isn't on the lattice fails the check. Which marks are in view, and which are left
+    out past `maxMarks`, aren't described.
   - A `<cobwebPolyline>`'s, `kind: cobwebPolyline`: `vertices`, as a polyline's; `label` and
     `labelHasLatex`; `lastVertexMovable`, whether a reader can drag its last vertex, the one drawn
     with a handle; `lastVertexLabel`, what that handle is labeled with, as LaTeX
@@ -879,12 +892,17 @@ An `expect` has any of:
       then its title); `depth`, its heading's level; `boxed` (a collapsible division is drawn in a
       box too); `collapsible`; and `open` (a division that isn't collapsible is always open). A
       `<solution>`'s and a `<hint>`'s, `kind: solution` or `kind: hint`: `heading` (a solution's
-      "Solution", a hint's title, else "Hint") and `open`.
+      "Solution", a hint's title, else "Hint") and `open`. A `<givenAnswer>` is a solution headed "Answer".
 
   Outside a graph, `renders` also describes the rows an `<orbitalDiagram>` draws
   (`orbitalDiagrams.ts`, beside `graphics.ts`), `kind: orbitalDiagram`: `orbitals`, its rows whole,
   from the bottom up, each `{ label, boxes }`: the label at its left, and what each box holds, its
   arrows from left to right as `U` and `D` (`UD`), `""` for an empty one.
+
+  Outside a graph, `renders` also describes the table a `<summaryStatistics>` draws
+  (`statisticsTables.ts`, beside `graphics.ts`), `kind: summaryStatistics`: `statistics`, its columns
+  whole, from left to right, each `[name, value]`, the value as it is written there (`"1.50"`), `""`
+  for an empty cell. Its caption, in the reader's language, isn't described.
 
   Outside a graph, `renders` also describes what a `<tabular>` and a `<table>` draw, as their
   renderers draw it from what each core sends (`tables.ts`, beside `graphics.ts`):
@@ -1005,6 +1023,123 @@ An `expect` has any of:
   "=A1+1", expected "2"`). No step types into a cell: the JavaScript core's renderer sends the
   edit (`onChange`), and the cells core has no action for it.
 
+  A check that says `kind: chart` reads what a `<chart>` draws (`charts.ts`, beside `graphics.ts`), in
+  the chart's own coordinates and words. PreFigure draws a chart from a diagram, which the JavaScript
+  core sends and the cells core's renderer makes from what the core sends; the description is read
+  from that diagram on both. It says nothing of how the diagram is written, nor of what is measured
+  in pixels: how much room is left around the drawing, and where in it the title, the names and the
+  legend go. Its fields:
+    - `drawn`: whether anything is; with no `type` it can draw, nothing is, and a check of a field
+      below `aspectRatio` here fails, saying so.
+    - `description`, `shortDescription` and `decorative`, as above; `width`, a CSS length (`425px`),
+      and `aspectRatio`.
+    - `title`, `""` with none.
+    - `xRange`, `yRange`: the numbers each axis runs between, `[0, 80]`; `xNumbers`, `yNumbers`: the
+      numbers along it, the one where the axes cross among them, though PreFigure doesn't draw it;
+      `xNames`: the names under the positions 1, 2, 3, … of the horizontal axis (quote a number:
+      `"1"`). Each is `null` where there is none: a pie has no axes, and an axis has numbers or names.
+    - `xLabel`, `yLabel`: the axes' labels, math in `\(…\)`, `""` with none; `null` in a pie.
+    - `bars`: each `{ x, y, color }`, what it covers of each axis, `x: [0.6, 1.4]` and `y: [0, 41]`
+      (`[-3, 0]` for one that hangs from 0), cut off at the axes' ends; one that lies past them
+      isn't there.
+    - `points`: each `{ at, color }`; `lines`: each `{ through, color }`, the points it goes through,
+      in order, those past the axes' ends too, though the line is cut off there.
+    - `slices`: each `{ from, to, color }`, in degrees clockwise from the top.
+    - `boxes`: each `{ over, box, median, whiskers, outliers, color }`, a box plot's: the position it is
+      over; what its box covers of the vertical axis, `[2.25, 4.75]`; its median; what its box and its
+      whiskers cover together, `[1, 6]`; and the outliers drawn as points, a list. What lies past the
+      axis's ends is left out: `box`, `median` or `whiskers` is `null` when all of it does, and a box
+      with nothing left isn't there.
+    - `printed`: each `{ text, at, side }`, a value or a pie's name printed beside a mark, the place
+      it is printed at (`at`, in the axes' numbers, or in a pie, whose center is `[0, 0]` and radius 1)
+      and the side of it, as `positionFromAnchor` says it (`top`, `upperright`, …). One that a bar is drawn over isn't there.
+    - `legend`: `null`, or `{ position, entries }`: `outsideright`, `outsidebottom`, or a corner, as a
+      `<legend>`'s; and each entry's `swatch` (`line` or `rectangle`), `label` and `color`.
+    - `spoken`: what a screen reader says at each mark, in order, `["North: 41", "South: 63"]`; in a
+      chart of several series, each series' `{ series, marks }`: its name, and its marks'.
+
+  `bars`, `points`, `lines`, `slices`, `boxes`, `printed` and `entries` are in the order drawn, series by
+  series. **How many there are is always compared**, and of each entry the fields the case writes
+  (`{}` checks only that it is there). The other lists are compared whole, and numbers to within 1e-9
+  (1e-9 of its size, for a number larger than 1). A drawing that is wrong whatever the case expects
+  fails every check of it: a diagram that isn't as large as its `width` and `aspectRatio` say, or that says another
+  short description; a pie that isn't one round circle; an axis of no length, too long to draw (its ends
+  further apart than the largest number), or with numbers of
+  PreFigure's own; a box plot whose median is drawn before its box, or whose whisker doesn't run out from
+  an end of its box to a short line across it; a number that isn't finite; a point cut off, or a bar or a line that isn't, at the
+  axes' ends. A `color` is the one it is
+  filled with, a line's its stroke's, in the light theme, compared without case. A mismatch names the
+  field and the entry, from 1: `renders c: bars[2].y is [0,63], expected [0,60]`, `renders c: bars: 4
+  drawn (…), expected 3`.
+
+  ```yaml
+  renders:
+      c: { kind: chart, yRange: [0, 80], xNames: [North, South], bars: [{ y: [0, 41] }, { y: [0, 63] }] }
+  ```
+
+  A check that says `kind: prefigure` reads what PreFigure draws for a `<graph renderer="prefigure">`
+  (`prefigureGraphs.ts`, beside `charts.ts`), in the graph's own coordinates and words, from the diagram
+  PreFigure draws it from on both cores, as a chart is read. It says nothing of how the diagram is
+  written. It is what PreFigure is given to draw, but for some of what PreFigure 0.7.6, the version the viewer uses, doesn't draw of it: a
+  curve up a y-axis whose bounds are reversed, and one from where a power in it has no real value on. The check doesn't know
+  the rest of what it doesn't draw, such as grid lines across an axis with reversed bounds, a region from a
+  whole number to another with a power of `x` in it, and a vector field that divides by a function's 0 (`1/sin(x)`), nor what it draws where a slope or a part of a vector is a complex number (`sin(y)^(1/3)`), or a region's function compares one (`max(0, sin(x)^(1/3))`), or where a slope is a function's 0 divided by another's (an upright mark, for `sin(y)/sin(x)`). (Without `kind: prefigure`, a graph's check reads what the core sends for it, whatever draws
+  it.) Its fields:
+    - `width` (`425px`) and `aspectRatio`; `xRange` and `yRange`, `[-10, 10]`; `xAxis` and `yAxis`,
+      whether each is drawn, and `xAxisPortion` and `yAxisPortion`, how much of one that is (`full`, as
+      PreFigure draws no half of an axis yet); `xLabel` and `yLabel`, math in `\(…\)`, `""` with none.
+    - `grid`: `none`, `medium` (the spacing PreFigure picks), or the spacings across and up,
+      `[0.5, 5]`, `null` for one with no line in the graph.
+    - Which end of its axis a label is at isn't described: PreFigure puts it there.
+    - `draws`: the objects drawn, in order, a later one painted over those before it. Each has its
+      `kind`, and:
+        - a `point` (an endpoint and an equilibrium point too): `at`, `marker`, `size`, `filled`, `color`,
+          `opacity`, its `label` and the `side` its label is on (`null` with none).
+        - a `text` (a text, a number, a math or a label at its anchor): `at`, `text`, `side` and `color`.
+        - a `line`: `through`, two points of it, any two; a `lineSegment`, or a ray, as far as the graph shows it:
+          `ends`, in either order; a `vector`: `tail` and `head`. Each has its `label`, the `side` of it the label
+          is on, `top` or `bottom` (of an upright one, its left and its right), and which part of it the label
+          is near, of what the graph shows of it, `labelNear`: `left`, `middle` or `right`, or, of an upright
+          one, `bottom`, `middle` or `top`; `outside` for a label out of the graph. With no label, both are `null`.
+        - a `circle`: `center` and `radius`; a `polygon` (a triangle and a rectangle too) and a `polyline`:
+          `vertices`.
+        - an `angle`: its `vertex`, its `arc`, the directions of its sides in degrees, `[0, 90]`, drawn
+          counterclockwise from the first to the second, its `radius` and its `label`, but not where that is.
+        - a `curve` (a function's too), one for all its pieces: `passesThrough`, a list of points `[x, y]`, `y` `null`
+          where it isn't drawn, compared as a graph's curve is.
+        - a `regionBetweenCurves`: `covers`, a list of `[x, low, high]`, the heights it is between at `x`, or
+          `[x, null, null]` where it isn't.
+        - a `slopeField` and a `vectorField`: `marks`, a list of `[x, y, mark]`, as a field's are: `null` where it
+          draws none, as at a point that isn't in its lattice. A slope field's is the mark's slope, or
+          `upright`; a vector field's is how far its arrow goes on the screen, `[right, up]` in pixels.
+
+      All but a point and a text have their line's `color`, `opacity`, `lineWidth`, in pixels, and `lineStyle`
+      (`solid`, `dashed` or `dotted`), and `fillColor`, `fillOpacity` and `fillStyle`, `null` with no fill, as a
+      line and a curve have. Whatever has a label has its `labelColor`. A side is as `positionFromAnchor` says it, in lowercase, and a marker and a
+      pattern as `markerStyle` and `fillStyle` do. The page's text color is `black`.
+    - `spoken`: what a screen reader says as a reader steps through the picture, from the graph's
+      `<annotations>`: `{ about, text, speech, sonify, circular, parts }`, the first annotation and in
+      its `parts` those in it. `about` is what is highlighted: `graph`, the number of an object in
+      `draws`, from 1, or `null`. `spoken` is `null` when nothing is said.
+
+  **How many are in `draws`, and in `parts` where the case writes it, is compared** (`parts: []` says there
+  are none), and of each entry the fields the case writes. Numbers are compared to within 1e-9 (1e-9 of
+  its size, for a number larger than 1), a color without case, and spaces that change nothing in
+  math don't count. A drawing that is wrong whatever the case expects fails every check of it: a grid
+  line that isn't at a multiple of its spacing, or a multiple with none; a grid or an axis over an
+  object; an annotation of something not drawn; two objects with one name; a curve in pieces that aren't
+  alike; a point whose inside isn't in the color of its outline; a number that isn't finite; a line's label upside down; a formula that
+  PreFigure can't read; a region, a curve of two functions or a field with a place where one has no value, or a vector field whose vectors are all 0, at which PreFigure stops; an object that isn't described yet. A mismatch names the field and the entry, from 1: `renders g:
+  draws[2].at is [3,4], expected [3,5]`.
+
+  ```yaml
+  renders:
+      g:
+          kind: prefigure
+          draws: [{ kind: point, at: [1, 2], label: P, side: upperright }]
+          spoken: { about: 1, text: A point }
+  ```
+
 - `references`: what references are, written where the document doesn't have them, each
   `{ ref, at, value }`:
     - `ref`: the reference, as an author writes it (`$P.x`, `$m.x[3].y`).
@@ -1075,7 +1210,7 @@ The rendered document as one line of text, in document order:
   `<hint>` shows its `<title>`, if it has one, and its content after it only while it is open; a
   hint the host hides shows nothing. (The "Section 2" or "Hint" heading drawn for an untitled one
   isn't read by `shows`; `renders` reads it.) A
-  `<solution>` shows its content only while it is open, its heading not at all.
+  `<solution>` or a `<givenAnswer>` shows its content only while it is open, its heading not at all.
 - A character entity shows the character both viewers draw: `<mdash/>` `—`, `<ndash/>` `–`,
   `<ellipsis/>` `…`, `<lq/>` `“`, `<rq/>` `”`, `<lsq/>` `‘`, `<rsq/>` `’`, `<nbsp/>` a no-break
   space (kept when compared, unlike other whitespace), `<br/>` a line break (compared as

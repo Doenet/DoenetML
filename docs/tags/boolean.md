@@ -11,11 +11,11 @@ their cases; a statement here names the principle:
   negated relation the negation of its relation, and a blank operand of `not`, `and` or `or` isn't
   true (VALUES-1.3); `isblank()` (VALUES-2.5);
 - a number, a math, a text, a point or a vector is not a boolean, nor a boolean a number: where one
-  is read as the other it is a type mix, a blank with a warning, so the boolean is `false`, and so
-  is a word or a symbol written as its content that isn't `true` or `false` (`hello`, `x`, `ture`)
-  (VALUES-1.4); `true`, `false`, the operator words and the tests `isblank()`, `isnumber()` and
-  `isinteger()` are keywords, in any case (VALUES-1.4, VALUES-1.6); `isnumber()` reads the
-  expression as written (VALUES-2.9);
+  is read as the other it is a type mix, an error, with a blank there, so the boolean is `false`; a
+  word or a symbol written as its content that isn't `true` or `false` (`hello`, `x`, `ture`) is
+  `false` too, with an error (VALUES-1.4); `true`, `false`, the operator words and the tests
+  `isblank()`, `isnumber()` and `isinteger()` are keywords, in any case (VALUES-1.4, VALUES-1.6);
+  `isnumber()` reads the expression as written (VALUES-2.9);
 - a reference read in its content acts as its value written there (VALUES-1.1), and what is written
   inside it is part of its value (VALUES-1.5);
 - membership and containment, and sets compared as sets, with a lone value never a set
@@ -50,14 +50,14 @@ spaces around it (VALUES-1.4: they are keywords), or a condition: a comparison (
 logic over booleans (boolean.logic). A `<boolean>` with no content, or only spaces, is `false`. A
 `<boolean>` written as its whole content is its value, and so is a reference to one (VALUES-1.1). A
 `<group>` in it is read as its content (REFERENCES-1.3).
-Content that doesn't parse (`x = `, `and true`, `(true`, `true or`) is `false`, with a warning at the
-`<boolean>`, as a math written that doesn't parse is (VALUES-1.3); it isn't an error. A word or a
-symbol that isn't `true` or `false` (`hello`, `x`, `ture`) is a type mix: `false`, with a warning
-(VALUES-1.4). So are two booleans with nothing between them, written in place
-(`<boolean>true</boolean><boolean>false</boolean>`) or by reference (`$a$b`): they are read as a
-product, and each boolean as an operand is a type mix, so the `<boolean>` is `false`, with a warning
-at each of them (VALUES-1.4). Such a pair compared with a value (`$a$b = true`) is no value, so the
-comparison is `false` (VALUES-1.3), with the same warnings.
+Content that doesn't parse (`x = `, `and true`, `(true`, `true or`) is `false`, with a warning at
+the `<boolean>`, as a math written that doesn't parse is (VALUES-1.3); it isn't an error. A word or
+a symbol that isn't `true` or `false` (`hello`, `x`, `ture`) is `false`, with an error
+(VALUES-1.4). Two booleans with nothing between them, written in place
+(`<boolean>true</boolean><boolean>false</boolean>`) or by reference (`$a$b`), are read as a product,
+and each boolean as an operand is a type mix, so the `<boolean>` is `false`, with an error at each
+of them (VALUES-1.4). Such a pair compared with a value (`$a$b = true`) is no value, so the
+comparison is `false` (VALUES-1.3), with the same errors.
 
 ```yaml case
 name: true and false in any case, with spaces around them
@@ -105,55 +105,80 @@ expectedFailures:
 ```
 
 ```yaml case
-name: two booleans with nothing between them are a type mix, false with a warning at each
+name: two booleans with nothing between them are a type mix, false with an error at each
 doenetML: |
     <boolean name="a">true</boolean><boolean name="b">false</boolean>
     <p><boolean><boolean>true</boolean><boolean>false</boolean></boolean>|<boolean><boolean>true</boolean><boolean>true</boolean></boolean>|<boolean>$a$b</boolean></p>
 expect:
-    shows: "true false false|false|false"
+    shows: "true false false ⟦⟧ ⟦⟧|false ⟦⟧ ⟦⟧|false ⟦⟧ ⟦⟧"
     diagnostics:
-        - { level: warning, marks: <boolean>true</boolean> }
-        - { level: warning, marks: <boolean>false</boolean> }
-        - { level: warning, marks: <boolean>true</boolean> }
-        - { level: warning, marks: <boolean>true</boolean> }
-        - { level: warning, marks: $a }
-        - { level: warning, marks: $b }
+        - { level: error, marks: <boolean>true</boolean> }
+        - { level: error, marks: <boolean>false</boolean> }
+        - { level: error, marks: <boolean>true</boolean> }
+        - { level: error, marks: <boolean>true</boolean> }
+        - { level: error, marks: $a }
+        - { level: error, marks: $b }
 expectedFailures:
     js:
-        ref: "#2854"
-        reason: "false, with no warning"
+        ref: "#3311, #2854"
+        reason: "no error, and no error box; false, with no warning"
         fails:
-            - 'after the load: no warning at "<boolean>true</boolean>"'
-            - 'after the load: no warning at "<boolean>false</boolean>"'
-            - 'after the load: no warning at "$a"'
-            - 'after the load: no warning at "$b"'
+            - 'after the load: shows'
+            - 'no error at "<boolean>true</boolean>"'
+            - 'no error at "<boolean>false</boolean>"'
+            - 'no error at "$a"'
+            - 'no error at "$b"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "<boolean>true</boolean>"'
+            - 'no error at "<boolean>false</boolean>"'
+            - 'no error at "$a"'
+            - 'no error at "$b"'
+            - 'unexpected warning doenet-w0203 at "<boolean>true</boolean>"'
+            - 'unexpected warning doenet-w0203 at "<boolean>false</boolean>"'
+            - 'unexpected warning doenet-w0203 at "$a"'
+            - 'unexpected warning doenet-w0203 at "$b"'
 ```
 
 ```yaml case
-name: two booleans with nothing between them compared with a value make the comparison false, with the same warnings
+name: two booleans with nothing between them compared with a value make the comparison false, with the same errors
 doenetML: |
     <boolean name="a">true</boolean><boolean name="b">false</boolean><boolean name="f">false</boolean>
     <p><boolean>$a$b = true</boolean>|<boolean>$a$b = false</boolean>|<boolean>$f$f = false</boolean>|<boolean>$a$a = true</boolean></p>
 expect:
-    shows: "true false false false|false|false|false"
+    shows: "true false false false ⟦⟧ ⟦⟧|false ⟦⟧ ⟦⟧|false ⟦⟧ ⟦⟧|false ⟦⟧ ⟦⟧"
     diagnostics:
-        - { level: warning, marks: $a }
-        - { level: warning, marks: $b }
-        - { level: warning, marks: $a }
-        - { level: warning, marks: $b }
-        - { level: warning, marks: $f }
-        - { level: warning, marks: $f }
-        - { level: warning, marks: $a }
-        - { level: warning, marks: $a }
+        - { level: error, marks: $a }
+        - { level: error, marks: $b }
+        - { level: error, marks: $a }
+        - { level: error, marks: $b }
+        - { level: error, marks: $f }
+        - { level: error, marks: $f }
+        - { level: error, marks: $a }
+        - { level: error, marks: $a }
 expectedFailures:
     js:
-        ref: "#4393, #2854"
-        reason: "true, with no warning"
+        ref: "#3311, #4393, #2854"
+        reason: "no error, and no error box; true, with no warning"
         fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "$a"'
-            - 'after the load: no warning at "$b"'
-            - 'after the load: no warning at "$f"'
+            - 'after the load: shows'
+            - 'no error at "$a"'
+            - 'no error at "$b"'
+            - 'no error at "$f"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$a"'
+            - 'no error at "$b"'
+            - 'no error at "$f"'
+            - 'unexpected warning doenet-w0203 at "$a"'
+            - 'unexpected warning doenet-w0203 at "$b"'
+            - 'unexpected warning doenet-w0203 at "$f"'
 ```
 
 ### boolean.logic: `not`, `and` and `or`, with brackets; a comparison groups first, then `not`, then `and`, then `or`
@@ -196,7 +221,11 @@ expect: { shows: "true|false|false|true|true|false|true" }
 expressions: `=` holds when they are equal as expressions, whatever the form they are written in
 (`xy = x*y`, `x+x = 2x`, `(x+1)^2 = x^2+2x+1`, a relation and an equivalent one), and `!=` when `=`
 doesn't. Functions in them are evaluated (`mod`, `floor`, `abs`, `cos`), and a symbol written with
-arguments is a function of them, so `(f(a)-g(b))(x)` equals `(g(b)-f(a))(-x)`. A math or a number
+arguments is a function of them, so `(f(a)-g(b))(x)` equals `(g(b)-f(a))(-x)`. `sin^(-1)(x)`
+is `arcsin(x)`, not `1/sin(x)`, and `sin^2(x)` is `sin(x)^2`, but with a letter for the function
+`f^2(x)` isn't `f(x)^2`. A vector with an arrow, `vec(x)`, isn't `x`. A percent and a
+number of degrees are the numbers they stand for (`50% = 0.5`, `90 deg = pi/2`), and an amount of
+dollars is no plain number (`$5 = $3+$2`, but `$5` isn't 5). A math or a number
 written in the content, or read by reference, is an operand (VALUES-1.5, VALUES-1.1), and a number
 compares with a math by its value: `<number>5</number> = <math>5</math>` holds. A comparison follows
 the values it reads as they change. `NaN`, a number with no value (VALUES-1.1), equals nothing,
@@ -325,13 +354,14 @@ expectedFailures:
 
 ### boolean.compare-text: a text compares as text, exactly
 
-**Statement.** In a comparison with a text on one side, the other side is read as a text too: plain
-text written there is a text of its characters as written, even where it reads as an expression, so
+**Statement.** In a comparison by `=`, `!=` or a membership with a text on one side, the other side
+is read as a text too: plain text written there is a text of its characters as written, even where it reads as an expression, so
 `$t = 1` holds when the text `t` is `1`, `<text>true</text> = true` and `<text>2x</text> = 2x`
 hold, and `<text>2 x</text> = 2x` and `<text>x+1</text> = x + 1` don't. Two texts are equal when they are the same characters, letter
 case included, compared without the spaces at their ends, each run of spaces one space (VALUES-2.10); `!=`
 holds exactly when `=` doesn't, whatever the two sides are, a text and a math or a number among
-them. Ordering a text against a number never holds (VALUES-1.4). Texts written side
+them. In an ordering, plain text on the other side is a math (`$t > 2`), and a text against a
+number or a math never holds, an error (VALUES-1.4). Texts written side
 by side on one side of a comparison are one text, joined as written, as a `<text>`'s content is:
 `<text>hello</text> <text>there</text>` is `hello there`, and `<text>hello</text><text>there</text>`
 is `hellothere`. A text is one value, never split at commas: it equals a list of texts only when the
@@ -554,9 +584,10 @@ expectedFailures:
 ### boolean.written-blanks: a blank written in a comparison follows the `<math>` rule
 
 **Statement.** The sides of a comparison of maths are maths, so a blank written in one follows
-math.display-blanks. An operator written with nothing on one side (`2+ = 3`, `/a = /a`) is likely a
-typo: a warning, at the `<boolean>` when it is written there, or at the `<math>` it is written in. A
-leading subscript or superscript, as in the isotope `_6^14C`, is not such an operator: it gets no
+math.display-blanks. An operator written within a side with nothing beside it (`2+ = 3`, `/a = /a`)
+is likely a typo (a comparison sign, an `and` or an `or` with nothing beside it doesn't parse:
+boolean.content): a warning, at the `<boolean>` when it is written there, or at the `<math>` it is
+written in. A leading subscript or superscript, as in the isotope `_6^14C`, is not such an operator: it gets no
 warning, though the side holds a blank before it. An
 empty pair of brackets (`() = 1`, `() = ()`) is a blank written on purpose, with no diagnostic:
 `matchBlanks` gives it a meaning (boolean.match-blanks). Either way the side holds a blank, so the
@@ -610,7 +641,11 @@ expectedFailures:
 ### boolean.symbolic-equality: `symbolicEquality` compares as written, and `simplifyOnCompare` and `expandOnCompare` say what is done first
 
 **Statement.** With `symbolicEquality`, two maths are equal only when they are written the same, so
-`x+x = 2x` and `y+x = x+y` don't hold; a reference read in one is its value written there
+`x+x = 2x` and `y+x = x+y` don't hold. Some ways to write one thing count as the same, such as
+`sin^(-1)(x)` and `arcsin(x)`, `sin^2(x)` and `sin(x)^2`, `nCr(m,n)` and `binom(m,n)`, a difference and the sum with
+the negative (`7-5` and `7+(-5)`), `angle ABC` and `angle(A,B,C)`, an angle or a line segment named from
+either end, an integral with `dx` before or after its integrand, and a tuple
+and the vector or the interval it may be (math.simplify). A reference read in one is its value written there
 (VALUES-1.1), so `-$n` where `n` is `-5` is `-(-5)`, not `5`. `simplifyOnCompare` says what is
 simplified on both sides first: `full` (also written as the attribute alone, or `true`) simplifies
 them, `numbers` combines their numbers and puts their terms in order, `numbersPreserveOrder`
@@ -641,6 +676,358 @@ name: expandOnCompare expands first
 doenetML: |
     <p><boolean symbolicEquality>(x+1)^2 = x^2+2x+1</boolean>|<boolean symbolicEquality simplifyOnCompare>(x+1)^2 = x^2+2x+1</boolean>|<boolean symbolicEquality expandOnCompare>(x+1)^2 = x^2+2x+1</boolean>|<boolean symbolicEquality expandOnCompare>(x+1)(x+2) = x^2+3x+2</boolean>|<boolean symbolicEquality expandOnCompare>(x+1)^2 = x^2+2x+2</boolean>|<boolean symbolicEquality simplifyOnCompare>x^2+x+x+1 = x^2+2x+1</boolean></p>
 expect: { shows: "false|false|true|true|false|true" }
+```
+
+```yaml case
+name: integrals are equal with dx before or after the integrand, and not with another integrand or other limits
+principle: boolean.compare
+doenetML: |
+    <p name="p78"><boolean>int f(x) dx = int dx f(x)</boolean> <boolean symbolicEquality>int f(x) dx = int dx f(x)</boolean> <boolean symbolicEquality simplifyOnCompare>int f(x) dx = int dx f(x)</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>int f(x) dx = int dx f(x)</boolean></p>
+    <p name="p79"><boolean><math>int f(x) dx</math> = <math>int dx f(x)</math></boolean> <boolean symbolicEquality><math>int f(x) dx</math> = <math>int dx f(x)</math></boolean> <boolean symbolicEquality simplifyOnCompare><math>int f(x) dx</math> = <math>int dx f(x)</math></boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare><math>int f(x) dx</math> = <math>int dx f(x)</math></boolean></p>
+    <p name="p80"><boolean>int f(x) dx = <math>int dx f(x)</math></boolean> <boolean symbolicEquality>int f(x) dx = <math>int dx f(x)</math></boolean> <boolean symbolicEquality simplifyOnCompare>int f(x) dx = <math>int dx f(x)</math></boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>int f(x) dx = <math>int dx f(x)</math></boolean></p>
+    <p name="p81"><boolean><math>int f(x) dx</math> = int dx f(x)</boolean> <boolean symbolicEquality><math>int f(x) dx</math> = int dx f(x)</boolean> <boolean symbolicEquality simplifyOnCompare><math>int f(x) dx</math> = int dx f(x)</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare><math>int f(x) dx</math> = int dx f(x)</boolean></p>
+    <p name="p82"><boolean>int f(x,y) dxdy = int dxdy f(x,y)</boolean> <boolean symbolicEquality>int f(x,y) dxdy = int dxdy f(x,y)</boolean> <boolean symbolicEquality simplifyOnCompare>int f(x,y) dxdy = int dxdy f(x,y)</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>int f(x,y) dxdy = int dxdy f(x,y)</boolean></p>
+    <p name="p83"><boolean><math>int f(x,y) dxdy</math> = <math>int dxdy f(x,y)</math></boolean> <boolean symbolicEquality><math>int f(x,y) dxdy</math> = <math>int dxdy f(x,y)</math></boolean> <boolean symbolicEquality simplifyOnCompare><math>int f(x,y) dxdy</math> = <math>int dxdy f(x,y)</math></boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare><math>int f(x,y) dxdy</math> = <math>int dxdy f(x,y)</math></boolean></p>
+    <p name="p84"><boolean>int f(x,y) dxdy = <math>int dxdy f(x,y)</math></boolean> <boolean symbolicEquality>int f(x,y) dxdy = <math>int dxdy f(x,y)</math></boolean> <boolean symbolicEquality simplifyOnCompare>int f(x,y) dxdy = <math>int dxdy f(x,y)</math></boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>int f(x,y) dxdy = <math>int dxdy f(x,y)</math></boolean></p>
+    <p name="p85"><boolean><math>int f(x,y) dxdy</math> = int dxdy f(x,y)</boolean> <boolean symbolicEquality><math>int f(x,y) dxdy</math> = int dxdy f(x,y)</boolean> <boolean symbolicEquality simplifyOnCompare><math>int f(x,y) dxdy</math> = int dxdy f(x,y)</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare><math>int f(x,y) dxdy</math> = int dxdy f(x,y)</boolean></p>
+    <p name="p86"><boolean>int (x*x + x + x - x^2/3) dx = int (2x^2/3 + 2x) dx</boolean> <boolean symbolicEquality>int (x*x + x + x - x^2/3) dx = int (2x^2/3 + 2x) dx</boolean> <boolean symbolicEquality simplifyOnCompare>int (x*x + x + x - x^2/3) dx = int (2x^2/3 + 2x) dx</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>int (x*x + x + x - x^2/3) dx = int (2x^2/3 + 2x) dx</boolean></p>
+    <p name="p87"><boolean>int_a^b f(x) dx = int_a^b dx f(x)</boolean> <boolean symbolicEquality>int_a^b f(x) dx = int_a^b dx f(x)</boolean> <boolean symbolicEquality simplifyOnCompare>int_a^b f(x) dx = int_a^b dx f(x)</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>int_a^b f(x) dx = int_a^b dx f(x)</boolean></p>
+    <p name="p88"><boolean><math>int_a^b f(x) dx</math> = <math>int_a^b dx f(x)</math></boolean> <boolean symbolicEquality><math>int_a^b f(x) dx</math> = <math>int_a^b dx f(x)</math></boolean> <boolean symbolicEquality simplifyOnCompare><math>int_a^b f(x) dx</math> = <math>int_a^b dx f(x)</math></boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare><math>int_a^b f(x) dx</math> = <math>int_a^b dx f(x)</math></boolean></p>
+    <p name="p89"><boolean>int_a^b f(x) dx = <math>int_a^b dx f(x)</math></boolean> <boolean symbolicEquality>int_a^b f(x) dx = <math>int_a^b dx f(x)</math></boolean> <boolean symbolicEquality simplifyOnCompare>int_a^b f(x) dx = <math>int_a^b dx f(x)</math></boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>int_a^b f(x) dx = <math>int_a^b dx f(x)</math></boolean></p>
+    <p name="p90"><boolean><math>int_a^b f(x) dx</math> = int_a^b dx f(x)</boolean> <boolean symbolicEquality><math>int_a^b f(x) dx</math> = int_a^b dx f(x)</boolean> <boolean symbolicEquality simplifyOnCompare><math>int_a^b f(x) dx</math> = int_a^b dx f(x)</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare><math>int_a^b f(x) dx</math> = int_a^b dx f(x)</boolean></p>
+    <p name="p91"><boolean>int_a f(x) dx = int_a dx f(x)</boolean> <boolean symbolicEquality>int_a f(x) dx = int_a dx f(x)</boolean> <boolean symbolicEquality simplifyOnCompare>int_a f(x) dx = int_a dx f(x)</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>int_a f(x) dx = int_a dx f(x)</boolean></p>
+    <p name="p92"><boolean><math>int_a f(x) dx</math> = <math>int_a dx f(x)</math></boolean> <boolean symbolicEquality><math>int_a f(x) dx</math> = <math>int_a dx f(x)</math></boolean> <boolean symbolicEquality simplifyOnCompare><math>int_a f(x) dx</math> = <math>int_a dx f(x)</math></boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare><math>int_a f(x) dx</math> = <math>int_a dx f(x)</math></boolean></p>
+    <p name="p93"><boolean>int_a f(x) dx = <math>int_a dx f(x)</math></boolean> <boolean symbolicEquality>int_a f(x) dx = <math>int_a dx f(x)</math></boolean> <boolean symbolicEquality simplifyOnCompare>int_a f(x) dx = <math>int_a dx f(x)</math></boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>int_a f(x) dx = <math>int_a dx f(x)</math></boolean></p>
+    <p name="p94"><boolean><math>int_a f(x) dx</math> = int_a dx f(x)</boolean> <boolean symbolicEquality><math>int_a f(x) dx</math> = int_a dx f(x)</boolean> <boolean symbolicEquality simplifyOnCompare><math>int_a f(x) dx</math> = int_a dx f(x)</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare><math>int_a f(x) dx</math> = int_a dx f(x)</boolean></p>
+    <p name="p95"><boolean>int_(a+a)^(b*b) x*x*x dx = int_(2a)^(b^2) x^3dx</boolean> <boolean symbolicEquality>int_(a+a)^(b*b) x*x*x dx = int_(2a)^(b^2) x^3dx</boolean> <boolean symbolicEquality simplifyOnCompare>int_(a+a)^(b*b) x*x*x dx = int_(2a)^(b^2) x^3dx</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>int_(a+a)^(b*b) x*x*x dx = int_(2a)^(b^2) x^3dx</boolean></p>
+    <p name="p96"><boolean>int f(x) dx = int_a^b f(x) dx</boolean> <boolean symbolicEquality>int f(x) dx = int_a^b f(x) dx</boolean> <boolean symbolicEquality simplifyOnCompare>int f(x) dx = int_a^b f(x) dx</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>int f(x) dx = int_a^b f(x) dx</boolean></p>
+    <p name="p97"><boolean>int x^2 dx = int x^3 dx</boolean> <boolean symbolicEquality>int x^2 dx = int x^3 dx</boolean> <boolean symbolicEquality simplifyOnCompare>int x^2 dx = int x^3 dx</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>int x^2 dx = int x^3 dx</boolean></p>
+    <p name="p98"><boolean>int_a^b f(x) dx = int_c^d f(x) dx</boolean> <boolean symbolicEquality>int_a^b f(x) dx = int_c^d f(x) dx</boolean> <boolean symbolicEquality simplifyOnCompare>int_a^b f(x) dx = int_c^d f(x) dx</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>int_a^b f(x) dx = int_c^d f(x) dx</boolean></p>
+    <p name="p99"><boolean>int_a^b x^2 dx = int_a^b x^3 dx</boolean> <boolean symbolicEquality>int_a^b x^2 dx = int_a^b x^3 dx</boolean> <boolean symbolicEquality simplifyOnCompare>int_a^b x^2 dx = int_a^b x^3 dx</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>int_a^b x^2 dx = int_a^b x^3 dx</boolean></p>
+expect:
+    # each line: equal; as written; simplified first; and expanded too
+    showsOf:
+        - { name: p78, shows: "true true true true" }
+        - { name: p79, shows: "true true true true" }
+        - { name: p80, shows: "true true true true" }
+        - { name: p81, shows: "true true true true" }
+        - { name: p82, shows: "true true true true" }
+        - { name: p83, shows: "true true true true" }
+        - { name: p84, shows: "true true true true" }
+        - { name: p85, shows: "true true true true" }
+        - { name: p86, shows: "true false true true" }
+        - { name: p87, shows: "true true true true" }
+        - { name: p88, shows: "true true true true" }
+        - { name: p89, shows: "true true true true" }
+        - { name: p90, shows: "true true true true" }
+        - { name: p91, shows: "true true true true" }
+        - { name: p92, shows: "true true true true" }
+        - { name: p93, shows: "true true true true" }
+        - { name: p94, shows: "true true true true" }
+        - { name: p95, shows: "true false true true" }
+        - { name: p96, shows: "false false false false" }
+        - { name: p97, shows: "false false false false" }
+        - { name: p98, shows: "false false false false" }
+        - { name: p99, shows: "false false false false" }
+```
+
+```yaml case
+name: a tuple equals a vector and an interval, sums and multiples of vectors are worked out, and a vector is no interval
+principle: boolean.compare
+doenetML: |
+    <p name="p40"><boolean><math format="latex">\langle a,b\rangle</math> = (a,b)</boolean> <boolean symbolicEquality><math format="latex">\langle a,b\rangle</math> = (a,b)</boolean> <boolean symbolicEquality simplifyOnCompare><math format="latex">\langle a,b\rangle</math> = (a,b)</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare><math format="latex">\langle a,b\rangle</math> = (a,b)</boolean></p>
+    <p name="p41"><boolean><math format="latex">\langle a,b\rangle</math> = <math createVectors>(a,b)</math></boolean> <boolean symbolicEquality><math format="latex">\langle a,b\rangle</math> = <math createVectors>(a,b)</math></boolean> <boolean symbolicEquality simplifyOnCompare><math format="latex">\langle a,b\rangle</math> = <math createVectors>(a,b)</math></boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare><math format="latex">\langle a,b\rangle</math> = <math createVectors>(a,b)</math></boolean></p>
+    <p name="p42"><boolean>(a,b) = <math createVectors>(a,b)</math></boolean> <boolean symbolicEquality>(a,b) = <math createVectors>(a,b)</math></boolean> <boolean symbolicEquality simplifyOnCompare>(a,b) = <math createVectors>(a,b)</math></boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>(a,b) = <math createVectors>(a,b)</math></boolean></p>
+    <p name="p43"><boolean>c <math format="latex">\langle a,b\rangle</math> = (ac,bc)</boolean> <boolean symbolicEquality>c <math format="latex">\langle a,b\rangle</math> = (ac,bc)</boolean> <boolean symbolicEquality simplifyOnCompare>c <math format="latex">\langle a,b\rangle</math> = (ac,bc)</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>c <math format="latex">\langle a,b\rangle</math> = (ac,bc)</boolean></p>
+    <p name="p44"><boolean><math format="latex">\langle ac,bc\rangle</math> = <math createVectors>c(a,b)</math></boolean> <boolean symbolicEquality><math format="latex">\langle ac,bc\rangle</math> = <math createVectors>c(a,b)</math></boolean> <boolean symbolicEquality simplifyOnCompare><math format="latex">\langle ac,bc\rangle</math> = <math createVectors>c(a,b)</math></boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare><math format="latex">\langle ac,bc\rangle</math> = <math createVectors>c(a,b)</math></boolean></p>
+    <p name="p45"><boolean>c(a,b) = <math createVectors>(ac,bc)</math></boolean> <boolean symbolicEquality>c(a,b) = <math createVectors>(ac,bc)</math></boolean> <boolean symbolicEquality simplifyOnCompare>c(a,b) = <math createVectors>(ac,bc)</math></boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>c(a,b) = <math createVectors>(ac,bc)</math></boolean></p>
+    <p name="p46"><boolean><math format="latex">\langle a,b\rangle</math> + <math createVectors>(c,d)</math> = (a+c,b+d)</boolean> <boolean symbolicEquality><math format="latex">\langle a,b\rangle</math> + <math createVectors>(c,d)</math> = (a+c,b+d)</boolean> <boolean symbolicEquality simplifyOnCompare><math format="latex">\langle a,b\rangle</math> + <math createVectors>(c,d)</math> = (a+c,b+d)</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare><math format="latex">\langle a,b\rangle</math> + <math createVectors>(c,d)</math> = (a+c,b+d)</boolean></p>
+    <p name="p47"><boolean><math format="latex">\langle a+c,b+d\rangle</math> = <math createVectors>(a,b)</math> + (c,d)</boolean> <boolean symbolicEquality><math format="latex">\langle a+c,b+d\rangle</math> = <math createVectors>(a,b)</math> + (c,d)</boolean> <boolean symbolicEquality simplifyOnCompare><math format="latex">\langle a+c,b+d\rangle</math> = <math createVectors>(a,b)</math> + (c,d)</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare><math format="latex">\langle a+c,b+d\rangle</math> = <math createVectors>(a,b)</math> + (c,d)</boolean></p>
+    <p name="p48"><boolean><math format="latex">\langle a,b\rangle</math> + (c,d) = <math createVectors>(a+c,b+d)</math></boolean> <boolean symbolicEquality><math format="latex">\langle a,b\rangle</math> + (c,d) = <math createVectors>(a+c,b+d)</math></boolean> <boolean symbolicEquality simplifyOnCompare><math format="latex">\langle a,b\rangle</math> + (c,d) = <math createVectors>(a+c,b+d)</math></boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare><math format="latex">\langle a,b\rangle</math> + (c,d) = <math createVectors>(a+c,b+d)</math></boolean></p>
+    <p name="p49"><boolean><math format="latex">\langle a,b\rangle</math> = <math createIntervals>(a,b)</math></boolean> <boolean symbolicEquality><math format="latex">\langle a,b\rangle</math> = <math createIntervals>(a,b)</math></boolean> <boolean symbolicEquality simplifyOnCompare><math format="latex">\langle a,b\rangle</math> = <math createIntervals>(a,b)</math></boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare><math format="latex">\langle a,b\rangle</math> = <math createIntervals>(a,b)</math></boolean></p>
+    <p name="p50"><boolean><math createVectors>(a,b)</math> = <math createIntervals>(a,b)</math></boolean> <boolean symbolicEquality><math createVectors>(a,b)</math> = <math createIntervals>(a,b)</math></boolean> <boolean symbolicEquality simplifyOnCompare><math createVectors>(a,b)</math> = <math createIntervals>(a,b)</math></boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare><math createVectors>(a,b)</math> = <math createIntervals>(a,b)</math></boolean></p>
+    <p name="p116"><boolean><math createIntervals>(1,2) union (3,4)</math> = <math>(1,2) union (3,4)</math></boolean> <boolean symbolicEquality><math createIntervals>(1,2) union (3,4)</math> = <math>(1,2) union (3,4)</math></boolean> <boolean symbolicEquality simplifyOnCompare><math createIntervals>(1,2) union (3,4)</math> = <math>(1,2) union (3,4)</math></boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare><math createIntervals>(1,2) union (3,4)</math> = <math>(1,2) union (3,4)</math></boolean></p>
+    <p name="p117"><boolean><math createIntervals>(1,2) union [3,4]</math> = <math>(1,2) union [3,4]</math></boolean> <boolean symbolicEquality><math createIntervals>(1,2) union [3,4]</math> = <math>(1,2) union [3,4]</math></boolean> <boolean symbolicEquality simplifyOnCompare><math createIntervals>(1,2) union [3,4]</math> = <math>(1,2) union [3,4]</math></boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare><math createIntervals>(1,2) union [3,4]</math> = <math>(1,2) union [3,4]</math></boolean></p>
+expect:
+    # each line: equal; as written; simplified first; and expanded too
+    showsOf:
+        - { name: p40, shows: "true true true true" }
+        - { name: p41, shows: "true true true true" }
+        - { name: p42, shows: "true true true true" }
+        - { name: p43, shows: "true false true true" }
+        - { name: p44, shows: "true false true true" }
+        - { name: p45, shows: "true false true true" }
+        - { name: p46, shows: "true false true true" }
+        - { name: p47, shows: "true false true true" }
+        - { name: p48, shows: "true false true true" }
+        - { name: p49, shows: "false false false false" }
+        - { name: p50, shows: "false false false false" }
+        - { name: p116, shows: "true true true true" }
+        - { name: p117, shows: "true true true true" }
+```
+
+```yaml case
+name: matrices are added and multiplied when they are simplified
+principle: boolean.compare
+doenetML: |
+    <p name="p51"><boolean><math><matrix><row>a b</row><row>c d</row></matrix>n</math> = <math><matrix><row>an bn</row><row>cn dn</row></matrix></math></boolean> <boolean symbolicEquality><math><matrix><row>a b</row><row>c d</row></matrix>n</math> = <math><matrix><row>an bn</row><row>cn dn</row></matrix></math></boolean> <boolean symbolicEquality simplifyOnCompare><math><matrix><row>a b</row><row>c d</row></matrix>n</math> = <math><matrix><row>an bn</row><row>cn dn</row></matrix></math></boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare><math><matrix><row>a b</row><row>c d</row></matrix>n</math> = <math><matrix><row>an bn</row><row>cn dn</row></matrix></math></boolean></p>
+    <p name="p52"><boolean><math><matrix><row>a b</row><row>c d</row></matrix> + <matrix><row>w x</row><row>y z</row></matrix></math> = <math><matrix><row>a+w b+x</row><row>c+y d+z</row></matrix></math></boolean> <boolean symbolicEquality><math><matrix><row>a b</row><row>c d</row></matrix> + <matrix><row>w x</row><row>y z</row></matrix></math> = <math><matrix><row>a+w b+x</row><row>c+y d+z</row></matrix></math></boolean> <boolean symbolicEquality simplifyOnCompare><math><matrix><row>a b</row><row>c d</row></matrix> + <matrix><row>w x</row><row>y z</row></matrix></math> = <math><matrix><row>a+w b+x</row><row>c+y d+z</row></matrix></math></boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare><math><matrix><row>a b</row><row>c d</row></matrix> + <matrix><row>w x</row><row>y z</row></matrix></math> = <math><matrix><row>a+w b+x</row><row>c+y d+z</row></matrix></math></boolean></p>
+expect:
+    # each line: equal; as written; simplified first; and expanded too
+    showsOf:
+        - { name: p51, shows: "true false true true" }
+        - { name: p52, shows: "true false true true" }
+```
+
+```yaml case
+name: angles and line segments are the same named from either end
+principle: boolean.compare
+doenetML: |
+    <p name="p53"><boolean>angle ABC = angle CBA</boolean> <boolean symbolicEquality>angle ABC = angle CBA</boolean> <boolean symbolicEquality simplifyOnCompare>angle ABC = angle CBA</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>angle ABC = angle CBA</boolean></p>
+    <p name="p54"><boolean>angle(A,B,C) = angle(C,B,A)</boolean> <boolean symbolicEquality>angle(A,B,C) = angle(C,B,A)</boolean> <boolean symbolicEquality simplifyOnCompare>angle(A,B,C) = angle(C,B,A)</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>angle(A,B,C) = angle(C,B,A)</boolean></p>
+    <p name="p55"><boolean>angle A'B'C' = angle C'B'A'</boolean> <boolean symbolicEquality>angle A'B'C' = angle C'B'A'</boolean> <boolean symbolicEquality simplifyOnCompare>angle A'B'C' = angle C'B'A'</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>angle A'B'C' = angle C'B'A'</boolean></p>
+    <p name="p56"><boolean>angle ABC = angle(A,B,C)</boolean> <boolean symbolicEquality>angle ABC = angle(A,B,C)</boolean> <boolean symbolicEquality simplifyOnCompare>angle ABC = angle(A,B,C)</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>angle ABC = angle(A,B,C)</boolean></p>
+    <p name="p57"><boolean><math>angle ABC</math> = <math>angle(A,B,C)</math></boolean> <boolean symbolicEquality><math>angle ABC</math> = <math>angle(A,B,C)</math></boolean> <boolean symbolicEquality simplifyOnCompare><math>angle ABC</math> = <math>angle(A,B,C)</math></boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare><math>angle ABC</math> = <math>angle(A,B,C)</math></boolean></p>
+    <p name="p58"><boolean>angle A'B'C' = angle(A',B',C')</boolean> <boolean symbolicEquality>angle A'B'C' = angle(A',B',C')</boolean> <boolean symbolicEquality simplifyOnCompare>angle A'B'C' = angle(A',B',C')</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>angle A'B'C' = angle(A',B',C')</boolean></p>
+    <p name="p59"><boolean>angle A B C = angle(A,B,C)</boolean> <boolean symbolicEquality>angle A B C = angle(A,B,C)</boolean> <boolean symbolicEquality simplifyOnCompare>angle A B C = angle(A,B,C)</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>angle A B C = angle(A,B,C)</boolean></p>
+    <p name="p60"><boolean>angle ABC = angle ACB</boolean> <boolean symbolicEquality>angle ABC = angle ACB</boolean> <boolean symbolicEquality simplifyOnCompare>angle ABC = angle ACB</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>angle ABC = angle ACB</boolean></p>
+    <p name="p61"><boolean>angle ABC = angle A'B'C'</boolean> <boolean symbolicEquality>angle ABC = angle A'B'C'</boolean> <boolean symbolicEquality simplifyOnCompare>angle ABC = angle A'B'C'</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>angle ABC = angle A'B'C'</boolean></p>
+    <p name="p62"><boolean>angle(A,B,C) = angle (A,C,B)</boolean> <boolean symbolicEquality>angle(A,B,C) = angle (A,C,B)</boolean> <boolean symbolicEquality simplifyOnCompare>angle(A,B,C) = angle (A,C,B)</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>angle(A,B,C) = angle (A,C,B)</boolean></p>
+    <p name="p63"><boolean>angle(A,B,C) = angle (A',B',C')</boolean> <boolean symbolicEquality>angle(A,B,C) = angle (A',B',C')</boolean> <boolean symbolicEquality simplifyOnCompare>angle(A,B,C) = angle (A',B',C')</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>angle(A,B,C) = angle (A',B',C')</boolean></p>
+    <p name="p105"><boolean>linesegment(A,B) = linesegment(B,A)</boolean> <boolean symbolicEquality>linesegment(A,B) = linesegment(B,A)</boolean> <boolean symbolicEquality simplifyOnCompare>linesegment(A,B) = linesegment(B,A)</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>linesegment(A,B) = linesegment(B,A)</boolean></p>
+expect:
+    # each line: equal; as written; simplified first; and expanded too
+    showsOf:
+        - { name: p53, shows: "true true true true" }
+        - { name: p54, shows: "true true true true" }
+        - { name: p55, shows: "true true true true" }
+        - { name: p56, shows: "true true true true" }
+        - { name: p57, shows: "true true true true" }
+        - { name: p58, shows: "true true true true" }
+        - { name: p59, shows: "true true true true" }
+        - { name: p60, shows: "false false false false" }
+        - { name: p61, shows: "false false false false" }
+        - { name: p62, shows: "false false false false" }
+        - { name: p63, shows: "false false false false" }
+        - { name: p105, shows: "true true true true" }
+```
+
+```yaml case
+name: percents, degrees and dollars are what they stand for, and not the plain number
+principle: boolean.compare
+doenetML: |
+    <p name="p64"><boolean>90 deg = pi/2</boolean> <boolean symbolicEquality>90 deg = pi/2</boolean> <boolean symbolicEquality simplifyOnCompare>90 deg = pi/2</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>90 deg = pi/2</boolean></p>
+    <p name="p65"><boolean>50% = 0.5</boolean> <boolean symbolicEquality>50% = 0.5</boolean> <boolean symbolicEquality simplifyOnCompare>50% = 0.5</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>50% = 0.5</boolean></p>
+    <p name="p66"><boolean>$5 = $3+$2</boolean> <boolean symbolicEquality>$5 = $3+$2</boolean> <boolean symbolicEquality simplifyOnCompare>$5 = $3+$2</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>$5 = $3+$2</boolean></p>
+    <p name="p67"><boolean>90 deg = 360 deg - 270 deg</boolean> <boolean symbolicEquality>90 deg = 360 deg - 270 deg</boolean> <boolean symbolicEquality simplifyOnCompare>90 deg = 360 deg - 270 deg</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>90 deg = 360 deg - 270 deg</boolean></p>
+    <p name="p68"><boolean>250% = 50% * 5</boolean> <boolean symbolicEquality>250% = 50% * 5</boolean> <boolean symbolicEquality simplifyOnCompare>250% = 50% * 5</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>250% = 50% * 5</boolean></p>
+    <p name="p69"><boolean>$3 = $12 / 4</boolean> <boolean symbolicEquality>$3 = $12 / 4</boolean> <boolean symbolicEquality simplifyOnCompare>$3 = $12 / 4</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>$3 = $12 / 4</boolean></p>
+    <p name="p70"><boolean>sin(45 deg) = 1/sqrt(2)</boolean> <boolean symbolicEquality>sin(45 deg) = 1/sqrt(2)</boolean> <boolean symbolicEquality simplifyOnCompare>sin(45 deg) = 1/sqrt(2)</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>sin(45 deg) = 1/sqrt(2)</boolean></p>
+    <p name="p71"><boolean>x% = x/100</boolean> <boolean symbolicEquality>x% = x/100</boolean> <boolean symbolicEquality simplifyOnCompare>x% = x/100</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>x% = x/100</boolean></p>
+    <p name="p72"><boolean>x deg = pi x/180</boolean> <boolean symbolicEquality>x deg = pi x/180</boolean> <boolean symbolicEquality simplifyOnCompare>x deg = pi x/180</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>x deg = pi x/180</boolean></p>
+    <p name="p73"><boolean>(3x)% = x% 3</boolean> <boolean symbolicEquality>(3x)% = x% 3</boolean> <boolean symbolicEquality simplifyOnCompare>(3x)% = x% 3</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>(3x)% = x% 3</boolean></p>
+    <p name="p74"><boolean>90 deg = 90</boolean> <boolean symbolicEquality>90 deg = 90</boolean> <boolean symbolicEquality simplifyOnCompare>90 deg = 90</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>90 deg = 90</boolean></p>
+    <p name="p75"><boolean>50% = 50</boolean> <boolean symbolicEquality>50% = 50</boolean> <boolean symbolicEquality simplifyOnCompare>50% = 50</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>50% = 50</boolean></p>
+    <p name="p76"><boolean>360 deg = 0 deg</boolean> <boolean symbolicEquality>360 deg = 0 deg</boolean> <boolean symbolicEquality simplifyOnCompare>360 deg = 0 deg</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>360 deg = 0 deg</boolean></p>
+    <p name="p77"><boolean>$5 = 5</boolean> <boolean symbolicEquality>$5 = 5</boolean> <boolean symbolicEquality simplifyOnCompare>$5 = 5</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>$5 = 5</boolean></p>
+expect:
+    # each line: equal; as written; simplified first; and expanded too
+    showsOf:
+        - { name: p64, shows: "true false false false" }
+        - { name: p65, shows: "true false false false" }
+        - { name: p66, shows: "true false true true" }
+        - { name: p67, shows: "true false true true" }
+        - { name: p68, shows: "true false true true" }
+        - { name: p69, shows: "true false true true" }
+        - { name: p70, shows: "true false false false" }
+        - { name: p71, shows: "true false false false" }
+        - { name: p72, shows: "true false false false" }
+        - { name: p73, shows: "true false true true" }
+        - { name: p74, shows: "false false false false" }
+        - { name: p75, shows: "false false false false" }
+        - { name: p76, shows: "false false false false" }
+        - { name: p77, shows: "false false false false" }
+expectedFailures:
+    cells:
+        ref: "#5576"
+        reason: "$5 = 5 is true"
+        fails:
+            - 'after the load: p77 shows'
+```
+
+```yaml case
+name: an inverse function by either of its names, and a power of a function written on its name
+principle: boolean.compare
+doenetML: |
+    <p name="p0"><boolean>sin^(-1)(x) = arcsin(x)</boolean> <boolean symbolicEquality>sin^(-1)(x) = arcsin(x)</boolean> <boolean symbolicEquality simplifyOnCompare>sin^(-1)(x) = arcsin(x)</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>sin^(-1)(x) = arcsin(x)</boolean></p>
+    <p name="p1"><boolean>sin^(-1)(x) = asin(x)</boolean> <boolean symbolicEquality>sin^(-1)(x) = asin(x)</boolean> <boolean symbolicEquality simplifyOnCompare>sin^(-1)(x) = asin(x)</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>sin^(-1)(x) = asin(x)</boolean></p>
+    <p name="p2"><boolean>sin^(-1)(1) = pi/2</boolean> <boolean symbolicEquality>sin^(-1)(1) = pi/2</boolean> <boolean symbolicEquality simplifyOnCompare>sin^(-1)(1) = pi/2</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>sin^(-1)(1) = pi/2</boolean></p>
+    <p name="p3"><boolean>cos^(-1)(x) = arccos(x)</boolean> <boolean symbolicEquality>cos^(-1)(x) = arccos(x)</boolean> <boolean symbolicEquality simplifyOnCompare>cos^(-1)(x) = arccos(x)</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>cos^(-1)(x) = arccos(x)</boolean></p>
+    <p name="p4"><boolean>cos^(-1)(x) = acos(x)</boolean> <boolean symbolicEquality>cos^(-1)(x) = acos(x)</boolean> <boolean symbolicEquality simplifyOnCompare>cos^(-1)(x) = acos(x)</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>cos^(-1)(x) = acos(x)</boolean></p>
+    <p name="p5"><boolean>cos^(-1)(1) = 0</boolean> <boolean symbolicEquality>cos^(-1)(1) = 0</boolean> <boolean symbolicEquality simplifyOnCompare>cos^(-1)(1) = 0</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>cos^(-1)(1) = 0</boolean></p>
+    <p name="p6"><boolean>tan^(-1)(x) = arctan(x)</boolean> <boolean symbolicEquality>tan^(-1)(x) = arctan(x)</boolean> <boolean symbolicEquality simplifyOnCompare>tan^(-1)(x) = arctan(x)</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>tan^(-1)(x) = arctan(x)</boolean></p>
+    <p name="p7"><boolean>tan^(-1)(x) = atan(x)</boolean> <boolean symbolicEquality>tan^(-1)(x) = atan(x)</boolean> <boolean symbolicEquality simplifyOnCompare>tan^(-1)(x) = atan(x)</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>tan^(-1)(x) = atan(x)</boolean></p>
+    <p name="p8"><boolean>tan^(-1)(1) = pi/4</boolean> <boolean symbolicEquality>tan^(-1)(1) = pi/4</boolean> <boolean symbolicEquality simplifyOnCompare>tan^(-1)(1) = pi/4</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>tan^(-1)(1) = pi/4</boolean></p>
+    <p name="p9"><boolean>sin^(-1)(x) = sin(x)^(-1)</boolean> <boolean symbolicEquality>sin^(-1)(x) = sin(x)^(-1)</boolean> <boolean symbolicEquality simplifyOnCompare>sin^(-1)(x) = sin(x)^(-1)</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>sin^(-1)(x) = sin(x)^(-1)</boolean></p>
+    <p name="p10"><boolean>cos^(-1)(x) = cos(x)^(-1)</boolean> <boolean symbolicEquality>cos^(-1)(x) = cos(x)^(-1)</boolean> <boolean symbolicEquality simplifyOnCompare>cos^(-1)(x) = cos(x)^(-1)</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>cos^(-1)(x) = cos(x)^(-1)</boolean></p>
+    <p name="p11"><boolean>tan^(-1)(x) = tan(x)^(-1)</boolean> <boolean symbolicEquality>tan^(-1)(x) = tan(x)^(-1)</boolean> <boolean symbolicEquality simplifyOnCompare>tan^(-1)(x) = tan(x)^(-1)</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>tan^(-1)(x) = tan(x)^(-1)</boolean></p>
+    <p name="p12"><boolean>sin^2(x) = sin(x)^2</boolean> <boolean symbolicEquality>sin^2(x) = sin(x)^2</boolean> <boolean symbolicEquality simplifyOnCompare>sin^2(x) = sin(x)^2</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>sin^2(x) = sin(x)^2</boolean></p>
+    <p name="p13"><boolean>sin^n(x) = sin(x)^n</boolean> <boolean symbolicEquality>sin^n(x) = sin(x)^n</boolean> <boolean symbolicEquality simplifyOnCompare>sin^n(x) = sin(x)^n</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>sin^n(x) = sin(x)^n</boolean></p>
+    <p name="p14"><boolean>cos^2(x) = cos(x)^2</boolean> <boolean symbolicEquality>cos^2(x) = cos(x)^2</boolean> <boolean symbolicEquality simplifyOnCompare>cos^2(x) = cos(x)^2</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>cos^2(x) = cos(x)^2</boolean></p>
+    <p name="p15"><boolean>cos^n(x) = cos(x)^n</boolean> <boolean symbolicEquality>cos^n(x) = cos(x)^n</boolean> <boolean symbolicEquality simplifyOnCompare>cos^n(x) = cos(x)^n</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>cos^n(x) = cos(x)^n</boolean></p>
+    <p name="p16"><boolean>tan^2(x) = tan(x)^2</boolean> <boolean symbolicEquality>tan^2(x) = tan(x)^2</boolean> <boolean symbolicEquality simplifyOnCompare>tan^2(x) = tan(x)^2</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>tan^2(x) = tan(x)^2</boolean></p>
+    <p name="p17"><boolean>tan^n(x) = tan(x)^n</boolean> <boolean symbolicEquality>tan^n(x) = tan(x)^n</boolean> <boolean symbolicEquality simplifyOnCompare>tan^n(x) = tan(x)^n</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>tan^n(x) = tan(x)^n</boolean></p>
+    <p name="p18"><boolean>cos^2(x) = cos(x)^2</boolean> <boolean symbolicEquality>cos^2(x) = cos(x)^2</boolean> <boolean symbolicEquality simplifyOnCompare>cos^2(x) = cos(x)^2</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>cos^2(x) = cos(x)^2</boolean></p>
+    <p name="p19"><boolean>cos^n(x) = cos(x)^n</boolean> <boolean symbolicEquality>cos^n(x) = cos(x)^n</boolean> <boolean symbolicEquality simplifyOnCompare>cos^n(x) = cos(x)^n</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>cos^n(x) = cos(x)^n</boolean></p>
+    <p name="p20"><boolean>sec^2(x) = sec(x)^2</boolean> <boolean symbolicEquality>sec^2(x) = sec(x)^2</boolean> <boolean symbolicEquality simplifyOnCompare>sec^2(x) = sec(x)^2</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>sec^2(x) = sec(x)^2</boolean></p>
+    <p name="p21"><boolean>sec^n(x) = sec(x)^n</boolean> <boolean symbolicEquality>sec^n(x) = sec(x)^n</boolean> <boolean symbolicEquality simplifyOnCompare>sec^n(x) = sec(x)^n</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>sec^n(x) = sec(x)^n</boolean></p>
+    <p name="p22"><boolean>cot^2(x) = cot(x)^2</boolean> <boolean symbolicEquality>cot^2(x) = cot(x)^2</boolean> <boolean symbolicEquality simplifyOnCompare>cot^2(x) = cot(x)^2</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>cot^2(x) = cot(x)^2</boolean></p>
+    <p name="p23"><boolean>cot^n(x) = cot(x)^n</boolean> <boolean symbolicEquality>cot^n(x) = cot(x)^n</boolean> <boolean symbolicEquality simplifyOnCompare>cot^n(x) = cot(x)^n</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>cot^n(x) = cot(x)^n</boolean></p>
+    <p name="p24"><boolean>log^2(x) = log(x)^2</boolean> <boolean symbolicEquality>log^2(x) = log(x)^2</boolean> <boolean symbolicEquality simplifyOnCompare>log^2(x) = log(x)^2</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>log^2(x) = log(x)^2</boolean></p>
+    <p name="p25"><boolean>log^n(x) = log(x)^n</boolean> <boolean symbolicEquality>log^n(x) = log(x)^n</boolean> <boolean symbolicEquality simplifyOnCompare>log^n(x) = log(x)^n</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>log^n(x) = log(x)^n</boolean></p>
+    <p name="p26"><boolean>ln^2(x) = ln(x)^2</boolean> <boolean symbolicEquality>ln^2(x) = ln(x)^2</boolean> <boolean symbolicEquality simplifyOnCompare>ln^2(x) = ln(x)^2</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>ln^2(x) = ln(x)^2</boolean></p>
+    <p name="p27"><boolean>ln^n(x) = ln(x)^n</boolean> <boolean symbolicEquality>ln^n(x) = ln(x)^n</boolean> <boolean symbolicEquality simplifyOnCompare>ln^n(x) = ln(x)^n</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>ln^n(x) = ln(x)^n</boolean></p>
+    <p name="p28"><boolean>f^2(x) = f(x)^2</boolean> <boolean symbolicEquality>f^2(x) = f(x)^2</boolean> <boolean symbolicEquality simplifyOnCompare>f^2(x) = f(x)^2</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>f^2(x) = f(x)^2</boolean></p>
+    <p name="p29"><boolean>f^n(x) = f(x)^n</boolean> <boolean symbolicEquality>f^n(x) = f(x)^n</boolean> <boolean symbolicEquality simplifyOnCompare>f^n(x) = f(x)^n</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>f^n(x) = f(x)^n</boolean></p>
+expect:
+    # each line: equal; as written; simplified first; and expanded too
+    showsOf:
+        - { name: p0, shows: "true true true true" }
+        - { name: p1, shows: "true true true true" }
+        - { name: p2, shows: "true false true true" }
+        - { name: p3, shows: "true true true true" }
+        - { name: p4, shows: "true true true true" }
+        - { name: p5, shows: "true false true true" }
+        - { name: p6, shows: "true true true true" }
+        - { name: p7, shows: "true true true true" }
+        - { name: p8, shows: "true false true true" }
+        - { name: p9, shows: "false false false false" }
+        - { name: p10, shows: "false false false false" }
+        - { name: p11, shows: "false false false false" }
+        - { name: p12, shows: "true true true true" }
+        - { name: p13, shows: "true true true true" }
+        - { name: p14, shows: "true true true true" }
+        - { name: p15, shows: "true true true true" }
+        - { name: p16, shows: "true true true true" }
+        - { name: p17, shows: "true true true true" }
+        - { name: p18, shows: "true true true true" }
+        - { name: p19, shows: "true true true true" }
+        - { name: p20, shows: "true true true true" }
+        - { name: p21, shows: "true true true true" }
+        - { name: p22, shows: "true true true true" }
+        - { name: p23, shows: "true true true true" }
+        - { name: p24, shows: "true true true true" }
+        - { name: p25, shows: "true true true true" }
+        - { name: p26, shows: "true true true true" }
+        - { name: p27, shows: "true true true true" }
+        - { name: p28, shows: "false false false false" }
+        - { name: p29, shows: "false false false false" }
+```
+
+```yaml case
+name: logarithms and counts of choices are worked out when they are simplified
+principle: boolean.compare
+doenetML: |
+    <p name="p30"><boolean>log(e^3) = 3</boolean> <boolean symbolicEquality>log(e^3) = 3</boolean> <boolean symbolicEquality simplifyOnCompare>log(e^3) = 3</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>log(e^3) = 3</boolean></p>
+    <p name="p31"><boolean>ln(e^3) = 3</boolean> <boolean symbolicEquality>ln(e^3) = 3</boolean> <boolean symbolicEquality simplifyOnCompare>ln(e^3) = 3</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>ln(e^3) = 3</boolean></p>
+    <p name="p32"><boolean>log10(10^3) = 3</boolean> <boolean symbolicEquality>log10(10^3) = 3</boolean> <boolean symbolicEquality simplifyOnCompare>log10(10^3) = 3</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>log10(10^3) = 3</boolean></p>
+    <p name="p33"><boolean>log_10(10^3) = 3</boolean> <boolean symbolicEquality>log_10(10^3) = 3</boolean> <boolean symbolicEquality simplifyOnCompare>log_10(10^3) = 3</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>log_10(10^3) = 3</boolean></p>
+    <p name="p34"><boolean>log_2(2^3) = 3</boolean> <boolean symbolicEquality>log_2(2^3) = 3</boolean> <boolean symbolicEquality simplifyOnCompare>log_2(2^3) = 3</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>log_2(2^3) = 3</boolean></p>
+    <p name="p35"><boolean>log_7(7^3) = 3</boolean> <boolean symbolicEquality>log_7(7^3) = 3</boolean> <boolean symbolicEquality simplifyOnCompare>log_7(7^3) = 3</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>log_7(7^3) = 3</boolean></p>
+    <p name="p36"><boolean>nCr(5,3) = 10</boolean> <boolean symbolicEquality>nCr(5,3) = 10</boolean> <boolean symbolicEquality simplifyOnCompare>nCr(5,3) = 10</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>nCr(5,3) = 10</boolean></p>
+    <p name="p37"><boolean>nPr(5,3) = 60</boolean> <boolean symbolicEquality>nPr(5,3) = 60</boolean> <boolean symbolicEquality simplifyOnCompare>nPr(5,3) = 60</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>nPr(5,3) = 60</boolean></p>
+    <p name="p38"><boolean>binom(5,3) = 10</boolean> <boolean symbolicEquality>binom(5,3) = 10</boolean> <boolean symbolicEquality simplifyOnCompare>binom(5,3) = 10</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>binom(5,3) = 10</boolean></p>
+    <p name="p39"><boolean>binom(m,n) = nCr(m,n)</boolean> <boolean symbolicEquality>binom(m,n) = nCr(m,n)</boolean> <boolean symbolicEquality simplifyOnCompare>binom(m,n) = nCr(m,n)</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>binom(m,n) = nCr(m,n)</boolean></p>
+    <p name="p126"><boolean>log_b(a) = log(a)/log(b)</boolean> <boolean symbolicEquality>log_b(a) = log(a)/log(b)</boolean> <boolean symbolicEquality simplifyOnCompare>log_b(a) = log(a)/log(b)</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>log_b(a) = log(a)/log(b)</boolean></p>
+expect:
+    # each line: equal; as written; simplified first; and expanded too
+    showsOf:
+        - { name: p30, shows: "true false true true" }
+        - { name: p31, shows: "true false true true" }
+        - { name: p32, shows: "true false true true" }
+        - { name: p33, shows: "true false true true" }
+        - { name: p34, shows: "true false true true" }
+        - { name: p35, shows: "true false true true" }
+        - { name: p36, shows: "true false true true" }
+        - { name: p37, shows: "true false true true" }
+        - { name: p38, shows: "true false true true" }
+        - { name: p39, shows: "true true true true" }
+        - { name: p126, shows: "true false true true" }
+```
+
+```yaml case
+name: vectors with an arrow, statements with exists, forall, union and intersect, and a not
+principle: boolean.compare
+doenetML: |
+    <p name="p100"><boolean>vec(x) = vec x</boolean> <boolean symbolicEquality>vec(x) = vec x</boolean> <boolean symbolicEquality simplifyOnCompare>vec(x) = vec x</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>vec(x) = vec x</boolean></p>
+    <p name="p101"><boolean>vec(x) + vec(x) = 2vec(x)</boolean> <boolean symbolicEquality>vec(x) + vec(x) = 2vec(x)</boolean> <boolean symbolicEquality simplifyOnCompare>vec(x) + vec(x) = 2vec(x)</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>vec(x) + vec(x) = 2vec(x)</boolean></p>
+    <p name="p102"><boolean>vec(x) = x</boolean> <boolean symbolicEquality>vec(x) = x</boolean> <boolean symbolicEquality simplifyOnCompare>vec(x) = x</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>vec(x) = x</boolean></p>
+    <p name="p103"><boolean>vec(xy) = vec(x)vec(y)</boolean> <boolean symbolicEquality>vec(xy) = vec(x)vec(y)</boolean> <boolean symbolicEquality simplifyOnCompare>vec(xy) = vec(x)vec(y)</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>vec(xy) = vec(x)vec(y)</boolean></p>
+    <p name="p104"><boolean>vec(2x) = 2vec(x)</boolean> <boolean symbolicEquality>vec(2x) = 2vec(x)</boolean> <boolean symbolicEquality simplifyOnCompare>vec(2x) = 2vec(x)</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>vec(2x) = 2vec(x)</boolean></p>
+    <p name="p106"><boolean><math>exists x elementof A union B</math> = <math>exists x elementof B union A</math></boolean> <boolean symbolicEquality><math>exists x elementof A union B</math> = <math>exists x elementof B union A</math></boolean> <boolean symbolicEquality simplifyOnCompare><math>exists x elementof A union B</math> = <math>exists x elementof B union A</math></boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare><math>exists x elementof A union B</math> = <math>exists x elementof B union A</math></boolean></p>
+    <p name="p107"><boolean><math format="latex">\exists x \in A \cup B</math> = <math format="latex">\exists x \in B \cup A</math></boolean> <boolean symbolicEquality><math format="latex">\exists x \in A \cup B</math> = <math format="latex">\exists x \in B \cup A</math></boolean> <boolean symbolicEquality simplifyOnCompare><math format="latex">\exists x \in A \cup B</math> = <math format="latex">\exists x \in B \cup A</math></boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare><math format="latex">\exists x \in A \cup B</math> = <math format="latex">\exists x \in B \cup A</math></boolean></p>
+    <p name="p108"><boolean><math>forall x elementof A intersect B</math> = <math>forall x elementof B intersect A</math></boolean> <boolean symbolicEquality><math>forall x elementof A intersect B</math> = <math>forall x elementof B intersect A</math></boolean> <boolean symbolicEquality simplifyOnCompare><math>forall x elementof A intersect B</math> = <math>forall x elementof B intersect A</math></boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare><math>forall x elementof A intersect B</math> = <math>forall x elementof B intersect A</math></boolean></p>
+    <p name="p109"><boolean><math format="latex">\forall x \in A \cap B</math> = <math format="latex">\forall x \in B \cap A</math></boolean> <boolean symbolicEquality><math format="latex">\forall x \in A \cap B</math> = <math format="latex">\forall x \in B \cap A</math></boolean> <boolean symbolicEquality simplifyOnCompare><math format="latex">\forall x \in A \cap B</math> = <math format="latex">\forall x \in B \cap A</math></boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare><math format="latex">\forall x \in A \cap B</math> = <math format="latex">\forall x \in B \cap A</math></boolean></p>
+    <p name="p118"><boolean><math>not a = b</math> = <math>not (a = b)</math></boolean> <boolean symbolicEquality><math>not a = b</math> = <math>not (a = b)</math></boolean> <boolean symbolicEquality simplifyOnCompare><math>not a = b</math> = <math>not (a = b)</math></boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare><math>not a = b</math> = <math>not (a = b)</math></boolean></p>
+    <p name="p119"><boolean><math>not a = b</math> = <math>(not a) = b</math></boolean> <boolean symbolicEquality><math>not a = b</math> = <math>(not a) = b</math></boolean> <boolean symbolicEquality simplifyOnCompare><math>not a = b</math> = <math>(not a) = b</math></boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare><math>not a = b</math> = <math>(not a) = b</math></boolean></p>
+    <p name="p120"><boolean><math>a = not b</math> = <math>a = (not b)</math></boolean> <boolean symbolicEquality><math>a = not b</math> = <math>a = (not b)</math></boolean> <boolean symbolicEquality simplifyOnCompare><math>a = not b</math> = <math>a = (not b)</math></boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare><math>a = not b</math> = <math>a = (not b)</math></boolean></p>
+    <p name="p127"><boolean>vec(x)*vec(x)vec(y)/(vec(x)*vec(x)) = vec(y)</boolean> <boolean symbolicEquality>vec(x)*vec(x)vec(y)/(vec(x)*vec(x)) = vec(y)</boolean> <boolean symbolicEquality simplifyOnCompare>vec(x)*vec(x)vec(y)/(vec(x)*vec(x)) = vec(y)</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>vec(x)*vec(x)vec(y)/(vec(x)*vec(x)) = vec(y)</boolean></p>
+expect:
+    # each line: equal; as written; simplified first; and expanded too
+    showsOf:
+        - { name: p100, shows: "true true true true" }
+        - { name: p101, shows: "true false true true" }
+        - { name: p102, shows: "false false false false" }
+        - { name: p103, shows: "false false false false" }
+        - { name: p104, shows: "false false false false" }
+        - { name: p106, shows: "true false true true" }
+        - { name: p107, shows: "true false true true" }
+        - { name: p108, shows: "true false true true" }
+        - { name: p109, shows: "true false true true" }
+        - { name: p118, shows: "true true true true" }
+        - { name: p119, shows: "false false false false" }
+        - { name: p120, shows: "true true true true" }
+        - { name: p127, shows: "true false true true" }
+```
+
+```yaml case
+name: exponentials that differ by a constant, however small, are not equal, alone, in a tuple or in an equation
+principle: boolean.compare
+doenetML: |
+    <p name="p110"><boolean>e^(10x) = e^(10x)+C</boolean> <boolean symbolicEquality>e^(10x) = e^(10x)+C</boolean> <boolean symbolicEquality simplifyOnCompare>e^(10x) = e^(10x)+C</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>e^(10x) = e^(10x)+C</boolean></p>
+    <p name="p111"><boolean>e^(10x) = e^(10x)+0.0000001</boolean> <boolean symbolicEquality>e^(10x) = e^(10x)+0.0000001</boolean> <boolean symbolicEquality simplifyOnCompare>e^(10x) = e^(10x)+0.0000001</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>e^(10x) = e^(10x)+0.0000001</boolean></p>
+    <p name="p112"><boolean>(e^(10x),1) = (e^(10x)+C,1)</boolean> <boolean symbolicEquality>(e^(10x),1) = (e^(10x)+C,1)</boolean> <boolean symbolicEquality simplifyOnCompare>(e^(10x),1) = (e^(10x)+C,1)</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>(e^(10x),1) = (e^(10x)+C,1)</boolean></p>
+    <p name="p113"><boolean>(e^(10x),1) = (e^(10x)+0.0000001,1)</boolean> <boolean symbolicEquality>(e^(10x),1) = (e^(10x)+0.0000001,1)</boolean> <boolean symbolicEquality simplifyOnCompare>(e^(10x),1) = (e^(10x)+0.0000001,1)</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>(e^(10x),1) = (e^(10x)+0.0000001,1)</boolean></p>
+    <p name="p114"><boolean>e^(10x)=0 = e^(10x)+C=0</boolean> <boolean symbolicEquality>e^(10x)=0 = e^(10x)+C=0</boolean> <boolean symbolicEquality simplifyOnCompare>e^(10x)=0 = e^(10x)+C=0</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>e^(10x)=0 = e^(10x)+C=0</boolean></p>
+    <p name="p115"><boolean>e^(10x)=0 = e^(10x)+0.0000001=0</boolean> <boolean symbolicEquality>e^(10x)=0 = e^(10x)+0.0000001=0</boolean> <boolean symbolicEquality simplifyOnCompare>e^(10x)=0 = e^(10x)+0.0000001=0</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>e^(10x)=0 = e^(10x)+0.0000001=0</boolean></p>
+expect:
+    # each line: equal; as written; simplified first; and expanded too
+    showsOf:
+        - { name: p110, shows: "false false false false" }
+        - { name: p111, shows: "false false false false" }
+        - { name: p112, shows: "false false false false" }
+        - { name: p113, shows: "false false false false" }
+        - { name: p114, shows: "false false false false" }
+        - { name: p115, shows: "false false false false" }
+```
+
+```yaml case
+name: a product, a complex number and a plus or minus sign
+principle: boolean.compare
+doenetML: |
+    <p name="p121"><boolean><math>pi((y+2)(y-1))^2</math> = <math>pi(y+2)^2(y-1)^2</math></boolean> <boolean symbolicEquality><math>pi((y+2)(y-1))^2</math> = <math>pi(y+2)^2(y-1)^2</math></boolean> <boolean symbolicEquality simplifyOnCompare><math>pi((y+2)(y-1))^2</math> = <math>pi(y+2)^2(y-1)^2</math></boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare><math>pi((y+2)(y-1))^2</math> = <math>pi(y+2)^2(y-1)^2</math></boolean></p>
+    <p name="p122"><boolean><math>3/4 - 1/2i</math> = <math>3/4 + (-1)/2i</math></boolean> <boolean symbolicEquality><math>3/4 - 1/2i</math> = <math>3/4 + (-1)/2i</math></boolean> <boolean symbolicEquality simplifyOnCompare><math>3/4 - 1/2i</math> = <math>3/4 + (-1)/2i</math></boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare><math>3/4 - 1/2i</math> = <math>3/4 + (-1)/2i</math></boolean></p>
+    <p name="p123"><boolean><math format="latex">\pm \sqrt{x}</math> = ±sqrt(x)</boolean> <boolean symbolicEquality><math format="latex">\pm \sqrt{x}</math> = ±sqrt(x)</boolean> <boolean symbolicEquality simplifyOnCompare><math format="latex">\pm \sqrt{x}</math> = ±sqrt(x)</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare><math format="latex">\pm \sqrt{x}</math> = ±sqrt(x)</boolean></p>
+    <p name="p124"><boolean>x ± y = ± y + x</boolean> <boolean symbolicEquality>x ± y = ± y + x</boolean> <boolean symbolicEquality simplifyOnCompare>x ± y = ± y + x</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>x ± y = ± y + x</boolean></p>
+    <p name="p125"><boolean>a ± b = a + b</boolean> <boolean symbolicEquality>a ± b = a + b</boolean> <boolean symbolicEquality simplifyOnCompare>a ± b = a + b</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>a ± b = a + b</boolean></p>
+expect:
+    # each line: equal; as written; simplified first; and expanded too
+    showsOf:
+        - { name: p121, shows: "true false true true" }
+        - { name: p122, shows: "true true true true" }
+        - { name: p123, shows: "true true true true" }
+        - { name: p124, shows: "true false true true" }
+        - { name: p125, shows: "false false false false" }
 ```
 
 ```yaml case
@@ -873,7 +1260,8 @@ expect: { shows: "false|true" }
 the one in its place, compared as its type compares (maths as maths, texts as texts, booleans as
 booleans): `<list>1 2</list>` equals `<list>1, 2</list>` and a `<sequence>` from 1 to 2, not
 `<list>2 1</list>`; two empty lists are equal, and an empty list doesn't equal a list of one. A list
-of one entry equals that entry: `<list>1</list> = 1` holds, and `<list>1 2</list> = 1` doesn't.
+of one entry equals that entry: `<list>1</list> = 1` holds. One of several never equals one value, so
+`<list>1 2</list> = 1` is `false`, with an error at the list (LISTS-1.7).
 Order doesn't count when one of the lists is `unordered`, or the boolean has `unorderedCompare`,
 which also compares a tuple's entries in any order: `(1,2) = (2,1)` holds with it. This is how an
 answer compares a list (ANSWERS-1.8). In a membership or a containment, a list is the set of its
@@ -969,13 +1357,22 @@ doenetML: |
     <p><boolean><list></list> = <list></list></boolean>|<boolean><list type="text"></list> = <list type="text"></list></boolean>|<boolean><list>1</list> = 1</boolean>|<boolean>1 = <list>1</list></boolean>|<boolean><list>1</list> = <math>1</math></boolean>|<boolean><list>1</list> = <number>1</number></boolean>|<boolean><list>1</list> = 2</boolean>|<boolean><list>1 2</list> = 1</boolean>|<boolean><list></list> = <list>1</list></boolean></p>
     <p><boolean>1 elementof <list>1 2</list></boolean>|<boolean><math>1</math> elementof <list>1 2</list></boolean>|<boolean>2x elementof <list>x+x y</list></boolean>|<boolean>1 elementof <sequence from="1" to="2"/></boolean>|<boolean>3 elementof <list>1 2</list></boolean>|<boolean>3 notelementof <list>1 2</list></boolean>|<boolean>1 elementof <list></list></boolean>|<boolean>abc elementof <list type="text">abc def</list></boolean>|<boolean>b elementof <list type="text">abc</list></boolean></p>
     <p><boolean><list>1</list> subset <list>1 2</list></boolean>|<boolean><list>2 1 1</list> subset <list>1 2</list></boolean>|<boolean><list>1 2</list> superset <list>2</list></boolean>|<boolean>{1} subset <list>1 2</list></boolean>|<boolean><list>1 2</list> subset {1,2,3}</boolean>|<boolean><list>1 3</list> subset <list>1 2</list></boolean>|<boolean><list>1 3</list> notsubset <list>1 2</list></boolean>|<boolean><list type="text">a b</list> subset <list type="text">b c a</list></boolean></p>
-expect: { shows: "true|true|true|true|true|true|false|false|false true|true|true|true|false|true|false|true|false true|true|true|true|true|false|true|true" }
+expect:
+    shows: "true|true|true|true|true|true|false|false ⟦⟧|false true|true|true|true|false|true|false|true|false true|true|true|true|true|false|true|true"
+    diagnostics: [{ level: error, marks: <list>1 2</list> }]
 expectedFailures:
     js:
-        ref: "#3556"
-        reason: "two empty lists aren't equal, and membership in a list of texts matches part of an entry"
+        ref: "#3311, #3556"
+        reason: "no error, and no error box; two empty lists aren't equal, and membership in a list of texts matches part of an entry"
         fails:
-            - "after the load: shows"
+            - 'after the load: shows'
+            - 'no error at "<list>1 2</list>"'
+    cells:
+        ref: "#3311"
+        reason: "no error, and no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "<list>1 2</list>"'
 ```
 
 ```yaml case
@@ -1000,6 +1397,40 @@ expectedFailures:
         reason: "no warning at an index the DoenetML fixes past the end"
         fails:
             - 'after the load: no warning at "$t[$five]"'
+```
+
+```yaml case
+name: lists of texts compared beside another condition
+doenetML: |
+    <text name="a">x</text><list name="l" type="text">x y</list>
+    <p name="p"><boolean>1 = 1 and <list type="text" unordered>$a y</list> = <list type="text">y x</list></boolean></p>
+    <p name="q"><boolean>1 = 1 and $l = <list type="text">x y</list></boolean></p>
+expect:
+    showsOf: [{ name: p, shows: "true" }, { name: q, shows: "true" }]
+expectedFailures:
+    cells:
+        ref: "#4880"
+        reason: "a list of texts beside another condition is refused"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - 'after the load: unexpected error cells-unsupported at "<boolean>'
+```
+
+```yaml case
+name: an unordered list equals one with the same entries in another order while its unordered, from an input, is true, and so do its extend and its copy
+doenetML: |
+    <booleanInput name="u" prefill="true"/><setup><list name="a" unordered="$u">3x-2 y/z f(x)</list><list name="b">f(x) 3x-2 y/z</list><list name="ae" extend="$a"/><list name="ac" copy="$a"/></setup>
+    <p name="p"><boolean>$a = $b</boolean> <boolean>$ae = $b</boolean> <boolean>$ac = $b</boolean> $a.unordered $ae.unordered $ac.unordered</p>
+expect: { showsOf: [{ name: p, shows: "true true true true true true" }] }
+steps:
+    - { do: setBoolean, name: u, value: false, expect: { showsOf: [{ name: p, shows: "false false false false false false" }] } }
+expectedFailures:
+    cells:
+        ref: "#5413"
+        reason: "an extend and a copy are compared in order"
+        fails:
+            - "after the load: p shows"
 ```
 
 ### boolean.intervals: an interval is the set of the reals in it
@@ -1094,6 +1525,20 @@ expect:
     references:
         - { ref: $t, value: true }
         - { ref: $f, value: false }
+```
+
+```yaml case
+name: a boolean is shown as true or false in any language, and in a text too
+locale: es
+doenetML: <p name="p"><boolean name="b">true</boolean> <text>$b</text> <boolean>false</boolean></p><booleanInput name="i" prefill="true"/><p name="q">$i $i.text</p>
+expect: { showsOf: [{ name: p, shows: true true false }, { name: q, shows: true verdadero }] }
+expectedFailures:
+    js:
+        ref: "#5575"
+        reason: "the document's word is shown"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
 ```
 
 ## Changes
@@ -1276,4 +1721,15 @@ steps:
       expect:
           references:
               - { ref: $b, value: true }
+```
+
+```yaml case
+name: an updateValue writes a boolean's text with either word, in the page's language or as DoenetML has it
+principle: ACTIONS-1.2
+locale: es
+doenetML: <boolean name="b">false</boolean><updateValue name="u" target="$b.text" newValue="verdadero" type="text"/><updateValue name="v" target="$b.text" newValue="false" type="text"/><p name="p">$b.text</p>
+expect: { showsOf: [{ name: p, shows: falso }] }
+steps:
+    - { do: click, name: u, expect: { showsOf: [{ name: p, shows: verdadero }], references: [{ ref: $b, value: true }] } }
+    - { do: click, name: v, expect: { showsOf: [{ name: p, shows: falso }], references: [{ ref: $b, value: false }] } }
 ```

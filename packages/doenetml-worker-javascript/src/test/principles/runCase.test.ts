@@ -320,6 +320,48 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 );
             });
 
+            it("a paginator's controls: a press turns the page, and only a paginator has pages", async () => {
+                const c = (name: string, shows: string): RunnableCase => ({
+                    doenetML:
+                        '<paginator name="p"><p>a</p><p>b</p></paginator><paginatorControls name="c" paginator="$p"/>',
+                    expect: { shows: "a" },
+                    steps: [{ do: "turnPage", name, to: 2, expect: { shows } }],
+                });
+                expect(await failures(c("p", "b"), core)).toBe("");
+                expect(await failures(c("p", "a"), core)).toBe(
+                    'after step 1 (turnPage): shows "b", expected "a"',
+                );
+                expect(await failures(c("c", "b"), core)).toContain(
+                    "a <paginatorControls> has no pages to turn",
+                );
+            });
+
+            it("a host's language: at the load, a reload and a load, and a document's own comes before it", async () => {
+                const BOOLEAN =
+                    '<setup><boolean name="b">true</boolean></setup><p>$b.text</p>';
+                const c = (shows: string, locale?: string): RunnableCase => ({
+                    doenetML: BOOLEAN,
+                    ...(locale ? { locale } : {}),
+                    expect: { shows },
+                    steps: [
+                        { do: "reload", expect: { shows } },
+                        { do: "load", expect: { shows } },
+                        {
+                            do: "load",
+                            doenetML: `<document lang="fr">${BOOLEAN}</document>`,
+                            expect: { shows: "vrai" },
+                        },
+                    ],
+                });
+                expect(await failures(c("verdadero", "es"), core)).toBe("");
+                // a region is served by its language
+                expect(await failures(c("verdadero", "es-MX"), core)).toBe("");
+                expect(await failures(c("true"), core)).toBe("");
+                expect(await failures(c("true", "es"), core)).toMatch(
+                    /^after the load: shows "verdadero", expected "true"/,
+                );
+            });
+
             it("a reader's style overrides: a step on a case loaded with none", async () => {
                 const c: RunnableCase = {
                     doenetML: STYLED,
@@ -2877,12 +2919,14 @@ describe("an open or a close step", () => {
         const step = (d: "open" | "close") =>
             ({ do: d, name: "x" }) as Extract<Step, { do: "open" | "close" }>;
         for (const core of ["js", "cells"] as const) {
-            expect(stepActions(core, step("open"), 3, "solution")).toEqual([
-                { componentIdx: 3, actionName: "revealSolution", args: {} },
-            ]);
-            expect(stepActions(core, step("close"), 3, "solution")).toEqual([
-                { componentIdx: 3, actionName: "closeSolution", args: {} },
-            ]);
+            for (const type of ["solution", "givenAnswer"]) {
+                expect(stepActions(core, step("open"), 3, type)).toEqual([
+                    { componentIdx: 3, actionName: "revealSolution", args: {} },
+                ]);
+                expect(stepActions(core, step("close"), 3, type)).toEqual([
+                    { componentIdx: 3, actionName: "closeSolution", args: {} },
+                ]);
+            }
             expect(stepActions(core, step("open"), 3, "section")).toEqual([
                 { componentIdx: 3, actionName: "revealSection", args: {} },
             ]);

@@ -18,12 +18,14 @@ a held-back untitled section shows nothing there; its heading is read with `rend
 
 **Statement.** Each child of a `<cascade>` but a `<title>`, a `<setup>` or a `<cascadeMessage>` is a
 step: a section, a problem, a paragraph, a nested cascade. A step is a tag: text written directly in
-a cascade, between its steps, is no step, and it isn't held back. A cascade shows its first step, and each
-next step once the one before is complete: its answers' credit, as last submitted, is full, or it
-has no answers to weigh. Until then, a step not yet reached that is a division (a section, a
+a cascade, between its steps, is no step, and it isn't held back. A cascade shows its first step,
+and each next step once the one before is complete: its answers' credit, as last submitted, is full,
+or it has no answers to weigh. Until then, a step not yet reached that is a division (a section, a
 problem) shows only its heading, a nested cascade nothing but, as the next step, its message
 (`cascadeMessage.next`), and any other step nothing. Steps of prose are complete when shown, so all
-of them show. A reload keeps what was shown.
+of them show. A reload keeps what was shown. In a section with `asList`, such as a `<problems>`, a
+paragraph or other content the list doesn't draw is no step, and holds nothing back
+(section.as-list).
 
 ```yaml case
 name: the next step shows once the step's answer is correct, through a reload, and hides again after a wrong one
@@ -109,6 +111,68 @@ steps:
     - do: submit
       name: ans2
       expect: { shows: "[answer] next [answer] 1 1", renders: { ci1: { correctness: correct }, ci2: { correctness: correct } } }
+```
+
+```yaml case
+name: steps that hold cascades are complete when the cascades in them are, and what a cascade in a step not yet reached holds shows nothing
+principle: cascade.num-completed
+doenetML: |
+    <cascade name="c"><section><title>One</title><cascade name="d"><p>a <answer name="a1">1</answer></p><div><p>b <answer name="a2">2</answer></p><p>c <answer name="a3">3</answer></p></div></cascade></section>
+    <section><title>Two</title><cascade name="e"><p>d <answer name="a4">4</answer></p><p>e <answer name="a5">5</answer></p></cascade></section></cascade><p>$c.numCompleted $d.numCompleted $e.numCompleted</p>
+expect: { shows: "One a [answer] Two 0 0 0" }
+steps:
+    - { do: typeMath, name: a1, value: "1", expect: {} }
+    - { do: submit, name: a1, expect: { shows: "One a [answer] b [answer] c [answer] Two 0 1 0" } }
+    - { do: typeMath, name: a2, value: "2", expect: {} }
+    - { do: submit, name: a2, expect: { shows: "One a [answer] b [answer] c [answer] Two 0 1 0" } }
+    - { do: typeMath, name: a3, value: "3", expect: {} }
+    - { do: submit, name: a3, expect: { shows: "One a [answer] b [answer] c [answer] Two d [answer] 1 2 0" } }
+    - { do: typeMath, name: a4, value: "4", expect: {} }
+    - { do: submit, name: a4, expect: { shows: "One a [answer] b [answer] c [answer] Two d [answer] e [answer] 1 2 1" } }
+    - { do: typeMath, name: a1, value: "0", expect: {} }
+    - { do: submit, name: a1, expect: { shows: "One a [answer] Two 0 0 1" } }
+```
+
+```yaml case
+name: a setup in a cascade is no step, and what a setup in a step not yet reached defines is read
+principle: PLACEMENT-1.4
+doenetML: |
+    <cascade name="c"><section><p>one <answer name="a">1</answer></p></section><setup><number name="n">7</number></setup><section><title>Two</title><variantControl numVariants="2"/><setup><p name="q">Add <number name="m">8</number></p></setup><p>$n</p></section></cascade><p>$n $m $q.text|$c.numCompleted</p>
+expect: { shows: "one [answer] Two 7 8 Add 8|0" }
+steps:
+    - { do: typeMath, name: a, value: "1", expect: {} }
+    - { do: submit, name: a, expect: { shows: "one [answer] Two 7 7 8 Add 8|2" } }
+```
+
+```yaml case
+name: a hand-graded step is complete once a response is submitted, not by an empty math input, and a reload keeps each
+principle: [SAVING-2.1, answer.hand-graded]
+doenetML: |
+    <cascade name="c"><section><p>show <answer name="a" handGraded/></p></section><section><title>Two</title><p>two</p></section></cascade><p>$c.numCompleted $a.creditAchieved</p>
+expect: { shows: "show [answer] Two 0 0" }
+steps:
+    - { do: submit, name: a, expect: { shows: "show [answer] Two 0 0" } }
+    - { do: reload, expect: { shows: "show [answer] Two 0 0" } }
+    - { do: typeMath, name: a, value: x+1, expect: {} }
+    - { do: submit, name: a, expect: { shows: "show [answer] Two two 2 0" } }
+    - { do: reload, expect: { shows: "show [answer] Two two 2 0" } }
+```
+
+```yaml case
+name: a title in a cascade is a warning at it, and is no step
+principle: DIAGNOSTICS-2.1
+doenetML: |
+    <cascade name="c"><title>Steps</title><section><p>a</p></section><section><p>b</p></section></cascade><p name="p">$c.numCompleted</p>
+expect:
+    shows: "a b 2"
+    diagnostics: [{ level: warning, marks: <title>Steps</title> }]
+expectedFailures:
+    cells:
+        ref: "#5232"
+        reason: "the warning is at the whole cascade"
+        fails:
+            - 'after the load: no warning at "<title>Steps</title>"'
+            - 'after the load: unexpected warning doenet-w0167 at "<cascade name=\"c\"><title>Steps</title><section><p>a</p></section><section><p>b</p></section></cascade>"'
 ```
 
 ### cascade.num-completed: `numCompleted` counts the steps complete, from the first, up to one that isn't
@@ -282,6 +346,19 @@ steps:
     - { do: submit, name: a3, expect: { shows: "One q1 [answer] q2 [answer] Two q3 [answer] 1 of 3" } }
     - { do: typeMath, name: a3, value: "7", expect: {} }
     - { do: submit, name: a3, expect: { shows: "One q1 [answer] q2 [answer] Two q3 [answer] Three q4 [answer] 3 of 3" } }
+```
+
+### cascade.box-all: `boxAll` draws each step that is a division in a box
+
+**Statement.** With `boxAll`, each step of the cascade that is a division (a section, a problem, an `<aside>`)
+is drawn in a box, as if `boxed` (`section.boxed`) were written on it, but one that writes
+`boxed="false"`. A section inside a step isn't, nor one in a nested cascade.
+
+```yaml case
+name: boxAll boxes the steps that are divisions, one a group puts there too, not a section in one or in a nested cascade, nor one with boxed false
+doenetML: |
+    <cascade boxAll><section name="a"><title>A</title><section name="in"><title>In</title></section></section><problem name="b"><title>B</title></problem><section name="c" boxed="false"><title>C</title></section><group><aside name="d"><title>D</title></aside></group><cascade><section name="e"><title>E</title></section></cascade></cascade>
+expect: { renders: { a: { boxed: true }, in: { boxed: false }, b: { boxed: true }, c: { boxed: false }, d: { boxed: true }, e: { boxed: false } } }
 ```
 
 ### cascade.reveal-all: with `revealAll`, every step shows and no message does

@@ -862,6 +862,37 @@ expectedFailures:
             - "after step 2 (choose): shows"
 ```
 
+```yaml case
+name: a choice disabled by a reference, or by a comparison, follows it
+principle: [ATTRIBUTES-1.2, ATTRIBUTES-1.3]
+doenetML: |
+    <booleanInput name="z"/><number name="n">1</number>
+    <choiceInput name="ci"><choice name="c" disabled="$z">p</choice><choice>q</choice></choiceInput>
+    <choiceInput name="cj"><choice name="d" disabled="$n = 1">p</choice><choice>q</choice></choiceInput>
+    <p name="p">$ci|$cj|$c.disabled $d.disabled</p>
+expect:
+    showsOf: [{ name: p, shows: "＿|＿|false true" }]
+steps:
+    - { do: choose, name: ci, text: p, expect: { showsOf: [{ name: p, shows: "p|＿|false true" }] } }
+    - { do: choose, name: ci, text: q, expect: { showsOf: [{ name: p, shows: "q|＿|false true" }] } }
+    - { do: setBoolean, name: z, value: true, expect: { showsOf: [{ name: p, shows: "q|＿|true true" }] } }
+    - { do: choose, name: ci, text: p, expect: { showsOf: [{ name: p, shows: "q|＿|true true" }] } }
+expectedFailures:
+    js:
+        ref: "#3724"
+        reason: "choosing the disabled choice clears the selection"
+        fails:
+            - "after step 4 (choose): p shows"
+    cells:
+        ref: "#4874"
+        reason: "a reference or a comparison in a choice's `disabled` is refused"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error doenet-e0090 at "<choiceInput name=\"ci\">'
+            - 'after the load: unexpected error doenet-e0090 at "<choiceInput name=\"cj\">'
+            - 'after step 1 (choose): Error: "ci" is a <_error>: a choose step chooses in a choice input'
+```
+
 ## Binding and writing
 
 ### choiceInput.bind: bound to a value, a choice input shows the choice that value names

@@ -140,6 +140,128 @@ expectedFailures:
             - 'no info at "vertices=\"(1,2) (-1,5) ($mi,7) (3,-5) (-4,-3)\""'
 ```
 
+```yaml case
+principle: [NAMES-1.7, INTERACTION-1.3]
+name: a vertex may read a later vertex of its own polyline, and a drag of either, or of the whole, runs back through it
+doenetML: <graph><polyline name="p" vertices="($p.vertices[3].x+1,$p.vertices[3].y+1) (1,2) ($p.vertices[5].x+1,$p.vertices[5].y+1) (5,7) (3,1)"/></graph>
+expect:
+    renders: { p: { vertices: [[5, 3], [1, 2], [4, 2], [5, 7], [3, 1]] } }
+steps:
+    - { do: drag, name: p, part: 1, to: [2, 2], expect: { renders: { p: { vertices: [[2, 2], [1, 2], [1, 1], [5, 7], [0, 0]] } } } }
+    - { do: drag, name: p, part: 3, to: [6, 6], expect: { renders: { p: { vertices: [[7, 7], [1, 2], [6, 6], [5, 7], [5, 5]] } } } }
+    - { do: drag, name: p, part: 5, to: [0, 0], expect: { renders: { p: { vertices: [[2, 2], [1, 2], [1, 1], [5, 7], [0, 0]] } } } }
+    - { do: drag, name: p, to: [[3, 3], [2, 3], [2, 2], [6, 8], [1, 1]], expect: { renders: { p: { vertices: [[3, 3], [2, 3], [2, 2], [6, 8], [1, 1]] } } } }
+```
+
+```yaml case
+principle: [NAMES-1.7, INTERACTION-1.2]
+name: a vertex may be another vertex of its own polyline, before or after it, by a reference or a point extending it, and they move together
+doenetML: |
+    <setup><point name="v" extend="$p.vertices[1]"/><point name="w" extend="$q.vertices[4]"/></setup>
+    <graph>
+      <polyline name="p" vertices="(1,2) (3,4) (-5,6) $v"/>
+      <polyline name="q" vertices="$w (3,4) (-5,6) (1,2) ($q.vertices[1].x+1,2)"/>
+      <polyline name="r" vertices="$r.vertices[3] (3,4) (1,2)"/>
+    </graph>
+expect:
+    renders:
+        p: { vertices: [[1, 2], [3, 4], [-5, 6], [1, 2]] }
+        q: { vertices: [[1, 2], [3, 4], [-5, 6], [1, 2], [2, 2]] }
+        r: { vertices: [[1, 2], [3, 4], [1, 2]] }
+steps:
+    - { do: drag, name: p, part: 4, to: [0, 5], expect: { renders: { p: { vertices: [[0, 5], [3, 4], [-5, 6], [0, 5]] } } } }
+    - { do: drag, name: p, to: [[1, 5], [4, 4], [-4, 6], [1, 5]], expect: { renders: { p: { vertices: [[1, 5], [4, 4], [-4, 6], [1, 5]] } } } }
+    - { do: drag, name: q, part: 1, to: [2, 2], expect: { renders: { q: { vertices: [[2, 2], [3, 4], [-5, 6], [2, 2], [3, 2]] } } } }
+    - { do: drag, name: q, part: 5, to: [6, 6], expect: { renders: { q: { vertices: [[5, 2], [3, 4], [-5, 6], [5, 2], [6, 6]] } } } }
+    - { do: drag, name: r, part: 1, to: [0, 0], expect: { renders: { r: { vertices: [[0, 0], [3, 4], [0, 0]] } } } }
+expectedFailures:
+    js:
+        ref: "#479"
+        reason: "a cycle, so the vertex is left out, or the polyline is an error"
+        fails:
+            - "after the load: renders p: vertices"
+            - "after the load: renders q: vertices"
+            - "after the load: renders r: it is drawn"
+            - 'after the load: unexpected error doenet-e0005 at "<point name=\"v\" extend=\"$p.vertices[1]\"/>"'
+            - 'after the load: unexpected error doenet-e0005 at "<point name=\"w\" extend=\"$q.vertices[4]\"/>"'
+            - 'after the load: unexpected error doenet-e0005 at "$r.vertices[3]"'
+            - "after step 1 (drag): renders p: vertices"
+            - 'after step 1 (drag): unexpected error doenet-e0005 at "<point name=\"v\" extend=\"$p.vertices[1]\"/>"'
+            - 'after step 1 (drag): unexpected error doenet-e0005 at "<point name=\"w\" extend=\"$q.vertices[4]\"/>"'
+            - 'after step 1 (drag): unexpected error doenet-e0005 at "$r.vertices[3]"'
+            - "after step 2 (drag): renders p: vertices"
+            - 'after step 2 (drag): unexpected error doenet-e0005 at "<point name=\"v\" extend=\"$p.vertices[1]\"/>"'
+            - 'after step 2 (drag): unexpected error doenet-e0005 at "<point name=\"w\" extend=\"$q.vertices[4]\"/>"'
+            - 'after step 2 (drag): unexpected error doenet-e0005 at "$r.vertices[3]"'
+            - "after step 3 (drag): renders q: vertices"
+            - 'after step 3 (drag): unexpected error doenet-e0005 at "<point name=\"v\" extend=\"$p.vertices[1]\"/>"'
+            - 'after step 3 (drag): unexpected error doenet-e0005 at "<point name=\"w\" extend=\"$q.vertices[4]\"/>"'
+            - 'after step 3 (drag): unexpected error doenet-e0005 at "$r.vertices[3]"'
+            - "after step 4 (drag): renders q: vertices"
+            - 'after step 4 (drag): unexpected error doenet-e0005 at "<point name=\"v\" extend=\"$p.vertices[1]\"/>"'
+            - 'after step 4 (drag): unexpected error doenet-e0005 at "<point name=\"w\" extend=\"$q.vertices[4]\"/>"'
+            - 'after step 4 (drag): unexpected error doenet-e0005 at "$r.vertices[3]"'
+            - "after step 5 (drag): Error: a <_error> has no part 1 to drag"
+```
+
+```yaml case
+principle: [LISTS-2.10, INTERACTION-1.3]
+name: a vertex may be a vector, its displacement, and a drag of it moves what the vector is written from
+doenetML: |
+    <math name="m" fixed>(-3,2)</math>
+    <graph>
+      <point name="P">(2,1)</point><polyline name="c" vertices="$u $v $w"/>
+      <vector name="u">2(2,-3)+(3,4)</vector><vector name="v">3$P</vector><vector name="w">$P+2$m</vector>
+    </graph>
+expect:
+    renders: { c: { vertices: [[7, -2], [6, 3], [-4, 5]] } }
+steps:
+    - { do: drag, name: c, part: 1, to: [3, 5], expect: { renders: { c: { vertices: [[3, 5], [6, 3], [-4, 5]] }, u: { head: [3, 5] } } } }
+    - { do: drag, name: c, part: 2, to: [-9, -6], expect: { renders: { P: { coords: [-3, -2] }, c: { vertices: [[3, 5], [-9, -6], [-9, 2]] } } } }
+    - { do: drag, name: c, part: 3, to: [-3, 1], expect: { renders: { P: { coords: [3, -3] }, c: { vertices: [[3, 5], [9, -9], [-3, 1]] } } } }
+```
+
+```yaml case
+principle: [LISTS-2.2, INTERACTION-1.2]
+name: vertices from a list of tuples are its entries, and a drag moves them
+doenetML: |
+    <setup><list name="l">(0,0) (2,2) (-1,5)</list></setup><graph><polyline name="p" vertices="$l"/></graph>
+expect:
+    renders: { p: { vertices: [[0, 0], [2, 2], [-1, 5]] } }
+steps:
+    - { do: drag, name: p, part: 1, to: [7, -1], expect: { renders: { p: { vertices: [[7, -1], [2, 2], [-1, 5]] } }, references: [{ ref: "$l[1]", value: "(7,-1)" }] } }
+```
+
+```yaml case
+principle: [LISTS-2.2, INTERACTION-1.2, DIAGNOSTICS-2.9]
+name: vertices from a math input that holds a list of tuples are its entries, through a list too, with an info at load, and a drag, through an extend too, or what is typed moves them
+doenetML: |
+    <mathInput name="i" list prefill="(0,0),(2,2),(-1,5)"/><setup><list name="k" type="math">$i</list></setup>
+    <graph><polyline name="q" vertices="$i"/><polyline name="t" vertices="$k"/></graph><graph><polyline name="r" extend="$q"/></graph>
+expect:
+    renders: { q: { vertices: [[0, 0], [2, 2], [-1, 5]] }, t: { vertices: [[0, 0], [2, 2], [-1, 5]] } }
+    diagnostics: [{ level: info, marks: 'vertices="$i"' }, { level: info, marks: 'vertices="$k"' }]
+steps:
+    - { do: drag, name: q, part: 1, to: [7, -1], expect: { renders: { q: { vertices: [[7, -1], [2, 2], [-1, 5]] }, t: { vertices: [[7, -1], [2, 2], [-1, 5]] } } } }
+    - { do: drag, name: r, to: [[8, -1], [3, 2], [0, 5]], expect: { renders: { q: { vertices: [[8, -1], [3, 2], [0, 5]] } } } }
+    - { do: typeMath, name: i, value: "(1,2),(3,4)", expect: { renders: { q: { vertices: [[1, 2], [3, 4]] }, r: { vertices: [[1, 2], [3, 4]] } } } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "vertices=\"$i\""'
+            - 'no info at "vertices=\"$k\""'
+    cells:
+        ref: "#5779, #5180"
+        reason: "the list of the input's list gives no vertices, and no info at load where a reader could cause it"
+        fails:
+            - "after the load: renders t: vertices"
+            - 'no info at "vertices=\"$i\""'
+            - 'no info at "vertices=\"$k\""'
+            - "after step 1 (drag): renders t: vertices"
+```
+
 ## Properties
 
 ### polyline.properties: its vertices, their number, its length and its center

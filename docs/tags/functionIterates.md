@@ -391,7 +391,7 @@ expect:
 **Statement.** The iterates written where a list is read are one entry each (LISTS-2.1): in a
 `<list>` of maths or of any type, and as a repeat's `for`, each iterate is one entry, and each
 iteration's value is that iterate. Written in a `<math>`, outside brackets, they are a list in a
-math: a blank, with a warning at the reference (LISTS-1.7).
+math: an error at the reference, with a blank there (LISTS-1.7).
 
 ```yaml case
 name: a math list and a list made from the iterates
@@ -422,7 +422,7 @@ expect:
 ```
 
 ```yaml case
-name: the iterates in a math are a blank, with a warning
+name: the iterates in a math are an error, with a blank there
 doenetML: |
     <setup>
       <function name="f">2x</function>
@@ -431,16 +431,23 @@ doenetML: |
     <p name="p"><math>$fi.iterates</math></p>
 expect:
     showsOf:
-        - { name: p, shows: "＿" }
+        - { name: p, shows: "＿ ⟦⟧" }
     diagnostics:
-        - { level: warning, marks: $fi.iterates }
+        - { level: error, marks: $fi.iterates }
 expectedFailures:
-    cells:
-        ref: "#3983"
-        reason: "the iterates are shown, with no warning"
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
         fails:
-            - "after the load: p shows"
-            - 'after the load: no warning at "$fi.iterates"'
+            - 'after the load: p shows'
+            - 'no error at "$fi.iterates"'
+            - 'unexpected warning doenet-w0203 at "$fi.iterates"'
+    cells:
+        ref: "#3311, #3983"
+        reason: "no error, and no error box; the iterates are shown, with no warning"
+        fails:
+            - 'after the load: p shows'
+            - 'no error at "$fi.iterates"'
 ```
 
 ## Points

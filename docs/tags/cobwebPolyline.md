@@ -450,9 +450,9 @@ expectedFailures:
 
 **Statement.** Where a vertex after the first belongs is worked out from the one before it, where
 that one is: the second, the fourth and so on belong at the function's value above or below it,
-`(x, f(x))`, and the third, the fifth and so on on the diagonal beside it, `(y, y)`. A vertex nearer
-than `attractThreshold`, 0.5 unless written, to where it belongs is there; any other stays where
-the reader placed it. When where it belongs changes, how near it is goes by where the reader placed
+`(x, f(x))`, and the third, the fifth and so on on the diagonal beside it, `(y, y)`. A vertex at most
+`attractThreshold`, 0.5 unless written, from where it belongs is there (INTERACTION-2.5); any other
+stays where the reader placed it. When where it belongs changes, how near it is goes by where the reader placed
 it, not by where it was drawn.
 
 ```yaml case
@@ -688,6 +688,7 @@ expectedFailures:
 ```
 
 ```yaml case
+principle: INTERACTION-2.5
 name: with an attractThreshold of 0, only a vertex placed where it belongs is right
 doenetML: |
     <setup><function name="f">x/2</function></setup>
@@ -704,6 +705,33 @@ expectedFailures:
         reason: "the vertex is not right"
         fails:
             - "after step 2 (drag): p shows"
+```
+
+```yaml case
+principle: INTERACTION-2.5
+name: with a blank attractThreshold, only a vertex placed exactly where it belongs is right
+doenetML: |
+    <mathInput name="n"/><setup><function name="f">x/2</function></setup>
+    <graph><cobwebPolyline name="a" function="$f" numPoints="2" initialPoint="(4,0)" attractThreshold="$n"/></graph>
+    <p name="p">$a.vertices $a.correctVertices</p>
+expect:
+    showsOf: [{ name: p, shows: "(4,0), (0,0) false" }]
+    diagnostics: [{ level: info, marks: 'attractThreshold="$n"' }]
+steps:
+    - { do: drag, name: a, part: 2, to: [4, 2.1], expect: { showsOf: [{ name: p, shows: "(4,0), (4,2.1) false" }] } }
+    - { do: drag, name: a, part: 2, to: [4, 2], expect: { showsOf: [{ name: p, shows: "(4,0), (4,2) true" }] } }
+expectedFailures:
+    js:
+        ref: "#5568, #3949"
+        reason: "the vertex is not right, and there is no info at load"
+        fails:
+            - 'no info at "attractThreshold=\"$n\""'
+            - "after step 2 (drag): p shows"
+    cells:
+        ref: "#5180"
+        reason: "no info at load"
+        fails:
+            - 'no info at "attractThreshold=\"$n\""'
 ```
 
 ### cobwebPolyline.adjusted: `numIterationsRequired` is how many iterations a full fraction takes
@@ -744,14 +772,14 @@ expectedFailures:
 
 **Statement.** An `<award>`'s `credit` may be `fractionCorrectVerticesAdjusted`, so that an answer
 grades the cobweb as it is when it is submitted. With the vertices in a `<considerAsResponses>` they
-are the answer's responses, recorded at the submission (ANSWERS-1.2). A change after it that can
-change the fraction, a vertex added, taken away or moved, lets the answer be checked again
-(answer.just-submitted); a move of the first vertex while it is the only one, which nothing grades,
-doesn't.
+are the answer's response, one list, recorded at the submission (answer.consider-as-responses). A
+change after it that can change the fraction, a vertex added, taken away or moved, lets the answer
+be checked again (answer.just-submitted); a move of the first vertex while it is the only one, which
+nothing grades, doesn't.
 
 ```yaml case
 principle: [ANSWERS-1.2, answer.just-submitted]
-name: a cobweb built, graded at each submission, its vertices the responses
+name: a cobweb built, graded at each submission, its vertices the response
 doenetML: |
     <setup><function name="f">1/3*x*(3-x)+x</function></setup>
     <number name="n">1</number>

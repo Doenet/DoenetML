@@ -21,7 +21,8 @@ in a host that lets every solution be viewed.
 
 ### solution.open: a solution starts closed, headed "Solution", and opens and closes when the reader clicks it
 
-**Statement.** A `<solution>` is drawn closed, with the heading "Solution", its content not shown.
+**Statement.** A `<solution>` is drawn closed, with the heading "Solution", in the document's
+language (document.language), its content not shown.
 A reader's click opens it and shows its content; another click closes it. A reload keeps it open or
 closed as the reader left it (SAVING-2.1). `$sol.open` is whether it is open.
 
@@ -56,6 +57,14 @@ expect:
 steps:
     - { do: open, name: sol, expect: { shows: "[true]", renders: { sol: { open: true } } } }
     - { do: close, name: sol, expect: { shows: "[false]", renders: { sol: { open: false } } } }
+```
+
+```yaml case
+name: the heading is in the document's language
+principle: document.language
+locale: es
+doenetML: <solution name="sol"><p>s</p></solution>
+expect: { renders: { sol: { heading: Solución } } }
 ```
 
 ### solution.display-mode: the host's display mode opens every solution, or draws none

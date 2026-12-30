@@ -81,10 +81,10 @@ expectedFailures:
 
 ```yaml case
 principle: [LISTS-1.6, LISTS-2.5, REFERENCES-2.4, VALUES-2.11]
-name: items written as text, references side by side, a list or a mean among them, and an extend
+name: items written as text, references, a list or a mean among them, and an extend
 doenetML: |
     <setup><number name="a">3</number><number name="b">17</number><number name="c">5-4</number></setup>
-    <p><mean name="t">3 17 1</mean>|<mean name="n">$a$b$c</mean>|<mean>$a $b $c</mean>|<mean><list type="number">3 17 5-4</list></mean>|<mean name="w"><math>3</math><mean><number>17</number><number>5-4</number></mean></mean>|<mean name="v">x x+y x+y+z</mean>|<mean name="ev" extend="$v"/>|<mean name="en" extend="$n"/></p>
+    <p><mean name="t">3 17 1</mean>|<mean name="n">$a $b $c</mean>|<mean>$a, $b, $c</mean>|<mean><list type="number">3 17 5-4</list></mean>|<mean name="w"><math>3</math><mean><number>17</number><number>5-4</number></mean></mean>|<mean name="v">x x+y x+y+z</mean>|<mean name="ev" extend="$v"/>|<mean name="en" extend="$n"/></p>
 expect:
     shows: "7|7|7|7|6|\\frac{x + x + y + x + y + z}{3}|\\frac{x + x + y + x + y + z}{3}|7"
     references:

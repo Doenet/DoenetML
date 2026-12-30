@@ -363,6 +363,26 @@ expectedFailures:
 ```
 
 ```yaml case
+name: the counts follow a text input and a choice input, which adds none until a choice is made
+principle: REFERENCES-1.3
+doenetML: <textInput name="t" prefill="b"/><choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><p name="p"><tally categories="a b">$t $ci</tally></p>
+expect: { showsOf: [{ name: p, shows: "0, 1" }], diagnostics: &i [{ level: info, marks: '<tally categories="a b">$t $ci</tally>' }] }
+steps:
+    - { do: choose, name: ci, index: 1, expect: { showsOf: [{ name: p, shows: "1, 1" }], diagnostics: *i } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "<tally categories=\"a b\">$t $ci</tally>"'
+    cells:
+        ref: "#4180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<tally categories=\"a b\">$t $ci</tally>"'
+```
+
+```yaml case
 name: a category no item equals any more is dropped, with its count, and comes back
 doenetML: <mathInput name="mi" prefill="3"/><p><tally>1 2 $mi</tally></p>
 expect: { shows: "[3] 1, 1, 1" }

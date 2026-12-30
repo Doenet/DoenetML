@@ -11,8 +11,9 @@ operand is a type mix (VALUES-1.4).
 ### iff.value: `true` when the operands are all the same
 
 **Statement.** An iff is `true` when the booleans it holds are all `true` or all `false`, and
-`false` when they differ. Its operands are the booleans written in it, `true` or `false`, references
-to booleans, and `<boolean>`s, separated by spaces, and it follows them as they change.
+`false` when they differ. Its operands are the booleans written in it, `true` or `false`,
+references to booleans, `<boolean>`s and comparisons, split as a `<list>`'s entries are
+(LISTS-1.6). It follows them as they change.
 
 ```yaml case
 name: three booleans all the same, with true and with false beside them, as they change

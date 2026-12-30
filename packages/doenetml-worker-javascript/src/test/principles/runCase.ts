@@ -16,7 +16,8 @@
  * one component renders (`renders`: its element's props, described the
  * same way for every core, by `./graphics.ts` in a graph and for a graph
  * itself, by `./correctness.ts` outside one; a spreadsheet's, by
- * `./spreadsheets.ts`), and what a
+ * `./spreadsheets.ts`; a chart's, by `./charts.ts`; a graph's that
+ * PreFigure draws, by `./prefigureGraphs.ts`), and what a
  * reference is, written where the document doesn't have it: each reference
  * check is declared to the core at the load (`references`) and read with
  * `showReference`, its value compared by `./values.ts`. A reload saves the state
@@ -27,6 +28,7 @@
  * A reader's style overrides are the host's: each core is created with
  * those the case gives, or the last a `setStyleOverrides` step set
  * (`styleOverrides`), and that step is the core's `setStyleOverrides`.
+ * The host's language is the case's `locale`, with its translations.
  *
  * On the cells core, each variant ends with a save and reload round trip
  * (`roundTrip`, exit criterion 4): the state saved after the last step
@@ -53,6 +55,8 @@ import {
     showsOfElement,
     UnboundDiffers,
 } from "./shows";
+import { chartFailures, isChartCheck } from "./charts";
+import { isPrefigureCheck, prefigureFailures } from "./prefigureGraphs";
 import {
     describeSpreadsheet,
     isSpreadsheetCheck,
@@ -76,11 +80,15 @@ import {
 import { describeMade, describeValue, valueMatches } from "./values";
 import { describeCorrectness, elementDrawn } from "./correctness";
 import { descriptionOf } from "./descriptions";
-import { SECTIONING } from "./divisions";
+import { SECTIONING, SOLUTIONS } from "./divisions";
 import {
     describeOrbitalDiagram,
     orbitalDiagramDifferences,
 } from "./orbitalDiagrams";
+import {
+    describeStatisticsTable,
+    statisticsTableDifferences,
+} from "./statisticsTables";
 import { TABLE_KINDS, describeTableLike, tableDifferences } from "./tables";
 import { splitTextStyle, textStyleFailures } from "./textStyles";
 import {
@@ -101,7 +109,13 @@ import { catalogsFor } from "../utils/test-core";
  * example. */
 export type RunnableCase = Pick<
     Case,
-    "doenetML" | "expect" | "steps" | "variants" | "flags" | "styleOverrides"
+    | "doenetML"
+    | "expect"
+    | "steps"
+    | "variants"
+    | "flags"
+    | "styleOverrides"
+    | "locale"
 >;
 
 /** A step that acts on one component, which it names. */
@@ -224,7 +238,7 @@ function disclose(
 ): HeadlessAction[] {
     let actionName: string;
     let args: Record<string, unknown> = {};
-    if (componentType !== "solution" && componentType !== "hint") {
+    if (!SOLUTIONS.has(componentType) && componentType !== "hint") {
         // A division, by the tag written (`section`, `aside`) or as the
         // cells core names it.
         if (!SECTIONING.has(componentType) && componentType !== "section") {
@@ -233,7 +247,7 @@ function disclose(
             );
         }
     }
-    if (componentType === "solution") {
+    if (SOLUTIONS.has(componentType)) {
         actionName = open ? "revealSolution" : "closeSolution";
     } else if (componentType === "hint") {
         if (coreName === "cells") {
@@ -992,6 +1006,19 @@ export function stepActions(
                     args: { value: step.to },
                 },
             ];
+        case "turnPage":
+            // What the two buttons of a `<paginatorControls>` send its
+            // paginator: the page they lead to.
+            if (componentType !== "paginator") {
+                throw Error(`a <${componentType}> has no pages to turn`);
+            }
+            return [
+                {
+                    componentIdx,
+                    actionName: "setPage",
+                    args: { number: step.to },
+                },
+            ];
         case "submit":
             return driver.submit(componentIdx, componentType);
         case "drag":
@@ -1110,6 +1137,25 @@ async function check(
                 }
                 continue;
             }
+            // A check of a chart's drawing (`kind: chart`, `./charts.ts`).
+            if (isChartCheck(want)) {
+                for (const difference of chartFailures(flatDast, idx, want)) {
+                    failures.push(`${when}: renders ${name}: ${difference}`);
+                }
+                continue;
+            }
+            // A check of a graph drawn by PreFigure (`kind: prefigure`,
+            // `./prefigureGraphs.ts`).
+            if (isPrefigureCheck(want)) {
+                for (const difference of prefigureFailures(
+                    flatDast,
+                    idx,
+                    want,
+                )) {
+                    failures.push(`${when}: renders ${name}: ${difference}`);
+                }
+                continue;
+            }
             let place = placeInGraph(flatDast, idx);
             // A component the JavaScript core draws in a graph through an
             // element of its own (a `<function>`'s curve), whose id isn't
@@ -1146,6 +1192,19 @@ async function check(
                 for (const difference of orbitalDiagramDifferences(
                     want,
                     diagram,
+                )) {
+                    failures.push(`${when}: renders ${name}: ${difference}`);
+                }
+                continue;
+            }
+            // A statistics table: its columns (`./statisticsTables.ts`).
+            const statistics = outside
+                ? describeStatisticsTable(outside)
+                : null;
+            if (statistics) {
+                for (const difference of statisticsTableDifferences(
+                    want,
+                    statistics,
                 )) {
                     failures.push(`${when}: renders ${name}: ${difference}`);
                 }
@@ -1750,7 +1809,7 @@ async function checkDisclosable(
         );
     }
     if (
-        element.name === "solution" &&
+        SOLUTIONS.has(element.name) &&
         what === "close" &&
         props.canBeClosed === false
     ) {
@@ -1869,19 +1928,22 @@ export function loadSeed(variant: number | undefined, load: number): number {
 /** A new core of `coreName`, made by `made` with `options`, drawn with the
  * reader's style overrides `styleOverrides`, the host's, when there are
  * any. A core that doesn't draw them (`capabilities.styleOverrides`) is
- * let go, and this throws: a case with them can't run on it. */
+ * let go, and this throws: a case with them can't run on it. It has the
+ * host's language `locale`, English when there is none, and the
+ * translations for it and for each `lang` the document writes. */
 export async function createCore(
     made: HeadlessCoreFactory,
     coreName: CoreName,
     options: HeadlessCoreOptions,
     styleOverrides: CaseStyleOverrides | null | undefined,
+    locale?: string,
 ): Promise<HeadlessCore> {
-    const resources = catalogsFor(undefined, options.doenetML);
+    const resources = catalogsFor(locale, options.doenetML);
     const core = await made.create({
         ...options,
         ...(styleOverrides ? { styleOverrides } : {}),
-        ...(Object.keys(resources).length > 0
-            ? { localeData: { locale: "en", resources } }
+        ...(locale !== undefined || Object.keys(resources).length > 0
+            ? { localeData: { locale: locale ?? "en", resources } }
             : {}),
     });
     if (styleOverrides && !core.capabilities.styleOverrides) {
@@ -2015,6 +2077,7 @@ export async function runCase(
                     seed: loadSeed(variant, loads),
                 },
                 overrides,
+                c.locale,
             );
         } catch (e) {
             failures.push(`does not load${v}: ${e}`);
@@ -2072,6 +2135,7 @@ export async function runCase(
                                 seed: loadSeed(current, loads),
                             },
                             overrides,
+                            c.locale,
                         );
                     } else if (step.do === "load") {
                         await core.terminate();
@@ -2089,6 +2153,7 @@ export async function runCase(
                                 seed: loadSeed(current, ++loads),
                             },
                             overrides,
+                            c.locale,
                         );
                     } else if (step.do === "wait") {
                         await wait(core, coreName, step.ms);
@@ -2153,6 +2218,7 @@ export async function runCase(
                             seed: loadSeed(current, loads),
                         },
                         overrides,
+                        c.locale,
                     );
                     failures.push(
                         ...entered.map((e) => `${when}: ${e}`),

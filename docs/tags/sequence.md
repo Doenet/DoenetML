@@ -186,6 +186,15 @@ expectedFailures:
             - 'no info at "length=\"$n\""'
 ```
 
+```yaml case
+name: a sequence of more than a thousand numbers
+doenetML: |
+    <setup><sequence name="s" from="1" to="1001"/></setup>
+    <p name="p">$s.numItems $s[1001]</p>
+expect:
+    showsOf: [{ name: p, shows: "1001 1001" }]
+```
+
 ### sequence.letters: `type="letters"` counts letters
 
 **Statement.** With `type="letters"`, the values are letters, counted as a column of a spreadsheet

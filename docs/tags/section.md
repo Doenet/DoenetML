@@ -64,6 +64,13 @@ expect:
         s: { depth: 3 }
 ```
 
+```yaml case
+name: a cascade adds no depth to the sections in it, nor one nested in it
+doenetML: |
+    <section><subsection name="a"/><cascade><subsection name="b"/><cascade><subsection name="c"/></cascade></cascade></section><cascade><section name="d"/></cascade>
+expect: { renders: { a: { depth: 2 }, b: { depth: 2 }, c: { depth: 2 }, d: { depth: 1 } } }
+```
+
 ## Number
 
 ### section.number: a section is numbered among the sections around it, a subsection after its section's number
@@ -73,7 +80,8 @@ subsections of a section are numbered after its number, `1.1`, `1.2`, and their 
 `1.1.1`; `$s.sectionNumber` is that number (PROPERTIES-1.4). A hidden section keeps its place
 (INHERITANCE-1.12). A section a `<conditionalContent>` shows takes its place while it is shown, and
 the sections after it are numbered after it. A subsection with `includeParentNumber="false"` is
-numbered without its section's number: `1`, not `2.1`.
+numbered without its section's number: `1`, not `2.1`. A `<problems>` and an `<exercises>` are numbered among the
+sections, and with `includeParentNumber` take their section's number too.
 
 ```yaml case
 name: sections, subsections and subsubsections are numbered within their section
@@ -82,6 +90,14 @@ doenetML: |
     <section name="e"><p>z</p></section>
     <p>$a.sectionNumber $b.sectionNumber $c.sectionNumber $d.sectionNumber $e.sectionNumber</p>
 expect: { shows: x y z 1 1.1 1.2 1.2.1 2 }
+```
+
+```yaml case
+name: a problems and an exercises with includeParentNumber take their section's number
+doenetML: |
+    <section><title>First</title></section><section><title>Second</title><problems name="a" includeParentNumber renameTo="Drill"><problem><p>a</p></problem></problems><exercises name="b" includeParentNumber><exercise><p>b</p></exercise></exercises><subsection name="c"/></section>
+    <p name="p">$a.title, $b.title, $c.sectionNumber</p>
+expect: { showsOf: [{ name: p, shows: "Drill 2.1, Exercises 2.2, 2.3" }] }
 ```
 
 ```yaml case
@@ -120,6 +136,66 @@ expect:
     renders: { b: { heading: "Section 2: B" }, c: { heading: "Section 2.1: C" } }
 ```
 
+```yaml case
+name: sections a select picks or a shuffle orders are numbered in the order shown, and the sections after them go on
+doenetML: |
+    <section/><div name="d"><shuffle><section name="x"><title>X</title><p>$x.sectionNumber</p></section><section name="y"><title>X</title><p>$y.sectionNumber</p></section><section name="z"><title>X</title><p>$z.sectionNumber</p></section></shuffle></div>
+    <div name="e"><select numToSelect="2"><option><section name="u"><title>X</title><p>$u.sectionNumber</p></section></option><option><section name="v"><title>X</title><p>$v.sectionNumber</p></section></option></select></div>
+    <section name="s"/><p name="p">$s.sectionNumber</p>
+expect: { showsOf: [{ name: d, shows: X 2 X 3 X 4 }, { name: e, shows: X 5 X 6 }, { name: p, shows: "7" }] }
+expectedFailures:
+    js:
+        ref: "#5786"
+        reason: "a section in a shuffle, read by its name, has its place in the order written, from 1"
+        fails:
+            - "after the load: d shows"
+    cells:
+        ref: "#5786, #5787"
+        reason: "a section in a shuffle, read by its name, has its place in the order written, from 1, and the sections after the shuffle don't count those in it"
+        fails:
+            - "after the load: d shows"
+            - "after the load: e shows"
+            - "after the load: p shows"
+```
+
+```yaml case
+name: sections a repeat makes in a cascade, a div and a nested cascade renumber the ones after them as the count and a condition change
+principle: PROPERTIES-2.2
+doenetML: |
+    <mathInput name="n" prefill="2"/><booleanInput name="b"/>
+    <section name="a"/><cascade><section name="c"/><repeatForSequence name="r" length="$n"><section name="x"/></repeatForSequence><cascade><section name="e"/></cascade></cascade>
+    <div><repeatForSequence length="$n"><section/></repeatForSequence><conditionalContent condition="$b"><section name="k"/></conditionalContent></div><section name="f"/>
+    <p name="p">$a.sectionNumber $c.sectionNumber $e.sectionNumber $f.sectionNumber</p>
+expect: { showsOf: [{ name: p, shows: "1 2 5 8" }], diagnostics: [{ level: info, marks: 'length="$n"' }, { level: info, marks: 'length="$n"' }] }
+steps:
+    - { do: typeMath, name: n, value: "4", expect: { showsOf: [{ name: p, shows: "1 2 7 12" }] } }
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "1 2 7 13" }] } }
+    - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: p, shows: "1 2 4 7" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
+```
+
+```yaml case
+name: a condition that reads a section's number agrees with it as a section is added before it, through a reload
+principle: SAVING-2.1
+doenetML: |
+    <booleanInput name="b"/><conditionalContent condition="$b"><section/></conditionalContent><group><section/><section/></group><section name="s"/>
+    <p name="p">$s.sectionNumber<conditionalContent condition="$s.sectionNumber = 3"> three</conditionalContent><conditionalContent><case condition="$s.sectionNumber = 3"> three</case><else> other</else></conditionalContent> <boolean>$s.sectionNumber = 3</boolean></p>
+expect: { showsOf: [{ name: p, shows: 3 three three true }] }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: 4 other false }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: 4 other false }] } }
+```
+
 ## Title
 
 ### section.title: a section's title is its `<title>`, else "Section" and its number
@@ -131,7 +207,8 @@ its number: "Section 2", "Section 1.1" for a subsection. `$s.title` is the title
 attributes that change the automatic title, `noAutoTitle` leaves an untitled section with none,
 `includeAutoNumberIfNoTitle="false"` leaves out its number ("Section"), and
 `includeAutoNameIfNoTitle="false"` its word ("5"); `includeAutoName` and `includeAutoNumber`
-don't change the title of a section with a `<title>`.
+don't change the title of a section with a `<title>`. `renameTo`, which a `<problems>` and an `<exercises>` take, gives the
+word of their automatic title: "Drill 2".
 
 ```yaml case
 name: the title is the title child, and an untitled section is titled by its kind and number
@@ -172,6 +249,16 @@ doenetML: |
 expect: { shows: "T a U b c d e [T][U][][Section][5]" }
 ```
 
+```yaml case
+name: renameTo on a problems or an exercises is the word of its automatic title, and doesn't change a title written
+doenetML: |
+    <section><title>Intro</title></section><problems name="a" renameTo="Lección"><problem><p>x</p></problem></problems><exercises name="b" renameTo="Drill"><title>T</title><exercise><p>y</p></exercise></exercises>
+    <p name="p">$a.title|$b.title</p>
+expect:
+    showsOf: [{ name: p, shows: Lección 2|T }]
+    renders: { a: { heading: Lección 2 }, b: { heading: T } }
+```
+
 ### section.heading: a section's heading is its title, with its name and number only where asked
 
 **Statement.** A section is drawn with a heading. A section with a `<title>` is headed by its title
@@ -192,6 +279,18 @@ expect:
         a: { heading: Intro }
         b: { heading: Section 2 }
         c: { heading: Section 2.1 }
+```
+
+```yaml case
+name: the name in a heading is in the document's language, and a title and a number aren't
+principle: document.language
+locale: es
+doenetML: |
+    <section name="a"><p>x</p><subsection name="b"><p>y</p></subsection></section><section name="c"><title>Intro</title><p>x</p></section><section name="d" includeAutoName includeAutoNumber><title>Section</title><p>x</p></section><section name="e" includeAutoNumber><title>T</title><p>x</p></section>
+    <p name="p">$a.title|$b.sectionNumber|$c.title</p>
+expect:
+    showsOf: [{ name: p, shows: Sección 1|1.1|Intro }]
+    renders: { a: { heading: Sección 1 }, b: { heading: Sección 1.1 }, c: { heading: Intro }, d: { heading: "Sección 3: Section" }, e: { heading: 4. T } }
 ```
 
 ```yaml case
@@ -221,11 +320,359 @@ expect:
         s: { heading: "Section: T" }
 ```
 
+```yaml case
+name: an extend of a section with its own title is headed by that title, after its own number
+principle: [REFERENCES-1.7, PROPERTIES-2.2]
+doenetML: |
+    <section name="s" includeAutoName includeAutoNumber><title>A title</title><p>Hello</p></section>
+    <section name="t" extend="$s" includeAutoName includeAutoNumber><title>A better title</title><p>Good day!</p></section>
+    <p name="p">$s.title, $t.title, $s.sectionNumber, $t.sectionNumber</p>
+expect:
+    showsOf: [{ name: p, shows: "A title, A better title, 1, 2" }]
+    renders: { s: { heading: "Section 1: A title" }, t: { heading: "Section 2: A better title" } }
+```
+
 ### section.as-list: `asList` lays a section's sections out as a list
 
-**Statement.** A section with `asList` shows the sections in it as the items of a list. It is the
-section's own attribute, not the one `displayWithCommas` replaced (LISTS-1.1), and gives no
-warning.
+**Statement.** A section with `asList`, which a `<problems>` and an `<exercises>` have unless they write `asList="false"`, shows the sections and problems in
+it as the items of a list, with its title, its `<introduction>` and its `<conclusion>`. Another
+titled block, such as an `<aside>`, a `<definition>` or an `<objectives>`, is an item too, numbered
+with the problems (PROPERTIES-2.2), and so is a `<proof>`, which has no number elsewhere
+(PROPERTIES-1.4). So is a section or a block that a `<group>`, a `<repeat>`, a `<select>` or a
+`<conditionalContent>` puts there, or one in a `<page>` or a `<cascade>` there. Other content in it
+isn't drawn, with a warning at it (DIAGNOSTICS-2.1), such as a paragraph, a graph, a list, a math or
+a reference to one; for loose text, the warning is at the tag it is in. That holds on a `<page>`
+(page.transparent) and in a `<cascade>` there too, and for content that is hidden anyway: the
+warning doesn't depend on `hide`. A tag that may stand in any section and never draws there has no
+warning: a `<setup>`, a `<styleDefinition>`, a `<variantControl>`, an action that something
+triggers. In a `<cascade>` there, content the list doesn't draw, such as a paragraph with an answer,
+is no step, and holds nothing back (cascade.steps). A `<cascadeMessage>` in it shows, as in any
+cascade (cascadeMessage.next). `asList` is the section's own attribute, not the one
+`displayWithCommas` replaced (LISTS-1.1), and gives no warning.
+
+```yaml case
+name: a list of problems shows its introduction and its conclusion
+doenetML: <problems><introduction><p>i</p></introduction><problem><p>a</p></problem><conclusion><p>c</p></conclusion></problems>
+expect: { shows: i a c }
+```
+
+```yaml case
+name: an exercises is a list too, unless asList is false
+doenetML: |
+    <exercises name="a"><introduction><p>i</p></introduction><exercise name="x"><p>a</p></exercise><problem name="y"><p>b</p></problem><conclusion><p>c</p></conclusion></exercises>
+    <exercises name="b" asList="false"><p>p</p><exercise><p>d</p></exercise></exercises><p name="p">$a.title, $b.title, $a.asList $b.asList</p>
+expect:
+    showsOf: [{ name: a, shows: i a b c }, { name: b, shows: p d }, { name: p, shows: "Exercises 1, Exercises 2, true false" }]
+    renders: { x: { heading: "1." }, y: { heading: "2." } }
+expectedFailures:
+    cells:
+        ref: "#4091, #4092"
+        reason: "an item has no number, and asList is a warning"
+        fails:
+            - 'after the load: renders x: heading is "", expected "1."'
+            - 'after the load: renders y: heading is "", expected "2."'
+            - 'after the load: unexpected warning doenet-w0108 at "asList=\"false\""'
+```
+
+```yaml case
+name: a graph, a list, a math, a reference and what a group holds, beside the problems of a list, aren't drawn, with a warning at each
+principle: DIAGNOSTICS-2.1
+doenetML: |
+    <setup><p name="q">Q</p></setup>
+    <problems name="s"><introduction>I</introduction><graph><point>(1,2)</point></graph><ol><li>o</li></ol><math>x</math><problem><p>a</p></problem>$q<group><p>g</p></group><conclusion>C</conclusion></problems>
+expect:
+    showsOf: [{ name: s, shows: I a C }]
+    diagnostics:
+        - { level: warning, marks: '<graph><point>(1,2)</point></graph>' }
+        - { level: warning, marks: '<ol><li>o</li></ol>' }
+        - { level: warning, marks: '<math>x</math>' }
+        - { level: warning, marks: '$q' }
+        - { level: warning, marks: '<p>g</p>' }
+expectedFailures:
+    js:
+        ref: "#5558"
+        reason: "no warning at what is left out"
+        fails:
+            - 'no warning at "<graph><point>(1,2)</point></graph>"'
+            - 'no warning at "<ol><li>o</li></ol>"'
+            - 'no warning at "<math>x</math>"'
+            - 'no warning at "$q"'
+            - 'no warning at "<p>g</p>"'
+    cells:
+        ref: "#5558"
+        reason: "no warning at what is left out"
+        fails:
+            - 'no warning at "<graph><point>(1,2)</point></graph>"'
+            - 'no warning at "<ol><li>o</li></ol>"'
+            - 'no warning at "<math>x</math>"'
+            - 'no warning at "$q"'
+            - 'no warning at "<p>g</p>"'
+```
+
+```yaml case
+name: loose text beside the problems of a list isn't drawn, with a warning at the list
+principle: DIAGNOSTICS-2.1
+doenetML: '<problems name="t">loose<problem><p>a</p></problem></problems>'
+expect: { shows: a, diagnostics: [{ level: warning, marks: '<problems name="t">loose<problem><p>a</p></problem></problems>' }] }
+expectedFailures:
+    js:
+        ref: "#5558"
+        reason: "no warning at what is left out"
+        fails:
+            - 'no warning at "<problems name=\"t\">loose<problem><p>a</p></problem></problems>"'
+    cells:
+        ref: "#5558"
+        reason: "no warning at what is left out"
+        fails:
+            - 'no warning at "<problems name=\"t\">loose<problem><p>a</p></problem></problems>"'
+```
+
+```yaml case
+name: in a section with asList, a paragraph, a graph and a math beside its sections aren't drawn, with a warning at each
+principle: DIAGNOSTICS-2.1
+doenetML: <section name="s" asList><p>stray</p><section><p>a</p></section><graph><point>(1,2)</point></graph><math>x</math><section><p>b</p></section></section>
+expect:
+    showsOf: [{ name: s, shows: a b }]
+    diagnostics:
+        - { level: warning, marks: '<p>stray</p>' }
+        - { level: warning, marks: '<graph><point>(1,2)</point></graph>' }
+        - { level: warning, marks: '<math>x</math>' }
+expectedFailures:
+    js:
+        ref: "#5558"
+        reason: "no warning at what is left out"
+        fails:
+            - 'no warning at "<p>stray</p>"'
+            - 'no warning at "<graph><point>(1,2)</point></graph>"'
+            - 'no warning at "<math>x</math>"'
+    cells:
+        ref: "#5558, #4092"
+        reason: "no warning at what is left out, and a deprecation warning meant for displayWithCommas"
+        fails:
+            - 'no warning at "<p>stray</p>"'
+            - 'no warning at "<graph><point>(1,2)</point></graph>"'
+            - 'no warning at "<math>x</math>"'
+            - 'unexpected warning doenet-w0108 at "asList"'
+```
+
+```yaml case
+name: loose text beside the sections of a section with asList isn't drawn, with a warning at the section
+principle: DIAGNOSTICS-2.1
+doenetML: '<section name="t" asList>loose<section><p>a</p></section></section>'
+expect: { showsOf: [{ name: t, shows: a }], diagnostics: [{ level: warning, marks: '<section name="t" asList>loose<section><p>a</p></section></section>' }] }
+expectedFailures:
+    js:
+        ref: "#5558"
+        reason: "no warning at what is left out"
+        fails:
+            - 'no warning at "<section name=\"t\" asList>loose<section><p>a</p></section></section>"'
+    cells:
+        ref: "#5558, #4092"
+        reason: "no warning at what is left out, and a deprecation warning meant for displayWithCommas"
+        fails:
+            - 'no warning at "<section name=\"t\" asList>loose<section><p>a</p></section></section>"'
+            - 'unexpected warning doenet-w0108 at "asList"'
+```
+
+```yaml case
+name: an aside in a list of problems is a numbered item, which opens
+principle: PROPERTIES-2.2
+doenetML: <problems name="s"><problem><p>a</p></problem><aside name="w"><title>T</title><p>h</p></aside><problem name="z"><p>b</p></problem></problems>
+expect: { showsOf: [{ name: s, shows: a T b }], renders: { w: { heading: "2. T" }, z: { heading: "3." } } }
+steps:
+    - { do: open, name: w, expect: { showsOf: [{ name: s, shows: a T h b }] } }
+expectedFailures:
+    cells:
+        ref: "#5657, #4091"
+        reason: "the aside is not drawn, and an item has no number"
+        fails:
+            - 's shows'
+            - 'renders w'
+            - 'renders z: heading'
+            - 'step 1'
+```
+
+```yaml case
+name: a definition, an example, a theorem, a note and an objectives in a list are items, counted with its problems
+principle: PROPERTIES-2.2
+doenetML: |
+    <problems name="s"><definition><p>d</p></definition><example><p>e</p></example><theorem><p>t</p></theorem><note><p>n</p></note><objectives><p>o</p></objectives><problem name="z"><p>a</p></problem></problems>
+    <p name="p">$z.sectionNumber</p>
+expect: { showsOf: [{ name: s, shows: d e t n o a }, { name: p, shows: "6" }] }
+```
+
+```yaml case
+name: a proof in a list of problems is a numbered item, which opens
+principle: [PROPERTIES-1.4, PROPERTIES-2.2]
+doenetML: |
+    <problems name="s"><problem><p>a</p></problem><proof name="w"><title>T</title><p>h</p></proof><problem name="z"><p>b</p></problem></problems>
+    <p name="p">$w.sectionNumber $w.ownNumber $z.sectionNumber</p>
+expect: { showsOf: [{ name: s, shows: a T b }, { name: p, shows: 2 2 3 }], renders: { w: { heading: "2. T" }, z: { heading: "3." } } }
+steps:
+    - { do: open, name: w, expect: { showsOf: [{ name: s, shows: a T h b }] } }
+expectedFailures:
+    js:
+        ref: "#5683"
+        reason: "the proof has no number"
+        fails:
+            - 'p shows'
+            - 'renders w: heading'
+    cells:
+        ref: "#5683, #4091"
+        reason: "the proof is not drawn, and an item has no number"
+        fails:
+            - 's shows'
+            - 'p shows'
+            - 'renders w'
+            - 'renders z: heading'
+            - 'step 1'
+```
+
+```yaml case
+name: what isn't drawn in a cascade in a list is no step, and holds nothing back
+principle: [DIAGNOSTICS-2.1, cascade.steps]
+doenetML: |
+    <problems name="s"><cascade><p><answer>1</answer></p><problem><title>S</title><p>a</p></problem></cascade></problems>
+    <problems name="t"><cascade><problem><p>c</p><answer name="q"><mathInput name="mi"/><award>x</award></answer></problem><p><answer>2</answer></p><problem><title>T</title><p>b</p></problem></cascade></problems>
+expect:
+    showsOf: [{ name: s, shows: S a }, { name: t, shows: "c [answer] T" }]
+    diagnostics:
+        - { level: warning, marks: '<p><answer>1</answer></p>' }
+        - { level: warning, marks: '<p><answer>2</answer></p>' }
+steps:
+    - { do: typeMath, name: mi, value: x, expect: { showsOf: [{ name: t, shows: "c [answer] T" }] } }
+    - { do: submit, name: q, expect: { showsOf: [{ name: t, shows: "c [answer] T b" }] } }
+expectedFailures:
+    js:
+        ref: "#5681, #5558"
+        reason: "a paragraph that is not drawn holds back the next problem, with no warning at it"
+        fails:
+            - 's shows'
+            - 'no warning at "<p><answer>1</answer></p>"'
+            - 'no warning at "<p><answer>2</answer></p>"'
+            - 'after step 2 (submit): t shows'
+    cells:
+        ref: "#5658, #5558"
+        reason: "the paragraphs are drawn, as steps, with no warning"
+        fails:
+            - 's shows'
+            - 'no warning at "<p><answer>1</answer></p>"'
+            - 'no warning at "<p><answer>2</answer></p>"'
+            - 'after step 2 (submit): t shows'
+```
+
+```yaml case
+name: a cascadeMessage in a cascade in a list shows, as in any cascade
+principle: cascadeMessage.next
+doenetML: |
+    <problems name="s"><cascade><problem><p>a</p><answer name="q"><mathInput name="mi"/><award>x</award></answer></problem><cascadeMessage>m</cascadeMessage><problem><title>T</title><p>b</p></problem></cascade></problems>
+    <problems name="t"><cascade><problem><p>c</p><answer name="r"><mathInput name="mr"/><award>x</award></answer></problem><problem><title>U</title><cascadeMessage>n</cascadeMessage><p>d</p></problem></cascade></problems>
+expect: { showsOf: [{ name: s, shows: "a [answer] m T" }, { name: t, shows: "c [answer] U n" }], diagnostics: [] }
+steps:
+    - { do: typeMath, name: mi, value: x, expect: {} }
+    - { do: submit, name: q, expect: { showsOf: [{ name: s, shows: "a [answer] T b" }] } }
+expectedFailures:
+    js:
+        ref: "#5682"
+        reason: "the message between the problems is not shown"
+        fails:
+            - 's shows'
+```
+
+```yaml case
+name: a titled block in a group, a page or a cascade in a list is an item too
+principle: PROPERTIES-2.2
+doenetML: |
+    <problems name="s"><group><definition><p>d</p></definition></group><page><example><p>e</p></example></page><cascade><theorem><p>t</p></theorem></cascade><problem name="z"><p>a</p></problem></problems>
+    <p name="p">$z.sectionNumber</p>
+expect: { showsOf: [{ name: s, shows: d e t a }, { name: p, shows: "4" }] }
+expectedFailures:
+    cells:
+        ref: "#5633"
+        reason: "what a group puts in the list is not shown"
+        fails:
+            - 's shows'
+```
+
+```yaml case
+name: a paragraph and a math in a cascade in a list aren't drawn, with a warning at each
+principle: DIAGNOSTICS-2.1
+doenetML: <problems name="s"><cascade><p>q</p><problem><p>a</p></problem><math>x</math></cascade></problems>
+expect:
+    showsOf: [{ name: s, shows: a }]
+    diagnostics:
+        - { level: warning, marks: '<p>q</p>' }
+        - { level: warning, marks: '<math>x</math>' }
+expectedFailures:
+    js:
+        ref: "#5558"
+        reason: "no warning at what is left out"
+        fails:
+            - 'no warning at "<p>q</p>"'
+            - 'no warning at "<math>x</math>"'
+    cells:
+        ref: "#5658, #5558"
+        reason: "what should be left out is drawn, with no warning"
+        fails:
+            - 's shows'
+            - 'no warning at "<p>q</p>"'
+            - 'no warning at "<math>x</math>"'
+```
+
+```yaml case
+name: hidden content beside the problems of a list has the warning too, whether hide is written or comes from a value
+principle: DIAGNOSTICS-2.1
+doenetML: |
+    <setup><boolean name="b">true</boolean></setup>
+    <problems name="s"><p hide>h</p><graph hide><point>(1,2)</point></graph><problem><p>a</p></problem><p hide="$b">k</p></problems>
+expect:
+    showsOf: [{ name: s, shows: a }]
+    diagnostics:
+        - { level: warning, marks: '<p hide>h</p>' }
+        - { level: warning, marks: '<graph hide><point>(1,2)</point></graph>' }
+        - { level: warning, marks: '<p hide="$b">k</p>' }
+expectedFailures:
+    js:
+        ref: "#5558"
+        reason: "no warning at what is left out"
+        fails:
+            - 'no warning at "<p hide>h</p>"'
+            - 'no warning at "<graph hide><point>(1,2)</point></graph>"'
+            - 'no warning at "<p hide=\"$b\">k</p>"'
+    cells:
+        ref: "#5558"
+        reason: "no warning at what is left out"
+        fails:
+            - 'no warning at "<p hide>h</p>"'
+            - 'no warning at "<graph hide><point>(1,2)</point></graph>"'
+            - 'no warning at "<p hide=\"$b\">k</p>"'
+```
+
+```yaml case
+name: a title, and what draws nothing where it is written, have no warning in a list of problems
+doenetML: |
+    <setup><boolean name="b">false</boolean><number name="n">1</number></setup>
+    <problems name="s"><title>T</title><setup><number name="m">1</number></setup><styleDefinition styleNumber="4" lineColor="red"/><variantControl numVariants="3"/>
+      <!-- a comment -->
+      <problem><p>a</p></problem>
+      <updateValue target="$n" newValue="2" triggerWhen="$b"/><triggerSet triggerWhen="$b"><updateValue target="$m" newValue="2"/></triggerSet>
+    </problems>
+expect: { showsOf: [{ name: s, shows: T a }], diagnostics: [] }
+```
+
+```yaml case
+name: problems that a repeat, a select, a conditional or a group makes are items of the list
+doenetML: |
+    <problems name="s"><repeatForSequence to="2"><problem><p>x</p></problem></repeatForSequence><select><option><problem><p>s</p></problem></option></select><conditionalContent condition="true"><problem><p>c</p></problem></conditionalContent><group><problem><p>g</p></problem></group><problem name="p"><p>y</p></problem></problems>
+expect: { showsOf: [{ name: s, shows: x x s c g y }], renders: { p: { heading: "6." } } }
+expectedFailures:
+    cells:
+        ref: "#5633"
+        reason: "only the problem written in the list is shown"
+        fails:
+            - 's shows'
+            - 'renders p: heading'
+```
 
 ```yaml case
 name: asList on a section is no deprecated attribute
@@ -242,6 +689,21 @@ expectedFailures:
         reason: "a deprecation warning meant for displayWithCommas; and its sections are drawn as divisions headed Section 1. A, not as numbered items (#4091)"
         fails:
             - "after the load: unexpected warning doenet-w0108"
+```
+
+```yaml case
+name: problems in a cascade in a list are its items, counted with those after it, and ones in a cascade in a section aren't
+principle: PROPERTIES-2.2
+doenetML: <problems><cascade><problem name="a"/><problem name="b"/></cascade><problem name="c"/></problems><section><cascade><problem name="d"/></cascade></section>
+expect: { renders: { a: { heading: "1." }, b: { heading: "2." }, c: { heading: "3." }, d: { heading: Problem 1 } } }
+expectedFailures:
+    cells:
+        ref: "#4091"
+        reason: "an item has no number"
+        fails:
+            - "after the load: renders a: heading"
+            - "after the load: renders b: heading"
+            - "after the load: renders c: heading"
 ```
 
 ## Box and collapsing
@@ -541,6 +1003,22 @@ expectedFailures:
 ```
 
 ## Content
+
+### section.content: a section draws its content in the order written
+
+**Statement.** A section draws, under its heading, what it holds, in the order written: all of it but what is
+hidden (INHERITANCE-1.12), what a section with `asList` leaves out (`section.as-list`) and a child it
+doesn't take (`section.placement`); a closed one draws none (`section.collapsible`). A tag that only sets
+something for it, such as a `<stylePalette>`, a `<styleDefinition>` or a `<feedbackDefinition>`, draws
+nothing, wherever in the section it is written, and changes nothing of what else is drawn.
+
+```yaml case
+name: a palette, a style definition and a feedback definition draw nothing, and all the rest of the section is drawn
+principle: [stylePalette.palettes, PLACEMENT-1.1]
+doenetML: |
+    <section><stylePalette palette="okabeito"/><p>First</p><styleDefinition styleNumber="2" lineOpacity="1"/><feedbackDefinition code="lostPI" text="You lost pi"/><graph name="g"/><p>Second</p><graph name="h" copy="$g"/><p>Third</p></section>
+expect: { shows: "First [graph] Second [graph] Third", renders: { g: { width: 425px }, h: { width: 425px } } }
+```
 
 ### section.introduction: an `<introduction>` and a `<conclusion>` show where they are written
 

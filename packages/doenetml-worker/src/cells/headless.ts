@@ -915,6 +915,9 @@ function runAction(
         case "aside.closeSection":
         case "proof.closeSection":
             return request({ property: "open", value: false });
+        // A paginator's page, which its controls' buttons ask it for.
+        case "paginator.setPage":
+            return request({ property: "currentPage", value: args.number });
         case "hint.toggle":
             return request({ property: "open", value: Boolean(args.open) });
         case "hint.revealHint":

@@ -1221,18 +1221,514 @@ steps:
     - { do: setBoolean, name: l, value: false, expect: { renders: { g: { xTicks: true, xTickLabels: false, yTickLabels: true, yAxis: false } } } }
 ```
 
+```yaml case
+name: an axis turned off by an expression, and by an input in a language with its own word for true
+principle: ATTRIBUTES-1.3
+doenetML: |
+    <document lang="es">
+    <booleanInput name="b"/>
+    <graph name="g" displayXAxis="$b" displayYAxis="not $b"/>
+    </document>
+expect:
+    renders:
+        g: { xAxis: false, yAxis: true }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          renders:
+              g: { xAxis: true, yAxis: false }
+```
+
+### graph.half-axis: an axis can be drawn on only its positive or its negative side
+
+**Statement.** `displayXAxis` and `displayYAxis` also take a word: `positiveOnly` draws only the
+half of the axis from the origin toward the positive numbers, and `negativeOnly` only the half
+toward the negative numbers. `full` is the same as `true` and `none` the same as `false`. The word
+is read in any case. A reference is read by its type and followed, as in every attribute that takes
+words, and `true` or `false` (ATTRIBUTES-1.2, ATTRIBUTES-1.4). The
+property is still a boolean, whether any of the axis is drawn, so half of an axis is `true`. A
+change that turns off an axis drawn in half replaces the word, so turned on again it is drawn in
+full; one that turns on an axis already drawn in half leaves it so.
+
+What the attribute can't use is read as if the attribute weren't written, so the whole axis is drawn:
+another word written there (`foo`), an error at the attribute; an empty attribute, a warning at it
+(ATTRIBUTES-1.1, DIAGNOSTICS-2.8); and a reference to a text that is none of the four words, to a
+number or a point, or to an empty `<group>`, with the diagnostic ATTRIBUTES-1.4 gives. A choice input
+that always holds one of the words gives no info (DIAGNOSTICS-2.9). `displayXAxis="$t = true"` tests a
+text that says `true`.
+
+```yaml case
+name: half of an axis, and the words for all of it and none of it
+doenetML: |
+    <graph name="g1" displayXAxis="positiveOnly" displayYAxis="negativeOnly"/>
+    <graph name="g2" displayXAxis="NegativeOnly" displayYAxis="positiveonly"/>
+    <graph name="g3" displayXAxis="full" displayYAxis="none"/>
+    <graph name="g4"/>
+expect:
+    renders:
+        g1: { xAxis: true, xAxisPortion: positiveOnly, yAxis: true, yAxisPortion: negativeOnly }
+        g2: { xAxis: true, xAxisPortion: negativeOnly, yAxis: true, yAxisPortion: positiveOnly }
+        g3: { xAxis: true, xAxisPortion: full, yAxis: false }
+        g4: { xAxis: true, xAxisPortion: full, yAxis: true, yAxisPortion: full }
+    references:
+        - { ref: $g1.displayXAxis, value: true }
+        - { ref: $g1.displayYAxis, value: true }
+        - { ref: $g3.displayXAxis, value: true }
+        - { ref: $g3.displayYAxis, value: false }
+expectedFailures:
+    cells:
+        ref: "#5630"
+        reason: "`displayXAxis` and `displayYAxis` take only true and false"
+        fails:
+            - 'xAxisPortion is not sent'
+            - 'yAxisPortion is not sent'
+            - 'renders g3: yAxis'
+            - '$g3.displayYAxis is'
+            - 'unexpected error cells-bad-keyword'
+```
+
+```yaml case
+name: a graph that extends or copies one has the half it has, unless it is written
+doenetML: |
+    <graph name="g" displayXAxis="positiveOnly"/>
+    <graph name="e" extend="$g"/><graph name="c" copy="$g"/><graph name="w" extend="$g" displayXAxis="false"/>
+expect:
+    renders:
+        e: { xAxis: true, xAxisPortion: positiveOnly }
+        c: { xAxis: true, xAxisPortion: positiveOnly }
+        w: { xAxis: false }
+expectedFailures:
+    cells:
+        ref: "#5630"
+        reason: "`displayXAxis` and `displayYAxis` take only true and false"
+        fails:
+            - 'xAxisPortion is not sent'
+            - 'unexpected error cells-bad-keyword'
+```
+
+```yaml case
+name: the half from a reference follows it, kept on reload
+principle: ATTRIBUTES-1.2
+doenetML: |
+    <textInput name="t" prefill="positiveOnly"/>
+    <graph name="g" displayXAxis="$t" displayYAxis="$t"/>
+expect:
+    renders:
+        g: { xAxis: true, xAxisPortion: positiveOnly, yAxis: true, yAxisPortion: positiveOnly }
+    diagnostics:
+        - { level: info, marks: 'displayXAxis="$t"' }
+        - { level: info, marks: 'displayYAxis="$t"' }
+steps:
+    - do: typeText
+      name: t
+      value: negativeOnly
+      expect:
+          renders:
+              g: { xAxis: true, xAxisPortion: negativeOnly, yAxis: true, yAxisPortion: negativeOnly }
+    - do: typeText
+      name: t
+      value: none
+      expect:
+          renders:
+              g: { xAxis: false, yAxis: false }
+    - do: typeText
+      name: t
+      value: full
+      expect:
+          renders:
+              g: { xAxis: true, xAxisPortion: full, yAxis: true, yAxisPortion: full }
+    - do: typeText
+      name: t
+      value: positiveOnly
+      expect:
+          renders:
+              g: { xAxis: true, xAxisPortion: positiveOnly, yAxis: true, yAxisPortion: positiveOnly }
+    - do: reload
+      expect:
+          renders:
+              g: { xAxis: true, xAxisPortion: positiveOnly, yAxis: true, yAxisPortion: positiveOnly }
+expectedFailures:
+    cells:
+        ref: "#5630"
+        reason: "`displayXAxis` and `displayYAxis` take only true and false"
+        fails:
+            - "after the load: renders g: xAxis"
+            - "after the load: renders g: xAxisPortion"
+            - "after the load: renders g: yAxis"
+            - "after the load: renders g: yAxisPortion"
+            - 'no info at "displayXAxis=\"$t\""'
+            - 'no info at "displayYAxis=\"$t\""'
+            - 'unexpected warning doenet-w0203 at "$t"'
+            - "after step 1 (typeText): renders g: xAxis"
+            - "after step 1 (typeText): renders g: xAxisPortion"
+            - "after step 1 (typeText): renders g: yAxis"
+            - "after step 1 (typeText): renders g: yAxisPortion"
+            - "after step 3 (typeText): renders g: xAxis"
+            - "after step 3 (typeText): renders g: xAxisPortion"
+            - "after step 3 (typeText): renders g: yAxis"
+            - "after step 3 (typeText): renders g: yAxisPortion"
+            - "after step 4 (typeText): renders g: xAxis"
+            - "after step 4 (typeText): renders g: xAxisPortion"
+            - "after step 4 (typeText): renders g: yAxis"
+            - "after step 4 (typeText): renders g: yAxisPortion"
+            - "after step 5 (reload): renders g: xAxis"
+            - "after step 5 (reload): renders g: xAxisPortion"
+            - "after step 5 (reload): renders g: yAxis"
+            - "after step 5 (reload): renders g: yAxisPortion"
+```
+
+```yaml case
+name: the half chosen in a choice input
+principle: ATTRIBUTES-1.2
+doenetML: |
+    <choiceInput name="ci" preselectChoice="1"><choice>full</choice><choice>none</choice><choice>positiveOnly</choice><choice>negativeOnly</choice></choiceInput>
+    <graph name="g" displayYAxis="$ci"/>
+expect:
+    renders:
+        g: { yAxis: true, yAxisPortion: full }
+steps:
+    - do: choose
+      name: ci
+      text: positiveOnly
+      expect:
+          renders:
+              g: { yAxis: true, yAxisPortion: positiveOnly }
+    - do: choose
+      name: ci
+      text: negativeOnly
+      expect:
+          renders:
+              g: { yAxis: true, yAxisPortion: negativeOnly }
+    - do: choose
+      name: ci
+      text: none
+      expect:
+          renders:
+              g: { yAxis: false }
+expectedFailures:
+    cells:
+        ref: "#5630"
+        reason: "`displayXAxis` and `displayYAxis` take only true and false"
+        fails:
+            - 'renders g: yAxis is'
+            - 'yAxisPortion is not sent'
+            - 'unexpected warning doenet-w0203'
+```
+
+```yaml case
+name: another word written is an error at the attribute, and an empty attribute a warning; the axis is drawn
+principle: [ATTRIBUTES-1.1, DIAGNOSTICS-2.8]
+doenetML: |
+    <graph name="g1" displayXAxis="foo"/>
+    <graph name="g2" displayYAxis=""/>
+    <graph name="g3" displayXAxis=" "/>
+expect:
+    shows: "[graph] ⟦⟧ [graph] [graph]"
+    renders:
+        g1: { xAxis: true, yAxis: true }
+        g2: { xAxis: true, yAxis: true }
+        g3: { xAxis: true, yAxis: true }
+    diagnostics:
+        - { level: error, marks: 'displayXAxis="foo"' }
+        - { level: warning, marks: 'displayYAxis=""' }
+        - { level: warning, marks: 'displayXAxis=" "' }
+expectedFailures:
+    js:
+        ref: "#5654"
+        reason: "no error or warning, and the axis isn't drawn"
+        fails:
+            - "after the load: shows"
+            - "after the load: renders g1: xAxis"
+            - "after the load: renders g2: yAxis"
+            - "after the load: renders g3: xAxis"
+            - 'after the load: no error at "displayXAxis=\"foo\""'
+            - 'after the load: no warning at "displayYAxis=\"\""'
+            - 'after the load: no warning at "displayXAxis=\" \""'
+```
+
+```yaml case
+name: a reference to a text that is none of the words, true and false among them, is a warning, and the axis is drawn
+principle: [ATTRIBUTES-1.4, DIAGNOSTICS-2.2]
+doenetML: |
+    <text name="w">foo</text><text name="t">true</text><text name="f">false</text><text name="e"></text>
+    <graph name="g1" displayXAxis="$w"/>
+    <graph name="g2" displayXAxis="$t"/>
+    <graph name="g3" displayYAxis="$f"/>
+    <graph name="g4" displayYAxis="$e"/>
+    <graph name="g5" extend="$g1" displayYAxis="$w"/>
+    <graph name="g6" displayXAxis="$t = true" displayYAxis="$f = true"/>
+expect:
+    renders:
+        g1: { xAxis: true, xAxisPortion: full, yAxis: true }
+        g2: { xAxis: true, xAxisPortion: full, yAxis: true }
+        g3: { xAxis: true, yAxis: true, yAxisPortion: full }
+        g4: { xAxis: true, yAxis: true, yAxisPortion: full }
+        g5: { xAxis: true, xAxisPortion: full, yAxis: true, yAxisPortion: full }
+        g6: { xAxis: true, yAxis: false }
+    references:
+        - { ref: $g1.displayXAxis, value: true }
+        - { ref: $g3.displayYAxis, value: true }
+    diagnostics:
+        - { level: warning, marks: 'displayXAxis="$w"' }
+        - { level: warning, marks: 'displayXAxis="$t"' }
+        - { level: warning, marks: 'displayYAxis="$f"' }
+        - { level: warning, marks: 'displayYAxis="$e"' }
+        - { level: warning, marks: 'displayYAxis="$w"' }
+expectedFailures:
+    cells:
+        ref: "#5630"
+        reason: "`displayXAxis` and `displayYAxis` take only true and false"
+        fails:
+            - "after the load: renders g1: xAxis"
+            - "after the load: renders g1: xAxisPortion"
+            - "after the load: renders g2: xAxis"
+            - "after the load: renders g2: xAxisPortion"
+            - "after the load: renders g3: yAxis"
+            - "after the load: renders g3: yAxisPortion"
+            - "after the load: renders g4: yAxis"
+            - "after the load: renders g4: yAxisPortion"
+            - "after the load: renders g5: xAxis"
+            - "after the load: renders g5: xAxisPortion"
+            - "after the load: renders g5: yAxis"
+            - "after the load: renders g5: yAxisPortion"
+            - "after the load: $g1.displayXAxis is"
+            - "after the load: $g3.displayYAxis is"
+            - 'after the load: no warning at "displayXAxis=\"$w\""'
+            - 'after the load: no warning at "displayXAxis=\"$t\""'
+            - 'after the load: no warning at "displayYAxis=\"$f\""'
+            - 'after the load: no warning at "displayYAxis=\"$e\""'
+            - 'after the load: no warning at "displayYAxis=\"$w\""'
+            - 'after the load: unexpected warning doenet-w0203 at "$w"'
+            - 'after the load: unexpected warning doenet-w0203 at "$t"'
+            - 'after the load: unexpected warning doenet-w0203 at "$f"'
+            - 'after the load: unexpected warning doenet-w0203 at "$e"'
+```
+
+```yaml case
+name: while a text input holds none of the words, the whole axis is drawn, with an info at load, through a reload
+principle: [ATTRIBUTES-1.4, DIAGNOSTICS-2.9]
+doenetML: |
+    <textInput name="t"/>
+    <graph name="g" displayXAxis="$t"/>
+expect:
+    renders:
+        g: { xAxis: true, xAxisPortion: full }
+    diagnostics:
+        - { level: info, marks: 'displayXAxis="$t"' }
+steps:
+    - { do: typeText, name: t, value: none, expect: { renders: { g: { xAxis: false } } } }
+    - { do: typeText, name: t, value: foo, expect: { renders: { g: { xAxis: true, xAxisPortion: full } } } }
+    - { do: typeText, name: t, value: NegativeOnly, expect: { renders: { g: { xAxis: true, xAxisPortion: negativeOnly } } } }
+    - { do: typeText, name: t, value: "false", expect: { renders: { g: { xAxis: true, xAxisPortion: full } } } }
+    - { do: reload, expect: { renders: { g: { xAxis: true, xAxisPortion: full } } } }
+expectedFailures:
+    cells:
+        ref: "#5630"
+        reason: "`displayXAxis` and `displayYAxis` take only true and false"
+        fails:
+            - "after the load: renders g: xAxis"
+            - "after the load: renders g: xAxisPortion"
+            - 'no info at "displayXAxis=\"$t\""'
+            - 'unexpected warning doenet-w0203 at "$t"'
+            - "after step 2 (typeText): renders g: xAxis"
+            - "after step 2 (typeText): renders g: xAxisPortion"
+            - "after step 3 (typeText): renders g: xAxis"
+            - "after step 3 (typeText): renders g: xAxisPortion"
+            - "after step 4 (typeText): renders g: xAxis"
+            - "after step 4 (typeText): renders g: xAxisPortion"
+            - "after step 5 (reload): renders g: xAxis"
+            - "after step 5 (reload): renders g: xAxisPortion"
+```
+
+```yaml case
+name: a text a button changes, a choice input with nothing chosen or with another choice, and a case that holds another word are infos
+principle: [DIAGNOSTICS-2.2, DIAGNOSTICS-2.9]
+doenetML: |
+    <text name="t">positiveOnly</text><updateValue name="u" target="$t" type="text" newValue="foo"/>
+    <choiceInput name="c1"><choice>full</choice><choice>none</choice></choiceInput>
+    <choiceInput name="c2" preselectChoice="2"><choice>foo</choice><choice>none</choice></choiceInput>
+    <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><text>foo</text></case><else><text>none</text></else></conditionalContent>
+    <graph name="g" displayXAxis="$t"/>
+    <graph name="g1" displayXAxis="$c1"/>
+    <graph name="g2" displayXAxis="$c2"/>
+    <graph name="g3" displayXAxis="$cc"/>
+expect:
+    renders:
+        g: { xAxis: true, xAxisPortion: positiveOnly }
+        g1: { xAxis: true, xAxisPortion: full }
+        g2: { xAxis: false }
+        g3: { xAxis: false }
+    diagnostics:
+        - { level: info, marks: 'displayXAxis="$t"' }
+        - { level: info, marks: 'displayXAxis="$c1"' }
+        - { level: info, marks: 'displayXAxis="$c2"' }
+        - { level: info, marks: 'displayXAxis="$cc"' }
+steps:
+    - { do: click, name: u, expect: { renders: { g: { xAxis: true, xAxisPortion: full } } } }
+    - { do: choose, name: c1, text: none, expect: { renders: { g1: { xAxis: false } } } }
+    - { do: choose, name: c2, text: foo, expect: { renders: { g2: { xAxis: true, xAxisPortion: full } } } }
+    - { do: setBoolean, name: b, value: true, expect: { renders: { g3: { xAxis: true, xAxisPortion: full } } } }
+    - { do: reload, expect: { renders: { g: { xAxisPortion: full }, g1: { xAxis: false }, g2: { xAxis: true }, g3: { xAxis: true } } } }
+expectedFailures:
+    cells:
+        ref: "#5630"
+        reason: "`displayXAxis` and `displayYAxis` take only true and false"
+        fails:
+            - "after the load: renders g: xAxis"
+            - "after the load: renders g: xAxisPortion"
+            - "after the load: renders g1: xAxis"
+            - "after the load: renders g1: xAxisPortion"
+            - 'no info at "displayXAxis=\"$t\""'
+            - 'no info at "displayXAxis=\"$c1\""'
+            - 'no info at "displayXAxis=\"$c2\""'
+            - 'no info at "displayXAxis=\"$cc\""'
+            - 'unexpected warning doenet-w0203 at "$t"'
+            - 'unexpected warning doenet-w0203 at "$c1"'
+            - 'unexpected warning doenet-w0203 at "$c2"'
+            - 'unexpected warning doenet-w0203 at "$cc"'
+            - "after step 1 (click): renders g: xAxis"
+            - "after step 1 (click): renders g: xAxisPortion"
+            - "after step 3 (choose): renders g2: xAxis"
+            - "after step 3 (choose): renders g2: xAxisPortion"
+            - "after step 4 (setBoolean): renders g3: xAxis"
+            - "after step 4 (setBoolean): renders g3: xAxisPortion"
+            - "after step 5 (reload): renders g: xAxisPortion"
+            - "after step 5 (reload): renders g2: xAxis"
+            - "after step 5 (reload): renders g3: xAxis"
+```
+
+```yaml case
+name: a choice input that always holds one of the words has no diagnostic, and one whose choices, or which is chosen, can change has an info at load
+principle: [DIAGNOSTICS-2.2, DIAGNOSTICS-2.9]
+doenetML: |
+    <choiceInput name="c1" preselectChoice="1"><choice>positiveOnly</choice><choice>none</choice></choiceInput>
+    <choiceInput name="c2"><choice>none</choice><choice preSelect>full</choice></choiceInput>
+    <textInput name="t" prefill="none"/><choiceInput name="c3" preselectChoice="1"><choice>full</choice><choice>$t</choice></choiceInput>
+    <textInput name="u" prefill="none"/><choiceInput name="c4" bindValueTo="$u"><choice>full</choice><choice>none</choice></choiceInput>
+    <graph name="g1" displayXAxis="$c1"/>
+    <graph name="g2" displayXAxis="$c2"/>
+    <graph name="g3" displayXAxis="$c3"/>
+    <graph name="g4" displayXAxis="$c4"/>
+expect:
+    renders:
+        g1: { xAxis: true, xAxisPortion: positiveOnly }
+        g2: { xAxis: true, xAxisPortion: full }
+        g3: { xAxis: true, xAxisPortion: full }
+        g4: { xAxis: false }
+    diagnostics:
+        - { level: info, marks: 'displayXAxis="$c3"' }
+        - { level: info, marks: 'displayXAxis="$c4"' }
+steps:
+    - { do: choose, name: c1, text: none, expect: { renders: { g1: { xAxis: false } } } }
+    - { do: typeText, name: t, value: foo, expect: { renders: { g3: { xAxis: true, xAxisPortion: full } } } }
+    - { do: choose, name: c3, text: foo, expect: { renders: { g3: { xAxis: true, xAxisPortion: full } } } }
+    - { do: typeText, name: u, value: foo, expect: { renders: { g4: { xAxis: true, xAxisPortion: full } } } }
+expectedFailures:
+    cells:
+        ref: "#5630"
+        reason: "`displayXAxis` and `displayYAxis` take only true and false"
+        fails:
+            - "after the load: renders g1: xAxis is"
+            - "after the load: renders g1: xAxisPortion is"
+            - "after the load: renders g2: xAxis is"
+            - "after the load: renders g2: xAxisPortion is"
+            - "after the load: renders g3: xAxis is"
+            - "after the load: renders g3: xAxisPortion is"
+            - 'no info at "displayXAxis=\"$c3\""'
+            - 'no info at "displayXAxis=\"$c4\""'
+            - 'unexpected warning doenet-w0203 at "$c1"'
+            - 'unexpected warning doenet-w0203 at "$c2"'
+            - 'unexpected warning doenet-w0203 at "$c3"'
+            - 'unexpected warning doenet-w0203 at "$c4"'
+            - "after step 2 (typeText): renders g3: xAxis is"
+            - "after step 2 (typeText): renders g3: xAxisPortion is"
+            - "after step 3 (choose): renders g3: xAxis is"
+            - "after step 3 (choose): renders g3: xAxisPortion is"
+            - "after step 4 (typeText): renders g4: xAxis is"
+            - "after step 4 (typeText): renders g4: xAxisPortion is"
+```
+
+```yaml case
+name: a word a case holds as plain text, by reference to the conditional, is read as a text is
+principle: [CHOICES-1.8, DIAGNOSTICS-2.2]
+doenetML: |
+    <booleanInput name="b"/><conditionalContent name="cc" hide><case condition="$b">foo</case><else>negativeOnly</else></conditionalContent>
+    <graph name="g" displayXAxis="$cc"/>
+expect:
+    renders:
+        g: { xAxis: true, xAxisPortion: negativeOnly }
+    diagnostics:
+        - { level: info, marks: 'displayXAxis="$cc"' }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { renders: { g: { xAxis: true, xAxisPortion: full } } } }
+expectedFailures:
+    cells:
+        ref: "#5628, #5630"
+        reason: "a reference to a conditional whose cases hold plain text has no value there"
+        fails:
+            - "after the load: renders g: it is not drawn"
+            - 'no info at "displayXAxis=\"$cc\""'
+            - 'unexpected error cells-no-default-prop at "<graph name=\"g\" displayXAxis=\"$cc\"/>"'
+            - "after step 1 (setBoolean): renders g: it is not drawn"
+```
+
+```yaml case
+name: turned off and on again through an input, half of an axis is drawn in full
+doenetML: |
+    <graph name="g" displayXAxis="negativeOnly"/>
+    <booleanInput name="b" bindValueTo="$g.displayXAxis"/>
+expect:
+    renders:
+        g: { xAxis: true, xAxisPortion: negativeOnly }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          renders:
+              g: { xAxis: true, xAxisPortion: negativeOnly }
+    - do: setBoolean
+      name: b
+      value: false
+      expect:
+          renders:
+              g: { xAxis: false }
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          renders:
+              g: { xAxis: true, xAxisPortion: full }
+    - do: reload
+      expect:
+          renders:
+              g: { xAxis: true, xAxisPortion: full }
+expectedFailures:
+    cells:
+        ref: "#5630"
+        reason: "`displayXAxis` and `displayYAxis` take only true and false"
+        fails:
+            - 'xAxisPortion is not sent'
+            - 'unexpected error cells-bad-keyword'
+```
+
 ### graph.grid: `grid` draws grid lines, `medium` or `dense`, or at the spacings written
 
 **Statement.** A graph draws no grid unless `grid` is written. `grid` with no value, or `true`, is
 `medium`; `dense` is denser; `none` or `false` draws none. The keyword is read without case
 (ATTRIBUTES-1.1). Two numbers, `grid="1 2"`, draw grid lines that far apart across and up; a
 number may be any math (`pi/2`), and the two may be separated by a comma, as any list of two
-(LISTS-1.6). It may come from a reference to a boolean, or to a text that is one of the keywords or two numbers, and
-follows it (ATTRIBUTES-1.2). A copy of a graph has its grid (INHERITANCE-1.7). A value that is
+(LISTS-1.6). A reference is read by its type, and followed: a boolean stands for `medium` or `none`, and
+a text is one of the three words, so not `true`, `false` or two numbers (ATTRIBUTES-1.2,
+ATTRIBUTES-1.4). A copy of a graph has its grid (INHERITANCE-1.7). A value written there that is
 none of these (`foo`, one number, a spacing that isn't positive) is an error at the attribute, and
-the graph is drawn with no grid, as if it weren't written (ATTRIBUTES-1.1, DIAGNOSTICS-2.8); from a
-value that can change, it is an info at the attribute, at load, and no grid is drawn while the value
-can't be used (DIAGNOSTICS-2.9).
+the graph is drawn with no grid, as if it weren't written (ATTRIBUTES-1.1, DIAGNOSTICS-2.8). A text
+that is none of the words, or a spacing from a value that can't be used, is a warning at the attribute
+when the value can't change (DIAGNOSTICS-2.2), and otherwise an info there, at load, and no grid is
+drawn while the value can't be used (DIAGNOSTICS-2.9). An empty `grid=""` is read as not written, with a warning at it
+(DIAGNOSTICS-2.8).
 
 PreFigure (`renderer="prefigure"`) leaves out a grid whose spacing is too fine for the graph's
 bounds. That is a warning at the attribute, or an info there, at load, when a value a reader can
@@ -1404,6 +1900,53 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a grid written empty is read as not written, and one from a text that can't change and can't be used draws none, each with a warning at it
+principle: [DIAGNOSTICS-2.2, DIAGNOSTICS-2.8]
+doenetML: |
+    <graph name="g1" grid=""/>
+    <text name="t">foo</text><graph name="g2" grid="$t"/>
+expect:
+    renders:
+        g1: { grid: none }
+        g2: { grid: none }
+    diagnostics:
+        - { level: warning, marks: 'grid=""' }
+        - { level: warning, marks: 'grid="$t"' }
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "each warning is at the whole graph"
+        fails:
+            - 'after the load: no warning at "grid=\"\""'
+            - 'after the load: no warning at "grid=\"$t\""'
+            - 'after the load: unexpected warning doenet-w0119 at "<graph name=\"g1\" grid=\"\"/>"'
+            - 'after the load: unexpected warning doenet-w0119 at "<graph name=\"g2\" grid=\"$t\"/>"'
+    cells:
+        ref: "#5656"
+        reason: "an empty grid is a medium one, and there are no warnings"
+        fails:
+            - "after the load: renders g1: grid"
+            - 'after the load: no warning at "grid=\"\""'
+            - 'after the load: no warning at "grid=\"$t\""'
+```
+
+```yaml case
+name: a grid from a boolean follows it in a document in another language
+principle: ATTRIBUTES-1.2
+doenetML: <document lang="es"><booleanInput name="b"/><graph name="g" grid="$b"/></document>
+expect: { renders: { g: { grid: none } } }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { renders: { g: { grid: medium } } } }
+expectedFailures:
+    js:
+        ref: "#5655"
+        reason: "the boolean is read as the word for it in Spanish"
+        fails:
+            - 'unexpected info doenet-w0119 at "<graph name=\"g\" grid=\"$b\"/>"'
+            - "after step 1 (setBoolean): renders g: grid"
+```
+
+```yaml case
 name: a graph has no property grid
 doenetML: <graph name="g" grid="dense"/><p>$g.grid</p>
 expect:
@@ -1445,20 +1988,30 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a grid follows a boolean, or a text that is true, false or none, and spaces stay inside a spacing beside a comma
-principle: [ATTRIBUTES-1.2, LISTS-1.6]
+name: a grid follows a boolean, or a text that is one of its words, not true, false or two numbers, and spaces stay inside a spacing beside a comma
+principle: [ATTRIBUTES-1.4, LISTS-1.6]
 doenetML: <booleanInput name="b"/><graph name="g" grid="$b"/><textInput name="t" prefill="true"/><graph name="h" grid="$t"/><graph name="k" grid="pi / 2, 1"/>
-expect: { renders: { g: { grid: none }, h: { grid: medium }, k: { grid: [1.5707963267948966, 1] } }, diagnostics: [{ level: info, marks: 'grid="$t"' }] }
+expect: { renders: { g: { grid: none }, h: { grid: none }, k: { grid: [1.5707963267948966, 1] } }, diagnostics: [{ level: info, marks: 'grid="$t"' }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { renders: { g: { grid: medium } } } }
+    - { do: typeText, name: t, value: "medium", expect: { renders: { h: { grid: medium } } } }
     - { do: typeText, name: t, value: "false", expect: { renders: { h: { grid: none } } } }
+    - { do: typeText, name: t, value: "1 2", expect: { renders: { h: { grid: none } } } }
+    - { do: typeText, name: t, value: "dense", expect: { renders: { h: { grid: dense } } } }
     - { do: typeText, name: t, value: "none", expect: { renders: { h: { grid: none } } } }
 expectedFailures:
     js:
-        ref: "#3949"
-        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        ref: "#5711, #3949"
+        reason: "a text of true is read as true, and there is no info at load"
         fails:
+            - "after the load: renders h: grid"
             - 'no info at "grid=\"$t\""'
+            - 'after step 4 (typeText): unexpected info doenet-w0119 at "<graph name=\"h\" grid=\"$t\"/>"'
+    cells:
+        ref: "#5711"
+        reason: "a text of true is read as true"
+        fails:
+            - "after the load: renders h: grid"
 ```
 
 ```yaml case
@@ -2341,8 +2894,9 @@ expectedFailures:
 a point in the graph's coordinates, the origin unless written. `positionFromAnchor` says which side
 of the anchor it is drawn on, as `labelPosition` does for a point's label (point.label-position):
 `center`, the default, or `upperRight`, `top`, `left`, …, in any case. It shows there what it would
-show elsewhere, and follows its content. `$t.anchor` is its anchor and `$t.positionFromAnchor` its
-placement.
+show elsewhere, and follows its content. One written outside a graph and drawn in it by a reference,
+an extend or a copy is at its anchor there too. `$t.anchor` is its anchor and
+`$t.positionFromAnchor` its placement.
 
 The anchor may come from other values, and it follows them: anchored at a point (`anchor="$P"`) or
 at a formula of its coordinates, it moves when the point does. A reader drags it by its anchor. The
@@ -3530,6 +4084,23 @@ expectedFailures:
 ```
 
 ```yaml case
+name: an input's anchor, read outside the graph or made into coords, follows a drag of the input
+doenetML: |
+    <graph><mathInput name="mi" anchor="(3,4)" positionFromAnchor="upperRight" prefill="x"/></graph>
+    <p name="p">$mi.anchor <coords extend="$mi.anchor"/></p>
+expect:
+    showsOf: [{ name: p, shows: "(3, 4) (3, 4)" }]
+    renders: { mi: { anchor: [3, 4], positionFromAnchor: upperright } }
+steps:
+    - do: drag
+      name: mi
+      to: [1, 2]
+      expect:
+          showsOf: [{ name: p, shows: "(1, 2) (1, 2)" }]
+          renders: { mi: { anchor: [1, 2], positionFromAnchor: upperright } }
+```
+
+```yaml case
 name: an input's and a button's disabled may change where they are held by fixLocation, not by fixed
 principle: [INHERITANCE-1.1, INHERITANCE-1.2]
 doenetML: |
@@ -4491,6 +5062,151 @@ expectedFailures:
             - 'unexpected info doenet-i0048 at "<text name=\"t\" anchor=\"(3,4)\" positionFromAnchor=\"$w\">a</text>"'
 ```
 
+```yaml case
+principle: [graph.anchor, INHERITANCE-1.9]
+name: a label drawn again in another graph by a reference keeps its style and shares its anchor, and a drag of either moves both
+doenetML: |
+    <setup><styleDefinition styleNumber="2" textColor="green"/></setup>
+    <graph><label name="m" styleNumber="2" anchor="(3,4)">two: <m>x^3</m></label></graph><graph><label name="ma" extend="$m"/></graph>
+expect: { renders: { m: { anchor: [3, 4], textColor: green }, ma: { anchor: [3, 4], textColor: green } } }
+steps:
+    - { do: drag, name: ma, to: [5, 6], expect: { renders: { m: { anchor: [5, 6] }, ma: { anchor: [5, 6] } } } }
+    - { do: drag, name: m, to: [1, 2], expect: { renders: { m: { anchor: [1, 2] }, ma: { anchor: [1, 2] } } } }
+```
+
+```yaml case
+name: a text, a math, a number and a label written outside a graph and extended into it are drawn at their anchors, in a setup, a paragraph or a section, with the position written there
+doenetML: |
+    <setup><text name="t" anchor="(1,2)" positionFromAnchor="top">a</text><label name="l" anchor="(3,4)">L</label></setup>
+    <p><math name="m" anchor="(5,6)">x</math></p><section><number name="n" anchor="(7,8)">3</number><p><text name="z">b</text></p></section>
+    <graph><text name="t2" extend="$t"/><label name="l2" extend="$l"/><math name="m2" extend="$m"/><number name="n2" extend="$n"/><text name="z2" extend="$z"/></graph>
+expect:
+    renders:
+        t2: { kind: text, anchor: [1, 2], positionFromAnchor: top, text: a }
+        l2: { kind: label, anchor: [3, 4], text: L }
+        m2: { kind: math, anchor: [5, 6], text: x }
+        n2: { kind: number, anchor: [7, 8], text: "3" }
+        z2: { kind: text, anchor: [0, 0], text: b }
+steps:
+    - { do: drag, name: t2, to: [3, 3], expect: { renders: { t2: { anchor: [3, 3] } }, references: [{ ref: $t.anchor, value: "(3,3)" }] } }
+expectedFailures:
+    cells:
+        ref: "#5828"
+        reason: "its anchor isn't sent, so it isn't drawn"
+        fails:
+            - "after the load: renders t2: anchor"
+            - "after the load: renders l2: anchor"
+            - "after the load: renders m2: anchor"
+            - "after the load: renders n2: anchor"
+            - "after the load: renders z2: anchor"
+            - "after step 1 (drag): renders t2: anchor"
+            - "after step 1 (drag): $t.anchor is"
+```
+
+```yaml case
+name: an image, an input and a button written outside a graph and extended into it are drawn at their anchors
+doenetML: |
+    <setup><image name="i" anchor="(1,2)" source="a.png"><shortDescription>x</shortDescription></image></setup>
+    <p><mathInput name="mi" anchor="(3,4)"><shortDescription>y</shortDescription></mathInput> <updateValue name="u" anchor="(5,6)" target="$mi" newValue="1"><label>u</label></updateValue></p>
+    <graph><image name="i2" extend="$i"/><mathInput name="mi2" extend="$mi"/><updateValue name="u2" extend="$u"/></graph>
+expect:
+    renders:
+        i2: { kind: image, anchor: [1, 2] }
+        mi2: { kind: mathInput, anchor: [3, 4] }
+        u2: { kind: updateValue, anchor: [5, 6] }
+expectedFailures:
+    cells:
+        ref: "#5828"
+        reason: "its anchor isn't sent, so it isn't drawn"
+        fails:
+            - "after the load: renders i2: anchor"
+            - "after the load: renders mi2: anchor"
+            - "after the load: renders u2: anchor"
+```
+
+```yaml case
+name: a text in a group, a repeat, a conditional or a module written outside a graph is drawn at its anchor where a copy or an extend of it is in one
+doenetML: |
+    <setup>
+        <group name="g"><text name="a" anchor="(1,2)">a</text></group>
+        <repeat name="r" for="1 2" valueName="v"><text name="b" anchor="($v,3)">b</text></repeat>
+        <conditionalContent name="c"><case condition="true"><text name="d" anchor="(4,5)">d</text></case></conditionalContent>
+        <module name="m"><moduleAttributes><point name="A">(6,7)</point></moduleAttributes><text name="e" anchor="$A">e</text></module>
+    </setup>
+    <graph><group name="g2" extend="$g"/><repeat name="r2" extend="$r"/><conditionalContent name="c2" extend="$c"/><module name="m2" copy="$m" A="(8,9)"/><module name="m3" extend="$m"/></graph>
+expect:
+    renders:
+        g2.a: { anchor: [1, 2] }
+        "r2[1].b": { anchor: [1, 3] }
+        "r2[2].b": { anchor: [2, 3] }
+        c2.d: { anchor: [4, 5] }
+        m2.e: { anchor: [8, 9] }
+        m3.e: { anchor: [6, 7] }
+expectedFailures:
+    cells:
+        ref: "#5828"
+        reason: "its anchor isn't sent, so it isn't drawn"
+        fails:
+            - "after the load: renders g2.a: anchor"
+            - "after the load: renders r2[1].b: anchor"
+            - "after the load: renders r2[2].b: anchor"
+            - "after the load: renders c2.d: anchor"
+            - "after the load: renders m2.e: anchor"
+            - "after the load: renders m3.e: anchor"
+```
+
+```yaml case
+name: a text and a math written outside a graph and anchored at a point follow the point where an extend of each is in the graph, and a drag of either moves the point
+doenetML: |
+    <setup><point name="P">(1,2)</point><text name="t" anchor="$P">a</text></setup><p><math name="m" anchor="($P.x,$P.y+1)">x</math></p>
+    <graph><point name="Q" extend="$P"/><text name="t2" extend="$t"/><math name="m2" extend="$m"/></graph>
+expect: { renders: { Q: { coords: [1, 2] }, t2: { anchor: [1, 2] }, m2: { anchor: [1, 3] } } }
+steps:
+    - { do: drag, name: Q, to: [4, 5], expect: { renders: { t2: { anchor: [4, 5] }, m2: { anchor: [4, 6] } } } }
+    - { do: drag, name: t2, to: [6, 1], expect: { renders: { Q: { coords: [6, 1] }, t2: { anchor: [6, 1] }, m2: { anchor: [6, 2] } } } }
+    - { do: drag, name: m2, to: [-3, 4], expect: { renders: { Q: { coords: [-3, 3] }, t2: { anchor: [-3, 3] }, m2: { anchor: [-3, 4] } } } }
+    - { do: reload, expect: { renders: { Q: { coords: [-3, 3] }, t2: { anchor: [-3, 3] }, m2: { anchor: [-3, 4] } } } }
+expectedFailures:
+    cells:
+        ref: "#5828"
+        reason: "its anchor isn't sent, so it isn't drawn, and a drag of it moves nothing"
+        fails:
+            - "after the load: renders t2: anchor"
+            - "after the load: renders m2: anchor"
+            - "after step 1 (drag): renders t2: anchor"
+            - "after step 1 (drag): renders m2: anchor"
+            - "after step 2 (drag): renders Q: coords"
+            - "after step 2 (drag): renders t2: anchor"
+            - "after step 2 (drag): renders m2: anchor"
+            - "after step 3 (drag): renders Q: coords"
+            - "after step 3 (drag): renders t2: anchor"
+            - "after step 3 (drag): renders m2: anchor"
+            - "after step 4 (reload): renders Q: coords"
+            - "after step 4 (reload): renders t2: anchor"
+            - "after step 4 (reload): renders m2: anchor"
+```
+
+### graph.painting-order: objects that overlap are painted by kind and `layer`, with text over everything
+
+**Statement.** Objects in a graph that overlap are painted over each other in one order, whichever renderer
+draws the graph (decided on #3250):
+- Text is painted over everything else, whatever the `layer` of either: a text, a math, a number, a label, and
+  the label of an object.
+- Among texts placed at an anchor, and among the rest, a larger `layer` (0 unless written) is painted over a
+  smaller.
+- In one layer, points are painted over lines, curves and shapes, whose fills are painted with them.
+- Otherwise a later one is painted over an earlier, in the order written. A function's curve, and what a repeat
+  makes, come where the function or the repeat is written.
+
+Not stated yet:
+- where an object's label comes among other text;
+- where an image, a pegboard, a legend and the axes come among what isn't text;
+- where a button, an input, and the handles a reader drags a shape by come;
+- what a `layer` below 0 does.
+
+The cases are under graph.prefigure-order, as a check reads the order of a picture only. None covers an
+object's label: a check doesn't say what that is painted over.
+
 ### graph.placement: a graph may be written in a figure, a table, a cell or a list item
 
 **Statement.** A graph is drawn where it is written (PLACEMENT-1.1), and may be written in a
@@ -4531,4 +5247,1885 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<graph><point>(1,2)</point></graph>"'
             - 'after the load: unexpected warning doenet-w0107 at "<p name=\"p\">a <graph><point>(1,2)</point></graph> b</p>"'
+```
+
+## Drawn by PreFigure
+
+### graph.prefigure: with `renderer="prefigure"`, PreFigure draws the graph as a picture, of the same size, region, axes and axis labels
+
+**Statement.** With `renderer="prefigure"` a graph is drawn by PreFigure, as a picture a screen reader
+can step through (annotations.steps), which a reader doesn't drag or navigate. It is as large as the
+graph would be (graph.size) and shows the same region (graph.bounds), with the axes that `displayXAxis`
+and `displayYAxis` leave in it, half of one where they say so (graph.half-axis), each with its label, math typeset. An axis that isn't drawn has no label.
+A graph written in it is drawn in it (graph.children), so a `renderer` on the inner graph does nothing, with
+a warning at it (DIAGNOSTICS-2.8). An extend of a graph may write a `renderer` of its own.
+
+The x-axis's label is drawn at its right end and the y-axis's at its top: PreFigure takes no other
+place. An `xLabelPosition="left"` or a `yLabelPosition="bottom"` does nothing there, with a warning at
+the attribute (DIAGNOSTICS-2.8). It always numbers the axes, and has the y-axis's label on one side: what
+it doesn't take of `displayXAxisTicks`, `displayXAxisTickLabels`, `yLabelAlignment` and the like is #877.
+
+```yaml case
+name: a graph is drawn by PreFigure only where it says so
+doenetML: <graph name="g1"/><graph name="g2" renderer="doenet"/><graph name="g3" renderer="prefigure"/>
+expect:
+    renders:
+        g1: { kind: graph, renderer: doenet }
+        g2: { kind: graph, renderer: doenet }
+        g3: { kind: graph, renderer: prefigure }
+```
+
+```yaml case
+name: a graph with nothing written has the size, region and axes any graph has
+doenetML: <graph name="g" renderer="prefigure"/>
+expect:
+    renders:
+        g: { kind: prefigure, width: 425px, aspectRatio: 1, xRange: [-10, 10], yRange: [-10, 10], xAxis: true, yAxis: true, xLabel: "", yLabel: "", grid: none, draws: [], spoken: null }
+```
+
+```yaml case
+name: its size, aspect ratio and bounds are the graph's
+doenetML: <graph name="g" renderer="prefigure" size="full" aspectRatio="2" xMin="0" yMax="4"/>
+expect:
+    renders:
+        g: { kind: prefigure, width: 850px, aspectRatio: 2, xRange: [0, 10], yRange: [-10, 4] }
+```
+
+```yaml case
+name: an axis turned off isn't drawn, nor is its label
+doenetML: |
+    <graph name="g1" renderer="prefigure" displayYAxis="false"><xLabel>a</xLabel><yLabel>b</yLabel></graph>
+    <graph name="g2" renderer="prefigure" displayXAxis="false"><xLabel>a</xLabel><yLabel>b</yLabel></graph>
+    <graph name="g3" renderer="prefigure" displayXAxis="false" displayYAxis="false"><xLabel>a</xLabel><yLabel>b</yLabel></graph>
+expect:
+    renders:
+        g1: { kind: prefigure, xAxis: true, yAxis: false, xLabel: a, yLabel: "" }
+        g2: { kind: prefigure, xAxis: false, yAxis: true, xLabel: "", yLabel: b }
+        g3: { kind: prefigure, xAxis: false, yAxis: false, xLabel: "", yLabel: "" }
+```
+
+```yaml case
+name: half of an axis is drawn where the graph says so
+principle: graph.half-axis
+doenetML: <graph name="g" renderer="prefigure" displayXAxis="positiveOnly" displayYAxis="negativeOnly"/>
+expect:
+    renders:
+        g: { kind: prefigure, xAxis: true, xAxisPortion: positiveOnly, yAxis: true, yAxisPortion: negativeOnly }
+expectedFailures:
+    js:
+        ref: "#5652"
+        reason: "the whole axis is drawn"
+        fails:
+            - 'after the load: renders g: xAxisPortion is "full", expected "positiveOnly"'
+            - 'after the load: renders g: yAxisPortion is "full", expected "negativeOnly"'
+    cells:
+        ref: "#5652, #5630"
+        reason: "the whole axis is drawn, and the words are errors"
+        fails:
+            - 'after the load: renders g: xAxisPortion is "full", expected "positiveOnly"'
+            - 'after the load: renders g: yAxisPortion is "full", expected "negativeOnly"'
+            - 'after the load: unexpected error cells-bad-keyword at "displayXAxis=\"positiveOnly\""'
+            - 'after the load: unexpected error cells-bad-keyword at "displayYAxis=\"negativeOnly\""'
+```
+
+```yaml case
+name: math in an axis label is typeset
+doenetML: <graph name="g" renderer="prefigure"><xLabel><m>x^2</m></xLabel><yLabel>rate <m>y_1</m></yLabel></graph>
+expect:
+    renders:
+        g: { kind: prefigure, xLabel: '\(x^2\)', yLabel: 'rate \(y_1\)' }
+```
+
+```yaml case
+name: an axis label placed at the left or the bottom is drawn at the usual end, with a warning at the attribute
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <graph name="g" renderer="prefigure" xLabelPosition="left" yLabelPosition="bottom">
+        <xLabel>time</xLabel><yLabel>value</yLabel>
+    </graph>
+expect:
+    renders:
+        g: { kind: prefigure, xLabel: time, yLabel: value }
+    diagnostics:
+        - { level: warning, marks: 'xLabelPosition="left"' }
+        - { level: warning, marks: 'yLabelPosition="bottom"' }
+expectedFailures:
+    js:
+        ref: "#5645"
+        reason: "the warnings are at the graph"
+        fails:
+            - 'after the load: no warning at "xLabelPosition=\"left\""'
+            - 'after the load: no warning at "yLabelPosition=\"bottom\""'
+            - 'after the load: unexpected warning doenet-w0060 at "<graph name=\"g\" renderer=\"prefigure\" xLabelPosition=\"left\" yLabelPosition=\"bottom\">\n    <xLabel>time</xLabel><yLabel>value</yLabel>\n</graph>"'
+            - 'after the load: unexpected warning doenet-w0061 at "<graph name=\"g\" renderer=\"prefigure\" xLabelPosition=\"left\" yLabelPosition=\"bottom\">\n    <xLabel>time</xLabel><yLabel>value</yLabel>\n</graph>"'
+```
+
+```yaml case
+name: a graph in it is drawn in it, and a renderer written on it is a warning
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <graph name="o" renderer="prefigure">
+        <graph renderer="doenet"><point>(1,2)</point></graph>
+    </graph>
+expect:
+    renders:
+        o: { kind: prefigure, draws: [{ kind: point, at: [1, 2] }] }
+    diagnostics:
+        - { level: warning, marks: 'renderer="doenet"' }
+expectedFailures:
+    js:
+        ref: "#5651"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "renderer=\"doenet\""'
+    cells:
+        ref: "#5651"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "renderer=\"doenet\""'
+```
+
+```yaml case
+name: an extend of a graph is drawn by PreFigure where it says so, with what its source holds
+doenetML: |
+    <styleDefinition styleNumber="7" markerStyle="square" markerSize="16" markerColor="green" markerOpacity="0.4"/>
+    <graph name="g"><point styleNumber="7">(1,2)</point></graph>
+    <graph name="h" extend="$g" renderer="prefigure"/>
+expect:
+    renders:
+        g: { kind: graph, renderer: doenet }
+        h: { kind: prefigure, draws: [{ kind: point, at: [1, 2], marker: square, size: 16, color: green, opacity: 0.4 }] }
+```
+
+### graph.prefigure-grid: PreFigure draws the grid asked for, behind everything else
+
+**Statement.** PreFigure draws the grid `grid` asks for (graph.grid), behind the axes and the objects. A
+`medium` grid has the spacing PreFigure picks from the graph's bounds. A `dense` one has five spaces to each of
+those. Two numbers are the spacings across and up, and each line is at a multiple of its spacing, not
+counted from the graph's edge; a spacing with no multiple within the bounds draws no line. It is drawn
+between reversed bounds too (graph.crossed-bounds). A grid too fine to draw is left out, with a warning
+(graph.grid).
+
+```yaml case
+name: no grid unless written, and the one that PreFigure spaces
+doenetML: |
+    <graph name="g1" renderer="prefigure"/>
+    <graph name="g2" renderer="prefigure" grid="none"/>
+    <graph name="g3" renderer="prefigure" grid/>
+    <graph name="g4" renderer="prefigure" grid="medium"><point>(1,2)</point></graph>
+expect:
+    renders:
+        g1: { kind: prefigure, grid: none }
+        g2: { kind: prefigure, grid: none }
+        g3: { kind: prefigure, grid: medium }
+        g4: { kind: prefigure, grid: medium, draws: [{ kind: point }] }
+```
+
+```yaml case
+name: a dense grid has five spaces to each of the spacing picked from the bounds
+# Pinning: PreFigure's spacings are 2.5 from -10 to 10, 0.25 over 2, 25 over 200 and 1 over 12.5.
+doenetML: |
+    <graph name="g1" renderer="prefigure" grid="dense"/>
+    <graph name="g2" renderer="prefigure" grid="dense" xMin="-1" xMax="1" yMin="-100" yMax="100"/>
+    <graph name="g3" renderer="prefigure" grid="dense" xMin="0" xMax="12.5"/>
+expect:
+    renders:
+        g1: { kind: prefigure, grid: [0.5, 0.5] }
+        g2: { kind: prefigure, grid: [0.05, 5] }
+        g3: { kind: prefigure, grid: [0.2, 0.5] }
+```
+
+```yaml case
+name: two numbers are the spacings, with lines at their multiples, and none for one with no multiple in the graph
+doenetML: |
+    <graph name="g1" renderer="prefigure" grid="2 0.5"/>
+    <graph name="g2" renderer="prefigure" grid="pi/4 .5" xMin="-0.5" xMax="2" yMin="-0.5" yMax="1.5"/>
+    <graph name="g3" renderer="prefigure" grid="7 1" xMin="1" xMax="6"/>
+expect:
+    renders:
+        g1: { kind: prefigure, grid: [2, 0.5] }
+        g2: { kind: prefigure, grid: [0.7853981633974483, 0.5] }
+        g3: { kind: prefigure, grid: [null, 1] }
+```
+
+```yaml case
+name: a grid too fine to draw is left out, with a warning at grid
+principle: graph.grid
+doenetML: <graph name="g" renderer="prefigure" grid="0.001 1"/>
+expect:
+    renders:
+        g: { kind: prefigure, grid: none }
+    diagnostics:
+        - { level: warning, marks: 'grid="0.001 1"' }
+expectedFailures:
+    js:
+        ref: "#5409"
+        reason: "the warning is at the graph"
+        fails:
+            - 'after the load: no warning at "grid=\"0.001 1\""'
+            - 'after the load: unexpected warning doenet-w0118 at "<graph name=\"g\" renderer=\"prefigure\" grid=\"0.001 1\"/>"'
+    cells:
+        ref: "#5409"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "grid=\"0.001 1\""'
+```
+
+```yaml case
+name: a grid between reversed bounds is drawn
+# This reads what PreFigure is given to draw. PreFigure 0.7.6 itself leaves out the lines across a reversed
+# x-axis, so giving it this grid isn't enough (#5649).
+principle: graph.crossed-bounds
+doenetML: <graph name="g" renderer="prefigure" grid="2 2" xMin="5" xMax="-5"/>
+expect:
+    renders:
+        g: { kind: prefigure, xRange: [5, -5], grid: [2, 2] }
+    diagnostics:
+        - { level: info, marks: '<graph name="g" renderer="prefigure" grid="2 2" xMin="5" xMax="-5"/>' }
+expectedFailures:
+    js:
+        ref: "#5649, #4079"
+        reason: "no grid, and no info"
+        fails:
+            - 'after the load: renders g: grid is "none", expected [2,2]'
+            - 'after the load: no info at "<graph name=\"g\" renderer=\"prefigure\" grid=\"2 2\" xMin=\"5\" xMax=\"-5\"/>"'
+    cells:
+        ref: "#5649, #4079"
+        reason: "no grid, and a warning, not an info"
+        fails:
+            - 'after the load: renders g: grid is "none", expected [2,2]'
+            - 'after the load: no info at "<graph name=\"g\" renderer=\"prefigure\" grid=\"2 2\" xMin=\"5\" xMax=\"-5\"/>"'
+            - 'after the load: unexpected warning cells-graph-bounds-cross at "<graph name=\"g\" renderer=\"prefigure\" grid=\"2 2\" xMin=\"5\" xMax=\"-5\"/>"'
+```
+
+```yaml case
+name: a spacing near the largest number, with no multiple in the graph, draws no line, and the other its own
+doenetML: <graph name="g" renderer="prefigure" grid="10^308 1" xMin="1.7e308" xMax="1.75e308"/>
+expect:
+    renders:
+        g: { kind: prefigure, grid: [null, 1] }
+expectedFailures:
+    js:
+        ref: "#5649"
+        reason: "no grid, and a warning that it is too fine"
+        fails:
+            - 'after the load: renders g: grid is "none", expected [null,1]'
+            - 'after the load: unexpected warning doenet-w0118 at "<graph name=\"g\" renderer=\"prefigure\" grid=\"10^308 1\" xMin=\"1.7e308\" xMax=\"1.75e308\"/>"'
+    cells:
+        ref: "#5649"
+        reason: "no grid"
+        fails:
+            - 'after the load: renders g: grid is "none", expected [null,1]'
+```
+
+```yaml case
+name: a graph whose ends are further apart than the largest number has no grid
+# Pinning: no principle says what such a graph draws; both cores leave its grid out.
+doenetML: |
+    <graph name="g1" renderer="prefigure" grid xMin="-1e308" xMax="1e308"/>
+    <graph name="g2" renderer="prefigure" grid="dense" xMin="-1e308" xMax="1e308"/>
+expect:
+    renders:
+        g1: { kind: prefigure, grid: none }
+        g2: { kind: prefigure, grid: none }
+```
+
+### graph.prefigure-objects: PreFigure draws an object where it is, in its style, with its label
+
+**Statement.** PreFigure draws the objects a graph draws (graph.children), each in the style it has. One
+that is hidden isn't drawn. A point is its marker, of its shape, size, color and opacity, not filled when
+it is open (an open `<endpoint>`, an unstable `<equilibriumPoint>`), and its label is on the side its
+`labelPosition` says (point.label-position) where it fits there, math typeset. A label stays inside the
+graph: one that would run past an edge is on another side of its point, where it fits. PreFigure has no triangle: it draws a point
+whose marker is one as a diamond, with a warning at the point. A closed shape that is `filled` has its
+fill's color, opacity and pattern (`fillStyle`), a pattern as opaque as its `fillPatternOpacity` says.
+
+Which objects PreFigure doesn't draw, and which parts of an object's style or label, is #877.
+
+```yaml case
+name: a point is drawn in its marker's shape, size, color and opacity
+doenetML: |
+    <styleDefinition styleNumber="7" markerStyle="square" markerSize="6" markerColor="green" markerOpacity="0.4" lineWidth="3"/>
+    <graph name="g" renderer="prefigure"><point styleNumber="7">(1,2)</point></graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws: [{ kind: point, at: [1, 2], marker: square, size: 6, filled: true, color: green, opacity: 0.4, label: "" }]
+```
+
+```yaml case
+name: an endpoint and an equilibrium point are drawn as points, not filled when open or unstable
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <endpoint>(1,2)</endpoint><endpoint open>(3,4)</endpoint>
+        <equilibriumPoint>(5,6)</equilibriumPoint><equilibriumPoint stable="false">(7,8)</equilibriumPoint>
+    </graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws:
+                - { kind: point, at: [1, 2], marker: circle, filled: true }
+                - { kind: point, at: [3, 4], marker: circle, filled: false }
+                - { kind: point, at: [5, 6], marker: circle, filled: true }
+                - { kind: point, at: [7, 8], marker: circle, filled: false }
+```
+
+```yaml case
+name: a triangle marker is drawn as a diamond, with a warning at the point
+# Pinning: PreFigure has no triangle; both cores draw a diamond and warn at the point.
+doenetML: |
+    <styleDefinition styleNumber="7" markerStyle="triangleRight" markerColor="purple"/>
+    <graph name="g" renderer="prefigure"><point styleNumber="7">(1,2)</point></graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ kind: point, at: [1, 2], marker: diamond, color: purple }] }
+    diagnostics:
+        - { level: warning, marks: '<point styleNumber="7">(1,2)</point>' }
+```
+
+```yaml case
+name: a point's label is on the side its labelPosition says, its math typeset
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <point labelPosition="upperLeft">(1,2)<label>A</label></point>
+        <point labelPosition="top">(3,4)<label><m>x^2</m></label></point>
+        <point>(5,6)<label>C</label></point>
+    </graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws:
+                - { kind: point, at: [1, 2], label: A, side: upperleft }
+                - { kind: point, at: [3, 4], label: '\(x^2\)', side: top }
+                - { kind: point, at: [5, 6], label: C, side: upperright, labelColor: black }
+```
+
+```yaml case
+name: a point's label that would run past the edges is on the side where it fits
+# At a corner of the graph, only the side toward its middle is inside it.
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <point>(10,10)<label>A</label></point><point labelPosition="left">(-10,-10)<label>B</label></point>
+    </graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws: [{ at: [10, 10], label: A, side: lowerleft }, { at: [-10, -10], label: B, side: upperright }]
+```
+
+```yaml case
+name: a hidden point and a hidden line aren't drawn, and one hidden by a value follows it
+doenetML: |
+    <booleanInput name="b"/>
+    <graph name="g" renderer="prefigure">
+        <point>(1,2)</point><point hide>(3,4)</point><line hide through="(0,0) (1,1)"/>
+        <point hide="$b">(5,6)</point>
+    </graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ kind: point, at: [1, 2] }, { kind: point, at: [5, 6] }] }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          renders:
+              g: { kind: prefigure, draws: [{ kind: point, at: [1, 2] }] }
+```
+
+```yaml case
+name: a filled shape has its fill's color, pattern and opacity
+doenetML: |
+    <styleDefinition styleNumber="7" fillColor="green" fillStyle="dots" fillOpacity="0.3" fillPatternOpacity="0.8" lineOpacity="0.6"/>
+    <graph name="g" renderer="prefigure">
+        <polygon styleNumber="7" filled vertices="(0,0) (2,0) (1,1)"/>
+        <polygon styleNumber="7" filled fillStyle="solid" vertices="(0,0) (2,0) (1,1)"/>
+        <polygon styleNumber="7" vertices="(0,0) (2,0) (1,1)"/>
+    </graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws:
+                - { kind: polygon, opacity: 0.6, fillColor: green, fillStyle: dots, fillOpacity: 0.8 }
+                - { kind: polygon, opacity: 0.6, fillColor: green, fillStyle: solid, fillOpacity: 0.3 }
+                - { kind: polygon, opacity: 0.6, fillColor: null, fillStyle: null }
+```
+
+```yaml case
+name: a shape's line is drawn in its style's color and opacity
+doenetML: |
+    <styleDefinition styleNumber="7" lineColor="red" lineOpacity="0.4"/>
+    <graph name="g" renderer="prefigure">
+        <line styleNumber="7" through="(0,0) (1,1)"/><polyline styleNumber="7" vertices="(0,0) (2,0) (1,1)"/>
+        <circle styleNumber="7"/><polygon vertices="(0,0) (2,0) (1,1)"/>
+    </graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws:
+                - { kind: line, color: red, opacity: 0.4, fillColor: null }
+                - { kind: polyline, color: red, opacity: 0.4, fillColor: null }
+                - { kind: circle, color: red, opacity: 0.4, fillColor: null }
+                - { kind: polygon, color: "#1F5DFF", opacity: 0.7, fillColor: null }
+```
+
+```yaml case
+name: each pattern of a fill
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <circle filled fillStyle="horizontal"/><circle filled fillStyle="vertical"/>
+        <circle filled fillStyle="diagonal"/><circle filled fillStyle="backDiagonal"/>
+        <circle filled fillStyle="dots"/><circle filled fillStyle="diamonds"/>
+    </graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws:
+                - { kind: circle, fillStyle: horizontal }
+                - { kind: circle, fillStyle: vertical }
+                - { kind: circle, fillStyle: diagonal }
+                - { kind: circle, fillStyle: backdiagonal }
+                - { kind: circle, fillStyle: dots }
+                - { kind: circle, fillStyle: diamonds }
+```
+
+### graph.prefigure-order: PreFigure paints objects over each other as an interactive graph does
+
+**Statement.** PreFigure's picture has the objects that overlap painted over each other in the order of
+graph.painting-order.
+
+```yaml case
+name: in a layer, points are painted over lines and text over points, whatever the order written
+doenetML: <graph name="g" renderer="prefigure"><text>t</text><point>(0,0)</point><line/></graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ kind: line }, { kind: point }, { kind: text }] }
+expectedFailures:
+    js:
+        ref: "#5680"
+        reason: "they are painted in the order written"
+        fails:
+            - 'after the load: renders g: draws[1].kind is "text", expected "line"'
+            - 'after the load: renders g: draws[3].kind is "line", expected "text"'
+    cells:
+        ref: "#5680"
+        reason: "they are painted in the order written"
+        fails:
+            - 'after the load: renders g: draws[1].kind is "text", expected "line"'
+            - 'after the load: renders g: draws[3].kind is "line", expected "text"'
+```
+
+```yaml case
+name: lines, curves and shapes are painted in the order written, a function's curve too
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <function>x^2</function><polygon filled vertices="(-1,-1) (2,0) (1,3)"/><circle/>
+    </graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ kind: curve }, { kind: polygon }, { kind: circle }] }
+expectedFailures:
+    js:
+        ref: "#5680"
+        reason: "a function's curve is painted over the shapes"
+        fails:
+            - 'after the load: renders g: draws[1].kind is "polygon", expected "curve"'
+            - 'after the load: renders g: draws[2].kind is "circle", expected "polygon"'
+            - 'after the load: renders g: draws[3].kind is "curve", expected "circle"'
+    cells:
+        ref: "#5680"
+        reason: "a function's curve is painted over the shapes"
+        fails:
+            - 'after the load: renders g: draws[1].kind is "polygon", expected "curve"'
+            - 'after the load: renders g: draws[2].kind is "circle", expected "polygon"'
+            - 'after the load: renders g: draws[3].kind is "curve", expected "circle"'
+```
+
+```yaml case
+name: a shape in a larger layer is painted over a point and a line in a smaller
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <circle layer="1"/><point>(1,0)</point><line/>
+    </graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ kind: line }, { kind: point }, { kind: circle }] }
+expectedFailures:
+    js:
+        ref: "#5680"
+        reason: "layer isn't read"
+        fails:
+            - 'after the load: renders g: draws[1].kind is "circle", expected "line"'
+            - 'after the load: renders g: draws[3].kind is "line", expected "circle"'
+    cells:
+        ref: "#5680"
+        reason: "layer isn't read"
+        fails:
+            - 'after the load: renders g: draws[1].kind is "circle", expected "line"'
+            - 'after the load: renders g: draws[3].kind is "line", expected "circle"'
+```
+
+```yaml case
+name: a text, a math, a number and a label are painted over a shape and a point in a larger layer
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <text>t</text><math>x</math><number>3</number><label>L</label><circle layer="2" filled/><point layer="1">(1,0)</point>
+    </graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ kind: point }, { kind: circle }, { kind: text }, { kind: text }, { kind: text }, { kind: text }] }
+expectedFailures:
+    js:
+        ref: "#5680"
+        reason: "they are painted in the order written"
+        fails:
+            - "after the load: renders g: draws[1].kind"
+            - "after the load: renders g: draws[2].kind"
+            - "after the load: renders g: draws[5].kind"
+            - "after the load: renders g: draws[6].kind"
+    cells:
+        ref: "#5680"
+        reason: "they are painted in the order written"
+        fails:
+            - "after the load: renders g: draws[1].kind"
+            - "after the load: renders g: draws[2].kind"
+            - "after the load: renders g: draws[5].kind"
+            - "after the load: renders g: draws[6].kind"
+```
+
+```yaml case
+name: a text in a larger layer is painted over a math in a smaller
+doenetML: <graph name="g" renderer="prefigure"><text layer="1">t</text><math>x</math></graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ kind: text, text: '\(x\)' }, { kind: text, text: t }] }
+expectedFailures:
+    js:
+        ref: "#5680"
+        reason: "layer isn't read"
+        fails:
+            - 'after the load: renders g: draws[1].text'
+            - 'after the load: renders g: draws[2].text'
+    cells:
+        ref: "#5680"
+        reason: "layer isn't read"
+        fails:
+            - 'after the load: renders g: draws[1].text'
+            - 'after the load: renders g: draws[2].text'
+```
+
+```yaml case
+name: in a layer, points are painted over a curve and a filled shape, and points, and texts, in the order written
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <text>t</text><math>x</math><point>(1,1)</point><point>(2,2)</point><function>x^2</function><circle filled/>
+    </graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws:
+                - { kind: curve }
+                - { kind: circle }
+                - { kind: point, at: [1, 1] }
+                - { kind: point, at: [2, 2] }
+                - { kind: text, text: t }
+                - { kind: text, text: '\(x\)' }
+expectedFailures:
+    js:
+        ref: "#5680"
+        reason: "they are painted in the order written, but a function's curve after the shapes"
+        fails:
+            - "after the load: renders g: draws[1].kind"
+            - "after the load: renders g: draws[2].kind"
+            - "after the load: renders g: draws[5].kind"
+            - "after the load: renders g: draws[5].text"
+            - "after the load: renders g: draws[6].kind"
+            - "after the load: renders g: draws[6].text"
+    cells:
+        ref: "#5680"
+        reason: "they are painted in the order written, but a function's curve after the shapes"
+        fails:
+            - "after the load: renders g: draws[1].kind"
+            - "after the load: renders g: draws[2].kind"
+            - "after the load: renders g: draws[5].kind"
+            - "after the load: renders g: draws[5].text"
+            - "after the load: renders g: draws[6].kind"
+            - "after the load: renders g: draws[6].text"
+```
+
+```yaml case
+name: what a repeat makes is painted in its place
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <repeat for="1" valueName="v"><circle filled/></repeat><line/>
+    </graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ kind: circle }, { kind: line }] }
+expectedFailures:
+    js:
+        ref: "#5680"
+        reason: "what a repeat makes is painted last"
+        fails:
+            - 'after the load: renders g: draws[1].kind is "line", expected "circle"'
+            - 'after the load: renders g: draws[2].kind is "circle", expected "line"'
+```
+
+### graph.prefigure-shapes: PreFigure draws a line, a ray, a vector, a circle, a polygon or an angle where it is
+
+**Statement.** PreFigure draws a line, a line segment, a ray, a vector, a circle, a polygon (a triangle
+and a rectangle too), a polyline and an angle where a graph draws them, each line in its style's color,
+width and dashes. A ray is drawn to the edge of the graph. A vector's width is rounded to a whole
+pixel, at least 1; one of width 0 isn't drawn, though its label is. An angle is the sector of the angle
+it is (angle.reflex), filled, with its label. A right angle has no square (angle.right-angle): that is
+#877.
+
+What a graph draws nothing for, an object with a coordinate that isn't a number, a polygon of two
+vertices or a ray that doesn't cross the graph, PreFigure draws nothing for either, with no
+diagnostic of its own: it is no more a mistake with PreFigure than without.
+
+```yaml case
+name: a line, a segment and a ray are where they are, whichever way they are written, a ray to the edge of the graph
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <line through="(1,2) (3,4)"/><line through="(3,4) (1,2)"/><line through="(2,1) (2,-3)"/>
+        <lineSegment endpoints="(3,4) (1,2)"/>
+        <ray endpoint="(0,0)" through="(1,1)"/><ray endpoint="(20,0)" through="(0,0)"/>
+    </graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws:
+                - { kind: line, through: [[0, 1], [5, 6]], fillColor: null }
+                - { kind: line, through: [[0, 1], [5, 6]] }
+                - { kind: line, through: [[2, 0], [2, 1]] }
+                - { kind: lineSegment, ends: [[1, 2], [3, 4]] }
+                - { kind: lineSegment, ends: [[0, 0], [10, 10]] }
+                - { kind: lineSegment, ends: [[-10, 0], [10, 0]] }
+```
+
+```yaml case
+name: a line's width and dashes
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <line lineStyle="dashed" lineWidth="2.5"/><line lineStyle="dotted"/><line/>
+        <polygon vertices="(0,0) (2,0) (1,1)" lineStyle="dashed" lineWidth="6"/>
+    </graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws:
+                - { kind: line, lineStyle: dashed, lineWidth: 2.5 }
+                - { kind: line, lineStyle: dotted, lineWidth: 4 }
+                - { kind: line, lineStyle: solid }
+                - { kind: polygon, lineStyle: dashed, lineWidth: 6 }
+```
+
+```yaml case
+name: a vector from its tail to its head, its width a whole number of pixels, and with none only its label
+# Pinning: PreFigure can draw an arrow only of a whole number of pixels, so both cores round it. A vector
+# of no width has no arrow in any graph.
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <vector tail="(3,5)" head="(-4,2)" lineWidth="2.5"/>
+        <vector tail="(0,0)" head="(-2,3)" lineWidth="0.4"/>
+        <vector tail="(0,0)" head="(1,1)"/>
+        <vector tail="(0,0)" head="(2,-3)" lineWidth="0"/>
+        <vector tail="(0,0)" head="(4,0)" lineWidth="0"><label>v</label></vector>
+    </graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws:
+                - { kind: vector, tail: [3, 5], head: [-4, 2], lineWidth: 3 }
+                - { kind: vector, tail: [0, 0], head: [-2, 3], lineWidth: 1 }
+                - { kind: vector, tail: [0, 0], head: [1, 1], lineWidth: 4 }
+                - { kind: text, at: [2, 0], text: v, side: top }
+```
+
+```yaml case
+name: a circle, a polygon, a polyline, a triangle and a rectangle, each drawn once, and filled where it says so
+doenetML: |
+    <styleDefinition styleNumber="7" fillColor="red" fillOpacity="0.4"/>
+    <graph name="g" renderer="prefigure">
+        <circle center="(1,2)" radius="3"/><circle center="(4,5)" radius="2" styleNumber="7" filled/>
+        <polygon vertices="(0,0) (2,0) (1,1)"/><polygon vertices="(3,0) (5,0) (4,1)" styleNumber="7" filled/>
+        <polyline vertices="(0,0) (2,0) (1,1)"/>
+        <triangle vertices="(0,0) (2,0) (1,1)"/><triangle vertices="(3,0) (5,0) (4,1)" styleNumber="7" filled/>
+        <rectangle center="(4,0.5)" width="2" height="1"/><rectangle center="(4,2.5)" width="2" height="1" styleNumber="7" filled/>
+    </graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws:
+                - { kind: circle, center: [1, 2], radius: 3, fillColor: null }
+                - { kind: circle, center: [4, 5], radius: 2, fillColor: red, fillOpacity: 0.4 }
+                - { kind: polygon, vertices: [[0, 0], [2, 0], [1, 1]], fillColor: null }
+                - { kind: polygon, vertices: [[3, 0], [5, 0], [4, 1]], fillColor: red, fillOpacity: 0.4 }
+                - { kind: polyline, vertices: [[0, 0], [2, 0], [1, 1]], fillColor: null }
+                - { kind: polygon, vertices: [[0, 0], [2, 0], [1, 1]], fillColor: null }
+                - { kind: polygon, vertices: [[3, 0], [5, 0], [4, 1]], fillColor: red, fillOpacity: 0.4 }
+                - { kind: polygon, vertices: [[3, 0], [5, 0], [5, 1], [3, 1]], fillColor: null }
+                - { kind: polygon, vertices: [[3, 2], [5, 2], [5, 3], [3, 3]], fillColor: red, fillOpacity: 0.4 }
+```
+
+```yaml case
+name: an angle is the sector of the angle it is, filled, with its label
+# Pinning: no principle says that an angle is filled; both cores fill its sector.
+principle: angle.reflex
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <angle through="(1,0) (0,0) (1,1)"><label><m>\theta</m></label></angle>
+        <angle through="(3,3) (2,2) (3,2)" radius="2"/>
+        <angle through="(3,2) (2,2) (3,3)" radius="0.5" chooseReflexAngle="always"/>
+    </graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws:
+                - { kind: angle, vertex: [0, 0], arc: [0, 45], radius: 1, fillColor: "#1F5DFF", label: '\(\theta\)' }
+                - { kind: angle, vertex: [2, 2], arc: [0, 45], radius: 2, label: "" }
+                - { kind: angle, vertex: [2, 2], arc: [45, 0], radius: 0.5 }
+```
+
+```yaml case
+name: what no graph draws isn't drawn, with no diagnostic
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <ray endpoint="(20,20)" through="(30,30)"/><line through="(0,0) (a,1)"/><circle center="(a,1)"/>
+        <polygon vertices="(0,0) (2,0)"/><polyline vertices="(0,0)"/><point>(b,1)</point><point>(1,2)</point>
+    </graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ kind: point, at: [1, 2] }] }
+expectedFailures:
+    js:
+        ref: "#5664"
+        reason: "a warning at each"
+        fails:
+            - 'after the load: unexpected warning doenet-w0085 at "<ray endpoint=\"(20,20)\" through=\"(30,30)\"/>"'
+            - 'after the load: unexpected warning doenet-w0085 at "<line through=\"(0,0) (a,1)\"/>"'
+            - 'after the load: unexpected warning doenet-w0085 at "<circle center=\"(a,1)\"/>"'
+            - 'after the load: unexpected warning doenet-w0085 at "<polygon vertices=\"(0,0) (2,0)\"/>"'
+            - 'after the load: unexpected warning doenet-w0085 at "<polyline vertices=\"(0,0)\"/>"'
+            - 'after the load: unexpected warning doenet-w0085 at "<point>(b,1)</point>"'
+```
+
+### graph.prefigure-line-labels: a label is by its line, where its `labelPosition` says and inside the graph
+
+**Statement.** The label of a line, a segment, a ray or a vector is above it, at its middle, unless
+`labelPosition` says where (line.label-position). On a level line, `left`, `upperLeft` and `lowerLeft` are near
+its left end, `right`, `upperRight` and `lowerRight` near its right end, and `bottom`, `lowerLeft` and
+`lowerRight` below it. On a line that slopes, the label is toward the side of the graph its position
+names; just where isn't stated. For what runs out of the graph, all of this is of the part in view.
+
+A label stays inside the graph: where one would run past an edge, it is on the other side of its line, or
+elsewhere along it, where it fits. Which of these it tries first isn't stated.
+
+```yaml case
+name: a label is above the middle of its line unless a position says otherwise
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <lineSegment endpoints="(6,1) (-6,1)"><label>1</label></lineSegment>
+        <lineSegment endpoints="(-6,1) (6,1)" labelPosition="top"><label>2</label></lineSegment>
+        <lineSegment endpoints="(-6,1) (6,1)" labelPosition="bottom"><label>3</label></lineSegment>
+        <lineSegment endpoints="(-6,1) (6,1)" labelPosition="left"><label>4</label></lineSegment>
+        <lineSegment endpoints="(-6,1) (6,1)" labelPosition="right"><label>5</label></lineSegment>
+        <lineSegment endpoints="(-6,1) (6,1)" labelPosition="upperLeft"><label>6</label></lineSegment>
+        <lineSegment endpoints="(-6,1) (6,1)" labelPosition="upperRight"><label>7</label></lineSegment>
+        <lineSegment endpoints="(-6,1) (6,1)" labelPosition="lowerLeft"><label>8</label></lineSegment>
+        <lineSegment endpoints="(-6,1) (6,1)" labelPosition="lowerRight"><label>9</label></lineSegment>
+        <line through="(1,2) (3,4)"><label>L <m>x</m></label></line>
+        <ray endpoint="(6,1)" through="(-6,1)" labelPosition="lowerRight"><label>R</label></ray>
+    </graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws:
+                - { label: "1", labelNear: middle, side: top }
+                - { label: "2", labelNear: middle, side: top }
+                - { label: "3", labelNear: middle, side: bottom }
+                - { label: "4", labelNear: left, side: top }
+                - { label: "5", labelNear: right, side: top }
+                - { label: "6", labelNear: left, side: top }
+                - { label: "7", labelNear: right, side: top }
+                - { label: "8", labelNear: left, side: bottom }
+                - { label: "9", labelNear: right, side: bottom }
+                - { label: 'L \(x\)', labelNear: middle, side: top }
+                - { label: R, labelNear: right, side: bottom }
+```
+
+```yaml case
+name: the label of a segment that runs out of the graph is on the part in view
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <lineSegment endpoints="(-30,1) (6,1)"><label>1</label></lineSegment>
+        <lineSegment endpoints="(-30,1) (50,1)"><label>2</label></lineSegment>
+        <lineSegment endpoints="(-30,1) (6,1)" labelPosition="upperLeft"><label>3</label></lineSegment>
+        <lineSegment endpoints="(-6,1) (30,1)" labelPosition="lowerRight"><label>4</label></lineSegment>
+    </graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws:
+                - { label: "1", labelNear: middle }
+                - { label: "2", labelNear: middle }
+                - { label: "3", labelNear: left }
+                - { label: "4", labelNear: right }
+```
+
+```yaml case
+name: a label that would run past the edge of the graph is on the side of its line where it fits
+# Beside an edge of the graph, only one side of the line is inside it.
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <lineSegment endpoints="(-6,9.9) (6,9.9)"><label>A</label></lineSegment>
+        <line through="(0,-9.9) (1,-9.9)" labelPosition="bottom"><label>B</label></line>
+    </graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ label: A, side: bottom }, { label: B, side: top }] }
+```
+
+```yaml case
+name: a vector's label is where its position says, whichever way the vector points
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <vector tail="(-6,1)" head="(6,1)"><label>1</label></vector>
+        <vector tail="(-6,1)" head="(6,1)" labelPosition="right"><label>2</label></vector>
+        <vector tail="(6,1)" head="(-6,1)" labelPosition="upperRight"><label>3</label></vector>
+    </graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws:
+                - { label: "1", labelNear: middle, side: top }
+                - { label: "2", labelNear: right, side: top }
+                - { label: "3", labelNear: right, side: top }
+```
+
+```yaml case
+name: a vector's label is below it where its position says so
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <vector tail="(-6,1)" head="(6,1)" labelPosition="bottom"><label>1</label></vector>
+        <vector tail="(-6,1)" head="(6,1)" labelPosition="lowerLeft"><label>2</label></vector>
+    </graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ label: "1", labelNear: middle, side: bottom }, { label: "2", labelNear: left, side: bottom }] }
+expectedFailures:
+    js:
+        ref: "#995"
+        reason: "every label is above its vector"
+        fails:
+            - 'after the load: renders g: draws[1].side is "top", expected "bottom"'
+            - 'after the load: renders g: draws[2].side is "top", expected "bottom"'
+    cells:
+        ref: "#995"
+        reason: "every label is above its vector"
+        fails:
+            - 'after the load: renders g: draws[1].side is "top", expected "bottom"'
+            - 'after the load: renders g: draws[2].side is "top", expected "bottom"'
+```
+
+```yaml case
+name: a vector's label stays inside the graph, on the part of the vector in view
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <vector tail="(0,1)" head="(40,1)"><label>1</label></vector>
+        <vector tail="(-6,9.9)" head="(6,9.9)"><label>2</label></vector>
+    </graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ label: "1", labelNear: middle }, { label: "2", side: bottom }] }
+expectedFailures:
+    js:
+        ref: "#995"
+        reason: "one is out of the graph, and one runs past the edge"
+        fails:
+            - 'after the load: renders g: draws[1].labelNear is "outside", expected "middle"'
+            - 'after the load: renders g: draws[2].side is "top", expected "bottom"'
+    cells:
+        ref: "#995"
+        reason: "one is out of the graph, and one runs past the edge"
+        fails:
+            - 'after the load: renders g: draws[1].labelNear is "outside", expected "middle"'
+            - 'after the load: renders g: draws[2].side is "top", expected "bottom"'
+```
+
+### graph.prefigure-curves: PreFigure draws a curve, and the region between two, along its functions
+
+**Statement.** PreFigure draws a function, a `<curve>` of one function or two, a curve through points and
+a piecewise function where a graph draws them, and a region between two curves over the interval between
+its two `boundaryValues`. A curve stops at the ends of its function's domain (curve.function-domain). What a
+function's variable is called makes no difference.
+
+PreFigure draws functions from their formulas. One it has no function for (`sign`), a region whose
+functions aren't formulas or are flipped, and an object it has no way to draw at all (a `<parabola>`, a
+`<regularPolygon>`), isn't drawn, with a warning at it; the rest of the graph is. A label on a curve
+isn't drawn, with a warning at the label (DIAGNOSTICS-2.1).
+
+```yaml case
+name: a function and a curve of one go where their values say, in the curve's color and width
+doenetML: |
+    <styleDefinition styleNumber="7" lineColor="orange" lineWidth="6"/>
+    <graph name="g" renderer="prefigure">
+        <curve styleNumber="7"><function>x^2</function></curve>
+        <curve><function>3x</function></curve><curve><function>(x-2)(x-5)</function></curve>
+        <function domain="(-1,1)">2x</function>
+    </graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws:
+                - { kind: curve, passesThrough: [[-3, 9], [0, 0], [10, 100]], color: orange, lineWidth: 6, lineStyle: solid, fillColor: null }
+                - { kind: curve, passesThrough: [[-2, -6], [1, 3]] }
+                - { kind: curve, passesThrough: [[2, 0], [3, -2], [5, 0]] }
+                - { kind: curve, passesThrough: [[-2, null], [0.5, 1], [2, null]] }
+```
+
+```yaml case
+name: the functions of a formula are drawn, each with its value
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <function>sin(pi x)</function><function>|x|</function><function>arcsin(x/10)</function><function>arctan(x)</function>
+        <function>asin(x/10)</function><function>erf(x)</function><function>max(x, 0)</function><function>atan2(x, 2)</function>
+        <function>acot(x)</function><function>log(x, 2)</function><function>round(x, 1)</function>
+        <function variable="gamma">gamma!</function><function>arccoth(x)</function>
+    </graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws:
+                - { passesThrough: [[0.5, 1], [1, 0]] }
+                - { passesThrough: [[-3, 3], [2, 2]] }
+                - { passesThrough: [[5, 0.5236], [10, 1.5708]] }
+                - { passesThrough: [[1, 0.7854], [-1, -0.7854]] }
+                - { passesThrough: [[5, 0.5236]] }
+                - { passesThrough: [[0.5, 0.5205], [-0.5, -0.5205]] }
+                - { passesThrough: [[-3, 0], [2, 2]] }
+                - { passesThrough: [[2, 0.7854]] }
+                - { passesThrough: [[1, 0.7854], [-1, -0.7854], [0, 1.5708]] }
+                - { passesThrough: [[8, 3], [-1, null]] }
+                - { passesThrough: [[1.26, 1.3], [-1.26, -1.3]] }
+                - { passesThrough: [[3, 6], [4, 24]] }
+                - { passesThrough: [[2, 0.5493]] }
+```
+
+```yaml case
+name: a function of a variable called lambda is drawn
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <function variable="lambda">lambda^2</function><slopeField><function variables="lambda y">lambda y</function></slopeField>
+    </graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ passesThrough: [[2, 4]] }, { marks: [[2, 3, 6]] }] }
+expectedFailures:
+    js:
+        ref: "#5703"
+        reason: "neither is drawn, with a warning at each"
+        fails:
+            - 'after the load: renders g: draws: 0 drawn (), expected 2'
+            - 'after the load: unexpected warning doenet-w0170 at "<slopeField><function variables=\"lambda y\">lambda y</function></slopeField>"'
+            - 'after the load: unexpected warning doenet-w0170 at "<function variable=\"lambda\">lambda^2</function>"'
+    cells:
+        ref: "#5703"
+        reason: "neither is drawn, with a warning at each"
+        fails:
+            - 'after the load: renders g: draws: 0 drawn (), expected 2'
+            - 'after the load: unexpected warning doenet-w0170 at "<function variable=\"lambda\">lambda^2</function>"'
+            - 'after the load: unexpected warning doenet-w0170 at "<slopeField><function variables=\"lambda y\">lambda y</function></slopeField>"'
+```
+
+```yaml case
+name: a curve of two functions, whatever each calls its variable, one through points, closed or not, and one flipped
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <curve parMin="-2" parMax="3"><function>3x</function><function>x^2</function></curve>
+        <curve><function variable="u">u^2</function><function variable="v">v^3</function></curve>
+        <curve through="(0,0) (1,2) (2,1)"/>
+        <curve through="(0,0) (1,2) (2,1) (0,0)" periodic/>
+        <curve flipFunction><function>x^2</function></curve>
+    </graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws:
+                - { kind: curve, passesThrough: [[-6, 4], [0, 0], [9, 9], [-7, null], [10, null]], fillColor: null }
+                - { kind: curve, passesThrough: [[1, 1], [1, -1], [4, 8], [-1, null]] }
+                - { kind: curve, passesThrough: [[0, 0], [1, 2], [2, 1]] }
+                - { kind: curve, passesThrough: [[0, 0], [1, 2], [2, 1]] }
+                - { kind: curve, passesThrough: [[4, 2], [4, -2], [-1, null]] }
+```
+
+```yaml case
+name: a function through points, and a piecewise function, each one curve
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <curve><piecewiseFunction><function domain="(-2,2)">x^3</function><function>x^2</function></piecewiseFunction></curve>
+        <curve>
+            <piecewiseFunction><function domain="(-2,2)">x^3/10</function><function>x^2</function></piecewiseFunction>
+            <piecewiseFunction><function domain="(-3,3)">x</function><function>x^3/10</function></piecewiseFunction>
+        </curve>
+        <function through="(1,1) (2,2) (3,1)"/><function through="(1,1) (2,2) (3,1)" domain="(1,2)"/>
+    </graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws:
+                - { kind: curve, passesThrough: [[-3, 9], [-1, -1], [1.5, 3.375], [3, 9]], fillColor: null }
+                - { kind: curve, passesThrough: [[0.1, 1], [-0.1, -1], [6.25, 2.5]] }
+                - { kind: curve, passesThrough: [[1, 1], [2, 2], [3, 1]] }
+                - { kind: curve, passesThrough: [[1, 1], [2, 2], [0.5, null], [2.5, null]] }
+```
+
+```yaml case
+name: a piecewise function with a piece through points, and one with a piece out of the curve's range
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <curve><piecewiseFunction><function through="(0,0) (1,1) (2,0)" domain="(-2,2)"/><function>x^2</function></piecewiseFunction></curve>
+        <curve parMin="-1" parMax="1"><piecewiseFunction><function through="(2,2) (3,3) (4,2)" domain="(2,4)"/><function domain="(-1,1)">x^2</function></piecewiseFunction></curve>
+    </graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws:
+                - { kind: curve, passesThrough: [[0, 0], [1, 1], [3, 9], [-3, 9]] }
+                - { kind: curve, passesThrough: [[0.5, 0.25], [2, null], [3, null]] }
+expectedFailures:
+    js:
+        ref: "#5664"
+        reason: "a warning at the curve with a piece out of its range"
+        fails:
+            - 'after the load: unexpected warning  at "<curve parMin=\"-1\" parMax=\"1\"><piecewiseFunction><function through=\"(2,2) (3,3) (4,2)\" domain=\"(2,4)\"/><function domain=\"(-1,1)\">x^2</function></piecewiseFunction></curve>": <curve>: function piecewise child 1 has no pieces overlapping the active domain/bounds; child skipped.'
+    cells:
+        ref: "#5668"
+        reason: "neither is drawn"
+        fails:
+            - 'after the load: renders g: draws: 0 drawn (), expected 2'
+```
+
+```yaml case
+name: a written range past the function's domain is drawn within the domain
+principle: curve.function-domain
+doenetML: <graph name="g" renderer="prefigure"><curve parMin="-10" parMax="10"><function domain="(-1,1)">x^2</function></curve></graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ kind: curve, passesThrough: [[-2, null], [0.5, 0.25], [2, null]] }] }
+expectedFailures:
+    js:
+        ref: "#5665"
+        reason: "it is drawn past the domain"
+        fails:
+            - 'after the load: renders g: draws[1].passesThrough: it is drawn at (-2, 4), expected none at x = -2'
+            - 'after the load: renders g: draws[1].passesThrough: it is drawn at (2, 4), expected none at x = 2'
+    cells:
+        ref: "#5665"
+        reason: "it is drawn past the domain"
+        fails:
+            - 'after the load: renders g: draws[1].passesThrough: it is drawn at (-2, 4), expected none at x = -2'
+            - 'after the load: renders g: draws[1].passesThrough: it is drawn at (2, 4), expected none at x = 2'
+```
+
+```yaml case
+name: a curve with no value anywhere in its range isn't drawn, with no diagnostic
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <curve parMin="-1" parMax="1"><piecewiseFunction><function domain="(2,3)">x^2</function><function domain="(3,4)">x^3</function></piecewiseFunction></curve>
+        <curve through="(0,0) (a,2) (2,1)"/>
+    </graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [] }
+expectedFailures:
+    js:
+        ref: "#5664"
+        reason: "a warning at each"
+        fails:
+            - 'after the load: unexpected warning doenet-w0085 at "<curve parMin=\"-1\" parMax=\"1\"><piecewiseFunction><function domain=\"(2,3)\">x^2</function><function domain=\"(3,4)\">x^3</function></piecewiseFunction></curve>"'
+            - 'after the load: unexpected warning doenet-w0085 at "<curve through=\"(0,0) (a,2) (2,1)\"/>"'
+```
+
+```yaml case
+name: a region covers what is between its curves, over the interval between its two values, in its fill
+doenetML: |
+    <styleDefinition styleNumber="7" lineColor="red" fillColor="pink"/>
+    <graph name="g" renderer="prefigure">
+        <regionBetweenCurves boundaryValues="-1 2"><function>x^2</function><function>x+1</function></regionBetweenCurves>
+        <regionBetweenCurves boundaryValues="3 -2" styleNumber="7"><function variable="u">|u|</function><function variable="v">cos(pi v)</function></regionBetweenCurves>
+        <regionBetweenCurves boundaryValues="0 3"><function variable="gamma">gamma!</function><function>x</function></regionBetweenCurves>
+    </graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws:
+                - { kind: regionBetweenCurves, covers: [[0, 0, 1], [1, 1, 2], [2, 3, 4], [3, null, null], [-2, null, null]] }
+                - { kind: regionBetweenCurves, covers: [[1, -1, 1], [-2, 1, 2], [3, -1, 3], [4, null, null]], color: red, fillColor: pink }
+                - { kind: regionBetweenCurves, covers: [[2, 2, 2], [3, 3, 6]] }
+```
+
+```yaml case
+name: a region of one function isn't drawn, with a warning at it
+principle: regionBetweenCurves.diagnostics
+doenetML: <graph name="g" renderer="prefigure"><regionBetweenCurves boundaryValues="0 2"><function>x^2</function></regionBetweenCurves></graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [] }
+    diagnostics:
+        - { level: warning, marks: '<regionBetweenCurves boundaryValues="0 2"><function>x^2</function></regionBetweenCurves>' }
+expectedFailures:
+    cells:
+        ref: "#5235"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<regionBetweenCurves boundaryValues=\"0 2\"><function>x^2</function></regionBetweenCurves>"'
+```
+
+```yaml case
+name: a region and a curve of two functions are drawn where both functions have a value, and so is what is after them
+doenetML: |
+    <graph name="g1" renderer="prefigure">
+        <regionBetweenCurves boundaryValues="-1 1"><function>sqrt(x)</function><function>x</function></regionBetweenCurves><point>(1,2)</point>
+    </graph>
+    <graph name="g2" renderer="prefigure">
+        <regionBetweenCurves boundaryValues="-1 1"><function>sqrt(1-x^2)</function><function>0</function></regionBetweenCurves><point>(1,2)</point>
+    </graph>
+    <graph name="g3" renderer="prefigure">
+        <curve><function>sqrt(x)</function><function>x</function></curve><function>x-5</function>
+    </graph>
+expect:
+    renders:
+        g1: { kind: prefigure, draws: [{ kind: regionBetweenCurves, covers: [[0.25, 0.25, 0.5]] }, { kind: point }] }
+        g2: { kind: prefigure, draws: [{ kind: regionBetweenCurves, covers: [[0, 0, 1]] }, { kind: point }] }
+        g3: { kind: prefigure, draws: [{ kind: curve, passesThrough: [[2, 4]] }, { kind: curve, passesThrough: [[0, -5]] }] }
+expectedFailures:
+    js:
+        ref: "#5673"
+        reason: "PreFigure stops at the region or the curve"
+        fails:
+            - 'after the load: renders g1: its drawing can''t be read: PreFigure draws nothing from a region on: no value at -1'
+            - 'after the load: renders g2: its drawing can''t be read: PreFigure draws nothing from a region on: no value at 1.000000000000001'
+            - 'after the load: renders g3: its drawing can''t be read: PreFigure draws nothing from a curve on: no value at -10'
+    cells:
+        ref: "#5673"
+        reason: "PreFigure stops at the region or the curve"
+        fails:
+            - 'after the load: renders g1: its drawing can''t be read: PreFigure draws nothing from a region on: no value at -1'
+            - 'after the load: renders g2: its drawing can''t be read: PreFigure draws nothing from a region on: no value at 1.000000000000001'
+            - 'after the load: renders g3: its drawing can''t be read: PreFigure draws nothing from a curve on: no value at -10'
+```
+
+```yaml case
+name: a curve of an odd root is drawn on both sides of 0
+principle: number.odd-roots
+doenetML: <graph name="g" renderer="prefigure"><function>x^(1/3)</function></graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ kind: curve, passesThrough: [[8, 2], [-8, -2]] }] }
+expectedFailures:
+    js:
+        ref: "#5674"
+        reason: "none of it is drawn, as it starts at a complex number"
+        fails:
+            - 'after the load: renders g: draws[1].passesThrough: it isn''t drawn at x = 8, expected 2'
+            - 'after the load: renders g: draws[1].passesThrough: it isn''t drawn at x = -8, expected -2'
+    cells:
+        ref: "#5674"
+        reason: "none of it is drawn, as it starts at a complex number"
+        fails:
+            - 'after the load: renders g: draws[1].passesThrough: it isn''t drawn at x = 8, expected 2'
+            - 'after the load: renders g: draws[1].passesThrough: it isn''t drawn at x = -8, expected -2'
+```
+
+```yaml case
+name: a curve in a graph whose y bounds are reversed is drawn
+principle: graph.crossed-bounds
+doenetML: <graph name="g" renderer="prefigure" yMin="10" yMax="-10"><function>x^2</function></graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ kind: curve, passesThrough: [[2, 4]] }] }
+    diagnostics:
+        - { level: info, marks: '<graph name="g" renderer="prefigure" yMin="10" yMax="-10"><function>x^2</function></graph>' }
+expectedFailures:
+    js:
+        ref: "#5649, #4079"
+        reason: "PreFigure draws no curve, and there is no info"
+        fails:
+            - 'after the load: renders g: draws[1].passesThrough: it isn''t drawn at x = 2, expected 4'
+            - 'after the load: no info at "<graph name=\"g\" renderer=\"prefigure\" yMin=\"10\" yMax=\"-10\"><function>x^2</function></graph>"'
+    cells:
+        ref: "#5649, #4079"
+        reason: "PreFigure draws no curve, and there is a warning, not an info"
+        fails:
+            - 'after the load: renders g: draws[1].passesThrough: it isn''t drawn at x = 2, expected 4'
+            - 'after the load: no info at "<graph name=\"g\" renderer=\"prefigure\" yMin=\"10\" yMax=\"-10\"><function>x^2</function></graph>"'
+            - 'after the load: unexpected warning cells-graph-bounds-cross at "<graph name=\"g\" renderer=\"prefigure\" yMin=\"10\" yMax=\"-10\"><function>x^2</function></graph>"'
+```
+
+```yaml case
+name: a curve's control vectors aren't drawn, with no diagnostic
+# Pinning: a control is a handle a reader drags, and nothing is dragged in PreFigure's picture.
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <curve through="(0,0) (1,2) (2,1)"><bezierControls alwaysVisible>(1,1) (-1,1) (1,-1) (-1,-1)</bezierControls></curve>
+    </graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ kind: curve, passesThrough: [[1, 2]] }] }
+expectedFailures:
+    js:
+        ref: "#5664"
+        reason: "a warning for the controls"
+        fails:
+            - 'after the load: unexpected warning doenet-w0084 at "<graph name=\"g\" renderer=\"prefigure\">\n    <curve through=\"(0,0) (1,2) (2,1)\"><bezierControls alwaysVisible>(1,1) (-1,1) (1,-1) (-1,-1)</bezierControls></curve>\n</graph>"'
+```
+
+```yaml case
+name: a formula, a region or an object that PreFigure can't draw is a warning at it, and the rest is drawn
+# Pinning: what PreFigure can't draw, and that it is a warning at the object, both cores agree on.
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <function>sign(x)</function><function>x^2</function><parabola/><regularPolygon/>
+        <regionBetweenCurves boundaryValues="-1 2" flipFunctions><function>x^2</function><function>x+1</function></regionBetweenCurves>
+        <regionBetweenCurves boundaryValues="0 2"><function through="(0,0) (1,1) (2,0)"/><function>x</function></regionBetweenCurves>
+        <regionBetweenCurves boundaryValues="0 3"><function>sign(x)</function><function>x</function></regionBetweenCurves>
+    </graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ kind: curve, passesThrough: [[2, 4]] }] }
+    diagnostics:
+        - { level: warning, marks: "<function>sign(x)</function>" }
+        - { level: warning, marks: "<parabola/>" }
+        - { level: warning, marks: "<regularPolygon/>" }
+        - { level: warning, marks: '<regionBetweenCurves boundaryValues="-1 2" flipFunctions><function>x^2</function><function>x+1</function></regionBetweenCurves>' }
+        - { level: warning, marks: '<regionBetweenCurves boundaryValues="0 2"><function through="(0,0) (1,1) (2,0)"/><function>x</function></regionBetweenCurves>' }
+        - { level: warning, marks: '<regionBetweenCurves boundaryValues="0 3"><function>sign(x)</function><function>x</function></regionBetweenCurves>' }
+```
+
+```yaml case
+name: a curve's label isn't drawn, with a warning at the label
+principle: DIAGNOSTICS-2.1
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <curve><function>x^2</function><label>f</label></curve><function>x<label>h</label></function>
+    </graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ kind: curve }, { kind: curve }] }
+    diagnostics:
+        - { level: warning, marks: "<label>f</label>" }
+        - { level: warning, marks: "<label>h</label>" }
+expectedFailures:
+    js:
+        ref: "#5666"
+        reason: "the warnings are at the curve and the function"
+        fails:
+            - 'after the load: no warning at "<label>f</label>"'
+            - 'after the load: no warning at "<label>h</label>"'
+            - 'after the load: unexpected warning doenet-w0086 at "<curve><function>x^2</function><label>f</label></curve>"'
+            - 'after the load: unexpected warning doenet-w0086 at "<function>x<label>h</label></function>"'
+    cells:
+        ref: "#5666"
+        reason: "one warning, at the curve"
+        fails:
+            - 'after the load: no warning at "<label>f</label>"'
+            - 'after the load: no warning at "<label>h</label>"'
+            - 'after the load: unexpected warning doenet-w0086 at "<curve><function>x^2</function><label>f</label></curve>"'
+```
+
+### graph.prefigure-fields: PreFigure draws a field's marks and arrows where they are, along its function
+
+**Statement.** PreFigure draws the marks of a `<slopeField>` and the arrows of a `<vectorField>` as a graph
+does without it: at the points of the field's lattice, fewer of them past `maxMarks`, each with its function's slope or
+along its vector there, and none where the function has no value (slopeField.marks,
+slopeField.lattice, vectorField.arrows). They are in the field's line color and width, an arrow's width
+rounded to a whole pixel, as a vector's is. An arrow under 2 pixels long isn't drawn.
+
+PreFigure has a length of its own for a slope field's marks, from how far apart they are, and draws every
+field's marks as solid lines that nothing shows through. So a slope field's `markLength`, a dashed or
+dotted `lineStyle` and a style definition's `lineOpacity` do nothing here, with a warning: at the attribute when
+the field has it (DIAGNOSTICS-2.1), or at the field when a style definition does. Where a unit across isn't as long as a unit
+up, `normalize` doesn't make a field's arrows as long as each other, but as long in the graph's units, with a
+warning at `normalize`.
+
+A field whose function isn't a formula, as one through points or a piecewise one, isn't drawn, with a
+warning at it, though a curve of such a function is (graph.prefigure-curves). Nor is a field, as a curve isn't,
+whose formula has a function PreFigure doesn't have (`sign`). A field or a curve that has no value anywhere, as one
+with a symbol in its formula that isn't its variable, isn't drawn either, with no diagnostic, as without PreFigure.
+
+```yaml case
+name: a slope field's marks have its function's slope, of x and y, of one variable, by its own variables, or one part of a pair
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <slopeField>y - x</slopeField><slopeField><function>x^2</function></slopeField>
+        <slopeField><function variables="s t">t - s</function></slopeField>
+        <slopeField><function variables="y x">x - 2y</function></slopeField>
+        <slopeField><function numOutputs="1">(x, y)</function></slopeField>
+        <slopeField>4cos(pi x) + |y|</slopeField>
+    </graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws:
+                - { kind: slopeField, marks: [[3, 5, 2], [-1, -4, -3], [0.5, 0, null]], color: "#1F5DFF", lineWidth: 4 }
+                - { kind: slopeField, marks: [[3, 5, 9], [3, -1, 9]] }
+                - { kind: slopeField, marks: [[3, 5, 2]] }
+                - { kind: slopeField, marks: [[3, 5, -1]] }
+                - { kind: slopeField, marks: [[3, 5, 3]] }
+                - { kind: slopeField, marks: [[1, -2, -2]] }
+```
+
+```yaml case
+name: a field's marks are at the points of its lattice, and in its function's domain
+principle: slopeField.lattice
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <slopeField dx="2" dy="0.5" xOffset="1" yOffset="0.25">y</slopeField>
+        <slopeField dx="-2" dy="-0.5" xOffset="1" yOffset="0.25">y</slopeField>
+        <slopeField><function variables="x y" domain="[0,5) (-2,2]">x y</function></slopeField>
+        <slopeField><function domain="[1.5,3]">x</function></slopeField>
+        <vectorField normalize dx="5"><function variables="x y" domain="(-infinity,infinity) [0,infinity)">(1, sqrt(y))</function></vectorField>
+    </graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws:
+                - { kind: slopeField, marks: [[1, 0.25, 0.25], [-9, 9.75, 9.75], [0, 0.25, null], [1, 0, null]] }
+                - { kind: slopeField, marks: [[1, 0.25, 0.25], [-9, 9.75, 9.75], [0, 0.25, null], [1, 0, null]] }
+                - { kind: slopeField, marks: [[0, 2, 0], [4, -1, -4], [5, 1, null], [-1, 1, null], [1, -2, null], [1, 3, null]] }
+                - { kind: slopeField, marks: [[2, 9, 2], [3, -9, 3], [1, 0, null], [4, 0, null]] }
+                - { kind: vectorField, marks: [[5, 0, [24, 0]], [5, -1, null], [1, 0, null]] }
+```
+
+```yaml case
+# Pinning: which lines: both renderers of a graph count them from the offsets, and leave out no more than it
+# takes to come to `maxMarks`.
+name: past maxMarks, a field keeps the marks of every second line of its lattice, or of every third
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <slopeField maxMarks="200">y</slopeField><slopeField maxMarks="100">y</slopeField>
+    </graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws:
+                - { kind: slopeField, marks: [[0, 0, 0], [2, 2, 2], [-10, 10, 10], [1, 2, null], [2, 3, null]] }
+                - { kind: slopeField, marks: [[0, 0, 0], [3, 3, 3], [-9, 9, 9], [2, 3, null], [3, 2, null], [10, 10, null]] }
+```
+
+```yaml case
+# Pinning: the arrow at 0.5, of 1.2 pixels, isn't drawn: both cores have PreFigure draw it, which leaves out one
+# under 2.
+name: a vector field's longest arrow is markLength pixels long, and with normalize every one is
+principle: vectorField.arrows
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <vectorField dx="0.5">(x, 0)</vectorField><vectorField markLength="50">(3, 4)</vectorField>
+        <vectorField normalize><function variables="s t">(t, s)</function></vectorField>
+        <vectorField normalize markLength="10">(3y, 4y)</vectorField>
+    </graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws:
+                - { kind: vectorField, marks: [[10, 1, [24, 0]], [-5, 1, [-12, 0]], [1, 1, [2.4, 0]], [0.5, 1, null], [0, 1, null]] }
+                - { kind: vectorField, marks: [[0, 0, [30, 40]], [-3, 7, [30, 40]]] }
+                - { kind: vectorField, marks: [[4, 3, [14.4, 19.2]], [-3, 4, [19.2, -14.4]]] }
+                - { kind: vectorField, marks: [[2, 1, [6, 8]], [2, -9, [-6, -8]], [2, 0, null]] }
+```
+
+```yaml case
+name: a field of very short or very long vectors has its arrows, and one with both has each with normalize
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <vectorField>(10^(-12), 0)</vectorField><vectorField>(10^(-309), 0)</vectorField>
+        <vectorField>(10^200, 0)</vectorField>
+        <vectorField normalize>(10^(-12) y, 0)</vectorField><vectorField normalize>(10^200 x, 10^(-200))</vectorField>
+    </graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws:
+                - { kind: vectorField, marks: [[1, 1, [24, 0]]] }
+                - { kind: vectorField, marks: [[1, 1, [24, 0]]] }
+                - { kind: vectorField, marks: [[1, 1, [24, 0]]] }
+                - { kind: vectorField, marks: [[1, 1, [24, 0]], [1, -9, [-24, 0]]] }
+                - { kind: vectorField, marks: [[1, 1, [24, 0]], [0, 1, [0, 24]]] }
+```
+
+```yaml case
+name: a field with no point in its domain, no value or no length isn't drawn, nor a hidden one, nor a vector field of width 0
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <slopeField><function domain="[20,30]">x</function></slopeField><slopeField>ln(-1 - x^2)</slopeField>
+        <vectorField>(0, 0)</vectorField><vectorField>(sqrt(-1 - x^2), 1)</vectorField>
+        <vectorField lineWidth="0">(y, -x)</vectorField><slopeField hide>y</slopeField><point>(1,2)</point>
+    </graph>
+expect:
+    renders: { g: { kind: prefigure, draws: [{ kind: point }] } }
+```
+
+```yaml case
+name: a field has its line's color and width, an arrow's in whole pixels
+doenetML: |
+    <styleDefinition styleNumber="7" lineColor="orange" lineWidth="6"/>
+    <graph name="g" renderer="prefigure">
+        <slopeField styleNumber="7">y</slopeField><vectorField styleNumber="7">(y, -x)</vectorField>
+        <vectorField lineWidth="2.5">(y, -x)</vectorField>
+    </graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws:
+                - { kind: slopeField, color: orange, lineWidth: 6 }
+                - { kind: vectorField, color: orange, lineWidth: 6 }
+                - { kind: vectorField, lineWidth: 3 }
+```
+
+```yaml case
+name: a slope field's markLength, and a field's dashes and opacity, do nothing, with a warning at each
+principle: DIAGNOSTICS-2.1
+doenetML: |
+    <styleDefinition styleNumber="7" lineOpacity="0.3"/><styleDefinition styleNumber="8" lineStyle="dashed"/>
+    <graph name="g" renderer="prefigure">
+        <slopeField markLength="30">y</slopeField><vectorField lineStyle="dotted">(y, -x)</vectorField>
+        <slopeField styleNumber="7">y</slopeField><slopeField styleNumber="8">x</slopeField>
+    </graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws:
+                - { kind: slopeField, marks: [[1, 2, 2]] }
+                - { kind: vectorField, lineStyle: solid }
+                - { kind: slopeField, opacity: 1 }
+                - { kind: slopeField, lineStyle: solid }
+    diagnostics:
+        - { level: warning, marks: 'markLength="30"' }
+        - { level: warning, marks: 'lineStyle="dotted"' }
+        - { level: warning, marks: '<slopeField styleNumber="7">y</slopeField>' }
+        - { level: warning, marks: '<slopeField styleNumber="8">x</slopeField>' }
+expectedFailures:
+    js:
+        ref: "#5699"
+        reason: "the warnings are at the whole field, and there is none for the opacity"
+        fails:
+            - 'after the load: no warning at "markLength=\"30\""'
+            - 'after the load: no warning at "lineStyle=\"dotted\""'
+            - 'after the load: no warning at "<slopeField styleNumber=\"7\">y</slopeField>"'
+            - 'after the load: unexpected warning doenet-w0173 at "<slopeField markLength=\"30\">y</slopeField>"'
+            - 'after the load: unexpected warning doenet-w0175 at "<vectorField lineStyle=\"dotted\">(y, -x)</vectorField>"'
+    cells:
+        ref: "#5699"
+        reason: "the warnings are at the whole field, and there is none for the opacity"
+        fails:
+            - 'after the load: no warning at "markLength=\"30\""'
+            - 'after the load: no warning at "lineStyle=\"dotted\""'
+            - 'after the load: no warning at "<slopeField styleNumber=\"7\">y</slopeField>"'
+            - 'after the load: unexpected warning doenet-w0173 at "<slopeField markLength=\"30\">y</slopeField>"'
+            - 'after the load: unexpected warning doenet-w0175 at "<vectorField lineStyle=\"dotted\">(y, -x)</vectorField>"'
+```
+
+```yaml case
+# Pinning: how long: the 24 pixels of markLength are an arrow's whose units across and up are as long as the
+# two scales' geometric mean, so here one across is half as long and one up twice as long.
+name: with normalize, arrows on axes of different scales are as long in the graph's units, with a warning at normalize
+doenetML: <graph name="g" renderer="prefigure" xMin="-20" xMax="20" yMin="-5" yMax="5"><vectorField normalize>(y, -x)</vectorField></graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws: [{ kind: vectorField, marks: [[0, 1, [12, 0]], [-1, 0, [0, 48]], [0, 0, null]] }]
+    diagnostics: [{ level: warning, marks: normalize }]
+expectedFailures:
+    js:
+        ref: "#5699"
+        reason: "the warning is at the whole field"
+        fails:
+            - 'after the load: no warning at "normalize"'
+            - 'after the load: unexpected warning doenet-w0174 at "<vectorField normalize>(y, -x)</vectorField>"'
+    cells:
+        ref: "#5699"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "normalize"'
+```
+
+```yaml case
+name: a field PreFigure has no formula for is a warning at it, and the rest is drawn
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <slopeField><function through="(0,0) (1,1) (2,0)"/></slopeField><slopeField>sign(x)</slopeField>
+        <vectorField>(1, sign(x))</vectorField><point>(1,2)</point>
+    </graph>
+expect:
+    renders: { g: { kind: prefigure, draws: [{ kind: point }] } }
+    diagnostics:
+        - { level: warning, marks: '<slopeField><function through="(0,0) (1,1) (2,0)"/></slopeField>' }
+        - { level: warning, marks: "<slopeField>sign(x)</slopeField>" }
+        - { level: warning, marks: "<vectorField>(1, sign(x))</vectorField>" }
+```
+
+```yaml case
+name: a field of a piecewise function isn't drawn, with a warning at it
+doenetML: |
+    <setup>
+      <piecewiseFunction name="f"><function domain="(-infinity, 0)">1</function><function domain="[0, infinity)">2</function></piecewiseFunction>
+    </setup>
+    <graph name="g" renderer="prefigure"><slopeField>$f</slopeField><point>(1,2)</point></graph>
+expect:
+    renders: { g: { kind: prefigure, draws: [{ kind: point }] } }
+    diagnostics: [{ level: warning, marks: "<slopeField>$f</slopeField>" }]
+```
+
+```yaml case
+name: a field or a curve of a formula with another symbol has no value, so it isn't drawn, with no diagnostic
+principle: slopeField.marks
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <slopeField>k x</slopeField><slopeField><function variables="t s">x + t</function></slopeField>
+        <curve><function>k x</function></curve><function>k x</function><point>(1,2)</point>
+    </graph>
+expect:
+    renders: { g: { kind: prefigure, draws: [{ kind: point }] } }
+expectedFailures:
+    js:
+        ref: "#5700"
+        reason: "a warning at each"
+        fails:
+            - 'after the load: unexpected warning doenet-w0170 at "<slopeField>k x</slopeField>"'
+            - 'after the load: unexpected warning doenet-w0170 at "<slopeField><function variables=\"t s\">x + t</function></slopeField>"'
+            - 'after the load: unexpected warning doenet-w0170 at "<curve><function>k x</function></curve>"'
+            - 'after the load: unexpected warning doenet-w0170 at "<function>k x</function>"'
+    cells:
+        ref: "#5700"
+        reason: "a warning at each"
+        fails:
+            - 'after the load: unexpected warning doenet-w0170 at "<slopeField>k x</slopeField>"'
+            - 'after the load: unexpected warning doenet-w0170 at "<slopeField><function variables=\"t s\">x + t</function></slopeField>"'
+            - 'after the load: unexpected warning doenet-w0170 at "<curve><function>k x</function></curve>"'
+            - 'after the load: unexpected warning doenet-w0170 at "<function>k x</function>"'
+```
+
+```yaml case
+name: a field has no mark where its function has no value, and has the others, and what is after it is drawn
+principle: slopeField.marks
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <slopeField>sqrt(y)</slopeField><vectorField normalize>(1, ln(y))</vectorField><point>(1,2)</point>
+    </graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws:
+                - { kind: slopeField, marks: [[1, 4, 2], [1, -4, null]] }
+                - { kind: vectorField, marks: [[1, 1, [24, 0]], [1, -4, null], [1, 0, null]] }
+                - { kind: point }
+expectedFailures:
+    js:
+        ref: "#5673"
+        reason: "PreFigure stops at the field, and there is a warning at each"
+        fails:
+            - 'after the load: renders g: its drawing can''t be read: PreFigure draws nothing from a field on: no value at [-10,-10]'
+            - 'after the load: unexpected warning doenet-w0172 at "<slopeField>sqrt(y)</slopeField>"'
+            - 'after the load: unexpected warning doenet-w0172 at "<vectorField normalize>(1, ln(y))</vectorField>"'
+    cells:
+        ref: "#5673"
+        reason: "PreFigure stops at the field"
+        fails:
+            - 'after the load: renders g: its drawing can''t be read: PreFigure draws nothing from a field on: no value at [-10,-10]'
+```
+
+```yaml case
+name: a slope field has an upright mark where its slope is infinite, of either sign, and none at 0/0
+principle: slopeField.marks
+doenetML: <graph name="g" renderer="prefigure"><slopeField>y/x</slopeField></graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ kind: slopeField, marks: [[1, 4, 4], [0, 4, upright], [0, -4, upright], [0, 0, null]] }] }
+```
+
+```yaml case
+name: a slope field has an upright mark where a logarithm is infinite, and what is after it is drawn
+principle: slopeField.marks
+doenetML: <graph name="g" renderer="prefigure"><slopeField>ln(|x|)</slopeField><point>(1,2)</point></graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ kind: slopeField, marks: [[1, 4, 0], [0, 4, upright]] }, { kind: point }] }
+expectedFailures:
+    js:
+        ref: "#5673"
+        reason: "PreFigure stops at the field, and there is a warning at it"
+        fails:
+            - 'after the load: renders g: its drawing can''t be read: PreFigure draws nothing from a field on: no value at [0,-10]'
+            - 'after the load: unexpected warning doenet-w0172 at "<slopeField>ln(|x|)</slopeField>"'
+    cells:
+        ref: "#5673"
+        reason: "PreFigure stops at the field"
+        fails:
+            - 'after the load: renders g: its drawing can''t be read: PreFigure draws nothing from a field on: no value at [0,-10]'
+```
+
+```yaml case
+name: a vector field has no arrow where its function divides by 0, and has the others
+principle: vectorField.arrows
+doenetML: <graph name="g" renderer="prefigure"><vectorField>(1/x, 0)</vectorField></graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ kind: vectorField, marks: [[1, 1, [24, 0]], [-2, 1, [-12, 0]], [0, 1, null]] }] }
+```
+
+```yaml case
+name: a reader hears of a field, and it is highlighted
+principle: annotations.ref
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <slopeField name="s">y - x</slopeField><vectorField name="v">(y, -x)</vectorField>
+        <annotations>
+            <annotation ref="$s" text="slopes"/><annotation ref="$v" text="arrows"/>
+        </annotations>
+    </graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ kind: slopeField }, { kind: vectorField }], spoken: { about: 1, text: slopes } }
+```
+
+### graph.prefigure-text: PreFigure draws a text, a math, a number and a label at its anchor
+
+**Statement.** What a graph places at an anchor as words or math (a `<text>`, a `<number>`, a
+`<math>`, an `<m>`, an `<me>`, an `<md>`, a `<label>`, and each entry of a list of them) is drawn by
+PreFigure at its `anchor`, on the side `positionFromAnchor` says (graph.anchor), in its style's
+text color, and only once. An `<md>` keeps its rows and what it aligns, but a numbered row is drawn
+without its number. What shows nothing, such as an empty text, isn't drawn, and an empty `<math>` is
+its blank, `＿`. One whose anchor has a coordinate that isn't a number isn't drawn until it is one
+(graph.anchor).
+
+```yaml case
+name: a text, a number, a math, an m and a label are drawn at their anchors, in the page's color
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <text anchor="(1,2)">hello</text>
+        <number anchor="(3,4)">5</number>
+        <math anchor="(-1,-2)">x^2</math>
+        <m anchor="(-3,-4)">\alpha x</m>
+        <label anchor="(5,6)">L <m>y</m></label>
+        <text>a &lt; b &amp; c</text>
+    </graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws:
+                - { kind: text, at: [1, 2], text: hello, side: center, color: black }
+                - { kind: text, at: [3, 4], text: "5", side: center, color: black }
+                - { kind: text, at: [-1, -2], text: '\(x^{2}\)', side: center, color: black }
+                - { kind: text, at: [-3, -4], text: '\(\alpha x\)', side: center, color: black }
+                - { kind: text, at: [5, 6], text: 'L \(y\)', side: center, color: black }
+                - { kind: text, at: [0, 0], text: a < b & c, side: center }
+```
+
+```yaml case
+name: an integer, a value of a function, an me and an mdn are drawn as the kind each is
+doenetML: |
+    <function name="f">x^2</function>
+    <graph name="g" renderer="prefigure">
+        <integer anchor="(1,1)">3</integer>
+        <evaluate anchor="(4,4)" function="$f" input="2"/>
+        <me anchor="(3,3)">y</me>
+        <mdn anchor="(2,2)"><mrow>a = b</mrow></mdn>
+    </graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws:
+                - { kind: text, at: [1, 1], text: "3" }
+                - { kind: text, at: [4, 4], text: '\(4\)' }
+                - { kind: text, at: [3, 3], text: '\(y\)' }
+                - { kind: text, at: [2, 2], text: '\(\begin{aligned}a=b\end{aligned}\)' }
+```
+
+```yaml case
+name: an md keeps its rows aligned, and a numbered row is drawn without its number
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <md anchor="(1,1)"><mrow>a &amp;= b</mrow><mrow number>c &amp;= d</mrow></md>
+    </graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ kind: text, at: [1, 1], text: '\(\begin{aligned}a&=b\\c&=d\end{aligned}\)' }] }
+```
+
+```yaml case
+name: positionFromAnchor is the side of the anchor a text is drawn on
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <text positionFromAnchor="upperRight">1</text><text positionFromAnchor="upperLeft">2</text>
+        <text positionFromAnchor="lowerRight">3</text><text positionFromAnchor="lowerLeft">4</text>
+        <text positionFromAnchor="top">5</text><text positionFromAnchor="bottom">6</text>
+        <text positionFromAnchor="left">7</text><text positionFromAnchor="right">8</text>
+        <text positionFromAnchor="center">9</text>
+    </graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws:
+                - { text: "1", side: upperright }
+                - { text: "2", side: upperleft }
+                - { text: "3", side: lowerright }
+                - { text: "4", side: lowerleft }
+                - { text: "5", side: top }
+                - { text: "6", side: bottom }
+                - { text: "7", side: left }
+                - { text: "8", side: right }
+                - { text: "9", side: center }
+```
+
+```yaml case
+name: a text is drawn in its style's text color, white too
+doenetML: |
+    <styleDefinition styleNumber="7" textColor="red"/><styleDefinition styleNumber="8" textColor="white"/>
+    <graph name="g" renderer="prefigure"><text styleNumber="7">a</text><text styleNumber="8">b</text></graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ text: a, color: red }, { text: b, color: white }] }
+```
+
+```yaml case
+name: a hidden or empty text, an empty m and an empty md aren't drawn, and an empty math is its blank
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <text hide>hidden</text><text></text><m></m><md></md><math></math><text>shown</text>
+    </graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ text: '\(＿\)' }, { text: shown }] }
+```
+
+```yaml case
+name: a point's label is drawn with the point, not again as a text, and a short description isn't drawn
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <shortDescription>A labeled point</shortDescription>
+        <point>(1,2)<label>P</label></point>
+    </graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ kind: point, label: P }] }
+```
+
+```yaml case
+name: a text of a repeat, one from a reference and one in a graph inside are drawn
+doenetML: |
+    <text name="o">copied</text>
+    <graph name="g1" renderer="prefigure">
+        <repeatForSequence from="1" to="2" valueName="i"><text anchor="($i,-5)">R$i</text></repeatForSequence>
+        $o
+    </graph>
+    <graph name="g2" renderer="prefigure"><graph><text anchor="(-3,3)">nested</text></graph></graph>
+expect:
+    renders:
+        g1: { kind: prefigure, draws: [{ at: [1, -5], text: R1 }, { at: [2, -5], text: R2 }, { at: [0, 0], text: copied }] }
+        g2: { kind: prefigure, draws: [{ at: [-3, 3], text: nested }] }
+```
+
+```yaml case
+name: a text, a math and a number written outside a graph and read in it by a reference are drawn at their anchors
+doenetML: |
+    <setup><text name="t" anchor="(1,2)">a</text><number name="n" anchor="(5,6)">7</number></setup><p><math name="m" anchor="(3,4)">x</math></p>
+    <graph name="g" renderer="prefigure">$t $m $n</graph>
+expect: { renders: { g: { kind: prefigure, draws: [{ at: [1, 2], text: a }, { at: [3, 4], text: '\(x\)' }, { at: [5, 6], text: "7" }] } } }
+expectedFailures:
+    cells:
+        ref: "#5828"
+        reason: "its anchor isn't sent, so it is drawn at the origin"
+        fails:
+            - "after the load: renders g: draws[1].at"
+            - "after the load: renders g: draws[2].at"
+            - "after the load: renders g: draws[3].at"
+```
+
+```yaml case
+name: each entry of a list of texts, numbers or maths is drawn once, at its own anchor
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <list type="text">a b</list>
+        <list type="text"><text anchor="(1,2)">p</text><text anchor="(3,4)" positionFromAnchor="left">q</text></list>
+        <list type="number">7 8</list>
+        <list type="math"><math anchor="(5,5)">x</math><math anchor="(6,6)">y</math></list>
+    </graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws:
+                - { at: [0, 0], text: a }
+                - { at: [0, 0], text: b }
+                - { at: [1, 2], text: p, side: center }
+                - { at: [3, 4], text: q, side: left }
+                - { at: [0, 0], text: "7" }
+                - { at: [0, 0], text: "8" }
+                - { at: [5, 5], text: '\(x\)' }
+                - { at: [6, 6], text: '\(y\)' }
+```
+
+```yaml case
+name: a text whose anchor has a coordinate that isn't a number isn't drawn
+doenetML: <graph name="g" renderer="prefigure"><text anchor="(a,2)">T</text><text>shown</text></graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ text: shown }] }
+expectedFailures:
+    js:
+        ref: "#5644"
+        reason: "it is drawn, the coordinate read as 0"
+        fails:
+            - 'after the load: renders g: draws: 2 drawn (text, text), expected 1'
+    cells:
+        ref: "#5644"
+        reason: "it is drawn, the coordinate read as 0"
+        fails:
+            - 'after the load: renders g: draws: 2 drawn (text, text), expected 1'
+```
+
+```yaml case
+name: what a graph can't show as words, such as a periodic set, isn't drawn
+# Pinning: no principle says what a graph does with a `<periodicSet>`; both cores draw nothing for it
+# and say nothing.
+doenetML: <graph name="g" renderer="prefigure"><periodicSet offsets="1" period="2"/><text>shown</text></graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ text: shown }] }
 ```

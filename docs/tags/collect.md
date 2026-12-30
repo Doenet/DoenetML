@@ -465,6 +465,31 @@ expectedFailures:
             - "after step 1 (typeMath): q shows"
 ```
 
+```yaml case
+name: a list made from a collect, compared in an answer, when an action can add to what is collected
+doenetML: |
+    <graph name="gr"><shortDescription>points</shortDescription><point>(1,2)</point></graph>
+    <callAction name="add" actionName="addChildren" target="$gr"><label>Add a point</label><point>(0,0)</point></callAction>
+    <collect name="cp" componentType="point" from="$gr"/>
+    <list type="point" name="pl">$cp</list>
+    <answer name="a"><award><when>$pl = <list type="point">(1,2)</list></when></award></answer>
+    <p name="p">$pl</p><p name="q">$a.creditAchieved</p>
+expect:
+    showsOf: [{ name: p, shows: "(1, 2)" }]
+steps:
+    - { do: submit, name: a, expect: { showsOf: [{ name: q, shows: "1" }] } }
+    - { do: click, name: add, expect: { showsOf: [{ name: p, shows: "(1, 2), (0, 0)" }] } }
+    - { do: submit, name: a, expect: { showsOf: [{ name: q, shows: "0" }] } }
+expectedFailures:
+    cells:
+        ref: "#5629"
+        reason: "the comparison is refused"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error cells-no-default-prop at "<when>'
+            - "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
+```
+
 ### collect.list-entries: a list among what a collect gathers gives each of its entries
 
 **Statement.** When what a `<collect>` gathers includes a list of its `componentType` (a

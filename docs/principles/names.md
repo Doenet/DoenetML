@@ -3305,6 +3305,46 @@ expect:
         - { level: error, marks: '$$f(<conditionalContent><case condition="true"><math name="w">3</math></case></conditionalContent>)', code: doenet-e0104 }
 ```
 
+```yaml case
+name: an attribute on a copy of a module names what is written beside the copy, not what the module holds under those names, through an index and a function too, and follows an input
+doenetML: |
+    <setup><module name="g"><moduleAttributes><number name="xmin">-10</number><number name="xmax">10</number></moduleAttributes><setup><number name="w">100</number><number name="i">1</number><function name="f">x+100</function></setup><p name="p">$xmin, $xmax</p></module></setup>
+    <section name="A"><setup><math name="xmax">4</math><number name="w">-5</number></setup><mathInput name="mi" bindValueTo="$xmax"/><module name="m" copy="$g" xmin="$w" xmax="$xmax"/><module name="m2" copy="$g" xmin="-$xmax" xmax="$w+20"/></section>
+    <section name="B"><setup><list type="number" name="xmin">7 8 9</list><number name="i">3</number><function name="f">x^2</function></setup><module name="m" copy="$g" xmin="$xmin[$i]" xmax="$$f(3)"/></section>
+expect: { showsOf: [{ name: A.m.p, shows: "-5, 4" }, { name: A.m2.p, shows: "-4, 15" }, { name: B.m.p, shows: "9, 9" }] }
+steps:
+    - do: typeMath
+      name: A.mi
+      value: "7"
+      expect: { showsOf: [{ name: A.m.p, shows: "-5, 7" }, { name: A.m2.p, shows: "-7, 15" }, { name: B.m.p, shows: "9, 9" }] }
+expectedFailures:
+    cells:
+        ref: "#5761"
+        reason: "an expression reads the names the module holds, so what follows it is wrong"
+        fails:
+            - "after the load: A.m2.p shows"
+            - "after the load: B.m.p shows"
+            - "after step 1 (typeMath): A.m2.p shows"
+            - "after step 1 (typeMath): B.m.p shows"
+```
+
+```yaml case
+name: a module attribute given a reference to its own name reads a repeat's value, the attribute of the module around it, or a group beside it
+doenetML: |
+    <setup><module name="g"><moduleAttributes><number name="xmin">-10</number></moduleAttributes><p name="p">$xmin</p></module>
+    <module name="n"><moduleAttributes><number name="xmin">-1</number></moduleAttributes><module name="m" copy="$g" xmin="$xmin"/></module></setup>
+    <repeatForSequence name="r" from="1" to="2" valueName="xmin"><module name="m" copy="$g" xmin="$xmin"/></repeatForSequence>
+    <section name="N"><module name="n1" copy="$n"/><module name="n2" copy="$n" xmin="-2"/></section>
+    <section name="A"><setup><group name="xmin"><number>-3</number></group></setup><module name="m" copy="$g" xmin="$xmin"/></section>
+expect:
+    showsOf:
+        - { name: "r[1].m.p", shows: "1" }
+        - { name: "r[2].m.p", shows: "2" }
+        - { name: N.n1.m.p, shows: "-1" }
+        - { name: N.n2.m.p, shows: "-2" }
+        - { name: A.m.p, shows: "-3" }
+```
+
 ### NAMES-1.6: content from another document is sealed
 
 **Rule.** Names inside content loaded with `copy="doenet:…"` are invisible to the document, and the
@@ -3346,7 +3386,7 @@ renders (DIAGNOSTICS-2.5). What a reference reads:
 
 An object's own label is not its content, nor part of its value. So a label may read its object, bare
 or inside a child the label takes, such as an `<em>`: a point shows its coordinates there, a line its
-equation, and a circle, which has nothing to show there, is a blank with a warning (VALUES-1.4). It
+equation, and a circle, which has no value to show there, is an error, with a blank (VALUES-1.4). It
 may also read an extend of the object, a group that holds the object alone, which stands for it
 (LISTS-2.4), and a paragraph or another container that shows an extend. Inside a
 child the label doesn't take, such as a `<section>`, a reference to the object is an error; whether as
@@ -3354,7 +3394,11 @@ a cycle or as another error is not specified. A child a tag doesn't take is no p
 math written in an `<evaluate>` that reads the `<evaluate>` is only the warning about the misplaced
 child (DIAGNOSTICS-2.1). A reference to a container written inside it is an error, a `<setup>`'s too,
 and so is one there to what shows the container again: a group, an iteration, an extend or a collect
-that holds it. That holds in the label of an object the container holds too.
+that holds it. That holds in the label of an object the container holds too. Only what the author writes in the
+container counts, so a copy, in the label, of a text or a math that reads the container is no cycle: it
+shows what a reference to that text or math shows there. For a container with no value a text can read,
+such as a `<p>` or a `<div>`, that is a blank, with the one error at the text's own reference, a type
+mismatch (REFERENCES-1.3).
 A reference inside one branch reads only that branch's names.
 
 **Examples.**
@@ -3383,7 +3427,8 @@ keeps one mistake from stopping the document.
 
 **Related.** DIAGNOSTICS-2.5, NAMES-1.5, CHOICES-2.7, LISTS-1.2.
 
-**Status.** Known violations: #3071 (a cycle that appears only after an update, or a sixth
+**Status.** Known violations: #3311 (the cells core: a circle read in its own label is a warning),
+#3071 (a cycle that appears only after an update, or a sixth
 independent one at load, stops the document), #2854 (`disabled` and `styleNumber` cycles report one
 of two; an index into an extend of a `<module>`, and a copy of a `<callAction>` with its label, run
 away), #2699 (a property reference leading back to a list is found only as the document runs), #3233
@@ -3411,10 +3456,12 @@ in a copy that is a cycle is a second error), #4815 (the JavaScript core: a cycl
 marked at the collect, not at its `from`), #5517 (the cells core: false cycles in a point's
 label, through a group of the point alone, and a sort or a module's extend that is in error), #5516
 (the JavaScript core: a sort by `text` of a text that holds the container is a cycle), #5512, #5515
-and #5518 (the cells core: a collect in a label and an `<em>` in a text are type mixes, and a `<p>`
+and #5627 (the cells core: a collect in a label and an `<em>` in a text are type mixes, and a `<p>`
 named in an option of a select is refused), #5546 (the JavaScript core: nothing at a group, an extend
-or an inner collect that a cycle through a collect passes). Whether a copy, in a point's label, of a text that reads its
-container is a cycle is open (#5511).
+or an inner collect that a cycle through a collect passes), #5511 (the JavaScript core: a copy, in
+a label, of a text that reads the container is a cycle), #479 (the JavaScript core: lines through each
+other's points, and a vertex that is another of its polyline's, are cycles), #5775 (the JavaScript core:
+so is a line's point that reads `.x` of the line's other point).
 
 **Cases.**
 
@@ -3619,7 +3666,7 @@ expect:
 ```
 
 ```yaml case
-name: a reference to a point inside a boolean, a number or a point in its own label is no cycle; the boolean warns, as for any point
+name: a reference to a point inside a boolean, a number or a point in its own label is no cycle; the boolean and the number are errors, as for any point
 doenetML: |
     <graph>
       <point name="viaBoolean">(2,3)<label><boolean>$viaBoolean</boolean></label></point>
@@ -3632,7 +3679,23 @@ expect:
         viaNumber: { coords: [2, 3] }
         viaInnerPoint: { coords: [2, 3] }
     diagnostics:
-        - { level: warning, marks: $viaBoolean }
+        - { level: error, marks: $viaBoolean }
+        - { level: error, marks: $viaNumber }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning for the boolean, with no error box, and nothing for the number"
+        fails:
+            - 'no error at "$viaBoolean"'
+            - 'no error at "$viaNumber"'
+            - 'unexpected warning doenet-w0203 at "$viaBoolean"'
+    cells:
+        ref: "#3311"
+        reason: "a warning for the boolean, with no error box, and nothing for the number"
+        fails:
+            - 'no error at "$viaBoolean"'
+            - 'no error at "$viaNumber"'
+            - 'unexpected warning doenet-w0203 at "$viaBoolean"'
 ```
 
 ```yaml case
@@ -3854,6 +3917,147 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0005 at "$n.hide"'
             - 'after the load: unexpected error doenet-e0005 at "$m.fixed"'
             - 'after the load: unexpected error doenet-e0005 at "$k.styleNumber"'
+```
+
+```yaml case
+name: a property of a conditional or a repeat after a section, and an item of a repeat, which read its number but don't decide how many sections come before it, are no cycle before it
+principle: PROPERTIES-2.2
+doenetML: |
+    $cc.hidden $r.numItems $q[1]
+    <section name="s"><p>hi $s.sectionNumber</p></section><conditionalContent name="cc" condition="$s.sectionNumber = 2"><p>a</p></conditionalContent><repeatForSequence name="r" to="$s.sectionNumber"><p>b</p></repeatForSequence><repeatForSequence name="q" to="1"><section><title>T</title></section><conditionalContent condition="$s.sectionNumber = 2"><p>c</p></conditionalContent></repeatForSequence>
+expect: { shows: "false 2 T c hi 2 a b b T c" }
+expectedFailures:
+    js:
+        ref: "#5075"
+        reason: "an error at each reference to the number, and blanks for what reads it"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-e0005 at "$s.sectionNumber"'
+```
+
+```yaml case
+name: a section's number that decides how many sections come before it is an error, through a condition in a group
+principle: DIAGNOSTICS-2.5
+doenetML: |
+    <group><conditionalContent condition="$s.sectionNumber = 2"><section/></conditionalContent></group><section name="s"><p name="p">hi</p></section>
+expect:
+    showsOf: [{ name: p, shows: hi }]
+    diagnostics:
+        - { level: error, marks: $s.sectionNumber, code: doenet-e0005 }
+expectedFailures:
+    js:
+        ref: "#5785"
+        reason: "no error"
+        fails:
+            - 'after the load: no error at "$s.sectionNumber"'
+```
+
+```yaml case
+name: a text, a conditional, a select and repeats that make no section read the number and the title of a section after them, and follow it as one is added before it
+principle: PROPERTIES-2.2
+doenetML: |
+    <booleanInput name="b"/><section/>
+    <text name="t" extend="$s.sectionNumber"/><conditionalContent name="cc"><case condition="$s.sectionNumber = 3"><text>third</text></case><else><text>not third</text></else></conditionalContent>
+    <select name="sel"><option><text>$s.title</text></option></select><repeatForSequence name="r" to="$s.ownNumber" valueName="v"><text>$v</text></repeatForSequence>
+    <repeat name="q" for="7 8" valueName="w"><conditionalContent condition="$s.sectionNumber = 3">$w</conditionalContent></repeat>
+    <conditionalContent condition="$b"><section/></conditionalContent><section name="s"/>
+    <p name="p">$t, $cc, $sel|$r|$q</p>
+expect: { showsOf: [{ name: p, shows: "2, not third, Section 2|1, 2|" }] }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "3, third, Section 3|1, 2, 3|7, 8" }] } }
+```
+
+```yaml case
+name: sections made before a section by a repeat, a group, a conditional, a select, a reference or an extend may show its number and title
+principle: PROPERTIES-2.2
+doenetML: |
+    <repeat for="1 2" valueName="v"><section><title>Part $v of $s.title</title></section></repeat><group><section><p>g $s.sectionNumber</p></section></group>
+    <conditionalContent condition="true"><section><p>c $s.title</p></section></conditionalContent><select><option><section><title>Before $s.title</title></section></option></select>
+    $h<div extend="$d"/><section name="s"><title>Summary</title></section><group name="h"><section><p>h $s.sectionNumber</p></section></group><div name="d"><section><p>d $s.sectionNumber</p></section></div>
+expect: { shows: "Part 1 of Summary Part 2 of Summary g 8 c Summary Before Summary h 8 d 8 Summary h 8 d 8" }
+```
+
+```yaml case
+name: an extend of a section picked by the number of the section after it is one section, whichever it picks
+principle: PROPERTIES-2.2
+doenetML: |
+    <setup><repeatForSequence name="r" length="3" valueName="v"><section><title>Item $v</title></section></repeatForSequence></setup>
+    <section name="c" extend="$r[$s.ownNumber]"/><section name="s"/><section name="t"/><p name="p">$c.title|$c.sectionNumber $s.sectionNumber $t.sectionNumber</p>
+expect: { showsOf: [{ name: p, shows: "Item 2|1 2 3" }] }
+expectedFailures:
+    cells:
+        ref: "#5788"
+        reason: "its title reads as the automatic one"
+        fails:
+            - "after the load: p shows"
+```
+
+```yaml case
+name: a reference before a section to an item of a repeat, a select or a name in a branch after it, which show its number, is no cycle
+principle: PROPERTIES-2.2
+doenetML: |
+    <section/>$r[1]$r[2].q$sel$cc.x$so.y
+    <section name="s"/><repeatForSequence name="r" to="2" valueName="v"><p name="q">item $v of $s.sectionNumber</p></repeatForSequence><select name="sel"><option><section><p>see $s.title</p></section></option></select>
+    <conditionalContent name="cc"><case condition="true"><p name="x">x $s.sectionNumber</p></case><else><p name="x">no $s.sectionNumber</p></else></conditionalContent><select name="so"><option><text name="y">y $s.title</text></option></select>
+expect: { shows: "item 1 of 3 item 2 of 3 see Section 3 x 3 y Section 3 item 1 of 3 item 2 of 3 see Section 3 x 3 y Section 3" }
+expectedFailures:
+    js:
+        ref: "#5075"
+        reason: "an error at the title that a text in the option reads, and a blank before the section"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-e0005 at "$s.title"'
+```
+
+```yaml case
+name: a collect of paragraphs, and a polygon's vertices, before the section whose number they read are no cycle
+principle: PROPERTIES-2.2
+doenetML: |
+    <section/><collect from="$r" componentType="p"/>$pg.vertices $pg.vertices[2].x
+    <section name="s"/><repeatForSequence name="r" to="$s.ownNumber" valueName="v"><section><p>item $v</p></section></repeatForSequence><graph><polygon name="pg" vertices="(1,2) ($s.ownNumber,3)"/></graph>
+expect: { shows: "item 1 item 2 (1, 2), (2, 3) 2 item 1 item 2 [graph]" }
+```
+
+```yaml case
+name: a sequence and a selection after a section, a part or a problem in a list read its number
+principle: PROPERTIES-2.2
+doenetML: |
+    <section/><section name="s"/><sequence name="a" to="$s.ownNumber"/><selectRandomNumbers name="b" type="discreteUniform" from="$s.ownNumber" to="$s.ownNumber"/><section name="t"/>
+    <problem><part/><part name="pt"/><sequence name="c" to="$pt.ownNumber"/><part name="pu"/></problem>
+    <problems><problem/><problem name="pr"/></problems><sequence name="d" to="$pr.ownNumber"/>
+    <p name="p">$a|$b|$t.sectionNumber|$c|$pu.sectionNumber|$d</p>
+expect: { showsOf: [{ name: p, shows: "1, 2|2|3|1, 2|3|1, 2" }] }
+```
+
+```yaml case
+name: an option's selectWeight reads a number, the number of a section before the select, and, for a select's one option, the number of a section after it
+principle: [CHOICES-2.1, CHOICES-2.10, PROPERTIES-2.2]
+variants: [1, 2, 3]
+doenetML: |
+    <setup><number name="z">0</number></setup><section/><section name="s"/>
+    <p name="p"><select><option selectWeight="$z"><text>a</text></option><option selectWeight="$s.ownNumber"><text>b</text></option></select></p>
+    <group><select><option selectWeight="$t.ownNumber"><section/></option></select></group><section name="t"/><p name="q">$t.ownNumber</p>
+expect:
+    showsOf: [{ name: p, shows: b }, { name: q, shows: "4" }]
+    diagnostics:
+        - { level: info, marks: <select><option selectWeight="$z"><text>a</text></option><option selectWeight="$s.ownNumber"><text>b</text></option></select> }
+        - { level: info, marks: <select><option selectWeight="$t.ownNumber"><section/></option></select> }
+expectedFailures:
+    js:
+        ref: "#3929"
+        reason: "the info is given once per document: the second select has none"
+        fails:
+            - 'no info at "<select><option selectWeight=\"$t.ownNumber\"><section/></option></select>"'
+    cells:
+        ref: "#5805"
+        reason: "a selectWeight by reference is an error at the select, which selects nothing"
+        fails:
+            - "p shows"
+            - "q shows"
+            - 'no info at "<select><option selectWeight=\"$z\"><text>a</text></option><option selectWeight=\"$s.ownNumber\"><text>b</text></option></select>"'
+            - 'no info at "<select><option selectWeight=\"$t.ownNumber\"><section/></option></select>"'
+            - 'unexpected error cells-banned at "<select><option selectWeight=\"$z\"><text>a</text></option><option selectWeight=\"$s.ownNumber\"><text>b</text></option></select>"'
+            - 'unexpected error cells-banned at "<select><option selectWeight=\"$t.ownNumber\"><section/></option></select>"'
 ```
 
 ---
@@ -5643,7 +5847,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a line in its own label, bare, in an em or by an extend, is its equation, and follows it; a circle there is a blank, with a warning
+name: a line in its own label, bare, in an em or by an extend, is its equation, and follows it; a circle there is an error, with a blank
 principle: [VALUES-1.4, REFERENCES-2.2]
 doenetML: |
     <graph>
@@ -5661,36 +5865,36 @@ expect:
         n: { label: "\\(0 = -2 x + y\\)" }
         c: { label: "＿" }
         d: { label: "a ＿" }
-    diagnostics: [{ level: warning, marks: $c }, { level: warning, marks: $d2 }]
+    diagnostics: [{ level: error, marks: $c }, { level: error, marks: $d2 }]
 expectedFailures:
     js:
         ref: "#5186, #5187"
         reason: "each line and circle in its own label is a cycle, and the label is empty"
         fails:
             - 'after the load: renders l: label'
+            - 'after the load: renders m: it'
             - 'after the load: renders n: it'
             - 'after the load: renders c: label'
-            - 'after the load: no warning at "$c"'
-            - 'after the load: no warning at "$d2"'
-            - 'after the load: unexpected error doenet-e0005 at "$m"'
-            - 'after the load: unexpected error doenet-e0005 at "$n2"'
-            - 'after the load: unexpected error doenet-e0005 at "$d2"'
-            - 'after the load: unexpected error doenet-e0005 at "$l"'
-            - 'after the load: unexpected error doenet-e0005 at "$c"'
-            - 'after the load: renders m: it'
             - 'after the load: renders d: it'
+            - 'unexpected error doenet-e0005 at "$m"'
+            - 'unexpected error doenet-e0005 at "$n2"'
+            - 'unexpected error doenet-e0005 at "$l"'
     cells:
-        ref: "#5187"
-        reason: "a line in a label is a blank with a warning, not its equation"
+        ref: "#3311, #5187"
+        reason: "a warning, with no error box; a line in a label is a blank with a warning, not its equation"
         fails:
             - 'after the load: renders l: label'
+            - 'after the load: renders m: label'
             - 'after the load: renders n: label'
             - 'after the load: renders c: label'
-            - 'after the load: unexpected warning doenet-w0203 at "$l"'
-            - 'after the load: unexpected warning doenet-w0203 at "$m"'
-            - 'after the load: unexpected warning doenet-w0203 at "$n2"'
-            - 'after the load: renders m: label'
             - 'after the load: renders d: label'
+            - 'no error at "$c"'
+            - 'no error at "$d2"'
+            - 'unexpected warning doenet-w0203 at "$l"'
+            - 'unexpected warning doenet-w0203 at "$m"'
+            - 'unexpected warning doenet-w0203 at "$n2"'
+            - 'unexpected warning doenet-w0203 at "$c"'
+            - 'unexpected warning doenet-w0203 at "$d2"'
 ```
 
 ```yaml case
@@ -6085,25 +6289,29 @@ doenetML: |
 expect:
     showsOf: [{ name: p, shows: "B: (1, 2)" }, { name: q, shows: "C: (3, 4)" }]
     renders: { a: { label: "B: (1, 2)" }, c: { label: ＿ } }
-    diagnostics: [{ level: warning, marks: $q }]
+    diagnostics: [{ level: error, marks: $q }]
 steps:
     - { do: drag, name: a, to: [5, 6], expect: { showsOf: [{ name: p, shows: "B: (5, 6)" }], renders: { a: { label: "B: (5, 6)" } } } }
 expectedFailures:
     js:
-        ref: "#5186"
-        reason: "a label that reads a paragraph showing an extend of its object is a cycle"
+        ref: "#3311, #5186"
+        reason: "no error, and no error box; a label that reads a paragraph showing an extend of its object is a cycle"
         fails:
             - 'after the load: p shows'
             - 'after the load: q shows'
             - 'after the load: renders a: label'
             - 'after the load: renders c: label'
-            - 'no warning at "$q"'
             - 'unexpected error doenet-e0005 at "$p"'
-            - 'unexpected error doenet-e0005 at "$q"'
             - 'unexpected error doenet-e0005 at "<point extend=\"$a\"/>"'
             - 'unexpected error doenet-e0005 at "<point extend=\"$c\"/>"'
             - 'after step 1 (drag): p shows'
             - 'after step 1 (drag): renders a: label'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'no error at "$q"'
+            - 'unexpected warning doenet-w0203 at "$q"'
 ```
 
 ```yaml case
@@ -6180,7 +6388,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a text, a math or a boolean holding a container is a blank with a warning, so it is no cycle in the label of a point the container holds, in a sort or a collect there, or in the container
+name: a text, a math or a boolean holding a container is a type mix, so it is no cycle in the label of a point the container holds, in a sort or a collect there, or in the container
 principle: VALUES-1.4
 doenetML: |
     <div name="q">Q<point>(1,2)<label>$t $m $b</label></point></div><setup><text name="t">$q</text><math name="m">$q</math><boolean name="b">$q = 1</boolean></setup>
@@ -6188,49 +6396,98 @@ doenetML: |
     <div name="v">V<point>(1,2)<label>$c</label></point></div><setup name="w"><text>$v</text></setup><setup><collect name="c" from="$w" componentType="text"/></setup>
     <p name="p">P<text name="x">$y</text></p><p name="z"><text name="y">$p</text>|$t|$m|$b</p>
 expect:
-    showsOf: [{ name: p, shows: P＿ }, { name: z, shows: "＿|＿|＿|false" }]
+    showsOf: [{ name: p, shows: P＿ }, { name: z, shows: "＿ ⟦⟧|＿|＿|false" }]
     diagnostics:
-        - { level: warning, marks: $q }
-        - { level: warning, marks: $q }
-        - { level: warning, marks: $q }
-        - { level: warning, marks: $r }
-        - { level: warning, marks: $v }
-        - { level: warning, marks: $p }
+        - { level: error, marks: $q }
+        - { level: error, marks: $q }
+        - { level: error, marks: $q }
+        - { level: error, marks: $r }
+        - { level: error, marks: $v }
+        - { level: error, marks: $p }
 expectedFailures:
     js:
-        ref: "#3210"
-        reason: "each warning marks the whole tag, and a text shows nothing, not a blank"
+        ref: "#3311, #3210"
+        reason: "a warning at the whole tag, with no error box, and a text shows nothing, not a blank"
         fails:
             - 'after the load: p shows'
             - 'after the load: z shows'
-            - 'no warning at "$q"'
-            - 'no warning at "$r"'
-            - 'no warning at "$v"'
-            - 'no warning at "$p"'
+            - 'no error at "$q"'
+            - 'no error at "$r"'
+            - 'no error at "$v"'
+            - 'no error at "$p"'
             - 'unexpected warning doenet-w0107 at "<text name=\"t\">$q</text>"'
             - 'unexpected warning doenet-w0107 at "<math name=\"m\">$q</math>"'
             - 'unexpected warning doenet-w0107 at "<boolean name=\"b\">$q = 1</boolean>"'
             - 'unexpected warning doenet-w0107 at "<text name=\"u\">$r</text>"'
             - 'unexpected warning doenet-w0107 at "<text>$v</text>"'
             - 'unexpected warning doenet-w0107 at "<text name=\"y\">$p</text>"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: z shows'
+            - 'no error at "$q"'
+            - 'no error at "$r"'
+            - 'no error at "$v"'
+            - 'no error at "$p"'
+            - 'unexpected warning doenet-w0203 at "$q"'
+            - 'unexpected warning doenet-w0203 at "$r"'
+            - 'unexpected warning doenet-w0203 at "$v"'
+            - 'unexpected warning doenet-w0203 at "$p"'
+```
+
+```yaml case
+name: a copy, in the label of a point, of a text or a math that reads the container of the point is a blank, as a reference to it is, with one error at the text's reference
+principle: VALUES-1.4
+doenetML: |
+    <div name="q">Q<graph><point name="A">(1,2)<label>a <text copy="$t"/></label></point><point name="B">(3,4)<label>b $t</label></point></graph></div><setup><text name="t">$q</text></setup>
+    <div name="r">R<graph><point name="C">(1,2)<label>c <math copy="$m"/></label></point></graph></div><setup><math name="m">$r</math></setup>
+    <p name="end">end</p>
+expect:
+    showsOf: [{ name: end, shows: end }]
+    renders: { A: { label: "a ＿" }, B: { label: "b ＿" }, C: { label: "c \\(＿\\)" } }
+    diagnostics: [{ level: error, marks: $q }, { level: error, marks: $r }]
+expectedFailures:
+    js:
+        ref: "#3311, #5511"
+        reason: "no error, and no error box; the copy is a cycle"
+        fails:
+            - 'after the load: renders A: label'
+            - 'after the load: renders C: label'
+            - 'unexpected error doenet-e0005 at "<text copy=\"$t\"/>"'
+            - 'unexpected error doenet-e0005 at "<math copy=\"$m\"/>"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'no error at "$q"'
+            - 'no error at "$r"'
+            - 'unexpected warning doenet-w0203 at "$q"'
+            - 'unexpected warning doenet-w0203 at "$r"'
 ```
 
 ```yaml case
 name: a text holding a container, written in a sort that compares texts, or read by a sort and a collect together, is no cycle in the label of a point the container holds
 principle: VALUES-1.4
 doenetML: <div name="q">Q<point>(1,2)<label>$s</label></point></div><setup><sort name="s" sortByProp="text"><text>$q</text><text>b</text></sort></setup><p name="end">end</p>
-expect: { showsOf: [{ name: end, shows: end }], diagnostics: [{ level: warning, marks: $q }] }
+expect: { showsOf: [{ name: end, shows: end }], diagnostics: [{ level: error, marks: $q }] }
 steps:
-    - { do: load, doenetML: '<div name="r">R<point>(1,2)<label>$s $c</label></point></div><setup name="w"><text name="u">$r</text></setup><setup><sort name="s">$u<text>b</text></sort><collect name="c" from="$w" componentType="text"/></setup><p name="end">end</p>', expect: { showsOf: [{ name: end, shows: end }], diagnostics: [{ level: warning, marks: $r }] } }
+    - { do: load, doenetML: '<div name="r">R<point>(1,2)<label>$s $c</label></point></div><setup name="w"><text name="u">$r</text></setup><setup><sort name="s">$u<text>b</text></sort><collect name="c" from="$w" componentType="text"/></setup><p name="end">end</p>', expect: { showsOf: [{ name: end, shows: end }], diagnostics: [{ level: error, marks: $r }] } }
 expectedFailures:
     js:
-        ref: "#5516"
-        reason: "a cycle in the first, and the second doesn't load"
+        ref: "#3311, #5516"
+        reason: "no error, and no error box; a cycle in the first, and the second doesn't load"
         fails:
-            - 'after the load: no warning at "$q"'
-            - 'after the load: unexpected error doenet-e0005 at "$s"'
-            - 'after the load: unexpected error doenet-e0005 at "$q"'
-            - 'after step 1 (load): Error'
+            - 'unexpected error doenet-e0005 at "$s"'
+            - 'after step 1 (load): Error: Circular dependency involving 5.'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'no error at "$q"'
+            - 'unexpected warning doenet-w0203 at "$q"'
+            - 'no error at "$r"'
+            - 'unexpected warning doenet-w0203 at "$r"'
 ```
 
 ```yaml case

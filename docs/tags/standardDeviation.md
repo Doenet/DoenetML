@@ -68,10 +68,10 @@ expectedFailures:
 
 ```yaml case
 principle: [LISTS-1.6, LISTS-2.5, REFERENCES-2.4]
-name: items written as text, references side by side, a list among them, and an extend
+name: items written as text, references, a list among them, and an extend
 doenetML: |
     <setup><number name="a">3</number><number name="b">17</number><number name="c">5-4</number></setup>
-    <p><standardDeviation name="w">3 17 1</standardDeviation>|<standardDeviation>$a$b$c</standardDeviation>|<standardDeviation>$a $b $c</standardDeviation>|<standardDeviation><list type="number">3 17 5-4</list></standardDeviation>|<standardDeviation name="ew" extend="$w"/></p>
+    <p><standardDeviation name="w">3 17 1</standardDeviation>|<standardDeviation>$a $b $c</standardDeviation>|<standardDeviation>$a, $b, $c</standardDeviation>|<standardDeviation><list type="number">3 17 5-4</list></standardDeviation>|<standardDeviation name="ew" extend="$w"/></p>
 expect:
     shows: "8.72|8.72|8.72|8.72|8.72"
     references:

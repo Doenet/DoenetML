@@ -28,9 +28,9 @@ shows. A function written outside a graph draws its formula; most cases put the 
 or `variables` names another: written as text, as a `<math>`, or as a reference to a math or to
 another function, whose formula it then is. `$f.formula` is the formula. A function with no content
 is the function 0. A function of one variable has `numInputs` 1, and one whose formula is one value
-has `numOutputs` 1. A list among a formula's content (a `<list>`, a `<sequence>`) is a blank there,
-with a warning at it (LISTS-1.7). A function read where a math is read (the content of a `<math>`)
-is its formula (VALUES-1.1).
+has `numOutputs` 1. A list among a formula's content (a `<list>`, a `<sequence>`) is a type
+mismatch, an error at it, with a blank there (LISTS-1.7). A function read where a math is read (the
+content of a `<math>`) is its formula (VALUES-1.1).
 
 ```yaml case
 name: the formula, the number of inputs and of outputs
@@ -129,7 +129,7 @@ expectedFailures:
 
 ```yaml case
 principle: [LISTS-1.7, DIAGNOSTICS-2.1]
-name: a list written in a formula is a blank there, with a warning, and the function has no extrema
+name: a list written in a formula is an error, with a blank there, and the function has no extrema
 doenetML: |
     <setup><function name="f"><math>1</math><list type="number">3 1 2</list></function><function name="g"><math>1</math><sequence to="3"/></function><function name="h"><math>1</math><shuffle>1 2 3</shuffle></function><function name="k"><math>1</math><repeat for="1 2" valueName="v">$v</repeat></function></setup>
     <p name="p">$f.formula|$g.formula|$h.formula|$k.formula</p>
@@ -137,20 +137,32 @@ doenetML: |
 expect:
     showsOf: [{ name: p, shows: "1 ＿|1 ＿|1 ＿|1 ＿" }, { name: q, shows: "0 0 0 0" }]
     diagnostics:
-        - { level: warning, marks: '<list type="number">3 1 2</list>' }
-        - { level: warning, marks: '<sequence to="3"/>' }
-        - { level: warning, marks: '<shuffle>1 2 3</shuffle>' }
-        - { level: warning, marks: '<repeat for="1 2" valueName="v">$v</repeat>' }
+        - { level: error, marks: '<list type="number">3 1 2</list>' }
+        - { level: error, marks: '<sequence to="3"/>' }
+        - { level: error, marks: '<shuffle>1 2 3</shuffle>' }
+        - { level: error, marks: '<repeat for="1 2" valueName="v">$v</repeat>' }
 expectedFailures:
-    cells:
-        ref: "#5208"
-        reason: "read as a tuple, with no warning"
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
         fails:
-            - "after the load: p shows"
-            - 'after the load: no warning at "<list type=\"number\">3 1 2</list>"'
-            - 'after the load: no warning at "<sequence to=\"3\"/>"'
-            - 'after the load: no warning at "<shuffle>1 2 3</shuffle>"'
-            - 'after the load: no warning at "<repeat for=\"1 2\" valueName=\"v\">$v</repeat>"'
+            - 'no error at "<list type=\"number\">3 1 2</list>"'
+            - 'no error at "<sequence to=\"3\"/>"'
+            - 'no error at "<shuffle>1 2 3</shuffle>"'
+            - 'no error at "<repeat for=\"1 2\" valueName=\"v\">$v</repeat>"'
+            - 'unexpected warning doenet-w0203 at "<list type=\"number\">3 1 2</list>"'
+            - 'unexpected warning doenet-w0203 at "<sequence to=\"3\"/>"'
+            - 'unexpected warning doenet-w0203 at "<shuffle>1 2 3</shuffle>"'
+            - 'unexpected warning doenet-w0203 at "<repeat for=\"1 2\" valueName=\"v\">$v</repeat>"'
+    cells:
+        ref: "#3311, #5208"
+        reason: "no error, and no error box; read as a tuple, with no warning"
+        fails:
+            - 'after the load: p shows'
+            - 'no error at "<list type=\"number\">3 1 2</list>"'
+            - 'no error at "<sequence to=\"3\"/>"'
+            - 'no error at "<shuffle>1 2 3</shuffle>"'
+            - 'no error at "<repeat for=\"1 2\" valueName=\"v\">$v</repeat>"'
 ```
 
 ```yaml case
@@ -1467,6 +1479,69 @@ expect:
         a: { passesThrough: [[8, 2], [-8, -2]] }
         b: { passesThrough: [[8, 2], [-8, -2]] }
         c: { passesThrough: [[9, 3], [-9, null]] }
+```
+
+```yaml case
+name: functions written outside a graph and collected into it are drawn over their own domains, or to its edges
+principle: LISTS-1.2
+doenetML: |
+    <section name="sec">
+      <function name="f" domain="[0,100]">x/10</function>
+      <function name="h">x/10</function>
+      <function name="k" domain="[20,100]">x/10</function>
+    </section>
+    <graph xMin="-20" xMax="110"><collect name="c" componentType="function" from="$sec"/></graph>
+expect:
+    renders:
+        "c[1]": { extent: [0, 100] }
+        "c[2]": { extent: [null, null] }
+        "c[3]": { extent: [20, 100] }
+expectedFailures:
+    cells:
+        ref: "#4910"
+        reason: "each is cut to -10 to 10, a graph's default bounds"
+        fails:
+            - "after the load: renders c[1]: extent"
+            - "after the load: renders c[2]: extent"
+            - "after the load: renders c[3]: extent"
+```
+
+```yaml case
+name: a piecewise function, and a function written in another graph, are drawn over their own domains too
+principle: LISTS-1.2
+doenetML: |
+    <graph name="g"><shortDescription>a line</shortDescription><function domain="[0,100]">x/10</function></graph>
+    <section name="sec"><piecewiseFunction><function domain="[0,50)">x/10</function><function domain="[50,100]">5</function></piecewiseFunction></section>
+    <graph xMin="-20" xMax="110"><collect name="c" componentType="function" from="$g"/><collect name="d" componentType="piecewiseFunction" from="$sec"/></graph>
+expect:
+    renders:
+        "c[1]": { extent: [0, 100] }
+        "d[1]": { extent: [0, 100] }
+expectedFailures:
+    cells:
+        ref: "#4910"
+        reason: "each is cut off near 10, a graph's default edge"
+        fails:
+            - "after the load: renders c[1]: extent"
+            - "after the load: renders d[1]: extent"
+```
+
+```yaml case
+name: a function in a list or a shuffle in a graph is drawn as its curve
+principle: LISTS-1.8
+doenetML: |
+    <function name="f" domain="[0,2]">x/10</function>
+    <graph><list name="l">$f</list></graph>
+    <graph><shuffle name="s">$f</shuffle></graph>
+expect:
+    renders: { "l[1]": { kind: curve, extent: [0, 2] }, "s[1]": { kind: curve, extent: [0, 2] } }
+expectedFailures:
+    cells:
+        ref: "#5639"
+        reason: "it is drawn as its formula"
+        fails:
+            - "after the load: renders l[1]: it is drawn as a math"
+            - "after the load: renders s[1]: it is drawn as a math"
 ```
 
 ### function.text: outside a graph a function is drawn as its formula
@@ -2792,6 +2867,16 @@ doenetML: |
 expect:
     showsOf: [{ name: p, shows: "4 -6|1 3|4 -6|1 3" }, { name: q, shows: "＿ ＿|2 4" }, { name: r, shows: "false ＿" }]
     references: [{ ref: $f.globalMinimumLocation, value: 4 }, { ref: $f.globalMinimumValue, value: -6 }]
+```
+
+```yaml case
+name: a minimum gives way to a maximum, and comes back, as an input changes the function
+principle: VALUES-1.1
+doenetML: <mathInput name="mi" prefill="1"/><function name="f">$mi x^2</function><p name="p">[$f.globalMinimum] [$f.globalMaximum]</p>
+expect: { showsOf: [{ name: p, shows: "[( 0, 0 )] []" }] }
+steps:
+    - { do: typeMath, name: mi, value: "-1", expect: { showsOf: [{ name: p, shows: "[] [( 0, 0 )]" }] } }
+    - { do: typeMath, name: mi, value: "2", expect: { showsOf: [{ name: p, shows: "[( 0, 0 )] []" }] } }
 ```
 
 ```yaml case

@@ -1790,12 +1790,16 @@ export function checkBooleanNumberMixAtLoad({
                 componentClass.returnChildGroups ===
                 booleanClass?.returnChildGroups
             ) {
-                checkLogic(
-                    component,
-                    fallback,
-                    bound !== undefined && inherits(bound, "booleanInput"),
-                    inAttribute,
-                );
+                if (isWordOfAttribute(component, owner, attributeName)) {
+                    component.doenetAttributes.givenText = true;
+                } else {
+                    checkLogic(
+                        component,
+                        fallback,
+                        bound !== undefined && inherits(bound, "booleanInput"),
+                        inAttribute,
+                    );
+                }
             } else {
                 const isNumber = inherits(checkedType!, "number");
                 if (isNumber && mayConvertBoolean(component)) {
@@ -2014,6 +2018,9 @@ export function checkBooleanNumberMixAtLoad({
             visit(stand, owner, name, undefined, true);
             // content all literal is made one new blank
             written.children = stand.children;
+            if (stand.doenetAttributes?.givenText) {
+                written.givenText = true;
+            }
         }
     }
 
@@ -2084,6 +2091,37 @@ export function checkBooleanNumberMixAtLoad({
             : componentInfoObjects.componentTypeAsWritten(
                   String(literalText(created) ?? ""),
               );
+    }
+
+    /**
+     * Whether `component`, the attribute component of `owner`'s
+     * `attributeName`, is one text (`displayXAxis="$t"`) in a boolean
+     * attribute that also takes words (it has `validValues`): it may be one of
+     * them, so it isn't a type mix. The attribute is marked `givenText`, and
+     * the graph says when the text is none of them (`axisDisplay.js`).
+     */
+    function isWordOfAttribute(
+        component: SerializedComponent,
+        owner: SerializedComponent | undefined,
+        attributeName: string | undefined,
+    ) {
+        if (
+            owner === undefined ||
+            attributeName === undefined ||
+            allClasses[owner.componentType] === undefined ||
+            attributesObjectOf(owner.componentType)[attributeName]
+                ?.validValues === undefined
+        ) {
+            return false;
+        }
+        const content = component.children.filter(
+            (child) => typeof child !== "string" || child.trim() !== "",
+        );
+        return (
+            content.length === 1 &&
+            typeof content[0] !== "string" &&
+            valueOf(content[0])?.type === "text"
+        );
     }
 
     const attributesObjects = new Map<string, Record<string, any>>();
