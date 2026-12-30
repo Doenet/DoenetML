@@ -124,6 +124,10 @@ of them separate the entries by the same rule:
   points out such an entry with a hint. In `<sum>{:dn}` and the other
   operators too, write a space or a comma between references:
   `<sum>$a $b</sum>{:dn}`.
+* **A tag is an entry of its own.** Outside brackets, a tag never joins what is
+  beside it, with or without a space: `<list>2<math>x</math></list>{:dn}` is the
+  two entries 2 and `x`. To use a tag in an expression, write the whole
+  expression in one tag: `<math>2<math>x</math></math>{:dn}`.
 
 Adding one comma changes how the rest of the list is read: `x y, z` is the
 two entries `xy` (the product) and `z`. In a list written between tags,

@@ -6921,13 +6921,12 @@ comma, the product and 2. The rule:
 - **the separator:** if the text has a comma outside brackets, commas separate the entries and the
   spaces around each are trimmed. Otherwise spaces separate them, a run of spaces counting as one.
   `x + 1, y` is two entries, `x y z` three, and `x y, z` two: the product `x y`, and `z`;
-- **brackets** `( [ {` and `) ] }`, and `⟨ ⟩`, keep their contents together, any closer closing any
-  opener: `(1, 2], [3, 4)` is two intervals. A tag inside them splits nothing either:
-  `(<number>7</number>, 2) 5` is two entries. If they don't balance, they are ignored for the whole
-  list, with a warning at the list (an error where the list is an attribute, whose value then can't
-  be used, DIAGNOSTICS-2.8), or an info in a list of texts, where such text is valid and often
-  meant (`a) apple, b) banana`). That is the one diagnostic: a piece the ignored brackets leave
-  unparsable (`f(a` of `f(a, b`) gets none of its own, and a value they leave unusable
+- **brackets** `( [ {` and `) ] }`, and `⟨ ⟩`, keep their contents together, any closer closing
+  any opener: `(1, 2], [3, 4)` is two intervals. If they don't balance, they are ignored for the
+  whole list, with a warning at the list (an error where the list is an attribute, whose value then
+  can't be used, DIAGNOSTICS-2.8), or an info in a list of texts, where such text is valid
+  and often meant (`a) apple, b) banana`). That is the one diagnostic: a piece the ignored brackets
+  leave unparsable (`f(a` of `f(a, b`) gets none of its own, and a value they leave unusable
   (`grid="(1 2"`) gets only the attribute's error (DIAGNOSTICS-2.8), which says why
   (DIAGNOSTICS-2.3);
 - **empty entries:** with commas, every comma separates two entries, so `a,,b` has an empty entry
@@ -6941,16 +6940,19 @@ comma, the product and 2. The rule:
 - **a tag outside brackets is an entry of its own,** and ends what is on either side of it, as a
   separator would, with or without a space or a comma beside it. The text and the references
   between tags are split by this rule: with `a` 3 and `b` 5, `$a<number>7</number>$a$b` is three
-  entries, 3, 7 and the product, and `<number>7</number><number>6</number>, 2` is 7, 6 and 2, the
-  comma beside a tag making no empty entry. One comma anywhere in the list's text still chooses
-  commas for all of it. A tag that is several items, such as a `<sequence>`, is its items
-  (LISTS-2.5);
+  entries, 3, 7 and the product. One comma outside brackets anywhere in the list's text still
+  chooses commas for all of it. A comma between a tag and what is next to it only separates the two:
+  `<number>7</number><number>6</number>, 2` is 7, 6 and 2. As without tags, two commas in a row, or
+  one at either end of the list, make an empty entry: `<math>a</math>,, x` is three entries, and
+  `<math>a</math>,` two. Inside brackets a tag splits nothing: `(<number>7</number>, 2) 5` is two
+  entries. Which tags are several items, such as a `<sequence>`, one, such as a `<group>` of several,
+  or none: LISTS-2.5;
 - **an entry that can't be a value on its own is a warning** at load, at the entry: in a list of
   maths or numbers split by spaces, an entry that is only an operator (`/`, `+`, `=`) or otherwise
   half an expression. So it is where a tag splits the expression, as `/2` in
-  `<sum><number>7</number>/2</sum>`, `^2`, or a lone `-`. The warning says the spaces split one
-  expression and suggests writing it without spaces (`3/4`), with commas, or as a `<math>` child.
-  The entry stays as it is. A list of texts is exempt, as a lone `+` is valid text.
+  `<sum><number>7</number>/2</sum>`, `^2`, or a lone `-`. The warning says the spaces, or the tag,
+  split one expression and suggests writing it without spaces (`3/4`), with commas, or as a
+  `<math>` child. The entry stays as it is. A list of texts is exempt, as a lone `+` is valid text.
 
 Several angles in `<constrainToAngles>` or `<attractToAngles>` are such a list: `$a $b` is two
 angles, not their product. An entry that is no angle is dropped, with a warning (an info when the
@@ -6987,8 +6989,8 @@ another elsewhere before.
 `<constrainToAngles>`; an empty angle entry and a `<number>` child among angles), #3072, #4708 and
 #4690 (a value the ignored brackets leave unusable is a warning, not an error, beside the bracket
 warning, a grid's at the whole graph), #5045 (the cells core splits the lists of a
-`<variantControl>` at spaces, also when they have commas), #5234 (both cores: a warning, or
-nothing, where the diagnostic is an error at the attribute), #4885, #5686 and #5718 (the cells
+`<variantControl>` at spaces, also when they have commas), #5234 (both cores: a warning, or nothing,
+where the diagnostic is an error at the attribute), #4885, #5686 and #5718 (the cells
 core: with no comma, references with nothing between them, `$a$b`, are an entry each, in a list, in
 a sort or a shuffle, and in an operator), #5717 (the JavaScript core takes each reference in an
 operator as an operand of its own), #1980 and #5725 (the JavaScript core: in a `<sort>` or an
@@ -7448,6 +7450,25 @@ expect:
 ```
 
 ```yaml case
+name: a comma beside a tag separates it from what is next to it, and two in a row or one at an end make an empty entry
+doenetML: |
+    <p name="p"><list><math>a</math>, <math>b</math></list>|<list><math>a</math>,, x</list>|<list><math>a</math>,</list>|<list>, <math>a</math></list></p>
+    <p name="q"><list><math>a</math>,<math>b</math>,,<math>c</math></list>|<count><math>a</math>,, x</count>|<list>x y<math>a</math>(1, 2) z</list></p>
+expect:
+    showsOf: [{ name: p, shows: "a, b|a, ＿, x|a, ＿|＿, a" }, { name: q, shows: "a, b, ＿, c|3|x, y, a, (1, 2), z" }]
+```
+
+```yaml case
+name: a tag that is several items is its items, and a wrapper of one component is that component, with text on either side
+principle: [LISTS-2.5, PLACEMENT-1.1]
+doenetML: |
+    <p name="p"><list>9<sequence from="1" to="2"/>8</list>|<sum>9<sequence from="1" to="2"/>8</sum>|<list>9<list>1 2</list>8</list></p>
+    <p name="q"><list>2<group><math>x</math></group>y</list>|<list>2<select><option><math>x</math></option></select>y</list>|<list>2<conditionalContent><case condition="true"><math>x</math></case></conditionalContent>y</list></p>
+expect:
+    showsOf: [{ name: p, shows: "9, 1, 2, 8|20|9, 1, 2, 8" }, { name: q, shows: "2, x, y|2, x, y|2, x, y" }]
+```
+
+```yaml case
 name: a tag is an operand of its own, beside a reference, text, another tag or a comma
 doenetML: |
     <setup><number name="a">3</number><boolean name="t">true</boolean></setup>
@@ -7483,13 +7504,21 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a tag inside brackets splits nothing
+name: a tag or a reference inside brackets splits nothing
 doenetML: |
+    <setup><number name="a">3</number></setup>
     <p name="p"><list>(<number>7</number>, 2) 5</list></p>
     <p name="q"><sum>(<math>x</math>, 2) (1, 3)</sum></p>
     <p name="r"><count>(<number>7</number>, 2), 5</count></p>
+    <p name="s"><sum>($a, 2) 5</sum></p>
+    <p name="t"><list type="text">(<text>a</text> b) c</list></p>
 expect:
-    showsOf: [{ name: p, shows: "(7, 2), 5" }, { name: q, shows: "(x, 2) + (1, 3)" }, { name: r, shows: "2" }]
+    showsOf:
+        - { name: p, shows: "(7, 2), 5" }
+        - { name: q, shows: "(x, 2) + (1, 3)" }
+        - { name: r, shows: "2" }
+        - { name: s, shows: "(3, 2) + 5" }
+        - { name: t, shows: "(a b), c" }
 expectedFailures:
     js:
         ref: "#5723"
@@ -7498,8 +7527,11 @@ expectedFailures:
             - 'after the load: p shows'
             - 'after the load: q shows'
             - 'after the load: r shows'
+            - 'after the load: s shows'
+            - 'after the load: t shows'
             - 'after the load: unexpected error doenet-e0098 at "<sum>(<math>x</math>, 2) (1, 3)</sum>"'
             - 'after the load: unexpected error doenet-e0098 at "<count>(<number>7</number>, 2), 5</count>"'
+            - 'after the load: unexpected error doenet-e0098 at "<sum>($a, 2) 5</sum>"'
     cells:
         ref: "#5723"
         reason: "a tag inside brackets is refused"
@@ -7507,9 +7539,11 @@ expectedFailures:
             - 'after the load: p shows'
             - 'after the load: q shows'
             - 'after the load: r shows'
+            - 'after the load: t shows'
             - 'after the load: unexpected error cells-unsupported at "<list>(<number>7</number>, 2) 5</list>"'
             - 'after the load: unexpected error cells-unsupported at "<sum>(<math>x</math>, 2) (1, 3)</sum>"'
             - 'after the load: unexpected error cells-unsupported at "<count>(<number>7</number>, 2), 5</count>"'
+            - 'after the load: unexpected error cells-unsupported at "<list type=\"text\">(<text>a</text> b) c</list>"'
 ```
 
 ```yaml case
