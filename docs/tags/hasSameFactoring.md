@@ -356,4 +356,5 @@ steps:
 - **`pi`, `e` or `i` as a factor.** Both cores count it as a variable, so `pi(x-1)(x+1)` isn't factored as `(x-1)(pi x+pi)`
   is. No case checks it yet.
 - **Text written in it.** `<hasSameFactoring>(x-1)(x+1) x^2-1</hasSameFactoring>` is `false` on both cores, with a
-  warning on the JavaScript core. A `<matchesPattern>` reads text as a math.
+  warning on the JavaScript core. An operator splits text as a `<list>` does (LISTS-1.6), and a `<matchesPattern>` reads it
+  as a math; no rule says which this tag does.
