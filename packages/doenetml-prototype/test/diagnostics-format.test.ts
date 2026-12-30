@@ -157,11 +157,12 @@ describe("the editor's diagnostics", () => {
         ]);
     });
 
-    it("leaves the prototype without a copy of @doenet/i18n: it is external to the build", () => {
+    it("leaves the prototype with one import of @doenet/i18n, which its build bundles", () => {
         // The UI strings (#2930) import it at run time, from `src/i18n.tsx`
-        // only. The editor's build leaves it external too
-        // (`@doenet/doenetml-editor`), so the bundle that takes both in holds
-        // one copy (`npm run check:i18n-instances`).
+        // only. The editor's build leaves it external
+        // (`@doenet/doenetml-editor`) and this package's bundles both, so it
+        // holds one copy (`npm run check:i18n-instances`). The package is
+        // private, so left external nobody could install this one.
         const src = path.resolve(__dirname, "../src");
         const files = fs
             .readdirSync(src, { recursive: true })
@@ -179,6 +180,7 @@ describe("the editor's diagnostics", () => {
             "utf-8",
         );
         const external = /const EXTERNAL_DEPS = \[([^\]]*)\]/.exec(config)?.[1];
-        expect(external).toContain('"@doenet/i18n"');
+        expect(external).toBeDefined();
+        expect(external).not.toContain("@doenet/");
     });
 });

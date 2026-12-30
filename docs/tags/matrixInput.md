@@ -743,18 +743,23 @@ principle: [INTERACTION-1.2, NAMES-1.3, REFERENCES-1.7]
 doenetML: |
     <matrix name="M"><row>a b</row><row>c d</row></matrix><matrixInput name="mi" bindValueTo="$M"/><matrix name="N"><math name="x">1</math><math name="y">2</math></matrix><matrixInput name="ni" bindValueTo="$N"/>
     <matrixInput name="f" numRows="2"/><mathInput name="e" bindValueTo="$f[2][1]"/><p name="p">$M|$x $y|$e</p>
-expect: { showsOf: [{ name: p, shows: "\\begin{bmatrix} a & b \\ c & d \\end{bmatrix}|1 2|＿" }], diagnostics: [{ level: warning, marks: '<matrix name="N"><math name="x">1</math><math name="y">2</math></matrix>' }] }
+expect: { showsOf: [{ name: p, shows: "\\begin{bmatrix} a & b \\ c & d \\end{bmatrix}|1 2|＿" }], diagnostics: [{ level: warning, marks: '<matrix name="N"><math name="x">1</math><math name="y">2</math></matrix>' }, { level: info, marks: '$f[2][1]' }] }
 steps:
     - { do: typeMath, name: mi, box: [1, 1], value: "1", expect: { showsOf: [{ name: p, shows: "\\begin{bmatrix} 1 & b \\ c & d \\end{bmatrix}|1 2|＿" }] } }
     - { do: typeMath, name: mi, box: [2, 2], value: "5", expect: { showsOf: [{ name: p, shows: "\\begin{bmatrix} 1 & b \\ c & 5 \\end{bmatrix}|1 2|＿" }] } }
     - { do: typeMath, name: ni, box: [1, 1], value: "7", expect: { showsOf: [{ name: p, shows: "\\begin{bmatrix} 1 & b \\ c & 5 \\end{bmatrix}|1 7|＿" }] } }
     - { do: typeMath, name: f, box: [2, 1], value: "9", expect: { showsOf: [{ name: p, shows: "\\begin{bmatrix} 1 & b \\ c & 5 \\end{bmatrix}|1 7|9" }] } }
 expectedFailures:
-    cells:
-        ref: "#5622 (decided 2026-12-29)"
-        reason: "the case omits DIAGNOSTICS-2.9's info at an index past what a reader has entered"
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'unexpected info doenet-i0054 at "$f[2][1]"'
+            - 'no info at "$f[2][1]"'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$f[2][1]"'
 ```
 
 ```yaml case

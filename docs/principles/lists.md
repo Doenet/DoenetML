@@ -1117,6 +1117,11 @@ expectedFailures:
     reason: "once the point grabbed passes its neighbor, the rest of the drag moves the neighbor"
     fails:
       - "after step 1 (drag): shows"
+  cells:
+    ref: "#4314"
+    reason: "as on the JavaScript core: once the point grabbed passes its neighbor, the rest of the drag moves the neighbor"
+    fails:
+      - "after step 1 (drag): shows"
 ```
 
 ```yaml case
@@ -9959,15 +9964,24 @@ doenetML: |
     <math name="x">1</math><math name="y">2</math><p name="t"><text>a, b</text>|<textInput prefill="a, b"/></p>
     <mathInput list name="l1" prefill="1, 2"/><mathInput list name="l2">3, 4</mathInput><mathInput list name="l3" bindValueTo="$x, $y"/><mathInput list name="l5" copy="$l1" bindValueTo="$x, $y"/>
     <p name="p">$l1[2] $l2[2] $l3[2] $l5[2]</p>
-expect: { showsOf: [{ name: t, shows: "a, b|[a, b]" }, { name: p, shows: "2 4 2 2" }] }
+expect: { showsOf: [{ name: t, shows: "a, b|[a, b]" }, { name: p, shows: "2 4 2 2" }], diagnostics: [{ level: info, marks: '$l1[2]' }, { level: info, marks: '$l2[2]' }, { level: info, marks: '$l3[2]' }, { level: info, marks: '$l5[2]' }] }
 expectedFailures:
-    cells:
-        ref: "#5622 (decided 2026-12-29)"
-        reason: "the case omits DIAGNOSTICS-2.9's info at an index past what a reader has entered"
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'unexpected info doenet-i0054 at "$l1[2]"'
-            - 'unexpected info doenet-i0054 at "$l2[2]"'
-            - 'unexpected info doenet-i0054 at "$l3[2]"'
+            - 'no info at "$l1[2]"'
+            - 'no info at "$l2[2]"'
+            - 'no info at "$l3[2]"'
+            - 'no info at "$l5[2]"'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$l1[2]"'
+            - 'no info at "$l2[2]"'
+            - 'no info at "$l3[2]"'
+            - 'no info at "$l5[2]"'
 ```
 
 ```yaml case

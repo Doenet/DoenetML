@@ -52,7 +52,7 @@ Don't infer "never published" from `"private": true` alone, and don't infer "pub
 
 `publish-doenetml-to-pretext-python.yml` is the exception. It publishes a Python wheel to PyPI, versioned from `@doenet/doenetml`, so `doenetml-to-pretext-python` is never listed.
 
-A build step isn't a signal. Every published npm package's `vite.config.ts` runs `scripts/transform-package-json.ts`, but so does that of `@doenet/v06-to-v07`, which `main` no longer publishes.
+A build step isn't a signal. Every published npm package's `vite.config.ts` runs `scripts/transform-package-json.ts`, but so do those of `@doenet/v06-to-v07`, which `main` no longer publishes, and `@doenet/doenetml-prototype`, which nothing publishes yet.
 
 Check the workflows before adding an unfamiliar package to a changeset — the enumeration above is a convenience, and new packages land as internal by default.
 

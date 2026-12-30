@@ -1410,6 +1410,7 @@ doenetML: |
     <mathInput name="dd" prefill="3"/><mathInput name="mi" prefill="y"/><booleanInput name="bi"/><number name="n" displayDigits="$dd">5.4321</number><math name="m">x+1</math><text name="t">hi</text><boolean name="b">true</boolean>
     <p name="p">$n $m $t $b $mi $bi $n.value</p><section name="s">$t $m</section><tabular><row><cell name="c">$m</cell><cell name="d">$n</cell></row></tabular>
 expect:
+    diagnostics: [{ level: info, marks: 'displayDigits="$dd"' }]
     showsOf: [{ name: p, shows: 5.43 x + 1 hi true y false 5.43 }]
     renders: { p: { values: [text, inline, text, text, inline, text, text] }, s: { values: [text, inline] }, c: { values: [inline] }, d: { values: [text] } }
 steps:
@@ -1420,11 +1421,16 @@ steps:
           showsOf: [{ name: p, shows: 5.43 x + 1 hi true 3 false 5.43 }]
           renders: { p: { values: [text, inline, text, text, inline, text, text] } }
 expectedFailures:
-    cells:
-        ref: "#5622 (decided 2026-12-29)"
-        reason: "the case omits DIAGNOSTICS-2.9's info at a setting a reader types"
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'unexpected info cells-setting-default at "displayDigits=\"$dd\""'
+            - 'no info at "displayDigits=\"$dd\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "displayDigits=\"$dd\""'
 ```
 
 ### REFERENCES-1.11: an input you write is shown where you write it

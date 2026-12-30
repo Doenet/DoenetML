@@ -20,7 +20,7 @@
  * one inlined artifact behaves identically under Vitest/node and in the
  * browser. A consumer of the published `@doenet/doenetml` gets the other
  * arrangement — the `.wasm` fetched as an ordinary asset — and
- * `packages/doenetml/src/utils/mathWasm.ts` is where that difference lives.
+ * `packages/doenetml-editor/src/utils/mathWasm.ts` is where that difference lives.
  *
  * `web`, not `nodejs`: the web target emits ESM with both an async `default()`
  * and a synchronous `initSync()`, and we drive it from bytes in every realm.

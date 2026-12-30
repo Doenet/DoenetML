@@ -134,11 +134,11 @@ hands its viewer (`EditorEmbeddedViewerProps`). The editor-only props
 | entry `doenetml-external-worker.js` (`setExternalCoreWorkerUrl`, `hostProvidedWorkerUrl`)                                                                                                                            | the same entry (`src/index-external-worker.ts`): `setExternalCoreWorkerUrl(…/index.js)` points the cells worker at `cells-worker.js` beside it |
 | entry `codemirror.js`                                                                                                                                                                                                | the same (`export * from "@doenet/codemirror"`)                                                                                                |
 | entry `i18n.js`, `source-navigation.js`                                                                                                                                                                              | the same names (§3)                                                                                                                            |
-| `style.css`                                                                                                                                                                                                          | `style.css` (the prototype's; see §3 for the editor's)                                                                                         |
-| `fonts/`, `doenetml-worker/`                                                                                                                                                                                         | `doenetml-worker/` with `cells-worker.js` and `cells_wasm_bg.wasm`; no `fonts/` yet (§3)                                     |
+| `style.css`                                                                                                                                                                                                          | `style.css` (the prototype's and the editor's)                                                                                                |
+| `fonts/`, `doenetml-worker/`                                                                                                                                                                                         | `doenetml-worker/` with `cells-worker.js` and `cells_wasm_bg.wasm`; `fonts/`                                     |
 
 Only the prototype's own additions have no counterpart: `DoenetML`,
-`EditorViewer`, `setCellsWorkerUrl`, `hostProvidedCellsWorkerUrl`.
+`setCellsWorkerUrl`, `hostProvidedCellsWorkerUrl`.
 `test/exports.test.ts` fails if `@doenet/doenetml` gains an export the
 prototype lacks.
 
@@ -191,10 +191,9 @@ viewer's:
 ### Names
 
 - `packages/doenetml-prototype` takes the name `@doenet/doenetml` and its
-  version line (0.8), loses `"private": true` in the published
-  `dist/package.json` (it is already `private` in the source, as
-  `packages/doenetml` is; `transformPackageJson` removes it), and gets
-  `packages/doenetml`'s `publish` script.
+  version line (0.8). It stays `private` in the source, as
+  `packages/doenetml` is: the build leaves that out of `dist/package.json`,
+  which is what is published. It has the `publish` script already.
 - `packages/doenetml` takes a private, unpublished name,
   `@doenet/doenetml-classic`. Nothing in the new package needs it.
 
@@ -210,15 +209,12 @@ package imports nothing from `@doenet/doenetml`:
 - the 18 shared stylesheets, as `@doenet/doenetml-editor/styles/…`, and
   `style.css`, the editor's own with the base styles and fonts.
 
-`@doenet/i18n` is imported by its own name. Both packages' builds leave it
-external, so the bundle that takes them in holds one copy;
-`npm run check:state-instances` checks the standalone one.
+`@doenet/i18n` is imported by its own name. The editor's build leaves it
+external and this one bundles both, so `dist/` holds one copy;
+`npm run check:state-instances` checks the standalone bundle's.
 
-At the switch this package is published, and `@doenet/doenetml-editor` is not:
-bundle it (out of `EXTERNAL_DEPS` and `EXTERNAL_WITH_SUBPATHS` in
-`vite.config.ts`) with `@doenet/i18n`, import its stylesheets so that
-`dist/style.css` carries them, and ship its declarations and fonts, as
-`packages/doenetml` does. The cutover plan's PR 6 has the details.
+This package's `dist/` can be published: it holds the code, styles, fonts and
+types of the private packages it uses. The cutover plan's PR 6 has the details.
 
 ## 4. The flip, consumer by consumer
 
@@ -227,15 +223,12 @@ The switch commit, in this order. Each step is a few lines; the opt-ins of
 
 1. **Packages.** Rename as in §3: `packages/doenetml/package.json` `name`
    → `@doenet/doenetml-classic`; `packages/doenetml-prototype/package.json`
-   `name` → `@doenet/doenetml`, `version` → the 0.8 line, drop
-   `"private": true`, add the `publish` script. `@doenet/doenetml-classic`
-   is not published in 0.8 (no opt-in, ADR 0147): it stays private,
+   `name` → `@doenet/doenetml`, `version` → the 0.8 line.
+   `@doenet/doenetml-classic` is not published in 0.8 (no opt-in, ADR 0147): it stays private,
    and the 0.7 line keeps publishing from its release branch. Update every workspace `dependencies` entry and every
    wireit `../doenetml:build` / `../doenetml-prototype:build` reference
    (`grep -rn '"\.\./doenetml\(-prototype\)\?:build' packages/*/package.json`).
-2. **The prototype's build.** `vite.config.ts`: bundle
-   `@doenet/doenetml-editor` and `@doenet/i18n`, and import the editor's
-   stylesheets, as in §3.
+2. **The prototype's build.** (Done, as in §3.)
 3. **`@doenet/standalone`.** `src/index.tsx` already imports
    `DoenetViewer`, `DoenetEditor`, `setExternalCoreWorkerUrl`,
    `hostProvidedWorkerUrl`, `setLocaleLoaders`, `fetchLocaleLoaders` from

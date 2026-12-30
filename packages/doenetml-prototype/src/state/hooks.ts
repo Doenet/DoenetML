@@ -3,7 +3,6 @@ import { useDispatch, useSelector, useStore } from "react-redux";
 import { globalSubscription } from "./element-subscriptions";
 import {
     darkModeSelector,
-    renderModeSelector,
     renderingOnServerSelector,
 } from "./redux-slices/global/slice";
 import type { TypedUseSelectorHook } from "react-redux";
@@ -20,7 +19,6 @@ export const useAppStore: () => DoenetStore = useStore as any;
 const GLOBAL_ONLY = new Set<(state: RootState) => unknown>([
     renderingOnServerSelector,
     darkModeSelector,
-    renderModeSelector,
 ]);
 
 /**

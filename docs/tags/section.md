@@ -79,7 +79,9 @@ expect: { renders: { a: { depth: 2 }, b: { depth: 2 }, c: { depth: 2 }, d: { dep
 subsections of a section are numbered after its number, `1.1`, `1.2`, and their subsubsections
 `1.1.1`; `$s.sectionNumber` is that number (PROPERTIES-1.4). A hidden section keeps its place
 (INHERITANCE-1.12). A section a `<conditionalContent>` shows takes its place while it is shown, and
-the sections after it are numbered after it. A subsection with `includeParentNumber="false"` is
+the sections after it are numbered after it. A section made from another, by an extend, a copy or a
+`<collect>` that gathers it, is a section where it is made: it has the number of its own place, not
+its source's, and the sections after it count it. A subsection with `includeParentNumber="false"` is
 numbered without its section's number: `1`, not `2.1`. A `<problems>` and an `<exercises>` are numbered among the
 sections, and with `includeParentNumber` take their section's number too.
 
@@ -177,6 +179,41 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "length=\"$n\""'
+```
+
+```yaml case
+name: sections a collect gathers are numbered by their own place, and the sections after the collect count them
+principle: PROPERTIES-2.2
+doenetML: |
+    <section name="a"/><section name="b"/><div name="g"><section includeAutoName includeAutoNumber><title>R</title></section><section includeAutoName includeAutoNumber><title>T</title></section></div>
+    <div name="d"><collect from="$g" componentType="section"/></div><section name="z"/>
+    <p name="p">$a.sectionNumber $b.sectionNumber $z.sectionNumber</p>
+expect: { showsOf: [{ name: p, shows: "1 2 7" }, { name: g, shows: "R T" }, { name: d, shows: "R T" }] }
+expectedFailures:
+    cells:
+        ref: "#5890"
+        reason: "a collect of sections is refused"
+        fails:
+            - "after the load: p shows"
+            - "after the load: d shows"
+            - 'after the load: unexpected error doenet-w0073 at "componentType=\"section\""'
+```
+
+```yaml case
+name: sections collected before the ones they come from are numbered first
+principle: PROPERTIES-2.2
+doenetML: |
+    <collect from="$r" componentType="section"/>
+    <section name="s"/><repeatForSequence name="r" to="2"><section><title>R</title></section></repeatForSequence><section name="z"/>
+    <p name="p">$s.sectionNumber $z.sectionNumber</p>
+expect: { showsOf: [{ name: p, shows: "3 6" }] }
+expectedFailures:
+    cells:
+        ref: "#5890"
+        reason: "a collect of sections is refused"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error doenet-w0073 at "componentType=\"section\""'
 ```
 
 ```yaml case

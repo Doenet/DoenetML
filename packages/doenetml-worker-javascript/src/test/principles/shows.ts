@@ -116,18 +116,16 @@ export const VALUES = new Set([
     "derivative",
     "clampFunction",
     "wrapFunctionPeriodic",
-    // Other math: an interval, a set of reals, the math an element is
+    // Other math: an interval, a set of reals, and the math an element is
     // written as (a line outside a graph is its equation, a substitute
     // over math is its result, a system of ODEs is its equations and a
-    // right-hand side its formula), and a tuple (the cells core's iterate
-    // of a `<functionIterates>`).
+    // right-hand side its formula).
     "interval",
     "subsetOfReals",
     "line",
     "substitute",
     "odeSystem",
     "rightHandSide",
-    "tuple",
     // A variable's name, as the JavaScript core sends each entry of a line's
     // or a function's `variables` (its renderer is a math's).
     "_variableName",

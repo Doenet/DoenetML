@@ -69,6 +69,6 @@ if (problems.length > 0) {
 
 console.log(
     `i18n instance check passed: ${scanned.length} script(s) across ` +
-        `${packages.size} built package(s), none holding more than one copy of ` +
-        `@doenet/i18n.`,
+        `${packages.size} built package(s), none holding more copies of ` +
+        `@doenet/i18n than it may.`,
 );

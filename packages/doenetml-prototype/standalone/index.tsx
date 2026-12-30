@@ -19,7 +19,6 @@ import "../src/styles/index.css";
 import "@doenet/ui-components/style.css";
 import "./portals.css";
 import { DoenetML } from "../src/DoenetML";
-import type { EditorViewer as EagerEditorViewer } from "../src/editor/editor-viewer";
 import type { DoenetEditorHandle } from "../src/doenet-editor";
 import type { DiagnosticsTabId } from "@doenet/doenetml-editor";
 import { doenetGlobalConfig, recordCellsWasmUrl } from "../src/global-config";
@@ -46,27 +45,6 @@ const WASM_FILE =
 
 export { React, ReactDOM, DoenetML };
 
-/** The editor around a viewer, in a chunk of its own with CodeMirror, the
- * language server and the downloads (about 2.3 MB the eager chunk would
- * otherwise carry for every page that only shows documents), loaded when
- * one is first drawn. */
-const LazyEditorViewer = React.lazy(() =>
-    import("../src/editor/editor-viewer").then((m) => ({
-        default: m.EditorViewer,
-    })),
-);
-
-/** `EditorViewer` (`../src/editor/editor-viewer`), drawn once its chunk has
- * loaded. */
-export function EditorViewer(
-    props: React.ComponentProps<typeof EagerEditorViewer>,
-) {
-    return (
-        <React.Suspense fallback={null}>
-            <LazyEditorViewer {...props} />
-        </React.Suspense>
-    );
-}
 export { getStylePalettes, getStylePalette };
 export const version: string = DOENETML_VERSION;
 

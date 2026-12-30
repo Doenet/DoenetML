@@ -14,7 +14,7 @@ export default defineConfig({
     plugins: [
         ignoreWireitCachesPlugin(),
         arraybuffer(),
-        dts(),
+        dts({ pathsToAliases: false }),
         //{ rollupTypes: true }
         pegjsLoader(),
         visualizer() as PluginOption,

@@ -1,5 +1,5 @@
 import { createSlice, original } from "@reduxjs/toolkit";
-import type { PayloadAction } from "@reduxjs/toolkit";
+import type { Draft, PayloadAction } from "@reduxjs/toolkit";
 import type { RootState } from "../../store";
 import { DastError, DastRoot } from "@doenet/parser";
 import type {
@@ -42,16 +42,17 @@ const dastSlice = createSlice({
             state.source = action.payload;
         },
         _setDastFromSource: (state, action: PayloadAction<DastRoot>) => {
-            state.dastFromSource = action.payload;
+            state.dastFromSource = action.payload as Draft<DastRoot>;
         },
         _setDastErrors: (state, action: PayloadAction<DastError[]>) => {
-            state.dastErrors = action.payload;
+            state.dastErrors = action.payload as Draft<DastError[]>;
         },
         _setFlatDastRoot: (
             state,
             action: PayloadAction<FlatDastRootWithErrors>,
         ) => {
-            state.flatDastRoot = action.payload;
+            state.flatDastRoot =
+                action.payload as Draft<FlatDastRootWithErrors>;
         },
         /**
          * Process an `elementUpdate` coming from Core.
@@ -77,9 +78,9 @@ function applyElementUpdates(
         const index = Number(id);
         const updateWithNewElement = update as typeof update &
             ElementUpdateWithNewElement;
-        // A JS-bridge synthetic wrapper (`<asList>`/`<_fragment>`) may
-        // not yet exist in `elements`; the bridge ships the whole
-        // element so we can upsert it before any parent references it.
+        // An element made since the document was sent isn't in `elements`
+        // yet: the core sends it whole, to be put there before any parent
+        // refers to it.
         if (updateWithNewElement.newFlatDastElement) {
             elements[index] = updateWithNewElement.newFlatDastElement;
             continue;

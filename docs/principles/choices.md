@@ -1256,7 +1256,7 @@ steps:
     - { do: reload, expect: { shows: "[3] |«a» «b» «c» «d», |«e» «f» «g» «h», |«i» «j» «k» «l»" } }
     - do: load
       doenetML: <variantControl uniqueVariants="false"/><mathInput name="n" prefill="3"/><p><repeatForSequence from="3" length="$n" valueName="v" indexName="i"><group>|<selectFromSequence from="1" to="$i+1000"/> <selectRandomNumbers from="0" to="$v"/> <select type="number">1 2 3 4 5 6 7 8 9 10 11 12</select> <sampleRandomNumbers variantDeterminesSeed/></group></repeatForSequence></p>
-      expect: { shows: "[3] |«a» «b» «c» «d», |«e» «f» «g» «h», |«i» «j» «k» «l»" }
+      expect: { shows: "[3] |«a» «b» «c» «d», |«e» «f» «g» «h», |«i» «j» «k» «l»", diagnostics: [{ level: info, marks: 'length="$n"' }] }
 expectedFailures:
     js:
         ref: "#3949"
@@ -1267,8 +1267,7 @@ expectedFailures:
         ref: "#3798"
         reason: "no info at load where a reader could cause it"
         fails:
-            - 'after step 6 (load) (variant 1): unexpected info cells-parameter-may-empty at "length=\"$n\""'
-            - 'after step 6 (load) (variant 2): unexpected info cells-parameter-may-empty at "length=\"$n\""'
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
