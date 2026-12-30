@@ -1524,10 +1524,10 @@ drawn either, with a warning that suggests an input in the math answered with `f
   level it has no diagnostic, and in a `<p>` or other container that holds text it is a warning
   (`w0107`). A `<point>` or a `<line>` is shown there as its coordinates or its equation (decided on
   #3250).
-- Content beside the sections of a section with `asList`, such as the problems of a `<problems>`,
-  isn't drawn, though it means something on its own, with a warning at it (`section.as-list`): the
-  section shows its sections as a list, with its title, its `<introduction>` and its `<conclusion>`
-  (decided on #3250).
+- Content beside the sections and the titled blocks of a section with `asList`, such as the problems
+  of a `<problems>`, isn't drawn, though it means something on its own, with a warning at it
+  (`section.as-list`): the section shows those as a list, with its title, its `<introduction>` and
+  its `<conclusion>` (decided on #3250).
 
 **Related.** DIAGNOSTICS-2.2, DIAGNOSTICS-2.7, DIAGNOSTICS-2.8, DIAGNOSTICS-1.3.
 
