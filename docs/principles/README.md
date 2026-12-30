@@ -237,10 +237,12 @@ A keyword in an attribute's value, such as `"full"` or `"true"`, can be written 
    attribute (`hide="1"`), the attribute is read as not written. (VALUES-1.4)
 10. An attribute is read in one of three ways:
    - plain text is parsed as the attribute's type;
-   - exactly one reference *is* that reference, in both directions;
+   - exactly one reference *is* that reference, in both directions. An attribute of `true` or
+     `false`, or of a few words, reads it by its type, so a text that says `true` is never taken for
+     a boolean (ATTRIBUTES-1.4);
    - an expression is recomputed from its references.
 
-   (ATTRIBUTES-1.1 to ATTRIBUTES-1.3)
+   (ATTRIBUTES-1.1 to ATTRIBUTES-1.4)
 
 **Grouping, repeating and choosing**
 
@@ -804,11 +806,12 @@ An `expect` has any of:
     a whole number of `dx` and `dy` from its offsets (`null` for one that isn't a number).
   - A `<slopeField>`'s and a `<vectorField>`'s, `kind: slopeField` and `vectorField`: its lattice, as a
     pegboard's; `markLength`, in pixels, and `maxMarks`; a vector field's `normalize`; and `marks`,
-    checked at the points a case names, each `[x, y, mark]`: a slope field's slope there, a vector
-    field's vector `[u, v]`, or `null` where it draws none (its function has no value there, its
-    vector no length, or `markLength` is 0 or not a number), compared to within 1e-9 (1e-9 of its
-    size, for a number larger than 1). A point that isn't on the lattice fails the check. Which marks are in view, and which are
-    left out past `maxMarks`, aren't described.
+    checked at the points a case names, each `[x, y, mark]`. The mark is a slope field's slope
+    there, or `upright` where that is infinite; a vector field's vector, `[u, v]`; or `null` where none is
+    drawn: the function has no value there, a part of its vector is infinite, the vector has no length, or
+    `markLength` is 0 or not a number. Numbers are compared to within 1e-9 (1e-9 of its size, for one larger
+    than 1). A point that isn't on the lattice fails the check. Which marks are in view, and which are left
+    out past `maxMarks`, aren't described.
   - A `<cobwebPolyline>`'s, `kind: cobwebPolyline`: `vertices`, as a polyline's; `label` and
     `labelHasLatex`; `lastVertexMovable`, whether a reader can drag its last vertex, the one drawn
     with a handle; `lastVertexLabel`, what that handle is labeled with, as LaTeX
@@ -1107,8 +1110,8 @@ An `expect` has any of:
         - a `regionBetweenCurves`: `covers`, a list of `[x, low, high]`, the heights it is between at `x`, or
           `[x, null, null]` where it isn't.
         - a `slopeField` and a `vectorField`: `marks`, a list of `[x, y, mark]`, as a field's are: `null` where it
-          draws none, as at a point that isn't in its lattice. A slope field's is the mark's slope; a vector
-          field's is how far its arrow goes on the screen, `[right, up]` in pixels.
+          draws none, as at a point that isn't in its lattice. A slope field's is the mark's slope, or
+          `upright`; a vector field's is how far its arrow goes on the screen, `[right, up]` in pixels.
 
       All but a point and a text have their line's `color`, `opacity`, `lineWidth`, in pixels, and `lineStyle`
       (`solid`, `dashed` or `dotted`), and `fillColor`, `fillOpacity` and `fillStyle`, `null` with no fill, as a

@@ -608,8 +608,8 @@ expectedFailures:
 **Statement.** `sort="increasing"` puts the values drawn in increasing order, `sort="decreasing"` in
 decreasing order, and `sort="unsorted"`, the default, leaves them in the order drawn. `sort` written
 with no value, or `true`, is `increasing`, and `false` is `unsorted`, in any case (ATTRIBUTES-1.1).
-From a value a reader can change it is an error at the attribute, as the selection's other
-parameters are (CHOICES-2.6). Letters are ordered as their sequence counts them, so `z` comes before
+A constant it refers to is read by its type (ATTRIBUTES-1.4); from a value a reader can change, it
+is an error at the attribute, as the selection's other parameters are (CHOICES-2.6). Letters are ordered as their sequence counts them, so `z` comes before
 `aa`. A value drawn more than once, with `withReplacement`, appears that many times, side by side.
 Maths have no order, so on a selection of maths `sort` does nothing, and is a warning at it
 (DIAGNOSTICS-2.8).
