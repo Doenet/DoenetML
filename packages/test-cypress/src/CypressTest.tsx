@@ -12,9 +12,25 @@ import { defaultUsePrototype } from "./viewer-choice";
 // Tailwind preflight reset) is only applied when a spec actually renders the
 // prototype. A static import would leak that global CSS into the
 // `@doenet/doenetml` viewer used by the existing specs and change their layout.
-const PrototypeViewer = React.lazy(() => import("./PrototypeRenderer"));
+//
+// That stylesheet has `@font-face` rules of its own for Open Sans, which hide
+// the faces the page already loaded. MathJax sizes an expression once, to the
+// text around it when it typesets it, so load the new faces before anything is
+// drawn: math typeset before they arrive stays too small. Only the new ones:
+// by then the page may hold MathJax's faces, dozens that no text needs.
+async function loadPrototypeRenderer() {
+    const before = new Set(document.fonts);
+    const module = await import("./PrototypeRenderer");
+    await Promise.allSettled(
+        [...document.fonts]
+            .filter((face) => !before.has(face))
+            .map((face) => face.load()),
+    );
+    return module;
+}
+const PrototypeViewer = React.lazy(loadPrototypeRenderer);
 const PrototypeEditor = React.lazy(async () => ({
-    default: (await import("./PrototypeRenderer")).PrototypeEditor,
+    default: (await loadPrototypeRenderer()).PrototypeEditor,
 }));
 
 export function CypressTest() {
