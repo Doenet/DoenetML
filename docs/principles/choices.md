@@ -4031,9 +4031,7 @@ branch holds a text.
 JavaScript core marks the error of a name on a tag, `<math extend="$x"/>`, at the tag), #4709 (the
 JavaScript core takes a group of several and a group made from an iteration holding a repeat as one
 type), #3949 and #5180 (the JavaScript core and the cells core: no info at load at a name in a case that
-may not be shown), #5514 (the cells core: an index after a choice, a branch of which holds nothing),
-#5627 (the cells core refuses a reference to a graph, a span, a paragraph, a div or a table every option
-names), #5615 (the JavaScript core takes a `<sum>` and a `<math>` as two types, and the cells core a
+may not be shown), #5514 (the cells core: an index after a choice, a branch of which holds nothing), #5615 (the JavaScript core takes a `<sum>` and a `<math>` as two types, and the cells core a
 `<latex>` and a `<text>`), #5776 (the cells core: an extend of a name in a case, with an attribute of
 its own, is refused). Open: whether an input in one branch and a value of its type in another are one
 type.
@@ -5822,13 +5820,6 @@ doenetML: |
     <div name="d">$s.g</div>
 expect:
     showsOf: [{ name: d, shows: "[graph: point]" }]
-expectedFailures:
-    cells:
-        ref: "#5627"
-        reason: "a graph in an option can't be named"
-        fails:
-            - "after the load: d shows"
-            - 'after the load: unexpected error cells-unsupported at "$s.g"'
 ```
 
 ```yaml case
@@ -5841,13 +5832,6 @@ doenetML: |
     <div name="d">$s[1].g</div>
 expect:
     showsOf: [{ name: d, shows: "[graph: point]" }]
-expectedFailures:
-    cells:
-        ref: "#5627"
-        reason: "a graph in an option can't be named"
-        fails:
-            - "after the load: d shows"
-            - 'after the load: unexpected error cells-unsupported at "$s[1].g"'
 ```
 
 ```yaml case
@@ -5857,13 +5841,6 @@ doenetML: |
     <p name="p">$t.o</p>
 expect:
     showsOf: [{ name: p, shows: "hello" }]
-expectedFailures:
-    cells:
-        ref: "#5627"
-        reason: "a span in an option can't be named"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-unsupported at "$t.o"'
 ```
 
 ```yaml case
@@ -5874,12 +5851,6 @@ doenetML: |
     <p name="p"><span extend="$t.o"/></p>
 expect:
     showsOf: [{ name: p, shows: "hello" }]
-expectedFailures:
-    cells:
-        ref: "#5627"
-        reason: "nothing is shown"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -5889,13 +5860,6 @@ doenetML: |
     <div name="d">$q</div>
 expect:
     showsOf: [{ name: d, shows: "hello" }]
-expectedFailures:
-    cells:
-        ref: "#5627"
-        reason: "a paragraph or a div in an option can't be named"
-        fails:
-            - "after the load: d shows"
-            - 'after the load: unexpected error cells-unsupported at "$q"'
 ```
 
 ```yaml case
@@ -5905,13 +5869,6 @@ doenetML: |
     <div name="d">$q</div>
 expect:
     showsOf: [{ name: d, shows: "hello" }]
-expectedFailures:
-    cells:
-        ref: "#5627"
-        reason: "a paragraph or a div in an option can't be named"
-        fails:
-            - "after the load: d shows"
-            - 'after the load: unexpected error cells-unsupported at "$q"'
 ```
 
 ```yaml case
@@ -5924,13 +5881,6 @@ doenetML: |
     <div name="d">$s.t</div>
 expect:
     showsOf: [{ name: d, shows: "a" }]
-expectedFailures:
-    cells:
-        ref: "#5627"
-        reason: "a table in an option can't be named"
-        fails:
-            - "after the load: d shows"
-            - 'after the load: unexpected error cells-unsupported at "$s.t"'
 ```
 
 ```yaml case

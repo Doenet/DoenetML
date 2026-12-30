@@ -11337,7 +11337,11 @@ impl<'a> SourceReader<'a> {
 
     /// The type interface path `id` of choice `cid` joins at over the
     /// branches that have it, a number beside a math a math (CHOICES-1.5).
-    fn iface_join(&self, cid: ChoiceId, id: &[NameId]) -> Option<ComponentType> {
+    pub(in crate::compile) fn iface_join(
+        &self,
+        cid: ChoiceId,
+        id: &[NameId],
+    ) -> Option<ComponentType> {
         let types: Vec<ComponentType> = self
             .choice(cid)
             .branches

@@ -3459,9 +3459,8 @@ a copy is marked at the tag, not at the reference), #5414 (the cells core: a rep
 in a copy that is a cycle is a second error), #4815 (the JavaScript core: a cycle through a collect is
 marked at the collect, not at its `from`), #5517 (the cells core: false cycles in a point's
 label, through a group of the point alone, and a sort or a module's extend that is in error), #5516
-(the JavaScript core: a sort by `text` of a text that holds the container is a cycle), #5512, #5515
-and #5627 (the cells core: a collect in a label and an `<em>` in a text are type mixes, and a `<p>`
-named in an option of a select is refused), #5546 (the JavaScript core: nothing at a group, an extend
+(the JavaScript core: a sort by `text` of a text that holds the container is a cycle), #5512 and #5515
+(the cells core: a collect in a label and an `<em>` in a text are type mixes), #5546 (the JavaScript core: nothing at a group, an extend
 or an inner collect that a cycle through a collect passes), #5511 (the JavaScript core: a copy, in
 a label, of a text that reads the container is a cycle), #479 (the JavaScript core: lines through each
 other's points, and a vertex that is another of its polyline's, are cycles), #5775 (the JavaScript core:
