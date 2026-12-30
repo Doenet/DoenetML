@@ -11620,7 +11620,7 @@ expect:
 expectedFailures:
     js:
         ref: "#3311, #4978, #4509"
-        reason: "no error, and no error box, and no warning; an angle is true, and a sequence by reference is one blank"
+        reason: "a warning at the sequence only, with no error box; an angle is true, and a sequence by reference is one blank"
         fails:
             - 'after the load: c shows'
             - 'after the load: w shows'
