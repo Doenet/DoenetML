@@ -110,12 +110,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'after the load: no info at "<atom symbol=\"Na\"/>"'
-    cells:
-        ref: "#5522"
-        reason: "the first atom is used, with no info"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no info at "<atom symbol=\"Na\"/>"'
 ```
 
 ```yaml case

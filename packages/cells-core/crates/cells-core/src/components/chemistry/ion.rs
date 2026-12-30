@@ -50,14 +50,19 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut wiring = ElemWiring::of(ComponentType::Ion);
     let mut child = None;
     let mut stray = false;
+    let mut passed_over = Vec::new();
     for piece in &attrs.children {
         if matches!(piece, ListPiece::Text(_) | ListPiece::Math(_)) {
             stray = true;
             continue;
         }
         match super::chemical_child(ctx, piece)? {
+            // The last atom names the element: one before it is passed
+            // over, an info at it (ion.md, #5522).
             Some((ComponentType::Atom, number, _)) => {
-                child.get_or_insert(number);
+                if let Some((earlier, _)) = child.replace((piece.clone(), number)) {
+                    passed_over.push(earlier);
+                }
             }
             _ => {
                 return Err(Error::Unsupported(
@@ -69,6 +74,21 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     if stray {
         super::warn_content_ignored(ctx, "ion");
     }
+    for piece in passed_over {
+        let (ListPiece::Reference(p) | ListPiece::Element(p)) = piece else {
+            continue;
+        };
+        if let Some((node, _)) = ctx.piece_written(p) {
+            ctx.info_at_attribute_of(
+                node,
+                None,
+                "cells-atom-passed-over",
+                "This atom is passed over: an <ion> is of its last atom's element.",
+                &[("componentType", "ion".into())],
+            );
+        }
+    }
+    let child = child.map(|(_, number)| number);
     let read_symbol = super::check_element(ctx, "ion", child.is_some())?;
     let by_symbol = match (&child, &attrs.symbol) {
         (None, Some(symbol)) if read_symbol => super::of_symbol(ctx, &mut wiring, symbol)?,

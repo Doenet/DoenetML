@@ -43,3 +43,14 @@ fn an_atom_of_no_element_is_an_error() {
         vec!["cells-no-element"]
     );
 }
+
+#[test]
+fn of_two_atoms_in_an_ion_the_last_is_used_with_an_info_at_the_first() {
+    let src = r#"<ion name="i"><atom symbol="Na"/><atom symbol="Cl"/></ion>"#;
+    let doc = load(src).unwrap();
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("i").unwrap()),
+        r"\text{Cl}^-"
+    );
+    assert_eq!(codes(src), vec!["cells-atom-passed-over"]);
+}
