@@ -919,6 +919,18 @@ fn entry_wire(
                     },
                     EntryKind::Text => Wire::given_text(id, ctx.intern(&text)),
                     EntryKind::Boolean => {
+                        let word = text.trim();
+                        // A word is not true or false (VALUES-1.4): an
+                        // error at the list, and not true (#5734).
+                        if !word.eq_ignore_ascii_case("true")
+                            && !word.eq_ignore_ascii_case("false")
+                            && word.parse::<f64>().is_err()
+                        {
+                            let message = format!(
+                                "`{word}` is not true or false: write `true` or `false`, or compare it"
+                            );
+                            ctx.type_mix(None, &message);
+                        }
                         Wire::given(id, f64::from(u8::from(text.eq_ignore_ascii_case("true"))))
                     }
                     // As written: a given expression a write may change, or

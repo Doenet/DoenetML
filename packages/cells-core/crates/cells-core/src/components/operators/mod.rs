@@ -206,6 +206,15 @@ pub(crate) fn operands_up_to(
                         if ctx.brackets_ignored(None) {
                             return Ok(wiring.hidden_wire(Wire::absent()));
                         }
+                        // A word is not true or false (VALUES-1.4): an
+                        // error at the tag, and not true (#5734).
+                        if let PieceKind::Boolean = kind {
+                            let message = format!(
+                                "`{text}` is not true or false: write `true` or `false`, or compare it"
+                            );
+                            ctx.type_mix(None, &message);
+                            return Ok(wiring.hidden_wire(Wire::constant(0.0)));
+                        }
                         return Err(Error::Unsupported(format!(
                             "`{text}` among the operands of <{}>: an operand is a literal or a reference",
                             ctx.component_type().tag()
