@@ -4920,7 +4920,7 @@ expectedFailures:
 **Statement.** With `renderer="prefigure"` a graph is drawn by PreFigure, as a picture a screen reader
 can step through (annotations.steps), which a reader doesn't drag or navigate. It is as large as the
 graph would be (graph.size) and shows the same region (graph.bounds), with the axes that `displayXAxis`
-and `displayYAxis` leave in it, each with its label, math typeset. An axis that isn't drawn has no label.
+and `displayYAxis` leave in it, half of one where they say so (graph.half-axis), each with its label, math typeset. An axis that isn't drawn has no label.
 A graph written in it is drawn in it (graph.children), so a `renderer` on the inner graph does nothing, with
 a warning at it (DIAGNOSTICS-2.8). An extend of a graph may write a `renderer` of its own.
 
@@ -4966,6 +4966,30 @@ expect:
         g1: { kind: prefigure, xAxis: true, yAxis: false, xLabel: a, yLabel: "" }
         g2: { kind: prefigure, xAxis: false, yAxis: true, xLabel: "", yLabel: b }
         g3: { kind: prefigure, xAxis: false, yAxis: false, xLabel: "", yLabel: "" }
+```
+
+```yaml case
+name: half of an axis is drawn where the graph says so
+principle: graph.half-axis
+doenetML: <graph name="g" renderer="prefigure" displayXAxis="positiveOnly" displayYAxis="negativeOnly"/>
+expect:
+    renders:
+        g: { kind: prefigure, xAxis: true, xAxisPortion: positiveOnly, yAxis: true, yAxisPortion: negativeOnly }
+expectedFailures:
+    js:
+        ref: "#5652"
+        reason: "the whole axis is drawn"
+        fails:
+            - 'after the load: renders g: xAxisPortion is "full", expected "positiveOnly"'
+            - 'after the load: renders g: yAxisPortion is "full", expected "negativeOnly"'
+    cells:
+        ref: "#5652, #5630"
+        reason: "the whole axis is drawn, and the words are errors"
+        fails:
+            - 'after the load: renders g: xAxisPortion is "full", expected "positiveOnly"'
+            - 'after the load: renders g: yAxisPortion is "full", expected "negativeOnly"'
+            - 'after the load: unexpected error cells-bad-keyword at "displayXAxis=\"positiveOnly\""'
+            - 'after the load: unexpected error cells-bad-keyword at "displayYAxis=\"negativeOnly\""'
 ```
 
 ```yaml case

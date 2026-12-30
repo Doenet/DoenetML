@@ -1073,7 +1073,8 @@ An `expect` has any of:
   written. (Without `kind: prefigure`, a graph's check reads what the core sends for it, whatever draws
   it.) Its fields:
     - `width` (`425px`) and `aspectRatio`; `xRange` and `yRange`, `[-10, 10]`; `xAxis` and `yAxis`,
-      whether each is drawn; `xLabel` and `yLabel`, math in `\(…\)`, `""` with none.
+      whether each is drawn, and `xAxisPortion` and `yAxisPortion`, how much of one that is (`full`, as
+      PreFigure draws no half of an axis yet); `xLabel` and `yLabel`, math in `\(…\)`, `""` with none.
     - `grid`: `none`, `medium` (the spacing PreFigure picks), or the spacings across and up,
       `[0.5, 5]`, `null` for one with no line in the graph.
     - Which end of its axis a label is at isn't described: PreFigure puts it there.

@@ -82,6 +82,10 @@ export type PrefigureDescription = {
     yRange: Pair;
     xAxis: boolean;
     yAxis: boolean;
+    /** How much of an axis that is drawn is, in the words of
+     * `displayXAxis`: `full`, as PreFigure draws no half yet. */
+    xAxisPortion?: string;
+    yAxisPortion?: string;
     /** Each axis' label, `""` with none. */
     xLabel: string;
     yLabel: string;
@@ -124,6 +128,8 @@ const FIELDS: Record<string, (value: unknown) => boolean> = {
     yRange: isPair,
     xAxis: (v) => typeof v === "boolean",
     yAxis: (v) => typeof v === "boolean",
+    xAxisPortion: isText,
+    yAxisPortion: isText,
     xLabel: isText,
     yLabel: isText,
     grid: (v) =>
@@ -301,6 +307,8 @@ export function describePrefigureDiagram(xml: string): PrefigureDescription {
         throw Error("the grid or the axes are drawn over something");
     }
     const shown = axes?.attributes.axes;
+    const xAxis = shown === "all" || shown === "horizontal";
+    const yAxis = shown === "all" || shown === "vertical";
     const spacings = numbersIn(gridTag?.attributes.spacings);
 
     const draws: PrefigureObject[] = [];
@@ -338,8 +346,10 @@ export function describePrefigureDiagram(xml: string): PrefigureDescription {
         aspectRatio: across / up,
         xRange,
         yRange,
-        xAxis: shown === "all" || shown === "horizontal",
-        yAxis: shown === "all" || shown === "vertical",
+        xAxis,
+        yAxis,
+        ...(xAxis ? { xAxisPortion: "full" } : {}),
+        ...(yAxis ? { yAxisPortion: "full" } : {}),
         xLabel: textOf(childNamed(axes, "xlabel")),
         yLabel: textOf(childNamed(axes, "ylabel")),
         grid:

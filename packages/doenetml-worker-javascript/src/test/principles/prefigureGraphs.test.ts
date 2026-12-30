@@ -44,6 +44,7 @@ describe("what a graph's diagram draws", () => {
             yRange: [-1, 1],
             xAxis: true,
             yAxis: false,
+            xAxisPortion: "full",
             xLabel: "x & \\(y^2\\)",
             yLabel: "",
             grid: "none",
