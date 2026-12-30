@@ -5,7 +5,7 @@ spec ([README](README.md)): each statement has an id from what it says, and unde
 check it, run on the JavaScript core and the cells core.
 
 What it shares with every input is the principles': it shows the value it is bound to (INTERACTION-1.1), a `<label>` in it
-or one `for` it names it (INHERITANCE-1.9), and one written where it isn't shown is an error (REFERENCES-1.3).
+or one `for` it names it (INHERITANCE-1.9), and one written where it isn't shown is an error (REFERENCES-1.11).
 What a set is, how one is written and compared, and what a `<subsetOfReals>` extending the input is, are in
 [`subsetOfReals.md`](subsetOfReals.md) (subsetOfReals.from-input).
 
@@ -16,7 +16,10 @@ through an input bound to it.
 
 **Statement.** A reference to a subsetOfRealsInput, or to its `subsetValue`, is the set it holds. With no `prefill` that is
 the empty set. `prefill` is a set written as a `<subsetOfReals>`'s content is, with intervals or as an inequality
-in `variable`, which is `x` unless written. With `format="latex"` it is read as LaTeX.
+in `variable`, which is `x` unless written. With `format="latex"` it is read as LaTeX. It may be a reference to a set, which
+the input follows until the reader enters one (INTERACTION-1.1). A `prefill` that is no set of real numbers, and a
+`variable` that isn't a symbol, are errors at the attribute, read as not written, and an empty one is read as not written
+with a warning (DIAGNOSTICS-2.8).
 
 ```yaml case
 name: the empty set, or the prefill, as intervals, points or an inequality
@@ -34,28 +37,115 @@ expect: { showsOf: [{ name: p, shows: "[1,\\infty)" }] }
 expectedFailures:
     cells:
         ref: "#5742"
-        reason: "format is ignored"
+        reason: "an inequality in LaTeX is read as the empty set"
         fails:
             - 'after the load: p shows'
 ```
 
 ```yaml case
-name: a prefill from another set is that set at the start
-doenetML: <setup><subsetOfReals name="r">(0,1)</subsetOfReals></setup><subsetOfRealsInput name="S" prefill="$r"/><p name="p">$S</p>
+name: a prefill from another set is followed until the reader enters one
+principle: INTERACTION-1.1
+doenetML: |
+    <setup><subsetOfReals name="r">(0,1)</subsetOfReals></setup><mathInput name="b" bindValueTo="$r"/>
+    <subsetOfRealsInput name="S" prefill="$r"/><mathInput name="a" bindValueTo="$S"/><p name="p">$S</p>
 expect: { showsOf: [{ name: p, shows: "(0,1)" }] }
+steps:
+    - { do: typeMath, name: b, value: "(1,2)", expect: { showsOf: [{ name: p, shows: "(1,2)" }] } }
+    - { do: typeMath, name: a, value: "(5,6)", expect: { showsOf: [{ name: p, shows: "(5,6)" }] } }
+    - { do: typeMath, name: b, value: "(3,4)", expect: { showsOf: [{ name: p, shows: "(5,6)" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "(5,6)" }] } }
 expectedFailures:
     cells:
         ref: "#5710"
         reason: "the attribute can't be written with a reference"
         fails:
+            - 'p shows'
+            - 'unexpected error doenet-e0090 at "prefill=\"$r\""'
+```
+
+```yaml case
+name: a prefill that can't be read as a set is an error, and is read as not written
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <subsetOfRealsInput name="S" prefill="(1,2"/><subsetOfRealsInput name="T" prefill="(a,b)"/><subsetOfRealsInput name="U" prefill="t > 1"/>
+    <p name="p">$S|$T|$U</p>
+expect:
+    showsOf: [{ name: p, shows: "\\varnothing|\\varnothing|\\varnothing" }]
+    diagnostics:
+        - { level: error, marks: 'prefill="(1,2"' }
+        - { level: error, marks: 'prefill="(a,b)"' }
+        - { level: error, marks: 'prefill="t > 1"' }
+expectedFailures:
+    js:
+        ref: "#5234"
+        reason: "no error at any, and a blank for one that is read as no set"
+        fails:
             - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-e0090 at "prefill=\"$r\""'
+            - 'after the load: no error at "prefill=\"(1,2\""'
+            - 'after the load: no error at "prefill=\"(a,b)\""'
+            - 'after the load: no error at "prefill=\"t > 1\""'
+    cells:
+        ref: "#5234"
+        reason: "no error at any, and a blank for one that is read as no set"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "prefill=\"(1,2\""'
+            - 'after the load: no error at "prefill=\"(a,b)\""'
+            - 'after the load: no error at "prefill=\"t > 1\""'
+```
+
+```yaml case
+name: a prefill written empty is read as not written, with a warning
+principle: DIAGNOSTICS-2.8
+doenetML: <subsetOfRealsInput name="S" prefill=""/><p name="p">$S</p>
+expect:
+    showsOf: [{ name: p, shows: "\\varnothing" }]
+    diagnostics: [{ level: warning, marks: 'prefill=""' }]
+expectedFailures:
+    js:
+        ref: "#5755"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "prefill=\"\""'
+    cells:
+        ref: "#5755"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "prefill=\"\""'
+```
+
+```yaml case
+name: a variable that isn't a symbol, or is empty, is read as not written, with an error or a warning at it
+principle: DIAGNOSTICS-2.8
+doenetML: <subsetOfRealsInput name="S" variable="3" prefill="x > 1"/><subsetOfRealsInput name="T" variable="" prefill="x > 1"/><p name="p">$S $S.variable|$T $T.variable</p>
+expect:
+    showsOf: [{ name: p, shows: "(1,\\infty) x|(1,\\infty) x" }]
+    diagnostics:
+        - { level: error, marks: 'variable="3"' }
+        - { level: warning, marks: 'variable=""' }
+expectedFailures:
+    js:
+        ref: "#5478"
+        reason: "a blank for each, with a warning at variable and at the reference"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "variable=\"3\""'
+            - 'after the load: unexpected warning doenet-w0017 at "variable=\"3\""'
+            - 'after the load: unexpected warning doenet-w0017 at "$S"'
+            - 'after the load: unexpected warning doenet-w0017 at "$T"'
+    cells:
+        ref: "#5478"
+        reason: "a blank for the number, with no diagnostic"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "variable=\"3\""'
 ```
 
 ### subsetOfRealsInput.bound: bound to a set, it holds that set
 
 **Statement.** With `bindValueTo` a `<subsetOfReals>`, the input holds it, and what changes either changes both
-(INTERACTION-1.1). `prefill` is then not used.
+(INTERACTION-1.1). A reference to one written as its child, `<subsetOfRealsInput>$r</subsetOfRealsInput>`, binds it the
+same way. `prefill` is then not used.
 
 ```yaml case
 name: a set another input changes is the set it holds
@@ -76,11 +166,47 @@ expectedFailures:
             - 'after step 2 (reload): p shows'
 ```
 
-### subsetOfRealsInput.properties: the ends of the line, its label and its attributes are properties
+```yaml case
+name: a prefill beside bindValueTo isn't used
+principle: INTERACTION-1.1
+doenetML: |
+    <setup><subsetOfReals name="r">(0,1)</subsetOfReals></setup>
+    <subsetOfRealsInput name="S" bindValueTo="$r" prefill="(4,5)"/><p name="p">$S $r</p>
+expect: { showsOf: [{ name: p, shows: "(0,1) (0,1)" }] }
+```
+
+```yaml case
+name: a reference written as its child binds it the same way
+principle: INTERACTION-1.1
+doenetML: |
+    <subsetOfRealsInput name="r" prefill="(0,1)"/>
+    <subsetOfRealsInput name="S">$r</subsetOfRealsInput><mathInput name="a" bindValueTo="$S"/><p name="p">$S $r</p>
+expect: { showsOf: [{ name: p, shows: "(0,1) (0,1)" }] }
+steps:
+    - { do: typeMath, name: a, value: "[2,5]", expect: { showsOf: [{ name: p, shows: "[2,5] [2,5]" }] } }
+expectedFailures:
+    js:
+        ref: "#5756"
+        reason: "the child is ignored, with a warning"
+        fails:
+            - 'after the load: p shows'
+            - 'unexpected warning doenet-w0107 at "<subsetOfRealsInput name=\"S\">$r</subsetOfRealsInput>"'
+            - 'after step 1 (typeMath): p shows'
+    cells:
+        ref: "#5756"
+        reason: "the child is ignored"
+        fails:
+            - 'after the load: p shows'
+            - 'after step 1 (typeMath): p shows'
+```
+
+### subsetOfRealsInput.properties: its attributes, and the points and intervals of its set, are properties
 
 **Statement.** The line goes from `xMin` to `xMax`, -10 and 10 unless written, with `xLabel` at its end, none unless written.
 Its size is `width`, `800px`, and `height`, `300px`, unless written. Each
-is a property.
+is a property, and so are `variable`, `format`, `prefill`, and the `points`, `pointsClosed`, `intervals` and `isolatedPoints`
+of the set it holds (subsetOfReals.properties). An end that is no number, or a `format` other than `text` and `latex`, is an
+error at the attribute, read as not written, and an empty end is read as not written with a warning (DIAGNOSTICS-2.8).
 
 ```yaml case
 name: the ends and the label of the line
@@ -123,8 +249,8 @@ name: a label written in it is its label, and one for it is drawn where it is
 principle: [INHERITANCE-1.9, label.for]
 doenetML: |
     <subsetOfRealsInput name="S"><label>Pick</label></subsetOfRealsInput><p name="q"><label for="$T">Choose</label></p><subsetOfRealsInput name="T"/>
-    <p name="p">$S.label</p>
-expect: { showsOf: [{ name: p, shows: Pick }, { name: q, shows: Choose }] }
+    <subsetOfRealsInput name="mine" labelIsName/><p name="p">$S.label $mine.label</p>
+expect: { showsOf: [{ name: p, shows: Pick mine }, { name: q, shows: Choose }] }
 expectedFailures:
     js:
         ref: "#5743"
@@ -165,6 +291,30 @@ expectedFailures:
             - 'after the load: no error at "format=\"moose\""'
 ```
 
+```yaml case
+name: an end written empty is read as not written, with a warning
+principle: DIAGNOSTICS-2.8
+doenetML: <subsetOfRealsInput name="S" xMin="" xMax="3"/><p name="p">$S.xMin $S.xMax</p>
+expect:
+    showsOf: [{ name: p, shows: "-10 3" }]
+    diagnostics: [{ level: warning, marks: 'xMin=""' }]
+expectedFailures:
+    js:
+        ref: "#5755"
+        reason: "the end is NaN, with no warning"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no warning at "xMin=\"\""'
+```
+
+```yaml case
+name: the points and intervals of the set it holds, and its attributes as written
+doenetML: |
+    <subsetOfRealsInput name="S" variable="t" prefill="(0,1) union {4}"/>
+    <p name="p">$S.points|$S.intervals|$S.isolatedPoints|$S.variable|$S.format|$S.prefill</p>
+expect: { showsOf: [{ name: p, shows: "0, 1, 4|(0,1)|4|t|text|(0,1) union {4}" }] }
+```
+
 ### subsetOfRealsInput.answer: an award compares the set it holds
 
 **Statement.** An `<award>` whose `<when>` compares a subsetOfRealsInput with a `<subsetOfReals>` is earned when they are the same set,
@@ -201,10 +351,30 @@ expectedFailures:
             - 'does not load: Error: subset.toMathExpression is not a function'
 ```
 
+```yaml case
+name: the set submitted is a response held by considerAsResponses, through a reload
+principle: ANSWERS-1.2
+doenetML: |
+    <subsetOfRealsInput name="S" prefill="[0,1) union {3}"/>
+    <answer name="ans"><considerAsResponses>$S</considerAsResponses><award><when>true</when></award></answer>
+    <p name="p">$ans.submittedResponse</p>
+expect: { showsOf: [{ name: p, shows: "＿" }] }
+steps:
+    - { do: submit, name: ans, expect: { showsOf: [{ name: p, shows: "[0,1) \\cup \\{ 3 \\}" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "[0,1) \\cup \\{ 3 \\}" }] } }
+expectedFailures:
+    js:
+        ref: "#3683"
+        reason: "the document does not load"
+        fails:
+            - 'does not load: Error: subset.toMathExpression is not a function'
+```
+
 ### subsetOfRealsInput.references: an extend is the input again, a copy a new one
 
-**Statement.** An extend of a subsetOfRealsInput holds the same set, and what changes one changes the other. A copy starts from
-the source's set and then has its own (REFERENCES-1.9, COPIES-1.1).
+**Statement.** An extend of a subsetOfRealsInput holds the same set, and what changes one changes the other (REFERENCES-1.4). A copy starts from
+the source's `prefill`, or its own, and then has its own set (COPIES-1.1, COPIES-1.9). A `prefill` or `bindValueTo` on an
+extend is ignored, with a warning (REFERENCES-1.9).
 
 ```yaml case
 name: an extend changes with it, and a copy doesn't
@@ -216,3 +386,82 @@ expect: { showsOf: [{ name: p, shows: "(0,1) (0,1) (0,1)" }] }
 steps:
     - { do: typeMath, name: a, value: "[2,5]", expect: { showsOf: [{ name: p, shows: "[2,5] [2,5] (0,1)" }] } }
 ```
+
+```yaml case
+name: a starting value on an extend is ignored, with a warning, and one on a copy is the copy's own
+principle: [REFERENCES-1.9, COPIES-1.9]
+doenetML: |
+    <setup><subsetOfReals name="r">(7,8)</subsetOfReals></setup><subsetOfRealsInput name="S" prefill="(0,1)"/>
+    <subsetOfRealsInput name="E" extend="$S" prefill="(2,3)"/><subsetOfRealsInput name="F" extend="$S" bindValueTo="$r"/><subsetOfRealsInput name="C" copy="$S" prefill="(4,5)"/>
+    <p name="p">$S $E $F $C</p>
+expect:
+    showsOf: [{ name: p, shows: "(0,1) (0,1) (0,1) (4,5)" }]
+    diagnostics:
+        - { level: warning, marks: 'prefill="(2,3)"' }
+        - { level: warning, marks: 'bindValueTo="$r"' }
+expectedFailures:
+    js:
+        ref: "#4827"
+        reason: "a starting value on an extend is taken, with no warning"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no warning at "prefill=\"(2,3)\""'
+            - 'after the load: no warning at "bindValueTo=\"$r\""'
+    cells:
+        ref: "#4827"
+        reason: "a starting value on an extend is taken, with no warning"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no warning at "prefill=\"(2,3)\""'
+            - 'after the load: no warning at "bindValueTo=\"$r\""'
+```
+
+### subsetOfRealsInput.placement: one in a `<p>` is drawn, with a warning, and one where a value is read is an error
+
+**Statement.** A subsetOfRealsInput is a block of its own: in a `<p>` it is drawn where it is, with a warning at it
+(DIAGNOSTICS-2.1), as an orbital diagram there is (orbitalDiagram.in-paragraph). One written in a tag that reads its
+children, such as a `<math>`, is an error at it (REFERENCES-1.11).
+
+```yaml case
+name: one written in a paragraph
+principle: DIAGNOSTICS-2.1
+doenetML: <p name="p">a <subsetOfRealsInput name="S" prefill="(0,1)"/> b</p>
+expect:
+    showsOf: [{ name: p, shows: "a [] b" }]
+    diagnostics: [{ level: warning, marks: '<subsetOfRealsInput name="S" prefill="(0,1)"/>' }]
+expectedFailures:
+    js:
+        ref: "#5232"
+        reason: "the warning is at the paragraph"
+        fails:
+            - 'after the load: no warning at "<subsetOfRealsInput name=\"S\" prefill=\"(0,1)\"/>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<p name=\"p\">'
+    cells:
+        ref: "#5587"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<subsetOfRealsInput name=\"S\" prefill=\"(0,1)\"/>"'
+```
+
+```yaml case
+name: one written in a math is an error
+principle: REFERENCES-1.11
+doenetML: <p name="p">[<math><subsetOfRealsInput/></math>]</p>
+expect:
+    showsOf: [{ name: p, shows: "[⟦⟧]" }]
+    diagnostics: [{ level: error, marks: <subsetOfRealsInput/> }]
+expectedFailures:
+    cells:
+        ref: "#5340"
+        reason: "no error"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "<subsetOfRealsInput/>"'
+```
+
+## Open items
+
+- **What the line looks like**: no case reads it. The viewer draws every line from -10 to 10 and at one size, whatever
+  `xMin`, `xMax`, `xLabel`, `width` and `height` say (#391).
+- **An `xMin` that is more than `xMax`**: what it means isn't stated. Both cores keep the two as written, with no diagnostic.
+- **One written in an `<answer>`**: whether the answer takes it as its input isn't stated.

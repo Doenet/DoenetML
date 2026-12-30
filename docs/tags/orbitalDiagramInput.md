@@ -13,8 +13,11 @@ load. An `<orbitalDiagram>` that extends the input shows it.
 ### orbitalDiagramInput.value: its value is the diagram it holds, one row with no box unless `prefill` is written
 
 **Statement.** `prefill` is a diagram, written as an `<orbitalDiagram>`'s content is, or a reference to one, such as an atom's
-`$a.orbitalDiagram`. `prefillLabel` is the rows' labels, from the first row on, in place of any the prefill has. With no
-`prefill` the input holds one row, with no label and no box. `numRows` is how many rows it has.
+`$a.orbitalDiagram`. `prefillLabel` is the rows' labels, from the first row on, in place of any the prefill has there. With no
+`prefill` the input holds one row, with no label and no box. `numRows` is how many rows it has. The input follows a `prefill`
+that changes until the reader changes the diagram (INTERACTION-1.1). A label past the last row does nothing, with a warning
+at `prefillLabel` (DIAGNOSTICS-2.1). A `prefill` with an entry that is no box (orbitalDiagram.not-a-box) is an error at it,
+read as not written, and an empty one is read as not written with a warning (DIAGNOSTICS-2.8).
 
 ```yaml case
 name: one empty row, or the prefill with its labels
@@ -47,12 +50,112 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a prefill from an atom, and rows of empty boxes
+doenetML: |
+    <setup><atom symbol="B" name="b"/></setup>
+    <orbitalDiagramInput name="o" prefill="$b.orbitalDiagram"/><orbitalDiagramInput name="q" prefill="() (e) ( , )" prefillLabel="1s 2s"/>
+    <orbitalDiagram name="do" extend="$o"/><orbitalDiagram name="dq" extend="$q"/>
+expect:
+    renders:
+        do: { orbitals: [{ label: 1s, boxes: [UD] }, { label: 2s, boxes: [UD] }, { label: 2p, boxes: [U, "", ""] }] }
+        dq: { orbitals: [{ label: 1s, boxes: [""] }, { label: 2s, boxes: [""] }, { label: "", boxes: ["", ""] }] }
+```
+
+```yaml case
+name: a prefill from an atom a reader can change is followed
+principle: INTERACTION-1.1
+doenetML: |
+    <textInput name="ti" prefill="H"/><setup><atom name="n" symbol="$ti"/></setup>
+    <orbitalDiagramInput name="o" prefill="$n.orbitalDiagram"/><p name="p">$o.numRows</p>
+expect: { showsOf: [{ name: p, shows: "1" }], diagnostics: [{ level: info, marks: 'symbol="$ti"' }] }
+steps:
+    - { do: typeText, name: ti, value: Li, expect: { showsOf: [{ name: p, shows: "2" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "symbol=\"$ti\""'
+    cells:
+        ref: "#3010, #5180"
+        reason: "a prefill that can change is refused, and there is no info at symbol"
+        fails:
+            - 'after the load: p shows'
+            - 'after step 1 (typeText): p shows'
+            - 'no info at "symbol=\"$ti\""'
+            - 'unexpected error cells-unsupported at "<orbitalDiagramInput name=\"o\"'
+```
+
+```yaml case
+name: a label past the last row does nothing, with a warning
+principle: DIAGNOSTICS-2.1
+doenetML: <orbitalDiagramInput name="o" prefill="(ud)" prefillLabel="1s 2s"/><orbitalDiagram name="do" extend="$o"/>
+expect:
+    renders: { do: { orbitals: [{ label: 1s, boxes: [UD] }] } }
+    diagnostics: [{ level: warning, marks: 'prefillLabel="1s 2s"' }]
+expectedFailures:
+    js:
+        ref: "#5531"
+        reason: "no warning at the labels"
+        fails:
+            - 'after the load: no warning at "prefillLabel=\"1s 2s\""'
+    cells:
+        ref: "#5531"
+        reason: "no warning at the labels"
+        fails:
+            - 'after the load: no warning at "prefillLabel=\"1s 2s\""'
+```
+
+```yaml case
+name: a prefill with an entry that is no box is an error, and is read as not written
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <orbitalDiagramInput name="o" prefill="(x, u) (d)"/><orbitalDiagram name="do" extend="$o"/>
+expect:
+    renders: { do: { orbitals: [{ label: "", boxes: [] }] } }
+    diagnostics: [{ level: error, marks: 'prefill="(x, u) (d)"' }]
+expectedFailures:
+    js:
+        ref: "#5234"
+        reason: "the entry is an empty box, with no error"
+        fails:
+            - 'after the load: renders do: orbitals'
+            - 'after the load: no error at "prefill=\"(x, u) (d)\""'
+    cells:
+        ref: "#5234"
+        reason: "the entry is an empty box, with no error"
+        fails:
+            - 'after the load: renders do: orbitals'
+            - 'after the load: no error at "prefill=\"(x, u) (d)\""'
+```
+
+```yaml case
+name: a prefill written empty is read as not written, with a warning
+principle: DIAGNOSTICS-2.8
+doenetML: <orbitalDiagramInput name="o" prefill=""/><orbitalDiagram name="do" extend="$o"/>
+expect:
+    renders: { do: { orbitals: [{ label: "", boxes: [] }] } }
+    diagnostics: [{ level: warning, marks: 'prefill=""' }]
+expectedFailures:
+    js:
+        ref: "#5755"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "prefill=\"\""'
+    cells:
+        ref: "#5755"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "prefill=\"\""'
+```
+
+```yaml case
 name: a label written in it is its label, and one for it is drawn where it is
 principle: [INHERITANCE-1.9, label.for]
 doenetML: |
     <orbitalDiagramInput name="o"><label>Boron</label></orbitalDiagramInput><p name="q"><label for="$q1">Carbon</label></p><orbitalDiagramInput name="q1"/>
-    <p name="p">$o.label</p>
-expect: { showsOf: [{ name: p, shows: Boron }, { name: q, shows: Carbon }] }
+    <orbitalDiagramInput name="mine" labelIsName/><p name="p">$o.label $mine.label</p>
+expect: { showsOf: [{ name: p, shows: Boron mine }, { name: q, shows: Carbon }] }
 expectedFailures:
     js:
         ref: "#5743"
@@ -66,10 +169,28 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0026 at "<label for=\"$q1\">Carbon</label>"'
 ```
 
+### orbitalDiagramInput.properties: its diagram, its rows in reverse, and what is selected
+
+**Statement.** `value` is the diagram the input holds, as a reference to the input is, and `rows` is the same diagram with
+its rows in the opposite order, the last one first. `selectedRowIndex` and `selectedBoxIndex` are 0 while no row or box is
+selected.
+
+```yaml case
+name: the properties of an input no one has changed
+doenetML: |
+    <orbitalDiagramInput name="o" prefill="(ud) (u, )" prefillLabel="1s 2p"/>
+    <orbitalDiagram name="v" extend="$o.value"/><orbitalDiagram name="r" extend="$o.rows"/><p name="p">$o.selectedRowIndex $o.selectedBoxIndex</p>
+expect:
+    showsOf: [{ name: p, shows: "0 0" }]
+    renders:
+        v: { orbitals: [{ label: 1s, boxes: [UD] }, { label: 2p, boxes: [U, ""] }] }
+        r: { orbitals: [{ label: 2p, boxes: [U, ""] }, { label: 1s, boxes: [UD] }] }
+```
+
 ### orbitalDiagramInput.compare: it equals a diagram with the same rows, labels and boxes
 
 **Statement.** `=` compares the diagram an orbitalDiagramInput holds with another whole: the labels, the boxes and the arrows in them.
-An award's condition is earned so.
+An `<award>` whose `<when>` compares them is earned when they are equal.
 
 ```yaml case
 name: the labels count, and an award is earned by the whole diagram
@@ -85,8 +206,9 @@ steps:
 
 ### orbitalDiagramInput.references: an extend is the input again, a copy a new one with its own prefill
 
-**Statement.** An extend of an orbitalDiagramInput holds the same diagram. A copy starts from the source's, or from a `prefill` written on it
-(REFERENCES-1.9, COPIES-1.1).
+**Statement.** An extend of an orbitalDiagramInput holds the same diagram, and a `prefill` or a `prefillLabel` on it is
+ignored, with a warning (REFERENCES-1.9). A copy starts from the source's `prefill`, or from
+one written on it (COPIES-1.1, COPIES-1.9).
 
 ```yaml case
 name: an extend, and a copy with a prefill of its own
@@ -96,3 +218,79 @@ doenetML: |
     <p name="p">$o.numRows $e.numRows $c.numRows $k.numRows</p>
 expect: { showsOf: [{ name: p, shows: "1 1 1 2" }] }
 ```
+
+```yaml case
+name: a starting value on an extend is ignored, with a warning
+principle: REFERENCES-1.9
+doenetML: |
+    <orbitalDiagramInput name="o" prefill="(ud)" prefillLabel="1s"/><orbitalDiagramInput name="e" extend="$o" prefill="(u) (d)"/><orbitalDiagramInput name="f" extend="$o" prefillLabel="a"/>
+    <p name="p">$e.numRows <boolean>$f = $o</boolean></p>
+expect:
+    showsOf: [{ name: p, shows: "1 true" }]
+    diagnostics:
+        - { level: warning, marks: 'prefill="(u) (d)"' }
+        - { level: warning, marks: 'prefillLabel="a"' }
+expectedFailures:
+    js:
+        ref: "#4827"
+        reason: "a starting value on an extend is taken, with no warning"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no warning at "prefill=\"(u) (d)\""'
+            - 'after the load: no warning at "prefillLabel=\"a\""'
+    cells:
+        ref: "#4827"
+        reason: "ignored, but with no warning"
+        fails:
+            - 'after the load: no warning at "prefill=\"(u) (d)\""'
+            - 'after the load: no warning at "prefillLabel=\"a\""'
+```
+
+### orbitalDiagramInput.placement: one in a `<p>` is drawn, with a warning, and one where a value is read is an error
+
+**Statement.** An orbitalDiagramInput is a block of its own: in a `<p>` it is drawn where it is, with a warning at it
+(DIAGNOSTICS-2.1), as a diagram there is (orbitalDiagram.in-paragraph). One written in a tag that reads its children, such
+as a `<math>`, is an error at it (REFERENCES-1.11).
+
+```yaml case
+name: one written in a paragraph
+principle: DIAGNOSTICS-2.1
+doenetML: <p name="p">a <orbitalDiagramInput name="o"/> b</p><orbitalDiagram name="d" extend="$o"/>
+expect:
+    renders: { d: { orbitals: [{ label: "", boxes: [] }] } }
+    diagnostics: [{ level: warning, marks: <orbitalDiagramInput name="o"/> }]
+expectedFailures:
+    js:
+        ref: "#5232"
+        reason: "the warning is at the paragraph"
+        fails:
+            - 'after the load: no warning at "<orbitalDiagramInput name=\"o\"/>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<p name=\"p\">'
+    cells:
+        ref: "#5587"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<orbitalDiagramInput name=\"o\"/>"'
+```
+
+```yaml case
+name: one written in a math is an error
+principle: REFERENCES-1.11
+doenetML: <p name="p">[<math><orbitalDiagramInput/></math>]</p>
+expect:
+    showsOf: [{ name: p, shows: "[⟦⟧]" }]
+    diagnostics: [{ level: error, marks: <orbitalDiagramInput/> }]
+expectedFailures:
+    cells:
+        ref: "#5340"
+        reason: "no error"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "<orbitalDiagramInput/>"'
+```
+
+## Open items
+
+- **Binding one to a diagram**: INTERACTION-1.1 has every input take a reference as its child or `bindValueTo`, and an
+  `<orbitalDiagramInput>` has no `bindValueTo` on either core.
+- **One written in an `<answer>`**: whether the answer takes it as its input isn't stated.
