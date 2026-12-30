@@ -513,9 +513,10 @@ expectedFailures:
 bound to it sets it (INTERACTION-1.1), as an `<updateValue>` does (ACTIONS-1.2), and a reload keeps
 it (SAVING-2.1). A text whose whole content is one text, written there or a reference to one,
 passes the change on to it (INTERACTION-1.2). A text whose whole content is one list passes each item
-its part of the change, split at the commas outside brackets, as `$t.list` is (text.list), and one of
-another count snaps back (INTERACTION-1.3). A text of several pieces takes no change and snaps
-back (INTERACTION-2.2), and so does a `fixed` one (INHERITANCE-1.1).
+its part of the change, split at the commas outside brackets, as `$t.list` is (text.list). The list is
+set as a whole: a change of another count, also for a list of its own entries, or with a part an item
+can't take, snaps back (INTERACTION-1.3). A text of several pieces takes no change and snaps back
+(INTERACTION-2.2), and so does a `fixed` one (INHERITANCE-1.1).
 
 ```yaml case
 name: a text written in place or empty takes a change, and a reload keeps it
