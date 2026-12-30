@@ -5,8 +5,9 @@ find it. This is a tag spec ([README](README.md)): each statement has an id from
 the cases that check it, run on the JavaScript core and the cells core.
 
 But for its heading, everything [`solution.md`](solution.md) says of a `<solution>` holds for it: that it opens and closes
-when the reader clicks it, and what the host's `solutionDisplayMode` does. Its content is not sent to the reader until
-revealed (PLACEMENT-1.5). The cases here check that it does so too.
+when the reader clicks it, and what the host's `solutionDisplayMode` does. The cases here check
+those things for a given answer. That its content is not sent to the reader until revealed (PLACEMENT-1.5) no case here
+checks: `shows` reads a closed one as showing nothing, whatever a core sends.
 
 ### givenAnswer.open: a given answer starts closed, headed "Answer", and opens and closes when the reader clicks it
 
@@ -25,6 +26,7 @@ steps:
     - { do: open, name: ga, expect: { shows: q The answer true, renders: { ga: { open: true } } } }
     - { do: reload, expect: { shows: q The answer true, renders: { ga: { open: true } } } }
     - { do: close, name: ga, expect: { shows: q false, renders: { ga: { open: false } } } }
+    - { do: reload, expect: { shows: q false, renders: { ga: { open: false } } } }
 ```
 
 ```yaml case

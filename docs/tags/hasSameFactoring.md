@@ -32,9 +32,9 @@ expect: { shows: "true|true|true|true|true true|true|true" }
 ```yaml case
 name: a math that isn't factored, that isn't equal, or that has another factor isn't factored alike
 doenetML: |
-    <p><hasSameFactoring><math>x^2-1</math> <math>(x-1)(x+1)</math></hasSameFactoring>|<hasSameFactoring><math>(2x^2-2)/2</math> <math>(x-1)(x+1)</math></hasSameFactoring>|<hasSameFactoring><math>sqrt(x^2-1)^2</math> <math>(x-1)(x+1)</math></hasSameFactoring></p>
+    <p><hasSameFactoring><math>x^2-1</math> <math>(x-1)(x+1)</math></hasSameFactoring>|<hasSameFactoring><math>(2x^2-2)/2</math> <math>(x-1)(x+1)</math></hasSameFactoring>|<hasSameFactoring><math>sqrt(x^2-1)^2</math> <math>(x-1)(x+1)</math></hasSameFactoring>|<hasSameFactoring><math>(x^2-1)x/x</math> <math>(x-1)(x+1)</math></hasSameFactoring></p>
     <p><hasSameFactoring><math>(1-x)(x+1)</math> <math>(x-1)(x+1)</math></hasSameFactoring>|<hasSameFactoring><math>(2x-2)(x+1)</math> <math>(x-1)(x+1)</math></hasSameFactoring>|<hasSameFactoring><math>(x-1)(x+1)(cos(x)^2+sin(x)^2)</math> <math>(x-1)(x+1)</math></hasSameFactoring></p>
-expect: { shows: "false|false|false false|false|false" }
+expect: { shows: "false|false|false|false false|false|false" }
 ```
 
 ```yaml case
@@ -177,6 +177,15 @@ expect: { shows: "true|true|true|true|true|true|true true|true|true|true|true|tr
 ```
 
 ```yaml case
+name: a product over a number isn't factored as one times a fraction is, with any of the three, and one times a fraction is as the product with restrictDivision
+doenetML: |
+    <p><hasSameFactoring><math>(x-1)(x+1)/2</math> <math>1/2(x-1)(x+1)</math></hasSameFactoring>|<hasSameFactoring restrictDivision><math>(x-1)(x+1)/2</math> <math>1/2(x-1)(x+1)</math></hasSameFactoring>|<hasSameFactoring monomialFactorMustMatch><math>(x-1)(x+1)/2</math> <math>1/2(x-1)(x+1)</math></hasSameFactoring>|<hasSameFactoring allowOnlySignDifferences><math>(x-1)(x+1)/2</math> <math>1/2(x-1)(x+1)</math></hasSameFactoring></p>
+    <p><hasSameFactoring><math>1/2(2x-2)(x+1)</math> <math>(x-1)(x+1)</math></hasSameFactoring>|<hasSameFactoring restrictDivision><math>1/2(2x-2)(x+1)</math> <math>(x-1)(x+1)</math></hasSameFactoring>|<hasSameFactoring monomialFactorMustMatch><math>1/2(2x-2)(x+1)</math> <math>(x-1)(x+1)</math></hasSameFactoring>|<hasSameFactoring allowOnlySignDifferences><math>1/2(2x-2)(x+1)</math> <math>(x-1)(x+1)</math></hasSameFactoring></p>
+    <p><hasSameFactoring><math>(2x-2)/2(x+1)</math> <math>(x-1)(x+1)</math></hasSameFactoring>|<hasSameFactoring restrictDivision><math>(2x-2)/2(x+1)</math> <math>(x-1)(x+1)</math></hasSameFactoring>|<hasSameFactoring monomialFactorMustMatch><math>(2x-2)/2(x+1)</math> <math>(x-1)(x+1)</math></hasSameFactoring>|<hasSameFactoring allowOnlySignDifferences><math>(2x-2)/2(x+1)</math> <math>(x-1)(x+1)</math></hasSameFactoring></p>
+expect: { shows: "true|false|false|false true|true|false|false true|true|true|false" }
+```
+
+```yaml case
 name: a power of a number is a number, and one of a factor is that factor again
 doenetML: |
     <p><hasSameFactoring><math>4(x+2)(x+2)</math> <math>2^2(x+2)^2</math></hasSameFactoring>|<hasSameFactoring><math>4(x+2)^2</math> <math>2^2(x+2)^2</math></hasSameFactoring>|<hasSameFactoring><math>4(2x+4)(x/2+1)</math> <math>2^2(x+2)^2</math></hasSameFactoring>|<hasSameFactoring><math>(2x+4)^2</math> <math>2^2(x+2)^2</math></hasSameFactoring>|<hasSameFactoring><math>(x+4+x)^2</math> <math>2^2(x+2)^2</math></hasSameFactoring></p>
@@ -301,8 +310,8 @@ steps:
 
 - **A factor of the third degree or higher, or one that isn't a polynomial.** Both cores have `false`, even for the same
   math twice: `(x^3+2)(x+1)` and `(x^3+2)(x+1)`, or `sin(x)(x+1)` and `(x+1)sin(x)`. With `allowOnlySignDifferences`
-  these are `true`. Two quotients are `true` too, `(x-1)(x+1)/x` and `(x^2-1)/x`, as neither is a product. No statement
-  says so, and no case checks it.
+  these are `true`. Two quotients are `true` too, `(x-1)(x+1)/x` and `(x^2-1)/x`, as neither is a product, so
+  `(x-1)(x+1)x/x` isn't factored as `(x-1)(x+1)` is. No statement says so, and no case checks it.
 - **`pi` as a factor.** Both cores count it as a variable, so `pi(x-1)(x+1)` isn't factored as `(x-1)(pi x+pi)` is. No case
   checks it yet.
 - **Text written in it.** `<hasSameFactoring>(x-1)(x+1) x^2-1</hasSameFactoring>` is `false` on both cores, with a

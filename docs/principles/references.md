@@ -3906,7 +3906,8 @@ a `sortByProp` written with a reference on a `<sort>`'s extend has its error at 
 #4827 (the JavaScript core takes a slider's and a choice input's starting value written on an
 extend, and gives no warning at one on any input), #2825 (the JavaScript core: no error box in a
 case that isn't shown), #5602 (the cells core refuses an extend of a module in which a button adds a
-copy of a list an action writes).
+copy of a list an action writes), #5737 (the cells core: a component written inside an extend of an
+operator, such as a `<max>`, an `<and>` or a `<hasSameFactoring>`, is one more item, with no error).
 
 **Cases.**
 
@@ -4323,6 +4324,32 @@ expect:
         - { level: error, marks: <isBetween extend="$c">x</isBetween>, quotes: [$c] }
         - { level: error, marks: <matchesPattern extend="$d">y</matchesPattern>, quotes: [$d] }
         - { level: error, marks: <hasSameFactoring extend="$f">x</hasSameFactoring>, quotes: [$f] }
+```
+
+```yaml case
+name: a component written inside the extend of an operator is an error
+doenetML: |
+    <setup><max name="k">1 2</max><sum name="s">1 2</sum><count name="c">1 2</count><and name="n">true</and><hasSameFactoring name="h"><math>x</math><math>x</math></hasSameFactoring></setup>
+    <p name="p"><max extend="$k"><math>5</math></max>|<sum extend="$s"><math>5</math></sum>|<count extend="$c"><math>5</math></count>|<and extend="$n"><boolean>false</boolean></and>|<hasSameFactoring extend="$h"><math>y</math></hasSameFactoring></p>
+expect:
+    showsOf: [{ name: p, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧" }]
+    diagnostics:
+        - { level: error, marks: <max extend="$k"><math>5</math></max> }
+        - { level: error, marks: <sum extend="$s"><math>5</math></sum> }
+        - { level: error, marks: <count extend="$c"><math>5</math></count> }
+        - { level: error, marks: <and extend="$n"><boolean>false</boolean></and> }
+        - { level: error, marks: <hasSameFactoring extend="$h"><math>y</math></hasSameFactoring> }
+expectedFailures:
+    cells:
+        ref: "#5737"
+        reason: "the component is one more item, or one of the maths compared, with no error"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "<max extend=\"$k\"><math>5</math></max>"'
+            - 'after the load: no error at "<sum extend=\"$s\"><math>5</math></sum>"'
+            - 'after the load: no error at "<count extend=\"$c\"><math>5</math></count>"'
+            - 'after the load: no error at "<and extend=\"$n\"><boolean>false</boolean></and>"'
+            - 'after the load: no error at "<hasSameFactoring extend=\"$h\"><math>y</math></hasSameFactoring>"'
 ```
 
 ```yaml case
