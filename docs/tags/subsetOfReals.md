@@ -451,16 +451,11 @@ expectedFailures:
             - 'no info at "variable=\"$v\""'
             - 'no info at "<subsetOfReals name=\"r\" variable=\"$v\" displayMode=\"$m\">$i</subsetOfReals>"'
     cells:
-        ref: "#5469, #5543, #5180"
-        reason: "the display mode isn't followed, with a warning, and no info at load where a reader could cause it"
+        ref: "#5543, #5180"
+        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "variable=\"$v\""'
             - 'no info at "<subsetOfReals name=\"r\" variable=\"$v\" displayMode=\"$m\">$i</subsetOfReals>"'
-            - 'unexpected warning cells-unsupported-attribute at "<subsetOfReals name=\"r\" variable=\"$v\" displayMode=\"$m\">$i</subsetOfReals>"'
-            - "after step 1 (choose): p shows"
-            - "after step 3 (typeMath): p shows"
-            - "after step 7 (choose): p shows"
-            - "after step 8 (reload): p shows"
 ```
 
 ### subsetOfReals.one-point: as inequalities, a set of one point is the variable equal to it

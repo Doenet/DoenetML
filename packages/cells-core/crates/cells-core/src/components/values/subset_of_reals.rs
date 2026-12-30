@@ -91,9 +91,23 @@ fn settled_type(_: &[Token]) -> ComponentType {
     ComponentType::SubsetOfReals
 }
 
-/// Its wiring over math `id` and the variable `variable`, written as
-/// inequalities or not; `held` when it is written with no reference.
-fn wiring_of(id: ExprId, variable: Source, inequalities: bool, held: bool) -> ElemWiring {
+/// How it is shown: as written (inequalities or not), or as a value a
+/// reference gives says, `inequalities` (in any case) or else intervals
+/// (#5469).
+enum DisplayMode {
+    Written(bool),
+    Following(Source),
+}
+
+/// Its wiring over math `id` and the variable `variable`, shown as `mode`
+/// says; `held` when it is written with no reference.
+fn wiring_of(
+    ctx: &mut PlanCtx<'_, '_>,
+    id: ExprId,
+    variable: Source,
+    mode: DisplayMode,
+    held: bool,
+) -> ElemWiring {
     let mut wiring = ElemWiring::of(ComponentType::SubsetOfReals);
     // The math as written: its pairs are read as intervals by the subset
     // operator, so one reference is an alias a write reaches, and a
@@ -112,15 +126,39 @@ fn wiring_of(id: ExprId, variable: Source, inequalities: bool, held: bool) -> El
         wiring.hidden(written)
     };
     let at = Props::PORTS;
-    let part = |part: SubsetPart| -> Wire {
+    let part_as = |part: SubsetPart, inequalities: bool| -> Wire {
         Source::computed(
             OpSpec::Sym(SymKind::Subset { part, inequalities }),
             vec![raw, at.variable],
         )
         .into()
     };
+    // Its parts other than its value are the same either way.
+    let part = |part: SubsetPart| part_as(part, false);
+    let expr = match mode {
+        DisplayMode::Written(inequalities) => part_as(SubsetPart::Value, inequalities),
+        // Each way, the one the mode names shown, and written through.
+        DisplayMode::Following(mode) => {
+            let mode = wiring.hidden(mode);
+            let key = ctx.intern("inequalities");
+            let key = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(key))));
+            let equals = OpSpec::Sym(SymKind::TextEquals {
+                case_insensitive: true,
+                matching: crate::program::TextMatch::Whole,
+                blanks: true,
+            });
+            let is = wiring.hidden(Source::computed(equals, vec![mode, key]));
+            let pick = wiring.hidden(Source::computed_k(OpSpec::Add, is, 1.0));
+            let intervals = wiring.hidden_wire(part_as(SubsetPart::Value, false));
+            let inequalities = wiring.hidden_wire(part_as(SubsetPart::Value, true));
+            Wire::computed(
+                OpSpec::Vec(crate::program::VecOp::Choose { n: 2 }),
+                vec![pick, intervals, inequalities],
+            )
+        }
+    };
     wiring.set_planned(Planned {
-        expr: part(SubsetPart::Value),
+        expr,
         value: Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![at.expr]).into(),
         variable: variable.into(),
         points: part(SubsetPart::Points),
@@ -149,27 +187,31 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
         _ => ctx.symbol("x"),
     };
-    let inequalities = match attrs.displayMode.as_ref().map(|v| &v.value) {
-        Some(ChildValue::Text { text, .. }) => match text.trim().to_ascii_lowercase().as_str() {
-            "inequalities" => true,
-            "intervals" => false,
-            other => {
-                ctx.error_not_boxing(&crate::error::Error::BadKeyword {
-                    attr: "displayMode".into(),
-                    text: other.to_string(),
-                    allowed: "intervals, inequalities".into(),
-                });
-                false
-            }
-        },
-        None | Some(ChildValue::Blank) => false,
+    let mode = match attrs.displayMode.as_ref().map(|v| &v.value) {
+        Some(ChildValue::Text { text, .. }) => {
+            DisplayMode::Written(match text.trim().to_ascii_lowercase().as_str() {
+                "inequalities" => true,
+                "intervals" => false,
+                other => {
+                    ctx.error_not_boxing(&crate::error::Error::BadKeyword {
+                        attr: "displayMode".into(),
+                        text: other.to_string(),
+                        allowed: "intervals, inequalities".into(),
+                    });
+                    false
+                }
+            })
+        }
+        None | Some(ChildValue::Blank) => DisplayMode::Written(false),
+        // One reference: the mode it gives, as it changes (#5469).
+        Some(ChildValue::Reference(p)) => DisplayMode::Following(Source::reference(*p)),
         Some(_) => {
             ctx.warn_with(
                 "cells-unsupported-attribute",
                 "a displayMode that follows a value is not supported yet; shown as intervals",
                 &crate::diagnostics::given_by_reference("displayMode", "subsetOfReals"),
             );
-            false
+            DisplayMode::Written(false)
         }
     };
     // Written as text alone, with no reference or element in it.
@@ -177,7 +219,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         .children
         .as_deref()
         .is_none_or(|nodes| ctx.literal_text(nodes).is_some());
-    let mut wiring = wiring_of(id, variable, inequalities, held);
+    let mut wiring = wiring_of(ctx, id, variable, mode, held);
     crate::components::values::math::told_simplify(ctx, attrs.simplify.as_deref());
     let assumptions = attrs.assumptions.as_deref();
     let (_, prop) =
