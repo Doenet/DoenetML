@@ -647,7 +647,10 @@ fn axis(
         }
         WordFlag::Text(p) => {
             say_text_not_a_word(ctx, *p, id.name());
-            let text = wiring.hidden(Source::reference(*p));
+            // A conditional is the text its case shows, none while it
+            // shows none (CHOICES-1.8): the whole axis.
+            let shown = ctx.value_shown(*p).unwrap_or(*p);
+            let text = wiring.hidden(Source::reference(shown));
             let equals = OpSpec::Sym(crate::program::SymKind::TextEquals {
                 case_insensitive: true,
                 matching: crate::program::TextMatch::Whole,

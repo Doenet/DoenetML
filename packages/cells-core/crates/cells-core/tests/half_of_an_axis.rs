@@ -136,3 +136,18 @@ fn a_text_that_can_change_is_an_info_unless_a_choice_input_always_holds_a_word()
     assert_eq!((a, b), v(true, "positiveOnly"));
     assert_eq!(axes(&doc, "g4").0, Value::from(false));
 }
+
+#[test]
+fn a_conditional_that_shows_nothing_is_as_if_not_written() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><conditionalContent name="w" hide><case condition="$b"><text>positiveOnly</text></case></conditionalContent>
+        <graph name="g" displayXAxis="$w"/>"#,
+    )
+    .unwrap();
+    let (a, b, _, _) = axes(&doc, "g");
+    assert_eq!((a, b), v(true, "full"));
+    let cell = doc.cell("b", "value").unwrap();
+    let _ = doc.request(&[cells_core::Request { cell, value: 1.0 }]);
+    let (a, b, _, _) = axes(&doc, "g");
+    assert_eq!((a, b), v(true, "positiveOnly"));
+}
