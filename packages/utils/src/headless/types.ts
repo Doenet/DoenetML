@@ -8,8 +8,9 @@ import type { LocaleData } from "@doenet/i18n";
  * A core that implements this can be run without a browser: created from a
  * document, a variant and an optional saved state, driven by actions, and read
  * for its answers, credit and diagnostics. `@doenet/doenetml-headless` depends
- * on this interface alone, so another core can stand in for the JavaScript one
- * without changing that package's API or CLI. The JavaScript core's
+ * on this interface alone, so another core can stand in for the one it runs
+ * without changing that package's API or CLI. It runs the cells core's
+ * (`packages/doenetml-worker/src/cells/headless.ts`); the JavaScript core's
  * implementation is `createJavascriptHeadlessCoreFactory` in
  * `@doenet/doenetml-worker-javascript/headless`.
  *

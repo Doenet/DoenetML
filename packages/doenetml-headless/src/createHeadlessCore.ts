@@ -6,8 +6,7 @@ import type {
 import { coreFactoryOrDefault } from "./defaultCore";
 
 export type CreateHeadlessCoreOptions = HeadlessCoreOptions & {
-    /** The core to run. Defaults to the cells core; pass
-     * `javascriptCoreFactory` for the JavaScript core. */
+    /** The core to run, in place of the cells core. */
     coreFactory?: HeadlessCoreFactory;
 };
 

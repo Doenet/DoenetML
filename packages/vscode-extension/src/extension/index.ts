@@ -22,7 +22,6 @@ import { DoenetPreviewPanel } from "./preview-panel/doenet-preview-panel";
 import { lspRangeToVscodeRange } from "./utils/lsp-range-to-vscode-range";
 
 let client: LanguageClient;
-let doenetWorkerBlobUrl: string | undefined;
 let cellsWasmDataUrl: string | undefined;
 
 export async function activate(context: ExtensionContext) {
@@ -31,12 +30,8 @@ export async function activate(context: ExtensionContext) {
 }
 
 export async function deactivate(): Promise<void> {
-    try {
-        if (client) {
-            await client.stop();
-        }
-    } finally {
-        revokeDoenetWorkerBlobUrl();
+    if (client) {
+        await client.stop();
     }
 }
 
@@ -49,31 +44,11 @@ async function setupLanguageServer(context: ExtensionContext) {
     // command turns the keystroke into an "unknown command" error.
     context.subscriptions.push(registerTriggerSuggestCommand());
 
-    // Read the bundled doenetml-worker file and create a blob URL from it.
-    // The language server (running as a web worker) needs to spawn its own
-    // rust-backed core sub-worker for path resolution — that's how it
-    // suppresses false-positive "unknown attribute" diagnostics on
-    // `<module copy="$x" ans="57" />` (issue #1375).
-    //
-    // We pass the blob URL via `initializationOptions.doenetWorkerUrl`, which
-    // the LSP's `onInitialize` handler already reads and stores in `config`.
-    // Using a blob URL (rather than a vscode-file:// URL directly) ensures the
-    // language server worker can call `new Worker(url)` in any context.
-    revokeDoenetWorkerBlobUrl();
-    try {
-        doenetWorkerBlobUrl = await createDoenetWorkerBlobUrl(context);
-    } catch (e) {
-        console.warn(
-            "[DoenetML] Could not load doenetml-worker for LSP rust resolver:",
-            e,
-        );
-    }
-
     // The cells core's WebAssembly, as a `data:` URL (VS Code's web
     // extension host refuses to fetch `data:` and `blob:` URLs, so the server
     // decodes it): with it, the server resolves names and reports
-    // diagnostics on the cells core, through the core API, and does not
-    // spawn the worker above.
+    // diagnostics on the cells core, through the core API. Without it, the
+    // server still starts, and reports only what it reads from the source.
     try {
         cellsWasmDataUrl ??= await readCellsWasmDataUrl(context);
     } catch (e) {
@@ -89,17 +64,9 @@ async function setupLanguageServer(context: ExtensionContext) {
         // serve their files as `vscode-vfs:`, and a virtual workspace can use
         // any scheme at all.
         documentSelector: [{ language: "doenet" }],
-        initializationOptions:
-            doenetWorkerBlobUrl || cellsWasmDataUrl
-                ? {
-                      ...(doenetWorkerBlobUrl
-                          ? { doenetWorkerUrl: doenetWorkerBlobUrl }
-                          : {}),
-                      ...(cellsWasmDataUrl
-                          ? { cellsWasmUrl: cellsWasmDataUrl }
-                          : {}),
-                  }
-                : undefined,
+        initializationOptions: cellsWasmDataUrl
+            ? { cellsWasmUrl: cellsWasmDataUrl }
+            : undefined,
         middleware: {
             provideCompletionItem: provideCompletionItemWithExplicitFlag,
         },
@@ -111,43 +78,32 @@ async function setupLanguageServer(context: ExtensionContext) {
         "build/language-server/index.js",
     );
 
-    // Wrap Worker construction, LanguageClient construction, and client.start()
-    // together so that any throw at any point revokes the blob URL.
-    try {
-        const worker = new Worker(serverMain.toString(true));
+    const worker = new Worker(serverMain.toString(true));
 
-        client = new LanguageClient(
-            "DoenetLanguageServer",
-            "Doenet Language Server",
-            clientOptions,
-            worker,
-        );
+    client = new LanguageClient(
+        "DoenetLanguageServer",
+        "Doenet Language Server",
+        clientOptions,
+        worker,
+    );
 
-        // Start the client. This will also launch the server.
-        await client.start();
+    // Start the client. This will also launch the server.
+    await client.start();
 
-        const formatAsDoenet = registerFormatCommand(
-            "doenet.formatAsDoenetML",
-            "doenet.formatAsDoenetML",
-        );
-        const formatAsXML = registerFormatCommand(
-            "doenet.formatAsXML",
-            "doenet.formatAsXML",
-        );
-        const formatAsMarkdown = registerFormatCommand(
-            "doenet.formatAsMarkdown",
-            "doenet.formatAsMarkdown",
-        );
+    const formatAsDoenet = registerFormatCommand(
+        "doenet.formatAsDoenetML",
+        "doenet.formatAsDoenetML",
+    );
+    const formatAsXML = registerFormatCommand(
+        "doenet.formatAsXML",
+        "doenet.formatAsXML",
+    );
+    const formatAsMarkdown = registerFormatCommand(
+        "doenet.formatAsMarkdown",
+        "doenet.formatAsMarkdown",
+    );
 
-        context.subscriptions.push(
-            formatAsDoenet,
-            formatAsXML,
-            formatAsMarkdown,
-        );
-    } catch (e) {
-        revokeDoenetWorkerBlobUrl();
-        throw e;
-    }
+    context.subscriptions.push(formatAsDoenet, formatAsXML, formatAsMarkdown);
 }
 
 // `context.explicit` — a Doenet extension to the LSP completion context, sent
@@ -299,23 +255,7 @@ function registerFormatCommand(commandName: string, requestName: string) {
     });
 }
 
-async function createDoenetWorkerBlobUrl(context: ExtensionContext) {
-    const workerUri = vscode.Uri.joinPath(
-        context.extensionUri,
-        "build/doenetml-worker/index.js",
-    );
-    const workerBytes = await vscode.workspace.fs.readFile(workerUri);
-    // VS Code's readFile returns Uint8Array<ArrayBufferLike>, but Blob requires
-    // Uint8Array<ArrayBuffer>. Copying into a fresh Uint8Array ensures a plain
-    // ArrayBuffer-backed view and satisfies the type constraint.
-    return URL.createObjectURL(
-        new Blob([new Uint8Array(workerBytes)], {
-            type: "application/javascript",
-        }),
-    );
-}
-
-/** The cells core's WebAssembly, shipped beside the core worker, as a
+/** The cells core's WebAssembly, shipped with the extension, as a
  * base64 `data:` URL. */
 async function readCellsWasmDataUrl(context: ExtensionContext) {
     const bytes = await vscode.workspace.fs.readFile(
@@ -332,14 +272,6 @@ async function readCellsWasmDataUrl(context: ExtensionContext) {
         binary += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
     }
     return `data:application/wasm;base64,${btoa(binary)}`;
-}
-
-function revokeDoenetWorkerBlobUrl() {
-    if (!doenetWorkerBlobUrl) {
-        return;
-    }
-    URL.revokeObjectURL(doenetWorkerBlobUrl);
-    doenetWorkerBlobUrl = undefined;
 }
 
 /**

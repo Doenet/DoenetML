@@ -72,8 +72,8 @@ export const SETTABLE_COMPONENT_TYPES = [
  * document refuses part of the
  * change, the rest of it may have been made. Not caught: a value the document
  * turns into exactly the value the input already has is refused, and a point
- * whose coordinates come from a fixed point stays put without a refusal (see
- * the README).
+ * whose coordinates come from a fixed `<math>` or `<number>` stays put without
+ * a refusal (see the README).
  */
 export async function setValue(
     core: HeadlessCore,
@@ -187,9 +187,10 @@ export async function setValue(
 }
 
 /**
- * Submit an answer, a `<pretzel>`, or everything under a section-wide check
- * work (any component with a check-work button for what is inside it: a
- * `<section>`, the `<document>`, and so on), as its check-work button does.
+ * Submit an answer, a `<pretzel>`, everything under a section-wide check
+ * work (any container with a check-work button for what is inside it), as that
+ * button does, or everything in the `<document>`. Rejects for any other
+ * component.
  * `target` is a path from the root, with the same stable-key rule as
  * `setValue`.
  */

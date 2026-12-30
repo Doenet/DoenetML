@@ -4,12 +4,12 @@ import { viteStaticCopy } from "vite-plugin-static-copy";
 import dts from "vite-plugin-dts";
 import * as path from "node:path";
 import * as fs from "node:fs/promises";
-import ts from "typescript";
 import { visualizer } from "rollup-plugin-visualizer";
 import postcssConfig from "./postcss.config.js";
 import { modernFonts } from "./standalone/modern-fonts";
 import { version } from "./package.json";
 import { createRequire } from "module";
+import { checkDeclarations } from "../../scripts/check-declarations";
 import { createPackageJsonTransformer } from "../../scripts/transform-package-json";
 import {
     ignoreWireitCachesPlugin,
@@ -65,30 +65,6 @@ const BUNDLED_TYPES = [
     "vscode-languageserver-protocol",
     "vscode-languageserver-types",
 ];
-
-/** Fail the build on a declaration that imports a package the published one
- * doesn't bring: to whoever installs it, its types would be `any`. */
-async function checkDeclarations(files: string[]) {
-    const problems: string[] = [];
-    for (const file of files) {
-        const { importedFiles, typeReferenceDirectives } = ts.preProcessFile(
-            await fs.readFile(file, "utf-8"),
-        );
-        for (const { fileName } of [
-            ...importedFiles,
-            ...typeReferenceDirectives,
-        ]) {
-            if (!isExternal(fileName)) {
-                problems.push(`${file} imports ${fileName}`);
-            }
-        }
-    }
-    if (problems.length > 0) {
-        throw new Error(
-            `Types not in the package (BUNDLED_TYPES):\n${problems.join("\n")}`,
-        );
-    }
-}
 
 const editorDist = path.dirname(require.resolve("@doenet/doenetml-editor"));
 
@@ -211,11 +187,7 @@ export default defineConfig({
                     "dist/codemirror.d.ts",
                     "\ndeclare type Thenable<T> = PromiseLike<T>;\n",
                 );
-                await checkDeclarations(
-                    (await fs.readdir("dist"))
-                        .filter((file) => file.endsWith(".d.ts"))
-                        .map((file) => path.join("dist", file)),
-                );
+                await checkDeclarations("dist", isExternal);
             },
         }),
         visualizer() as PluginOption,

@@ -40,11 +40,11 @@ Rather than enumerate them — the list grows — invert it. **Exactly six packa
 - `@doenet/doenetml`
 - `@doenet/standalone`
 - `@doenet/doenetml-iframe`
-- `@doenet/doenetml-headless` (bundles the JavaScript core to run it in Node)
+- `@doenet/doenetml-headless` (bundles the cells core to run it in Node)
 - `@doenet/vscode-extension` / `doenet-vscode-extension`
 - `@doenet/prefigure` (published, but never listed in a changeset — see above)
 
-So `@doenet/i18n`, `@doenet/utils`, `@doenet/parser`, `@doenet/ui-components`, `@doenet/static-assets`, `@doenet/lsp-tools`, `@doenet/lsp`, `@doenet/codemirror`, `@doenet/virtual-keyboard`, `@doenet/doenetml-worker`, `@doenet/doenetml-worker-javascript`, `@doenet/debug-hooks` and the rest never appear in a changeset. A change to any that `@doenet/doenetml` bundles is a change to `@doenet/doenetml` — and, when it is a change to what the core computes (credit, diagnostics, saved state), to `@doenet/doenetml-headless` as well, which bundles the core; list it when its users would notice.
+So `@doenet/i18n`, `@doenet/utils`, `@doenet/parser`, `@doenet/ui-components`, `@doenet/static-assets`, `@doenet/lsp-tools`, `@doenet/lsp`, `@doenet/codemirror`, `@doenet/virtual-keyboard`, `@doenet/doenetml-worker`, `@doenet/doenetml-worker-javascript`, `@doenet/debug-hooks` and the rest never appear in a changeset. A change to any that `@doenet/doenetml` bundles is a change to `@doenet/doenetml` — and, when it is a change to what the core computes (credit, diagnostics, saved state), to `@doenet/doenetml-headless` as well, which bundles the cells core; list it when its users would notice. A change to the JavaScript core alone does not reach it.
 
 Don't infer "never published" from `"private": true` alone, and don't infer "published" from its absence. Most packages in this repo — including every published npm one (`@doenet/doenetml`, `@doenet/standalone`, `@doenet/doenetml-iframe`, `@doenet/doenetml-headless`, `@doenet/prefigure`) — carry `"private": true` at the root and are published anyway, because their Vite build runs `scripts/transform-package-json.ts` to emit a `dist/package.json` with no `private` flag at all.
 

@@ -815,6 +815,9 @@ fixes it; `test/worker-lifetime.test.ts` pins it. Reproducible either way under
 the file went from 166,595 ms with two failures to ~52,000 ms with none — the extra two minutes
 were the runner thrashing, not work.
 
+(The export has since moved to the cells core, which runs in process, so it has no worker, no
+`dispose()` and no such test now.)
+
 The lesson generalizes past PreTeXt — anything that boots a core worker per document now holds two
 WASM modules per realm, so a missing `terminate()` costs an order of magnitude more than it used
 to. To be precise about who was actually affected, since the fixing commit's message overstates

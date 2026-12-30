@@ -1,8 +1,8 @@
 import { loadCore } from "@doenet/doenetml-core";
 import type { ApiCore } from "./utils/pretext/api-flat-dast";
-// The cells core's WASM, inlined as a `data:` URL, as `index-inline-worker.ts`
-// inlines the JavaScript core's: the package is one file that loads nothing
-// else, in a browser, in Deno (the Python package) and under a test runner.
+// The cells core's WASM, inlined as a `data:` URL: the package is one file that
+// loads nothing else, in a browser, in Deno (the Python package) and under a
+// test runner.
 // @ts-ignore
 import cellsWasmUrl from "@doenet/cells-core/pkg/cells_wasm_bg.wasm?url&inline";
 
@@ -19,7 +19,7 @@ function dataUrlBytes(url: string): Uint8Array {
 }
 
 /**
- * The cells core the export runs on by default, through the core API
+ * The cells core the export runs on, unless a caller gives another, through the core API
  * (`loadCore` of `@doenet/doenetml-core`): instantiated once per realm, on
  * the first conversion, in process. A failed load is tried again by the next
  * conversion.

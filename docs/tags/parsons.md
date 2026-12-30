@@ -394,6 +394,9 @@ expect: { showsOf: [{ name: p, shows: "[⟦⟧]" }], diagnostics: [{ level: erro
   inside another, at the inner one;
 - a distractor in an `<anyOrder>`, at the distractor.
 
+An `<anyOrder>` says only which blocks go together. It isn't a `<group>`, so it has no `rendered` and
+no `asList`: each is an unknown attribute there, an error at it (DIAGNOSTICS-2.7), and does nothing.
+
 A problem with no label and no short description gets the accessibility diagnostic of
 DIAGNOSTICS-1.3.
 
@@ -461,6 +464,24 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0258 at "<parsons><shortDescription>c</shortDescription><block>f</block><anyOrder><block>g</block><block>h</block><anyOrder><block>i</block><block>j</block></anyOrder></anyOrder></parsons>"'
             - 'after the load: unexpected warning doenet-w0256 at "<parsons><shortDescription>d</shortDescription><block>k</block><anyOrder><block>l</block><block>m</block><block distractor>n</block></anyOrder></parsons>"'
             - 'after the load: unexpected warning doenet-w0107 at "<parsons><shortDescription>e</shortDescription><block>o</block><p>x</p><block>p</block></parsons>"'
+```
+
+```yaml case
+name: rendered and asList on an anyOrder are unknown attributes, and its blocks stay in the problem
+doenetML: |
+    <parsons name="p"><shortDescription>d</shortDescription><block>a</block><anyOrder rendered="false"><block>b</block><block>c</block></anyOrder><anyOrder asList="false"><block>d</block><block>e</block></anyOrder></parsons>
+    <p name="n">$p.numBlocks</p>
+expect:
+    showsOf: [{ name: n, shows: "5" }]
+    diagnostics: [{ level: error, marks: 'rendered="false"' }, { level: error, marks: 'asList="false"' }]
+expectedFailures:
+    js:
+        ref: "#5886"
+        reason: "an <anyOrder> is made as a <group>, so rendered takes its blocks out and asList is accepted"
+        fails:
+            - "after the load: n shows"
+            - 'after the load: no error at "rendered=\"false\""'
+            - 'after the load: no error at "asList=\"false\""'
 ```
 
 ```yaml case

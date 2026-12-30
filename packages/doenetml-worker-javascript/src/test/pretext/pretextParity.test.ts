@@ -1,10 +1,11 @@
 /**
  * PreTeXt export through the core API (ADR 0120, migration step 10): each
  * docs example, exported from the current core's flat DAST and from the
- * core API's (`fromApiTree`), gives the same PreTeXt. Each side runs
- * the document as its export does: the current core on the source
+ * core API's (`fromApiTree`), gives the same PreTeXt. The API runs the
+ * document as the export does, with its draw flags. The current core, which
+ * the export no longer runs, has no such flags, so it runs the source
  * rewritten by `preprocessDastForPretext` (a graph then carries the core's
- * own PreFigure XML), the API with the export's draw flags. The renderers are
+ * own PreFigure XML). The renderers are
  * ported to the API's flat DAST one difference at a time; the examples
  * that still differ are listed in `knownDifferences/`, one JSON file per
  * docs page, each with the
@@ -23,9 +24,9 @@ import path from "node:path";
 import { toXml } from "xast-util-to-xml";
 import { renderFlatDastToPretext } from "../../../../doenetml-to-pretext/src/utils/pretext/render-to-pretext";
 import { fromApiTree } from "../../../../doenetml-to-pretext/src/utils/pretext/api-flat-dast";
-import { preprocessDastForPretext } from "../../../../doenetml-to-pretext/src/utils/pretext/preprocess-dast";
 import { lezerToDast, toXml as dastToXml } from "@doenet/parser";
 import { loadCore, type DoenetCore } from "../../../../doenetml-core/src";
+import { preprocessDastForPretext } from "./preprocessDast";
 import { headlessFactory } from "../utils/headless-cores";
 import { loadPages, writePages } from "../docsExamples/knownFailures/load";
 import {
@@ -50,17 +51,17 @@ const FLAGS = {
 
 /** The flags the export gives the core API besides (`apiFlags` of
  * doenetml-to-pretext): every graph drawn with PreFigure and every step of
- * a cascade shown, in place of the JS export's rewrite of the source. */
+ * a cascade shown, in place of the rewrite of the JS side's source. */
 const API_FLAGS = {
     ...FLAGS,
     graphRenderer: "prefigure",
     revealCascades: true,
 } as const;
 
-/** `source` as the JS core's export runs it: rewritten by
+/** `source` as the JS side of the comparison runs it: rewritten by
  * `preprocessDastForPretext`, so each graph is drawn with PreFigure (its
  * own `prefigureXML`) and each cascade shows every step. */
-function asTheJsExportRunsIt(source: string): string {
+function asTheJsSideRunsIt(source: string): string {
     return dastToXml(preprocessDastForPretext(lezerToDast(source)));
 }
 
@@ -118,7 +119,7 @@ async function throughCurrent(source: string): Promise<string> {
     const js = await (
         await headlessFactory("js")
     ).create({
-        doenetML: asTheJsExportRunsIt(source),
+        doenetML: asTheJsSideRunsIt(source),
         variantIndex: 1,
         flags: FLAGS,
     });

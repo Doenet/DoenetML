@@ -32,7 +32,7 @@ if (argv.input == null && argv.fileInput == null) {
 const input: string = argv.input ?? fs.readFileSync(argv.fileInput, "utf8");
 
 // Do the actual processing
-// We run web worker in the browser via webdriverio so that we get full compatibility
+// We run core in the browser via webdriverio so that we get full compatibility
 (async () => {
     const browser = await remote({
         capabilities: {

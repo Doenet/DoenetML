@@ -8,12 +8,10 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import { loadCore, type DoenetCore } from "../../../../doenetml-core/src";
-
-// The worker bundle the JavaScript path boots, which the API path never
-// uses (and which needs a build).
-vi.mock("../../../../doenetml-to-pretext/src/index-inline-worker", () => ({}));
-const { DoenetMLToPretext, doenetMLToPretext } =
-    await import("../../../../doenetml-to-pretext/src/index");
+import {
+    DoenetMLToPretext,
+    doenetMLToPretext,
+} from "../../../../doenetml-to-pretext/src/index";
 
 const packages = path.resolve(import.meta.dirname, "../../../..");
 let cellsCore: DoenetCore;
@@ -27,7 +25,7 @@ beforeAll(async () => {
 });
 
 describe("PreTeXt export through the core API", () => {
-    it("exports a document the cells core computes, with no worker", async () => {
+    it("exports a document the cells core computes", async () => {
         const converter = new DoenetMLToPretext({ cellsCore });
         const pretext = await converter.convert(
             `<section><title>Sums</title>
@@ -38,7 +36,6 @@ describe("PreTeXt export through the core API", () => {
               </cascade>
             </section>`,
         );
-        expect(converter._worker).toBeNull();
         expect(pretext).toMatch(/^<\?xml version="1.0" encoding="UTF-8"\?>/);
         expect(pretext).toContain("<title>Sums</title>");
         expect(pretext).toContain("Two and three make 5; twice that is 10.");
