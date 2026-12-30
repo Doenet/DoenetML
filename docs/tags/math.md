@@ -1205,6 +1205,25 @@ expect:
 ```
 
 ```yaml case
+name: simplify from a boolean follows it
+principle: ATTRIBUTES-1.2
+doenetML: <booleanInput name="b"/><p name="p"><math simplify="$b">x+x</math></p>
+expect:
+    showsOf: [{ name: p, shows: "x + x" }]
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          showsOf: [{ name: p, shows: "2 x" }]
+    - do: setBoolean
+      name: b
+      value: false
+      expect:
+          showsOf: [{ name: p, shows: "x + x" }]
+```
+
+```yaml case
 name: a full simplify evaluates numbers exactly
 doenetML: |
     <p><math simplify>sqrt(40)</math>|<math simplify>i^2</math>|<math simplify>i^3</math>|<math simplify>(1+i)(1-i)</math>|<math simplify>4!</math>|<math simplify>binom(5,3)</math>|<math simplify>log(e)</math>|<math simplify>log10(10)</math>|<math simplify>|-1| + abs(-1)</math>|<math simplify>- ((q t)/(3 s ))</math></p>

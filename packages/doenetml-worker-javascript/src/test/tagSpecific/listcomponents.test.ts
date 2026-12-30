@@ -135,7 +135,7 @@ describe("List operator results as children @group4", async () => {
                     "2, 5, 9, 14, 19",
                 ],
                 ["1", "2", "＿ + 1", "2", "1", "＿", "2"],
-                ["0", "", "＿ + 1", "＿", "＿", "＿", ""],
+                ["0", "", "＿ + 1", "0", "0", "＿", ""],
                 ["2", "2, 3", "＿ + 1", "5", "2", "3", "2, 5"],
             ]) {
                 await updateMathInputValue({
@@ -188,7 +188,7 @@ describe("List operator results as children @group4", async () => {
             mPlus: "＿ + 1",
             t: "",
             num: "NaN",
-            pSum: "＿",
+            pSum: "0",
             pSumMore: "5",
             p: "[]",
         });

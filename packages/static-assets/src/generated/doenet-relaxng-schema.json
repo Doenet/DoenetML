@@ -125026,14 +125026,22 @@
                     "optional": true,
                     "type": [
                         "true",
-                        "false"
+                        "false",
+                        "full",
+                        "none",
+                        "positiveOnly",
+                        "negativeOnly"
                     ]
                 },
                 "displayYAxis": {
                     "optional": true,
                     "type": [
                         "true",
-                        "false"
+                        "false",
+                        "full",
+                        "none",
+                        "positiveOnly",
+                        "negativeOnly"
                     ]
                 },
                 "addControls": {
@@ -125686,20 +125694,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "displayXAxis",
-                    "type": "boolean",
-                    "isArray": false,
-                    "description": "Whether to display the x axis.",
-                    "fromAttribute": true
-                },
-                {
-                    "name": "displayYAxis",
-                    "type": "boolean",
-                    "isArray": false,
-                    "description": "Whether to display the y axis.",
-                    "fromAttribute": true
-                },
-                {
                     "name": "addControls",
                     "type": "text",
                     "isArray": false,
@@ -125916,6 +125910,18 @@
                     "type": "text",
                     "isArray": false,
                     "description": "The renderer actually used after resolving fallbacks."
+                },
+                {
+                    "name": "displayXAxis",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether any of the x axis is displayed."
+                },
+                {
+                    "name": "displayYAxis",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether any of the y axis is displayed."
                 },
                 {
                     "name": "displayXAxisTickLabels",
