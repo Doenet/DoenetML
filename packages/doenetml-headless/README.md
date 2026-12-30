@@ -28,9 +28,10 @@ So, in a result:
   the inputs as the state holds them. It counts `creditByAttempt`, and ignores
   the `maxNumAttempts` flag. **An answer that would not take a submission now
   keeps the credit the state says it has**: one submitted and not changed
-  since, one whose own `maxNumAttempts` is used up, and a disabled one. For
-  those, `credit` is `stored.creditAchieved`, the browser's claim, and is not
-  checked against the inputs.
+  since, one whose attempts are used up (by its own `maxNumAttempts` or, in a
+  section with `sectionWideCheckWork`, by the section's), and a disabled one.
+  For those, `credit` is `stored.creditAchieved`, the browser's claim, and is
+  not checked against the inputs.
 - `stored.creditAchieved` and `stored.numSubmissions` are what the state
   itself says. They are restored exactly as stored, so they are the browser's
   claim, shown beside `credit` for comparison and nothing more.
