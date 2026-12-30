@@ -107,21 +107,7 @@ async function resolveAllCopyTags(
     for (let round = 0; ; round++) {
         let core: Awaited<ReturnType<typeof createCoreForLookup>>;
         try {
-            try {
-                core = await createCoreForLookup({
-                    dast: lookupTree(tree),
-                    fetchExternalDoenetML,
-                });
-            } catch (e) {
-                // Standing a `<copy>` in for its reference can close a loop the
-                // document as written does not have: a `<copy source="t" />` inside `t`
-                // is inert, but `$t` there is circular. Then the document as written
-                // is still worth loading, for every other copy's sake.
-                core = await createCoreForLookup({
-                    dast: tree,
-                    fetchExternalDoenetML,
-                });
-            }
+            core = await loadForLookup(tree, context, fetchExternalDoenetML);
         } catch (e) {
             if (round > 0) {
                 // The previous round's document loaded, but this round's conversions can
@@ -166,6 +152,37 @@ async function resolveAllCopyTags(
                 source: "v06-to-v07",
             },
         );
+    }
+}
+
+/**
+ * Load `tree`, with its `<copy>` tags stood in for by {@link lookupTree}.
+ */
+async function loadForLookup(
+    tree: DastRoot,
+    context: AssignNamesContext,
+    fetchExternalDoenetML: FetchExternalDoenetML | undefined,
+) {
+    try {
+        const core = await createCoreForLookup({
+            dast: lookupTree(tree),
+            fetchExternalDoenetML,
+        });
+        const miscounted = await miscountedCopies(core, tree, context);
+        if (miscounted.size === 0) {
+            return core;
+        }
+        await core.dispose();
+        return await createCoreForLookup({
+            dast: lookupTree(tree, miscounted),
+            fetchExternalDoenetML,
+        });
+    } catch (e) {
+        // Standing a `<copy>` in for its reference can close a loop the
+        // document as written does not have: a `<copy source="t" />` inside `t`
+        // is inert, but `$t` there is circular. Then the document as written
+        // is still worth loading, for every other copy's sake.
+        return await createCoreForLookup({ dast: tree, fetchExternalDoenetML });
     }
 }
 
@@ -489,22 +506,16 @@ function copyReference(
  * left, as anything copying it has to see the type it will really have, and only
  * converting it says that.
  *
- * A copy of a whole composite is left too. It becomes one element, `<sequence
- * extend="$s" />`, which counts as one when a reference indexes the group or option that
- * holds it, while the plain `$s` counts once for each value. With `$s` standing in,
- * `$g[2]` would be typed as the second value rather than as what follows the copy.
+ * The copies in `leave`, nodes of `tree`, are left too: see {@link miscountedCopies}.
  */
-function lookupTree(tree: DastRoot): DastRoot {
-    const clone = structuredClone(tree);
-    const namesComposite = compositeFinder(clone);
+function lookupTree(
+    tree: DastRoot,
+    leave: Set<DastElement> = new Set(),
+): DastRoot {
+    // Cloned together, so that the nodes to leave are still nodes of the tree.
+    const { clone, left } = structuredClone({ clone: tree, left: leave });
     replaceNode(clone, (node) => {
-        if (
-            !isDastElement(node) ||
-            node.name !== "copy" ||
-            Object.keys(node.attributes).some(
-                (key) => key.toLowerCase() === "name",
-            )
-        ) {
+        if (!isDastElement(node) || !isUnnamedCopy(node) || left.has(node)) {
             return;
         }
         const reference = copyReference(node);
@@ -512,58 +523,81 @@ function lookupTree(tree: DastRoot): DastRoot {
             return;
         }
         const bare = reference.referentName.replace(/^\$/, "");
-        let path: DastMacroPathPart[];
         try {
-            path = parseReferencePath(bare);
+            return {
+                type: "macro",
+                path: parseReferencePath(bare),
+                attributes: {},
+            } satisfies DastMacro;
         } catch (e) {
             return;
         }
-        if (namesComposite(path)) {
-            return;
-        }
-        return { type: "macro", path, attributes: {} } satisfies DastMacro;
     });
     return clone;
 }
 
+function isUnnamedCopy(node: DastElement) {
+    return (
+        node.name === "copy" &&
+        !Object.keys(node.attributes).some(
+            (key) => key.toLowerCase() === "name",
+        )
+    );
+}
+
 /**
- * A function saying whether a path names a composite element of `tree`, or, with literal
- * indices, a piece of one. A path that goes on to a prop does not. Neither does one with
- * a dynamic index: a copy with one is never converted, so leaving it would keep whatever
- * holds it from ever being typed.
+ * The copies of a composite, or of a composite piece of one, that {@link lookupTree}
+ * replaced with a plain reference in what `core` loaded. Such a copy becomes one element,
+ * `<sequence extend="$s" />`, which counts as one when a reference indexes the group or
+ * option that holds it, while the plain `$s` counts once for each value. With `$s`
+ * standing in, `$g[2]` would be typed as the second value rather than as what follows the
+ * copy. If no copy has an index, nothing is counted, and none is returned.
  */
-function compositeFinder(
+async function miscountedCopies(
+    core: Awaited<ReturnType<typeof createCoreForLookup>>,
     tree: DastRoot,
-): (path: DastMacroPathPart[]) => boolean {
-    const nameOf = (node: DastElement) =>
-        toXml(node.attributes["name"]?.children).trim();
-    const composites: { name: string; ancestorNames: string[] }[] = [];
+    context: AssignNamesContext,
+): Promise<Set<DastElement>> {
+    const miscounted = new Set<DastElement>();
+    const standIns: {
+        node: DastElement;
+        parents: DastElement[];
+        referentName: string;
+    }[] = [];
+    let anyIndexed = false;
     visit(tree, (node, info) => {
-        if (isDastElement(node) && isCompositeComponentType(node.name)) {
-            const name = nameOf(node);
-            if (name) {
-                composites.push({
-                    name,
-                    ancestorNames: info.parents
-                        .filter((parent) => isDastElement(parent))
-                        .map(nameOf),
-                });
-            }
+        if (!isDastElement(node) || node.name !== "copy") {
+            return;
+        }
+        const referentName = copyReference(node)?.referentName;
+        if (!referentName) {
+            return;
+        }
+        anyIndexed ||= referentName.includes("[");
+        if (isUnnamedCopy(node)) {
+            const parents = info.parents as DastElement[];
+            standIns.push({ node, parents, referentName });
         }
     });
-    return (path) => {
-        const last = path[path.length - 1];
-        return (
-            hasOnlyLiteralIndices(path) &&
-            composites.some(
-                ({ name, ancestorNames }) =>
-                    name === last.name &&
-                    path
-                        .slice(0, -1)
-                        .every((part) => ancestorNames.includes(part.name)),
-            )
-        );
-    };
+    if (!anyIndexed) {
+        return miscounted;
+    }
+    for (const { node, parents, referentName } of standIns) {
+        try {
+            const { componentType } = await findReferentType(
+                core,
+                referentName,
+                parents,
+                context,
+            );
+            if (isCompositeComponentType(componentType)) {
+                miscounted.add(node);
+            }
+        } catch (e) {
+            // With no type yet, it does not convert in this round either.
+        }
+    }
+    return miscounted;
 }
 
 /**

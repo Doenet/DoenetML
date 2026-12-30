@@ -342,6 +342,20 @@ describe("external content references", () => {
         );
     });
 
+    it("converts the other copies when the host's function throws at once", async () => {
+        const { xml } = await updateSyntaxFromV06toV07(
+            `<copy uri="doenet:cid=abc" x="1" /><copy source="k" /><math name="k">1</math>`,
+            {
+                fetchExternalDoenetML: (uri) => {
+                    throw Error(`No document "${uri}"`);
+                },
+            },
+        );
+        expect(xml).toEqual(
+            `<module copy="doenet:cid=abc" x="1" /><math extend="$k" /><math name="k">1</math>`,
+        );
+    });
+
     it("falls back to a module when the external document cannot be loaded", async () => {
         let result = await convert(
             `<copy uri="doenet:activityId=missing" vmin="1" />`,

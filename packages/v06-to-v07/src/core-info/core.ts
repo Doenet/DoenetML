@@ -105,7 +105,9 @@ export async function createCoreForLookup({
         let expanded = structuredClone(dast);
         if (fetchExternalDoenetML) {
             expanded = await expandExternalReferences(expanded, (uri) => {
-                const fetched = fetchExternalDoenetML(uri);
+                // `async`, so that a host's function that throws, or returns something
+                // other than a full promise, is one more document that failed or loaded.
+                const fetched = (async () => fetchExternalDoenetML(uri))();
                 // The documents are awaited one at a time. Until its turn comes, a
                 // failure is not unhandled, which would end a Node process.
                 fetched.catch(() => {});

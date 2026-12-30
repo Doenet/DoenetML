@@ -2275,6 +2275,28 @@ describe("regressions found by the second review pass", () => {
         expect(res.vfile.messages).toEqual([]);
     });
 
+    it("finds the composites a copy names as v0.7 does", async () => {
+        // Through a section that copies the one holding the sequence.
+        source = `<section name="a" newNamespace><sequence name="s" to="3" /></section><section name="b" copySource="a" /><group name="g"><copy source="b/s" /><text>t</text></group><copy source="g" componentIndex="2" />`;
+        let res = await updateSyntaxFromV06toV07(source);
+        expect(res.xml).toContain(
+            `<sequence extend="$b.s" /><text>t</text></group><text extend="$g[2]" />`,
+        );
+        expect(res.vfile.messages).toEqual([]);
+
+        // By the name v0.6 gave it.
+        source = `<sequence to="3" /><group><copy source="_sequence1" /><text>t</text></group><copy source="_group1" componentIndex="2" />`;
+        res = await updateSyntaxFromV06toV07(source);
+        expect(res.xml).toContain(`<text extend="$_group1[2]" />`);
+        expect(res.vfile.messages).toEqual([]);
+
+        // A name that is a composite's in another section only: what holds the copy is
+        // still typed, although the copy itself is not.
+        source = `<section name="a" newNamespace><sequence name="s" to="3" /></section><section name="b" newNamespace><math name="s">x</math><math name="q"><copy source="s" /></math></section><copy source="b/q" /><copy source="b" componentIndex="1" />`;
+        res = await updateSyntaxFromV06toV07(source);
+        expect(res.xml).toContain(`<math extend="$b.q" />`);
+    });
+
     it("types a copy of what holds a copy of a composite", async () => {
         source = `<sequence name="s" to="3" /><math name="m"><copy source="s" componentIndex="2" /></math><copy source="m" />`;
         let res = await updateSyntaxFromV06toV07(source);
