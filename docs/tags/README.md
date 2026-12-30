@@ -391,8 +391,8 @@ source.
   a label, an input, a button, an image), an `<angle>`, a `<pegboard>`, a `<slopeField>`, a
   `<vectorField>`, a `<cobwebPolyline>`, and an `<equilibriumPoint>`, an `<equilibriumLine>` and an
   `<equilibriumCurve>`, each as the point, line or curve it is drawn as. A graph drawn in a graph is described by its kind alone, and an off-graph indicator isn't
-  described. A graph's tick scale factors and its controls (`addControls`) aren't described. Grading
-  isn't checked yet.
+  described. A graph's tick scale factors aren't described. A few fields are read on their own, in a graph or not
+  (`clickable`, `values`, `link`, a graph's `controls`, …), as the principles' README lists them. Grading isn't checked yet.
 - `renders` reads what a core sends. A vertex or an endpoint with a coordinate that is blank or
   isn't a number (`(a,4)`) isn't drawn; it is sent with `null` for that coordinate and the other
   kept (`[null, 4]`), as a point's `coords` are. The JavaScript core sends such a vertex of a
@@ -528,8 +528,6 @@ The features of the case format a row may name, as `open: needs a format feature
   `shortDescription.math`); the rows that still name this wait on what no spec states yet, not on
   the format.
 - `a drag with a third coordinate`: a drag that gives a point a `z`.
-- `a spreadsheet's column widths`: the width each column of a spreadsheet is drawn with, which `renders`
-  reads for a tabular alone.
 - `a drag of an <endpoint>`: a drag step for that tag, which today drags only a `<point>` and the
   other objects it lists.
 - `a renders field`: a field of a drawn component's description that `renders` doesn't compare yet.
@@ -538,8 +536,6 @@ The features of the case format a row may name, as `open: needs a format feature
   which no renderer sends (a reader drags a ray whole).
 - `a step that opens a hint`: opening a `<hint>`, as a reader does, which its `open` reports and a
   read-only document still allows.
-- `how a value is typeset`: whether a value is drawn as text or typeset as a math, which `shows`
-  reads alike.
 - `a step for <matrixInput>`: entering a matrix input's entries.
 - `a step that drags a point a circle goes through`: a reader's drag of one of a circle's `through` points
   by itself, which turns or resizes the circle.
@@ -559,8 +555,6 @@ The features of the case format a row may name, as `open: needs a format feature
   README, "A name for what a graph draws"); most rows that still name this
   have an entry drawn outside a graph, by its list, which nothing reaches; those with one in a graph wait on another feature
   they name, and are to be screened again.
-- `the style of a value outside a graph`: the text color a value drawn outside a graph takes
-  from its `styleNumber`, and how it is drawn (its `renderMode`), which `shows` doesn't read.
 - `a check of a value's type`: which type a value has where nothing shown or read tells it
   apart (a number typed `math`), which a reference check compares by value.
 - `a document at a URI`: a document that another one copies by its URI (`copy="doenet:abc"`), which a case
@@ -593,9 +587,9 @@ The features of the case format a row may name, as `open: needs a format feature
   made `readOnly` after the reader worked in it); a case's `flags` are the same at every load.
 - `a drag of a <boolean> in a graph`: a drag of a `<boolean>` drawn in a graph, by its anchor,
   which the `drag` step doesn't take.
-- `a click on a text, or on a bare reference`: a click on a `<text>`, a math, a number, an interval, a label, an image or a
-  vector, as the `click` step takes only buttons, points and shapes; or on what a bare reference draws outside a graph,
-  which has no name for a step to give (in a graph, `g/point[2]` names it).
+- `a click on a text, or on a bare reference`: a click on a math, an interval or a vector, which the `click`
+  step doesn't take; or on what a bare reference draws outside a graph, which has no name for a step to give
+  (in a graph, `g/point[2]` names it).
 - `the whitespace between a container's children`: a space written between two children of a
   container that has no `text` to read (a `<blockQuote>`), which the core sends the renderer as a
   string between them; `shows` reads whitespace alike, space or none, and no `renders` field

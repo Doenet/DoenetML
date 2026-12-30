@@ -1708,6 +1708,29 @@ expectedFailures:
 ```
 
 ```yaml case
+name: each entry of a list is drawn as its type is, a number, a text and a boolean as text and a math typeset
+doenetML: |
+    <p name="p"><list type="number"><number displayDigits="1">3.14</number> 4</list> <list type="text">a b</list> <list type="boolean">true</list> <list type="math">x y</list> <list type="interval">(1,2)</list></p>
+    <p name="q"><list type="number" name="l"><number hide>1</number> 2</list>, $l, $l[2]</p><p name="r"><group displayWithCommas><number hide>1</number><number>2</number></group></p>
+expect:
+    showsOf: [{ name: p, shows: "3, 4 a, b true x, y ( 1, 2 )" }]
+    renders: { p: { values: [text, text, text, text, text, inline, inline, inline] }, q: { values: [text, text, text] }, r: { values: [text] } }
+expectedFailures:
+    js:
+        ref: "#2845"
+        reason: "it has no displayWithCommas, only asList"
+        fails:
+            - 'after the load: unexpected error doenet-e0004 at "displayWithCommas"'
+```
+
+```yaml case
+name: a list operator's results are drawn as numbers where it picks places and as maths where it adds
+# Pinning: that a total is typeset as a math and a place is text; no principle decides, and both cores agree.
+doenetML: <p name="p"><sortIndices>30 10 20</sortIndices></p><p name="q"><cumulativeSum>1 2</cumulativeSum></p>
+expect: { renders: { p: { values: [text, text, text] }, q: { values: [inline, inline] } } }
+```
+
+```yaml case
 principle: [LISTS-1.2, NAMES-1.7]
 name: a value typed into an entry that extends another entry of its list goes to that one, and both follow
 doenetML: |
@@ -16856,6 +16879,193 @@ doenetML: |
     <p name="p">$pl</p>
 expect:
     shows: "[graph: point, point] [graph: point, point] (1, 2), (5, 6)"
+```
+
+```yaml case
+name: "an entry is drawn in its source's color and typeset as it is; one whose source has none takes its list's, or that of where the list is, which a reference to it elsewhere doesn't take"
+principle: INHERITANCE-2.4
+doenetML: |
+    <setup><styleDefinition styleNumber="2" textColor="red"/><styleDefinition styleNumber="3" textColor="green"/></setup>
+    <section name="s"><number styleNumber="3">4</number> <number>1</number> <math styleNumber="3" renderMode="display">x</math></section>
+    <p name="a" styleNumber="2"><collect componentType="number" from="$s" name="c"/></p><p name="b"><collect componentType="number" from="$s" styleNumber="2"/></p><p name="d"><collect componentType="math" from="$s" name="m"/></p>
+    <p name="e" styleNumber="2"><sort name="o"><number styleNumber="3">2</number><number>1</number></sort></p><p name="f" styleNumber="2"><shuffle><number styleNumber="3">2</number></shuffle></p>
+    <p name="g">$c[1] $c[2] $o[1] $o[2] $m[1]</p><p name="h"><number extend="$c[1]"/> <number extend="$c[2]"/> <math extend="$m[1]"/></p>
+expect:
+    renders:
+        a: { values: [{ textColor: green }, { textColor: red }] }
+        b: { values: [{ textColor: green }, { textColor: red }] }
+        d: { values: [{ as: display, textColor: green }] }
+        e: { values: [{ textColor: red }, { textColor: green }] }
+        f: { values: [{ textColor: green }] }
+        g: { values: [{ textColor: green }, { textColor: black }, { textColor: black }, { textColor: green }, { as: display, textColor: green }] }
+        h: { values: [{ textColor: green }, { textColor: black }, { as: display, textColor: green }] }
+expectedFailures:
+    js:
+        ref: "#5783, #5813"
+        reason: "a reference to an entry takes the color of the paragraph its list is in, and one to a displayed entry is in the line"
+        fails:
+            - 'after the load: renders g: values'
+            - 'after the load: renders h: values'
+    cells:
+        ref: "#5811"
+        reason: "a sort's or a shuffle's entries aren't in their own colors, and a collect's don't take its"
+        fails:
+            - 'after the load: renders e: values'
+            - 'after the load: renders f: values'
+            - 'after the load: renders g: values'
+```
+
+```yaml case
+name: a shuffle or a sort of a collect, a sort of its entries and a collect of what a collect draws have their sources' colors, and hide="false" on a collect shows no hidden one
+doenetML: |
+    <setup><styleDefinition styleNumber="2" textColor="red"/><styleDefinition styleNumber="3" textColor="green"/></setup>
+    <booleanInput name="h" prefill="true"/><section name="s"><number hide="$h">3</number> <number styleNumber="3">4</number> <number>7</number></section><section name="t"><number hide>3</number> <number styleNumber="3">4</number></section>
+    <collect componentType="number" from="$s" name="c"/><collect componentType="number" from="$s" name="d" hide="false"/><collect componentType="number" from="$t" name="u"/><section name="v"><p><collect componentType="number" from="$s" hide="false"/></p></section>
+    <p name="a"><shuffle>$u</shuffle></p><p name="b"><sort>$d</sort></p><p name="e"><sort>$c[3] $c[2]</sort></p><p name="f"><collect componentType="number" from="$v"/></p><p name="g" styleNumber="2"><number extend="$c[2]"/> <number extend="$c[3]"/></p>
+expect:
+    renders:
+        a: { values: [{ textColor: green }] }
+        b: { values: [{ textColor: green }, { textColor: black }] }
+        e: { values: [{ textColor: green }, { textColor: black }] }
+        f: { values: [{ textColor: green }, { textColor: black }] }
+        g: { values: [{ textColor: green }, { textColor: red }] }
+steps:
+    - do: setBoolean
+      name: h
+      value: false
+      expect: { renders: { b: { values: [{ textColor: black }, { textColor: green }, { textColor: black }] }, f: { values: [{ textColor: black }, { textColor: green }, { textColor: black }] } } }
+expectedFailures:
+    cells:
+        ref: "#5811"
+        reason: "a sort's or a shuffle's entries aren't in their own colors"
+        fails:
+            - 'after the load: renders a: values'
+            - 'after the load: renders b: values'
+            - 'after the load: renders e: values'
+            - 'after step 1 (setBoolean): renders b: values'
+```
+
+```yaml case
+name: a displayed math that is an entry is displayed in the list, by a reference to the list or to it, and by an extend of it
+doenetML: |
+    <p name="a"><list type="math" name="l"><math renderMode="display">x</math></list></p><p name="b">$l</p><p name="d">$l[1]</p><p name="e"><math extend="$l[1]"/></p>
+    <section name="s"><math renderMode="display">y</math></section><p name="f"><collect componentType="math" from="$s" name="c"/></p><p name="g">$c</p><p name="h">$c[1]</p><p name="i"><math extend="$c[1]"/></p>
+expect: { renders: { a: { values: [display] }, b: { values: [display] }, d: { values: [display] }, e: { values: [display] }, f: { values: [display] }, g: { values: [display] }, h: { values: [display] }, i: { values: [display] } } }
+expectedFailures:
+    js:
+        ref: "#5813"
+        reason: "a list's math is in the line, in the list and by reference, and so is a reference to a collect's entry"
+        fails:
+            - 'after the load: renders a: values'
+            - 'after the load: renders b: values'
+            - 'after the load: renders d: values'
+            - 'after the load: renders e: values'
+            - 'after the load: renders h: values'
+    cells:
+        ref: "#5813"
+        reason: "a list's math is in the line by a reference to the list or the entry, and by an extend"
+        fails:
+            - 'after the load: renders b: values'
+            - 'after the load: renders d: values'
+            - 'after the load: renders e: values'
+```
+
+```yaml case
+name: an entry of a list is drawn in its own color, or in the list's, which follows a change
+doenetML: |
+    <setup><styleDefinition styleNumber="2" textColor="red"/><styleDefinition styleNumber="3" textColor="green"/></setup>
+    <mathInput name="n" prefill="2"/><p name="a"><list type="math" styleNumber="2" name="l"><math styleNumber="3">x</math> y</list></p><p name="b"><list type="math"><math styleNumber="3">x</math> y</list></p>
+    <p name="c"><list type="number" styleNumber="$n"><number styleNumber="3">5</number> 6</list></p><p name="d">$l[1] $l[2] <math extend="$l[1]"/> <math extend="$l[2]"/></p>
+expect:
+    renders:
+        a: { values: [{ textColor: green }, { textColor: red }] }
+        b: { values: [{ textColor: green }, { textColor: black }] }
+        c: { values: [{ textColor: green }, { textColor: red }] }
+        d: { values: [{ textColor: green }, { textColor: red }, { textColor: green }, { textColor: red }] }
+steps:
+    - { do: typeMath, name: n, value: "0", expect: { renders: { c: { values: [{ textColor: green }, { textColor: black }] } } } }
+expectedFailures:
+    cells:
+        ref: "#5811, #5172"
+        reason: "the list's color isn't its entries', and a reference to one has none"
+        fails:
+            - 'after the load: renders a: values'
+            - 'after the load: renders d: values'
+```
+
+```yaml case
+name: a copy of a collect, a sort or a shuffle, and of what holds one, draws its entries in its sources' colors
+doenetML: |
+    <setup><styleDefinition styleNumber="2" textColor="red"/><styleDefinition styleNumber="3" textColor="green"/></setup>
+    <booleanInput name="h"/><section name="s"><number hide="$h">3</number> <number styleNumber="3">4</number> <math renderMode="display">x</math></section>
+    <p name="a"><collect componentType="number" from="$s" name="c"/> <collect componentType="math" from="$s" name="m"/></p><p name="p"><sort name="o"><number hide="$h">9</number><number styleNumber="3">2</number></sort></p>
+    <p name="b"><collect copy="$c"/> <collect copy="$m"/></p><p name="d"><sort copy="$o"/></p><p name="q" extend="$p"/><p name="e" copy="$q"/>
+expect:
+    renders:
+        b: { values: [{ textColor: black }, { textColor: green }, { as: display, textColor: black }] }
+        d: { values: [{ textColor: green }, { textColor: black }] }
+        e: { values: [{ textColor: green }, { textColor: black }] }
+steps:
+    - do: setBoolean
+      name: h
+      value: true
+      expect: { renders: { b: { values: [{ textColor: green }, { as: display, textColor: black }] }, d: { values: [{ textColor: green }] }, e: { values: [{ textColor: green }] } } }
+expectedFailures:
+    cells:
+        ref: "#5811"
+        reason: "a copy of a sort has no colors"
+        fails:
+            - 'after the load: renders d: values'
+            - 'after the load: renders e: values'
+            - 'after step 1 (setBoolean): renders d: values'
+            - 'after step 1 (setBoolean): renders e: values'
+```
+
+```yaml case
+name: a copy of a shuffle, of a repeat or of an extend that holds a collect draws its entries in their sources' colors, and an entry of a copy passes a change back
+doenetML: |
+    <setup><styleDefinition styleNumber="3" textColor="green"/></setup>
+    <mathInput name="m" prefill="7"/><section name="s"><number hide>3</number> <number styleNumber="3">4</number> <number>$m</number></section><shuffle name="o"><number styleNumber="3">5</number><number hide>6</number></shuffle>
+    <p name="a"><shuffle copy="$o"/></p><repeatForSequence length="1" name="r"><p name="q"><collect componentType="number" from="$s"/></p></repeatForSequence><repeatForSequence copy="$r" name="t"/>
+    <section name="u"><p name="q"><collect componentType="number" from="$s" name="c"/></p></section><section extend="$u" name="v"/><section copy="$v" name="w"/><mathInput name="i" bindValueTo="$w.c[3]"/>
+expect:
+    renders:
+        a: { values: [{ textColor: green }] }
+        t[1].q: { values: [{ textColor: green }, { textColor: black }] }
+        w.q: { values: [{ textColor: green }, { textColor: black }] }
+steps:
+    - do: typeMath
+      name: i
+      value: "8"
+      expect: { showsOf: [{ name: "u.q", shows: "4, 8" }, { name: "t[1].q", shows: "4, 8" }, { name: "w.q", shows: "4, 8" }], renders: { w.q: { values: [{ textColor: green }, { textColor: black }] } } }
+    - { do: reload, expect: { showsOf: [{ name: "w.q", shows: "4, 8" }], renders: { w.q: { values: [{ textColor: green }, { textColor: black }] } } } }
+expectedFailures:
+    cells:
+        ref: "#5811"
+        reason: "a copy of a shuffle has no colors"
+        fails:
+            - 'after the load: renders a: values'
+```
+
+```yaml case
+name: a sort of a collect or of a sort draws no entry whose source is hidden, and the rest in their sources' colors
+doenetML: |
+    <setup><styleDefinition styleNumber="2" textColor="red"/><styleDefinition styleNumber="3" textColor="green"/></setup>
+    <booleanInput name="h" prefill="true"/><section name="s"><number hide="$h">3</number> <number styleNumber="2">1</number> <number>2</number></section><collect componentType="number" from="$s" name="c"/>
+    <p name="a"><sort>$c</sort></p><p name="b"><sort><sort><number hide="$h">9</number><number styleNumber="3">8</number></sort><number>4</number></sort></p>
+expect:
+    renders: { a: { values: [{ textColor: red }, { textColor: black }] }, b: { values: [{ textColor: black }, { textColor: green }] } }
+steps:
+    - { do: setBoolean, name: h, value: false, expect: { renders: { a: { values: [{ textColor: red }, { textColor: black }, { textColor: black }] }, b: { values: [{ textColor: black }, { textColor: green }, { textColor: black }] } } } }
+expectedFailures:
+    cells:
+        ref: "#5811"
+        reason: "a sort's entries have no colors"
+        fails:
+            - 'after the load: renders a: values'
+            - 'after the load: renders b: values'
+            - 'after step 1 (setBoolean): renders a: values'
+            - 'after step 1 (setBoolean): renders b: values'
 ```
 
 ```yaml case

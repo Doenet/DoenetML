@@ -1621,8 +1621,9 @@ export function describeLegend(props: Record<string, any>): LegendDescription {
  * another kind, by their kind: the JavaScript core's `<endpoint>` and
  * `<equilibriumPoint>`, drawn by the point's renderer, which the cells core
  * sends as points, and its `<bestFitLine>`, drawn by the line's renderer,
- * which the cells core sends as a line; and an `<equilibriumLine>` and an
- * `<equilibriumCurve>`, which both cores name for their tags and which the
+ * which the cells core sends as a line; its `<parabola>`, drawn by the
+ * curve's renderer, which the cells core sends as a curve; and an
+ * `<equilibriumLine>` and an `<equilibriumCurve>`, which both cores name for their tags and which the
  * line's and the curve's renderers draw. */
 const KIND_OF_ELEMENT: Record<string, string> = {
     endpoint: "point",
@@ -1630,6 +1631,7 @@ const KIND_OF_ELEMENT: Record<string, string> = {
     bestFitLine: "line",
     equilibriumLine: "line",
     equilibriumCurve: "curve",
+    parabola: "curve",
 };
 
 /** The kind of what `element` draws, the same on every core: its element's
