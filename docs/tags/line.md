@@ -70,6 +70,118 @@ expect:
         l: { points: [[1, 2], [3, 5]] }
 ```
 
+```yaml case
+principle: [NAMES-1.7, INTERACTION-1.3]
+name: a point of a line may read its own other coordinate, or the line's other point, before or after it, through the line's extend too, and a drag runs back through it
+doenetML: |
+    <graph>
+      <line name="a" through="(3,$a.points[1][1]) (4,5)"/><point name="A" extend="$a.points[1]"/>
+      <line name="b" through="(1,2) ($b.points[1][2],$b.points[1][1])"/><point name="B" extend="$b.points[2]"/>
+      <line name="c" through="(2$c.points[2][2]+1,2$c.points[2][1]+1) ($c.points[1][1]+1,1)"/><point name="C" extend="$c.points[1]"/><point name="D" extend="$c.points[2]"/>
+      <line name="d" through="(3,$e.points[1][1]) (4,5)"/>
+    </graph>
+    <graph><line name="e" extend="$d"/><point name="E" extend="$e.points[1]"/></graph>
+expect:
+    renders:
+        a: { points: [[3, 3], [4, 5]] }
+        b: { points: [[1, 2], [2, 1]] }
+        c: { points: [[3, 9], [4, 1]] }
+        e: { points: [[3, 3], [4, 5]] }
+steps:
+    # both coordinates write the first, whose write wins
+    - { do: drag, name: A, to: [7, 1], expect: { renders: { a: { points: [[7, 7], [4, 5]] } } } }
+    - { do: drag, name: a, to: [[8, 8], [5, 6]], expect: { renders: { a: { points: [[8, 8], [5, 6]] } } } }
+    - { do: drag, name: B, to: [4, 3], expect: { renders: { b: { points: [[3, 4], [4, 3]] } } } }
+    - { do: drag, name: C, to: [5, 7], expect: { renders: { c: { points: [[5, 13], [6, 2]] } } } }
+    - { do: drag, name: D, to: [0, -1], expect: { renders: { c: { points: [[-1, 1], [0, -1]] } } } }
+    - { do: drag, name: E, to: [7, 1], expect: { renders: { d: { points: [[7, 7], [4, 5]] }, e: { points: [[7, 7], [4, 5]] } } } }
+    - { do: drag, name: e, to: [[8, 8], [5, 6]], expect: { renders: { d: { points: [[8, 8], [5, 6]] } } } }
+```
+
+```yaml case
+principle: [NAMES-1.7, INTERACTION-1.2]
+name: three lines, each through a point of the next, are no cycle, and a drag of a line or a point moves the lines it is written from
+doenetML: |
+    <graph>
+      <line name="a" through="$Q (1,0)"/><line name="b" through="$R (3,2)"/><line name="c" through="$P (-1,4)"/>
+      <point name="P" extend="$a.points[2]"/><point name="Q" extend="$b.points[2]"/><point name="R" extend="$c.points[2]"/>
+    </graph>
+expect:
+    renders:
+        a: { points: [[3, 2], [1, 0]] }
+        b: { points: [[-1, 4], [3, 2]] }
+        c: { points: [[1, 0], [-1, 4]] }
+steps:
+    - { do: drag, name: Q, to: [4, 3], expect: { renders: { a: { points: [[4, 3], [1, 0]] }, b: { points: [[-1, 4], [4, 3]] } } } }
+    - { do: drag, name: a, to: [[5, 4], [2, 1]], expect: { renders: { a: { points: [[5, 4], [2, 1]] }, b: { points: [[-1, 4], [5, 4]] }, c: { points: [[2, 1], [-1, 4]] } } } }
+expectedFailures:
+    js:
+        ref: "#479"
+        reason: "the points extending the lines' points are a cycle"
+        fails:
+            - "after the load: renders a: it is drawn"
+            - "after the load: renders c: points"
+            - 'after the load: unexpected error doenet-e0005 at "$Q"'
+            - "after step 1 (drag): renders a: it is drawn"
+            - 'after step 1 (drag): unexpected error doenet-e0005 at "$Q"'
+            - "after step 2 (drag): Error: no drag for a <_error>"
+```
+
+```yaml case
+principle: [LISTS-2.2, line.defaults]
+name: a line through the points of a repeat follows it from none to two and back, the default filling in for a point that isn't there
+doenetML: |
+    <mathInput name="n" prefill="0"/><setup><sequence name="s" length="$n"/></setup>
+    <repeat name="r" for="$s" valueName="v" hide><point>($v+<math>0</math>,2$v+<math>0</math>)</point></repeat>
+    <graph><line name="l" through="$r"/></graph>
+expect:
+    renders: { l: { points: [[1, 0], [0, 0]] } }
+    diagnostics: [{ level: info, marks: 'length="$n"' }]
+steps:
+    - { do: typeMath, name: n, value: "1", expect: { renders: { l: { points: [[1, 2], [0, 0]] } } } }
+    - { do: typeMath, name: n, value: "2", expect: { renders: { l: { points: [[1, 2], [2, 4]] } } } }
+    - { do: drag, name: l, to: [[2, 3], [3, 5]], expect: { renders: { l: { points: [[2, 3], [3, 5]] } } } }
+    - { do: typeMath, name: n, value: "1", expect: { renders: { l: { points: [[2, 3], [0, 0]] } } } }
+    - { do: typeMath, name: n, value: "0", expect: { renders: { l: { points: [[1, 0], [0, 0]] } } } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#5777, #3798"
+        reason: "an arity error in place of the line, and no info at load where a reader could cause it"
+        fails:
+            - "after the load: renders l: it is not drawn"
+            - 'after the load: no info at "length=\"$n\""'
+            - 'after the load: unexpected error cells-arity-mismatch at "<line name=\"l\" through=\"$r\"/>"'
+            - "after step 1 (typeMath): renders l: it is not drawn"
+            - 'after step 1 (typeMath): no info at "length=\"$n\""'
+            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<line name=\"l\" through=\"$r\"/>"'
+            - "after step 2 (typeMath): renders l: it is not drawn"
+            - 'after step 2 (typeMath): no info at "length=\"$n\""'
+            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<line name=\"l\" through=\"$r\"/>"'
+            - "after step 3 (drag): Error: no drag for a <_error>"
+```
+
+```yaml case
+principle: NAMES-1.7
+name: a point of a line may read the line's other point by its x and y, as by an index, and is no cycle
+doenetML: <graph><line name="a" through="(1,2) ($a.points[1].y,$a.points[1].x)"/><line name="b" through="(3,$b.points[1].x) (4,5)"/></graph>
+expect:
+    renders: { a: { points: [[1, 2], [2, 1]] }, b: { points: [[3, 3], [4, 5]] } }
+expectedFailures:
+    js:
+        ref: "#5775"
+        reason: "`.x` of the line's own point is a cycle"
+        fails:
+            - "after the load: renders a: it is drawn"
+            - "after the load: renders b: it is drawn"
+            - 'after the load: unexpected error doenet-e0005 at "$a.points[1].y"'
+            - 'after the load: unexpected error doenet-e0005 at "$b.points[1].x"'
+```
+
 ### line.defaults: with fewer than two points, a slope or the origin fills in the rest
 
 **Statement.** A line always has two points to be drawn through. With nothing written, it is the
@@ -158,6 +270,78 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "slope=\"$mi\""'
+```
+
+```yaml case
+principle: [REFERENCES-1.5, REFERENCES-1.4]
+name: a slope or a point written on an extend of a line replaces or adds to its source's, and what it doesn't write it shares
+doenetML: |
+    <mathInput name="s" prefill="1"/><mathInput name="t" prefill="2"/>
+    <graph>
+      <line name="a" through="(-5,9)" slope="$s"/><line name="b" extend="$a" slope="$t"/><line name="c" extend="$b"/>
+      <line name="d" slope="$s"/><line name="e" extend="$d" slope="$t"/><line name="f" extend="$d" through="(-5,9)"/>
+      <line name="g" through="(-5,9)"/><line name="h" extend="$g" slope="$s"/>
+      <line name="i"/><line name="j" extend="$i" slope="$s"/>
+    </graph>
+expect:
+    renders: { g: { points: [[-5, 9], [0, 0]] }, i: { points: [[1, 0], [0, 0]] } }
+    references:
+        - { ref: "$a.slope", value: 1 }
+        - { ref: "$b.points[1]", value: "(-5,9)" }
+        - { ref: "$b.slope", value: 2 }
+        - { ref: "$c.slope", value: 2 }
+        - { ref: "$e.points[1]", value: "(0,0)" }
+        - { ref: "$e.slope", value: 2 }
+        - { ref: "$f.points[1]", value: "(-5,9)" }
+        - { ref: "$f.slope", value: 1 }
+        - { ref: "$h.points[1]", value: "(-5,9)" }
+        - { ref: "$h.slope", value: 1 }
+        - { ref: "$j.points[1]", value: "(0,0)" }
+        - { ref: "$j.slope", value: 1 }
+    diagnostics:
+        - { level: info, marks: 'slope="$s"' }
+        - { level: info, marks: 'slope="$t"' }
+        - { level: info, marks: 'slope="$s"' }
+        - { level: info, marks: 'slope="$t"' }
+        - { level: info, marks: 'slope="$s"' }
+        - { level: info, marks: 'slope="$s"' }
+steps:
+    - do: drag
+      name: c
+      to: [[1, 2], [1.4472135954999579, 2.8944271909999159]]
+      expect:
+          references:
+              - { ref: "$a.points[1]", value: "(1,2)" }
+              - { ref: "$a.slope", value: 1 }
+              - { ref: "$b.points[1]", value: "(1,2)" }
+              - { ref: "$b.slope", value: 2 }
+    - do: drag
+      name: h
+      to: [[3, 4], [3.7071067811865475, 4.7071067811865475]]
+      expect: { renders: { g: { points: [[3, 4], [0, 0]] } }, references: [{ ref: "$h.slope", value: 1 }] }
+    - do: typeMath
+      name: t
+      value: "-1"
+      expect:
+          references:
+              - { ref: "$a.slope", value: 1 }
+              - { ref: "$c.slope", value: -1 }
+              - { ref: "$c.points[1]", value: "(1,2)" }
+              - { ref: "$d.slope", value: 1 }
+              - { ref: "$e.slope", value: -1 }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "slope=\"$s\""'
+            - 'no info at "slope=\"$t\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "slope=\"$s\""'
+            - 'no info at "slope=\"$t\""'
 ```
 
 ### line.equation: a line written as an equation
@@ -1704,4 +1888,17 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "<line name=\"l\">y = $a x</line>"'
+```
+
+```yaml case
+principle: [INTERACTION-1.4, INTERACTION-1.3]
+name: a line through two points, one written from the other's coordinates, swapped and one more, follows a drag of either, and dragged whole takes the first point's write
+doenetML: |
+    <math name="a" hide simplify>$B.x+1</math>
+    <graph><point name="A">($B.y,$a)</point><point name="B">(5,3)</point><line name="l" through="$A $B"/></graph>
+expect:
+    renders: { l: { points: [[3, 6], [5, 3]] } }
+steps:
+    - { do: drag, name: A, to: [7, 9], expect: { renders: { l: { points: [[7, 9], [8, 7]] }, B: { coords: [8, 7] } } } }
+    - { do: drag, name: l, to: [[8, 11], [9, 9]], expect: { renders: { l: { points: [[8, 11], [10, 8]] }, B: { coords: [10, 8] } } } }
 ```

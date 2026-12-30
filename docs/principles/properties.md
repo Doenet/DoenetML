@@ -1057,6 +1057,29 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0106 at "$poly.VERTEX100000"'
 ```
 
+```yaml case
+name: an index from an input into a circle's through points, a line's points or a polyline's vertices follows it, a blank where it names nothing
+doenetML: |
+    <graph><circle name="c" through="(2,-3) (3,4) (-3,4)"/><line name="l" through="(5,6) (7,8)"/><polyline name="p" vertices="(1,2) (3,4) (5,6)"/></graph>
+    <mathInput name="n"/>
+    <p name="q">$c.throughPoints[$n] | $l.points[$n] | $p.vertices[$n]</p>
+    <p name="r">$c.throughPoints[2][$n] | $l.points[2][$n] | $p.vertices[2][$n]</p>
+expect:
+    showsOf: [{ name: q, shows: "＿ | ＿ | ＿" }, { name: r, shows: "＿ | ＿ | ＿" }]
+    diagnostics:
+        - { level: info, marks: "$c.throughPoints[$n]" }
+        - { level: info, marks: "$l.points[$n]" }
+        - { level: info, marks: "$p.vertices[$n]" }
+        - { level: info, marks: "$c.throughPoints[2][$n]" }
+        - { level: info, marks: "$l.points[2][$n]" }
+        - { level: info, marks: "$p.vertices[2][$n]" }
+steps:
+    - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: q, shows: "(2, -3) | (5, 6) | (1, 2)" }, { name: r, shows: "3 | 7 | 3" }] } }
+    - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: q, shows: "(3, 4) | (7, 8) | (3, 4)" }, { name: r, shows: "4 | 8 | 4" }] } }
+    - { do: typeMath, name: n, value: "3", expect: { showsOf: [{ name: q, shows: "(-3, 4) | ＿ | (5, 6)" }, { name: r, shows: "＿ | ＿ | ＿" }] } }
+    - { do: typeMath, name: n, value: "4", expect: { showsOf: [{ name: q, shows: "＿ | ＿ | ＿" }, { name: r, shows: "＿ | ＿ | ＿" }] } }
+```
+
 ### PROPERTIES-2.1: a property with an attribute's name is the attribute's value
 
 **Rule.** Where a tag has a property with the same name as one of its attributes, the property

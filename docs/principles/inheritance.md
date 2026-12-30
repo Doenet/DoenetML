@@ -2210,7 +2210,8 @@ the container it sits in), #3221 (the JavaScript core: `maxNumAttempts` and `dis
 don't pass from a container to the answers inside), #3313 (in the JavaScript core, a copy whose
 `styleNumber` becomes 0 through a reference takes style 1, not its source's, and is drawn in it),
 #4819 (the JavaScript core: a write to a `styleNumber` taken from the graph goes to the graph, and a
-0 is taken), #2825 (no error box after a tag with an attribute in error).
+0 is taken), #2825 (no error box after a tag with an attribute in error), #5780 (the cells core: a
+graphical object in a container of style 0 takes the style around that container).
 
 **Cases.**
 
@@ -3274,6 +3275,46 @@ steps:
     - { do: setBoolean, name: bg, value: false, expect: { showsOf: [{ name: p, shows: "false|false true true|(7,7) (8,8) (5,6)" }] } }
 ```
 
+```yaml case
+name: a style 0 on a group, a graph or a paragraph inside a styled container stops at a graphical object, which takes style 1, not the style around the 0
+doenetML: |
+    <div styleNumber="2"><p><group styleNumber="0"><point name="P"/> <text name="t">a</text></group></p><graph styleNumber="0"><point name="Q"/></graph><p styleNumber="0"><point name="R"/></p><p><group><point name="S"/></group></p></div>
+    <p name="p">$P.styleNumber $t.styleNumber $Q.styleNumber $R.styleNumber $S.styleNumber</p>
+expect: { showsOf: [{ name: p, shows: "1 0 1 1 2" }] }
+expectedFailures:
+    cells:
+        ref: "#5780"
+        reason: "it takes the style around the 0"
+        fails:
+            - "after the load: p shows"
+```
+
+```yaml case
+name: a label that appears as its text is typed is drawn in its object's style, and one whose styleNumber follows an input is drawn again in the new style
+doenetML: |
+    <textInput name="ti"/><mathInput name="mi" prefill="3"/>
+    <graph><point name="Q" styleNumber="2"><label>$ti</label></point><point name="R"><label styleNumber="$mi">R</label></point></graph>
+expect:
+    renders:
+        Q: { label: "", style: { markerColor: "#D4042D" } }
+        R: { style: { markerColor: "#1f5dff", labelColor: "#BE5A0E" } }
+    diagnostics: [{ level: info, marks: 'styleNumber="$mi"' }]
+steps:
+    - { do: typeText, name: ti, value: hi, expect: { renders: { Q: { label: hi, style: { markerColor: "#D4042D", labelColor: "#D4042D", labelColorDarkMode: "#FF7A7A" } } } } }
+    - { do: typeMath, name: mi, value: "2", expect: { renders: { R: { style: { markerColor: "#1f5dff", labelColor: "#D4042D" } } } } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something unusable, and nothing says so at load"
+        fails:
+            - 'no info at "styleNumber=\"$mi\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "styleNumber=\"$mi\""'
+```
+
 ### INHERITANCE-1.11: a graphical object is drawn in its style; a style attribute written on it overrides the style's
 
 **Rule.** A graphical object in a graph is drawn in its style, the one its `styleNumber` selects
@@ -3655,6 +3696,17 @@ expect:
             style: { labelColor: "#D4042D", labelColorDarkMode: "#F1466A" }
         d:
             style: { lineColor: "#1f5dff", lineWidth: 1, lineStyle: dotted }
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: a line's width isn't an attribute of a point, nor a marker's style one of a line
+doenetML: <graph><point name="P" lineWidth="3"/><line name="l" markerStyle="square"/></graph>
+expect:
+    renders: { P: { style: { markerStyle: circle } }, l: { style: { lineWidth: 4 } } }
+    diagnostics:
+        - { level: error, marks: lineWidth="3" }
+        - { level: error, marks: markerStyle="square" }
 ```
 
 ### INHERITANCE-1.13: words are drawn in their style's text color, a container's own words included
@@ -4043,7 +4095,7 @@ doenetML: |
     <graph>
       <line through="(0,0) (1,1)" name="l"/>
       <point name="p"/>
-      <circle name="c" filled/>
+      <circle name="c" filled/><circle name="h" filled fillStyle="horizontal"/><circle name="v" filled fillStyle="vertical"/><circle name="u"/>
       <regularPolygon name="r" numSides="5"/>
     </graph>
 expect:
@@ -4054,6 +4106,10 @@ expect:
         - { ref: $c.styleDescriptionWithNoun, value: filled blue circle with dots and a thick dashed red border }
         - { ref: $c.borderStyleDescription, value: thick dashed red }
         - { ref: $c.fillStyleDescription, value: blue dots }
+        - { ref: $h.styleDescriptionWithNoun, value: filled blue circle with horizontal lines and a thick dashed red border }
+        - { ref: $h.fillStyleDescription, value: blue horizontal lines }
+        - { ref: $v.fillStyleDescription, value: blue vertical lines }
+        - { ref: $u.fillStyleDescription, value: unfilled }
         - { ref: $r.styleDescriptionWithNoun, value: thick dashed red 5-sided regular polygon }
 ```
 
@@ -4193,7 +4249,7 @@ doenetML: |
       <point name="P" markerStyle="square"/><point name="Q" markerStyle="triangleUp"/>
       <point name="R" styleNumber="3" markerStyle="square"/><point name="S" styleNumber="3"/><point name="T" styleNumber="2" markerStyle="circle"/>
       <line name="l" lineWidth="1" through="(0,0) (1,1)"/><line name="m" lineStyle="dashed" through="(0,1) (1,2)"/>
-      <line name="n" styleNumber="7" through="(0,2) (1,3)"/><line name="o" styleNumber="7" lineWidth="1" through="(0,3) (1,4)"/>
+      <line name="n" styleNumber="7" through="(0,2) (1,3)"/><line name="o" styleNumber="7" lineWidth="1" through="(0,3) (1,4)"/><line name="q" styleNumber="7" lineWidth="2" through="(0,4) (1,5)"/>
     </graph>
 expect:
     references:
@@ -4206,6 +4262,7 @@ expect:
         - { ref: $m.styleDescription, value: thick dashed blue }
         - { ref: $n.styleDescription, value: hairline blue }
         - { ref: $o.styleDescription, value: thin blue }
+        - { ref: $q.styleDescription, value: blue }
 ```
 
 
@@ -4981,7 +5038,8 @@ better: a palette, by name, that the whole document is drawn in, and values for 
 marker color, a line color, a text color). These win over the author's `<stylePalette>` and
 `<styleDefinition>`s, in every section. A reader's palette replaces the document's styles: an
 authored `<stylePalette>` and every `<styleDefinition>` are set aside, and a style number past the
-palette's last style cycles back onto it; a palette name that isn't one is ignored. A reader's value
+palette's last style cycles back onto it; a palette name that isn't one is ignored, and so is a value for
+a key that isn't a style's. A reader's value
 replaces that one value of its style, on top of the reader's palette or, without one, of the
 author's styles; the values the reader doesn't give stay as they were, except that a color given for
 the light theme without its `…DarkMode` partner gives the dark theme one made from it, as an
@@ -5211,6 +5269,17 @@ steps:
 ```
 
 ---
+
+```yaml case
+# Pinning: no statement decides the exact dark-mode color made from a light one. Both cores agree.
+name: a reader's color with no dark-mode partner gives the dark theme one made from it, and a key that isn't a style's changes nothing
+doenetML: |
+    <graph><point name="P">(1,2)</point></graph><p name="p">The $P.styleDescription point.</p>
+styleOverrides: { styles: { 1: { markerColor: "#ff0000", sparkle: 3 } } }
+expect:
+    renders: { P: { style: { markerColor: "#ff0000", markerColorDarkMode: "#ff3333", markerSize: 5 } } }
+    showsOf: [{ name: p, shows: The red point. }]
+```
 
 ## Through references and copies
 
@@ -5847,7 +5916,9 @@ to be shown only elsewhere is defined in a `<setup>`.
 **Related.** INHERITANCE-1.4, INHERITANCE-1.5, INHERITANCE-1.6, REFERENCES-1.2, REFERENCES-1.3,
 PROPERTIES-1.1, LISTS-1.5.
 
-**Status.** Holds.
+**Status.** Known violations: #5781 (the cells core: a label an extend takes loses its own
+`styleNumber`), #5783 (both cores: an extend of a list's entry takes the style of the graph the list is
+in).
 
 **Cases.**
 
@@ -6308,6 +6379,39 @@ expect: { renders: { Q: { label: "a \\(\\left( 1, 2 \\right)\\) b" } }, showsOf:
 steps:
     - { do: setBoolean, name: h, value: true, expect: { renders: { Q: { label: "a  b" } }, showsOf: [{ name: t, shows: "(1,2)" }] } }
     - { do: setBoolean, name: h, value: false, expect: { renders: { Q: { label: "a \\(\\left( 1, 2 \\right)\\) b" } } } }
+```
+
+```yaml case
+name: a label an extend or a copy takes from its source keeps the styleNumber written on the label, and one that writes none is in the style of the object it labels
+doenetML: |
+    <graph>
+      <point name="P" styleNumber="2">(1,2)<label styleNumber="3">A</label></point><point name="E" extend="$P"/><point name="C" copy="$P"/>
+      <point name="Q" styleNumber="2">(3,4)<label>B</label></point><point name="F" extend="$Q" styleNumber="4"/><point name="G" extend="$P"><label>D</label></point>
+    </graph>
+expect:
+    renders:
+        E: { label: A, style: { markerColor: "#D4042D", labelColor: "#BE5A0E" } }
+        C: { label: A, style: { markerColor: "#D4042D", labelColor: "#BE5A0E" } }
+        F: { label: B, style: { markerColor: "#644CD6", labelColor: "#644CD6" } }
+        G: { label: D, style: { markerColor: "#D4042D", labelColor: "#D4042D" } }
+expectedFailures:
+    cells:
+        ref: "#5781"
+        reason: "an extend's label is in its object's style"
+        fails:
+            - "after the load: renders E: style.labelColor"
+```
+
+```yaml case
+name: an extend of a graph or a section that writes its own styleNumber restyles what in it writes none, and not what is in a group or a graph with its own; a repeat's reaches what it makes
+doenetML: |
+    <graph name="g" styleNumber="5"><point name="A">(3,5)</point><group styleNumber="4"><point name="B">(-1,1)</point></group></graph><graph name="h" extend="$g" styleNumber="2"/>
+    <section name="s" styleNumber="5"><graph><point name="C">(3,5)</point></graph><graph styleNumber="4"><point name="D">(-1,1)</point></graph></section><section name="t" extend="$s" styleNumber="2"/>
+    <graph><repeat name="r" for="1 2" valueName="v" styleNumber="4"><point name="P">($v,0)</point></repeat></graph>
+    <p name="p">$g.A.styleNumber $g.B.styleNumber $h.A.styleNumber $h.B.styleNumber</p>
+    <p name="q">$s.C.styleNumber $s.D.styleNumber $t.C.styleNumber $t.D.styleNumber</p>
+    <p name="w">$r[1].P.styleNumber $r[2].P.styleNumber</p>
+expect: { showsOf: [{ name: p, shows: "5 4 2 4" }, { name: q, shows: "5 4 2 4" }, { name: w, shows: "4 4" }] }
 ```
 
 ### INHERITANCE-1.7: a copy takes the attributes written on its source, not those where the source sits
@@ -7112,6 +7216,26 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "displayDigits=\"$dd\""'
+```
+
+```yaml case
+name: a circle's or a line's display settings round what is read from it, along a chain of extends, each writing its own
+doenetML: |
+    <graph>
+      <circle name="c" center="(12.3456789,0.123456789)" radius="1234.56789"/><circle name="d" extend="$c" displayDigits="4" displayDecimals="1"/>
+      <circle name="t" through="(1234.56789,0.123456789)"/><circle name="u" extend="$t" displayDigits="4" displayDecimals="1"/>
+      <line name="k" equation="0 = 528.2340235234x + 2.235980242343224y + 0.0486234234"/><line name="l" displayDigits="4" extend="$k"/>
+      <line name="m" displayDecimals="3" extend="$k"/><line name="n" displayDigits="5" extend="$l"/>
+      <line name="f" equation="y = 0.000000000007x + 2000000000000000000000"/><line name="g" extend="$f" avoidScientificNotation/>
+    </graph>
+    <p name="p">$c.radius $c.diameter $c.center | $d.radius $d.diameter $d.center | $t.throughPoints[1] $u.throughPoints[1]</p>
+    <p name="q">$k.equation | $l.equation | $m.equation | $n.equation</p>
+    <p name="r">$f.equation | $g.equation</p>
+expect:
+    showsOf:
+        - { name: p, shows: "1234.57 2469.14 (12.35, 0.123) | 1234.6 2469.1 (12.35, 0.1235) | (1234.57, 0.123) (1234.6, 0.1235)" }
+        - { name: q, shows: "0 = 528.23 x + 2.24 y + 0.0486 | 0 = 528.2 x + 2.236 y + 0.04862 | 0 = 528.234 x + 2.236 y + 0.049 | 0 = 528.23 x + 2.236 y + 0.048623" }
+        - { name: r, shows: "y = 7 10^{-12} x + 2 10^{21} | y = 0.000000000007 x + 2000000000000000000000" }
 ```
 
 ### INHERITANCE-1.9: an object's label, and the label of a reference to it
