@@ -470,6 +470,40 @@ steps:
     - { do: reload, expect: { showsOf: [{ name: p, shows: "(3, 4)|(3, 4)|(3, 4)" }] } }
 ```
 
+```yaml case
+name: a number made from an entry of a sequence is a blank while the sequence is too short, in a math and in the grid of a graph and its extend, and is read again once it is there
+doenetML: |
+    <mathInput name="k" prefill="1"/><setup><sequence name="s" to="$k"/><number name="a">3</number></setup><number name="n" extend="$s[2]"/><math name="m">$n+1</math>
+    <graph name="g" grid="$a $n"/><graph name="h" extend="$g"/>
+expect:
+    showsOf: [{ name: m, shows: "＿ + 1" }]
+    renders: { g: { grid: none }, h: { grid: none } }
+    diagnostics: [{ level: info, marks: 'to="$k"' }, { level: info, marks: '<number name="n" extend="$s[2]"/>' }, { level: info, marks: 'grid="$a $n"' }]
+steps:
+    - { do: typeMath, name: k, value: "2", expect: { showsOf: [{ name: m, shows: "2 + 1" }], renders: { g: { grid: [3, 2] }, h: { grid: [3, 2] } } } }
+    - { do: typeMath, name: k, value: "1", expect: { showsOf: [{ name: m, shows: "＿ + 1" }], renders: { g: { grid: none }, h: { grid: none } } } }
+    - { do: typeMath, name: k, value: "3", expect: { showsOf: [{ name: m, shows: "2 + 1" }], renders: { g: { grid: [3, 2] }, h: { grid: [3, 2] } } } }
+expectedFailures:
+    js:
+        ref: "#3949, #3072"
+        reason: "no info at the attributes, and one at the number only while it is a blank; a warning at each graph while its grid can't be used"
+        fails:
+            - 'no info at "to=\"$k\""'
+            - 'no info at "grid=\"$a $n\""'
+            - 'after the load: unexpected warning doenet-w0119 at "<graph name=\"g\" grid=\"$a $n\"/>"'
+            - 'after the load: unexpected warning doenet-w0119 at "<graph name=\"h\" extend=\"$g\"/>"'
+            - 'after step 1 (typeMath): no info at "<number name=\"n\" extend=\"$s[2]\"/>"'
+            - 'after step 2 (typeMath): unexpected warning doenet-w0119 at "<graph name=\"g\" grid=\"$a $n\"/>"'
+            - 'after step 2 (typeMath): unexpected warning doenet-w0119 at "<graph name=\"h\" extend=\"$g\"/>"'
+            - 'after step 3 (typeMath): no info at "<number name=\"n\" extend=\"$s[2]\"/>"'
+    cells:
+        ref: "#5180"
+        reason: "no info at the attributes"
+        fails:
+            - 'no info at "to=\"$k\""'
+            - 'no info at "grid=\"$a $n\""'
+```
+
 ### REFERENCES-1.2: `$x` means the `extend` with nothing added
 
 **Rule.** `$x` means `<T extend="$x"/>`, where T is the tag `$x` stands for: x's own tag, or an
@@ -5341,6 +5375,24 @@ expectedFailures:
             - 'after step 1 (click): Error: "m2.add" does not resolve: notFound'
 ```
 
+```yaml case
+principle: [REFERENCES-1.9, COPIES-1.1, LISTS-2.3]
+name: a tag of its own kind made from each kind of collection, by extend and by copy, and a list made from it, hold its items, with no diagnostic
+doenetML: |
+    <setup>
+        <list name="a">3 1 2</list><list name="b"><point>(3,4)</point><point>(1,2)</point></list><list name="c" type="text">c a b</list><list name="d" type="boolean">true false</list><list name="e" type="vector">(3,4) (1,2)</list><list name="f" type="interval">[3,4] (1,2)</list><sequence name="g" from="3" step="-1" length="3"/>
+        <group name="G"><math>3</math><math>1</math></group><collect name="h" componentType="math" from="$G"/><sort name="i">3 1 2</sort><repeat name="j" for="3 1 2" valueName="v"><math>$v</math></repeat><point name="P" xs="3 1 2"/><polygon name="Q" vertices="(3,4) (1,2) (5,6)"/><conditionalContent name="cc"><case condition="true"><repeat name="r" for="3 1" valueName="v"><math>$v</math></repeat></case></conditionalContent>
+    </setup>
+    <p name="p"><list extend="$a"/>|<list extend="$b"/>|<list extend="$c"/>|<list extend="$d"/>|<list extend="$e"/>|<list extend="$f"/>|<sequence extend="$g"/>|<collect extend="$h"/>|<sort extend="$i"/>|<repeat extend="$j"/>|<list extend="$P.xs"/>|<list extend="$Q.vertices"/>|<list extend="$cc.r"/></p>
+    <p name="q"><list copy="$a"/>|<list copy="$b"/>|<list copy="$c"/>|<list copy="$d"/>|<list copy="$e"/>|<list copy="$f"/>|<sequence copy="$g"/>|<collect copy="$h"/>|<sort copy="$i"/>|<repeat copy="$j"/>|<list copy="$P.xs"/>|<list copy="$Q.vertices"/></p>
+    <p name="l"><list extend="$g"/>|<list extend="$h"/>|<list extend="$i"/>|<list extend="$j"/></p>
+expect:
+    showsOf:
+        - { name: p, shows: "3, 1, 2|(3, 4), (1, 2)|c, a, b|true, false|(3, 4), (1, 2)|[3, 4], (1, 2)|3, 2, 1|3, 1|1, 2, 3|3, 1, 2|3, 1, 2|(3, 4), (1, 2), (5, 6)|3, 1" }
+        - { name: q, shows: "3, 1, 2|(3, 4), (1, 2)|c, a, b|true, false|(3, 4), (1, 2)|[3, 4], (1, 2)|3, 2, 1|3, 1|1, 2, 3|3, 1, 2|3, 1, 2|(3, 4), (1, 2), (5, 6)" }
+        - { name: l, shows: "3, 2, 1|3, 1|1, 2, 3|3, 1, 2" }
+```
+
 ### REFERENCES-1.10: what an extend holds is reached through the extend's own name; a reference with no name makes no names
 
 **Rule.** With `<p name="e" extend="$p"/>`, `$e.t` reaches e's own counterpart of p's `t`, linked to
@@ -6742,6 +6794,34 @@ expectedFailures:
         reason: "no error at the module"
         fails:
             - 'after the load: no error at "<module extend=\"$me\"/>"'
+```
+
+```yaml case
+principle: [REFERENCES-2.2, LISTS-2.3]
+name: a repeat made through a copy of a section from a property of a repeat in a branch or a pick, or from one in the one case of an unnamed conditional or of one in an iteration, is an error at load, and so is a name after the repeat, at the reference
+doenetML: |
+    <setup>
+        <section name="sec"><conditionalContent name="cc"><case condition="true"><repeat name="r" for="1 2">a</repeat></case><else><repeat name="r" for="4 5">b</repeat></else></conditionalContent><select name="s" numToSelect="2"><option><repeat name="q" for="1 2">a</repeat></option><option><repeat name="q" for="4 5">b</repeat></option></select></section><section name="sec2" copy="$sec"/>
+        <conditionalContent><case condition="true"><repeat name="ru" for="1 2">a</repeat></case></conditionalContent>
+        <repeat name="outer" for="1 2"><conditionalContent name="ci"><case condition="true"><repeat name="ri" for="1 2">a</repeat></case></conditionalContent></repeat>
+    </setup>
+    <p name="p"><repeat extend="$sec2.cc.r.hidden"/>|<repeat extend="$sec2.s[2].q.hidden"/>|<repeat extend="$ru"/>|<repeat extend="$outer[1].ci.ri"/>|<repeat extend="$sec2.cc.r.x.y"/></p>
+expect:
+    showsOf: [{ name: p, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧" }]
+    diagnostics:
+        - { level: error, marks: <repeat extend="$sec2.cc.r.hidden"/>, quotes: [$sec2.cc.r.hidden, <repeat>] }
+        - { level: error, marks: '<repeat extend="$sec2.s[2].q.hidden"/>', quotes: ['$sec2.s[2].q.hidden', <repeat>] }
+        - { level: error, marks: <repeat extend="$ru"/>, quotes: [$ru, <repeat>] }
+        - { level: error, marks: '<repeat extend="$outer[1].ci.ri"/>', quotes: ['$outer[1].ci.ri', <repeat>] }
+        - { level: error, marks: $sec2.cc.r.x.y }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "an info, not an error, at the name after the repeat"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "$sec2.cc.r.x.y"'
+            - 'after the load: unexpected info doenet-i0018 at "<repeat extend=\"$sec2.cc.r.x.y\"/>"'
 ```
 
 ---

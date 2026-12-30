@@ -345,7 +345,9 @@ expectedFailures:
 `$A.matrixSize` is a list of the two. `$A.value` and `$A.matrix` are the matrix; `$A.text` is its
 rows in brackets, `[[a, b], [c, d]]`, and `$A.latex` its LaTeX. `$A.rows` is a list of its rows and
 `$A.columns` one of its columns, each a vector (#3495): `$A.rows[2]` is the second row, as
-`$A[2]` is, `$A.columns[2]` the second column, and a second index gives an entry. With `displayBlanks="false"` a blank in
+`$A[2]` is, `$A.columns[2]` the second column, and a second index gives an entry. `$A.vector` is the one
+column or the one row of a matrix that has only one, as a vector, and a change to it goes to the entries
+(INTERACTION-1.2); a vector of another length is refused. With `displayBlanks="false"` a blank in
 an entry is shown as nothing, in its text too, as in a `<math>`.
 
 ```yaml case
@@ -399,6 +401,19 @@ expectedFailures:
         reason: "the text shows the blanks"
         fails:
             - "after the load: p shows"
+```
+
+```yaml case
+# Pinned: both cores agree, and no principle decides it.
+name: vector is a column or a row as a vector, and what is typed for it goes to the entries
+doenetML: |
+    <matrix name="A"><row>a</row><row>b</row></matrix><matrix name="B"><row>c d</row></matrix><mathInput name="i" bindValueTo="$A.vector"/><mathInput name="j" bindValueTo="$B.vector"/>
+    <p name="p"><boolean>$A.vector = (a,b)</boolean> $A[1][1] $A[2][1] $B[1][1] $B[1][2]</p>
+expect: { showsOf: [{ name: p, shows: "true a b c d" }] }
+steps:
+    - { do: typeMath, name: i, value: "(1,2)", expect: { showsOf: [{ name: p, shows: "false 1 2 c d" }] } }
+    - { do: typeMath, name: j, value: "(3,4)", expect: { showsOf: [{ name: p, shows: "false 1 2 3 4" }] } }
+    - { do: typeMath, name: i, value: "(5,6,7)", expect: { showsOf: [{ name: p, shows: "false 1 2 3 4" }] } }
 ```
 
 ## Changing it
@@ -512,7 +527,7 @@ expectedFailures:
 - **What a cleared `defaultEntry` gives**: not stated. On the JavaScript core the entries filled in are blanks,
   not `0`.
 - **`<column>`s beside `<row>`s**: not stated. Both cores ignore the columns, with no diagnostic.
-- **`$A.vector`**: the vector of a matrix with one row or one column. Not stated.
+- **`$A.vector`** of a matrix with several rows and several columns. Not stated: both cores give the matrix.
 - **A reference in a matrix to a `<row>` written in a `<setup>`**: not stated. To one in the matrix's own
   `<setup>`, the JavaScript core adds the row, and the cells core refuses the matrix. To one outside it, a
   `<tabular>`'s row by where it is written, both cores leave the row out, the JavaScript core with a warning.

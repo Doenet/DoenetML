@@ -7350,6 +7350,15 @@ expect:
         - { name: r, shows: "y = 7 10^{-12} x + 2 10^{21} | y = 0.000000000007 x + 2000000000000000000000" }
 ```
 
+```yaml case
+name: a graph's display settings round its bounds, along a chain of extends too, each writing its own
+doenetML: |
+    <graph name="g" xMin="-45.03232523423" xMax="8.2857234234"/><graph name="a" displayDigits="5" extend="$g"/><graph name="b" displayDecimals="5" extend="$g"/>
+    <graph name="c" displayDigits="5" extend="$b"/><graph name="d" displayDecimals="5" extend="$a"/>
+    <p name="p">$g.xMin $g.xMax|$a.xMin $a.xMax|$b.xMin $b.xMax|$c.xMin $c.xMax|$d.xMin $d.xMax</p>
+expect: { showsOf: [{ name: p, shows: "-45.03 8.29|-45.032 8.2857|-45.03233 8.28572|-45.032 8.2857|-45.03233 8.28572" }] }
+```
+
 ### INHERITANCE-1.9: an object's label, and the label of a reference to it
 
 **Rule.** An object's label is the first of these that exists:

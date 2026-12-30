@@ -964,6 +964,15 @@ steps:
               f: { passesThrough: [[1, 2], [2, 8]] }
 ```
 
+```yaml case
+name: a function whose formula is a math input's value is evaluated again in every iteration of a repeat as it changes
+doenetML: |
+    <mathInput name="mi" prefill="t^2"/><setup><function name="f" variables="t">$mi</function></setup><p name="p"><repeat for="1 2 3" valueName="v"><number>$$f($v)+<abs>$v-2</abs></number></repeat></p>
+expect: { showsOf: [{ name: p, shows: "2, 4, 10" }] }
+steps:
+    - { do: typeMath, name: mi, value: "3t", expect: { showsOf: [{ name: p, shows: "4, 6, 10" }] } }
+```
+
 ## Evaluating
 
 ### function.evaluate: `$$f(2)` is the formula at 2, simplified
@@ -1549,6 +1558,15 @@ expectedFailures:
         fails:
             - "after the load: renders l[1]: it is drawn as a math"
             - "after the load: renders s[1]: it is drawn as a math"
+```
+
+```yaml case
+name: a function's label and the style of its styleNumber are its curve's, whatever its variable is called
+doenetML: <graph><function name="f">x^2</function><function name="g" variables="t" styleNumber="2"><label>g</label>t^3</function></graph>
+expect:
+    renders:
+        f: { label: "", passesThrough: [[-2, 4], [3, 9]], style: { lineColor: "#1f5dff" } }
+        g: { label: g, passesThrough: [[-2, -8], [2, 8]], style: { lineColor: "#D4042D" } }
 ```
 
 ### function.text: outside a graph a function is drawn as its formula

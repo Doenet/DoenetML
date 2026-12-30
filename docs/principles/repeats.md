@@ -1144,6 +1144,35 @@ steps:
     - { do: reload, expect: { shows: "[graph: point, point, point, point, point, point] Item 1 Item 2 Item 3 Item 4 Item 5" } }
 ```
 
+```yaml case
+name: an index a drag wrote stays with its iteration as the repeat's from and step change and change back
+doenetML: |
+    <mathInput name="a" prefill="1"/><mathInput name="s" prefill="1"/>
+    <graph><repeatForSequence name="r" from="$a" length="3" step="$s" indexName="i" fixed="false"><point name="P">($i,1)</point></repeatForSequence></graph>
+expect:
+    renders: { "r[1].P": { coords: [1, 1] }, "r[2].P": { coords: [2, 1] }, "r[3].P": { coords: [3, 1] } }
+    diagnostics: [{ level: info, marks: 'from="$a"' }, { level: info, marks: 'step="$s"' }]
+steps:
+    - { do: drag, name: "r[2].P", to: [7, 1], expect: { renders: { "r[2].P": { coords: [7, 1] } } } }
+    - { do: typeMath, name: a, value: "2", expect: { renders: { "r[1].P": { coords: [1, 1] }, "r[2].P": { coords: [7, 1] }, "r[3].P": { coords: [3, 1] } } } }
+    - { do: typeMath, name: a, value: "1", expect: { renders: { "r[2].P": { coords: [7, 1] } } } }
+    - { do: typeMath, name: s, value: "2", expect: { renders: { "r[2].P": { coords: [7, 1] } } } }
+    - { do: typeMath, name: s, value: "1", expect: { renders: { "r[2].P": { coords: [7, 1] } } } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load, where a reader could leave something missing or unusable"
+        fails:
+            - 'no info at "from=\"$a\""'
+            - 'no info at "step=\"$s\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load, where a reader could leave something missing or unusable"
+        fails:
+            - 'no info at "from=\"$a\""'
+            - 'no info at "step=\"$s\""'
+```
+
 ### REPEATS-2.1: a repeat's `for` holds one type, decided at load
 
 **Rule.** The items of a `for` are found as a `<sort>`'s are (LISTS-2.5): literal text is cut into

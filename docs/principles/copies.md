@@ -5091,6 +5091,13 @@ expectedFailures:
             - 'unexpected warning doenet-w0203 at "<line through=\"(0,0) (1,2)\"/>"'
 ```
 
+```yaml case
+name: a diagram written in a copy of an orbital diagram replaces the source's, and the labels stay
+doenetML: <orbitalDiagram name="o" labels="1s">(ud)</orbitalDiagram><orbitalDiagram name="c" copy="$o">(u)</orbitalDiagram>
+expect:
+    renders: { o: { orbitals: [{ label: 1s, boxes: [UD] }] }, c: { orbitals: [{ label: 1s, boxes: [U] }] } }
+```
+
 ### COPIES-1.11: a `<label>` or description written on a copy replaces only the source's
 
 **Rule.** A `<label>`, `<shortDescription>` or `<description>` written on a copy replaces the
