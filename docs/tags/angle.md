@@ -1948,7 +1948,8 @@ expectedFailures:
 **Statement.** An empty `radians`, `degrees` or `radius` is read as not written, with a warning at
 it (DIAGNOSTICS-2.8). An empty `through` or `betweenLines` is a list of nothing, a value an angle
 takes, with no diagnostic, as for a line (line.empty-attribute): the angle is the one the rest of
-what is written makes, and an extend is where its source is (angle.extend).
+what is written makes, and an extend is where its source is (angle.extend). On a copy, an empty
+`through` replaces its source's points, as any attribute does (COPIES-1.9).
 
 ```yaml case
 name: an empty radians, degrees or radius is read as not written, with a warning; an empty through is no points
@@ -1979,6 +1980,18 @@ expectedFailures:
             - 'after the load: no warning at "radians=\"\""'
             - 'after the load: no warning at "degrees=\"\""'
             - 'after the load: no warning at "radius=\"\""'
+```
+
+```yaml case
+name: an empty through on a copy of an angle made by points leaves it blank
+principle: COPIES-1.9
+doenetML: |
+    <graph><angle name="a" through="(3,2) (2,2) (2,3)"/><angle name="c" copy="$a" through=""/></graph>
+    <p name="p">$a.degrees|$c.degrees</p>
+expect:
+    showsOf: [{ name: p, shows: 90|＿ }]
+    renders: { a: { vertex: [2, 2], arc: [0, 90] }, c: { vertex: [0, 0], arc: null } }
+    diagnostics: []
 ```
 
 ```yaml case
@@ -2370,9 +2383,3 @@ expectedFailures:
         fails:
             - "after the load: shows"
 ```
-
-## Open items
-
-- **An empty `through` or `betweenLines` on a copy**: whether it is as if not written, as on an extend
-  (angle.extend), or a list of nothing that replaces its source's points or lines, isn't stated. An empty
-  `through` on a copy of an angle made by points leaves the copy blank, at the origin, on both cores.
