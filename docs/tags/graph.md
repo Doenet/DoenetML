@@ -2972,9 +2972,9 @@ expectedFailures:
 a point in the graph's coordinates, the origin unless written. `positionFromAnchor` says which side
 of the anchor it is drawn on, as `labelPosition` does for a point's label (point.label-position):
 `center`, the default, or `upperRight`, `top`, `left`, …, in any case. It shows there what it would
-show elsewhere, and follows its content. One written outside a graph and drawn in it by a reference is at
-its anchor there too. `$t.anchor` is its anchor and `$t.positionFromAnchor` its
-placement.
+show elsewhere, and follows its content. One written outside a graph and drawn in it by a reference,
+an extend or a copy is at its anchor there too. `$t.anchor` is its anchor and
+`$t.positionFromAnchor` its placement.
 
 The anchor may come from other values, and it follows them: anchored at a point (`anchor="$P"`) or
 at a formula of its coordinates, it moves when the point does. A reader drags it by its anchor. The
@@ -5322,6 +5322,37 @@ expectedFailures:
             - "after the load: renders m3.e: anchor"
 ```
 
+```yaml case
+name: a text and a math written outside a graph and anchored at a point follow the point where an extend of each is in the graph, and a drag of either moves the point
+doenetML: |
+    <setup><point name="P">(1,2)</point><text name="t" anchor="$P">a</text></setup><p><math name="m" anchor="($P.x,$P.y+1)">x</math></p>
+    <graph><point name="Q" extend="$P"/><text name="t2" extend="$t"/><math name="m2" extend="$m"/></graph>
+expect: { renders: { Q: { coords: [1, 2] }, t2: { anchor: [1, 2] }, m2: { anchor: [1, 3] } } }
+steps:
+    - { do: drag, name: Q, to: [4, 5], expect: { renders: { t2: { anchor: [4, 5] }, m2: { anchor: [4, 6] } } } }
+    - { do: drag, name: t2, to: [6, 1], expect: { renders: { Q: { coords: [6, 1] }, t2: { anchor: [6, 1] }, m2: { anchor: [6, 2] } } } }
+    - { do: drag, name: m2, to: [-3, 4], expect: { renders: { Q: { coords: [-3, 3] }, t2: { anchor: [-3, 3] }, m2: { anchor: [-3, 4] } } } }
+    - { do: reload, expect: { renders: { Q: { coords: [-3, 3] }, t2: { anchor: [-3, 3] }, m2: { anchor: [-3, 4] } } } }
+expectedFailures:
+    cells:
+        ref: "#5828"
+        reason: "its anchor isn't sent, so it isn't drawn, and a drag of it moves nothing"
+        fails:
+            - "after the load: renders t2: anchor"
+            - "after the load: renders m2: anchor"
+            - "after step 1 (drag): renders t2: anchor"
+            - "after step 1 (drag): renders m2: anchor"
+            - "after step 2 (drag): renders Q: coords"
+            - "after step 2 (drag): renders t2: anchor"
+            - "after step 2 (drag): renders m2: anchor"
+            - "after step 3 (drag): renders Q: coords"
+            - "after step 3 (drag): renders t2: anchor"
+            - "after step 3 (drag): renders m2: anchor"
+            - "after step 4 (reload): renders Q: coords"
+            - "after step 4 (reload): renders t2: anchor"
+            - "after step 4 (reload): renders m2: anchor"
+```
+
 ### graph.painting-order: objects that overlap are painted by kind and `layer`, with text over everything
 
 **Statement.** Objects in a graph that overlap are painted over each other in one order, whichever renderer
@@ -7201,6 +7232,22 @@ expect:
     renders:
         g1: { kind: prefigure, draws: [{ at: [1, -5], text: R1 }, { at: [2, -5], text: R2 }, { at: [0, 0], text: copied }] }
         g2: { kind: prefigure, draws: [{ at: [-3, 3], text: nested }] }
+```
+
+```yaml case
+name: a text, a math and a number written outside a graph and read in it by a reference are drawn at their anchors
+doenetML: |
+    <setup><text name="t" anchor="(1,2)">a</text><number name="n" anchor="(5,6)">7</number></setup><p><math name="m" anchor="(3,4)">x</math></p>
+    <graph name="g" renderer="prefigure">$t $m $n</graph>
+expect: { renders: { g: { kind: prefigure, draws: [{ at: [1, 2], text: a }, { at: [3, 4], text: '\(x\)' }, { at: [5, 6], text: "7" }] } } }
+expectedFailures:
+    cells:
+        ref: "#5828"
+        reason: "its anchor isn't sent, so it is drawn at the origin"
+        fails:
+            - "after the load: renders g: draws[1].at"
+            - "after the load: renders g: draws[2].at"
+            - "after the load: renders g: draws[3].at"
 ```
 
 ```yaml case
