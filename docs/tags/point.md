@@ -2239,6 +2239,18 @@ expectedFailures:
             - "after the load: renders B: coords"
 ```
 
+```yaml case
+name: with relativeToGraphScales, the nearest point of a segment is the nearest in the graph's scales
+doenetML: |
+    <graph xMin="-100" xMax="100" yMin="-1" yMax="1">
+        <lineSegment name="s" endpoints="(-100,-1) (100,1)"/>
+        <point name="P">(50,-0.5)<constrainTo relativeToGraphScales>$s</constrainTo></point><point name="Q">(50,-0.5)<constrainTo>$s</constrainTo></point>
+    </graph>
+expect: { renders: { P: { coords: [0, 0] }, Q: { coords: [49.99000099990001, 0.4999000099990001] } } }
+steps:
+    - { do: drag, name: P, to: [90, 0.1], expect: { renders: { P: { coords: [50, 0.5] } } } }
+```
+
 ### point.attraction: an attraction moves a point only when it is near
 
 **Statement.** `<attractToGrid/>` and `<attractTo>` an object move the point onto the grid or the

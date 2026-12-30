@@ -1536,6 +1536,34 @@ expectedFailures:
             - 'after step 2 (typeMath): no info at "<boolean name=\"e\" extend=\"$l[$i]\"/>"'
 ```
 
+```yaml case
+name: an answer that compares two functions' minimums where neither has one records two blanks, and earns nothing
+principle: [VALUES-1.3, function.global-extrema]
+doenetML: |
+    <setup><function name="f">x</function><function name="g">-x^2</function></setup>
+    <answer name="a"><award><when>$f.globalMinimumLocation = $g.globalMinimumLocation</when></award></answer><p name="p">$a.numResponses $a.creditAchieved</p>
+expect: { showsOf: [{ name: p, shows: "2 0" }] }
+steps:
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "2 0" }], references: [{ ref: "$a.submittedResponses[1]", value: ＿ }, { ref: "$a.submittedResponses[2]", value: ＿ }] } }
+expectedFailures:
+    js:
+        ref: "#3210"
+        reason: "the responses are NaN"
+        fails:
+            - "after step 1 (submit): $a.submittedResponses[1] is"
+            - "after step 1 (submit): $a.submittedResponses[2] is"
+    cells:
+        ref: "#5269"
+        reason: "a function has no globalMinimumLocation"
+        fails:
+            - "after the load: p shows"
+            - 'unexpected error doenet-e0106 at "$f.globalMinimumLocation"'
+            - 'unexpected error doenet-e0106 at "$g.globalMinimumLocation"'
+            - "after step 1 (submit): p shows"
+            - "after step 1 (submit): $a.submittedResponses[1] is"
+            - "after step 1 (submit): $a.submittedResponses[2] is"
+```
+
 ### VALUES-2.3: what is computed from a blank: the result's type decides
 
 **Rule.** A math or a text holds a blank as a part, and is shown with it: `＿ + 1`, `x ＿ y`. A
@@ -2767,7 +2795,8 @@ DIAGNOSTICS-2.2 says when it is an info.
 one-dimensional in the JavaScript core), #4569 (the JavaScript core: a vector's attributes are lost
 beside an invalid tag in its content), #4071 (both cores: no warning at a point's `xs` that `coords`
 overrides, or at a vector's that `displacement` does), #5234 (both cores: a warning, or nothing, where the
-diagnostic is an error at the attribute).
+diagnostic is an error at the attribute),
+#5844 (both cores: no diagnostic at a shape's attribute that a fixed math gives an array).
 
 **Cases.**
 
@@ -3019,6 +3048,53 @@ name: a point or a vector whose tag isn't closed, with nothing in it, has the on
 principle: [VALUES-2.6, DIAGNOSTICS-2.4]
 doenetML: "<graph name=\"g\"><point name=\"P\" coords=\"(4,5)\"\n</graph><p name=\"p\">b</p>"
 expect: { showsOf: [{ name: p, shows: b }], diagnostics: [{ level: error, marks: "<point" }] }
+```
+
+```yaml case
+name: content of a vector that is a point or a vector isn't used where x and y give every component, with a warning, and a drag changes x and y
+doenetML: |
+    <graph><vector name="a" x="3" y="4"><point>(5,6)</point></vector><vector name="b" x="3" y="4" tail="(1,1)"><vector>(5,6)</vector></vector></graph>
+expect:
+    renders: { a: { tail: [0, 0], head: [3, 4] }, b: { tail: [1, 1], head: [4, 5] } }
+    diagnostics: &c1
+        - { level: warning, marks: '<vector name="a" x="3" y="4"><point>(5,6)</point></vector>' }
+        - { level: warning, marks: '<vector name="b" x="3" y="4" tail="(1,1)"><vector>(5,6)</vector></vector>' }
+steps:
+    - { do: drag, name: a, part: head, to: [1, 2], expect: { renders: { a: { tail: [0, 0], head: [1, 2] } }, references: [{ ref: $a.x, value: 1 }, { ref: $a.y, value: 2 }], diagnostics: *c1 } }
+expectedFailures:
+    js:
+        ref: "#4386"
+        reason: "no warning"
+        fails:
+            - 'no warning at "<vector name=\"a\" x=\"3\" y=\"4\"><point>(5,6)</point></vector>"'
+            - 'no warning at "<vector name=\"b\" x=\"3\" y=\"4\" tail=\"(1,1)\"><vector>(5,6)</vector></vector>"'
+```
+
+```yaml case
+principle: [VALUES-2.6, INTERACTION-1.4]
+name: an array a math gives as a point of a segment or a polygon is a blank point, with a warning at the attribute where nothing can change the math, and the shape doesn't move whole
+doenetML: |
+    <math name="a">[3,4]</math><graph><lineSegment name="s" endpoints="$a (1,2)"/><polygon name="q" vertices="$a (1,2) (3,4)"/></graph><p name="p">$s.endpoints[1].x $s.endpoints[2] $q.vertices[1].x $q.vertices[3]</p>
+expect:
+    showsOf: [{ name: p, shows: "＿ (1, 2) ＿ (3, 4)" }]
+    diagnostics: &w
+        - { level: warning, marks: 'endpoints="$a (1,2)"' }
+        - { level: warning, marks: 'vertices="$a (1,2) (3,4)"' }
+steps:
+    - { do: drag, name: s, to: [[1, 1], [2, 4]], expect: { showsOf: [{ name: p, shows: "＿ (1, 2) ＿ (3, 4)" }, { name: a, shows: "[3, 4]" }], diagnostics: *w } }
+expectedFailures:
+    js:
+        ref: "#5844"
+        reason: "no diagnostic"
+        fails:
+            - 'no warning at "endpoints=\"$a (1,2)\""'
+            - 'no warning at "vertices=\"$a (1,2) (3,4)\""'
+    cells:
+        ref: "#5844"
+        reason: "no diagnostic"
+        fails:
+            - 'no warning at "endpoints=\"$a (1,2)\""'
+            - 'no warning at "vertices=\"$a (1,2) (3,4)\""'
 ```
 
 ---

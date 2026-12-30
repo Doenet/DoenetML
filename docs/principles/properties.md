@@ -1080,6 +1080,32 @@ steps:
     - { do: typeMath, name: n, value: "4", expect: { showsOf: [{ name: q, shows: "＿ | ＿ | ＿" }, { name: r, shows: "＿ | ＿ | ＿" }] } }
 ```
 
+```yaml case
+name: a value typed for a point's entry name changes that coordinate, through an extend too, and one past the point's dimension is an error
+doenetML: |
+    <point name="P">(1,2)</point><point name="Q" extend="$P"/><mathInput name="a" bindValueTo="$Q.x1"/><mathInput name="b" bindValueTo="$P.x2"/><p name="p">$P [$P.x3]</p>
+expect:
+    showsOf: [{ name: p, shows: "(1, 2) [＿]" }]
+    diagnostics: [{ level: warning, marks: $Q.x1 }, { level: warning, marks: $P.x2 }, { level: error, marks: $P.x3 }]
+steps:
+    - { do: typeMath, name: a, value: "5", expect: { showsOf: [{ name: p, shows: "(5, 2) [＿]" }] } }
+    - { do: typeMath, name: b, value: "7", expect: { showsOf: [{ name: p, shows: "(5, 7) [＿]" }] } }
+expectedFailures:
+    js:
+        ref: "#3446, #2674"
+        reason: "an entry name is read with no warning, and one that names nothing with no error"
+        fails:
+            - 'no warning at "$Q.x1"'
+            - 'no warning at "$P.x2"'
+            - 'no error at "$P.x3"'
+    cells:
+        ref: "#2674"
+        reason: "an entry name that names nothing is no error, only the warning that it is an old name"
+        fails:
+            - 'no error at "$P.x3"'
+            - 'unexpected warning cells-entry-name at "$P.x3"'
+```
+
 ### PROPERTIES-2.1: a property with an attribute's name is the attribute's value
 
 **Rule.** Where a tag has a property with the same name as one of its attributes, the property

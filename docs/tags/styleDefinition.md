@@ -766,6 +766,15 @@ expect:
     accessibility: []
 ```
 
+```yaml case
+name: a text color just above 4.5 to 1 and a line color just above 3 to 1 aren't reported, and a text color just below is
+doenetML: |
+    <styleDefinition styleNumber="16" textColor="#767676"/><styleDefinition styleNumber="17" textColor="#777777"/>
+    <styleDefinition styleNumber="18" lineColor="#949494" lineOpacity="1"/>
+expect:
+    accessibility: [{ level: 1, marks: 'textColor="#777777"' }]
+```
+
 ## Open items
 
 - What a style's text color draws outside a graph, and a style's descriptions and the words they

@@ -592,6 +592,8 @@ The features of the case format a row may name, as `open: needs a format feature
   which the `drag` step doesn't take.
 - `a click on a text, or on a bare reference`: a click on a `<text>`, or on what a bare reference draws,
   which has no name for a step to give; the `click` step takes only buttons, points and shapes.
+- `one click that reaches two objects`: one gesture of a reader over two objects drawn at one place, which
+  sends a click to each; the `click` step clicks one.
 - `the whitespace between a container's children`: a space written between two children of a
   container that has no `text` to read (a `<blockQuote>`), which the core sends the renderer as a
   string between them; `shows` reads whitespace alike, space or none, and no `renders` field

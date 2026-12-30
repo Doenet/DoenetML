@@ -620,7 +620,9 @@ expect:
 (`thick blue` for style 1); `styleDescriptionWithNoun` adds the noun (`thick blue polygon`);
 `borderStyleDescription` describes its line alone, and `fillStyleDescription` its fill, `unfilled`
 when it isn't filled. A filled polygon is described by its fill and its border
-(`filled blue with thick border`, `filled blue polygon with a thick border`).
+(`filled blue with thick border`, `filled blue polygon with a thick border`): a fill's pattern is named
+(`filled blue with dots`), and the border's color where it isn't the fill's (`filled green with horizontal
+lines and red border`). A circle and a rectangle are described the same way.
 
 ```yaml case
 name: an unfilled and a filled polygon in style 1, and one in style 2
@@ -638,6 +640,27 @@ expect:
         - { name: pa, shows: "thick blue | thick blue polygon | thick blue | unfilled" }
         - { name: pb, shows: "filled blue with thick border | filled blue polygon with a thick border | thick blue | blue" }
         - { name: pc, shows: "red" }
+```
+
+```yaml case
+name: a fill's pattern and a color of its own are named, in a polygon, a circle and a rectangle
+doenetML: |
+    <setup>
+        <styleDefinition styleNumber="1" lineColor="blue" fillColor="blue" lineWidth="2"/><styleDefinition styleNumber="2" lineColor="red" fillColor="green" lineWidth="2" fillStyle="horizontal"/>
+        <styleDefinition styleNumber="4" lineColor="red" fillColor="green" lineWidth="1" lineStyle="dotted" fillStyle="backDiagonal"/>
+    </setup>
+    <graph><polygon name="a" filled fillStyle="dots"/><polygon name="b" styleNumber="2" filled/><polygon name="c" styleNumber="4" filled/><polygon name="d" styleNumber="2"/><circle name="e" styleNumber="2" filled/><rectangle name="f" styleNumber="4" filled/></graph>
+    <p name="pa">$a.styleDescription | $a.styleDescriptionWithNoun | $a.borderStyleDescription | $a.fillStyleDescription</p>
+    <p name="pb">$b.styleDescription | $b.styleDescriptionWithNoun | $b.borderStyleDescription | $b.fillStyleDescription</p>
+    <p name="pc">$c.styleDescription | $c.styleDescriptionWithNoun | $c.borderStyleDescription | $c.fillStyleDescription</p>
+    <p name="pd">$d.styleDescription | $d.fillStyleDescription</p><p name="pe">$e.styleDescriptionWithNoun | $f.styleDescriptionWithNoun</p>
+expect:
+    showsOf:
+        - { name: pa, shows: "filled blue with dots | filled blue polygon with dots | blue | blue dots" }
+        - { name: pb, shows: "filled green with horizontal lines and red border | filled green polygon with horizontal lines and a red border | red | green horizontal lines" }
+        - { name: pc, shows: "filled green with reverse diagonal lines and thin dotted red border | filled green polygon with reverse diagonal lines and a thin dotted red border | thin dotted red | green reverse diagonal lines" }
+        - { name: pd, shows: "red | unfilled" }
+        - { name: pe, shows: "filled green circle with horizontal lines and a red border | filled green rectangle with reverse diagonal lines and a thin dotted red border" }
 ```
 
 ## Drawing
