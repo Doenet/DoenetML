@@ -492,6 +492,10 @@ once it has any of these it is no longer the bare form.
 - A reference in error: a tag of one component is made without it and shows `＿`, then its error
   box, where the bare form is the box alone; a `<group>` or `<list>` holds nothing
   (DIAGNOSTICS-2.7).
+- Among the items of a list or an operator, `$a$b` is one item, and
+  `<number extend="$a"/><number extend="$b"/>` two: where a value is read, a reference acts as the
+  value written there (VALUES-1.1), so it joins what it touches, and a tag is an item of its own
+  (LISTS-1.6). In a `<math>`, which splits nothing, the two agree.
 
 **Why.** Authors write `$x` all the time; it must mean the one thing they can also write out.
 
@@ -604,6 +608,36 @@ doenetML: |
 expect: { shows: "ab ab ab abab aa" }
 ```
 
+```yaml case
+name: in a list or an operator, references with nothing between them are one item, and their extends two; in a math the two agree
+principle: LISTS-1.6
+doenetML: |
+    <setup><number name="a">3</number><number name="b">5</number><text name="t">hi</text><text name="u">yo</text></setup>
+    <p name="p"><list>$a$b</list>|<list><number extend="$a"/><number extend="$b"/></list></p>
+    <p name="q"><sum>$a$b</sum>|<sum><number extend="$a"/><number extend="$b"/></sum></p>
+    <p name="r"><list type="text">$t$u</list>|<list type="text"><text extend="$t"/><text extend="$u"/></list></p>
+    <p name="s"><math>$a$b</math>|<math><number extend="$a"/><number extend="$b"/></math>|<text>$t$u</text>|<text><text extend="$t"/><text extend="$u"/></text></p>
+expect:
+    showsOf:
+        - { name: p, shows: "15|3, 5" }
+        - { name: q, shows: "15|8" }
+        - { name: r, shows: "hiyo|hi, yo" }
+        - { name: s, shows: "3 5|3 5|hiyo|hiyo" }
+expectedFailures:
+    js:
+        ref: "#5717"
+        reason: "each reference is an operand of its own"
+        fails:
+            - 'after the load: q shows'
+    cells:
+        ref: "#4885, #5718"
+        reason: "each reference is an item of its own"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+            - 'after the load: r shows'
+```
+
 ### REFERENCES-2.1: `$x` and `<T extend="$x"/>` agree on every property
 
 **Rule.** The two forms are built the same way, so they agree on every property and behave the
@@ -615,6 +649,9 @@ before and after the source is hidden.
 |---|---|
 | `<math name="m">x</math><p><math>$m+1</math> <math><math extend="$m"/>+1</math></p>` | shows `x x + 1 x + 1` |
 | `<number name="n" displayDigits="2">3.14159</number><p>$n <number extend="$n"/></p>` | shows `3.1 3.1 3.1` |
+
+**Exceptions.** Among the items of a list or an operator, a reference joins what it touches and a
+tag is an item of its own: LISTS-1.6, REFERENCES-1.2.
 
 **Related.** REFERENCES-1.2, INHERITANCE-2.4.
 
