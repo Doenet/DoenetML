@@ -82,3 +82,34 @@ fn a_computed_count_that_is_not_whole_is_rounded() {
     assert!(errors.is_empty(), "{errors:?}");
     assert_eq!(picks(&shown).len(), 2);
 }
+
+/// What a selection avoids, `coprime` or `excludeCombinations`, is
+/// checked over every combination too: one where it leaves nothing to
+/// draw is an error in every variant (CHOICES-2.5, #5394).
+#[test]
+fn what_a_selection_avoids_is_checked_over_every_combination() {
+    for src in [
+        // A 0 in the sequence: no coprime draw.
+        r#"<selectFromSequence name="a" from="0" to="2"/><p name="p"><selectFromSequence from="$a" to="5" numToSelect="2" coprime/></p>"#,
+        // 6, 10 and 15: no coprime pair.
+        r#"<p name="p"><selectFromSequence from="6" to="15" exclude="7 8 9 11 12 13 14" numToSelect="2" coprime/></p>"#,
+        // Where c is 1, every draw is excluded.
+        r#"<selectFromSequence name="c" from="1" to="3"/><p name="p"><selectFromSequence to="$c" numToSelect="2" withReplacement excludeCombinations="(1 1) (2 2)"/></p>"#,
+    ] {
+        assert_eq!(run(src).0, vec!["doenet-e0073".to_string()], "{src}");
+    }
+    for src in [
+        r#"<selectFromSequence name="a" from="1" to="2"/><p name="p"><selectFromSequence from="$a" to="9" numToSelect="2" coprime/></p>"#,
+        r#"<p name="p"><selectFromSequence from="2" to="30" numToSelect="3" coprime/></p>"#,
+        r#"<selectFromSequence name="c" from="2" to="3"/><p name="p"><selectFromSequence to="$c" numToSelect="2" withReplacement excludeCombinations="(1 1) (2 2)"/></p>"#,
+        r#"<p name="p"><selectFromSequence to="4" numToSelect="2" excludeCombinations="(1 2) (2 _)"/></p>"#,
+    ] {
+        let (errors, shown) = run(src);
+        assert!(errors.is_empty(), "{src}: {errors:?}");
+        assert_eq!(
+            picks(&shown).len(),
+            src.matches("numToSelect=\"3\"").count() + 2,
+            "{src}"
+        );
+    }
+}

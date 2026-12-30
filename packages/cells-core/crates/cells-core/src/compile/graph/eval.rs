@@ -771,12 +771,27 @@ pub(crate) fn check_choices(
             node: super::cycles::written_around(c, g, super::Comp::Elem(t, e))
                 .filter(|&n| c.dast.str(n) != "document"),
         };
-        check_sequence(g, k, c, t, e)
-            .or_else(|error| match error_may_be_combined(&error) {
-                true if sequence_combinations(g, k, c, t, e) == Some(true) => Ok(()),
+        match check_sequence(g, k, c, t, e) {
+            // What it avoids, checked over every combination, where it
+            // fails at one (#5394).
+            Ok(()) => match sequence_combinations(g, k, c, t, e, true) {
+                Some(Combined::Fails { when, avoided }) => Err(avoid_fails(
+                    c,
+                    node,
+                    row.component_type.tag(),
+                    when,
+                    avoided,
+                )),
+                _ => Ok(()),
+            },
+            Err(error) => match error_may_be_combined(&error) {
+                true if sequence_combinations(g, k, c, t, e, false) == Some(Combined::Always) => {
+                    Ok(())
+                }
                 _ => Err(error),
-            })
-            .map_err(fail)?;
+            },
+        }
+        .map_err(fail)?;
         let tag = match node {
             Some(n) if c.dast.kind(n) == crate::dast::NodeKind::Element => c.dast.str(n),
             _ => row.component_type.tag(),
@@ -1755,6 +1770,34 @@ fn check_sequence(
     Ok(())
 }
 
+/// The error of a selection whose `coprime` or `excludeCombinations`
+/// (`avoided`), or whose sequence, leaves nothing to draw at the values
+/// `when` (CHOICES-2.5, #5394): `doenet-e0073` in every variant.
+fn avoid_fails(
+    c: CompiledRef<'_>,
+    node: Option<NodeId>,
+    tag: &str,
+    when: String,
+    avoided: bool,
+) -> Error {
+    let written = |name: &str| node.is_some_and(|n| c.dast.attr_peek(n, name).is_some());
+    let what = if !avoided {
+        "its sequence"
+    } else if written("excludeCombinations") {
+        "its excludeCombinations"
+    } else if written("coprime") {
+        "its coprime"
+    } else {
+        "what it avoids"
+    };
+    Error::ChoiceDomain {
+        tag: tag.into(),
+        reason: format!("{what} can leave nothing to draw (when {when})"),
+        when,
+        left: None,
+    }
+}
+
 /// Whether `error`, of a selection's parameters, says the ranges taken
 /// one by one may fail or can't be told: what every combination of their
 /// values may still prove can always be made (CHOICES-2.5, #5395).
@@ -1768,17 +1811,32 @@ fn error_may_be_combined(error: &Error) -> bool {
     }
 }
 
+/// What every combination of the values a pick's parameters read comes
+/// to (CHOICES-2.5, #5395, #5394).
+#[derive(Debug, Clone, PartialEq)]
+enum Combined {
+    /// The pick can be made at every one.
+    Always,
+    /// It can't at one: the parameters' values there, named, and whether
+    /// what it avoids (`coprime`, `excludeCombinations`) is what fails.
+    Fails { when: String, avoided: bool },
+}
+
 /// Whether the values from a sequence, or the primes, that pick `(t, e)`
 /// draws can be drawn at every combination of the values its parameters
-/// read (CHOICES-2.5, #5395): Some(true) where they can, None where the
-/// combinations can't be enumerated.
+/// read, what it avoids (`coprime`, `excludeCombinations`, ADR 0079)
+/// avoided (CHOICES-2.5, #5395, #5394); None where the combinations can't
+/// be enumerated. With `avoiding`, only a pick that avoids something is
+/// checked.
 fn sequence_combinations(
     g: &TemplateGraph,
     k: &mut Constants<'_, '_>,
     c: CompiledRef<'_>,
     t: TemplateId,
     e: ElemId,
-) -> Option<bool> {
+    avoiding: bool,
+) -> Option<Combined> {
+    use crate::program::Avoid;
     let tpl = &c.plans.templates[t.index()];
     let (op, args) = tpl.plan(e).props.iter().find_map(|s| match s {
         Source::Flow(Flow::Op(spec, args)) => match **spec {
@@ -1795,45 +1853,64 @@ fn sequence_combinations(
             _ => None,
         })
         .collect::<Option<_>>()?;
-    // Primes or not, how many parameters, excludes and values; whether
-    // the values are drawn again, and counted by the last input.
-    let (primes, n_exclude, replace, n, counted) = match op {
-        VecOp::SequencePick { n_exclude } => (false, n_exclude as usize, true, 1, false),
+    // Primes or not, how many excludes and values; whether the values are
+    // drawn again, and counted by the last input; what they avoid.
+    let (primes, n_exclude, replace, n, counted, avoid) = match op {
+        VecOp::SequencePick { n_exclude } => {
+            (false, n_exclude as usize, true, 1, false, Avoid::Nothing)
+        }
         VecOp::Draws {
-            dist:
-                Dist::Sequence {
-                    replace,
-                    avoid: crate::program::Avoid::Nothing,
-                    ..
-                },
+            dist: Dist::Sequence { replace, avoid, .. },
             n,
             n_exclude,
             counted,
-        } => (false, n_exclude as usize, replace, n as usize, counted),
+        } => (
+            false,
+            n_exclude as usize,
+            replace,
+            n as usize,
+            counted,
+            avoid,
+        ),
         VecOp::Draws {
-            dist:
-                Dist::Primes {
-                    replace,
-                    avoid: crate::program::Avoid::Nothing,
-                    ..
-                },
+            dist: Dist::Primes { replace, avoid, .. },
             n,
             n_exclude,
             counted,
-        } => (true, n_exclude as usize, replace, n as usize, counted),
+        } => (
+            true,
+            n_exclude as usize,
+            replace,
+            n as usize,
+            counted,
+            avoid,
+        ),
         _ => return None,
     };
+    if avoiding && avoid == Avoid::Nothing {
+        return None;
+    }
+    let n_combos = match avoid {
+        Avoid::Combinations { m } => m as usize * n,
+        _ => 0,
+    };
     let n_params = if primes { 2 } else { 3 };
-    // No combination avoided: the parameters, the excludes and the count.
-    if ports.len() != 1 + n_params + n_exclude + usize::from(counted) {
+    if ports.len() != 1 + n_params + n_exclude + n_combos + usize::from(counted)
+        || (counted && n_combos > 0)
+    {
         return None;
     }
     let roots = &ports[1..];
-    k.every_combination(roots, |vals| {
+    let failing = std::cell::RefCell::new(None::<(Vec<f64>, bool)>);
+    let held = k.every_combination(roots, |vals| {
+        let fail = |avoided: bool| {
+            *failing.borrow_mut() = Some((vals.to_vec(), avoided));
+            false
+        };
         let need = if counted {
             let count = vals[vals.len() - 1];
             if !(count.fract() == 0.0 && (0.0..=n as f64).contains(&count)) {
-                return false;
+                return fail(false);
             }
             if replace { count.min(1.0) } else { count }
         } else if replace {
@@ -1846,47 +1923,184 @@ fn sequence_combinations(
         }
         let excludes = &vals[n_params..n_params + n_exclude];
         if excludes.iter().any(|x| !x.is_finite()) {
-            return false;
+            return fail(false);
         }
-        let hits = |values: &mut dyn Iterator<Item = f64>| {
-            let mut left = 0.0;
-            for v in values {
-                if !excludes
-                    .iter()
-                    .any(|x| (v - x).abs() <= 1e-10 * x.abs().max(1.0))
-                {
-                    left += 1.0;
-                }
-            }
-            left
+        let excluded = |v: f64| {
+            excludes
+                .iter()
+                .any(|x| (v - x).abs() <= 1e-10 * x.abs().max(1.0))
         };
-        if primes {
-            let (f, to) = (vals[0], vals[1]);
-            match primes_between(f, to) {
-                Some(ps) => hits(&mut ps.into_iter().map(|p| p as f64)) >= need,
-                None => false,
+        // The values left to draw from.
+        let left: Vec<f64> = if primes {
+            match primes_between(vals[0], vals[1]) {
+                Some(ps) => (ps.into_iter().map(|p| p as f64))
+                    .filter(|&v| !excluded(v))
+                    .collect(),
+                None => return fail(false),
             }
         } else {
             let (f, s, to) = (vals[0], vals[1], vals[2]);
             if !(f.is_finite() && s.is_finite() && to.is_finite()) || s == 0.0 {
-                return false;
+                return fail(false);
             }
             let count = sequence_count(f, s, to);
             if count < need {
-                return false;
+                return fail(false);
             }
-            // Each exclude takes off at most one value.
-            let mut hit: Vec<u64> = Vec::new();
-            for &x in excludes {
-                if let Some(i) = sequence_index(f, s, count, x)
-                    && !hit.contains(&i)
-                {
-                    hit.push(i);
+            if count > MAX_AVOID_LISTED {
+                // Too many to list: each exclude takes off at most one,
+                // and what it avoids is the draw's.
+                let mut hit: Vec<u64> = Vec::new();
+                for &x in excludes {
+                    if let Some(i) = sequence_index(f, s, count, x)
+                        && !hit.contains(&i)
+                    {
+                        hit.push(i);
+                    }
                 }
+                return count - hit.len() as f64 >= need || fail(false);
             }
-            count - hit.len() as f64 >= need
+            (0..count.max(0.0) as usize)
+                .map(|i| f + i as f64 * s)
+                .filter(|&v| !excluded(v))
+                .collect()
+        };
+        if (left.len() as f64) < need {
+            return fail(false);
         }
-    })
+        let combos: Vec<&[f64]> = vals[n_params + n_exclude..n_params + n_exclude + n_combos]
+            .chunks(n.max(1))
+            .collect();
+        // As many values as it draws, again or not.
+        let draws = if counted {
+            vals[vals.len() - 1] as usize
+        } else {
+            n
+        };
+        match some_draw(&left, draws, replace, avoid, &combos) {
+            Some(false) => fail(true),
+            // Found, or too many to search: the draw's.
+            _ => true,
+        }
+    })?;
+    if held {
+        return Some(Combined::Always);
+    }
+    let (vals, avoided) = failing.into_inner()?;
+    let names: &[&str] = if primes {
+        &["from", "to"]
+    } else {
+        &["from", "step", "to"]
+    };
+    let when = (names.iter().zip(&vals))
+        .map(|(name, v)| format!("`{name}` = {v}"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    Some(Combined::Fails { when, avoided })
+}
+
+/// The most values a sequence lists for what a pick avoids to be
+/// searched; past it, the draw decides.
+const MAX_AVOID_LISTED: f64 = 100_000.0;
+
+/// Whether a draw of `need` values from `left` (again, with `replace`)
+/// can avoid what `avoid` names: a common factor (every value a positive
+/// whole number, and some draw's greatest common divisor 1), or the
+/// combinations `combos` (an entry NaN matching any value). None where
+/// the draws are too many to search.
+fn some_draw(
+    left: &[f64],
+    need: usize,
+    replace: bool,
+    avoid: crate::program::Avoid,
+    combos: &[&[f64]],
+) -> Option<bool> {
+    use crate::program::Avoid;
+    const MAX_DRAWS: usize = 200_000;
+    match avoid {
+        Avoid::Nothing => Some(true),
+        Avoid::Factor => {
+            if need <= 1 {
+                return Some(true);
+            }
+            if left.iter().any(|&v| v.fract() != 0.0 || v <= 0.0) {
+                return Some(false);
+            }
+            // Sets in order of position, each value after the one before
+            // (again with replacement): the order drawn has the same factor.
+            fn walk(
+                left: &[f64],
+                need: usize,
+                replace: bool,
+                from: usize,
+                g: f64,
+                visits: &mut usize,
+            ) -> Option<bool> {
+                if need == 0 {
+                    return Some(g == 1.0);
+                }
+                for i in from..left.len() {
+                    *visits += 1;
+                    if *visits > MAX_DRAWS {
+                        return None;
+                    }
+                    let next = if g == 0.0 {
+                        left[i]
+                    } else {
+                        crate::program::dists::gcd(&[g, left[i]])
+                    };
+                    let at = if replace { i } else { i + 1 };
+                    if walk(left, need - 1, replace, at, next, visits)? {
+                        return Some(true);
+                    }
+                }
+                Some(false)
+            }
+            walk(left, need, replace, 0, 0.0, &mut 0)
+        }
+        Avoid::Combinations { .. } => {
+            let matches = |draw: &[f64], combo: &[f64]| {
+                draw.iter()
+                    .zip(combo)
+                    .all(|(v, x)| x.is_nan() || (v - x).abs() <= 1e-10 * x.abs().max(1.0))
+            };
+            // Draws in the order drawn, each value once without
+            // replacement.
+            fn walk(
+                left: &[f64],
+                need: usize,
+                replace: bool,
+                draw: &mut Vec<usize>,
+                ok: &dyn Fn(&[usize]) -> bool,
+                visits: &mut usize,
+            ) -> Option<bool> {
+                if draw.len() == need {
+                    return Some(ok(draw));
+                }
+                for i in 0..left.len() {
+                    if !replace && draw.contains(&i) {
+                        continue;
+                    }
+                    *visits += 1;
+                    if *visits > MAX_DRAWS {
+                        return None;
+                    }
+                    draw.push(i);
+                    let found = walk(left, need, replace, draw, ok, visits);
+                    draw.pop();
+                    if found? {
+                        return Some(true);
+                    }
+                }
+                Some(false)
+            }
+            let ok = |draw: &[usize]| {
+                let values: Vec<f64> = draw.iter().map(|&i| left[i]).collect();
+                !combos.iter().any(|combo| matches(&values, combo))
+            };
+            walk(left, need, replace, &mut Vec::new(), &ok, &mut 0)
+        }
+    }
 }
 
 /// Primes drawn from `from` to `to` less the excludes: the range within
