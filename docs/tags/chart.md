@@ -2687,9 +2687,10 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0150 at "<chart name=\"n\" type=\"pie\"><number>4</number><number>-1</number><math>1/0</math><number>6</number></chart>"'
     cells:
         ref: "#5581"
-        reason: "no warning"
+        reason: "no warning at the negative value: it is at the chart, as in JS"
         fails:
             - 'after the load: no warning at "<number>-1</number>"'
+            - 'after the load: unexpected warning doenet-w0150 at "<chart name=\"n\" type=\"pie\"><number>4</number><number>-1</number><math>1/0</math><number>6</number></chart>"'
 ```
 
 ### chart.axis-labels: an `<xLabel>` and a `<yLabel>` label the chart's axes, and aren't values
