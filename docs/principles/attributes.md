@@ -677,8 +677,8 @@ a kind reads a reference the same way:
 - **A text that is none of the words** is read as not written, with a warning at the attribute, or,
   when the text can change, an info there, at load (DIAGNOSTICS-2.2, DIAGNOSTICS-2.9). An empty text is
   such a text, as from a text input a reader hasn't filled in.
-- **A value of a type the attribute doesn't take** is an error at the reference, whatever the value
-  is, and the attribute is read as not written (VALUES-1.4).
+- **A value of a type the attribute doesn't take, or a component with no value** (a circle), can never
+  work: VALUES-1.4 says that it is an error, where, and that the attribute is read as not written.
 - **A reference to what holds nothing**, such as an empty `<group>`, is as if the attribute were written
   empty (VALUES-1.7).
 
