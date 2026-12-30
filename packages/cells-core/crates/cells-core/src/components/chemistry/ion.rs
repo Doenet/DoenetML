@@ -61,8 +61,9 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             }
         }
     }
+    let read_symbol = super::check_element(ctx, "ion", child.is_some())?;
     let by_symbol = match (&child, &attrs.symbol) {
-        (None, Some(symbol)) => super::of_symbol(ctx, &mut wiring, symbol)?,
+        (None, Some(symbol)) if read_symbol => super::of_symbol(ctx, &mut wiring, symbol)?,
         _ => None,
     };
     let number: Wire = match (child, by_symbol, attrs.atomicNumber) {
@@ -72,7 +73,29 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         (None, None, None) => Wire::absent(),
     };
     let at = Props::PORTS;
-    let charge = match attrs.charge {
+    // A charge written as text that is no number is an error at it, read
+    // as not written: its box follows the ion (DIAGNOSTICS-2.8, #5521).
+    let mut charge = attrs.charge;
+    if let Some(text) = ctx.written_attr_text("charge")
+        && !text.trim().is_empty()
+        && text.trim().parse::<f64>().is_err()
+    {
+        let error = Error::BadValue {
+            attr: "charge".into(),
+            text: text.trim().to_string(),
+        };
+        ctx.error_at_attribute(
+            "charge",
+            "cells-bad-attribute-value",
+            &format!("{error}, so the <ion>'s charge is its element's common one"),
+            &[
+                ("attribute", "charge".into()),
+                ("text", text.trim().to_string()),
+            ],
+        );
+        charge = None;
+    }
+    let charge = match charge {
         Some(charge) => {
             let given = wiring.hidden_wire(Wire::scalar(charge, GivenId::Attr(attr::charge, 0)));
             Source::computed_k(OpSpec::NanTo, given, 0.0).into()

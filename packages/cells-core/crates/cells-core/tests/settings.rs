@@ -89,7 +89,10 @@ fn a_grid_of_a_lone_math_reference_is_a_type_mix() {
     let mixes: Vec<_> = (doc.diagnostics().iter())
         .filter(|d| d.code == "doenet-w0203")
         .collect();
-    assert!(mixes.len() == 1 && mixes[0].message.contains("grid"), "{mixes:?}");
+    assert!(
+        mixes.len() == 1 && mixes[0].message.contains("grid"),
+        "{mixes:?}"
+    );
     assert_eq!(text(&doc, "g", "grid"), "none");
 }
 

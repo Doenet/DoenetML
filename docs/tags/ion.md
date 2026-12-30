@@ -137,13 +137,6 @@ expectedFailures:
             - 'after the load: no warning at "symbol=\"Na\""'
             - 'after the load: no warning at "atomicNumber=\"17\""'
             - 'after the load: no warning at "atomicNumber=\"11\""'
-    cells:
-        ref: "#5521"
-        reason: "no warning at the attribute it ignores"
-        fails:
-            - 'after the load: no warning at "symbol=\"Na\""'
-            - 'after the load: no warning at "atomicNumber=\"17\""'
-            - 'after the load: no warning at "atomicNumber=\"11\""'
 ```
 
 ```yaml case
@@ -188,12 +181,6 @@ expectedFailures:
         fails:
             - 'after the load: no error at "<ion name=\"i\"/>"'
             - 'after the load: no error at "symbol=\"Xx\""'
-    cells:
-        ref: "#5521"
-        reason: "no error at an ion that names no element"
-        fails:
-            - 'after the load: no error at "<ion name=\"i\"/>"'
-            - 'after the load: no error at "symbol=\"Xx\""'
 ```
 
 ```yaml case
@@ -205,13 +192,6 @@ expect:
     diagnostics: [{ level: error, marks: <ion/> }, { level: error, marks: 'atomicNumber="0"' }]
 expectedFailures:
     js:
-        ref: "#5521"
-        reason: "it has no error, and says it is invalid"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "<ion/>"'
-            - 'after the load: no error at "atomicNumber=\"0\""'
-    cells:
         ref: "#5521"
         reason: "it has no error, and says it is invalid"
         fails:
@@ -318,12 +298,6 @@ expectedFailures:
             - "after the load: q shows"
             - 'after the load: no error at "charge=\"x\""'
             - 'after the load: no warning at "charge=\"\""'
-    cells:
-        ref: "#5521"
-        reason: "the charge that is no number is 0, with no error"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "charge=\"x\""'
 ```
 
 ```yaml case

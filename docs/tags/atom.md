@@ -96,11 +96,6 @@ expectedFailures:
         reason: "no warning at the attribute it ignores"
         fails:
             - 'after the load: no warning at "atomicNumber=\"3\""'
-    cells:
-        ref: "#5521"
-        reason: "no warning at the attribute it ignores"
-        fails:
-            - 'after the load: no warning at "atomicNumber=\"3\""'
 ```
 
 ```yaml case
@@ -112,12 +107,6 @@ expect:
     diagnostics: [{ level: warning, marks: 'symbol=""' }]
 expectedFailures:
     js:
-        ref: "#5521"
-        reason: "the atom is of no element, with no warning"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no warning at "symbol=\"\""'
-    cells:
         ref: "#5521"
         reason: "the atom is of no element, with no warning"
         fails:
@@ -186,11 +175,6 @@ expectedFailures:
         reason: "no error at an atom that names no element"
         fails:
             - 'after the load: no error at "<atom name=\"a\"/>"'
-    cells:
-        ref: "#5521"
-        reason: "no error at an atom that names no element"
-        fails:
-            - 'after the load: no error at "<atom name=\"a\"/>"'
 ```
 
 ```yaml case
@@ -216,14 +200,6 @@ expectedFailures:
             - 'after the load: no error at "atomicNumber=\"0\""'
             - 'after the load: no error at "atomicNumber=\"119\""'
             - 'after the load: no error at "atomicNumber=\"x\""'
-    cells:
-        ref: "#5521"
-        reason: "no error at an attribute that names no element"
-        fails:
-            - 'after the load: no error at "symbol=\"Xx\""'
-            - 'after the load: no error at "atomicNumber=\"0\""'
-            - 'after the load: no error at "atomicNumber=\"119\""'
-            - 'after the load: no error at "atomicNumber=\"x\""'
 ```
 
 ```yaml case
@@ -235,13 +211,6 @@ expect:
     diagnostics: [{ level: error, marks: <atom/> }, { level: error, marks: 'symbol="Xx"' }]
 expectedFailures:
     js:
-        ref: "#5521"
-        reason: "it has no error, and says it is invalid"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "<atom/>"'
-            - 'after the load: no error at "symbol=\"Xx\""'
-    cells:
         ref: "#5521"
         reason: "it has no error, and says it is invalid"
         fails:

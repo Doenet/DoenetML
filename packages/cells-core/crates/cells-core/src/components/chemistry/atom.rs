@@ -61,9 +61,10 @@ component! {
 fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let mut wiring = ElemWiring::of(ComponentType::Atom);
+    let read_symbol = super::check_element(ctx, "atom", false)?;
     let by_symbol = match &attrs.symbol {
-        Some(symbol) => super::of_symbol(ctx, &mut wiring, symbol)?,
-        None => None,
+        Some(symbol) if read_symbol => super::of_symbol(ctx, &mut wiring, symbol)?,
+        _ => None,
     };
     let atomic_number = match (by_symbol, attrs.atomicNumber) {
         (Some(number), _) => number.into(),

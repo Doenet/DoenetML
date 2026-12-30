@@ -877,6 +877,20 @@ pub enum Error {
         /// Its target as written (`$l`), when it writes one.
         target: Option<String>,
     },
+    /// An `<atom>`'s or an `<ion>`'s `symbol` or `atomicNumber` that names
+    /// no element of the periodic table (#5521): an error at the
+    /// attribute, boxing the tag (DIAGNOSTICS-2.8).
+    #[error(
+        "`{attr}=\"{text}\"` names no element of the periodic table, so the <{tag}> is of none. Write an element's symbol, such as `Cl`, or its atomic number, a whole number from 1 to 118."
+    )]
+    NoElement {
+        /// The tag.
+        tag: String,
+        /// The attribute.
+        attr: String,
+        /// What it holds, as written.
+        text: String,
+    },
     /// A tag written without an attribute it can't work without
     /// (DIAGNOSTICS-2.1, #5235): an error at the tag, boxing it.
     #[error("<{tag}> needs `{attr}`: {why}")]

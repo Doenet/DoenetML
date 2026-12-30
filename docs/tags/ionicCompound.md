@@ -266,11 +266,6 @@ expectedFailures:
         reason: "the document does not load"
         fails:
             - "does not load: Error: unexpected value null"
-    cells:
-        ref: "#5521"
-        reason: "no error at a symbol of no element"
-        fails:
-            - 'after the load: no error at "symbol=\"Xx\""'
 ```
 
 ### ionicCompound.no-attributes: it has no `symbol`, `atomicNumber` or `charge`

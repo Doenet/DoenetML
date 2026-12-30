@@ -743,6 +743,11 @@ impl Error {
                 Vec::from([("axes", axes.to_string()), ("bounds", "equal".to_string())])
             }
             // Its reason stays out of the entry, which says what is missing.
+            Error::NoElement { tag, attr, text } => Vec::from([
+                ("componentType", tag.clone()),
+                ("attribute", attr.clone()),
+                ("text", text.clone()),
+            ]),
             Error::MissingAttribute { tag, attr, .. } => {
                 Vec::from([("componentType", tag.clone()), ("attribute", attr.clone())])
             }
@@ -1256,6 +1261,7 @@ impl Error {
                 "cells-bad-attribute-value"
             }
             BadKeyword { .. } => "cells-bad-keyword",
+            NoElement { .. } => "cells-no-element",
             EmptyAttribute { .. } => "doenet-e0072",
             BadSize { .. } => "cells-bad-size",
             // As the current core words it, but an error (DIAGNOSTICS-2.8).

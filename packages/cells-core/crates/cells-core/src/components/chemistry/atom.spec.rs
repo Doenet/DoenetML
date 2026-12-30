@@ -11,6 +11,9 @@ spec! {
                   <atom name="mg" symbol="mg"/>
                   <atom name="te" atomicNumber="52"/>
                   <atom name="both" symbol="He" atomicNumber="52"/>"#;
+        // With both, the atomic number is ignored, a warning at it
+        // (atom.md, #5521).
+        diagnostics["cells-attribute-ignored"]
         expect {
             "h.atomicNumber" = 1, "h.symbol" = "H", "h.name" = "Hydrogen",
             "h.group" = 1, "h.atomicMass" = 1.00794, "h.phaseAtSTP" = "Gas",
@@ -57,10 +60,10 @@ spec! {
     case "nothing named, or a symbol of no element" {
         doenet r#"<atom name="a"/>
                   <atom name="b" symbol="Xx"/>"#;
-        expect {
-            "a.atomicNumber" = f64::NAN, "a.group" = f64::NAN,
-            "b.atomicNumber" = f64::NAN,
-        }
+        // Each an error, at the tag and at the symbol (atom.md, #5521).
+        // Each tag is boxed, so it has no props to read: what reads
+        // one reads a blank (atom.md's cases).
+        diagnostics["cells-missing-attribute", "cells-no-element"]
     }
 
     case "made into a text it is its name; its props as values" {

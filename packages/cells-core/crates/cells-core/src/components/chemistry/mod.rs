@@ -57,6 +57,89 @@ pub(crate) fn of_symbol(
     })
 }
 
+/// What names an `<atom>`'s or an `<ion>`'s element, checked where it is
+/// written (#5521, DIAGNOSTICS-2.8): an atom child (an ion's, `child`),
+/// else its `symbol`, else its `atomicNumber`. One written but not used is
+/// a warning at it; a `symbol` written empty is read as not written, with
+/// a warning; none at all is an error at the tag, and a literal that names
+/// no element an error at it, each boxing the tag. Returns whether the
+/// `symbol` is read.
+pub(crate) fn check_element(ctx: &mut PlanCtx<'_, '_>, tag: &str, child: bool) -> Result<bool> {
+    let written = |ctx: &PlanCtx<'_, '_>, a: &str| ctx.written_attr_nodes(a).is_some();
+    let mut symbol = written(ctx, "symbol");
+    if symbol
+        && ctx
+            .written_attr_text("symbol")
+            .is_some_and(|t| t.trim().is_empty())
+    {
+        symbol = false;
+        ctx.warn_at_attribute(
+            "symbol",
+            crate::diagnostics::IGNORED,
+            &format!("`symbol` is written empty, so the <{tag}> is made as if it weren't written."),
+            &crate::diagnostics::ignored("symbol", "empty"),
+        );
+    }
+    let number = written(ctx, "atomicNumber");
+    let ignore = |ctx: &mut PlanCtx<'_, '_>, attr: &str, because: &str, what: &str| {
+        ctx.warn_at_attribute(
+            attr,
+            crate::diagnostics::IGNORED,
+            &format!("`{attr}` is ignored: the <{tag}>'s element is its {what}'s."),
+            &crate::diagnostics::ignored_beside(attr, because),
+        );
+    };
+    if child {
+        if symbol {
+            ignore(ctx, "symbol", "atom", "atom");
+        }
+        if number {
+            ignore(ctx, "atomicNumber", "atom", "atom");
+        }
+        return Ok(false);
+    }
+    if symbol && number {
+        ignore(ctx, "atomicNumber", "symbol", "symbol");
+    }
+    let no_element = |attr: &str, text: String| Error::AtAttr {
+        attr: attr.into(),
+        error: Box::new(Error::NoElement {
+            tag: tag.into(),
+            attr: attr.into(),
+            text,
+        }),
+    };
+    if symbol {
+        if let Some(text) = ctx.written_attr_text("symbol")
+            && crate::sym::chemistry::number_of_symbol(&text).is_nan()
+        {
+            return Err(no_element("symbol", text.trim().to_string()));
+        }
+    } else if number {
+        if let Some(text) = ctx.written_attr_text("atomicNumber") {
+            let named = text
+                .trim()
+                .parse::<f64>()
+                .is_ok_and(|n| n.fract() == 0.0 && (1.0..=118.0).contains(&n));
+            if !named {
+                return Err(no_element("atomicNumber", text.trim().to_string()));
+            }
+        }
+    } else if !ctx.extends() {
+        let atom = if tag == "ion" {
+            ", an `atomicNumber` or an atom"
+        } else {
+            " or an `atomicNumber`"
+        };
+        return Err(Error::MissingAttribute {
+            tag: tag.into(),
+            attr: "symbol".into(),
+            why: format!("it names no element without a `symbol`{atom}"),
+        });
+    }
+    Ok(symbol)
+}
+
 /// What a child of an ion or a compound names: an atom or an ion (by a
 /// reference, or written there), with its atomic number and, for an ion,
 /// its charge; `None` for anything else.

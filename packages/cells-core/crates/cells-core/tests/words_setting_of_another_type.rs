@@ -17,12 +17,18 @@ fn codes(src: &str) -> Vec<&'static str> {
 #[test]
 fn a_value_of_another_type_in_a_setting_of_words_is_a_type_mix() {
     for (src, n) in [
-        (r#"<boolean name="b">true</boolean><graph name="g" size="$b"/>"#, 1),
+        (
+            r#"<boolean name="b">true</boolean><graph name="g" size="$b"/>"#,
+            1,
+        ),
         (
             r#"<number name="n">1</number><graph><point name="P" labelPosition="$n">(1,2)<label>A</label></point><line name="l" lineStyle="$n"/></graph>"#,
             2,
         ),
-        (r#"<graph><point name="Q" fixed>(1,2)</point></graph><graph name="h" size="$Q"/>"#, 1),
+        (
+            r#"<graph><point name="Q" fixed>(1,2)</point></graph><graph name="h" size="$Q"/>"#,
+            1,
+        ),
     ] {
         assert_eq!(codes(src), vec!["doenet-w0203"; n], "{src}");
     }
