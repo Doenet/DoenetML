@@ -996,6 +996,9 @@ export type MessageKey =
     | "region-between-curves-function-ignored"
     | "function-points-share-x"
     | "function-points-may-share-x"
+    | "chemical-element-none-named"
+    | "ion-atom-passed-over"
+    | "ionic-compound-charges-same-sign"
     | "editor-update-viewer"
     | "editor-update-viewer-title"
     | "editor-variant"
@@ -2073,6 +2076,9 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "region-between-curves-function-ignored",
     "function-points-share-x",
     "function-points-may-share-x",
+    "chemical-element-none-named",
+    "ion-atom-passed-over",
+    "ionic-compound-charges-same-sign",
     "editor-update-viewer",
     "editor-update-viewer-title",
     "editor-variant",

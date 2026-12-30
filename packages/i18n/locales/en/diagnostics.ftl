@@ -4594,3 +4594,16 @@ region-between-curves-function-ignored =
 function-points-share-x = Two points this `<function>` is given have the same x, so no function passes through them: it is a blank.
 
 function-points-may-share-x = A reader can bring two points this `<function>` is given to the same x: while they are there, no function passes through them, and it is a blank.
+
+# $componentType is `atom` or `ion`; $attribute is `symbol` or
+# `atomicNumber`; $text is what it holds, as written.
+chemical-element-none-named =
+    `{ $attribute }="{ $text }"` names no element of the periodic table, so the `<{ $componentType }>` is of none. Write an element's symbol, such as `Cl`, or its atomic number, a whole number from 1 to 118.
+
+# $componentType is `ion`.
+ion-atom-passed-over =
+    This atom is passed over: an `<{ $componentType }>` is of its last atom's element.
+
+# $componentType is `ionicCompound`.
+ionic-compound-charges-same-sign =
+    These two make no ionic compound: it takes a positive ion and a negative one, so it is shown as invalid.
