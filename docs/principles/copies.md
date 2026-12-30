@@ -4736,12 +4736,6 @@ doenetML: |
     </module>
     <module copy="$m" b="false"/>
 expect: { shows: "door true door x false" }
-expectedFailures:
-    cells:
-        ref: "#4881"
-        reason: "`hide` follows the source's attribute, not the copy's"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -4755,12 +4749,6 @@ doenetML: |
     </module>
     <module copy="$m" b="false" k="2"/>
 expect: { shows: "a [graph:] a c d [graph: point]" }
-expectedFailures:
-    cells:
-        ref: "#4881"
-        reason: "`hide` follows the source's attributes, not the copy's"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -4777,12 +4765,6 @@ doenetML: |
     </module></setup>
     <module copy="$t" s="1"/>
 expect: { shows: "1g 2c" }
-expectedFailures:
-    cells:
-        ref: "#4881"
-        reason: "both texts are shown in both copies"
-        fails:
-            - "after the load: shows"
 ```
 
 ### COPIES-1.13: what a copy holds is reached through the copy's own name
