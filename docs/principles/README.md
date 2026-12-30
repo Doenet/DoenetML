@@ -1071,8 +1071,9 @@ An `expect` has any of:
   (`prefigureGraphs.ts`, beside `charts.ts`), in the graph's own coordinates and words, from the diagram
   PreFigure draws it from on both cores, as a chart is read. It says nothing of how the diagram is
   written. It is what PreFigure is given to draw, but for some of what PreFigure 0.7.6, the version the viewer uses, doesn't draw of it: a
-  curve up a y-axis whose bounds are reversed, and one that starts where its power has no real value. (It also
-  leaves out grid lines across an axis with reversed bounds, which the check doesn't know.) (Without `kind: prefigure`, a graph's check reads what the core sends for it, whatever draws
+  curve up a y-axis whose bounds are reversed, and one from where a power in it has no real value on. The check doesn't know
+  the rest of what it doesn't draw, such as grid lines across an axis with reversed bounds, and a region from a
+  whole number to another with a power of `x` in it. (Without `kind: prefigure`, a graph's check reads what the core sends for it, whatever draws
   it.) Its fields:
     - `width` (`425px`) and `aspectRatio`; `xRange` and `yRange`, `[-10, 10]`; `xAxis` and `yAxis`,
       whether each is drawn, and `xAxisPortion` and `yAxisPortion`, how much of one that is (`full`, as

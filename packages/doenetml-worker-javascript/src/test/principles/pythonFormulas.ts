@@ -120,7 +120,11 @@ export function readFormula(text: string): Formula {
             return (names) => {
                 const values = args.map((arg) => number(arg(names)));
                 const value = call(...values);
-                if (!Number.isFinite(value) && values.every(Number.isFinite)) {
+                if (
+                    (!Number.isFinite(value) &&
+                        values.every(Number.isFinite)) ||
+                    (Number.isNaN(value) && !values.some(Number.isNaN))
+                ) {
                     throw new NoValue(`${token}(${values.join(", ")})`);
                 }
                 return value;

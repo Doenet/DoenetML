@@ -491,6 +491,19 @@ describe("what a graph's diagram draws", () => {
                 [8, null],
             ]),
         ).toEqual([]);
+        expect(
+            inGraph(box, "(x^2-9)^(1/3)", [
+                [-6, 3],
+                [0, null],
+                [6, null],
+            ]),
+        ).toEqual([]);
+        expect(
+            inGraph(box, "sin(1/x)", [
+                [-8, Math.sin(-1 / 8)],
+                [8, Math.sin(1 / 8)],
+            ]),
+        ).toEqual([]);
         const path = `<parametric-curve at="c" function="r(t)=(3*t,t^2)" domain="(-2,3)" ${LINE} />`;
         expect(
             passes(path, [

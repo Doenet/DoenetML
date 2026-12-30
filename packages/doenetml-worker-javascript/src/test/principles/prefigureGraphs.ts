@@ -361,14 +361,22 @@ function wayOf(
     { xRange: [left, right], yRange }: Drawing,
 ): CurveHeights | CurvePath {
     if (!pieces[0].isPath) {
-        // One that starts at a complex number is lost whole.
-        const drawn = pieces.filter(
-            ({ from, to, at }) =>
-                from < to &&
-                !Number.isNaN(
-                    valueOr(() => at(from === -1e300 ? left : from)) as number,
-                ),
-        );
+        // One that comes to a complex number is lost from there on, so that
+        // one that starts at one is lost whole.
+        const drawn = pieces.map(({ from, to, at }) => {
+            const [start, end] = [
+                from === -1e300 ? left : from,
+                to === 1e300 ? right : to,
+            ];
+            const steps = Array.from(
+                { length: 101 },
+                (_, i) => start + ((end - start) * i) / 100,
+            );
+            const lost = steps.findIndex((x) =>
+                Number.isNaN(valueOr(() => at(x)) as number),
+            );
+            return { from, to: lost < 0 ? to : steps[lost - 1], at };
+        });
         return (x) => {
             // Up an axis with its bounds reversed, PreFigure 0.7.6 draws none.
             if (yRange[0] > yRange[1]) return null;
@@ -376,7 +384,8 @@ function wayOf(
                 return null;
             }
             for (const { from, to, at } of drawn) {
-                if (from <= x && x <= to) {
+                // One of no length draws nothing.
+                if (from < to && from <= x && x <= to) {
                     const y = valueOr(() => at(x)) as number;
                     if (Number.isFinite(y)) return y;
                 }
