@@ -6983,6 +6983,15 @@ expectedFailures:
             - 'after step 4 (typeText): p shows'
 ```
 
+```yaml case
+# Pinning: no principle says what an entry typed over a formula holding a blank does; both cores keep the formula.
+name: a formula holding a blank takes no entry, and the input snaps back
+doenetML: <setup><list name="e"/></setup><mathInput name="mi"><math name="m">($e) + x</math></mathInput><p name="p">$m</p>
+expect: { showsOf: [{ name: p, shows: "＿ + x" }], diagnostics: [{ level: info, marks: $e }] }
+steps:
+    - { do: typeMath, name: mi, value: y, expect: { showsOf: [{ name: p, shows: "＿ + x" }] } }
+```
+
 ### INTERACTION-2.2: what doesn't run backward snaps back
 
 **Rule.** A formula that isn't one changeable value through `+ − × ÷` by constants (`$n^2`,

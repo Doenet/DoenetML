@@ -1707,6 +1707,41 @@ expectedFailures:
             - 'after the load: unexpected error cells-no-entry at "$l[3]"'
 ```
 
+```yaml case
+principle: [LISTS-1.2, NAMES-1.7]
+name: a value typed into an entry that extends another entry of its list goes to that one, and both follow
+doenetML: |
+    <p name="p"><list name="l"><math>p</math><math extend="$l[1]"/><math>r</math></list></p><mathInput name="a" bindValueTo="$l[1]"/><mathInput name="b" bindValueTo="$l[2]"/>
+expect: { showsOf: [{ name: p, shows: "p, p, r" }] }
+steps:
+    - { do: typeMath, name: b, value: q, expect: { showsOf: [{ name: p, shows: "q, q, r" }] } }
+    - { do: typeMath, name: a, value: s, expect: { showsOf: [{ name: p, shows: "s, s, r" }] } }
+expectedFailures:
+    js:
+        ref: "#4281"
+        reason: "an extend of an entry of its own list is a false cycle, an error"
+        fails:
+            - "after the load: p shows"
+            - 'unexpected error doenet-e0005 at "<math extend=\"$l[1]\"/>"'
+            - "after step 1 (typeMath): p shows"
+            - "after step 2 (typeMath): p shows"
+```
+
+```yaml case
+principle: [LISTS-1.2, SAVING-2.1]
+name: a value typed for an entry of a list that reads another list, or a repeat's maths, or dragged in a point of two, goes to what the entry comes from, through a reload
+doenetML: |
+    <p name="p"><list name="ml"><math>1/2</math> <math>4</math></list>|<list name="nl" type="number">$ml</list></p><mathInput name="a" bindValueTo="$nl[1]"/><graph><point name="P">($nl[1],$nl[2])</point></graph>
+    <mathInput name="n" prefill="1"/><p name="q"><list name="l"><repeatForSequence length="$n" valueName="v"><math>$v <math>x</math></math></repeatForSequence></list></p><mathInput name="b" bindValueTo="$l[1]"/>
+expect: { showsOf: [{ name: p, shows: '\frac{1}{2}, 4|0.5, 4' }, { name: q, shows: "1 x" }] }
+steps:
+    - { do: typeMath, name: a, value: "7", expect: { showsOf: [{ name: p, shows: "7, 4|7, 4" }] } }
+    - { do: drag, name: P, to: [3, 5], expect: { showsOf: [{ name: p, shows: "3, 5|3, 5" }] } }
+    - { do: typeMath, name: n, value: "3", expect: { showsOf: [{ name: q, shows: "1 x, 2 x, 3 x" }] } }
+    - { do: typeMath, name: b, value: y, expect: { showsOf: [{ name: q, shows: "1 y, 2 x, 3 x" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "3, 5|3, 5" }, { name: q, shows: "1 y, 2 x, 3 x" }] } }
+```
+
 ### LISTS-2.2: how a list is built never shows
 
 **Rule.** A repeat, a collect, a sort or a shuffle may be built as one list or as its items, and
@@ -7910,6 +7945,21 @@ expectedFailures:
             - "after the load: p shows"
 ```
 
+```yaml case
+name: a point's xs written with references is split into coordinates at its spaces, or at its commas
+doenetML: |
+    <setup><number name="n1">3</number><number name="n2">4</number><math name="m1">x</math></setup>
+    <p name="p"><point xs="$n1-$n2 $n1$m1"/>|<point xs="$n1 -$n2"/></p><p name="q"><point xs="$n1+$n2, $n2 $m1"/></p>
+expect: { showsOf: [{ name: p, shows: "(-1, 3 x)|(3, -4)" }, { name: q, shows: "(7, 4 x)" }] }
+expectedFailures:
+    cells:
+        ref: "#5771"
+        reason: "an xs with commas and operators is refused"
+        fails:
+            - "after the load: q shows"
+            - 'after the load: unexpected error cells-bad-attribute-value at "xs=\"$n1+$n2, $n2 $m1\""'
+```
+
 ### LISTS-1.7: a math is one value; several values are a `<list>`
 
 **Rule.** A `<math>` holds one value. Text read as one value (the content of `<math>`, `<number>`
@@ -10586,6 +10636,30 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported at "<list type=\"point\" name=\"l\">'
             - 'after the load: unexpected error cells-unsupported at "<list type=\"vector\" name=\"v\">'
             - 'after the load: unexpected error cells-unsupported at "<list name=\"m\">'
+```
+
+```yaml case
+principle: [LISTS-1.8, VALUES-1.2, VALUES-2.3]
+name: a piece of a list that doesn't parse is a blank entry, in maths and in numbers, with a warning at the list
+doenetML: <p><list>a @ 1+1</list>|<list type="number">5 @ 2</list></p>
+expect:
+    shows: "a, ＿, 1 + 1|5, ＿, 2"
+    diagnostics: [{ level: warning, marks: <list>a @ 1+1</list> }, { level: warning, marks: <list type="number">5 @ 2</list> }]
+expectedFailures:
+    js:
+        ref: "#2581, #3210"
+        reason: "no warning, and NaN in the list of numbers"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "<list>a @ 1+1</list>"'
+            - 'after the load: no warning at "<list type=\"number\">5 @ 2</list>"'
+    cells:
+        ref: "#5770"
+        reason: "no warning, and NaN in the list of numbers"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "<list>a @ 1+1</list>"'
+            - 'after the load: no warning at "<list type=\"number\">5 @ 2</list>"'
 ```
 
 ### LISTS-2.8: a list's `type` names a value type, an object tag, or `content`
@@ -14025,6 +14099,28 @@ doenetML: <p>[<math>{<sort/>, 7}</math>|<math>(<shuffle/>, 7, 8)</math>]</p>
 expect: { shows: "[\\{ 7 \\}|(7, 8)]" }
 ```
 
+```yaml case
+principle: [VALUES-2.7, LISTS-2.9]
+name: a list of texts in brackets in a math is its texts read as maths
+doenetML: <setup><list name="tl" type="text"><text>1</text> <text>abc</text><text>3x</text></list></setup><p><math>($tl)</math>|<text>$tl</text></p>
+expect: { shows: "(1, a b c, 3 x)|1, abc, 3x" }
+expectedFailures:
+    cells:
+        ref: "#4279"
+        reason: "a text in a math is refused"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<math>($tl)</math>"'
+```
+
+```yaml case
+name: in a repeat, a group, a conditional and a select, brackets holding an empty list are as anywhere
+doenetML: |
+    <setup><list name="e"/></setup>
+    <p><repeat for="1 2" valueName="v">[<math>{$e, $v}</math> <math>($e)</math>]</repeat> <group><math>($e, 7)</math></group> <conditionalContent condition="true"><math>[$e]</math></conditionalContent> <select><option><math>{$e}</math></option></select></p>
+expect: { shows: '[\{1\} ＿], [\{2\} ＿] 7 ＿ \{ \}', diagnostics: [{ level: info, marks: $e }, { level: info, marks: $e }] }
+```
+
 ### LISTS-2.10: a list of points takes vectors, and a list of vectors takes points
 
 **Rule.** Every list of points takes vectors, and every list of vectors takes points, entry by
@@ -16050,8 +16146,10 @@ name: a list's reading settings act on its pieces and fill in for a math in it, 
 doenetML: |
     <p><list>f(x) h(x) a(x)</list>|<list functionSymbols="h">f(x) h(x) a(x)</list>|<list functionSymbols="h a"><math functionSymbols="g">h(x)</math> <math functionSymbols="g">g(x)</math> a(x)</list></p>
     <p><list splitSymbols="false">xy yz</list>|<list splitSymbols="false">xy <math splitSymbols>yz</math> <math>zx</math></list></p>
+    <setup><math name="s">u</math><math name="t">w</math></setup><p><list referencesAreFunctionSymbols="$s">$s(x) $t(x)</list>|<list referencesAreFunctionSymbols="$s"><math>$s(x)</math> <math referencesAreFunctionSymbols="$t">$s(x)</math></list></p>
+    <p><list>1E-12 3E2</list>|<list parseScientificNotation>3E2 <math>2E1</math> <math parseScientificNotation="false">2E1</math></list></p>
 expect:
-    shows: "f(x), h x, a x|f x, h(x), a x|h x, g(x), a(x) \\operatorname{xy}, \\operatorname{yz}|\\operatorname{xy}, y z, \\operatorname{zx}"
+    shows: "f(x), h x, a x|f x, h(x), a x|h x, g(x), a(x) \\operatorname{xy}, \\operatorname{yz}|\\operatorname{xy}, y z, \\operatorname{zx} u(x), w x|u(x), u x 1 E - 12, 3 \\operatorname{E2}|300, 20, 2 \\operatorname{E1}"
 ```
 
 ```yaml case
@@ -16623,6 +16721,16 @@ doenetML: |
     <p name="p">$pl</p>
 expect:
     shows: "[graph: point, point] [graph: point, point] (1, 2), (5, 6)"
+```
+
+```yaml case
+principle: [LISTS-1.5, INHERITANCE-2.4]
+name: a hidden list by reference and a hidden component among the items of a list keep their places, and aren't drawn
+doenetML: |
+    <p><list name="h" type="number" hide>5 6</list><list name="hm" hide>x y</list><list name="ht" type="text" hide>x y</list></p>
+    <p name="p"><list name="l" type="number">1 $h <number hide>3</number> 4</list>|<list extend="$h" hide="false"/>|<list extend="$l" maxNumber="4"/>|<list extend="$l" maxNumber="5"/></p>
+    <p name="q"><list name="m">w $hm <math hide>v</math> z</list>|<list name="t" type="text">w $ht <text hide>v</text> z</list></p><p name="n">$l.numItems $m.numItems $t.numItems $l[5]</p>
+expect: { showsOf: [{ name: p, shows: "1, 4|5, 6|1|1, 4" }, { name: q, shows: "w, z|w, z" }, { name: n, shows: "5 5 5 4" }] }
 ```
 
 ### LISTS-2.7: `.hide` and `.hidden` of a list entry
