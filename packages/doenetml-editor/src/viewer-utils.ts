@@ -2,6 +2,7 @@
  * What a viewer shares with the editor drawn around it, for the viewer to
  * import rather than keep a second copy of: some of it is state a page must
  * hold once (the chrome's language context, `DynamicMath`'s typeset queue).
+ * `@doenet/doenetml`'s viewer does; the prototype's imports none of it.
  */
 export * from "./utils/diagnostics";
 export * from "./utils/DynamicMath";
