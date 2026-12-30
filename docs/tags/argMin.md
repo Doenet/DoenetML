@@ -11,7 +11,7 @@ What it shares with the other list operators is the principles':
 - **Which item is smaller** is LISTS-2.5's: by value where both have one, an item with a numerical value before one with
   none, and by their text where neither has one, as a `<sort>` orders texts (an uppercase letter before every lowercase
   one, sort.ascending). `false` is before `true`.
-- **An input written in it** is an error; a reference to one is its value (REFERENCES-1.3).
+- **An input written in it** is an error (LISTS-2.5, REFERENCES-1.11); a reference to one is its value (REFERENCES-1.3).
 
 ## The position
 

@@ -6,14 +6,16 @@ core.
 
 A coords is a `<math>` in what it holds and shows, so what [`math.md`](math.md) states of a math's content, attributes and
 display holds of it. What the principles state: `$c[1]` is its first coordinate (NAMES-1.3), an extend of it as a
-number, a text or an angle is an error, and a reference beside others in it that names nothing is an error at that reference.
+number, a text or an angle is an error (REFERENCES-2.2), and a reference in it that names nothing is an error at that
+reference, and a blank there (DIAGNOSTICS-2.7, VALUES-1.2).
 
 ### coords.value: a coords is a math of coordinates
 
 **Statement.** A coords holds the expression written in it, shows it as a math does, and, when that is a tuple, has its coordinates as `x`, `y`,
 `z` and `[1]`, `[2]`, …, and how many there are as `numDimensions`. Simplified, coordinates add and multiply as
 a vector's: `(1,2)+(3,4)` is `(4,6)`. An expression that isn't coordinates, such as `x`, is held as it is, with no error,
-and an empty one is a blank.
+and an empty one is a blank. It has no coordinates, so `$c.x` or `$c[1]` of it is an error, as is one past the last coordinate
+(NAMES-1.3), and values separated by commas outside brackets, `2,3`, are an error at the coords (LISTS-1.7).
 
 ```yaml case
 name: coordinates, shown as written, and each of them
@@ -94,10 +96,75 @@ expectedFailures:
             - 'after the load: no error at "<text copy=\"$c\"/>"'
 ```
 
+```yaml case
+name: a number, a boolean or an angle made from it is an error
+principle: REFERENCES-2.2
+doenetML: <setup><coords name="c">(2,3)</coords></setup><p><number extend="$c"/>|<boolean extend="$c"/>|<angle extend="$c"/></p>
+expect:
+    shows: "⟦⟧|⟦⟧|⟦⟧"
+    diagnostics:
+        - { level: error, marks: <number extend="$c"/> }
+        - { level: error, marks: <boolean extend="$c"/> }
+        - { level: error, marks: <angle extend="$c"/> }
+```
+
+```yaml case
+name: a coordinate that names nothing is a blank, with an error at the reference
+principle: [DIAGNOSTICS-2.7, VALUES-1.2]
+doenetML: <p><coords>($nothing,2)</coords></p>
+expect: { shows: "(＿,2)⟦⟧", diagnostics: [{ level: error, marks: $nothing }] }
+```
+
+```yaml case
+name: a coordinate past the last, or of what isn't coordinates, is an error
+principle: NAMES-1.3
+doenetML: <setup><coords name="c">(2,3)</coords><coords name="d">5</coords><coords name="e">x</coords></setup><p>$c.z|$c[3]|$d.x|$d[1]|$e.x</p>
+expect:
+    shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧"
+    diagnostics:
+        - { level: error, marks: $c.z }
+        - { level: error, marks: "$c[3]" }
+        - { level: error, marks: $d.x }
+        - { level: error, marks: "$d[1]" }
+        - { level: error, marks: $e.x }
+expectedFailures:
+    js:
+        ref: "#3241, #2674"
+        reason: "a blank, or the value itself, with no error"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no error at "$c.z"'
+            - 'after the load: no error at "$c[3]"'
+            - 'after the load: no error at "$d.x"'
+            - 'after the load: no error at "$d[1]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$d[1]"'
+            - 'after the load: no error at "$e.x"'
+```
+
+```yaml case
+name: a comma outside brackets is an error at the coords
+principle: LISTS-1.7
+doenetML: <p><coords>2,3</coords></p>
+expect: { shows: "⟦⟧", diagnostics: [{ level: error, marks: '<coords>2,3</coords>' }] }
+expectedFailures:
+    js:
+        ref: "#5757"
+        reason: "the two values, with no error"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no error at "<coords>2,3</coords>"'
+    cells:
+        ref: "#5757"
+        reason: "the two values, with no error"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no error at "<coords>2,3</coords>"'
+```
+
 ### coords.use: a coords is a location, or a vector, where one is read
 
 **Statement.** Where a point is read, such as in a `<point>`, in its `coords`, in a `<line>`'s `through` or a `<circle>`'s `center`, a
-reference to a coords is the point there, and in a `<vector>` it is the displacement. A change to the
+reference to a coords is the point there, and in a `<vector>` it is the displacement. One value, such as `5`, is a point of one dimension (point.coordinates). A change to the
 coords changes each of these, and a drag of a point that reads it changes the coords.
 
 ```yaml case
@@ -177,8 +244,7 @@ steps:
 
 ## Open items
 
-- **`$c.x` of what isn't written as a tuple.** The cores differ, and no case checks it: of `(1,2)+(3,4)`, not simplified, it is
-  the whole sum on the JavaScript core and a blank on the cells core; of `5`, it is 5 and an error; of `2,3`, it is 2
-  and a blank.
+- **`$c.x` of a sum that isn't simplified.** The cores differ, and no case checks it: of `(1,2)+(3,4)` it is the whole sum on
+  the JavaScript core and a blank on the cells core.
 - **A `<math>` that extends a coords, with a `simplify` of its own.** The JavaScript core reads the content again, so with
   `simplify="none"` it is `(1,2)+(3,4)`; the cells core takes the value, `(4,6)`.
