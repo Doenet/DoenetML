@@ -43,6 +43,11 @@ component! {
         // Its fourth coordinate, the blank for a point of fewer: given by
         // its content alone (#4315).
         x4: by_planner { interactive, rendered },
+        // Whether it is drawn open, as an endpoint is: a row of a list of
+        // points an `<endpoint>` gives (#5308); 0 for any other. Not a
+        // property: drawn only, and sent only when 1, so a style's
+        // unfilled marker still draws it.
+        open: by_planner { rendered, private },
     }
     combined_props {
         // Its first `numDimensions` (`TextKind::Coords`).
@@ -137,6 +142,7 @@ fn wiring_of(x: Source, y: Source) -> ElemWiring {
         z: Wire::missing(),
         numDimensions: Wire::constant(2.0),
         x4: Wire::missing(),
+        open: Wire::constant(0.0),
     });
     wiring
 }
@@ -783,6 +789,7 @@ pub(super) fn plan_as(
         numDimensions: num_dimensions,
         label: Wire::absent(),
         x4,
+        open: Wire::constant(0.0),
     };
     wiring.set_public(
         own.into_iter()
@@ -794,7 +801,10 @@ pub(super) fn plan_as(
                 (i != Props::AT.labelPosition
                     || component_type.prop_index("labelPosition") == Some(i))
                     && (i != Props::AT.label || component_type.prop_index("label") == Some(i))
-                    && (i != Props::AT.z && i != Props::AT.numDimensions && i != Props::AT.x4
+                    && (i != Props::AT.z
+                        && i != Props::AT.numDimensions
+                        && i != Props::AT.x4
+                        && i != Props::AT.open
                         || any_dims)
             })
             .map(|(_, w)| w)

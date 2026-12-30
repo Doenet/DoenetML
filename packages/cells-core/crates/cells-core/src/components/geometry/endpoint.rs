@@ -113,3 +113,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 #[cfg(all(test, feature = "testing"))]
 #[path = "endpoint.spec.rs"]
 mod spec;
+
+impl ComponentType {
+    /// Whether a row of a list of points stands for a component of this
+    /// type, written in the list, taking its settings by name: an
+    /// endpoint, drawn open or filled (#5308).
+    pub(crate) fn drawn_as_point_row(self) -> bool {
+        self == ComponentType::Endpoint
+    }
+}

@@ -148,12 +148,12 @@ impl<'c> Stamp<'c> {
                 continue;
             };
             let ty = self.component_type(row);
-            if self.component_type(of) != ty {
-                continue;
-            }
+            let of_ty = self.component_type(of);
             for pi in ty.row_settings() {
-                let (s, from) = (self.slot(row, pi), self.slot(of, pi));
-                self.set(s, Def::Alias(from));
+                if let Some(q) = ty.row_setting_of(of_ty, pi) {
+                    let (s, from) = (self.slot(row, pi), self.slot(of, q));
+                    self.set(s, Def::Alias(from));
+                }
             }
             self.row_of_vector(Comp::Elem(t, e), row, of);
         }

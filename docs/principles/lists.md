@@ -15656,11 +15656,6 @@ expectedFailures:
         fails:
             - "after the load: renders pl[1]"
             - "after the load: renders pl[2]"
-    cells:
-        ref: "#5308"
-        reason: "drawn filled"
-        fails:
-            - "after the load: renders pl[1]: style.filled"
 ```
 
 ```yaml case

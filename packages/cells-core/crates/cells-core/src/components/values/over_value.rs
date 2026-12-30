@@ -621,6 +621,7 @@ fn point_item(ctx: &mut ItemCtx<'_>) -> crate::components::prop::point::Planned 
         z,
         numDimensions: Wire::computed(OpSpec::Sym(SymKind::Count), vec![e]),
         x4: coord(4.0),
+        open: Wire::constant(0.0),
     }
 }
 

@@ -280,6 +280,11 @@ pub(crate) fn point_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     if prop_cell(doc, c, "draggable").is_some() && r.num(c, "draggable") == 0.0 {
         out.insert("draggable".into(), false.into());
     }
+    // Drawn open, as an endpoint a list of points holds is (#5308): sent
+    // only then, so a style's unfilled marker still draws any other.
+    if prop_cell(doc, c, "open").is_some() && r.num(c, "open") == 1.0 {
+        out.insert("open".into(), true.into());
+    }
     let mut held = Props::new();
     hold_props(r, c, &mut held);
     if held.get("movable") == Some(&Value::Bool(false)) {

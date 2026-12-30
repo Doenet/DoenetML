@@ -458,11 +458,11 @@ impl<'c> Builder<'c> {
             return;
         };
         let ty = self.components.component_type[row.index()];
-        if self.components.component_type[of.index()] != ty {
-            return;
-        }
+        let of_ty = self.components.component_type[of.index()];
         for pi in ty.row_settings() {
-            if let Some(from) = self.slot_or_const(of, pi) {
+            if let Some(from) =
+                (ty.row_setting_of(of_ty, pi)).and_then(|q| self.slot_or_const(of, q))
+            {
                 let s = self.slot(row, pi);
                 self.set_source(s, BuiltSource::Alias(from));
             }

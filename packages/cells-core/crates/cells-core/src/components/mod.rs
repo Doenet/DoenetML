@@ -117,12 +117,14 @@ impl SentIfGiven {
 /// entry is written as coordinates; none for one left the missing value.
 /// Its label is none, as a point's with none written: an entry of a list
 /// has no label (LISTS-1.4, #2984).
-pub(crate) const POINT_ROW_SETTINGS: [(&str, Option<f64>); 5] = [
+pub(crate) const POINT_ROW_SETTINGS: [(&str, Option<f64>); 6] = [
     ("draggable", Some(1.0)),
     ("fixed", Some(0.0)),
     ("fixLocation", Some(0.0)),
     ("label", Some(crate::compile::ir::NO_VALUE)),
     ("labelPosition", None),
+    // Drawn open: an endpoint's that gives the entry (#5308).
+    ("open", Some(0.0)),
 ];
 
 /// Presentation attributes a renderer reads and the core does not, accepted
@@ -2327,6 +2329,19 @@ impl ComponentType {
             }
         }
         settings
+    }
+
+    /// The prop of a component of type `of`, the one a row of this type
+    /// stands for, that gives setting `pi` of [`Self::row_settings`]: the
+    /// same of its own type, and by name of one drawn as a point row (an
+    /// `<endpoint>` in a list of points, #5308). None for any other.
+    pub(crate) fn row_setting_of(self, of: ComponentType, pi: usize) -> Option<usize> {
+        if of == self {
+            return Some(pi);
+        }
+        (self.is_point_row() && of.drawn_as_point_row())
+            .then(|| of.prop_index(self.prop_defs()[pi].name))
+            .flatten()
     }
 
     /// Whether the style number every type has is the type's

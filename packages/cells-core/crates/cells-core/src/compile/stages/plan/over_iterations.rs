@@ -355,6 +355,7 @@ impl Planning<'_> {
             z: Wire::from(z),
             numDimensions: Wire::from(dims),
             x4,
+            open: Wire::constant(0.0),
         });
         self.tables[sub.index()].plans[0].props = wiring.finish().0;
         Ok(())
