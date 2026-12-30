@@ -717,7 +717,9 @@ export function describePoint(props: Record<string, any>): PointDescription {
         coords.push(c);
     }
     const label =
-        typeof props.labelForGraph === "string" ? props.labelForGraph : "";
+        typeof props.labelForGraph === "string"
+            ? unescapedLabel(props.labelForGraph)
+            : "";
     const selected = props.selectedStyle as Record<string, any> | undefined;
     const style: PointStyle = {};
     if (selected) {
@@ -778,6 +780,12 @@ function endpoint(sent: unknown): (number | null)[] {
     );
 }
 
+/** A label sent for a graph as it is drawn: the JavaScript core writes a `_`
+ * and a `^` outside math as entities, so that the board shows them as written. */
+function unescapedLabel(label: string): string {
+    return label.replaceAll("&UnderBar;", "_").replaceAll("&Hat;", "^");
+}
+
 /** The label of a line-like object's element, and whether it has math. */
 function labelOf(props: Record<string, any>): {
     label: string;
@@ -785,7 +793,9 @@ function labelOf(props: Record<string, any>): {
 } {
     return {
         label:
-            typeof props.labelForGraph === "string" ? props.labelForGraph : "",
+            typeof props.labelForGraph === "string"
+                ? unescapedLabel(props.labelForGraph)
+                : "",
         labelHasLatex: props.labelHasLatex === true,
     };
 }

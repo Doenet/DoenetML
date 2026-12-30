@@ -90,6 +90,13 @@ describe("describePoint", () => {
         expect("labelColor" in unlabeled.style).toBe(false);
     });
 
+    it("reads the entities of a label's underscore and caret as the characters drawn", () => {
+        const label = "x&UnderBar;1 and x&Hat;2 and \\(x_1^2\\) & y";
+        const drawn = "x_1 and x^2 and \\(x_1^2\\) & y";
+        expect(describePoint({ labelForGraph: label }).label).toBe(drawn);
+        expect(describeLine({ labelForGraph: label }).label).toBe(drawn);
+    });
+
     it("draws a point open when markerFilled is false, when it is open, and for a cross", () => {
         for (const props of [
             { selectedStyle: { ...style1, markerFilled: false } },
