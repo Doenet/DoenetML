@@ -121,6 +121,17 @@ expect:
         - { level: error, marks: <sortIndices><group><number>1</number><number>2</number></group><group><number>3</number><number>4</number></group></sortIndices> }
 ```
 
+```yaml case
+principle: LISTS-2.5
+name: text beside a vector is a vector, and iterations of several components are an error at the sortIndices
+doenetML: |
+    <p name="p"><sortIndices><vector>(1,2)</vector> (0,1)</sortIndices></p>
+    <p name="q"><sortIndices><repeat for="3 1" valueName="v"><number>$v</number><text>a$v</text></repeat></sortIndices></p>
+expect:
+    showsOf: [{ name: p, shows: "2, 1" }, { name: q, shows: "⟦⟧" }]
+    diagnostics: [{ level: error, marks: '<sortIndices><repeat for="3 1" valueName="v"><number>$v</number><text>a$v</text></repeat></sortIndices>' }]
+```
+
 ## As the document runs
 
 ### sortIndices.follows: the positions follow a change to an item, and to how many items there are
