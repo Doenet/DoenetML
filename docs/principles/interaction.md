@@ -10188,8 +10188,9 @@ point or a shorter segment.
 
 **Exceptions.** `<setSmallToZero>`'s `threshold` attracts nothing: a number at it is kept
 (setSmallToZero.threshold). Not stated: how far a `<stickyGroup>` counts two sides or a segment and a
-side to be as a whole, when their ends are at different distances (#5653 looks into it); and how near an
-object being turned has to be to line up with another's side.
+side to be as a whole, when their ends are at different distances (#5653 looks into it); how near an
+object being turned has to be to line up with another's side; and whether a vertex of a cobweb placed
+exactly where it belongs is right (cobwebPolyline.correct) while `attractThreshold` is blank.
 
 **Why.** An author who writes `threshold="0.25"` means that 0.25 counts, and a point the reader puts
 exactly in place is in place. One rule for every tag is easier to rely on than one for each.
@@ -10203,9 +10204,9 @@ floating-point arithmetic decides it), #5605 (both cores: a negative threshold i
 diagnostic, and one typed into a bound input is taken), #5606 (the cells core: the unwritten
 `threshold` of a `<stickyGroup>` reads `NaN`), #5624 (the JavaScript core: an entry in an input bound
 to the written `threshold` of an `<attractTo>` or a `<stickyGroup>` is an internal error), #5620 (both
-cores: an `<attractTo>` with a blank threshold attracts from any distance; so do an
-`<attractToConstraint>` and an `<attractToAngles>` on the JavaScript core), #5694 (the cells core: so
-does a `<stickyGroup>`), #5695 (both cores: with `relativeToGraphScales`, a `<stickyGroup>` measures a
+cores: an `<attractTo>` with a blank threshold attracts from any distance), #5694 (so do an
+`<attractToConstraint>` and an `<attractToAngles>` on the JavaScript core, and a `<stickyGroup>` on
+the cells core), #5695 (both cores: with `relativeToGraphScales`, a `<stickyGroup>` measures a
 side or a segment beside a point or a shorter segment in the graph's units).
 
 **Cases.**
@@ -11344,7 +11345,7 @@ steps:
     - { do: typeMath, name: n, value: "0.25", expect: { showsOf: [{ name: p, shows: "(1,0) true true" }] } }
 expectedFailures:
     js:
-        ref: "#5620, #3949"
+        ref: "#5694, #3949"
         reason: "a blank threshold attracts from any distance, and there is no info at load"
         fails:
             - 'no info at "threshold=\"$n\""'
@@ -11393,6 +11394,40 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a blank threshold of an attractToGrid is for its own coordinate, by grid lines and in three dimensions, with an info at load
+doenetML: |
+    <mathInput name="n" prefill="0.25"/>
+    <graph>
+      <point name="A">(1.125,2.125)<attractToGrid xThreshold="$n" yThreshold="0.25" includeGridlines/></point>
+      <point name="B">(1,2,3.125)<attractToGrid zThreshold="$n"/></point>
+      <point name="C">(1,2,3)<attractToGrid zThreshold="$n"/></point>
+    </graph>
+    <p name="p">$A $A.constraintUsed | $B $B.constraintUsed | $C.constraintUsed</p>
+expect:
+    showsOf: [{ name: p, shows: "(1,2) true | (1,2,3) true | true" }]
+    diagnostics:
+        - { level: info, marks: 'xThreshold="$n"' }
+        - { level: info, marks: 'zThreshold="$n"' }
+        - { level: info, marks: 'zThreshold="$n"' }
+steps:
+    - { do: typeMath, name: n, value: "", expect: { showsOf: [{ name: p, shows: "(1.13,2) true | (1,2,3.13) false | false" }] } }
+    - { do: typeMath, name: n, value: "0.25", expect: { showsOf: [{ name: p, shows: "(1,2) true | (1,2,3) true | true" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load"
+        fails:
+            - 'no info at "xThreshold=\"$n\""'
+            - 'no info at "zThreshold=\"$n\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load"
+        fails:
+            - 'no info at "xThreshold=\"$n\""'
+            - 'no info at "zThreshold=\"$n\""'
+```
+
+```yaml case
 name: a blank threshold of an attractToAngles attracts nothing, not even what is in place, with an info at load
 doenetML: |
     <mathInput name="n" prefill="0.25"/>
@@ -11411,7 +11446,7 @@ steps:
     - { do: typeMath, name: n, value: "0.25", expect: { showsOf: [{ name: p, shows: "(3,0) true true" }] } }
 expectedFailures:
     js:
-        ref: "#5620, #3949"
+        ref: "#5694, #3949"
         reason: "a blank threshold attracts from any distance, and there is no info at load"
         fails:
             - 'no info at "threshold=\"$n\""'
@@ -11466,6 +11501,7 @@ expect:
     diagnostics:
         - { level: info, marks: 'angleThreshold="$n"' }
 steps:
+    - { do: drag, name: R, part: 2, to: [5.25, -4.75], expect: { showsOf: [{ name: p, shows: "(-4.74,-5.24), (5.24,-4.74), (4.74,5.24), (-5.24,4.74)" }] } }
     - { do: drag, name: R, part: 2, to: [7, -1], expect: { showsOf: [{ name: p, shows: "(-1,-7), (7,-1), (1,7), (-7,1)" }] } }
 expectedFailures:
     js:
@@ -11509,21 +11545,23 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a blank threshold with relativeToGraphScales attracts nothing, with an info at load
+name: a blank threshold with relativeToGraphScales attracts nothing, not even what is in place, with an info at load
 doenetML: |
     <mathInput name="n"/>
     <graph xMin="-4" xMax="4" yMin="-8" yMax="8"><line name="l" through="(0,0) (1,0)"/>
       <point name="P">(1,0.125)<attractTo threshold="$n" relativeToGraphScales>$l</attractTo></point>
+      <point name="Q">(2,0)<attractTo threshold="$n" relativeToGraphScales>$l</attractTo></point>
       <stickyGroup threshold="$n" relativeToGraphScales><point>(1,4)</point><point name="B">(-3,-5)</point></stickyGroup>
     </graph>
-    <p name="p">$P $B</p>
+    <p name="p">$P $Q.constraintUsed $B</p>
 expect:
-    showsOf: [{ name: p, shows: "(1,0.125) (-3,-5)" }]
+    showsOf: [{ name: p, shows: "(1,0.125) false (-3,-5)" }]
     diagnostics:
         - { level: info, marks: 'threshold="$n"' }
         - { level: info, marks: 'threshold="$n"' }
+        - { level: info, marks: 'threshold="$n"' }
 steps:
-    - { do: drag, name: B, to: [1, 4.125], expect: { showsOf: [{ name: p, shows: "(1,0.125) (1,4.13)" }] } }
+    - { do: drag, name: B, to: [1, 4.125], expect: { showsOf: [{ name: p, shows: "(1,0.125) false (1,4.13)" }] } }
 expectedFailures:
     js:
         ref: "#5620, #3949"
@@ -11544,10 +11582,10 @@ expectedFailures:
 ```yaml case
 name: with relativeToGraphScales a segment in a stickyGroup is attracted to a point beside its middle by a fraction of the graph's width and height
 doenetML: |
-    <graph xMin="-4" xMax="4" yMin="-8" yMax="8"><stickyGroup threshold="0.125" relativeToGraphScales><point>(0,0)</point><lineSegment name="t" endpoints="(-2,6) (2,6)"/><lineSegment name="u" endpoints="(3,-3) (3,3)"/></stickyGroup></graph>
+    <graph xMin="-4" xMax="4" yMin="-8" yMax="8"><stickyGroup threshold="0.125" relativeToGraphScales><point>(0,0)</point><lineSegment name="t" endpoints="(-2,6) (2,6)"/><lineSegment name="u" endpoints="(3.5,-3) (3.5,3)"/></stickyGroup></graph>
     <p name="p">$t.endpoints</p><p name="q">$u.endpoints</p>
 expect:
-    showsOf: [{ name: p, shows: "(-2,6), (2,6)" }, { name: q, shows: "(3,-3), (3,3)" }]
+    showsOf: [{ name: p, shows: "(-2,6), (2,6)" }, { name: q, shows: "(3.5,-3), (3.5,3)" }]
 steps:
     - { do: drag, name: t, to: [[-2, 1.25], [2, 1.25]], expect: { showsOf: [{ name: p, shows: "(-2,0), (2,0)" }] } }
     - { do: drag, name: t, to: [[-2, 2.25], [2, 2.25]], expect: { showsOf: [{ name: p, shows: "(-2,2.25), (2,2.25)" }] } }
