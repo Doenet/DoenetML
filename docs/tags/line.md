@@ -1812,7 +1812,7 @@ doenetML: |
     <graph>
       <point name="B">(3,4)</point><line name="a" through="(0,0) $B"/><line name="l" through="(1,2)" parallelTo="$a"/><point name="p1" extend="$l.points[1]"/><point name="p2" extend="$l.points[2]"/>
       <lineSegment name="c" endpoints="(0,0) (1,2)"/><line name="m" through="(1,2)" perpendicularTo="$c"/><point name="q2" extend="$m.points[2]"/>
-      <vector name="d" head="(1,3)"/><line name="n" perpendicularTo="$d"/><point name="r2" extend="$n.points[2]"/>
+      <vector name="d" head="(1,3)"/><line name="dl" parallelTo="$d"/><line name="n" perpendicularTo="$d"/><point name="r2" extend="$n.points[2]"/>
       <point name="E">(1,2)</point><line name="o" parallelTo="($E.x,$E.y)"/><point name="t2" extend="$o.points[2]"/>
     </graph>
 expect: { references: [{ ref: $l.slope, value: "4/3" }, { ref: $m.slope, value: -0.5 }, { ref: $n.slope, value: "-1/3" }, { ref: $o.slope, value: 2 }] }
@@ -1821,7 +1821,7 @@ steps:
     - { do: drag, name: p2, to: [7, 7], expect: { references: [{ ref: "$l.points[1]", value: "(5,6)" }, { ref: "$l.points[2]", value: "(7,7)" }, { ref: $l.slope, value: 0.5 }, { ref: $a.slope, value: 0.5 }] } }
     - { do: drag, name: B, to: [2, 6], expect: { references: [{ ref: "$l.points[1]", value: "(5,6)" }, { ref: $l.slope, value: 3 }] } }
     - { do: drag, name: q2, to: [3, 6], expect: { references: [{ ref: $m.slope, value: 2 }, { ref: $c.slope, value: -0.5 }] } }
-    - { do: drag, name: r2, to: [1, 2], expect: { references: [{ ref: $n.slope, value: 2 }, { ref: "$d.y/$d.x", value: -0.5 }] } }
+    - { do: drag, name: r2, to: [1, 2], expect: { references: [{ ref: $n.slope, value: 2 }, { ref: $dl.slope, value: -0.5 }] } }
     - { do: drag, name: t2, to: [2, 2], expect: { references: [{ ref: $o.slope, value: 1 }] } }
 ```
 
