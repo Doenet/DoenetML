@@ -10,7 +10,7 @@ import { controlAriaProps, InputLabelProps, ownLabel } from "./_labeled-input";
 import { useDelegatedCheckWork } from "./_input-credit";
 import { useDescription } from "./_description";
 // `DoenetViewer`'s own stylesheet for the checkbox, so the two can't drift.
-import "../../../../doenetml/src/Viewer/renderers/booleanInput.css";
+import "@doenet/doenetml-editor/styles/renderers/booleanInput.css";
 import { suffixedId } from "../utils";
 import { useCoreAction } from "./_core-action";
 import { OnBoardContext } from "./on-board";

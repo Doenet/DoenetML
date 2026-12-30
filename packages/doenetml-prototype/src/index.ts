@@ -22,7 +22,7 @@ export { DoenetML as DoenetViewer } from "./DoenetML";
 export type {
     DiagnosticsTabId,
     EditorEmbeddedViewerProps,
-} from "@doenet/doenetml";
+} from "@doenet/doenetml-editor";
 export {
     getStylePalettes,
     getStylePalette,
@@ -57,4 +57,4 @@ export {
     fetchLocaleLoaders,
     type LocaleLoader,
     type LocaleLoaders,
-} from "@doenet/doenetml/i18n.js";
+} from "@doenet/i18n";

@@ -1,6 +1,6 @@
 import React from "react";
 import { useChromeLangDir, useT } from "../../i18n";
-import { useMathJaxOutOfTabOrder } from "@doenet/doenetml/mathjax-tab-order.js";
+import { useMathJaxOutOfTabOrder } from "@doenet/doenetml-editor/mathjax-tab-order.js";
 
 /**
  * The control that opens and closes a disclosure (a collapsible section or

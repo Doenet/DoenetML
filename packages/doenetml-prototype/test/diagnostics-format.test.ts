@@ -159,11 +159,9 @@ describe("the editor's diagnostics", () => {
 
     it("leaves the prototype without a copy of @doenet/i18n: it is external to the build", () => {
         // The UI strings (#2930) import it at run time, from `src/i18n.tsx`
-        // only, and from `@doenet/doenetml`'s copy (`@doenet/doenetml/i18n.js`,
-        // external with every `@doenet/doenetml` subpath): that package's
-        // build bundles its own, so a page holding both viewers holds one
-        // (`npm run check:i18n-instances`). Nothing imports `@doenet/i18n`
-        // itself at run time.
+        // only. The editor's build leaves it external too
+        // (`@doenet/doenetml-editor`), so the bundle that takes both in holds
+        // one copy (`npm run check:i18n-instances`).
         const src = path.resolve(__dirname, "../src");
         const files = fs
             .readdirSync(src, { recursive: true })
@@ -175,17 +173,12 @@ describe("the editor's diagnostics", () => {
                     fs.readFileSync(path.join(src, f), "utf-8"),
                 ),
             );
-        expect(importing("@doenet\\/i18n")).toEqual([]);
-        expect(importing("@doenet\\/doenetml\\/i18n\\.js")).toEqual([
-            "i18n.tsx",
-        ]);
+        expect(importing("@doenet\\/i18n")).toEqual(["i18n.tsx"]);
         const config = fs.readFileSync(
             path.resolve(__dirname, "../vite.config.ts"),
             "utf-8",
         );
-        const subpaths = /const EXTERNAL_WITH_SUBPATHS = \[([^\]]*)\]/.exec(
-            config,
-        )?.[1];
-        expect(subpaths).toContain('"@doenet/doenetml"');
+        const external = /const EXTERNAL_DEPS = \[([^\]]*)\]/.exec(config)?.[1];
+        expect(external).toContain('"@doenet/i18n"');
     });
 });

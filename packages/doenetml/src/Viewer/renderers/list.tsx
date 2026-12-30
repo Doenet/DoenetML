@@ -11,7 +11,7 @@ import {
 import { useSubmitActionWithDelay } from "./utils/useSubmitActionWithDelay";
 import { useContentT } from "../../utils/i18n";
 import type { PProps } from "./p";
-import "./list.css";
+import "@doenet/doenetml-editor/styles/renderers/list.css";
 
 interface ListSVs {
     [key: string]: any;

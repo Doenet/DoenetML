@@ -2,9 +2,9 @@ import React from "react";
 import { createRoot } from "react-dom/client";
 import { DoenetEditor, EditorViewer } from "../src/index";
 import { createDoenetStore } from "../src/state/store";
-// The legacy editor's stylesheet, which a host of `DoenetEditor` loads
+// The editor's stylesheet, which a host of `DoenetEditor` loads
 // itself (`src/doenet-editor.tsx`).
-import "@doenet/doenetml/style.css";
+import "@doenet/doenetml-editor/style.css";
 import "./main.css";
 
 // @ts-ignore

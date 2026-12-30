@@ -29,7 +29,7 @@ import { mountEditor, setSelection } from "../support/mount-editor";
  * and asserts the WCAG 2.1 contrast between them is at least AA (4.5:1).
  *
  * The editor theme reads a few colors from CSS custom properties defined in
- * `@doenet/doenetml`'s `DoenetML.css` (not in this package); `mountEditor`
+ * `@doenet/doenetml-editor`'s `viewer.css` (not in this package); `mountEditor`
  * re-declares them per mode so the component renders with the real app colors.
  */
 

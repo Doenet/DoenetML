@@ -4,7 +4,7 @@ import { BasicComponentWithPassthroughChildren } from "../types";
 import type { LiPropsInText } from "@doenet/doenetml-worker";
 // The JavaScript viewer's own rule for an item whose lead holds no first
 // line of text (#1673), imported unchanged.
-import "../../../../doenetml/src/Viewer/renderers/list.css";
+import "@doenet/doenetml-editor/styles/renderers/list.css";
 
 /**
  * Renders an `<li>` as the JavaScript viewer does (`list.tsx` in

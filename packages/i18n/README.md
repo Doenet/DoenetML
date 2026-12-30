@@ -4361,7 +4361,7 @@ any BCP-47 tag, and an unlisted one draws no diagnostic.
 
 A locale that is not inlined still has to reach the browser. `load.ts` does
 that, and the viewer calls it for you: `useLocaleCatalogs` (in
-`@doenet/doenetml`'s `utils/i18n.tsx`) loads the catalogs for whatever tags are
+`@doenet/doenetml-editor`'s `utils/i18n.tsx`) loads the catalogs for whatever tags are
 in play and merges them *under* the host's `localeResources`, so a deployment
 correcting a shipped translation still wins. Adding `locales/pt/` and running
 `npm run codegen` is therefore the whole job — no list of languages to register
@@ -4522,7 +4522,7 @@ Resolution order is the negotiated chain → the bundled English catalogs → th
 ### In the viewer
 
 React chrome does not call `createTranslator` directly. `@doenet/doenetml`
-mounts a provider (`src/utils/i18n.tsx`) over `createChromeTranslator`, and
+mounts a provider (`I18nProvider`, from `packages/doenetml-editor/src/utils/i18n.tsx`) over `createChromeTranslator`, and
 renderers read it with `useT()`:
 
 ```tsx

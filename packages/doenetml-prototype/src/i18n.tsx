@@ -1,14 +1,12 @@
 /**
  * The prototype's UI strings, from `@doenet/i18n`'s `chrome` catalogs in the
- * host's `uiLocale`, as `DoenetViewer`'s (`packages/doenetml/src/utils/i18n.tsx`):
+ * host's `uiLocale`, as `DoenetViewer`'s (`packages/doenetml-editor/src/utils/i18n.tsx`):
  * a renderer calls `useT()` and then `t(…)` with a
  * literal key, which `npm run lint:i18n` checks against the catalogs.
  *
- * They come from `@doenet/doenetml`'s own copy of `@doenet/i18n`
- * (`@doenet/doenetml/i18n.js`, external to this package's build), so a page
- * holding both viewers holds one copy, as `npm run check:i18n-instances`
- * requires: `@doenet/doenetml`'s build bundles its copy, so resolving
- * `@doenet/i18n` itself would add a second.
+ * `@doenet/i18n` is external to this package's build and to the editor's
+ * (`@doenet/doenetml-editor`), so the bundle that takes both in holds one copy
+ * of it, as `npm run check:i18n-instances` requires.
  */
 import {
     type DiagnosticPolicy,
@@ -34,7 +32,7 @@ import {
     reachableCatalogLocales,
     resolveDocumentLocale,
     resolveUiLocale,
-} from "@doenet/doenetml/i18n.js";
+} from "@doenet/i18n";
 import type {
     DiagnosticCode,
     DiagnosticFormatter,

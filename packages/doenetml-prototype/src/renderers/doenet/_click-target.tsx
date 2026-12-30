@@ -1,5 +1,5 @@
 import React from "react";
-import "../../../../doenetml/src/Viewer/renderers/utils/clickTarget.css";
+import "@doenet/doenetml-editor/styles/renderers/utils/clickTarget.css";
 import { useCoreAction } from "./_core-action";
 
 type ClickTargetType = "text" | "number" | "image" | "label";

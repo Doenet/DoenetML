@@ -13,16 +13,15 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { getStylePalette, getStylePalettes } from "@doenet/utils";
 // The viewer itself, not `../src/index`: that also exports `DoenetEditor`,
-// the legacy editor around the viewer, which brings all of
-// `@doenet/doenetml` with it (its stylesheets are side effects), the JS
-// core's viewer and worker included. The editor is `./editor`'s chunk.
+// the editor around the viewer, which brings `@doenet/doenetml-editor` and
+// CodeMirror with it. The editor is `./editor`'s chunk.
 import "../src/styles/index.css";
 import "@doenet/ui-components/style.css";
 import "./portals.css";
 import { DoenetML } from "../src/DoenetML";
 import type { EditorViewer as EagerEditorViewer } from "../src/editor/editor-viewer";
 import type { DoenetEditorHandle } from "../src/doenet-editor";
-import type { DiagnosticsTabId } from "@doenet/doenetml";
+import type { DiagnosticsTabId } from "@doenet/doenetml-editor";
 import { doenetGlobalConfig, recordCellsWasmUrl } from "../src/global-config";
 import { ResizeWatcher } from "../../standalone/src/resize-watcher";
 import { KEYBOARD_KEYS_PROTOCOL } from "@doenet/virtual-keyboard";
@@ -342,8 +341,8 @@ function editorHandleOf(container: Element) {
 
 /**
  * Render the editor, with the viewer beside it, into `container`, as
- * `@doenet/standalone` does: the prototype's `DoenetEditor` (the legacy
- * editor around the prototype's viewer), given the container's
+ * `@doenet/standalone` does: the prototype's `DoenetEditor` (the
+ * shared editor around the prototype's viewer), given the container's
  * `addVirtualKeyboard`, MathJax and locale attributes and then `config` as
  * its props, and return its handle (`StandaloneEditorHandle`). Repeat calls
  * with one container render in place and return the same handle.
