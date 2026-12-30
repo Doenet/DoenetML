@@ -4424,7 +4424,8 @@ written on the copy applies.
 
 **Related.** REFERENCES-1.5, COPIES-1.1, COPIES-2.3, INHERITANCE-1.7.
 
-**Status.** Holds.
+**Status.** Known violation: #5636 (both cores: `degrees` on a copy of an
+angle written with `radians`).
 
 **Cases.**
 
@@ -4528,7 +4529,8 @@ whole copy, they would make it act as `<list copy="$r"><text>x</text></list>`.
 
 **Status.** Known violations: #2804 (a name inside the content the copy replaced, `$P2.h`, is a
 blank with no message), #4519 (the JavaScript core: a constraint in a copy of a list of points is an
-error), #5232 (both cores: the warning for a misplaced tag is at what holds it, not at the tag).
+error), #5232 (both cores: the warning for a misplaced tag is at what holds it, not at the tag), #5636
+(the cells core: content on a copy of an angle written with `radians` or `degrees`).
 
 **Cases.**
 
@@ -5081,12 +5083,12 @@ expect: { shows: "(1, 2) (1, 2) A B" }
 
 **Rule.** A copy is written again, so it may change what an `extend` can't (REFERENCES-1.9): a
 `<module>`'s declared attributes, and the attributes that decide a repeat's iterations (`for`,
-`from`, `to`, `valueName`, `indexName`) or a `<conditionalContent>`'s case (`condition`). A
-`condition` written on a copy is the condition of the one case a `condition` makes, and children
-written in that copy join the case, after the source's (COPIES-1.10); on a copy of a
-`<conditionalContent>` written with `<case>` or `<else>` children, even one, it is ignored, with a
-warning, as it is when written on such a tag (the conditions are its cases',
-conditionalContent.condition-with-cases).
+`from`, `to`, `valueName`, `indexName`), a `<conditionalContent>`'s case (`condition`), or an
+`<angle>`'s measure (`angle.extend`). A `condition` written on a copy is the condition of the one
+case a `condition` makes, and children written in that copy join the case, after the source's
+(COPIES-1.10); on a copy of a `<conditionalContent>` written with `<case>` or `<else>` children,
+even one, it is ignored, with a warning, as it is when written on such a tag (the conditions are its
+cases', conditionalContent.condition-with-cases).
 
 **Examples.**
 | Written | Result |
@@ -5102,7 +5104,8 @@ COPIES-1.3.
 
 **Related.** REFERENCES-1.9, PLACEMENT-1.3, COPIES-1.1, COPIES-1.3, NAMES-1.5.
 
-**Status.** Holds.
+**Status.** Known violation: #5636 (both cores: an angle's measure written in
+another way than its source's).
 
 **Cases.**
 
@@ -5735,16 +5738,20 @@ steps:
 
 **Rule.** When an attribute has an alternative spelling (`displayDigits`/`displayDecimals`,
 `variable`/`variables`, `derivVariable(s)`), writing either one on a copy replaces both of the
-source's.
+source's. An `<angle>`'s `radians`, `degrees` and content are three ways to write one thing, its
+measure, so writing any of them on a copy replaces the source's, whichever it has, with no warning
+(`angle.extend`).
 
 **Examples.**
 | Written | Result |
 |---|---|
 | `<math name="m" displayDecimals="1">1.23456</math><math copy="$m" displayDigits="3"/>` | shows `1.2 1.23`, the copy by `displayDigits` alone |
+| `<angle name="a" radians="pi/3"/><angle copy="$a" degrees="30"/>` | the copy is 30 degrees |
 
 **Related.** REFERENCES-2.5, COPIES-1.9.
 
-**Status.** Holds.
+**Status.** Known violation: #5636 (both cores: an angle's measure written in another way than its
+source's).
 
 **Cases.**
 
