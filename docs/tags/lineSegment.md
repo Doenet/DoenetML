@@ -1212,6 +1212,40 @@ steps:
 ```
 
 ```yaml case
+name: a point extending an endpoint, in each graph the segment is drawn in, moves that endpoint alone and what it is written from
+principle: [INTERACTION-1.2, REFERENCES-1.4]
+doenetML: |
+    <setup><math name="m">(4,7)</math><math name="u">1</math><math name="v">2</math></setup>
+    <graph name="g"><point name="A0">(1,2)</point><point name="A" extend="$A0"/><lineSegment name="s" endpoints="$A $m"/><point name="p1" extend="$s.endpoints[1]"/><lineSegment name="k" endpoints="($u,$v) (4,7)"/><point name="q1" extend="$k.endpoints[1]"/><point name="q2" extend="$k.endpoints[2]"/></graph>
+    <graph name="h"><lineSegment name="s2" extend="$g.s"/><point name="r1" extend="$s2.endpoints[1]"/><point name="r2" extend="$s2.endpoints[2]"/><lineSegment name="w" endpoints="$g.s.endpoints"/></graph>
+    <p name="p">$s.endpoints|$s2.endpoints|$w.endpoints|$A0|$m</p><p name="q">$k.endpoints|$u $v</p>
+expect: { showsOf: [{ name: p, shows: "(1,2), (4,7)|(1,2), (4,7)|(1,2), (4,7)|(1,2)|(4,7)" }, { name: q, shows: "(1,2), (4,7)|1 2" }] }
+steps:
+    - { do: drag, name: p1, to: [5, 6], expect: { showsOf: [{ name: p, shows: "(5,6), (4,7)|(5,6), (4,7)|(5,6), (4,7)|(5,6)|(4,7)" }] } }
+    - { do: drag, name: r2, to: [5, 9], expect: { showsOf: [{ name: p, shows: "(5,6), (5,9)|(5,6), (5,9)|(5,6), (5,9)|(5,6)|(5,9)" }], references: [{ ref: $s.slope, value: .inf }, { ref: $s.length, value: 3 }] } }
+    - { do: drag, name: r1, to: [3, 5], expect: { showsOf: [{ name: p, shows: "(3,5), (5,9)|(3,5), (5,9)|(3,5), (5,9)|(3,5)|(5,9)" }], references: [{ ref: $s2.slope, value: 2 }] } }
+    - { do: drag, name: w, part: 2, to: [4, 5], expect: { showsOf: [{ name: p, shows: "(3,5), (4,5)|(3,5), (4,5)|(3,5), (4,5)|(3,5)|(4,5)" }] } }
+    - { do: drag, name: q1, to: [0, 3], expect: { showsOf: [{ name: q, shows: "(0,3), (4,7)|0 3" }] } }
+    - { do: drag, name: q2, to: [2, 3], expect: { showsOf: [{ name: q, shows: "(0,3), (2,3)|0 3" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "(3,5), (4,5)|(3,5), (4,5)|(3,5), (4,5)|(3,5)|(4,5)" }, { name: q, shows: "(0,3), (2,3)|0 3" }] } }
+```
+
+```yaml case
+name: endpoints a segment has without their being written move alone too, onto each other and apart
+principle: INTERACTION-1.2
+doenetML: |
+    <graph><lineSegment name="s"/><point name="p1" extend="$s.endpoints[1]"/><point name="p2" extend="$s.endpoints[2]"/><point name="O">(0,0)</point><lineSegment name="k" endpoints="$O"/><point name="q1" extend="$k.endpoints[1]"/><point name="q2" extend="$k.endpoints[2]"/></graph>
+    <p name="p">$s.endpoints</p><p name="q">$k.endpoints|$O</p>
+expect: { showsOf: [{ name: p, shows: "(1,0), (0,0)" }, { name: q, shows: "(0,0), (0,0)|(0,0)" }], references: [{ ref: $k.length, value: 0 }] }
+steps:
+    - { do: drag, name: p1, to: [5, 6], expect: { showsOf: [{ name: p, shows: "(5,6), (0,0)" }] } }
+    - { do: drag, name: p2, to: [5, 6], expect: { showsOf: [{ name: p, shows: "(5,6), (5,6)" }], references: [{ ref: $s.length, value: 0 }] } }
+    - { do: drag, name: p2, to: [5, 1], expect: { showsOf: [{ name: p, shows: "(5,6), (5,1)" }], references: [{ ref: $s.length, value: 5 }] } }
+    - { do: drag, name: q2, to: [3, 4], expect: { showsOf: [{ name: q, shows: "(0,0), (3,4)|(0,0)" }], references: [{ ref: $k.length, value: 5 }] } }
+    - { do: drag, name: q1, to: [3, 1], expect: { showsOf: [{ name: q, shows: "(3,1), (3,4)|(3,1)" }], references: [{ ref: $k.length, value: 3 }] } }
+```
+
+```yaml case
 name: a segment placed by its midpoint, dragged by an endpoint, holds the other
 doenetML: <graph><lineSegment name="s" midpoint="(3,3)"/></graph>
 expect:

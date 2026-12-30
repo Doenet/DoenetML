@@ -90,7 +90,21 @@ import {
     statisticsTableDifferences,
 } from "./statisticsTables";
 import { TABLE_KINDS, describeTableLike, tableDifferences } from "./tables";
+import {
+    CLICK_TARGETS,
+    drawnFieldsFailures,
+    splitDrawnFields,
+} from "./drawnFields";
+import {
+    inputBox,
+    resizeAction,
+    BOXED_INPUTS,
+    RESIZE_STEPS,
+    type InputBox,
+    type Resize,
+} from "./inputBoxes";
 import { splitTextStyle, textStyleFailures } from "./textStyles";
+import { resolveName } from "./drawnPaths";
 import {
     expectedDiagnostics,
     type Case,
@@ -124,6 +138,10 @@ type ComponentStep = Exclude<
     { do: "reload" | "load" | "wait" | "setStyleOverrides" }
 >;
 
+/** One whose actions depend on the step alone, not on what is drawn: any
+ * but a press of a size control (`resizeAction`). */
+type SentStep = Exclude<ComponentStep, { do: Resize }>;
+
 // ---- The cores ---------------------------------------------------------------
 
 /** The action a button sends when clicked, the same on both cores: an
@@ -132,7 +150,9 @@ type ComponentStep = Exclude<
  * as the JavaScript renderers send it (`polygon.tsx`, `lineSegment.tsx`,
  * `polyline.tsx`, `line.tsx`, `circle.tsx`): `polygonClicked` for a polygon
  * and each kind drawn by its renderer, `lineSegmentClicked`,
- * `polylineClicked`, `lineClicked`, `circleClicked`. A line's renderer
+ * `polylineClicked`, `lineClicked`, `circleClicked`; that of what is drawn
+ * as a button around its content (`CLICK_TARGETS`), `textClicked`,
+ * `numberClicked`, `labelClicked`, `imageClicked`. A line's renderer
  * sends `switchLine` first only when the line is `switchable`, which only
  * an `<equilibriumLine>` is, so a `<line>`'s click is `lineClicked`
  * alone. The cells
@@ -161,6 +181,11 @@ function clickAction(componentType: string): string {
             return "lineClicked";
         case "circle":
             return "circleClicked";
+        case "text":
+        case "number":
+        case "label":
+        case "image":
+            return `${componentType}Clicked`;
         default:
             throw Error(`no click for a <${componentType}>`);
     }
@@ -222,6 +247,7 @@ const CLICKED_OBJECTS = new Set([
     "polyline",
     "line",
     "circle",
+    ...CLICK_TARGETS,
 ]);
 
 /** What `coreName`'s renderer sends when a reader opens (`open`) or closes
@@ -950,7 +976,7 @@ const DRIVERS: Record<
  * it throws, rather than send a selection of none. */
 export function stepActions(
     coreName: CoreName,
-    step: ComponentStep,
+    step: SentStep,
     componentIdx: number,
     componentType: string,
     places?: number[],
@@ -1065,12 +1091,9 @@ async function check(
     if (expectation.showsOf !== undefined) {
         const flatDast = await core.getFlatDast();
         for (const s of expectation.showsOf) {
-            const path = s.name.startsWith("$") ? s.name.slice(1) : s.name;
-            const resolved = await core.resolvePath(path);
-            if (resolved.status !== "resolved") {
-                failures.push(
-                    `${when}: showsOf ${s.name}: it does not resolve (${resolved.status})`,
-                );
+            const resolved = await resolveName(core, s.name);
+            if (resolved.status === "failed") {
+                failures.push(`${when}: showsOf ${s.name}: ${resolved.why}`);
                 continue;
             }
             const got = showsOf(flatDast, resolved.component.componentIdx);
@@ -1092,17 +1115,22 @@ async function check(
     if (expectation.renders !== undefined) {
         const flatDast = await core.getFlatDast();
         for (const [name, checked] of Object.entries(expectation.renders)) {
-            const path = name.startsWith("$") ? name.slice(1) : name;
-            const resolved = await core.resolvePath(path);
-            if (resolved.status !== "resolved") {
-                failures.push(
-                    `${when}: renders ${name}: it does not resolve (${resolved.status})`,
-                );
+            const resolved = await resolveName(core, name);
+            if (resolved.status === "failed") {
+                failures.push(`${when}: renders ${name}: ${resolved.why}`);
                 continue;
             }
             const idx = resolved.component.componentIdx;
-            // A text's colors (`./textStyles.ts`), apart from the rest.
-            const { textStyle, rest: want } = splitTextStyle(checked);
+            // The fields read on their own (`./drawnFields.ts`), and a text's
+            // colors (`./textStyles.ts`), apart from the rest.
+            const { drawn, rest } = splitDrawnFields(checked);
+            const { textStyle, rest: want } = splitTextStyle(rest);
+            if (drawn) {
+                for (const f of drawnFieldsFailures(flatDast, idx, drawn)) {
+                    failures.push(`${when}: renders ${name}: ${f}`);
+                }
+                if (Object.keys(rest).length === 0) continue;
+            }
             if (textStyle) {
                 for (const f of textStyleFailures(flatDast, idx, textStyle)) {
                     failures.push(`${when}: renders ${name}: ${f}`);
@@ -1421,16 +1449,32 @@ function firstDifference(
     return null;
 }
 
-/** The component a step names, from the document's root. */
+/** The component a step names, from the document's root, or among what a
+ * graph draws (`g/point[2]`, `./drawnPaths.ts`). */
 async function resolve(
     core: HeadlessCore,
     name: string,
 ): Promise<{ componentIdx: number; componentType: string }> {
-    const resolved = await core.resolvePath(name);
-    if (resolved.status !== "resolved") {
-        throw Error(`"${name}" does not resolve: ${resolved.status}`);
+    if (!name.includes("/")) {
+        const resolved = await core.resolvePath(name);
+        if (resolved.status !== "resolved") {
+            throw Error(`"${name}" does not resolve: ${resolved.status}`);
+        }
+        return resolved.component;
     }
-    return resolved.component;
+    const drawn = await resolveName(core, name);
+    if (drawn.status === "failed") throw Error(`"${name}": ${drawn.why}`);
+    const { component, graphIdx } = drawn;
+    // The cells core takes an action on a component it has given out, by a
+    // path or as a child, as this one is given out by the graph. An entry of a
+    // list is no component on the JavaScript core, and is no child there. One
+    // not found among the children isn't an error here: the action itself then
+    // says that the core has no such component. A core that throws as its
+    // children are read does fail the step.
+    if (graphIdx !== undefined) {
+        await isBelow(core, graphIdx, component.componentIdx);
+    }
+    return component;
 }
 
 /** Throws unless `to` is where a reader's drag of the whole vector
@@ -1602,6 +1646,7 @@ const TYPED_INTO = new Set<string>([
     "editText",
     "setBoolean",
     "choose",
+    ...RESIZE_STEPS,
 ]);
 
 /** The one input inside the answer `answerIdx`: the input the answer adds,
@@ -1647,17 +1692,60 @@ async function reachByChildren(
     from: number,
     target: number,
 ): Promise<void> {
+    if (!(await isBelow(core, from, target))) {
+        throw Error(`component ${target} isn't below component ${from}`);
+    }
+}
+
+/** Whether `target` is below `from`, found by reading children. */
+async function isBelow(
+    core: HeadlessCore,
+    from: number,
+    target: number,
+): Promise<boolean> {
     const seen = new Set<number>([from]);
     const toRead = [from];
     for (let next = toRead.pop(); next !== undefined; next = toRead.pop()) {
         for (const { componentIdx } of await core.getChildren(next)) {
-            if (componentIdx === target) return;
+            if (componentIdx === target) return true;
             if (seen.has(componentIdx)) continue;
             seen.add(componentIdx);
             toRead.push(componentIdx);
         }
     }
-    throw Error(`component ${target} isn't below component ${from}`);
+    return false;
+}
+
+/** The input `componentIdx` as drawn, for a step into one of its boxes or a
+ * press of its size controls; `null` when it isn't. No viewer draws a
+ * matrix input or a fraction input in a graph, though the cells core sends
+ * one there. */
+function inputDrawn(
+    flatDast: HeadlessFlatDast,
+    componentIdx: number,
+): HeadlessFlatDastElement | null {
+    const input = elementDrawn(flatDast, componentIdx);
+    return input !== null &&
+        BOXED_INPUTS.has(input.name) &&
+        elementInGraph(flatDast, componentIdx) !== null
+        ? null
+        : input;
+}
+
+/** The component of the box `box` of the input `componentIdx`, which the
+ * step calls `name`, given out as the input's child (`reachByChildren`).
+ * Throws where a reader finds no such box. */
+async function reachBox(
+    core: HeadlessCore,
+    componentIdx: number,
+    name: string,
+    box: InputBox,
+): Promise<number> {
+    const flatDast = await core.getFlatDast();
+    const input = inputDrawn(flatDast, componentIdx);
+    const boxIdx = inputBox(flatDast, input, name, box);
+    await reachByChildren(core, componentIdx, boxIdx);
+    return boxIdx;
 }
 
 /** The box of the pretzel `componentIdx` drawn beside the statement that
@@ -1836,6 +1924,23 @@ export async function takeStep(
             step.name,
         ));
     }
+    if (RESIZE_STEPS.has(step.do)) {
+        const input = inputDrawn(await core.getFlatDast(), idx);
+        await core.dispatchAction(
+            resizeAction(input, idx, step.name, step.do as Resize),
+        );
+        return;
+    }
+    if ("box" in step && step.box !== undefined) {
+        idx = await reachBox(core, idx, step.name, step.box);
+    } else if (
+        (step.do === "typeMath" || step.do === "editMath") &&
+        BOXED_INPUTS.has(componentType)
+    ) {
+        throw Error(
+            `"${step.name}" is a <${componentType}>: a step that types into it needs a box`,
+        );
+    }
     if (step.do === "typeText" && step.beside !== undefined) {
         const pretzel = idx;
         ({ componentIdx: idx, componentType } = pretzelBox(
@@ -1876,6 +1981,15 @@ export async function takeStep(
     if (step.do === "open" || step.do === "close") {
         await checkDisclosable(core, idx, step.do, step.name);
     }
+    if (checkDrag && step.do === "click" && CLICK_TARGETS.has(componentType)) {
+        // A reader can click it only where it is drawn as a button.
+        const [problem] = drawnFieldsFailures(await core.getFlatDast(), idx, {
+            clickable: true,
+        });
+        if (problem) {
+            throw Error(`no click on the ${componentType}: ${problem}`);
+        }
+    }
     if (checkDrag && step.do === "typeCell") {
         await checkTypeable(core, idx, componentType, step.name, step.cell);
     }
@@ -1883,7 +1997,13 @@ export async function takeStep(
         step.do === "choose"
             ? await chosenPlaces(core, idx, componentType, step)
             : undefined;
-    const actions = stepActions(coreName, step, idx, componentType, places);
+    const actions = stepActions(
+        coreName,
+        step as SentStep,
+        idx,
+        componentType,
+        places,
+    );
     for (const action of actions) {
         await core.dispatchAction(action);
     }
@@ -1960,15 +2080,23 @@ export async function setStyleOverrides(
  * passed over. What fails, as sentences. */
 export async function enterEdits(
     core: HeadlessCore,
-    edited: Set<string>,
+    edited: Iterable<{ name: string; box?: InputBox }>,
 ): Promise<string[]> {
     const failures: string[] = [];
-    for (const name of edited) {
+    for (const { name, box } of edited) {
         let input: { componentIdx: number; componentType: string };
         try {
             input = await resolve(core, name);
             if (input.componentType === "answer") {
                 input = await answersOwnInput(core, input.componentIdx, name);
+            }
+            if (box !== undefined) {
+                input.componentIdx = await reachBox(
+                    core,
+                    input.componentIdx,
+                    name,
+                    box,
+                );
             }
         } catch {
             continue;
@@ -1983,6 +2111,30 @@ export async function enterEdits(
         }
     }
     return failures;
+}
+
+/** The inputs that may hold an edit not entered, by the name a step gave and,
+ * in a matrix input or a fraction input, the box. */
+export class Edits {
+    private readonly inputs = new Map<
+        string,
+        { name: string; box?: InputBox }
+    >();
+    add(name: string, box?: InputBox) {
+        this.inputs.set(JSON.stringify([name, box]), { name, box });
+    }
+    delete(name: string, box?: InputBox) {
+        this.inputs.delete(JSON.stringify([name, box]));
+    }
+    clear() {
+        this.inputs.clear();
+    }
+    get size() {
+        return this.inputs.size;
+    }
+    [Symbol.iterator]() {
+        return this.inputs.values();
+    }
 }
 
 /** The input a click on `name` types in without entering: an
@@ -2088,15 +2240,18 @@ export async function runCase(
             // The inputs that may hold an edit typed and not entered,
             // which a reload enters (SAVING-2.4): the round trip leaves
             // them first. Leaving one with no edit changes nothing.
-            const edited = new Set<string>();
+            const edited = new Edits();
             // A step that writes no diagnostics has the load's.
             const diagnostics = expectedDiagnostics(c);
             for (const [i, step] of (c.steps ?? []).entries()) {
                 const when = `after step ${i + 1} (${step.do})${v}`;
                 if (step.do === "editMath" || step.do === "editText") {
-                    edited.add(step.name);
+                    edited.add(step.name, "box" in step ? step.box : undefined);
                 } else if (step.do === "typeMath" || step.do === "typeText") {
-                    edited.delete(step.name);
+                    edited.delete(
+                        step.name,
+                        "box" in step ? step.box : undefined,
+                    );
                 } else if (step.do === "click") {
                     const typedIn = typedByClick(doenetML, step.name);
                     if (typedIn !== null) edited.add(typedIn);

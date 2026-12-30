@@ -1430,6 +1430,23 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0203 at "$h"'
 ```
 
+```yaml case
+name: a reference to a value is drawn as its type is, a number, a text and a boolean as text and a math typeset, and follows it
+doenetML: |
+    <mathInput name="dd" prefill="3"/><mathInput name="mi" prefill="y"/><booleanInput name="bi"/><number name="n" displayDigits="$dd">5.4321</number><math name="m">x+1</math><text name="t">hi</text><boolean name="b">true</boolean>
+    <p name="p">$n $m $t $b $mi $bi $n.value</p><section name="s">$t $m</section><tabular><row><cell name="c">$m</cell><cell name="d">$n</cell></row></tabular>
+expect:
+    showsOf: [{ name: p, shows: 5.43 x + 1 hi true y false 5.43 }]
+    renders: { p: { values: [text, inline, text, text, inline, text, text] }, s: { values: [text, inline] }, c: { values: [inline] }, d: { values: [text] } }
+steps:
+    - do: typeMath
+      name: mi
+      value: "3"
+      expect:
+          showsOf: [{ name: p, shows: 5.43 x + 1 hi true 3 false 5.43 }]
+          renders: { p: { values: [text, inline, text, text, inline, text, text] } }
+```
+
 ### REFERENCES-1.11: an input you write is shown where you write it
 
 **Rule.** An input written as a tag is an input, shown where it is written, never a value. So it may
@@ -9023,6 +9040,18 @@ steps:
     - do: click
       name: P
       expect: { shows: "[graph] 1" }
+```
+
+```yaml case
+name: a text an action names is drawn as one to click, and an extend of it isn't
+doenetML: <p><text name="t">a</text> <text name="u" extend="$t"/></p><number name="n">0</number><updateValue target="$n" newValue="$n+1" triggerWhenObjectsClicked="$t"/>
+expect: { renders: { t: { clickable: true }, u: { clickable: false } } }
+```
+
+```yaml case
+name: a bare reference to a text an action names is drawn as one to click
+doenetML: <setup><text name="t">a</text></setup><p name="p">$t <text name="u" extend="$t"/></p><number name="n">0</number><updateValue target="$n" newValue="$n+1" triggerWhenObjectsClicked="$t"/>
+expect: { renders: { p: { values: [{ clickable: true }, { clickable: false }] } } }
 ```
 
 ```yaml case

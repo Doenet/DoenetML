@@ -12,8 +12,8 @@ particular to a parabola.
 
 A result reads as the principle cases do: `shows` is what the document shows, `showsOf` what one
 paragraph of it shows; a reference check is a reference's exact `value`, written at the end of the
-document without changing it. A parabola has no `renders` description yet, and the cores list it
-differently among a graph's kinds (Open items), so the cases read its values, not how it is drawn.
+document without changing it. A graph draws a parabola as a curve (`kind: curve` in `renders`); most cases
+read its values, not how it is drawn.
 
 ## Defining a parabola
 
@@ -827,5 +827,3 @@ expectedFailures:
   (three points on a line), the JavaScript core gives the vertex `(＿, ＿)`, the cells core
   `(NaN, NaN)`; from a blank point the cells core gives the equation `y = ＿ x^{2} + ＿ x + ＿`. Points
   no parabola passes through are decided (parabola.no-parabola).
-- **What a graph lists it as**: not stated. In `shows`, the JavaScript core lists a parabola among
-  a graph's kinds as `parabola`, the cells core as `curve`.

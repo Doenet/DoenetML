@@ -59,6 +59,8 @@ import { failsProblem, type NamedFailure } from "./namedFailures";
 import { chartFieldsProblems, isChartCheck } from "./charts";
 import { isPrefigureCheck, prefigureFieldsProblems } from "./prefigureGraphs";
 import { isSpreadsheetCheck, spreadsheetFieldsProblems } from "./spreadsheets";
+import { drawnFieldsProblems, splitDrawnFields } from "./drawnFields";
+import { boxProblem, type InputBox, type Resize } from "./inputBoxes";
 import { splitTextStyle, textStyleProblems } from "./textStyles";
 
 type Level = "error" | "warning" | "info";
@@ -134,8 +136,16 @@ export type Expectation = {
 };
 
 export type Step = (
-    | { do: "typeMath"; name: string; value: string }
-    | { do: "editMath"; name: string; value: string }
+    | {
+          do: "typeMath" | "editMath";
+          name: string;
+          value: string;
+          /** In a matrix input or a fraction input, whose boxes have no
+           * names: the box typed into (`./inputBoxes.ts`). */
+          box?: InputBox;
+      }
+    /** A press of one of a matrix input's size controls. */
+    | { do: Resize; name: string }
     | {
           do: "typeText";
           name: string;
@@ -484,6 +494,14 @@ export function caseProblems(c: any): string[] {
             problems.push(...typeCellProblems(step, i));
         } else if (step?.cell !== undefined) {
             problems.push(`step ${i + 1}: only a typeCell step has a cell`);
+        }
+        if (step?.box !== undefined) {
+            const problem =
+                step.do === "typeMath" || step.do === "editMath"
+                    ? boxProblem(step.box)
+                    : "only a typeMath or an editMath step has a box";
+            if (problem)
+                problems.push(`step ${i + 1} (${step.do}): ${problem}`);
         }
         if (step?.beside !== undefined) {
             if (step.do !== "typeText") {
@@ -1033,8 +1051,15 @@ function rendersProblems(renders: unknown, where: string): string[] {
             problems.push(`${where}: renders ${name} is not a mapping`);
             continue;
         }
-        // A text's colors (`./textStyles.ts`), apart from the rest.
-        const { textStyle, rest: fields } = splitTextStyle(checked);
+        // The fields read on their own (`./drawnFields.ts`), and a text's
+        // colors (`./textStyles.ts`), apart from the rest.
+        const { drawn, rest } = splitDrawnFields(checked);
+        const { textStyle, rest: fields } = splitTextStyle(rest);
+        problems.push(
+            ...drawnFieldsProblems(drawn ?? {}).map(
+                (p) => `${where}: renders ${name}: ${p}`,
+            ),
+        );
         problems.push(
             ...textStyleProblems(textStyle ?? {}).map(
                 (p) => `${where}: renders ${name}: ${p}`,
