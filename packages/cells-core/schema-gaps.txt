@@ -44,8 +44,8 @@ cobwebPolyline@rotationHandleVertices #2866  accepted: it says how a whole shape
 *.z                                #2866  accepted: LISTS-1.3, a number or a matrix has no coordinates (argMax, argMin, clampNumber, wrapNumberPeriodic, matrix; as their x and y)
 
 # ...and each one some tags have.
-anyOrder@asList                    #2866
-anyOrder@rendered                  #2866
+anyOrder@asList                    #5886
+anyOrder@rendered                  #5886
 argMax@assumptions                 #2866  accepted: a number-valued operator, which simplifies nothing (orchestrator, C5)
 argMax.assumptions                 #2866  accepted: a number-valued operator, which simplifies nothing (orchestrator, C5)
 argMax.x                           #2866  accepted: LISTS-1.3, a number has no coordinates
