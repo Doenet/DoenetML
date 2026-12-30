@@ -5185,13 +5185,11 @@ expectedFailures:
             - 'after the load: renders g: xAxisPortion is "full", expected "positiveOnly"'
             - 'after the load: renders g: yAxisPortion is "full", expected "negativeOnly"'
     cells:
-        ref: "#5652, #5630"
-        reason: "the whole axis is drawn, and the words are errors"
+        ref: "#5652"
+        reason: "the PreFigure conversion draws the whole axis"
         fails:
             - 'after the load: renders g: xAxisPortion is "full", expected "positiveOnly"'
             - 'after the load: renders g: yAxisPortion is "full", expected "negativeOnly"'
-            - 'after the load: unexpected error cells-bad-keyword at "displayXAxis=\"positiveOnly\""'
-            - 'after the load: unexpected error cells-bad-keyword at "displayYAxis=\"negativeOnly\""'
 ```
 
 ```yaml case

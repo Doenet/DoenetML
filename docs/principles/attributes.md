@@ -989,21 +989,18 @@ expectedFailures:
             - 'after the load: no warning at "simplify=\"$t\""'
             - 'after the load: no warning at "simplifyOnCompare=\"$t\""'
     cells:
-        ref: "#5711, #5714, #5630"
-        reason: "each text is read as the boolean it says, and a graph's axis takes no text"
+        ref: "#5711, #5714"
+        reason: "each text is read as the boolean it says"
         fails:
             - "after the load: p shows"
             - "after the load: renders g: grid"
-            - "after the load: renders h: xAxis"
             - "after the load: $g.addControls is"
             - "after the load: $P.addControls is"
             - 'after the load: no warning at "grid=\"$t\""'
             - 'after the load: no warning at "addControls=\"$t\""'
             - 'after the load: no warning at "addControls=\"$f\""'
-            - 'after the load: no warning at "displayXAxis=\"$f\""'
             - 'after the load: no warning at "simplify=\"$t\""'
             - 'after the load: no warning at "simplifyOnCompare=\"$t\""'
-            - 'after the load: unexpected warning doenet-w0203 at "$f"'
 ```
 
 ```yaml case
@@ -1488,18 +1485,15 @@ expectedFailures:
             - 'no info at "addControls=\"$w\""'
             - 'unexpected info doenet-i0048 at "<point name=\"P\" draggable=\"$c\" addControls=\"$w\">(1,2)</point>"'
     cells:
-        ref: "#5716, #5713, #5630"
+        ref: "#5716, #5713"
         reason: "it is false or has no value, with no info, and an error box is in place of the point"
         fails:
             - "after the load: renders g: border"
-            - "after the load: renders g: xAxis"
             - "after the load: $P.draggable is"
             - "after the load: $P.addControls is"
             - 'no info at "showBorder=\"$c\""'
-            - 'no info at "displayXAxis=\"$w\""'
             - 'no info at "draggable=\"$c\""'
             - 'no info at "addControls=\"$w\""'
-            - 'unexpected warning doenet-w0203 at "$w"'
             - 'unexpected error cells-unsupported at "<point name=\"P\" draggable=\"$c\" addControls=\"$w\">(1,2)</point>"'
             - "after step 1 (setBoolean): $P.draggable is"
             - "after step 1 (setBoolean): $P.addControls is"
