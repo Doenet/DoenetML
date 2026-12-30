@@ -1,5 +1,12 @@
 # @doenet/doenetml
 
+## 0.7.32
+
+### Patch Changes
+
+- 8a8086c: Two components that extend or reference each other no longer keep the document loading forever when something else extends one of them. In `<p name="p">a $q</p><p name="q">b $p</p>$p`, the circular references are reported as errors and the rest of the document renders, as they were without the last `$p`.
+- 1ff65c7: Update the bundled DOMPurify from 3.4.11 to 3.5.2, for the security advisories published against the older version. It cleans the SVG that PreFigure draws for a graph; the drawings are unchanged.
+
 ## 0.7.31
 
 ### Patch Changes

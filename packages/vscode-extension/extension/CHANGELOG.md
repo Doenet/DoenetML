@@ -1,5 +1,11 @@
 ## v0.7.10
 
+## 0.7.32
+
+### Patch Changes
+
+- 1ff65c7: Update the bundled DOMPurify from 3.4.11 to 3.5.2, for the security advisories published against the older version. It cleans the SVG that PreFigure draws for a graph; the drawings are unchanged.
+
 ## 0.7.31
 
 ### Patch Changes
