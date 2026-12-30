@@ -7,7 +7,8 @@ What it shares with the other list operators is the principles': its items are f
 `<list>`'s are, and a wrapper of several is one item it can't multiply, an error at load at the tag
 (LISTS-2.5); an item of another value type, such as a `<text>`, converts as in a `<list>` with
 `type` written, with no error (LISTS-2.5, LISTS-2.8); its result is a list, which an index reads and
-whose `numItems` is its own (LISTS-1.2, LISTS-1.3).
+whose `numItems` is its own (LISTS-1.2, LISTS-1.3); a blank item makes a number entry a blank
+(VALUES-2.3); and what `forceSymbolic` and `forceNumeric` do on it (VALUES-2.11).
 
 ## The products
 
@@ -67,6 +68,26 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'after the load: no error at "<cumulativeProduct><group><number>1</number><number>2</number></group><group><number>3</number><number>4</number></group></cumulativeProduct>"'
+```
+
+```yaml case
+principle: [LISTS-1.5, REFERENCES-2.4, COPIES-1.1]
+name: a hidden item counts, and an extend and a copy have the same entries
+doenetML: <p><cumulativeProduct name="c">2 <number hide>5</number> 3</cumulativeProduct>|<cumulativeProduct extend="$c"/>|<cumulativeProduct copy="$c"/></p>
+expect: { shows: "2, 10, 30|2, 10, 30|2, 10, 30" }
+```
+
+```yaml case
+principle: VALUES-2.3
+name: a blank among numbers makes the entries it is in blank
+doenetML: <mathInput name="mi"/><setup><list name="l" type="number">2 $mi 3</list></setup><p><cumulativeProduct>$l</cumulativeProduct></p>
+expect: { shows: "[] 2, ＿, ＿" }
+expectedFailures:
+    js:
+        ref: "#3210"
+        reason: "NaN, not a blank"
+        fails:
+            - 'after the load: shows'
 ```
 
 ## As the document runs
