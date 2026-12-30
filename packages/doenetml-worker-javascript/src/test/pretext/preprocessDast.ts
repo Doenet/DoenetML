@@ -1,11 +1,7 @@
 import { DastRoot, isDastElement, visit } from "@doenet/parser";
 import { Plugin, unified } from "unified";
 
-/**
- * Prepare a document for PreTeXt export on the JavaScript core, which has no
- * flags for it: every <graph> is marked renderer="prefigure" and every
- * <cascade> revealAll. For the comparison with the cells core's export only.
- */
+/** Mark every `<graph>` `renderer="prefigure"`. */
 const addPrefigureRendererToGraphs: Plugin<[], DastRoot, DastRoot> = () => {
     return (tree) => {
         visit(tree, (node) => {
@@ -41,6 +37,12 @@ const addCascadeRevealAll: Plugin<[], DastRoot, DastRoot> = () => {
     };
 };
 
+/**
+ * Prepare a document for PreTeXt export on the JavaScript core, which has no
+ * flags for it: every `<graph>` is marked `renderer="prefigure"` and every
+ * `<cascade>` `revealAll`. Only for the comparison with the cells core's
+ * export: the package exports with the cells core alone.
+ */
 export function preprocessDastForPretext(dast: DastRoot): DastRoot {
     return unified()
         .use(addPrefigureRendererToGraphs)

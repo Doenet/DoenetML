@@ -29,9 +29,12 @@ export type GradedAnswer = {
     componentType: string;
     position?: Position;
     /**
-     * The credit the document assigns to the answer's inputs as stored in the
-     * state: `creditAchievedIfSubmit`, recomputed on load. Ignores attempt
-     * limits and is not reduced by `creditByAttempt`.
+     * The credit the answer would have if it were submitted now, with its
+     * inputs as stored in the state (`creditAchievedIfSubmit`). Counts
+     * `creditByAttempt`, and ignores the `maxNumAttempts` flag. On the cells
+     * core, an answer that would not take a submission now (submitted and not
+     * changed since, out of attempts, or disabled) has the credit the state
+     * says, `stored.creditAchieved`, which is not recomputed.
      */
     credit: number;
     /**

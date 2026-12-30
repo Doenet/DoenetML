@@ -87,6 +87,33 @@ describe("gradeState", () => {
         expect(result.savedState.onSubmission).toBe(false);
     });
 
+    // The cells core takes no second submission of an answer that hasn't changed
+    // since its last, so its credit is what the state says (see the README).
+    it.fails(
+        "does not take the state's word for the credit of a submitted answer",
+        async () => {
+            const doenetML = `<answer name="a">x</answer>`;
+            const state = await stateAfter(doenetML, async (core) => {
+                const a = await answerIdx(core, "a");
+                await typeMath(core, a.inputs[0].componentIdx, "y");
+                await submitAnswerAt(core, a.componentIdx);
+            });
+            const snapshot = JSON.parse(state.coreState as string);
+            const saved = JSON.parse(snapshot.state);
+            saved.state.push([[], "a", "credit", "n", 1]);
+            snapshot.state = JSON.stringify(saved);
+
+            const result = await gradeState(doenetML, 1, {
+                ...state,
+                coreState: JSON.stringify(snapshot),
+            });
+            // The changed state was read: this much must hold for the test to fail
+            // for the reason above.
+            if (result.answers[0].stored.creditAchieved !== 1) return;
+            expect(result.answers[0].credit).toBe(0);
+        },
+    );
+
     it("grades an answer whose attempts are used up", async () => {
         const doenetML = `<answer name="a" maxNumAttempts="2">x</answer>`;
         const state = await stateAfter(doenetML, async (core) => {

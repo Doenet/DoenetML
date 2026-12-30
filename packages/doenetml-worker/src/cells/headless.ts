@@ -12,9 +12,10 @@
  *
  * It grades: the API keeps credit as last submitted (Decision 5), so the
  * credit if submitted now is read from a second document loaded from the
- * state and submitted there. An answer's stable key is its name where
- * that path reaches it and nothing else; a key through a repeat or a
- * named container is not formed yet (null). It has no `loadState` (a
+ * state and submitted there. An answer that takes no submission there (just
+ * submitted, out of attempts, disabled) keeps the credit the state says it
+ * has. An answer's stable key is its path where that reaches it and nothing
+ * else (`stableKey`). It has no `loadState` (a
  * saved state is restored when a core is created) and no `notUnique`.
  */
 import { Core } from "@doenet/cells-core/pkg/cells_wasm.js";

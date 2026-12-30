@@ -260,6 +260,10 @@ Needs PR 3.
   aren't published. They are written into `index.d.ts` now, and the build fails
   if it imports a private package (`scripts/check-declarations.ts`, shared with
   the prototype).
+- Not done, and to settle before the release: `gradeState` takes the state's word
+  for the credit of an answer that is submitted and unchanged, out of attempts or
+  disabled. The JavaScript core worked it out again from the inputs. Headless's
+  README says so, and a test expects the failure.
 
 ### PR 6. Make the prototype publishable
 
