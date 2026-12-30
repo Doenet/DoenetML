@@ -2094,6 +2094,17 @@ impl Planning<'_> {
     /// That setting `a` of element `node` is written as reference `m` to a
     /// point, which is no setting: an error at the attribute
     /// (DIAGNOSTICS-2.8, #3072).
+    /// Reference `m`, written in setting `name`, whose value is of a type
+    /// none of the setting's words is: a type mix at the reference
+    /// (VALUES-1.4, ATTRIBUTES-1.4).
+    pub(super) fn setting_type_mix(&mut self, m: NodeId, name: &str) {
+        let message = format!(
+            "`${}` isn't a text, so it is none of the words `{name}` takes, and `{name}` is read as not written. Write one of the words, or name a text that holds one.",
+            self.rd.dast.macro_display(m)
+        );
+        self.ar.type_mix(m, &message);
+    }
+
     fn point_setting_error(
         &mut self,
         node: NodeId,
@@ -2256,10 +2267,15 @@ impl Planning<'_> {
             d.attribute = Some(attr);
             self.ar.report(d);
         }
+        // One that takes `true` and `false` among its words (`grid`), where
+        // a boolean stands for one; of words only, a boolean is none.
+        let takes_booleans = choices
+            .iter()
+            .any(|&c| c.split_once('=').map_or(c, |(k, _)| k) == "true");
         let written = match self.rd.ref_value_kind(&self.ar, t, p) {
             Some(ValueKind::Text) => Source::reference(p),
             // A boolean is the text `true` or `false`.
-            Some(ValueKind::Boolean) => {
+            Some(ValueKind::Boolean) if takes_booleans => {
                 let at = self.hide(t, e, Source::reference(p));
                 let pick = self.hide(t, e, Source::computed_k(OpSpec::Add, at, 1.0));
                 let no = self.choice_text("false");
@@ -2275,11 +2291,12 @@ impl Planning<'_> {
                 self.point_setting_error(node, component_type, a, m);
                 return Ok(self.choice_text(default));
             }
+            // Another type is none of its words: a type mix at the
+            // reference, and the attribute read as not written
+            // (ATTRIBUTES-1.4, VALUES-1.4, #5713).
             _ => {
-                return Err(Error::Unsupported(format!(
-                    "{name}=\"{}\": only a literal or a reference to a text or a boolean is modelled",
-                    self.rd.dast.macro_display(m)
-                )));
+                self.setting_type_mix(m, name);
+                return Ok(self.choice_text(default));
             }
         };
         let mut inputs = vec![written, self.choice_text(default)];

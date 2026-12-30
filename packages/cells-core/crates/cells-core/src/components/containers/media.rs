@@ -147,10 +147,16 @@ pub(crate) fn layout_following(
     };
     match (size, width) {
         (Some(OrRef::Ref(p)), _) => {
+            // Another type is none of its words: a type mix at the
+            // reference, and the size read as not written (ATTRIBUTES-1.4,
+            // VALUES-1.4, #5713).
             if ctx.ref_kind(p) != Some(ValueKind::Text) {
-                return Err(Error::Unsupported(
-                    "size written with a reference to other than a text".into(),
-                ));
+                let message = format!(
+                    "`{}` isn't a text, so it is none of the words `size` takes, and `size` is read as not written. Write one of the words, or name a text that holds one.",
+                    ctx.ref_shown(p)
+                );
+                ctx.type_mix(Some(p), &message);
+                return layout_following(ctx, wiring, None, width, presets, as_text);
             }
             // The text trimmed and lower-cased, a preset, else the default
             // (`SymKind::TextChoice`); its width the preset's, picked by

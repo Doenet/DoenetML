@@ -812,6 +812,16 @@ impl<'a> Planning<'a> {
                 if self.ar.refs[p.index()].names_nothing() {
                     continue;
                 }
+                // A setting of words (a `lineStyle`) read from another type
+                // is none of them: a type mix at the reference, as if not
+                // written (ATTRIBUTES-1.4, VALUES-1.4, #5713).
+                if kind == ValueKind::Text
+                    && let Some(other) = self.rd.ref_value_kind(&self.ar, t, p)
+                    && other != ValueKind::Text
+                {
+                    self.setting_type_mix(m, name);
+                    continue;
+                }
             }
             let source = match self.echo_reference(t, e, a, name, Some(kind)) {
                 // The definition's other values are the style's still.

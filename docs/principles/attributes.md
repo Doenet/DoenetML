@@ -947,12 +947,11 @@ expectedFailures:
             - 'after the load: unexpected info doenet-i0048 at "<graph name=\"g\" size=\"$b\"/>"'
             - 'after the load: unexpected info doenet-i0048 at "<point name=\"P\" labelPosition=\"$b\">(1,2)<label>A</label></point>"'
     cells:
-        ref: "#5713"
-        reason: "no diagnostic, or an error box in place of the tag"
+        ref: "#3311"
+        reason: "a warning, with no error box"
         fails:
-            - "after the load: renders g: it is not drawn"
             - 'after the load: no error at "$b"'
-            - 'after the load: unexpected error cells-unsupported at "<graph name=\"g\" size=\"$b\"/>"'
+            - 'after the load: unexpected warning doenet-w0203 at "$b"'
 ```
 
 ```yaml case
@@ -1324,16 +1323,16 @@ expectedFailures:
             - 'after the load: unexpected info doenet-i0048 at "<math simplify=\"$n\">x+x</math>"'
             - 'after the load: unexpected warning doenet-w0106 at "addControls=\"$Q\""'
     cells:
-        ref: "#5713, #5677, #5630"
-        reason: "an error box in place of the tag, or no diagnostic; the axis isn't drawn"
+        ref: "#3311, #5677, #5630"
+        reason: "a warning, with no error box; the axis isn't drawn, and addControls has no value"
         fails:
             - "after the load: p shows"
-            - "after the load: renders g: it is not drawn"
+            - "after the load: renders g: xAxis"
+            - "after the load: renders g: yAxis"
             - "after the load: $h.addControls is"
             - "after the load: $P.addControls is"
             - 'after the load: no error at "$n"'
             - 'after the load: no error at "$Q"'
-            - 'after the load: unexpected error cells-unsupported at "<graph name=\"g\" grid=\"$n\" displayXAxis=\"$n\" displayYAxis=\"$Q\"/>"'
             - 'after the load: unexpected warning doenet-w0203 at "$n"'
             - 'after the load: unexpected warning doenet-w0203 at "$Q"'
             - 'after the load: unexpected error cells-unsupported at "<graph name=\"h\" addControls=\"$Q\"/>"'
@@ -1370,19 +1369,13 @@ expectedFailures:
             - 'after the load: unexpected info doenet-i0048 at "<point name=\"P\" labelPosition=\"$n\">(1,2)<label>A</label></point>"'
             - 'after the load: unexpected warning doenet-w0106 at "size=\"$Q\""'
     cells:
-        ref: "#5713"
-        reason: "an error box in place of the tag"
+        ref: "#3311"
+        reason: "a warning, with no error box"
         fails:
-            - "after the load: renders g: it is not drawn"
-            - "after the load: renders h: it is not drawn"
-            - "after the load: renders P: it is not drawn"
-            - "after the load: renders l: it is not drawn"
             - 'after the load: no error at "$n"'
             - 'after the load: no error at "$Q"'
-            - 'after the load: unexpected error cells-unsupported at "<graph name=\"g\" size=\"$n\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<graph name=\"h\" size=\"$Q\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"P\" labelPosition=\"$n\">(1,2)<label>A</label></point>"'
-            - 'after the load: unexpected error cells-unsupported at "<line name=\"l\" lineStyle=\"$n\"/>"'
+            - 'after the load: unexpected warning doenet-w0203 at "$n"'
+            - 'after the load: unexpected warning doenet-w0203 at "$Q"'
 ```
 
 ```yaml case
@@ -1457,7 +1450,7 @@ expectedFailures:
             - 'after the load: no warning at "hide=\"$E\""'
             - 'after the load: no warning at "simplify=\"$E\""'
             - 'after the load: no warning at "displayDigits=\"$E\""'
-            - 'after the load: unexpected error cells-unsupported at "<graph name=\"g\" showBorder=\"$E\" displayXAxis=\"$E\" grid=\"$E\" size=\"$E\" xMin=\"$E\"/>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<graph name=\"g\" showBorder=\"$E\" displayXAxis=\"$E\" grid=\"$E\" size=\"$E\" xMin=\"$E\"/>"'
             - 'after the load: unexpected error cells-unsupported at "<point name=\"P\" draggable=\"$E\" addControls=\"$E\" labelPosition=\"$E\">(1,2)<label>A</label></point>"'
             - 'after the load: unexpected warning doenet-w0203 at "$E"'
 ```
