@@ -39,6 +39,9 @@ pub(crate) enum Cause {
     /// (ANSWERS-2.2): its box before the answer or choice input holding
     /// it, which draws none among its own.
     MadeChild,
+    /// Something in this `<option>` of a `<select>`: its box where the
+    /// option was written when the select didn't pick it (CHOICES-2.8).
+    InOption(NodeId),
     /// Anything else.
     Other,
 }
@@ -236,6 +239,25 @@ impl Document {
                     Cause::MadeChild if k == 0 => self.parent(c).unwrap_or(c),
                     _ => c,
                 };
+                // In an option a select didn't pick, written before every
+                // option it picked: before the select, where the option
+                // was written (CHOICES-2.8). Nodes number in source order.
+                let place = match *cause {
+                    Cause::InOption(option)
+                        if k > 0
+                            && chain.get(k - 1) == Some(&option)
+                            && place == BoxPlace::After
+                            && self.component_type(c).tag() == "select"
+                            && self.component_children(c).all(|p| {
+                                let node = self.components.dast_node[p.index()];
+                                node != NodeId::NONE && node > option
+                            })
+                            && self.component_children(c).next().is_some() =>
+                    {
+                        BoxPlace::Before
+                    }
+                    _ => place,
+                };
                 let (at, place) = self.move_out(c, place, &rendered);
                 let error_box = ErrorBox {
                     diagnostic: *i,
@@ -430,6 +452,12 @@ pub(crate) fn error_chains(
                 })
             {
                 Cause::MadeChild
+            } else if let Some(w) = chain.windows(2).find(|w| {
+                dast.kind(w[0]) == NodeKind::Element
+                    && dast.str(w[0]) == "option"
+                    && dast.str(w[1]) == "select"
+            }) {
+                Cause::InOption(w[0])
             } else {
                 Cause::Other
             };

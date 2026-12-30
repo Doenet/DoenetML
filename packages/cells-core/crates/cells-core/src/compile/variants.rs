@@ -546,14 +546,6 @@ impl Variants {
     }
 }
 
-/// splitmix64, the stream the shuffle of unique combinations draws from.
-fn splitmix(x: u64) -> u64 {
-    let mut z = x.wrapping_add(0x9e37_79b9_7f4a_7c15);
-    z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-    z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
-    z ^ (z >> 31)
-}
-
 /// `n!`, saturating at `u64::MAX`: past every count that is enumerated.
 fn factorial(n: u64) -> u64 {
     (2..=n).fold(1u64, u64::saturating_mul)
@@ -2518,26 +2510,76 @@ fn section_variants(control: &Control, product: Option<f64>) -> SectionVariants 
     out
 }
 
-/// The first `max_index` of the unique combinations `1..=n`, shuffled: a
-/// partial Fisher and Yates over a fixed stream, so a document asking for
-/// more variants keeps the ones it had (ADR 0085). The current core
-/// shuffles with its own generator (`seedrandom.alea("0")`), so a variant
-/// index names another combination there.
+/// The first `max_index` of the unique combinations `1..=n`, shuffled as
+/// the current core shuffles them (`shuffledFirstUniqueIndices` drawing
+/// from `seedrandom.alea("0")`): a partial Fisher and Yates, so a document
+/// asking for more variants keeps the ones it had, and variant *k* names
+/// the combination it names there (ADR 0085).
 fn unique_order(n: u64, max_index: u64) -> Vec<u64> {
+    let mut rng = Alea::new("0");
     let mut picked: HashMap<u64, u64> = HashMap::default();
     let mut out = Vec::with_capacity(max_index as usize);
-    let mut h: u64 = 0x0076_5eed_0000_0000;
     for i in 0..max_index.min(n) {
-        h = splitmix(h);
-        let rand = (h >> 11) as f64 / (1u64 << 53) as f64;
-        let j = i + ((rand * (n - i) as f64) as u64).min(n - i - 1);
+        let j = i + ((rng.next() * (n - i) as f64).floor() as u64).min(n - i - 1);
         let at_i = *picked.get(&i).unwrap_or(&(i + 1));
         let at_j = *picked.get(&j).unwrap_or(&(j + 1));
-        picked.insert(i, at_j);
-        picked.insert(j, at_i);
         out.push(at_j);
+        picked.insert(j, at_i);
+        picked.remove(&i);
     }
     out
+}
+
+/// `seedrandom`'s alea generator, as its `alea(seed)()` draws: Johannes
+/// Baagøe's Alea, seeded through his Mash.
+struct Alea {
+    s0: f64,
+    s1: f64,
+    s2: f64,
+    c: f64,
+}
+
+impl Alea {
+    fn new(seed: &str) -> Alea {
+        let mut n: f64 = 0xefc8249d_u32 as f64;
+        let mut mash = |data: &str| -> f64 {
+            for unit in data.encode_utf16() {
+                n += unit as f64;
+                let mut h = 0.02519603282416938 * n;
+                n = (h as u64 & 0xffff_ffff) as f64;
+                h -= n;
+                h *= n;
+                n = (h as u64 & 0xffff_ffff) as f64;
+                h -= n;
+                n += h * 4294967296.0;
+            }
+            ((n as u64) & 0xffff_ffff) as f64 * 2.3283064365386963e-10
+        };
+        let (mut s0, mut s1, mut s2) = (mash(" "), mash(" "), mash(" "));
+        s0 -= mash(seed);
+        if s0 < 0.0 {
+            s0 += 1.0;
+        }
+        s1 -= mash(seed);
+        if s1 < 0.0 {
+            s1 += 1.0;
+        }
+        s2 -= mash(seed);
+        if s2 < 0.0 {
+            s2 += 1.0;
+        }
+        Alea { s0, s1, s2, c: 1.0 }
+    }
+
+    /// A number in `[0, 1)`.
+    fn next(&mut self) -> f64 {
+        let t = 2091639.0 * self.s0 + self.c * 2.3283064365386963e-10;
+        self.s0 = self.s1;
+        self.s1 = self.s2;
+        self.c = t.trunc();
+        self.s2 = t - self.c;
+        self.s2
+    }
 }
 
 /// The names in `text`: between commas where there is one, else between
@@ -2551,6 +2593,23 @@ fn split_names(text: &str) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The current core's `seedrandom.alea("0")`, its first draws.
+    #[test]
+    fn alea_draws_as_seedrandom_does() {
+        let mut rng = Alea::new("0");
+        let got: Vec<f64> = (0..5).map(|_| rng.next()).collect();
+        assert_eq!(
+            got,
+            [
+                0.5945264333859086,
+                0.8065849216654897,
+                0.12979769078083336,
+                0.6747123580425978,
+                0.47925701597705483
+            ]
+        );
+    }
 
     #[test]
     fn combinations_cycle_every_index() {

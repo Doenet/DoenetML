@@ -1977,9 +1977,24 @@ fn pick_positions(
     replace: bool,
 ) -> Option<Vec<u64>> {
     let left = count.checked_sub(excluded.len() as u64)?;
-    if let Some(picks) = forced_picks(draw, n, count) {
+    // A forced draw made for other picks (a copy that selects more than
+    // the draw it shares was made for) names a position twice: drawn
+    // instead.
+    if let Some(picks) = forced_picks(draw, n, count)
+        && (replace
+            || picks
+                .iter()
+                .enumerate()
+                .all(|(i, p)| !picks[..i].contains(p)))
+    {
         return Some(picks);
     }
+    // A forced draw drawn from: a number in [0, 1) its code gives.
+    let draw = if draw < 0.0 {
+        ((-draw) * 0.618_033_988_749_894_9).fract()
+    } else {
+        draw
+    };
     let mut blocked = excluded.to_vec();
     let mut picks = Vec::with_capacity(n);
     for i in 0..n {
