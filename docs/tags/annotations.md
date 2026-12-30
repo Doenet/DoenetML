@@ -232,7 +232,7 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0099 at "<graph name=\"g\" renderer=\"prefigure\"><annotations><annotation text=\"$t\"/></annotations></graph>"'
             - 'after step 1 (typeText): no info at "text=\"$t\""'
     cells:
-        ref: "#5180"
+        ref: "#5643"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'after the load: no info at "text=\"$t\""'

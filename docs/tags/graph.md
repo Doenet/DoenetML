@@ -4714,21 +4714,22 @@ expectedFailures:
 can step through (annotations.steps), which a reader doesn't drag or navigate. It is as large as the
 graph would be (graph.size) and shows the same region (graph.bounds), with the axes that `displayXAxis`
 and `displayYAxis` leave in it, each with its label, math typeset. An axis that isn't drawn has no label.
-A graph written in it is drawn in it, whatever its own `renderer` says (graph.children), and an extend
-may write a `renderer` of its own.
+A graph written in it is drawn in it (graph.children), so a `renderer` on the inner graph does nothing, with
+a warning at it (DIAGNOSTICS-2.8). An extend of a graph may write a `renderer` of its own.
 
 The x-axis's label is drawn at its right end and the y-axis's at its top: PreFigure takes no other
 place. An `xLabelPosition="left"` or a `yLabelPosition="bottom"` does nothing there, with a warning at
-the attribute (DIAGNOSTICS-2.8).
+the attribute (DIAGNOSTICS-2.8). It always numbers the axes, and has the y-axis's label on one side: what
+it doesn't take of `displayXAxisTicks`, `displayXAxisTickLabels`, `yLabelAlignment` and the like is #877.
 
 ```yaml case
 name: a graph is drawn by PreFigure only where it says so
 doenetML: <graph name="g1"/><graph name="g2" renderer="doenet"/><graph name="g3" renderer="prefigure"/>
 expect:
     renders:
-        g1: { kind: graph, renderer: doenet }
+        g1: { kind: graph, renderer: doenet, navigable: true, navigationBar: true }
         g2: { kind: graph, renderer: doenet }
-        g3: { kind: graph, renderer: prefigure }
+        g3: { kind: graph, renderer: prefigure, navigable: false, navigationBar: false }
 ```
 
 ```yaml case
@@ -4793,7 +4794,8 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a graph in it is drawn in it, whatever its renderer
+name: a graph in it is drawn in it, and a renderer written on it is a warning
+principle: DIAGNOSTICS-2.8
 doenetML: |
     <graph name="o" renderer="prefigure">
         <graph renderer="doenet"><point>(1,2)</point></graph>
@@ -4801,6 +4803,19 @@ doenetML: |
 expect:
     renders:
         o: { kind: prefigure, draws: [{ kind: point, at: [1, 2] }] }
+    diagnostics:
+        - { level: warning, marks: 'renderer="doenet"' }
+expectedFailures:
+    js:
+        ref: "#5651"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "renderer=\"doenet\""'
+    cells:
+        ref: "#5651"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "renderer=\"doenet\""'
 ```
 
 ```yaml case
@@ -4891,6 +4906,8 @@ expectedFailures:
 
 ```yaml case
 name: a grid between reversed bounds is drawn
+# This reads what PreFigure is given to draw. PreFigure 0.8 itself leaves out the lines across a reversed
+# x-axis, so giving it this grid isn't enough (#5649).
 principle: graph.crossed-bounds
 doenetML: <graph name="g" renderer="prefigure" grid="2 2" xMin="5" xMax="-5"/>
 expect:
@@ -5072,6 +5089,25 @@ expect:
                 - { kind: polygon, opacity: 0.6, fillColor: green, fillStyle: dots, fillOpacity: 0.8 }
                 - { kind: polygon, opacity: 0.6, fillColor: green, fillStyle: solid, fillOpacity: 0.3 }
                 - { kind: polygon, opacity: 0.6, fillColor: null, fillStyle: null }
+```
+
+```yaml case
+name: a shape's line is drawn in its style's color and opacity
+doenetML: |
+    <styleDefinition styleNumber="7" lineColor="red" lineOpacity="0.4"/>
+    <graph name="g" renderer="prefigure">
+        <line styleNumber="7" through="(0,0) (1,1)"/><polyline styleNumber="7" vertices="(0,0) (2,0) (1,1)"/>
+        <circle styleNumber="7"/><polygon vertices="(0,0) (2,0) (1,1)"/>
+    </graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws:
+                - { kind: line, color: red, opacity: 0.4, fillColor: null }
+                - { kind: polyline, color: red, opacity: 0.4, fillColor: null }
+                - { kind: circle, color: red, opacity: 0.4, fillColor: null }
+                - { kind: polygon, color: "#1F5DFF", opacity: 0.7, fillColor: null }
 ```
 
 ```yaml case

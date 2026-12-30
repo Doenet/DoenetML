@@ -761,7 +761,7 @@ An `expect` has any of:
     - `border`: whether its border is drawn.
     - `navigable`: whether a reader can pan and zoom it: not when `fixAxes` (or `fixed`) holds.
       `navigationBar`: whether the zoom buttons are drawn: with `showNavigation`, and not when
-      it isn't navigable.
+      it isn't navigable. Neither in a graph that PreFigure draws.
     - `width`: the width it is drawn at, a CSS length (`425px`): the pixels of its `size` (70,
       255, 425, 595 or 850 for `tiny` … `full`), which a `width` is snapped to. Its `size` isn't
       a field: check `$g.size` with a reference check.
@@ -1080,8 +1080,8 @@ An `expect` has any of:
       label at its anchor), or a shape's (`line`, `polyline`, `polygon`, `circle`, `curve`). A point has
       `at`, `marker`, `size`, `filled`, `color`, `opacity`, `label` and the `side` its label is on
       (`null` with none). A text has `at`, `text`, `side` and `color`. A shape has its line's `color` and
-      `opacity`, and `fillColor`, `fillOpacity` and `fillStyle`, `null` with no fill; where it is isn't
-      described yet. A side is as
+      `opacity`, and `fillColor`, `fillOpacity` and `fillStyle`, `null` with no fill; where it is, its
+      label, and its line's width and dashes aren't described yet. A side is as
       `positionFromAnchor` says it, in lowercase, and a marker and a pattern as `markerStyle` and
       `fillStyle` do. The page's text color is `black`.
     - `spoken`: what a screen reader says as a reader steps through the picture, from the graph's
@@ -1089,11 +1089,13 @@ An `expect` has any of:
       its `parts` those in it. `about` is what is highlighted: `graph`, the number of an object in
       `draws`, from 1, or `null`. `spoken` is `null` when nothing is said.
 
-  **How many are in `draws` and in `parts` is always compared**, and of each entry the fields the case
-  writes. Numbers are compared to within 1e-9, a color without case, and spaces that change nothing in
+  **How many are in `draws`, and in `parts` where the case writes it, is compared** (`parts: []` says there
+  are none), and of each entry the fields the case writes. Numbers are compared to within 1e-9 (1e-9 of
+  its size, for a number larger than 1), a color without case, and spaces that change nothing in
   math don't count. A drawing that is wrong whatever the case expects fails every check of it: a grid
   line that isn't at a multiple of its spacing, or a multiple with none; a grid or an axis over an
-  object; an annotation of something not drawn; an object that isn't described yet (a vector, an angle, a
+  object; an annotation of something not drawn; two objects with one name; a curve in pieces that aren't
+  alike; a point whose inside isn't in the color of its outline; a number that isn't finite; an object that isn't described yet (a vector, an angle, a
   region, a field, a line segment, a ray). A mismatch names the field and the entry, from 1: `renders g:
   draws[2].at is [3,4], expected [3,5]`.
 

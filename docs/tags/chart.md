@@ -1908,7 +1908,7 @@ principle: chart.axes
 doenetML: |
     <chart name="a" type="histogram" bins="0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20">1 2 3</chart>
     <chart name="b" type="histogram" xMin="-5" xMax="14" yMax="9">2 3 3 4 4 4 5 5 6 9</chart>
-    <chart name="d" type="histogram" xMin="-100" xMax="100" yMin="1">2 3 3 4 4 4 5 5 6 9</chart>
+    <chart name="d" type="histogram" xMin="-100" xMax="100" yMin="0.5">2 3 3 4 4 4 5 5 6 9</chart>
     <chart name="e" type="histogram" bins="6">1013.21 1013.26 1013.29 1013.15 1013.33 1013.16 1013.29 1013.16 1013.17 1013.34 1013.32</chart>
     <setup><list type="number" name="cuts"><sequence from="0" to="2" step="1/3"/></list></setup>
     <chart name="f" type="histogram" bins="$cuts">0.1 0.4 0.5 0.8 1.1 1.2 1.5 1.9</chart>
@@ -1919,7 +1919,7 @@ expect:
     renders:
         a: { kind: chart, xNumbers: [0, 4, 8, 12, 16, 20], bars: [{}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}] }
         b: { kind: chart, xRange: [-5, 14], yRange: [0, 9], xNumbers: [-4, -2, 0, 2, 4, 6, 8, 10, 12, 14] }
-        d: { kind: chart, xRange: [-100, 100], yRange: [1, 6], xNumbers: [-100, -50, 0, 50, 100] }
+        d: { kind: chart, xRange: [-100, 100], yRange: [0.5, 6], xNumbers: [-100, -50, 0, 50, 100] }
         e: { kind: chart, xRange: [1013.15, 1013.34], xNumbers: [1013.15, 1013.18166667, 1013.21333333, 1013.245, 1013.27666667, 1013.30833333, 1013.34] }
         f: { kind: chart, xNumbers: [0, 0.333333333333, 0.666666666667, 1, 1.33333333333, 1.66666666667, 2] }
         g: { kind: chart, xNumbers: [1000000000, 1000000000.5, 1000000001, 1000000001.5, 1000000002] }

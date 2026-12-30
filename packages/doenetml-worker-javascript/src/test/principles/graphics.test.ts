@@ -1425,8 +1425,12 @@ describe("describeGraph", () => {
     it("describes the default graph alike from the JavaScript core's props and the cells core's", () => {
         expect(describeGraph(JS_GRAPH)).toEqual(DEFAULT_GRAPH);
         expect(
-            describeGraph({ ...JS_GRAPH, renderer: "prefigure" }).renderer,
-        ).toBe("prefigure");
+            describeGraph({ ...JS_GRAPH, renderer: "prefigure" }),
+        ).toMatchObject({
+            renderer: "prefigure",
+            navigable: false,
+            navigationBar: false,
+        });
         // The cells core sends no short description (#3345): not sent.
         expect(describeGraph(CELLS_GRAPH)).toEqual({
             ...DEFAULT_GRAPH,

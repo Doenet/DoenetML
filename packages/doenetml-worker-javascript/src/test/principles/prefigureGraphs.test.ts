@@ -72,6 +72,17 @@ describe("what a graph's diagram draws", () => {
             ),
         ).toEqual([0.7853981633974483, 0.5]);
         expect(grid("((7,7,7),(-10,1,10))", "(1,-10,6,10)")).toEqual([null, 1]);
+        // The start of a range may be a rounding error past a multiple.
+        expect(
+            grid("((0.3,0.1,0.6),(0,1,1))", "(0.30000000000000004,0,0.6,1)"),
+        ).toEqual([0.1, 1]);
+        // Between reversed bounds, the same multiples.
+        const reversed = describeOf(
+            `<grid spacings="((-4,2,4),(-10,2,10))" />`,
+            "",
+            "(5,-10,-5,10)",
+        );
+        expect(reversed).toMatchObject({ grid: [2, 2], xRange: [5, -5] });
     });
 
     it.each([
@@ -83,6 +94,14 @@ describe("what a graph's diagram draws", () => {
         expect(() =>
             describeOf(`<grid spacings="${spacings}" />`, "", bbox),
         ).toThrow(/grid/);
+    });
+
+    it("refuses a drawing of no size", () => {
+        expect(() =>
+            describePrefigureDiagram(
+                diagram("").replace("(425,425)", "(425,0)"),
+            ),
+        ).toThrow(/425 by 0/);
     });
 
     it("refuses a grid or axes drawn over something", () => {
@@ -126,6 +145,11 @@ describe("what a graph's diagram draws", () => {
         expect(open.filled).toBe(false);
         expect(cross).toMatchObject({ marker: "cross", filled: false });
         expect(box.marker).toBe("square");
+        expect(
+            describeOf(
+                `<point at="p" p="(1,2)" style="plus" fill="red" stroke="red" />`,
+            ).draws[0],
+        ).toMatchObject({ marker: "plus", filled: false });
     });
 
     it("has a text's place, side and color, the page's color as black", () => {
