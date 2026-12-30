@@ -4058,7 +4058,7 @@ name: an entry of a list of booleans in a math is a type mix, and a math input b
 principle: INTERACTION-1.1
 doenetML: <p name="q"><list name="bl" type="boolean">true false true</list></p><p name="p"><math>$bl[1]</math></p><mathInput name="i" bindValueTo="$bl[1]"/><mathInput name="free"/>
 expect:
-    showsOf: [{ name: q, shows: "true, false, true" }, { name: p, shows: ＿ }]
+    showsOf: [{ name: q, shows: "true, false, true" }, { name: p, shows: "＿ ⟦⟧" }]
     diagnostics:
         - { level: error, marks: "$bl[1]" }
         - { level: error, marks: "$bl[1]" }
