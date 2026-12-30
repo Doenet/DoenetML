@@ -943,6 +943,16 @@ impl<'c> Builder<'c> {
             self.derived.insert(s, crate::program::ValueType::Math);
             return Ok(vec![s]);
         }
+        // A value of a type that makes its own text or LaTeX of its
+        // expression alone: that type's, as the template graph makes it
+        // (#5527).
+        if of_list.is_none()
+            && let Some(op) = prop.and_then(|rp| rp.of.own_text_op(&rp.name(), then.latex))
+        {
+            let s = self.op_slot(op, &[expr], scope);
+            self.derived.insert(s, crate::program::ValueType::Text);
+            return Ok(vec![s]);
+        }
         let mut inputs = vec![expr, node];
         for name in [
             "displayDigits",

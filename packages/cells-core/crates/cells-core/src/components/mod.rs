@@ -2534,6 +2534,24 @@ impl ComponentType {
         }
     }
 
+    /// The op with which the type prop `name` holds a value of makes its
+    /// `text` (or its `latex`) of its expression alone, where it does: an
+    /// atom's `electronConfiguration`, whose text is a configuration's
+    /// (#5527). None where the prop holds no such value.
+    pub fn own_text_op(self, name: &str, latex: bool) -> Option<crate::program::OpSpec> {
+        let Some(PropType::Is(ty)) = self.prop_type(name) else {
+            return None;
+        };
+        let pi = ty.prop_index(if latex { "latex" } else { "text" })?;
+        let PropFrom::Computed { op, args } = ty.prop_defs()[pi].from else {
+            return None;
+        };
+        match args[..] {
+            [ArgFrom::Prop(a)] if ty.expr_of(usize::from(a)).is_some() => Some(op),
+            _ => None,
+        }
+    }
+
     /// Where the expression prop `pi` stands for is, if it stands for one
     /// ([`PropDef::expr`]).
     pub fn expr_of(self, pi: usize) -> Option<ExprOf> {

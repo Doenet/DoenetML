@@ -889,6 +889,16 @@ impl<'c> Stamp<'c> {
             self.label(s, node, &label);
             return (vec![Some(s)], Label::new());
         }
+        // A value of a type that makes its own text or LaTeX of its
+        // expression alone: that type's, not a math's (an atom's
+        // `electronConfiguration`, whose text is a configuration's, #5527).
+        if of_list.is_none()
+            && let Some(op) = prop.and_then(|rp| rp.of.own_text_op(&rp.name(), then.latex))
+        {
+            let s = self.op(t, op, vec![expr]);
+            self.label(s, expr, &label);
+            return (vec![Some(s)], Label::new());
+        }
         let mut inputs = vec![expr, node];
         let mut settings = Vec::new();
         for name in [
