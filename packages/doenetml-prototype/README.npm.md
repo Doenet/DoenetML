@@ -34,6 +34,12 @@ differ in where the two come from:
 | `doenetml-external-worker.js` | Loads from `doenetml-worker/` beside the entry, or from where `setExternalCoreWorkerUrl` says.   |
 | `@doenet/doenetml`            | Loads from `/doenetml-worker/` on your site: copy the package's `doenetml-worker/` folder there. |
 
+A bundler puts the external entry in a file of your app's and leaves
+`doenetml-worker/` behind. Copy the package's `doenetml-worker/` folder beside
+that file (in a Vite app, into `dist/assets/`), or serve it from anywhere and
+call `setExternalCoreWorkerUrl` with the absolute URL of a file in it,
+`…/doenetml-worker/cells-worker.js`, before drawing a document.
+
 To load neither React nor a bundler, use
 [`@doenet/standalone`](https://www.npmjs.com/package/@doenet/standalone).
 
