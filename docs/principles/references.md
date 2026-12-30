@@ -2654,8 +2654,9 @@ label of its input. A `for` written on the reference applies. A label inside wha
 | `<textInput name="ti" prefill="a"><label name="l">T</label></textInput><p>$l</p><p>$ti.label</p>` | shows `[a] T T` |
 
 **Exceptions.** Two spellings of one attribute: REFERENCES-2.5. What an extend can't change at all:
-REFERENCES-1.9. What a reference takes from where its source sits: INHERITANCE-2.4. `labelIsName`:
-INHERITANCE-1.9. On a copy: COPIES-1.9.
+REFERENCES-1.9. Points, lines or `chooseReflexAngle` on an extend of an `<angle>` don't change its
+measure: REFERENCES-1.9. What a reference takes from where its source sits: INHERITANCE-2.4.
+`labelIsName`: INHERITANCE-1.9. On a copy: COPIES-1.9.
 
 **Why.** `name` and `for` say what a component is, not what it shows.
 
@@ -3686,12 +3687,14 @@ makes, why an extend can't change it, and what to write instead.
   a `<point>`, `<line>`, `<matrix>`, `<function>`, `<answer>`, `<m>`, …): children written inside
   its extend are an error, which suggests a new tag holding the reference (`<math>$m+1</math>`) or a
   `copy`.
-- **An `<angle>`'s measure is what it holds:** `radians` or `degrees` on an `<angle>` that extends another,
-  or anything else with a value (a `<math>`, a number), is an error at the attribute, whatever its value,
-  even the source's; an empty one is read as not written, with a warning (DIAGNOSTICS-2.8). The message
-  suggests `inDegrees`, which changes how the measure is shown, or a `copy`, a new angle (`angle.extend`;
-  decided on #3250). This is for angles only: a coordinate on an extend of a `<point>`, and the like,
-  replace the source's (REFERENCES-1.5).
+- **An `<angle>`'s measure is what it holds:** an `<angle>` that extends another, however that one is
+  made, or anything else with a value (a `<math>`, a number), has its source's measure
+  (`angle.extend`; decided on #3250). `radians` or `degrees` on it is an error at the attribute,
+  whatever its value, even the source's; an empty one is read as not written, with a warning
+  (DIAGNOSTICS-2.8). The message suggests `inDegrees`, which changes how the measure is shown, or a
+  `copy`, a new angle. `through` and `betweenLines` on it only place it, and a third point, a second
+  line and `chooseReflexAngle` are ignored, with a warning. This is for angles only: a coordinate on
+  an extend of a `<point>`, and the like, replace the source's (REFERENCES-1.5).
 - **A starting value on an extend of an input is ignored**, with a warning at the attribute: the
   extend holds what its source holds. Starting values are `prefill`, `prefillLatex` and
   `bindValueTo`, a `<slider>`'s `initialValue` and a `<choiceInput>`'s `preselectChoice`. An input
@@ -3750,6 +3753,7 @@ in every branch.
 | `<conditionalContent><case name="c" condition="true">a</case></conditionalContent><case extend="$c"/>` | shows `a`, then an error box; an error at the extend (today `e0061`) |
 | `<list name="ml" type="math"><math>1</math></list><list name="e" extend="$ml" type="math">3</list><p>$e</p>` | shows `1`, an error box, then `＿`; an error at `type="math"` (today `e0056`) |
 | `<angle name="a" radians="pi/3"/><angle extend="$a" degrees="30"/>` | shows `π/3`, then an error box; an error at `degrees="30"` |
+| `<graph><angle name="a" through="(1,0) (0,0) (0,1)"/><angle extend="$a" through="(1,1) (0,0)"/></graph>` | a second right angle, its first side toward (1,1) |
 
 **Exceptions.** What a copy may change instead: COPIES-1.12. An attribute no tag has: DIAGNOSTICS-2.8.
 
@@ -3765,12 +3769,13 @@ PLACEMENT-1.3, ANSWERS-2.2, DIAGNOSTICS-2.5.
 makes its content, through a copy or an index into what a case shows), #3075 (the cells core:
 `type="math"` on the extend of a `<list>` of numbers is no error), #2701 (the JavaScript core: rows
 written inside a `<spreadsheet>`'s extend are error `e0057`, and a copy's rows replace its
-source's), #5635 (both cores: a measure on an extend of an `<angle>` is no error), #4132 (the
-JavaScript core: an extended solution or collapsible section shares its source's `open`), #5425 (the
-JavaScript core: a `sortByProp` written with a reference on a `<sort>`'s extend has its error at the
-attribute), #4827 (the JavaScript core takes a slider's and a choice input's starting value written
-on an extend, and gives no warning at one on any input), #2825 (the JavaScript core: no error box in
-a case that isn't shown).
+source's), #5635 (both cores: a measure on an extend of an `<angle>` is no error), #5659 (both
+cores: points, lines or `chooseReflexAngle` on an extend of an `<angle>` made by points or lines
+change its measure), #4132 (the JavaScript core: an extended solution or collapsible section shares
+its source's `open`), #5425 (the JavaScript core: a `sortByProp` written with a reference on a
+`<sort>`'s extend has its error at the attribute), #4827 (the JavaScript core takes a slider's and a
+choice input's starting value written on an extend, and gives no warning at one on any input), #2825
+(the JavaScript core: no error box in a case that isn't shown).
 
 **Cases.**
 
