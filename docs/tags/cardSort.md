@@ -220,7 +220,8 @@ expectedFailures:
 
 - a card sort with no card, at the card sort;
 - a card sort no pile of which has more than one shown card, at the card sort: the only correct
-  sorting puts every card alone;
+  sorting puts every card alone, or shows none. It is an info where a value a reader can set hides a
+  card (DIAGNOSTICS-2.9);
 - two cards with the same text, read with white space collapsed, in different piles, at the card
   sort: a reader can't tell them apart. Two such cards in one pile are no warning;
 - a pile with no card, at the pile: it adds nothing to the key;
@@ -297,11 +298,35 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0002 at "<response>y</response>"'
 ```
 
+```yaml case
+name: a pile of two cards, one hidden, is no pile of two, and nor are cards all hidden, or an info where an input hides one
+doenetML: |
+    <booleanInput name="h"/>
+    <cardSort name="a"><label>a</label><pile><card>p</card><card hide>q</card></pile><card>r</card></cardSort>
+    <cardSort name="b"><label>b</label><pile><card hide>p</card><card hide>q</card></pile></cardSort>
+    <cardSort name="c"><label>c</label><pile><card>p</card><card hide="$h">q</card></pile></cardSort>
+expect:
+    diagnostics:
+        - { level: warning, marks: <cardSort name="a"><label>a</label><pile><card>p</card><card hide>q</card></pile><card>r</card></cardSort> }
+        - { level: warning, marks: <cardSort name="b"><label>b</label><pile><card hide>p</card><card hide>q</card></pile></cardSort> }
+        - { level: info, marks: <cardSort name="c"><label>c</label><pile><card>p</card><card hide="$h">q</card></pile></cardSort> }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'after the load: no info at "<cardSort name=\"c\"><label>c</label><pile><card>p</card><card hide=\"$h\">q</card></pile></cardSort>"'
+    cells:
+        ref: "#5856, #5180"
+        reason: "no warning, and no info at load"
+        fails:
+            - 'after the load: no warning at "<cardSort name=\"a\"><label>a</label><pile><card>p</card><card hide>q</card></pile><card>r</card></cardSort>"'
+            - 'after the load: no warning at "<cardSort name=\"b\"><label>b</label><pile><card hide>p</card><card hide>q</card></pile></cardSort>"'
+            - 'after the load: no info at "<cardSort name=\"c\"><label>c</label><pile><card>p</card><card hide=\"$h\">q</card></pile></cardSort>"'
+```
+
 ## Open items
 
-- **Every card hidden**: not stated. The JavaScript core warns that every card is hidden (`w0241`),
-  the cells core that no pile has two cards (`w0244`). A diagnostic that depends on a value (`hide`
-  may be one) would be an info at load (DIAGNOSTICS-2.9).
 - **What `shows` reads of the card sort itself**: not stated. The JavaScript core reads its label
   and its cards, the cells core its cards without the label.
 - **The record a host receives at a submission**, each card's pile and text: not checked;

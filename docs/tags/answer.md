@@ -5568,6 +5568,23 @@ expectedFailures:
             - 'unexpected error cells-unsupported at "<answer name=\"a\"><award referencesAreResponses=\"$pl $vl\"><when>$pl = (1,2), (3,4) and $vl = (5,6)</when></award></answer>"'
 ```
 
+```yaml case
+name: isResponse on a math in a group outside the answer designates nothing where an award references the group, with a warning at it
+doenetML: |
+    <mathInput name="mi" prefill="x"/><textInput name="ti" prefill="t"/><group name="g" hide><math isResponse>$mi</math></group>
+    <answer name="a"><award><when>$g = x</when></award><award><when><text isResponse>$ti</text> = t</when></award></answer>
+    <p name="p">$a.numResponses|$a.currentResponses</p>
+expect: { showsOf: [{ name: p, shows: "1|t" }], diagnostics: [{ level: warning, marks: isResponse }] }
+expectedFailures:
+    js:
+        ref: "#3748"
+        reason: "the math is a response, with no warning"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no warning at "isResponse"'
+            - 'after the load: unexpected error doenet-e0091 at "$a.currentResponses"'
+```
+
 ### answer.is-response-not-passed: a designation isn't passed on by a reference to what is designated
 
 **Statement.** `isResponse`, and the mark `referencesAreResponses` puts on what it names, are on the
@@ -6771,6 +6788,35 @@ expectedFailures:
         reason: "the copyWithState's submission is lost at the reload"
         fails:
             - "after step 4 (reload): shows"
+```
+
+```yaml case
+name: a copyWithState that writes an input and an award records the responses of both, each of its type
+doenetML: |
+    <answer name="a"><mathInput name="mi" prefill="x"/><award><when>$mi = x</when></award></answer>
+    <answer name="b" copyWithState="$a"><textInput name="ti"/><award credit="0.5"><when>$ti = a</when></award></answer>
+    <p name="p">[$b.submittedResponses.mi] [$b.submittedResponses.ti] $a.creditAchieved $b.creditAchieved</p><p name="q">$b.submittedResponses</p>
+    <p><point extend="$b.currentResponses.ti"/></p>
+expect: { showsOf: [{ name: p, shows: "[＿] [＿] 0 0" }], diagnostics: [{ level: error, marks: '<point extend="$b.currentResponses.ti"/>' }] }
+steps:
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "[＿] [＿] 1 0" }] } }
+    - { do: typeText, name: b.ti, value: a, expect: {} }
+    - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "[x] [a] 1 1" }, { name: q, shows: "x, a" }] } }
+expectedFailures:
+    js:
+        ref: "#2756"
+        reason: "a field of a copy that adds an input names nothing, with a warning"
+        fails:
+            - 'no error at "<point extend=\"$b.currentResponses.ti\"/>"'
+            - 'unexpected warning doenet-w0104 at "$b.submittedResponses.mi"'
+            - 'unexpected warning doenet-w0104 at "$b.submittedResponses.ti"'
+            - 'unexpected warning doenet-w0104 at "<point extend=\"$b.currentResponses.ti\"/>"'
+            - "after step 3 (submit): p shows"
+    cells:
+        ref: "#5857"
+        reason: "the added input's response is first"
+        fails:
+            - "after step 3 (submit): q shows"
 ```
 
 ## D. Credit and choices
@@ -9061,7 +9107,8 @@ steps:
 correctness is shown, and `Submit Response` where it isn't (answer.show-correctness): a
 hand-graded answer's, say. `submitLabel` gives it a label of its own, used either way, and
 `$a.submitLabel` is the label it has. `submitLabelNoCorrectness` is an older spelling of
-`submitLabel`: it means the same, with a warning at it that it is deprecated.
+`submitLabel`: it means the same, with a warning at it that it is deprecated, and does nothing beside a
+`submitLabel`.
 
 ```yaml case
 name: the button's label follows showCorrectness, and an authored one is used either way
@@ -9111,6 +9158,15 @@ expect:
     shows: "[answer] Guess"
     diagnostics:
         - { level: warning, marks: submitLabelNoCorrectness="Guess", code: doenet-w0108 }
+```
+
+```yaml case
+name: with submitLabel and submitLabelNoCorrectness both written, submitLabel is the label, on an answer, a container and the document, with the one warning
+doenetML: |
+    <document name="d" sectionWideCheckWork submitLabel="Go" submitLabelNoCorrectness="Guess"><answer>x</answer></document>
+expect:
+    renders: { d: { checkWork: { label: Go } } }
+    diagnostics: [{ level: warning, marks: submitLabelNoCorrectness="Guess" }]
 ```
 
 ### answer.label: an answer's `<label>` labels the answer, and its one input
@@ -9312,6 +9368,11 @@ answer colors its inputs (answer.color-correctness): an input whose answer is co
 credit when another answer in the container is wrong, and once any response in the container
 changes, no input is colored. With `colorAnswersSeparately` on the container, each input is colored
 by its own answer's credit.
+
+While a container's check work is on, a check work nested in it draws no button either: the outer one takes
+its place. Where a value turns check work on or off, the buttons follow it, and no answer's credit or
+submission changes: turned off, each answer has its own button again, with its own result. What the
+container's button says when it is turned on after every answer in it was submitted is open (#3973).
 
 ```yaml case
 name: a paragraph's check work submits the answers in it, and only those
@@ -9935,6 +9996,65 @@ expectedFailures:
         reason: "the answer and its extend are each submitted, so the click uses two attempts"
         fails:
             - "after step 2 (submit): p shows"
+```
+
+```yaml case
+name: check work turned on by an input after the answers were submitted submits them all, and turned off gives each its button back, with its own result
+doenetML: |
+    <booleanInput name="b"/>
+    <section name="s" aggregateScores sectionWideCheckWork="$b"><answer name="a">1</answer><answer name="c">2</answer></section>
+    <p name="p">$s.creditAchieved $s.numSubmissions</p>
+expect:
+    renders: { s: { checkWork: null }, a: { checkWork: { state: unsubmitted } }, c: { checkWork: { state: unsubmitted } } }
+steps:
+    - { do: typeMath, name: a, value: "1", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "0.5 0" }], renders: { s: { checkWork: null }, a: { checkWork: { state: correct } } } } }
+    - { do: typeMath, name: c, value: "2", expect: {} }
+    - { do: submit, name: c, expect: { showsOf: [{ name: p, shows: "1 0" }] } }
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "1 0" }], renders: { a: { checkWork: null }, c: { checkWork: null } } } }
+    - { do: typeMath, name: c, value: "3", expect: { showsOf: [{ name: p, shows: "1 0" }], renders: { s: { checkWork: { state: unsubmitted } } } } }
+    - { do: submit, name: s, expect: { showsOf: [{ name: p, shows: "0.5 1" }], renders: { s: { checkWork: { state: partial, percent: 50 } } } } }
+    - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: p, shows: "0.5 1" }], renders: { s: { checkWork: null }, a: { checkWork: { state: correct } }, c: { checkWork: { state: incorrect } } } } }
+```
+
+```yaml case
+name: the document's check work, turned on and off, is as a section's, and with showCorrectness false says only that the answers were submitted
+doenetML: |
+    <document name="d" sectionWideCheckWork="$b" showCorrectness="false"><booleanInput name="b"/><answer name="a">1</answer><answer name="c">2</answer><p name="p">$d.creditAchieved</p></document>
+expect:
+    renders: { d: { checkWork: null }, a: { checkWork: { state: unsubmitted, label: Submit Response } } }
+steps:
+    - { do: typeMath, name: a, value: "1", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "0.5" }], renders: { a: { checkWork: { state: submitted } } } } }
+    - { do: setBoolean, name: b, value: true, expect: { renders: { d: { checkWork: { state: unsubmitted, label: Submit Response } }, a: { checkWork: null } } } }
+    - { do: typeMath, name: c, value: "2", expect: {} }
+    - { do: submit, name: d, expect: { showsOf: [{ name: p, shows: "1" }], renders: { d: { checkWork: { state: submitted } } } } }
+    - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: p, shows: "1" }], renders: { d: { checkWork: null }, a: { checkWork: { state: submitted } }, c: { checkWork: { state: submitted } } } } }
+expectedFailures:
+    cells:
+        ref: "#5846"
+        reason: "the document's button says Check Work, and correct once clicked"
+        fails:
+            - "after step 3 (setBoolean): renders d: checkWork.label"
+            - "after step 5 (submit): renders d: checkWork.state"
+```
+
+```yaml case
+name: a container's check work takes the place of one nested in it, whose button comes back when it is turned off
+doenetML: |
+    <booleanInput name="b"/>
+    <section name="s" aggregateScores sectionWideCheckWork="$b"><answer name="a">1</answer><subsection name="t" sectionWideCheckWork><answer name="c">2</answer><answer name="e">3</answer></subsection></section>
+    <p name="p">$s.creditAchieved $t.creditAchieved</p>
+expect:
+    renders: { s: { checkWork: null }, a: { checkWork: { state: unsubmitted } }, t: { checkWork: { state: unsubmitted } }, c: { checkWork: null } }
+steps:
+    - { do: typeMath, name: c, value: "2", expect: {} }
+    - { do: submit, name: t, expect: { showsOf: [{ name: p, shows: "0.25 0.5" }], renders: { t: { checkWork: { state: partial, percent: 50 } } } } }
+    - { do: setBoolean, name: b, value: true, expect: { renders: { s: { checkWork: { state: unsubmitted } }, a: { checkWork: null }, t: { checkWork: null }, c: { checkWork: null } } } }
+    - { do: typeMath, name: a, value: "1", expect: {} }
+    - { do: typeMath, name: e, value: "3", expect: {} }
+    - { do: submit, name: s, expect: { showsOf: [{ name: p, shows: "1 1" }], renders: { s: { checkWork: { state: correct } }, t: { checkWork: null } } } }
+    - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: p, shows: "1 1" }], renders: { s: { checkWork: null }, a: { checkWork: { state: correct } }, t: { checkWork: { state: correct } }, c: { checkWork: null } } } }
 ```
 
 ### answer.weight: an answer's `weight` weighs its credit among the parts around it

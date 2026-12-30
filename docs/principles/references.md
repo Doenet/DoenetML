@@ -3930,7 +3930,8 @@ thing again: that is a `copy`.
 **Related.** REFERENCES-1.2, REFERENCES-1.6, REFERENCES-1.7, COPIES-1.12, COPIES-2.4, PLACEMENT-1.2,
 PLACEMENT-1.3, ANSWERS-2.2, DIAGNOSTICS-2.5.
 
-**Status.** Known violations: #2764 (`list="false"` on an extend), #2686 (an extend of a tag that
+**Status.** Known violations: #5849 (the cells core: an extend of a conditional or a select that holds
+an answer takes no attribute), #2764 (`list="false"` on an extend), #2686 (an extend of a tag that
 makes its content, through a copy or an index into what a case shows), #3075 (the cells core:
 `type="math"` on the extend of a `<list>` of numbers is no error), #2701 (the JavaScript core: rows
 written inside a `<spreadsheet>`'s extend are error `e0057`, and a copy's rows replace its
@@ -5341,6 +5342,29 @@ expectedFailures:
             - 'after step 1 (click): Error: "m2.add" does not resolve: notFound'
 ```
 
+```yaml case
+name: an extend of a conditional or a select that holds an answer, or a choice input, in every branch is an extend of it, with the same errors, and showCorrectness on it is allowed
+doenetML: |
+    <booleanInput name="b"/>
+    <conditionalContent name="cc"><case condition="$b"><answer><mathInput/><award><when>true</when></award></answer></case><else><answer><mathInput/><award><when>true</when></award></answer></else></conditionalContent>
+    <select name="s"><option><answer><mathInput/><award><when>true</when></award></answer></option></select>
+    <select name="sc"><option><choiceInput><shortDescription>c</shortDescription><choice>a</choice></choiceInput></option></select>
+    <answer name="e1" extend="$cc" weight="2"/><answer name="e2" extend="$cc"><textInput/></answer><answer name="e3" extend="$cc" showCorrectness="false"/><answer name="e4" extend="$s" weight="3"/>
+    <choiceInput name="e5" extend="$sc"><choice>b</choice></choiceInput>
+expect:
+    diagnostics:
+        - { level: error, marks: '<answer name="e1" extend="$cc" weight="2"/>', code: doenet-e0083 }
+        - { level: error, marks: '<answer name="e2" extend="$cc"><textInput/></answer>', code: doenet-e0084 }
+        - { level: error, marks: '<answer name="e4" extend="$s" weight="3"/>', code: doenet-e0083 }
+        - { level: error, marks: '<choiceInput name="e5" extend="$sc"><choice>b</choice></choiceInput>', code: doenet-e0058 }
+expectedFailures:
+    cells:
+        ref: "#5849"
+        reason: "the extend with showCorrectness is refused"
+        fails:
+            - 'after the load: unexpected error cells-uncopyable-type at "<answer name=\"e3\" extend=\"$cc\" showCorrectness=\"false\"/>"'
+```
+
 ### REFERENCES-1.10: what an extend holds is reached through the extend's own name; a reference with no name makes no names
 
 **Rule.** With `<p name="e" extend="$p"/>`, `$e.t` reaches e's own counterpart of p's `t`, linked to
@@ -5925,7 +5949,8 @@ as the reader works.
 **Related.** REFERENCES-1.1, REFERENCES-1.4, REFERENCES-1.9, COPIES-2.2, COPIES-2.4, TYPES-1.1,
 TYPES-2.1, VALUES-1.4, LISTS-1.3, CHOICES-1.5.
 
-**Status.** Known violations: #2727 (a wrapper of one input is typed at load as the input, not its
+**Status.** Known violations: #5847 (the cells core: a math made from an answer's list response is no error),
+#5851 (the JavaScript core: nor from a list that holds an unknown tag), #2727 (a wrapper of one input is typed at load as the input, not its
 value), #2646 (a composite holding a reference whose type the DoenetML doesn't decide still gets
 `e0067`, not the error at the reference), #2854 (a composite written in place in a value tag isn't
 judged), #4480 (the cells core refuses a point or a vector from a math input), #4522 (the JavaScript
@@ -6742,6 +6767,20 @@ expectedFailures:
         reason: "no error at the module"
         fails:
             - 'after the load: no error at "<module extend=\"$me\"/>"'
+```
+
+```yaml case
+name: a math made from a list that holds an unknown tag, alone or beside a math, is a second error, as a math can't be made from a list
+doenetML: <list name="l"><math>1</math><bogus/></list><list name="m"><bogus/></list><p>[<math extend="$l"/>] [<math extend="$m"/>]</p>
+expect:
+    diagnostics: [{ level: error, marks: <bogus/> }, { level: error, marks: <bogus/> }, { level: error, marks: '<math extend="$l"/>' }, { level: error, marks: '<math extend="$m"/>' }]
+expectedFailures:
+    js:
+        ref: "#5851"
+        reason: "no error at the math"
+        fails:
+            - 'after the load: no error at "<math extend=\"$l\"/>"'
+            - 'after the load: no error at "<math extend=\"$m\"/>"'
 ```
 
 ---

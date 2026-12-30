@@ -3530,7 +3530,8 @@ keeps one mistake from stopping the document.
 
 **Related.** DIAGNOSTICS-2.5, NAMES-1.5, CHOICES-2.7, LISTS-1.2.
 
-**Status.** Known violations: #3311 (the cells core: a circle read in its own label is a warning),
+**Status.** Known violations: #5850 (the JavaScript core: an index from an input that can reach what holds it is an
+error only once it does), #3311 (the cells core: a circle read in its own label is a warning),
 #3071 (a cycle that appears only after an update, or a sixth
 independent one at load, stops the document), #2854 (`disabled` and `styleNumber` cycles report one
 of two; an index into an extend of a `<module>`, and a copy of a `<callAction>` with its label, run
@@ -4187,6 +4188,25 @@ expectedFailures:
             - 'no info at "<select><option selectWeight=\"$t.ownNumber\"><section/></option></select>"'
             - 'unexpected error cells-banned at "<select><option selectWeight=\"$z\"><text>a</text></option><option selectWeight=\"$s.ownNumber\"><text>b</text></option></select>"'
             - 'unexpected error cells-banned at "<select><option selectWeight=\"$t.ownNumber\"><section/></option></select>"'
+```
+
+```yaml case
+name: an index from an input into a repeat in its own template, which could reach the paragraph that holds it, is an error at the reference at load, in a copy too
+principle: [NAMES-1.7, DIAGNOSTICS-1.1]
+doenetML: |
+    <mathInput name="n" prefill="1"/>
+    <group name="g"><repeat name="r" for="1 2" valueName="v"><conditionalContent><case condition="$v=1"><text>one</text></case><else><p>hi [$r[$n]]</p></else></conditionalContent></repeat></group><group copy="$g"/>
+    <p name="end">end</p>
+expect: &e { showsOf: [{ name: end, shows: end }], diagnostics: [{ level: error, marks: "$r[$n]" }] }
+steps:
+    - { do: typeMath, name: n, value: "2", expect: *e }
+expectedFailures:
+    js:
+        ref: "#5850"
+        reason: "no error at load, and a warning once the index names the paragraph"
+        fails:
+            - 'no error at "$r[$n]"'
+            - 'after step 1 (typeMath): unexpected warning doenet-e0005 at "$r[$n]"'
 ```
 
 ---

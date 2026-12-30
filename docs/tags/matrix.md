@@ -24,7 +24,10 @@ several `<math>`s with nothing around them the last is used, with an info at eac
 (REFERENCES-1.7). A `<math>` beside rows or columns is ignored, with a warning at it
 (DIAGNOSTICS-2.1). A matrix with nothing in it and no size has no rows and no columns. Rows or
 columns in a `<group>`, or that a selection or a conditional shows, are the matrix's as if written
-in its place (PLACEMENT-1.1), and one in a `<setup>` isn't (PLACEMENT-1.4).
+in its place (PLACEMENT-1.1), and one in a `<setup>` isn't (PLACEMENT-1.4). A reference to a row in the matrix's
+own `<setup>` is that row (REFERENCES-1.5). A `<row>` in a `<setup>` outside a matrix is a `<tabular>`'s row, by where it is
+written, so a reference to one in a matrix is ignored, with a warning at the reference (DIAGNOSTICS-2.1); a row
+of a matrix is written in a `<matrix>` there.
 
 ```yaml case
 name: by rows, by columns, one entry, and nothing
@@ -135,6 +138,31 @@ doenetML: |
     <setup><matrix name="A"><row>a b</row><row>c d</row></matrix></setup>
     <p><matrix extend="$A"/>|<matrix extend="$A.value"/>|<matrix>$A</matrix>|<matrix>$A.value</matrix>|<matrix><matrix extend="$A"/></matrix>|<matrix copy="$A"/></p>
 expect: { shows: "\\begin{bmatrix} a & b \\ c & d \\end{bmatrix}|\\begin{bmatrix} a & b \\ c & d \\end{bmatrix}|\\begin{bmatrix} a & b \\ c & d \\end{bmatrix}|\\begin{bmatrix} a & b \\ c & d \\end{bmatrix}|\\begin{bmatrix} a & b \\ c & d \\end{bmatrix}|\\begin{bmatrix} a & b \\ c & d \\end{bmatrix}" }
+```
+
+```yaml case
+name: a reference to a row in the matrix's own setup is its row, and one to a row outside a matrix, a tabular's, is ignored, with a warning at it
+principle: [matrix.entries, DIAGNOSTICS-2.1]
+doenetML: |
+    <setup><row name="r"><cell>1</cell><cell>2</cell></row></setup>
+    <p name="p"><matrix><setup><row name="s">1 2</row></setup>$s</matrix>|<matrix>$r<row>3 4</row></matrix></p>
+expect:
+    showsOf: [{ name: p, shows: "\\begin{bmatrix} 1 & 2 \\end{bmatrix}|\\begin{bmatrix} 3 & 4 \\end{bmatrix}" }]
+    diagnostics: [{ level: warning, marks: $r }]
+expectedFailures:
+    js:
+        ref: "#5860"
+        reason: "the warning is at the whole matrix"
+        fails:
+            - 'after the load: no warning at "$r"'
+            - 'after the load: unexpected warning doenet-w0107 at "<matrix>$r<row>3 4</row></matrix>"'
+    cells:
+        ref: "#5861"
+        reason: "an error in place of the first matrix, and no warning at the second"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no warning at "$r"'
+            - 'after the load: unexpected error cells-no-default-prop at "<matrix><setup><row name=\"s\">1 2</row></setup>$s</matrix>"'
 ```
 
 ### matrix.size: `numRows` and `numColumns` are its size, whatever is written in it
@@ -513,6 +541,3 @@ expectedFailures:
   not `0`.
 - **`<column>`s beside `<row>`s**: not stated. Both cores ignore the columns, with no diagnostic.
 - **`$A.vector`**: the vector of a matrix with one row or one column. Not stated.
-- **A reference in a matrix to a `<row>` written in a `<setup>`**: not stated. To one in the matrix's own
-  `<setup>`, the JavaScript core adds the row, and the cells core refuses the matrix. To one outside it, a
-  `<tabular>`'s row by where it is written, both cores leave the row out, the JavaScript core with a warning.

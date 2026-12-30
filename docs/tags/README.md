@@ -596,6 +596,12 @@ The features of the case format a row may name, as `open: needs a format feature
   container that has no `text` to read (a `<blockQuote>`), which the core sends the renderer as a
   string between them; `shows` reads whitespace alike, space or none, and no `renders` field
   describes such a container.
+- `what a document saves`: a check of the saved state itself, what it holds and how large it is, where a
+  `reload` step shows only what comes back from it.
+- `that something isn't drawn`: a check that a component isn't drawn at all, such as a solution the host
+  hides, which `shows` reads as it reads a closed one.
+- `every property of every tag`: one check over all the schema lists, that nothing shown holds a word such as
+  `null`; a case checks one document.
 
 ### The check
 

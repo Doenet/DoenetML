@@ -458,6 +458,21 @@ expectedFailures:
             - "after the load: $s.cellA4.text is"
 ```
 
+```yaml case
+name: a rowNum or a colNum that is neither a number nor letters is an error at it, and the cell is placed without it
+principle: [DIAGNOSTICS-2.8, spreadsheet.place-number]
+doenetML: <spreadsheet name="s" minNumRows="2" minNumColumns="2"><cell rowNum="!">a</cell><cell colNum="b!">c</cell></spreadsheet><p name="p">$s.cells[1][1].text $s.cells[1][2].text</p>
+expect: { showsOf: [{ name: p, shows: a c }], diagnostics: [{ level: error, marks: rowNum="!" }, { level: error, marks: colNum="b!" }] }
+expectedFailures:
+    js:
+        ref: "#4136"
+        reason: "no diagnostic, and the cell is placed nowhere"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "rowNum=\"!\""'
+            - 'after the load: no error at "colNum=\"b!\""'
+```
+
 ### spreadsheet.cell-twice: a cell placed where another already is replaces it, with a warning at the one replaced
 
 **Statement.** When two cells are placed at the same row and column, loose, in a `<row>`, a

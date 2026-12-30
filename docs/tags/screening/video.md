@@ -17,7 +17,8 @@ whatever it is sorted as, and `internal` for a test that reads private state
 ([AGENTS.md](../../../AGENTS.md), "Tagging tests by principle"). The suite is frozen, so a test's
 tags don't follow its category here.
 
-`video.md` states only the size a video is drawn at. The tests of how much of it was watched act as
+`video.md` states the size a video is drawn at and its `aspectRatio`, and `image.placement` its
+`horizontalAlign` and `displayMode`. The tests of how much of it was watched act as
 its player does, reporting to the core that it is ready, started, watched a segment, paused, ended
 or has a new source; no step of a case makes those reports, so they need a format feature. They
 read `time`, `duration`, `secondsWatched` and `fractionWatched`, which the schema lists, and the
@@ -28,10 +29,10 @@ credit of an `<answer type="videoWatched">`; the tests tagged `internal` also re
 
 | Line | Test | Sorted as | Where | Why | Tagged with |
 | ---- | ---- | --------- | ----- | --- | ----------- |
-| 11 | video sizes | open: unstated, checkable now | `video.size: a youtube video is drawn at the default size, or the size nearest its width`, `ATTRIBUTES-1.1` | Each named size, full by default, and widths in pixels and percents drawn at the size nearest, which the case checks with fewer. A width with no unit is pixels, one halfway between two sizes is the smaller, and an unknown `size` or a `width` that isn't a length is the default (ATTRIBUTES-1.1); the halfway rule no statement says. | |
-| 100 | aspectRatio is a number, by default 16/9 (#2521) | open: unstated, checkable now | | `aspectRatio` is 16/9 by default, or as written (`4/3`), a number shown as `1.78` and taken by a `<number extend>`. Unstated. | |
-| 120 | horizontal align | open: unstated, checkable now | `ATTRIBUTES-1.1` | `horizontalAlign` is `center` by default, or as written; an unknown value is the default. Unstated. | |
-| 154 | displayMode | open: unstated, checkable now | `ATTRIBUTES-1.1` | `displayMode` is `block` by default, or `inline`; an unknown value is the default. Unstated. | |
+| 11 | video sizes | tag spec case | `image.size: a width with no unit is in pixels, and one halfway between two sizes is drawn at the smaller, for an image and a video`, `video.size: a youtube video is drawn at the default size, or the size nearest its width` | Each named size, full by default, and widths in pixels and percents drawn at the size nearest, a width with no unit, and one halfway between two sizes. An unknown `size` or `width` is an error by DIAGNOSTICS-2.8, read as not written; the image's cases check a `width`, and no case an unknown `size`, which ATTRIBUTES-1.1 states for every attribute of words. |  |
+| 100 | aspectRatio is a number, by default 16/9 (#2521) | tag spec case | `video.aspect-ratio: a video's aspectRatio is 16/9, or as written, a number that a number can be made from`, `video.aspect-ratio: an aspectRatio that isn't a number above 0 is an error at it, read as not written` | `aspectRatio` is 16/9 by default, or as written, a number shown and taken by a `<number extend>`. |  |
+| 120 | horizontal align | tag spec case | `image.placement: horizontalAlign and displayMode of an image and a video are center and block unless written, and another word is an error at the attribute` | `horizontalAlign` by default, as written, and unknown, which is an error by DIAGNOSTICS-2.8. |  |
+| 154 | displayMode | tag spec case | `image.placement: horizontalAlign and displayMode of an image and a video are center and block unless written, and another word is an error at the attribute` | `displayMode` by default, as written, and unknown. |  |
 | 189 | recordVideoSourceChanged drops playback state of the previous video | open: needs a format feature | `a step that reports a video's playback` | After 5 seconds watched, the player's report of a new source sets `time`, `secondsWatched` and `fractionWatched` to 0 and `duration` to none, so the new video's duration, reported later, is used. | |
 | 316 | is 1 after watching the whole video in one go | open: needs a format feature | `a step that reports a video's playback` | A segment from just after the start to just before the end snaps to both: `fractionWatched` 1, and the answer's credit 1. | internal |
 | 331 | is 1 after watching the whole video with a pause | open: needs a format feature | `a step that reports a video's playback` | Two segments with a short break between them join, and snap to the ends: 1. | internal |
