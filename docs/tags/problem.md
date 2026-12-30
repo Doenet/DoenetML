@@ -145,6 +145,16 @@ steps:
     - { do: submit, name: n1, expect: { showsOf: [{ name: p, shows: "0.5 1 0.625" }] } }
 ```
 
+```yaml case
+name: an exercise counts as one part of the score, and an example or a note only when it aggregates
+principle: ANSWERS-1.5
+doenetML: |
+    <exercise name="x"><answer>a</answer></exercise><example name="e"><answer>a</answer></example><note name="n"><answer>a</answer></note>
+    <example name="f" aggregateScores><answer>a</answer></example><note name="o" sectionWideCheckWork><answer>a</answer></note>
+    <p name="p">$x.weight $e.weight $n.weight $f.weight $o.weight</p>
+expect: { showsOf: [{ name: p, shows: "1 0 0 1 1" }] }
+```
+
 ## Parts
 
 ### problem.parts: a problem's `<part>`s and `<task>`s are numbered from 1 within it

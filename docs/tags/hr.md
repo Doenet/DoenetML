@@ -86,6 +86,13 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a setup written in it shows nothing, with no warning
+principle: PLACEMENT-1.4
+doenetML: <hr><setup><p>x</p></setup></hr><p>c</p>
+expect: { shows: c }
+```
+
+```yaml case
 name: a rule in a side by side is a panel
 principle: sideBySide.panels
 doenetML: <sideBySide name="s"><p>a</p><hr/><p>b</p></sideBySide><sideBySide name="t"><stack><p>c</p><hr/></stack><p>d</p></sideBySide>

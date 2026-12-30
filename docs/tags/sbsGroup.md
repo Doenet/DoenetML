@@ -10,7 +10,8 @@ the width share it out, are in [`sideBySide.md`](sideBySide.md).
 **Statement.** The `<sideBySide>`s in an sbsGroup are drawn one below the other, in the order written. Its `width` or
 `widths`, `margins`, and `vAlign` or `vAligns` are read as a side by side's are, and hold for each side by side in it.
 What a side by side writes of its own comes first, entry by entry: where the group has `widths="20% 60%"` and
-the side by side `widths="40%"`, its panels are given 40% and 60%. One with fewer panels than the group has widths
+the side by side `widths="40%"`, its panels are given 40% and 60%. A `width`, a `vAlign` or a
+single value in `margins` gives every entry, so none is left to the group. One with fewer panels than the group has widths
 or alignments takes the first ones. A side by side that a `<group>` or a `<repeat>` puts there is one of them
 (PLACEMENT-1.1), and an extend or a copy of a side by side takes the layout of the group it is in, not of the one its source is
 in (INHERITANCE-2.4, INHERITANCE-1.7). A reader's change to the layout through a bound input is refused, as a side by
@@ -408,4 +409,4 @@ expectedFailures:
 - **`margins="auto"` on a side by side whose group has margins**: it is as if no margins were written (sideBySide.widths), which
   would leave the group's. The cells core does that. On the JavaScript core what is left of the width goes to the margins, as with no
   group. On both cores an empty `margins=""` sets the group's aside, where an empty `widths=""` takes the group's.
-- **A group with no side by side**: what its `margins` are isn't stated. Both cores show `∞, ∞`.
+- **A group with no side by side that writes no `margins`**: what they are isn't stated. Both cores show `∞, ∞`.

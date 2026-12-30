@@ -141,7 +141,7 @@ attributes that change the automatic title, `noAutoTitle` leaves an untitled sec
 `includeAutoNumberIfNoTitle="false"` leaves out its number ("Section"), and
 `includeAutoNameIfNoTitle="false"` its word ("5"); `includeAutoName` and `includeAutoNumber`
 don't change the title of a section with a `<title>`. `renameTo`, which a `<problems>` and an `<exercises>` take, gives the
-word to use for their kind: "Drill 2".
+word of their automatic title: "Drill 2".
 
 ```yaml case
 name: the title is the title child, and an untitled section is titled by its kind and number
@@ -255,7 +255,7 @@ expect:
 
 ### section.as-list: `asList` lays a section's sections out as a list
 
-**Statement.** A section with `asList`, as a `<problems>` and an `<exercises>` are unless they write `asList="false"`, shows the sections and problems in
+**Statement.** A section with `asList`, which a `<problems>` and an `<exercises>` have unless they write `asList="false"`, shows the sections and problems in
 it as the items of a list, with its title, its `<introduction>` and its `<conclusion>`. Another
 titled block, such as an `<aside>`, a `<definition>` or an `<objectives>`, is an item too, numbered
 with the problems (PROPERTIES-2.2), and so is a `<proof>`, which has no number elsewhere
