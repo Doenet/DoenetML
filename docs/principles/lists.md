@@ -7383,16 +7383,17 @@ Several values are a `<list>`, and each math in a list is one entry, whatever it
     | The list | `matchPartial` | At load, at the list |
     | --- | --- | --- |
     | holds one value | either | nothing: it works |
-    | holds several, or is written with no items | no | an error: they are never equal. The message suggests `<mathInput list>` |
+    | is written with no items | either | an error: they are never equal |
+    | holds several | no | an error: they are never equal. The message suggests `<mathInput list>` |
     | holds several | yes | a warning: it can earn part of the credit, never all of it |
     | holds several | yes, and another `<award>` of the same `<answer>` can give full credit | an info: it may be meant to give a first part of the credit |
     | holds a number of values that can change, and may be one | either | an info (DIAGNOSTICS-2.9) |
 
   Another `<award>` can give full credit when its `credit` isn't written, is 1 or more, or can change,
   and it isn't itself limited by this table to part of the credit or to none. When every award is
-  limited so, each has its own diagnostic. The error stays whatever the other awards give, since its
-  award can never earn anything. A set isn't one value here: what a set, or a
-  `<periodicSet>`, compared with a list gives is ANSWERS-1.6 and `periodicSet.value`. A text compared with a list of texts is
+  limited so, each has its own diagnostic. The error stays whatever the other awards give, since the
+  comparison can never hold. A set isn't one value here: what a set, or a `<periodicSet>`, compared
+  with a list gives is ANSWERS-1.6 and `periodicSet.value`. A text compared with a list of texts is
   open (#3541).
 
   The same reasoning decides a comparison that is part of a larger condition. The error is the
