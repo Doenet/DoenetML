@@ -268,8 +268,9 @@ impl<'a> Planning<'a> {
     ) -> Self {
         let flags_named = HOLD_PROPS.map(|name| rd.dast.mentions_part(name));
         let flags_written = HOLD_PROPS.map(|name| rd.dast.writes_attr(name));
-        let hide_named = rd.dast.mentions_part("hide");
         let hidden_named = rd.dast.mentions_part("hidden");
+        // A request to `hidden` sets `hide` (INTERACTION-1.2, #4771).
+        let hide_named = rd.dast.mentions_part("hide") || hidden_named;
         let hide_written = rd.dast.writes_attr("hide");
         let settings_said = crate::document::DISPLAY_SETTINGS.map(|name| rd.dast.writes_attr(name));
         let digits_said = settings_said.contains(&true)

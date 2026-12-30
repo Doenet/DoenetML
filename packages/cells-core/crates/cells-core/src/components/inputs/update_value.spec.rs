@@ -46,6 +46,21 @@ spec! {
         expect { "c.value" = 0, "b.value" = 1 }
     }
 
+    // Where nothing names its `hide`, only its `hidden` (#4771): an
+    // input's, hidden and shown again.
+    case "a press sets an input's hidden where only hidden is named" {
+        doenet r#"<textInput name="ti" prefill="a"><label>t</label></textInput>
+                  <updateValue name="h" type="boolean" target="$ti.hidden" newValue="true"><label>hide</label></updateValue>
+                  <updateValue name="s" type="boolean" target="$ti.hidden" newValue="false"><label>show</label></updateValue>
+                  <boolean name="b">$ti.hidden</boolean>"#;
+        diagnostics[]
+        expect { "b.value" = 0 }
+        act("h", "updateValue")
+        expect { "b.value" = 1 }
+        act("s", "updateValue")
+        expect { "b.value" = 0 }
+    }
+
     // #4106: a bare extend of a list passes the write to the list it
     // extends, a new count included; the two stay one list.
     case "an extend of a list passes the write to the list" {
