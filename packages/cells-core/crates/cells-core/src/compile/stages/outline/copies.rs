@@ -72,6 +72,7 @@ impl Outlining<'_> {
         // One made again as a choice may outline others in its branches:
         // until none is left, a choice holding itself being an error.
         while !self.container_copies.is_empty() {
+            let extends = self.choice_extends.len();
             for (t, e) in std::mem::take(&mut self.container_copies) {
                 // Nothing is expanding between two copies here, so none is
                 // reached again; were one, it is boxed like any failure.
@@ -79,6 +80,22 @@ impl Outlining<'_> {
                     self.boxes
                         .box_in_place(&self.settled.templates, &mut self.tables, t, e, error);
                 }
+            }
+            // A select made from another in a repeat a copy just made again
+            // from its DoenetML is rebuilt as those written were (a copy of
+            // a section holding `<repeat><select copy="$s"/></repeat>`,
+            // #4950): the pass over those has run.
+            let mut done = HashSet::default();
+            for (t, e) in self.choice_extends.split_off(extends) {
+                // In a copy with state's iteration, one is made anew as
+                // those written there are, not seeded from its counterpart
+                // as a copy with state of what it names.
+                if self.work.clones.seeded.remove(&(t, e)).is_some() {
+                    let d = self.dast;
+                    let el = &mut self.outlined_mut(t).elems[e.index()];
+                    el.copy = d.copy_kind(el.node).unwrap_or(CopyKind::Copy);
+                }
+                self.rebuild_choice_extend(t, e, None, &[], &mut done, 0);
             }
             self.settle_lists_of_copies();
         }
