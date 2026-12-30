@@ -1075,7 +1075,7 @@ An `expect` has any of:
   written. It is what PreFigure is given to draw, but for some of what PreFigure 0.7.6, the version the viewer uses, doesn't draw of it: a
   curve up a y-axis whose bounds are reversed, and one from where a power in it has no real value on. The check doesn't know
   the rest of what it doesn't draw, such as grid lines across an axis with reversed bounds, a region from a
-  whole number to another with a power of `x` in it, and a vector field that divides by a function's 0 (`1/sin(x)`), nor what it draws where a slope or a part of a vector is a complex number (`sin(y)^(1/3)`), or where a slope is a function's 0 divided by another's (an upright mark, for `sin(y)/sin(x)`). (Without `kind: prefigure`, a graph's check reads what the core sends for it, whatever draws
+  whole number to another with a power of `x` in it, and a vector field that divides by a function's 0 (`1/sin(x)`), nor what it draws where a slope or a part of a vector is a complex number (`sin(y)^(1/3)`), or a region's function compares one (`max(0, sin(x)^(1/3))`), or where a slope is a function's 0 divided by another's (an upright mark, for `sin(y)/sin(x)`). (Without `kind: prefigure`, a graph's check reads what the core sends for it, whatever draws
   it.) Its fields:
     - `width` (`425px`) and `aspectRatio`; `xRange` and `yRange`, `[-10, 10]`; `xAxis` and `yAxis`,
       whether each is drawn, and `xAxisPortion` and `yAxisPortion`, how much of one that is (`full`, as
