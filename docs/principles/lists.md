@@ -9577,16 +9577,6 @@ expectedFailures:
             - 'no info at "numInputs=\"$n\""'
             - 'no info at "$$f(1,2)"'
             - 'no info at "$$f(1)"'
-    cells:
-        ref: "#5383, #5180"
-        reason: "the function is refused; no info at load where a reader could cause it"
-        fails:
-            - "after the load: p shows"
-            - 'no info at "numInputs=\"$n\""'
-            - 'no info at "$$f(1,2)"'
-            - 'no info at "$$f(1)"'
-            - 'unexpected error cells-banned at "<function name=\"f\" numInputs=\"$n\">x+y</function>"'
-            - "after step 1 (typeMath): p shows"
 ```
 
 ```yaml case

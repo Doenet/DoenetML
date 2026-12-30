@@ -1737,6 +1737,34 @@ pub(crate) mod evaluate {
             );
             ctx.info_at_attribute(None, "doenet-w0249", &message, &[]);
         }
+        // A function whose `numInputs` a value gives (#5383): a blank while
+        // that isn't how many inputs this gives it, an info at load where a
+        // reader decides it (DIAGNOSTICS-2.9).
+        let live_takes = if count.fixed
+            && !count.blank
+            && k > 0
+            && ctx.referent_num_inputs(p).is_none()
+            && ctx.ref_written_tag(p).is_some()
+            && ctx.ref_attr_written(p, "numInputs").is_none()
+        {
+            // Past the most such a function takes it never fits: refused.
+            let most = curve::LIVE_INPUTS_MOST;
+            if k > most {
+                return Err(crate::error::Error::Unsupported(format!(
+                    "an evaluation giving {k} inputs to a function whose numInputs a value gives: it takes at most {most}"
+                )));
+            }
+            if ctx.referent_attr_reads_an_input(p, "numInputs") {
+                let message = format!(
+                    "This `<evaluate>` gives the function {k} input{}, and how many it takes is read from what a reader enters: while that isn't {k}, it is a blank.",
+                    if k == 1 { "" } else { "s" }
+                );
+                ctx.info_at_attribute(None, "doenet-w0249", &message, &[]);
+            }
+            Some(ctx.with_prop(p, "numInputs")?)
+        } else {
+            None
+        };
         if k > u8::MAX as usize - 8 {
             return Err(crate::error::Error::Unsupported(
                 "an <evaluate> of more than 200 inputs".into(),
@@ -1875,13 +1903,22 @@ pub(crate) mod evaluate {
         // While a conditional given shows nothing there is an input fewer
         // than the function takes: a blank, as of a function that is one.
         let mut f = f;
-        if miscounted || shown.is_some() || !count.at_times.is_empty() {
+        if miscounted || shown.is_some() || !count.at_times.is_empty() || live_takes.is_some() {
             let blank = wiring.hidden(match ctx.entry_math(&ListEntry::Text(0, String::new())) {
                 Some(id) => Source::sym_expr(id, Post::None),
                 None => Source::constant(crate::program::MISSING),
             });
             if miscounted {
                 (f.expr, f.eval_expr) = (blank, blank);
+            }
+            if let Some(takes) = live_takes {
+                let takes = wiring.hidden(Source::reference(takes));
+                let given = wiring.hidden(Source::computed_k(OpSpec::Eq, takes, k as f64));
+                let pick = wiring.hidden(Source::computed_k(OpSpec::Add, given, 1.0));
+                for expr in [&mut f.expr, &mut f.eval_expr] {
+                    let op = OpSpec::Vec(crate::program::VecOp::Choose { n: 2 });
+                    *expr = wiring.hidden(Source::computed(op, vec![pick, blank, *expr]));
+                }
             }
             for c in count.at_times.iter().map(|(c, _)| c).chain(&shown) {
                 let shown = wiring.hidden(Source::reference(ctx.with_prop(*c, "choice")?));

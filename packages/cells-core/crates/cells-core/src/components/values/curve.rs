@@ -231,6 +231,108 @@ impl Variable {
     }
 }
 
+/// The most inputs a function whose `numInputs` a value gives may take
+/// (#5383): its variables are made for each count up to it, and past it,
+/// as for a count that is no whole number, it takes none.
+pub(crate) const LIVE_INPUTS_MOST: usize = 8;
+
+/// The count a function's `numInputs` reads from a value (`numInputs="$n"`),
+/// which may change (#5383): None where it is written as a number, or not.
+fn live_count(ctx: &mut PlanCtx<'_, '_>) -> Result<Option<Source>> {
+    if ctx.attr_ref_written("numInputs").is_none() {
+        return Ok(None);
+    }
+    let Some(nodes) = ctx.written_attr_nodes("numInputs") else {
+        return Ok(None);
+    };
+    Ok(Some(ctx.scalar_of(&nodes)?))
+}
+
+/// A function's `numInputs` and `variablesExpr` where a value gives its
+/// count (#5383): the count rounded where it is a whole number from 1 to
+/// [`LIVE_INPUTS_MOST`], else missing; its variables the `written` ones and
+/// then the usual names, as many as that.
+fn live_inputs(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    n: Port,
+    written: Vec<Option<Variable>>,
+) -> (Wire, Wire) {
+    let k = wiring.hidden(Source::computed(OpSpec::Round, vec![n]));
+    let mut counts = vec![k];
+    let mut tuples = vec![k];
+    for j in 1..=LIVE_INPUTS_MOST {
+        counts.push(wiring.hidden(Source::constant(j as f64)));
+        let vars = n_variables(ctx, written.clone(), j);
+        let w = variables_expr(ctx, &vars, Props::PORTS.variable);
+        tuples.push(wiring.hidden_wire(w));
+    }
+    let choose = OpSpec::Vec(crate::program::VecOp::Choose {
+        n: LIVE_INPUTS_MOST as u8,
+    });
+    (
+        Wire::from(Source::computed(choose, counts)),
+        Wire::from(Source::computed(choose, tuples)),
+    )
+}
+
+/// The domains of a function of `n` variables planned at load whose count
+/// a value gives (#5383), its `domain` written as intervals: those while
+/// the count `k` is how many there are, else the whole space (it is
+/// defined everywhere), with an info at load at it where a reader decides
+/// the count (DIAGNOSTICS-2.9). None for a domain written otherwise.
+fn live_domains(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    nodes: &[crate::dast::NodeId],
+    n: usize,
+    k: Port,
+) -> Result<Option<Vec<[Wire; 4]>>> {
+    let Some(intervals) = ctx.intervals(nodes)? else {
+        return Ok(None);
+    };
+    let m = intervals.len();
+    if m == 0 || m > LIVE_INPUTS_MOST {
+        return Ok(None);
+    }
+    if ctx.attr_reads_an_input("numInputs") {
+        use crate::diagnostics::{Meanwhile, meanwhile_args};
+        let line = "(-infinity, infinity)";
+        ctx.info_at_attribute(
+            Some("domain"),
+            "cells-setting-default",
+            &format!(
+                "`domain` gives {m} interval{}, and how many inputs the function takes is read from what a reader enters: while that isn't {m}, the function is defined everywhere",
+                if m == 1 { "" } else { "s" }
+            ),
+            &meanwhile_args("domain", Meanwhile::Default(line)),
+        );
+    }
+    let given: Vec<[Wire; 4]> = (intervals.into_iter().enumerate())
+        .map(|(i, iv)| interval_wires(wiring, iv, 2 * i as u32))
+        .collect();
+    let rounded = wiring.hidden(Source::computed(OpSpec::Round, vec![k]));
+    let fits = wiring.hidden(Source::computed_k(OpSpec::Eq, rounded, m as f64));
+    let pick = wiring.hidden(Source::computed_k(OpSpec::Add, fits, 1.0));
+    let choose = OpSpec::Vec(crate::program::VecOp::Choose { n: 2 });
+    let mut out = Vec::with_capacity(n);
+    for j in 0..n {
+        let whole = whole_line();
+        let Some(d) = given.get(j) else {
+            out.push(whole);
+            continue;
+        };
+        let mut gated = whole.clone();
+        for (i, slot) in gated.iter_mut().enumerate() {
+            let w = wiring.hidden_wire(whole[i].clone());
+            let g = wiring.hidden_wire(d[i].clone());
+            *slot = Wire::from(Source::computed(choose, vec![pick, w, g]));
+        }
+        out.push(gated);
+    }
+    Ok(Some(out))
+}
+
 /// The variables `vars` as one math cell: the one's port `one`, or a
 /// tuple of them.
 fn variables_expr(ctx: &mut PlanCtx<'_, '_>, vars: &[Variable], one: Port) -> Wire {
@@ -1090,6 +1192,16 @@ fn info_settings_from_input(ctx: &mut PlanCtx<'_, '_>) {
             &meanwhile_args("numOutputs", Meanwhile::Unwritten),
         );
     }
+    if ctx.attr_reads_an_input("numInputs") {
+        ctx.info_at_attribute(
+            Some("numInputs"),
+            "cells-setting-default",
+            &format!(
+                "`numInputs` is read from what a reader enters: while that isn't a whole number from 1 to {LIVE_INPUTS_MOST}, the function takes no inputs, and an evaluation of it is a blank"
+            ),
+            &meanwhile_args("numInputs", Meanwhile::Blank),
+        );
+    }
     // A slider that gives only numbers gives no slope that isn't one.
     if ctx.position_reads_an_input(Some("throughSlopes")) {
         ctx.info_at_attribute(
@@ -1307,10 +1419,22 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
     let of_formula = !is_function && of_function.is_none();
     // A formula's derivative with no variables written is in those it
     // differentiates by, each once, as the current core's.
-    let n = if of_formula && written.is_empty() && !deriv.is_empty() {
-        num_inputs(ctx, &attrs, distinct(&deriv).len())?
-    } else {
-        num_inputs(ctx, &attrs, written.len())?
+    // A count a value gives, which a reader may change (#5383): planned at
+    // the count it has at load where that is known, its ports following it.
+    let live = if is_function { live_count(ctx)? } else { None };
+    let live_written = live.as_ref().map(|_| written.clone());
+    let n = match &live {
+        Some(_) => attrs
+            .numInputs
+            .clone()
+            .ok()
+            .map(crate::program::js_round)
+            .filter(|n| (1.0..=LIVE_INPUTS_MOST as f64).contains(n))
+            .map_or(written.len().max(1), |n| n as usize),
+        None if of_formula && written.is_empty() && !deriv.is_empty() => {
+            num_inputs(ctx, &attrs, distinct(&deriv).len())?
+        }
+        None => num_inputs(ctx, &attrs, written.len())?,
     };
     let m = if is_function {
         num_outputs(ctx, &attrs, &mt)?
@@ -1371,7 +1495,15 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         // (ADR 0081), whose result is math either way, and iterated
         // (`plan_function_iterates` reads its text). Its domain is the
         // whole space.
-        let (domains, _) = plan_domains(ctx, &mut wiring, attrs.domain.as_deref(), n)?;
+        let live_port = live.clone().map(|count| wiring.hidden(count));
+        let gated = match (live_port, attrs.domain.as_deref()) {
+            (Some(k), Some(nodes)) => live_domains(ctx, &mut wiring, nodes, n, k)?,
+            _ => None,
+        };
+        let domains = match gated {
+            Some(domains) => domains,
+            None => plan_domains(ctx, &mut wiring, attrs.domain.as_deref(), n)?.0,
+        };
         let mut ports = Vec::with_capacity(4 * n);
         for d in &domains[1..] {
             for w in d.clone() {
@@ -1439,7 +1571,11 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
             }
             _ => None,
         };
-        let variables = variables_expr(ctx, &vars, at.variable);
+        let mut variables = variables_expr(ctx, &vars, at.variable);
+        if let (Some(count), Some(written)) = (live_port, live_written.clone()) {
+            let (num, vars) = live_inputs(ctx, &mut wiring, count, written);
+            (ev.num_inputs, variables) = (num, vars);
+        }
         wiring.set_sequence("variables", vars.iter().map(|v| v.wire.clone()).collect());
         wiring.set_planned(Planned {
             expr,
@@ -1628,6 +1764,12 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
     }
     let [knots, coefficients] = spline;
     wiring.set_sequence("variables", vec![Wire::own(at.variable)]);
+    let mut single_variables = Wire::own(at.variable);
+    if let (Some(count), Some(written)) = (live, live_written) {
+        let count = wiring.hidden(count);
+        let (num, vars) = live_inputs(ctx, &mut wiring, count, written);
+        (ev.num_inputs, single_variables) = (num, vars);
+    }
     wiring.set_planned(Planned {
         expr,
         variable: parts.variable,
@@ -1667,7 +1809,7 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         evalExpr: ev.eval_expr,
         numInputs: ev.num_inputs,
         numOutputs: ev.num_outputs,
-        variablesExpr: Wire::own(at.variable),
+        variablesExpr: single_variables,
         multiExpr: Wire::absent(),
         domain: domain_of(vec![
             at.domainMin,

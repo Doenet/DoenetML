@@ -530,16 +530,6 @@ expectedFailures:
             - 'after the load: no info at "$$f(1,2)"'
             - 'after step 2 (typeMath): no info at "$$f(1)"'
             - 'after step 3 (reload): no info at "$$f(1)"'
-    cells:
-        ref: "#5383, #5180"
-        reason: "numInputs keeps its first value; no info at load where a reader could cause it"
-        fails:
-            - 'no info at "numInputs=\"$n\""'
-            - 'no info at "$$f(1,2)"'
-            - 'no info at "$$f(1)"'
-            - "after step 1 (typeMath): p shows"
-            - "after step 2 (typeMath): p shows"
-            - "after step 3 (reload): p shows"
 ```
 
 ```yaml case
@@ -553,17 +543,6 @@ doenetML: |
     </setup>
     <p name="p">$f.numInputs|$$f(3,1)|$$g(5,2)</p><p name="q">$k.numInputs|$$h(3,1)|$$k(5,2)</p><p name="r">$j.numInputs|$$j(1,2)</p>
 expect: { showsOf: [{ name: p, shows: "2|(4, 2)|(7, 3)" }, { name: q, shows: "2|(4, 2)|(7, 3)" }, { name: r, shows: "2|3" }] }
-expectedFailures:
-    cells:
-        ref: "#5383"
-        reason: "a numInputs computed from a value is refused"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - "after the load: r shows"
-            - 'after the load: unexpected error cells-banned at "<function name=\"f\" numInputs=\"$f.numOutputs\" variables=\"x y\">(x+y, x-y)</function>"'
-            - 'after the load: unexpected error cells-banned at "<function name=\"h\" numInputs=\"$k.numOutputs\" variables=\"x y\">(x+y, x-y)</function>"'
-            - 'after the load: unexpected error cells-banned at "<function name=\"j\" numInputs=\"$v.numOutputs\">x+y</function>"'
 ```
 
 ```yaml case
@@ -615,16 +594,6 @@ expectedFailures:
             - 'after the load: no info at "$$f(9,9)"'
             - 'after step 2 (typeMath): no info at "$$f(9,9)"'
             - 'after step 1 (typeMath): no info at "$$f(0.5)"'
-    cells:
-        ref: "#5383, #5180"
-        reason: "numInputs keeps its first value, so the domain is an error; no info at load where a reader could cause it"
-        fails:
-            - 'no info at "numInputs=\"$n\""'
-            - 'no info at "domain=\"(0,1)\""'
-            - 'no info at "$$f(9,9)"'
-            - 'no info at "$$f(0.5)"'
-            - 'unexpected error doenet-w0039 at "domain=\"(0,1)\""'
-            - "after step 1 (typeMath): p shows"
 ```
 
 ```yaml case

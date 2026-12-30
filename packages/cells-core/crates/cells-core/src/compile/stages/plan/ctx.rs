@@ -3872,6 +3872,10 @@ impl<'a> PlanCtx<'_, 'a> {
                     .count()
             })
         };
+        // A count a value gives may change (#5383): none known here.
+        if written("numInputs").is_some_and(|a| rd.attr_text(a).is_none()) {
+            return None;
+        }
         match (
             written("variables").or(written("variable")),
             written("numInputs"),
@@ -8881,6 +8885,33 @@ impl<'a> PlanCtx<'_, 'a> {
         rd.dast
             .attr(node, name)
             .is_some_and(|a| rd.reads_an_input(self.t, scope, rd.dast.attr_children(a)))
+    }
+
+    /// Whether attribute `name` of the element reference `p` names by a
+    /// path of names alone reads an input by any chain of references (a
+    /// function's `numInputs="$n"`, for an evaluation of it): what a reader
+    /// enters decides it (DIAGNOSTICS-2.9, #5383).
+    pub(crate) fn referent_attr_reads_an_input(&self, p: RefId, name: &str) -> bool {
+        let r = &self.p.ar.refs[p.index()];
+        if r.prop.is_some()
+            || !r.entries.is_empty()
+            || !r.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+        {
+            return false;
+        }
+        let Some(&Step::Elem(last)) = r.steps.last() else {
+            return false;
+        };
+        let t = self.p.rd.template_up(self.t, r.hops);
+        let (t, last) = self.written_at(t, last);
+        let rd = &self.p.rd;
+        let row = rd.referent_row(t, last);
+        if row.node == NodeId::NONE {
+            return false;
+        }
+        rd.dast
+            .attr(row.node, name)
+            .is_some_and(|a| rd.reads_an_input(t, row.name_scope, rd.dast.attr_children(a)))
     }
 
     /// Whether a repeat written in the content of node `node` (a member's,
