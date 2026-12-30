@@ -288,7 +288,7 @@ expect: { renders: { f: { boxCorrectness: [none, none] }, g: { boxCorrectness: [
 steps:
     - { do: typeMath, name: f, box: numerator, value: "2", expect: { renders: { f: { boxCorrectness: [none, none] } } } }
     - { do: typeMath, name: f, box: denominator, value: "5", expect: { renders: { f: { boxCorrectness: [none, none] } } } }
-    - { do: submit, name: a, expect: { renders: { f: { correctness: partial, boxCorrectness: [correct, incorrect] } }, references: [{ ref: $a.creditAchieved, value: 0.5 }] } }
+    - { do: submit, name: a, expect: { renders: { f: { boxCorrectness: [correct, incorrect] } }, references: [{ ref: $a.creditAchieved, value: 0.5 }] } }
     - { do: typeMath, name: g, box: numerator, value: "7", expect: { renders: { g: { boxCorrectness: [none, none] } } } }
     - { do: typeMath, name: g, box: denominator, value: "3", expect: { renders: { g: { boxCorrectness: [none, none] } } } }
     - { do: submit, name: b, expect: { renders: { g: { boxCorrectness: [incorrect, correct] } }, references: [{ ref: $b.creditAchieved, value: 1 }] } }

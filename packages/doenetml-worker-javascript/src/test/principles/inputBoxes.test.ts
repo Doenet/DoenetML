@@ -23,7 +23,7 @@ async function failure(made: HeadlessCore, core: CoreName, step: any) {
     }
 }
 
-describe("Steps into the boxes of an input @group5", () => {
+describe("Steps into the boxes of an input", () => {
     for (const core of CORES) {
         describe(core, () => {
             it("types into the box named, enters it or not, and resizes", async () => {

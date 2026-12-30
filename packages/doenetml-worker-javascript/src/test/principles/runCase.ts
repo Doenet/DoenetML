@@ -1689,6 +1689,22 @@ function inputDrawn(
         : input;
 }
 
+/** The component of the box `box` of the input `componentIdx`, which the
+ * step calls `name`, given out as the input's child (`reachByChildren`).
+ * Throws where a reader finds no such box. */
+async function reachBox(
+    core: HeadlessCore,
+    componentIdx: number,
+    name: string,
+    box: InputBox,
+): Promise<number> {
+    const flatDast = await core.getFlatDast();
+    const input = inputDrawn(flatDast, componentIdx);
+    const boxIdx = inputBox(flatDast, input, name, box);
+    await reachByChildren(core, componentIdx, boxIdx);
+    return boxIdx;
+}
+
 /** The box of the pretzel `componentIdx` drawn beside the statement that
  * shows `beside` (read as `shows` is, whitespace ignored): the boxes have no
  * names, and which place a problem is drawn at is drawn at random, so a
@@ -1873,15 +1889,7 @@ export async function takeStep(
         return;
     }
     if ("box" in step && step.box !== undefined) {
-        const flatDast = await core.getFlatDast();
-        const input = idx;
-        idx = inputBox(
-            flatDast,
-            inputDrawn(flatDast, input),
-            step.name,
-            step.box,
-        );
-        await reachByChildren(core, input, idx);
+        idx = await reachBox(core, idx, step.name, step.box);
     } else if (
         (step.do === "typeMath" || step.do === "editMath") &&
         BOXED_INPUTS.has(componentType)
@@ -2031,15 +2039,12 @@ export async function enterEdits(
                 input = await answersOwnInput(core, input.componentIdx, name);
             }
             if (box !== undefined) {
-                const flatDast = await core.getFlatDast();
-                const from = input.componentIdx;
-                input.componentIdx = inputBox(
-                    flatDast,
-                    inputDrawn(flatDast, from),
+                input.componentIdx = await reachBox(
+                    core,
+                    input.componentIdx,
                     name,
                     box,
                 );
-                await reachByChildren(core, from, input.componentIdx);
             }
         } catch {
             continue;
