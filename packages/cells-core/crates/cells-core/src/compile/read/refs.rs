@@ -8278,6 +8278,12 @@ impl<'a> SourceReader<'a> {
                     }
                     return Err(Error::NotIndexable(display.to_string()));
                 };
+                // An index into a collect that gathers nothing, in error:
+                // that error is the one cause, and the reference shows the
+                // blank (DIAGNOSTICS-2.4, #4671).
+                if self.collects_nothing(cur_t, e) {
+                    return Ok(ar.push_ref(RefPlan::nothing(m)));
+                }
                 // `$p[2]`: a coordinate of a point (a `<math>` may be one).
                 let ek = self.outlined_elem(cur_t, e)?.component_type;
                 // `$c[2][1]`: an entry of a list a collect gathers whole
@@ -11383,6 +11389,31 @@ impl<'a> SourceReader<'a> {
         Ok(Some((tpl, x)))
     }
 
+    /// Whether interface path `id` of choice `cid` names, in some branch,
+    /// a collect whose settling failed, so it gathers nothing and is in
+    /// error.
+    fn iface_collects_nothing(&self, cid: ChoiceId, id: &[NameId]) -> bool {
+        self.choice(cid)
+            .branches
+            .iter()
+            .any(|&b| match self.iface_hit(b, id) {
+                NameHit::One(x) => self.collects_nothing(b, x),
+                _ => false,
+            })
+    }
+
+    /// Whether element `e` of template `t` is a collect whose settling
+    /// failed (no `componentType`, or one written with a reference), so it
+    /// gathers nothing and is in error; boxed once planned.
+    fn collects_nothing(&self, t: TemplateId, e: ElemId) -> bool {
+        let el = &self.outlined(t).elems[e.index()];
+        matches!(
+            el.component_type.def().settle,
+            Some(crate::components::Settle::CollectsByAttr(..))
+        ) && !matches!(el.body, Body::Collect { .. })
+            && el.extend.is_none()
+    }
+
     /// The type interface path `id` of choice `cid` joins at over the
     /// branches that have it, a number beside a math a math (CHOICES-1.5).
     pub(in crate::compile) fn iface_join(
@@ -11406,6 +11437,15 @@ impl<'a> SourceReader<'a> {
     /// its type: a type none can be made for is refused at the reference,
     /// which the choice outlives (sealing refuses the planned type).
     fn iface_stand_in(&self, steps: &[Step], case_copy: bool, evaluated: bool) -> Result<()> {
+        // A collect that gathers nothing in a branch is in error, that
+        // error the one cause: sealing makes its reader report nothing
+        // more and show a blank (DIAGNOSTICS-2.4, #4671).
+        if let Some(Step::Iface(cid, id)) = steps.last()
+            && !id.is_empty()
+            && self.iface_collects_nothing(*cid, id)
+        {
+            return Ok(());
+        }
         // A conditional in each case whose own cases hold text: what it
         // shows is no one component a stand-in could be, and would read as
         // a blank (#3840).
