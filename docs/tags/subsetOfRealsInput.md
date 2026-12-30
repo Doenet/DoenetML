@@ -449,11 +449,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<subsetOfRealsInput name=\"S\" prefill=\"(0,1)\"/>"'
             - 'after the load: unexpected warning doenet-w0107 at "<p name=\"p\">'
-    cells:
-        ref: "#5587"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<subsetOfRealsInput name=\"S\" prefill=\"(0,1)\"/>"'
 ```
 
 ```yaml case

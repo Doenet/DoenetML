@@ -263,11 +263,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<orbitalDiagramInput name=\"o\"/>"'
             - 'after the load: unexpected warning doenet-w0107 at "<p name=\"p\">'
-    cells:
-        ref: "#5587"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<orbitalDiagramInput name=\"o\"/>"'
 ```
 
 ```yaml case

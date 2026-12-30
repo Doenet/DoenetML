@@ -256,12 +256,6 @@ doenetML: <setup><ion name="a" symbol="Fe" charge="1.7"/></setup><p name="p">$a 
 expect:
     showsOf:
         - { name: p, shows: "\\text{Fe}^{2+} 2" }
-expectedFailures:
-    cells:
-        ref: "#5524"
-        reason: "the charge is not rounded"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case

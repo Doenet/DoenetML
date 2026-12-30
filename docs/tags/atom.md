@@ -73,12 +73,6 @@ doenetML: <p name="p"><atom atomicNumber="1.5"/></p>
 expect:
     showsOf:
         - { name: p, shows: "\\text{He}" }
-expectedFailures:
-    cells:
-        ref: "#5524"
-        reason: "the atomic number is not rounded"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -257,12 +251,10 @@ expectedFailures:
         fails:
             - 'no info at "atomicNumber=\"$n\""'
     cells:
-        ref: "#5524, #5180"
-        reason: "the atomic number is what the input holds, and the atomic mass NaN; no info at load where a reader could cause it"
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - "after the load: q shows"
             - 'no info at "atomicNumber=\"$n\""'
-            - "after step 2 (typeMath): q shows"
 ```
 
 ```yaml case
@@ -489,12 +481,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - "after the load: q shows"
-    cells:
-        ref: "#5523"
-        reason: "a number the table lacks is NaN, and a group with no name an empty text"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
 ```
 
 ```yaml case
@@ -544,13 +530,6 @@ expect:
     showsOf:
         - { name: p, shows: "1s² 2s² 2p⁶ 3s²" }
         - { name: q, shows: "1s^{2}~2s^{2}~2p^{6}~3s^{2}" }
-expectedFailures:
-    cells:
-        ref: "#5527"
-        reason: "they are those of a plain math"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
 ```
 
 ### atom.display-digits: its display attributes say how its numbers show

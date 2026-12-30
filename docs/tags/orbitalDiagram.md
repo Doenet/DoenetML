@@ -253,12 +253,6 @@ expectedFailures:
             - 'after the load: no error at "$o.value"'
             - 'after the load: no error at "$n.orbitalDiagram.value"'
             - 'after the load: unexpected warning doenet-w0107 at "<text>'
-    cells:
-        ref: "#5588"
-        reason: "value is a property"
-        fails:
-            - 'after the load: no error at "$o.value"'
-            - 'after the load: no error at "$n.orbitalDiagram.value"'
 ```
 
 ### orbitalDiagram.in-paragraph: a diagram in a `<p>` is drawn, with a warning
@@ -281,11 +275,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<orbitalDiagram name=\"o\">'
             - 'after the load: unexpected warning doenet-w0107 at "<p>'
-    cells:
-        ref: "#5587"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<orbitalDiagram name=\"o\">'
 ```
 
 ```yaml case
@@ -301,9 +290,4 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "$n.orbitalDiagram"'
             - 'after the load: unexpected warning doenet-w0107 at "<p>'
-    cells:
-        ref: "#5587"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "$n.orbitalDiagram"'
 ```
