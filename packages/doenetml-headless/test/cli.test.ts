@@ -268,7 +268,14 @@ describe("doenet-headless CLI", () => {
             return {
                 ...actual,
                 check: (...args: Parameters<typeof actual.check>) => {
-                    console.log("logged by", "the core");
+                    for (const method of [
+                        "log",
+                        "info",
+                        "debug",
+                        "warn",
+                    ] as const) {
+                        console[method](method, "of the core");
+                    }
                     return actual.check(...args);
                 },
             };
@@ -283,7 +290,12 @@ describe("doenet-headless CLI", () => {
             });
             expect(code).toBe(0);
             expect(() => JSON.parse(out.join("\n"))).not.toThrow();
-            expect(err).toEqual(["logged by the core"]);
+            expect(err).toEqual([
+                "log of the core",
+                "info of the core",
+                "debug of the core",
+                "warn of the core",
+            ]);
         } finally {
             vi.doUnmock("../src/check");
             vi.resetModules();

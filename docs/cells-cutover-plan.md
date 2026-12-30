@@ -119,7 +119,7 @@ them gives false alarms:
 - A Vite plugin in each published package's build that fails when the module
   graph reaches `doenetml-worker-javascript`, `doenetml-worker-rust`, the
   legacy viewer, or the JS core's built worker in `doenetml-worker/dist/`
-  (`index.js`, `index.esm.js` and `lib_doenetml_worker_bg.wasm`). Routes 3 and 6
+  (`index.js` and `lib_doenetml_worker_bg.wasm`). Routes 3 and 6
   inline those built files, so the graph never reaches the first two packages.
 - A check of each package's file list (`npm pack --dry-run --json`): the cells
   worker and WASM are where the table of artifacts above puts them,
@@ -247,7 +247,8 @@ Needs PR 3.
 - Headless: remove the four JS options in row 5 above and the resolver WASM.
   Pass `coreFactory` for a custom core, as now.
 - PreTeXt export: remove `core: "javascript"` and `index-inline-worker.ts`.
-  Its `javascript` test project goes with them.
+  Its `javascript` test project goes with them, and so does the worker's
+  ES-module build (`index.esm.js`), which only the export used.
 - VS Code: remove the worker blob, and the JS worker from
   `build-doenetml-worker.mjs`. Keep that script's copy of `cells_wasm_bg.wasm`,
   which the extension gives its language server.

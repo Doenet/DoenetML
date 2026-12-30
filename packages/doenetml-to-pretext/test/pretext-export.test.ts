@@ -3,11 +3,7 @@ import util from "util";
 import { toXml as xastToXml } from "xast-util-to-xml";
 import { FlatDastRoot } from "@doenet/doenetml-worker";
 import { renderFlatDastToPretext } from "../src/utils/pretext/render-to-pretext";
-import {
-    RunThroughCore,
-    STARTUP_BUDGET_MS,
-    TEST_CORE,
-} from "./utils/run-through-core";
+import { RunThroughCore, STARTUP_BUDGET_MS } from "./utils/run-through-core";
 
 const origLog = console.log;
 console.log = (...args) => {

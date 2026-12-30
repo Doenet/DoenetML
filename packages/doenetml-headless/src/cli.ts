@@ -42,11 +42,10 @@ type Output = { out: (text: string) => void; err: (text: string) => void };
 
 /**
  * The console methods the CLI redirects while it runs. `log`, `info` and
- * `debug` write to standard output, and the core logs through them
- * (`console.log` on a text-format `<math>` whose content does not parse, for
- * one), so a line of that would come before the report and break `--json`.
- * `warn` already writes to standard error; it is redirected too, so that a
- * caller's `output.err` receives the core's warnings as well.
+ * `debug` write to standard output, so a line the core logged through one of
+ * them would come before the report and break `--json`. `warn` already
+ * writes to standard error; it is redirected too, so that a caller's
+ * `output.err` receives the core's warnings as well.
  */
 const STDOUT_CONSOLE_METHODS = ["log", "info", "debug", "warn"] as const;
 
