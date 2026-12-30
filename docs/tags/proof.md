@@ -47,6 +47,13 @@ expectedFailures:
             - "after the load: renders a: depth"
 ```
 
+```yaml case
+name: its heading has no number, titled or not
+principle: PROPERTIES-1.4
+doenetML: <section><proof name="a"><p>x</p></proof><proof name="b"><title>Limits</title><p>y</p></proof></section>
+expect: { renders: { a: { heading: Proof }, b: { heading: Limits } } }
+```
+
 ## Opening
 
 ### proof.open: a `<proof>` starts closed, and opens and closes when its heading is clicked

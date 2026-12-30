@@ -119,6 +119,46 @@ expect:
         - { level: warning, marks: '<label name="l" for="$typo">hi</label>', code: doenet-w0021 }
 ```
 
+```yaml case
+name: a label for an answer names the choice input the answer makes
+doenetML: <p><label for="$ans">Pick one:</label></p><p><answer name="ans"><choice>A</choice><choice>B</choice></answer></p>
+expect: { shows: "Pick one: [answer]", accessibility: [] }
+```
+
+```yaml case
+principle: REFERENCES-1.5
+name: a reference to a label an index picks doesn't take its for
+doenetML: |
+    <mathInput name="n" prefill="1"><label>n</label></mathInput><repeat name="r" for="a b" type="text" valueName="v"><p><label name="lr" for="$ti">R $v</label><textInput name="ti"/></p></repeat><p name="p">$r[$n].lr|<label extend="$r[$n].lr"/></p>
+expect: { showsOf: [{ name: p, shows: "R a|R a" }], accessibility: [], diagnostics: [{ level: info, marks: "$r[$n].lr" }, { level: info, marks: '<label extend="$r[$n].lr"/>' }] }
+steps:
+    - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: p, shows: "R b|R b" }], accessibility: [] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave the index naming nothing, and nothing says so at load"
+        fails:
+            - 'no info at "$r[$n].lr"'
+            - 'no info at "<label extend=\"$r[$n].lr\"/>"'
+```
+
+```yaml case
+principle: [label.for, DIAGNOSTICS-2.2]
+name: a for that names no input now, and one once an index changes, is an info at the reference, and the label is drawn
+doenetML: |
+    <mathInput name="n" prefill="5"/><repeat name="r" for="1 2"><p><textInput name="ti"/></p></repeat><p name="p"><label for="$r[$n].ti">M</label></p>
+expect: { showsOf: [{ name: p, shows: M }], diagnostics: [{ level: info, marks: "$r[$n].ti" }] }
+steps:
+    - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: p, shows: M }] } }
+expectedFailures:
+    js:
+        ref: "#5793, #3949"
+        reason: "a warning at the label too, and the info goes once the index names an input"
+        fails:
+            - 'unexpected warning doenet-w0023 at "<label for=\"$r[$n].ti\">M</label>"'
+            - 'after step 1 (typeMath): no info at "$r[$n].ti"'
+```
+
 ### label.alone: a label with no `for` that labels nothing is drawn, with a warning
 
 **Statement.** A `<label>` with no `for`, written where nothing it is in takes a label (in a `<p>` or

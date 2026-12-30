@@ -5228,6 +5228,18 @@ expectedFailures:
             - 'no info at "positionFromAnchor=\"$w\""'
 ```
 
+```yaml case
+principle: [graph.anchor, INHERITANCE-1.9]
+name: a label drawn again in another graph by a reference keeps its style and shares its anchor, and a drag of either moves both
+doenetML: |
+    <setup><styleDefinition styleNumber="2" textColor="green"/></setup>
+    <graph><label name="m" styleNumber="2" anchor="(3,4)">two: <m>x^3</m></label></graph><graph><label name="ma" extend="$m"/></graph>
+expect: { renders: { m: { anchor: [3, 4], textColor: green }, ma: { anchor: [3, 4], textColor: green } } }
+steps:
+    - { do: drag, name: ma, to: [5, 6], expect: { renders: { m: { anchor: [5, 6] }, ma: { anchor: [5, 6] } } } }
+    - { do: drag, name: m, to: [1, 2], expect: { renders: { m: { anchor: [1, 2] }, ma: { anchor: [1, 2] } } } }
+```
+
 ### graph.painting-order: objects that overlap are painted by kind and `layer`, with text over everything
 
 **Statement.** Objects in a graph that overlap are painted over each other in one order, whichever renderer

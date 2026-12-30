@@ -64,6 +64,13 @@ expect:
         s: { depth: 3 }
 ```
 
+```yaml case
+name: a cascade adds no depth to the sections in it, nor one nested in it
+doenetML: |
+    <section><subsection name="a"/><cascade><subsection name="b"/><cascade><subsection name="c"/></cascade></cascade></section><cascade><section name="d"/></cascade>
+expect: { renders: { a: { depth: 2 }, b: { depth: 2 }, c: { depth: 2 }, d: { depth: 1 } } }
+```
+
 ## Number
 
 ### section.number: a section is numbered among the sections around it, a subsection after its section's number
@@ -127,6 +134,66 @@ doenetML: |
 expect:
     showsOf: [{ name: p, shows: "2 2 2.1 1" }]
     renders: { b: { heading: "Section 2: B" }, c: { heading: "Section 2.1: C" } }
+```
+
+```yaml case
+name: sections a select picks or a shuffle orders are numbered in the order shown, and the sections after them go on
+doenetML: |
+    <section/><div name="d"><shuffle><section name="x"><title>X</title><p>$x.sectionNumber</p></section><section name="y"><title>X</title><p>$y.sectionNumber</p></section><section name="z"><title>X</title><p>$z.sectionNumber</p></section></shuffle></div>
+    <div name="e"><select numToSelect="2"><option><section name="u"><title>X</title><p>$u.sectionNumber</p></section></option><option><section name="v"><title>X</title><p>$v.sectionNumber</p></section></option></select></div>
+    <section name="s"/><p name="p">$s.sectionNumber</p>
+expect: { showsOf: [{ name: d, shows: X 2 X 3 X 4 }, { name: e, shows: X 5 X 6 }, { name: p, shows: "7" }] }
+expectedFailures:
+    js:
+        ref: "#5786"
+        reason: "a section in a shuffle, read by its name, has its place in the order written, from 1"
+        fails:
+            - "after the load: d shows"
+    cells:
+        ref: "#5786, #5787"
+        reason: "a section in a shuffle, read by its name, has its place in the order written, from 1, and the sections after the shuffle don't count those in it"
+        fails:
+            - "after the load: d shows"
+            - "after the load: e shows"
+            - "after the load: p shows"
+```
+
+```yaml case
+name: sections a repeat makes in a cascade, a div and a nested cascade renumber the ones after them as the count and a condition change
+principle: PROPERTIES-2.2
+doenetML: |
+    <mathInput name="n" prefill="2"/><booleanInput name="b"/>
+    <section name="a"/><cascade><section name="c"/><repeatForSequence name="r" length="$n"><section name="x"/></repeatForSequence><cascade><section name="e"/></cascade></cascade>
+    <div><repeatForSequence length="$n"><section/></repeatForSequence><conditionalContent condition="$b"><section name="k"/></conditionalContent></div><section name="f"/>
+    <p name="p">$a.sectionNumber $c.sectionNumber $e.sectionNumber $f.sectionNumber</p>
+expect: { showsOf: [{ name: p, shows: "1 2 5 8" }], diagnostics: [{ level: info, marks: 'length="$n"' }, { level: info, marks: 'length="$n"' }] }
+steps:
+    - { do: typeMath, name: n, value: "4", expect: { showsOf: [{ name: p, shows: "1 2 7 12" }] } }
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "1 2 7 13" }] } }
+    - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: p, shows: "1 2 4 7" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
+```
+
+```yaml case
+name: a condition that reads a section's number agrees with it as a section is added before it, through a reload
+principle: SAVING-2.1
+doenetML: |
+    <booleanInput name="b"/><conditionalContent condition="$b"><section/></conditionalContent><group><section/><section/></group><section name="s"/>
+    <p name="p">$s.sectionNumber<conditionalContent condition="$s.sectionNumber = 3"> three</conditionalContent><conditionalContent><case condition="$s.sectionNumber = 3"> three</case><else> other</else></conditionalContent> <boolean>$s.sectionNumber = 3</boolean></p>
+expect: { showsOf: [{ name: p, shows: 3 three three true }] }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: 4 other false }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: 4 other false }] } }
 ```
 
 ## Title
@@ -251,6 +318,18 @@ expect:
     shows: T a
     renders:
         s: { heading: "Section: T" }
+```
+
+```yaml case
+name: an extend of a section with its own title is headed by that title, after its own number
+principle: [REFERENCES-1.7, PROPERTIES-2.2]
+doenetML: |
+    <section name="s" includeAutoName includeAutoNumber><title>A title</title><p>Hello</p></section>
+    <section name="t" extend="$s" includeAutoName includeAutoNumber><title>A better title</title><p>Good day!</p></section>
+    <p name="p">$s.title, $t.title, $s.sectionNumber, $t.sectionNumber</p>
+expect:
+    showsOf: [{ name: p, shows: "A title, A better title, 1, 2" }]
+    renders: { s: { heading: "Section 1: A title" }, t: { heading: "Section 2: A better title" } }
 ```
 
 ### section.as-list: `asList` lays a section's sections out as a list
@@ -614,6 +693,21 @@ expectedFailures:
             - "after the load: renders b: heading"
 ```
 
+```yaml case
+name: problems in a cascade in a list are its items, counted with those after it, and ones in a cascade in a section aren't
+principle: PROPERTIES-2.2
+doenetML: <problems><cascade><problem name="a"/><problem name="b"/></cascade><problem name="c"/></problems><section><cascade><problem name="d"/></cascade></section>
+expect: { renders: { a: { heading: "1." }, b: { heading: "2." }, c: { heading: "3." }, d: { heading: Problem 1 } } }
+expectedFailures:
+    cells:
+        ref: "#4091"
+        reason: "an item has no number"
+        fails:
+            - "after the load: renders a: heading"
+            - "after the load: renders b: heading"
+            - "after the load: renders c: heading"
+```
+
 ## Box and collapsing
 
 ### section.boxed: `boxed` draws a section in a box
@@ -911,6 +1005,22 @@ expectedFailures:
 ```
 
 ## Content
+
+### section.content: a section draws its content in the order written
+
+**Statement.** A section draws, under its heading, what it holds, in the order written: all of it but what is
+hidden (INHERITANCE-1.12), what a section with `asList` leaves out (`section.as-list`) and a child it
+doesn't take (`section.placement`); a closed one draws none (`section.collapsible`). A tag that only sets
+something for it, such as a `<stylePalette>`, a `<styleDefinition>` or a `<feedbackDefinition>`, draws
+nothing, wherever in the section it is written, and changes nothing of what else is drawn.
+
+```yaml case
+name: a palette, a style definition and a feedback definition draw nothing, and all the rest of the section is drawn
+principle: [stylePalette.palettes, PLACEMENT-1.1]
+doenetML: |
+    <section><stylePalette palette="okabeito"/><p>First</p><styleDefinition styleNumber="2" lineOpacity="1"/><feedbackDefinition code="lostPI" text="You lost pi"/><graph name="g"/><p>Second</p><graph name="h" copy="$g"/><p>Third</p></section>
+expect: { shows: "First [graph] Second [graph] Third", renders: { g: { width: 425px }, h: { width: 425px } } }
+```
 
 ### section.introduction: an `<introduction>` and a `<conclusion>` show where they are written
 
