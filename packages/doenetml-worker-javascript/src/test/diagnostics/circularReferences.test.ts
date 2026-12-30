@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
+import { getDiagnosticsByType } from "../utils/diagnostics";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -89,4 +90,39 @@ describe("Circular reference tests @group2", async () => {
             ),
         );
     });
+
+    // Doenet/DoenetML#2146: two components that extend each other are reported
+    // where they do it. A third that extends one of them made the check for a
+    // circular reference follow the cycle forever, as it isn't on the cycle
+    // itself. That loop never yields, so vitest can't time it out: without the
+    // fix, these tests don't end.
+    const cyclesExtendedFromOutside: [string, string][] = [
+        [
+            "two paragraphs that extend each other",
+            `<p name="p">a <p extend="$q"/></p><p name="q">b <p extend="$p"/></p><p extend="$p"/>`,
+        ],
+        [
+            "two paragraphs that reference each other",
+            `<p name="p">a $q</p><p name="q">b $p</p>$p`,
+        ],
+        [
+            "two groups that extend each other",
+            `<group name="p">a <group extend="$q"/></group><group name="q">b <group extend="$p"/></group><group extend="$p"/>`,
+        ],
+        [
+            "three paragraphs in a cycle",
+            `<p name="p">a <p extend="$q"/></p><p name="q">b <p extend="$r"/></p><p name="r">c <p extend="$p"/></p><p extend="$p"/>`,
+        ],
+    ];
+
+    for (const [description, doenetML] of cyclesExtendedFromOutside) {
+        it(`${description}, and are extended from outside, are reported as circular`, async () => {
+            const { core } = await createTestCore({ doenetML });
+            const { errors } = getDiagnosticsByType(core);
+            expect(errors.length).toBeGreaterThan(0);
+            for (const error of errors) {
+                expect(error.code).toBe("doenet-e0005");
+            }
+        });
+    }
 });

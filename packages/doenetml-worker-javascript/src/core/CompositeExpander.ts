@@ -586,6 +586,10 @@ async function expandShadowingComposite({
         ?.filter((v: any) => v.propVariable === undefined)
         .map((v: any) => v.shadowed);
 
+    // The shadows may form a cycle that does not include
+    // compositeMediatingTheShadow, so follow each component only once.
+    const alreadySeen = new Set<number>(shadowedByShadowed);
+
     while (shadowedByShadowed?.length > 0) {
         if (shadowedByShadowed.includes(nameOfCompositeMediatingTheShadow)) {
             foundCircular = true;
@@ -631,7 +635,12 @@ async function expandShadowingComposite({
                         ...acc,
                         ...comp.mediatesShadows
                             .filter((v: any) => v.propVariable === undefined)
-                            .map((v: any) => v.shadowed),
+                            .map((v: any) => v.shadowed)
+                            .filter((shadowed: number) => {
+                                const isNew = !alreadySeen.has(shadowed);
+                                alreadySeen.add(shadowed);
+                                return isNew;
+                            }),
                     ];
                 } else {
                     return acc;
