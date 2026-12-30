@@ -1366,6 +1366,12 @@ expect:
     shows: "true|true|true|true|true|true|false|false ⟦⟧|false true|true|true|true|false|true|false|true|false true|true|true|true|true|false|true|true"
     diagnostics: [{ level: error, marks: <list>1 2</list> }]
 expectedFailures:
+    js:
+        ref: "#3311, #3556"
+        reason: "no error, and no error box; two empty lists aren't equal, and membership in a list of texts matches part of an entry"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "<list>1 2</list>"'
     cells:
         ref: "#3311"
         reason: "no error, and no error box"

@@ -3866,6 +3866,19 @@ steps:
       expect:
           shows: "[answer] ⟦⟧ [answer] [answer] ⟦⟧ [answer] ⟦⟧ [answer] 0 1"
 expectedFailures:
+    js:
+        ref: "#3311, #3949"
+        reason: "a warning, with no error box; an info comes when a list is typed into a plain input"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "<award>1, 2</award>"'
+            - 'no error at "<answer><mathInput/>1, 2</answer>"'
+            - 'no error at "<award><list>1 2</list></award>"'
+            - 'unexpected warning doenet-w0221 at "<award>1, 2</award>"'
+            - 'unexpected warning doenet-w0221 at "<answer><mathInput/>1, 2</answer>"'
+            - 'unexpected warning doenet-w0221 at "<award><list>1 2</list></award>"'
+            - 'unexpected info doenet-i0066 at "<mathInput name=\"m1\"/>"'
+            - 'after step 4 (submit): shows'
     cells:
         ref: "#3311"
         reason: "a warning, with no error box"
@@ -4057,6 +4070,27 @@ expect:
         - { level: error, marks: <collect from="$g"/> }
         - { level: error, marks: <collect from="$g"/> }
 expectedFailures:
+    js:
+        ref: "#3311, #3872, #2825"
+        reason: "a warning, with no error box; a <collect> with no componentType is warning w0252, not an error, so no box follows its answer"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "<award><collect from=\"$g\" componentType=\"math\"/></award>"'
+            - 'no error at "<award>$s</award>"'
+            - 'no error at "<award><sequence length=\"2\"/></award>"'
+            - 'no error at "<award><list type=\"point\">(1,2) (3,4)</list></award>"'
+            - 'no error at "<award><group><collect from=\"$g\" componentType=\"math\"/></group></award>"'
+            - 'no error at "<award><select><option><list>1 2</list></option></select></award>"'
+            - 'no error at "<award><group><select><option><list>1 2</list></option></select></group></award>"'
+            - 'no error at "<collect from=\"$g\"/>"'
+            - 'unexpected warning doenet-w0252 at "<collect from=\"$g\"/>"'
+            - 'unexpected warning doenet-w0221 at "<award><collect from=\"$g\" componentType=\"math\"/></award>"'
+            - 'unexpected warning doenet-w0221 at "<award>$s</award>"'
+            - 'unexpected warning doenet-w0221 at "<award><sequence length=\"2\"/></award>"'
+            - 'unexpected warning doenet-w0221 at "<award><list type=\"point\">(1,2) (3,4)</list></award>"'
+            - 'unexpected warning doenet-w0221 at "<award><group><collect from=\"$g\" componentType=\"math\"/></group></award>"'
+            - 'unexpected warning doenet-w0221 at "<award><select><option><list>1 2</list></option></select></award>"'
+            - 'unexpected warning doenet-w0221 at "<award><group><select><option><list>1 2</list></option></select></group></award>"'
     cells:
         ref: "#3311"
         reason: "a warning, with no error box"
