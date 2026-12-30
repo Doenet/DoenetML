@@ -1026,7 +1026,8 @@ another case is read as the type it names, with a warning at `type`.
   `type` that names no type (DIAGNOSTICS-2.8).
 - Award content of another type than the input can never earn credit: a warning at load at the
   content. So is a collection whose entries are all of such a type, as a `<collect>` of texts beside
-  a math input. Where the same content is also a boolean–number mix, this is the one warning. A
+  a math input. Where the content itself holds a type mismatch, as a boolean read in a
+  `<number>` is, that error is the one diagnostic (VALUES-1.4). A
   warning about a reference names its value ("`$t` gives a text").
 - With several inputs, an award with content and no `<when>` is compared with nothing: a warning
   at load at the award, suggesting a `<when>`.
@@ -1842,12 +1843,27 @@ steps:
 ```
 
 ```yaml case
-name: a boolean-number mix of another type than the input gets one warning
+name: a boolean-number mix in content of another type than the input is one error, at what is mixed
 doenetML: <setup><boolean name="b">true</boolean></setup><answer><booleanInput/><number>$b</number></answer>
 expect:
-    shows: "[answer]"
+    shows: "[answer] ⟦⟧"
     diagnostics:
-        - { level: warning, marks: <number>$b</number> }
+        - { level: error, marks: $b }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$b"'
+            - 'unexpected warning doenet-w0205 at "<number>$b</number>"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$b"'
+            - 'unexpected warning doenet-w0203 at "<number>$b</number>"'
 ```
 
 ```yaml case
@@ -1876,12 +1892,27 @@ steps:
 ```
 
 ```yaml case
-name: a boolean-number mix in an answer's own content is a warning at the reference
+name: a boolean-number mix in an answer's own content is an error at the reference
 doenetML: <setup><number name="n">1</number></setup><answer><booleanInput/>$n and true</answer>
 expect:
-    shows: "[answer]"
+    shows: "[answer] ⟦⟧"
     diagnostics:
-        - { level: warning, marks: $n }
+        - { level: error, marks: $n }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$n"'
+            - 'unexpected warning doenet-w0203 at "$n"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$n"'
+            - 'unexpected warning doenet-w0203 at "$n"'
 ```
 
 ```yaml case
@@ -1890,10 +1921,29 @@ doenetML: |
     <answer><booleanInput/><label>L</label>1 and true<award><when>true</when></award></answer>
     <answer>2 and true<label>M</label><booleanInput/></answer>
 expect:
-    shows: "[answer] [answer]"
+    shows: "[answer] ⟦⟧ [answer] ⟦⟧"
     diagnostics:
-        - { level: warning, marks: 1 and true }
-        - { level: warning, marks: <answer>2 and true<label>M</label><booleanInput/></answer> }
+        - { level: error, marks: 1 and true }
+        - { level: error, marks: <answer>2 and true<label>M</label><booleanInput/></answer> }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "1 and true"'
+            - 'no error at "<answer>2 and true<label>M</label><booleanInput/></answer>"'
+            - 'unexpected warning doenet-w0203 at "1 and true"'
+            - 'unexpected warning doenet-w0203 at "<answer>2 and true<label>M</label><booleanInput/></answer>"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "1 and true"'
+            - 'no error at "<answer>2 and true<label>M</label><booleanInput/></answer>"'
+            - 'unexpected warning doenet-w0203 at "1 and true"'
+            - 'unexpected warning doenet-w0203 at "<answer>2 and true<label>M</label><booleanInput/></answer>"'
 ```
 
 ```yaml case
@@ -2960,21 +3010,25 @@ expect:
 ### ANSWERS-1.8: a list answer compares in order, unless told otherwise
 
 **Rule.** An award whose content is a list, by what is written (a `<list>`, a collection, a
-reference to one, whatever its count), compares with a list input: the answer adds a `<mathInput
-list>`, and the reader's list is one response. Lists, and systems of equations, are compared in
-order by default; `unorderedCompare` (or `unordered`) compares them as multisets, and
+reference to one, whatever its count), compares with a list input: the answer adds a
+`<mathInput list>`, and the reader's list is one response. Lists, and systems of equations, are
+compared in order by default; `unorderedCompare` (or `unordered`) compares them as multisets, and
 `matchPartial` gives per-entry credit, also for another count. A plain input written beside a list
-award is a warning at load.
+award is one value compared with a list, reported at the award as LISTS-1.7 says: an error where the
+list is written with no items or holds several, which suggests `<mathInput list>`, or, with
+`matchPartial`, a warning, or an info where another award can give full credit; an info where the
+list's count can change and may be one; and nothing where it holds one.
 
 **Examples.**
 | Written | Result |
 |---|---|
 | `<answer name="a"><mathInput name="mi" list/><award><list>1 2</list></award></answer><answer name="b" unorderedCompare><mathInput name="mj" list/><award><list>1 2</list></award></answer><p>$a.creditAchieved $b.creditAchieved</p>` | type `2, 1` in `mi`, submit `a`: `0 0`. Type `2, 1` in `mj`, submit `b`: `0 1`. Type `1, 2` in `mi`, submit `a`: `1 1` |
 
-**Related.** ANSWERS-1.3, ANSWERS-1.6, LISTS-1.6.
+**Related.** ANSWERS-1.3, ANSWERS-1.6, LISTS-1.6, LISTS-1.7.
 
-**Status.** Known violations: #2825 (the JavaScript core: a `<collect>` with no `componentType` in
-an award is a warning, not an error).
+**Status.** Known violations: #3311 (both cores: a plain input beside a list is a warning, whatever
+the list holds), #2825 (the JavaScript core: a `<collect>` with no `componentType` in an award is a
+warning, not an error).
 
 **Cases.**
 
@@ -3791,7 +3845,7 @@ steps:
 ```
 
 ```yaml case
-name: a list compared with a plain math input written in the answer is a warning, and earns nothing
+name: a list of several compared with a plain math input written in the answer is an error, and earns nothing
 doenetML: |
     <answer name="a"><mathInput name="m1"/><award>1, 2</award></answer>
     <answer name="b"><mathInput name="m2" list/><award>1, 2</award></answer>
@@ -3800,11 +3854,11 @@ doenetML: |
     <answer><mathInput/><award>(1, 2)</award></answer>
     <p>$a.creditAchieved $b.creditAchieved</p>
 expect:
-    shows: "[answer] [answer] [answer] [answer] [answer] 0 0"
+    shows: "[answer] ⟦⟧ [answer] [answer] ⟦⟧ [answer] ⟦⟧ [answer] 0 0"
     diagnostics:
-        - { level: warning, marks: '<award>1, 2</award>', quotes: [<mathInput list>] }
-        - { level: warning, marks: "<answer><mathInput/>1, 2</answer>" }
-        - { level: warning, marks: <award><list>1 2</list></award> }
+        - { level: error, marks: '<award>1, 2</award>', quotes: [<mathInput list>] }
+        - { level: error, marks: "<answer><mathInput/>1, 2</answer>" }
+        - { level: error, marks: <award><list>1 2</list></award> }
 steps:
     - { do: typeMath, name: m1, value: "1, 2", expect: {} }
     - { do: typeMath, name: m2, value: "1, 2", expect: {} }
@@ -3812,25 +3866,97 @@ steps:
     - do: submit
       name: b
       expect:
-          shows: "[answer] [answer] [answer] [answer] [answer] 0 1"
+          shows: "[answer] ⟦⟧ [answer] [answer] ⟦⟧ [answer] ⟦⟧ [answer] 0 1"
 expectedFailures:
     js:
-        ref: "#3949"
-        reason: "an info comes when a list is typed into a plain input"
+        ref: "#3311, #3949"
+        reason: "a warning, with no error box; an info comes when a list is typed into a plain input"
         fails:
+            - 'after the load: shows'
+            - 'no error at "<award>1, 2</award>"'
+            - 'no error at "<answer><mathInput/>1, 2</answer>"'
+            - 'no error at "<award><list>1 2</list></award>"'
+            - 'unexpected warning doenet-w0221 at "<award>1, 2</award>"'
+            - 'unexpected warning doenet-w0221 at "<answer><mathInput/>1, 2</answer>"'
+            - 'unexpected warning doenet-w0221 at "<award><list>1 2</list></award>"'
             - 'unexpected info doenet-i0066 at "<mathInput name=\"m1\"/>"'
+            - 'after step 4 (submit): shows'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "<award>1, 2</award>"'
+            - 'no error at "<answer><mathInput/>1, 2</answer>"'
+            - 'no error at "<award><list>1 2</list></award>"'
+            - 'unexpected warning doenet-w0221 at "<award>1, 2</award>"'
+            - 'unexpected warning doenet-w0221 at "<answer><mathInput/>1, 2</answer>"'
+            - 'unexpected warning doenet-w0221 at "<award><list>1 2</list></award>"'
+            - 'after step 4 (submit): shows'
 ```
 
 ```yaml case
-name: a list of texts beside a math input can never earn credit, and a list of numbers is a list warning
+name: a plain input beside a list award of one item works, and beside one of several with matchPartial it is a warning, or an info where another award can give full credit
+principle: LISTS-1.7
+doenetML: |
+    <answer name="a"><mathInput name="m1"/><award><list>4</list></award></answer>
+    <answer name="b" matchPartial><mathInput name="m2"/><award>1, 2</award></answer>
+    <answer name="c"><mathInput name="m3"/><award matchPartial>1, 3</award><award>7</award></answer>
+    <p name="p">$a.creditAchieved $b.creditAchieved $c.creditAchieved</p>
+expect:
+    shows: "[answer] [answer] [answer] 0 0 0"
+    diagnostics:
+        - { level: warning, marks: "<award>1, 2</award>", quotes: [<mathInput list>] }
+        - { level: info, marks: "<award matchPartial>1, 3</award>" }
+steps:
+    - { do: typeMath, name: m1, value: "4", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "1 0 0" }] } }
+    - { do: typeMath, name: m2, value: "1", expect: {} }
+    - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "1 0.5 0" }] } }
+    - { do: typeMath, name: m3, value: "7", expect: {} }
+    - { do: submit, name: c, expect: { showsOf: [{ name: p, shows: "1 0.5 1" }] } }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "the same warning at every list award: for a list of one item too, and in place of the info"
+        fails:
+            - 'no info at "<award matchPartial>1, 3</award>"'
+            - 'unexpected warning doenet-w0221 at "<award><list>4</list></award>"'
+            - 'unexpected warning doenet-w0221 at "<award matchPartial>1, 3</award>"'
+    cells:
+        ref: "#3311"
+        reason: "the same warning at every list award: for a list of one item too, and in place of the info"
+        fails:
+            - 'no info at "<award matchPartial>1, 3</award>"'
+            - 'unexpected warning doenet-w0221 at "<award><list>4</list></award>"'
+            - 'unexpected warning doenet-w0221 at "<award matchPartial>1, 3</award>"'
+```
+
+```yaml case
+name: a list of texts beside a math input can never earn credit, a warning, and a list of numbers is an error
 doenetML: |
     <answer><mathInput/><award><list type="text">a b</list></award></answer>
     <answer><mathInput/><award><list type="number">1 2</list></award></answer>
 expect:
-    shows: "[answer] [answer]"
+    shows: "[answer] [answer] ⟦⟧"
     diagnostics:
         - { level: warning, marks: <list type="text">a b</list> }
-        - { level: warning, marks: <award><list type="number">1 2</list></award> }
+        - { level: error, marks: <award><list type="number">1 2</list></award> }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "<award><list type=\"number\">1 2</list></award>"'
+            - 'unexpected warning doenet-w0221 at "<award><list type=\"number\">1 2</list></award>"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "<award><list type=\"number\">1 2</list></award>"'
+            - 'unexpected warning doenet-w0221 at "<award><list type=\"number\">1 2</list></award>"'
 ```
 
 ```yaml case
@@ -3918,7 +4044,7 @@ expect:
 ```
 
 ```yaml case
-name: a list warning for a list written to hold maths, or whose entries aren't known
+name: a list of several written to hold maths, or whose entries aren't known, is an error beside a plain input
 doenetML: |
     <setup>
         <group name="g"><math>1</math><math>2</math></group>
@@ -3934,25 +4060,58 @@ doenetML: |
     <answer><mathInput/><award><collect from="$g"/></award></answer>
     <answer><mathInput/><award><group><collect from="$g"/></group></award></answer>
 expect:
-    shows: "[answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] ⟦⟧ [answer] ⟦⟧"
+    shows: "[answer] ⟦⟧ [answer] ⟦⟧ [answer] ⟦⟧ [answer] ⟦⟧ [answer] ⟦⟧ [answer] ⟦⟧ [answer] ⟦⟧ [answer] ⟦⟧ [answer] ⟦⟧"
     diagnostics:
-        - { level: warning, marks: <award><collect from="$g" componentType="math"/></award> }
-        - { level: warning, marks: <award>$s</award> }
-        - { level: warning, marks: <award><sequence length="2"/></award> }
-        - { level: warning, marks: '<award><list type="point">(1,2) (3,4)</list></award>' }
-        - { level: warning, marks: <award><group><collect from="$g" componentType="math"/></group></award> }
-        - { level: warning, marks: <award><select><option><list>1 2</list></option></select></award> }
-        - { level: warning, marks: <award><group><select><option><list>1 2</list></option></select></group></award> }
+        - { level: error, marks: <award><collect from="$g" componentType="math"/></award> }
+        - { level: error, marks: <award>$s</award> }
+        - { level: error, marks: <award><sequence length="2"/></award> }
+        - { level: error, marks: '<award><list type="point">(1,2) (3,4)</list></award>' }
+        - { level: error, marks: <award><group><collect from="$g" componentType="math"/></group></award> }
+        - { level: error, marks: <award><select><option><list>1 2</list></option></select></award> }
+        - { level: error, marks: <award><group><select><option><list>1 2</list></option></select></group></award> }
         - { level: error, marks: <collect from="$g"/> }
         - { level: error, marks: <collect from="$g"/> }
 expectedFailures:
     js:
-        ref: "#3872, #2825"
-        reason: "a <collect> with no componentType is warning w0252, not an error, so no box follows its answer"
+        ref: "#3311, #3872, #2825"
+        reason: "a warning, with no error box; a <collect> with no componentType is warning w0252, not an error, so no box follows its answer"
         fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<collect from=\"$g\"/>"'
-            - 'after the load: unexpected warning doenet-w0252 at "<collect from=\"$g\"/>"'
+            - 'after the load: shows'
+            - 'no error at "<award><collect from=\"$g\" componentType=\"math\"/></award>"'
+            - 'no error at "<award>$s</award>"'
+            - 'no error at "<award><sequence length=\"2\"/></award>"'
+            - 'no error at "<award><list type=\"point\">(1,2) (3,4)</list></award>"'
+            - 'no error at "<award><group><collect from=\"$g\" componentType=\"math\"/></group></award>"'
+            - 'no error at "<award><select><option><list>1 2</list></option></select></award>"'
+            - 'no error at "<award><group><select><option><list>1 2</list></option></select></group></award>"'
+            - 'no error at "<collect from=\"$g\"/>"'
+            - 'unexpected warning doenet-w0252 at "<collect from=\"$g\"/>"'
+            - 'unexpected warning doenet-w0221 at "<award><collect from=\"$g\" componentType=\"math\"/></award>"'
+            - 'unexpected warning doenet-w0221 at "<award>$s</award>"'
+            - 'unexpected warning doenet-w0221 at "<award><sequence length=\"2\"/></award>"'
+            - 'unexpected warning doenet-w0221 at "<award><list type=\"point\">(1,2) (3,4)</list></award>"'
+            - 'unexpected warning doenet-w0221 at "<award><group><collect from=\"$g\" componentType=\"math\"/></group></award>"'
+            - 'unexpected warning doenet-w0221 at "<award><select><option><list>1 2</list></option></select></award>"'
+            - 'unexpected warning doenet-w0221 at "<award><group><select><option><list>1 2</list></option></select></group></award>"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "<award><collect from=\"$g\" componentType=\"math\"/></award>"'
+            - 'no error at "<award>$s</award>"'
+            - 'no error at "<award><sequence length=\"2\"/></award>"'
+            - 'no error at "<award><list type=\"point\">(1,2) (3,4)</list></award>"'
+            - 'no error at "<award><group><collect from=\"$g\" componentType=\"math\"/></group></award>"'
+            - 'no error at "<award><select><option><list>1 2</list></option></select></award>"'
+            - 'no error at "<award><group><select><option><list>1 2</list></option></select></group></award>"'
+            - 'unexpected warning doenet-w0221 at "<award><collect from=\"$g\" componentType=\"math\"/></award>"'
+            - 'unexpected warning doenet-w0221 at "<award>$s</award>"'
+            - 'unexpected warning doenet-w0221 at "<award><sequence length=\"2\"/></award>"'
+            - 'unexpected warning doenet-w0221 at "<award><list type=\"point\">(1,2) (3,4)</list></award>"'
+            - 'unexpected warning doenet-w0221 at "<award><group><collect from=\"$g\" componentType=\"math\"/></group></award>"'
+            - 'unexpected warning doenet-w0221 at "<award><select><option><list>1 2</list></option></select></award>"'
+            - 'unexpected warning doenet-w0221 at "<award><group><select><option><list>1 2</list></option></select></group></award>"'
 ```
 
 ```yaml case
@@ -4321,29 +4480,26 @@ principle: [ANSWERS-2.1, VALUES-1.4]
 doenetML: |
     <mathInput name="mi"/><answer name="a"><award><when>not $mi</when></award></answer><answer name="b"><award><when>$mi or true</when></award></answer><answer name="c"><award><when>$mi != 1</when></award></answer>
     <p name="p">$a.creditAchieved $b.creditAchieved $c.creditAchieved</p>
-expect: { showsOf: [{ name: p, shows: "0 0 0" }], diagnostics: [{ level: warning, marks: $mi }, { level: warning, marks: $mi }] }
+expect: { showsOf: [{ name: p, shows: "0 0 0" }], diagnostics: [{ level: error, marks: $mi }, { level: error, marks: $mi }] }
 steps:
-    - { do: submit, name: a, expect: { diagnostics: [{ level: warning, marks: $mi }, { level: warning, marks: $mi }] } }
-    - { do: submit, name: b, expect: { diagnostics: [{ level: warning, marks: $mi }, { level: warning, marks: $mi }] } }
-    - { do: submit, name: c, expect: { showsOf: [{ name: p, shows: "0 0 0" }], diagnostics: [{ level: warning, marks: $mi }, { level: warning, marks: $mi }] } }
+    - { do: submit, name: a, expect: { diagnostics: [{ level: error, marks: $mi }, { level: error, marks: $mi }] } }
+    - { do: submit, name: b, expect: { diagnostics: [{ level: error, marks: $mi }, { level: error, marks: $mi }] } }
+    - { do: submit, name: c, expect: { showsOf: [{ name: p, shows: "0 0 0" }], diagnostics: [{ level: error, marks: $mi }, { level: error, marks: $mi }] } }
 expectedFailures:
     js:
-        ref: "#4606, #3210"
-        reason: "an input that is a whole operand of not or or is no response, so the answer earns credit, and the warning is at the whole condition"
+        ref: "#3311, #4606, #3210"
+        reason: "a warning, with no error box; an input that is a whole operand of not or or is no response, so the answer earns credit, and the warning is at the whole condition"
         fails:
-            - 'after the load: no warning at "$mi"'
-            - 'after the load: unexpected warning doenet-w0203 at "<when>not $mi</when>"'
-            - 'after the load: unexpected warning doenet-w0203 at "<when>$mi or true</when>"'
-            - 'after step 1 (submit): no warning at "$mi"'
-            - 'after step 1 (submit): unexpected warning doenet-w0203 at "<when>not $mi</when>"'
-            - 'after step 1 (submit): unexpected warning doenet-w0203 at "<when>$mi or true</when>"'
-            - 'after step 2 (submit): no warning at "$mi"'
-            - 'after step 2 (submit): unexpected warning doenet-w0203 at "<when>not $mi</when>"'
-            - 'after step 2 (submit): unexpected warning doenet-w0203 at "<when>$mi or true</when>"'
-            - "after step 3 (submit): p shows"
-            - 'after step 3 (submit): no warning at "$mi"'
-            - 'after step 3 (submit): unexpected warning doenet-w0203 at "<when>not $mi</when>"'
-            - 'after step 3 (submit): unexpected warning doenet-w0203 at "<when>$mi or true</when>"'
+            - 'no error at "$mi"'
+            - 'unexpected warning doenet-w0203 at "<when>not $mi</when>"'
+            - 'unexpected warning doenet-w0203 at "<when>$mi or true</when>"'
+            - 'after step 3 (submit): p shows'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'no error at "$mi"'
+            - 'unexpected warning doenet-w0203 at "$mi"'
 ```
 
 ```yaml case
