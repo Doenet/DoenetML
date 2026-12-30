@@ -14,7 +14,8 @@ Not stated yet: what an implies of one operand or none is.
 
 **Statement.** An implies of two booleans is `false` when the first is `true` and the second
 `false`, and `true` otherwise. Its operands are the booleans written in it, `true` or `false`,
-references to booleans, and `<boolean>`s, separated by spaces, and it follows them as they change.
+references to booleans, `<boolean>`s and comparisons, split as a `<list>`'s entries are
+(LISTS-1.6). It follows them as they change.
 
 ```yaml case
 name: the first implies the second, written as words and references, as they change

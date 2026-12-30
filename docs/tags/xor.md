@@ -12,8 +12,8 @@ operand is a type mix (VALUES-1.4).
 
 **Statement.** An xor is `true` when exactly one boolean it holds is `true`, and `false` otherwise:
 with three or more operands it isn't their parity, so `true true true` is `false`. Its operands are
-the booleans written in it, `true` or `false`, references to booleans, and `<boolean>`s, separated
-by spaces, and it follows them as they change.
+the booleans written in it, `true` or `false`, references to booleans, `<boolean>`s and
+comparisons, split as a `<list>`'s entries are (LISTS-1.6). It follows them as they change.
 
 ```yaml case
 name: exactly one of three booleans, with true and with false beside them, as they change
