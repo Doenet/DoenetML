@@ -9,8 +9,8 @@ or one `for` it names it (INHERITANCE-1.9, label.for), and one written where it 
 What a set is, how one is written and compared, and what a `<subsetOfReals>` extending the input is, are in
 [`subsetOfReals.md`](subsetOfReals.md) (subsetOfReals.from-input).
 
-How the number line is drawn is the viewer's and has no case. Nor has a click on it, which adds, moves or removes a point or an
-interval: a case has no step for one, and changes the set through an input bound to it.
+How the number line is drawn is the viewer's, and has no case. A click on it adds, moves or removes a point or an interval: a case
+has no step for one, and changes the set through an input bound to it.
 
 ### subsetOfRealsInput.value: its value is the set it holds, empty unless `prefill` is written
 
@@ -143,8 +143,8 @@ expectedFailures:
 
 ### subsetOfRealsInput.bound: bound to a set, it holds that set
 
-**Statement.** With `bindValueTo` a `<subsetOfReals>`, the input holds it, and what changes either changes both
-(INTERACTION-1.1). A reference to one written as its child, `<subsetOfRealsInput>$r</subsetOfRealsInput>`, binds it the
+**Statement.** With `bindValueTo` a `<subsetOfReals>` or another `<subsetOfRealsInput>`, the input holds its set, and what
+changes either changes both (INTERACTION-1.1). A reference to one written as its child, `<subsetOfRealsInput>$r</subsetOfRealsInput>`, binds it the
 same way. `prefill` is then not used.
 
 ```yaml case
@@ -311,14 +311,21 @@ expectedFailures:
 name: the points and intervals of the set it holds, and its attributes as written
 doenetML: |
     <subsetOfRealsInput name="S" variable="t" prefill="(0,1) union {4}"/>
-    <p name="p">$S.points|$S.intervals|$S.isolatedPoints|$S.variable|$S.format|$S.prefill</p>
-expect: { showsOf: [{ name: p, shows: "0, 1, 4|(0,1)|4|t|text|(0,1) union {4}" }] }
+    <p name="p">$S.points|$S.intervals|$S.isolatedPoints|$S.variable|$S.format|$S.prefill</p><p name="q">$S.pointsClosed</p>
+expect: { showsOf: [{ name: p, shows: "0, 1, 4|(0,1)|4|t|text|(0,1) union {4}" }, { name: q, shows: "false, false, true" }] }
+expectedFailures:
+    cells:
+        ref: "#5470"
+        reason: "the booleans of pointsClosed show as maths"
+        fails:
+            - 'after the load: q shows'
 ```
 
 ### subsetOfRealsInput.answer: an award compares the set it holds
 
 **Statement.** An `<award>` whose `<when>` compares a subsetOfRealsInput with a `<subsetOfReals>` is earned when they are the same set,
-however each is written (subsetOfReals.display-mode). `referencesAreResponses` makes what the input holds the response.
+however each is written (subsetOfReals.display-mode). What the input holds is the response where
+`referencesAreResponses` or a `<considerAsResponses>` names it (answer.designated-responses, answer.consider-as-responses).
 
 ```yaml case
 name: the set is graded by what it holds, however it is written
@@ -353,7 +360,7 @@ expectedFailures:
 
 ```yaml case
 name: the set submitted is a response held by considerAsResponses, through a reload
-principle: ANSWERS-1.2
+principle: [ANSWERS-1.2, answer.consider-as-responses]
 doenetML: |
     <subsetOfRealsInput name="S" prefill="[0,1) union {3}"/>
     <answer name="ans"><considerAsResponses>$S</considerAsResponses><award><when>true</when></award></answer>
@@ -372,7 +379,8 @@ expectedFailures:
 
 ### subsetOfRealsInput.references: an extend is the input again, a copy a new one
 
-**Statement.** An extend of a subsetOfRealsInput holds the same set, and what changes one changes the other (REFERENCES-1.4). A copy is a
+**Statement.** An extend of a subsetOfRealsInput holds the same set, and what changes one changes the other (REFERENCES-1.4). A
+`variable` on it is its own (REFERENCES-1.5), and leaves the set as it is (REFERENCES-1.9). A copy is a
 new input, written as the source is but for what it writes (COPIES-1.1, COPIES-1.9): it starts from the source's `prefill`, or its
 own, and then has its own set, and a copy of one with `bindValueTo` is bound to the same set. A `prefill` or `bindValueTo` on an
 extend is ignored, with a warning (REFERENCES-1.9).
@@ -431,7 +439,7 @@ expectedFailures:
 
 ```yaml case
 name: an extend with a variable of its own holds the same set
-principle: REFERENCES-1.9
+principle: [REFERENCES-1.5, REFERENCES-1.9]
 doenetML: |
     <subsetOfRealsInput name="A" prefill="x > 1"/><subsetOfRealsInput name="E" extend="$A" variable="t"/><p name="p">$A|$E|$E.variable</p>
 expect: { showsOf: [{ name: p, shows: "(1,\\infty)|(1,\\infty)|t" }] }
@@ -499,3 +507,5 @@ expectedFailures:
 - **One written in an `<answer>`**: ANSWERS-1.2 makes the inputs written in an answer its responses. The JavaScript core doesn't
   take this one: it warns that an `<award>` can't hold it, and the answer has no response. The cells core refuses the answer. Neither
   has `forAnswer` on it. Whether it is to be a response isn't decided.
+- **What a reader does on the line**: which click adds, moves or removes a point or an interval, how it is rounded, and the buttons
+  that clear the line or fill it aren't stated yet, and no step does them.

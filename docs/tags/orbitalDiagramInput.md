@@ -300,3 +300,4 @@ expectedFailures:
 - **One written in an `<answer>`**: ANSWERS-1.2 makes the inputs written in an answer its responses. The JavaScript core doesn't
   take this one: it warns that an `<award>` can't hold it, and the answer has no response. The cells core refuses the answer. Neither
   has `forAnswer` on it. Whether it is to be a response isn't decided.
+- **What a reader does with the buttons**: how they add and remove rows, boxes and arrows isn't stated yet, and no step does them.
