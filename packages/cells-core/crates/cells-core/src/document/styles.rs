@@ -136,7 +136,8 @@ impl Document {
     }
 
     /// What `c` takes its style from: its referent, or, for a row of a list,
-    /// the component of its type its reference names (`<list>$B</list>`),
+    /// the component its reference names (`<list>$B</list>`), of its type
+    /// or one it stands for,
     /// whose style, where it is a constant, no cell of a row holds.
     fn style_referent(&self, c: CompIdx) -> Option<CompIdx> {
         let named = || {
@@ -145,7 +146,11 @@ impl Document {
             let row = made
                 && (self.parent(c))
                     .is_some_and(|list| self.component_type(list).entry_row().is_some());
-            (row && self.component_type(of) == self.component_type(c)).then_some(of)
+            // Of its type, or what it stands for in a list of points (a
+            // `<vector>`, LISTS-1.4, #5803).
+            let (ty, of_ty) = (self.component_type(c), self.component_type(of));
+            let styled_as = (ty.style_prop()).and_then(|pi| ty.row_setting_of(of_ty, pi));
+            (row && styled_as.is_some()).then_some(of)
         };
         self.referent(c).or_else(named)
     }

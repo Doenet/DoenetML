@@ -2334,10 +2334,15 @@ impl ComponentType {
     /// The prop of a component of type `of`, the one a row of this type
     /// stands for, that gives setting `pi` of [`Self::row_settings`]: the
     /// same of its own type, and by name of one drawn as a point row (an
-    /// `<endpoint>` in a list of points, #5308). None for any other.
+    /// `<endpoint>` in a list of points, #5308). A point row's style is
+    /// that of whatever it stands for, a `<vector>` too (LISTS-1.4, #5803).
+    /// None for any other.
     pub(crate) fn row_setting_of(self, of: ComponentType, pi: usize) -> Option<usize> {
         if of == self {
             return Some(pi);
+        }
+        if self.is_point_row() && Some(pi) == self.style_prop() {
+            return of.style_prop();
         }
         (self.is_point_row() && of.drawn_as_point_row())
             .then(|| of.prop_index(self.prop_defs()[pi].name))

@@ -874,13 +874,6 @@ name: an entry of a list of points that comes from a vector or a point is drawn 
 principle: LISTS-1.4
 doenetML: <graph name="g"><vector name="v" head="(1,2)" styleNumber="2"/><list type="point">$v <vector head="(3,4)" styleNumber="3"/> <point styleNumber="2">(5,6)</point></list></graph>
 expect: { renders: { "g/point[1]": { coords: [1, 2], style: { markerColor: "#D4042D" } }, "g/point[2]": { coords: [3, 4], style: { markerColor: "#a6510c" } }, "g/point[3]": { coords: [5, 6], style: { markerColor: "#D4042D" } } } }
-expectedFailures:
-    cells:
-        ref: "#5803"
-        reason: "a vector's entry is drawn in style 1"
-        fails:
-            - 'after the load: renders g/point[1]: style.markerColor is "#1f5dff", expected "#D4042D"'
-            - 'after the load: renders g/point[2]: style.markerColor is "#1f5dff", expected "#a6510c"'
 ```
 
 ### list.max-number: `maxNumber` keeps the first that many entries, and may follow a value that changes
