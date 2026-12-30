@@ -375,6 +375,7 @@ steps:
     - { do: typeMath, name: n, value: "5", expect: { shows: "[5] 1, 1, 1, 1, 1" } }
     - { do: typeMath, name: n, value: "0", expect: { shows: "[0]" } }
     - { do: typeMath, name: n, value: "4", expect: { shows: "[4] 1, 1, 1, 1" } }
+    - { do: typeMath, name: n, value: "1", expect: { shows: "[1] 1" } }
 expectedFailures:
     js:
         ref: "#3949"
@@ -389,6 +390,8 @@ expectedFailures:
             - 'after step 2 (typeMath): unexpected info doenet-w0139 at "<binCounts bins=\"$e\">0.5 1.5 2.5 3.5 4.5</binCounts>"'
             - 'after step 3 (typeMath): no info at "to=\"$n\""'
             - 'after step 3 (typeMath): no info at "bins=\"$e\""'
+            - 'after step 4 (typeMath): no info at "to=\"$n\""'
+            - 'after step 4 (typeMath): no info at "bins=\"$e\""'
     cells:
         ref: "#5705, #3798, #5180"
         reason: "cut points whose number a value gives have no counts, and there is no info"
@@ -408,4 +411,8 @@ expectedFailures:
             - 'after step 3 (typeMath): no info at "to=\"$n\""'
             - 'after step 3 (typeMath): no info at "bins=\"$e\""'
             - 'after step 3 (typeMath): unexpected warning doenet-w0139 at "<binCounts bins=\"$e\">0.5 1.5 2.5 3.5 4.5</binCounts>"'
+            - 'after step 4 (typeMath): shows'
+            - 'after step 4 (typeMath): no info at "to=\"$n\""'
+            - 'after step 4 (typeMath): no info at "bins=\"$e\""'
+            - 'after step 4 (typeMath): unexpected warning doenet-w0139 at "<binCounts bins=\"$e\">0.5 1.5 2.5 3.5 4.5</binCounts>"'
 ```

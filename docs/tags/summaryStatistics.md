@@ -235,8 +235,9 @@ which it is when it isn't written, for `mean`, `stdev`, `count`, `minimum`, `qua
 `quartile3` and `maximum`; `fiveNumberSummary` for `minimum`, `quartile1`, `median`, `quartile3` and `maximum`;
 and `all`. The table has a column for each statistic named, once, in the order summaryStatistics.values lists them, whatever
 the order written, and `$s.statisticsToDisplay` is the list of them. A name is read without case
-(ATTRIBUTES-1.1). One that is none of these is an error at the attribute, and is left out; with none left, or
-`statisticsToDisplay=""`, it is read as not written (DIAGNOSTICS-2.8).
+(ATTRIBUTES-1.1). One that is none of these is an error at the attribute, and is left out; with none left, it
+is read as not written (DIAGNOSTICS-2.8). So is `statisticsToDisplay=""`, which names none: an error too, as
+`categories=""` is on a `<tally>` (tally.categories).
 
 ```yaml case
 name: the statistics shown when nothing is written
@@ -257,9 +258,10 @@ doenetML: |
     <summaryStatistics name="b" statisticsToDisplay="default sum mean">$l</summaryStatistics>
     <summaryStatistics name="c" statisticsToDisplay="fivenumbersummary MEAN">$l</summaryStatistics>
     <summaryStatistics name="d" statisticsToDisplay="all">$l</summaryStatistics>
-    <p>$a.statisticsToDisplay|$b.statisticsToDisplay|$c.statisticsToDisplay|$d.statisticsToDisplay</p>
+    <summaryStatistics name="e" statisticsToDisplay="fiveNumberSummary">$l</summaryStatistics>
+    <p>$a.statisticsToDisplay|$b.statisticsToDisplay|$c.statisticsToDisplay|$d.statisticsToDisplay|$e.statisticsToDisplay</p>
 expect:
-    shows: "mean, sum|mean, stdev, count, minimum, quartile1, median, quartile3, maximum, sum|mean, minimum, quartile1, median, quartile3, maximum|mean, stdev, variance, stderr, count, minimum, quartile1, median, quartile3, maximum, range, sum"
+    shows: "mean, sum|mean, stdev, count, minimum, quartile1, median, quartile3, maximum, sum|mean, minimum, quartile1, median, quartile3, maximum|mean, stdev, variance, stderr, count, minimum, quartile1, median, quartile3, maximum, range, sum|minimum, quartile1, median, quartile3, maximum"
     renders:
         a: { kind: summaryStatistics, statistics: [[mean, "1.5"], [sum, "3"]] }
         c:
