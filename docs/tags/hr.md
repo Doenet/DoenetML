@@ -8,8 +8,10 @@ the cells core. How thick the rule is, and its color, are the viewer's.
 
 **Statement.** An `<hr>` is a block: it is written between paragraphs and other blocks, in the document or in what holds
 blocks. It has no text, so `shows` gives nothing for it, and it takes no content: what is written in it isn't
-drawn, with a warning at it, or at the `<hr>` for loose text (DIAGNOSTICS-2.1). In a `<p>`, which holds no blocks, it is a
-misplaced child, with a warning at it. In a `<sideBySide>` it is a panel, as any block is (`sideBySide.panels`).
+drawn, with a warning at it, or at the `<hr>` for loose text (DIAGNOSTICS-2.1). A `<setup>` in it, which shows nothing anywhere
+(PLACEMENT-1.4), has no warning, and an error in it is one as anywhere, with its box (DIAGNOSTICS-1.2). In a `<p>`, which holds
+only what is drawn within its lines, it is a misplaced child: it is drawn where it is, with a warning at it. In a
+`<sideBySide>` it is a panel, as any block is (`sideBySide.panels`).
 `$h`, an extend and a copy draw the rule again.
 
 ```yaml case

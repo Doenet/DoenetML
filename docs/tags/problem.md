@@ -90,8 +90,8 @@ expect:
 each weighted by its `weight` (1 by default), as last submitted (ANSWERS-1.1, ANSWERS-1.5). A
 problem aggregates its scores: it counts as one part of the score around it, with a `weight` of its
 own. So do an `<exercise>`, an `<activity>` and a `<question>`. A `<section>`, an `<example>` or a `<note>` counts as a part
-only when it aggregates (`aggregateScores`); otherwise its answers count individually (ANSWERS-1.5, which checks it for a
-section).
+only when it aggregates (`aggregateScores` or `sectionWideCheckWork`); otherwise its answers count individually
+(ANSWERS-1.5, which checks it for a section).
 
 ```yaml case
 name: a problem's credit is the weighted mean of its answers' credit

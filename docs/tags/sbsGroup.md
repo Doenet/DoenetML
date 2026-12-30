@@ -14,7 +14,10 @@ the side by side `widths="40%"`, its panels are given 40% and 60%. One with fewe
 or alignments takes the first ones. A side by side that a `<group>` or a `<repeat>` puts there is one of them
 (PLACEMENT-1.1), and an extend or a copy of a side by side takes the layout of the group it is in, not of the one its source is
 in (INHERITANCE-2.4, INHERITANCE-1.7). A reader's change to the layout through a bound input is refused, as a side by
-side's is (ATTRIBUTES-2.1).
+side's is (ATTRIBUTES-2.1). What isn't a side by side is drawn where it is, with a warning at it (DIAGNOSTICS-2.1).
+
+`$g.widths`, `$g.margins`, `$g.vAligns` and `$g.gapWidth` are the layout of a side by side in the group that writes none, with as
+many panels as the one in it that has the most.
 
 ```yaml case
 name: with no attributes each side by side is as it is alone
@@ -77,6 +80,7 @@ expect:
 ```
 
 ```yaml case
+# Pinning: that the widths and alignments past the last panel aren't used: no principle says so, and both cores do it.
 name: a side by side with fewer panels than the group has widths takes the first ones
 doenetML: |
     <sbsGroup widths="20% 30% 40%" vAligns="middle bottom top">
@@ -90,6 +94,16 @@ expect:
         s: { widths: [20], margins: [40, 40], valigns: [middle] }
         t: { widths: [20, 30], margins: [12.5, 12.5], valigns: [middle, bottom] }
         u: { widths: [20, 30, 40], margins: [1.6666666666666667, 1.6666666666666667], valigns: [middle, bottom, top] }
+```
+
+```yaml case
+# Pinning: how many panels the group's own properties are for, and that no side by side's own attributes count: no principle says so,
+# and both cores do it.
+name: the group's own properties are the layout of a side by side that writes none, with the most panels of any in it
+doenetML: |
+    <sbsGroup name="g" width="20%" margins="5%"><sideBySide width="40%"><p>a</p><p>b</p><p>c</p></sideBySide><sideBySide><p>d</p></sideBySide></sbsGroup>
+    <p name="p">$g.widths|$g.margins|$g.vAligns|$g.gapWidth</p>
+expect: { showsOf: [{ name: p, shows: "20, 20, 20|5, 5|top, top, top|5" }] }
 ```
 
 ```yaml case
@@ -130,7 +144,7 @@ expectedFailures:
 
 ```yaml case
 name: an extend or a copy of the group has its layout, but for what it writes, and so do the side by sides in it
-principle: [REFERENCES-2.4, COPIES-1.1]
+principle: [REFERENCES-1.5, REFERENCES-2.4, COPIES-1.1, COPIES-1.9]
 doenetML: |
     <sbsGroup name="g" widths="25% 15%" margins="5% 10%" vAligns="middle top"><sideBySide name="s" width="20%" vAlign="top"><p>a</p><p>b</p></sideBySide><sideBySide name="t" margins="8%"><p>c</p><p>d</p></sideBySide></sbsGroup>
     <sbsGroup name="h" extend="$g" widths="30% 10%" vAligns="bottom middle"/><sbsGroup name="k" copy="$g" margins="1% 3%"/>
@@ -151,7 +165,7 @@ expectedFailures:
 
 ```yaml case
 name: a copy, and an extend with an attribute of its own, keep the group's one width and alignment
-principle: [REFERENCES-2.4, COPIES-1.1]
+principle: [REFERENCES-1.5, COPIES-1.1]
 doenetML: |
     <sbsGroup name="g" width="30%" vAlign="middle"><sideBySide name="s"><p>a</p><p>b</p></sideBySide></sbsGroup>
     <sbsGroup name="k" copy="$g"/><sbsGroup name="w" extend="$g" margins="5%"/>
@@ -188,7 +202,7 @@ expectedFailures:
 
 ```yaml case
 name: each side by side follows a width of the group that a reader changes
-principle: ATTRIBUTES-1.2
+principle: ATTRIBUTES-1.3
 doenetML: |
     <slider name="w" from="10" to="40" initialValue="30"/>
     <sbsGroup width="$w%"><sideBySide name="s"><p>a</p><p>b</p></sideBySide><sideBySide name="t" width="50%"><p>c</p><p>d</p></sideBySide></sbsGroup>
@@ -388,3 +402,10 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<p>x</p>"'
 ```
+
+## Open items
+
+- **`margins="auto"` on a side by side whose group has margins**: it is as if no margins were written (sideBySide.widths), which
+  would leave the group's. The cells core does that. On the JavaScript core what is left of the width goes to the margins, as with no
+  group. On both cores an empty `margins=""` sets the group's aside, where an empty `widths=""` takes the group's.
+- **A group with no side by side**: what its `margins` are isn't stated. Both cores show `∞, ∞`.
