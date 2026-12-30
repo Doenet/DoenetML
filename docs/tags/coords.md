@@ -36,6 +36,13 @@ expect: { shows: "＿|(＿,2)|x|2" }
 ```
 
 ```yaml case
+name: a circle has no value, so a coords of one is a blank, with an error at the reference
+principle: VALUES-1.4
+doenetML: <setup><circle name="o"/></setup><p><coords>$o</coords></p>
+expect: { shows: "＿⟦⟧", diagnostics: [{ level: error, marks: $o }] }
+```
+
+```yaml case
 name: references and components in it are parts of the expression
 doenetML: |
     <setup><math name="m">(2,3)</math><number name="n">2</number><point name="P">(5,6)</point></setup>
