@@ -8,7 +8,6 @@ export { DoenetML } from "./DoenetML";
 // The editors load when first drawn, so a page that only shows documents does
 // not parse their stack.
 export {
-    EditorViewer,
     DoenetEditor,
     EditorViewer,
     type DoenetEditorProps,
