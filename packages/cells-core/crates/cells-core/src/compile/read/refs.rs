@@ -5528,6 +5528,18 @@ impl<'a> SourceReader<'a> {
             };
             // The path before them names a prop, or is a point.
             let bare = ar.refs[r.index()].prop.is_none();
+            // A prop that is a component whose prop of a name after it no
+            // reference names: none is read (an atom's `orbitalDiagram`
+            // has no `value`, orbitalDiagram.no-value, #5588).
+            if let Some(rp) = &ar.refs[r.index()].prop
+                && let Some(crate::components::PropType::Is(of)) = rp.of.prop_type(&rp.name())
+                && names[names.len() - k..].iter().any(|&n| {
+                    of.prop_index(d.strings.get(n).trim())
+                        .is_some_and(|i| of.prop_defs()[i].unnamed)
+                })
+            {
+                return None;
+            }
             if bare && k != names.len() - 1 {
                 return None;
             }

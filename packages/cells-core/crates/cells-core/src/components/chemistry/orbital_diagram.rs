@@ -24,7 +24,9 @@ component! {
     extend_value: Scalar(value),
     default_prop: value,
     props {
-        value: by_planner { text, rendered },
+        // No property an author names (orbitalDiagram.no-value, #5588): a
+        // reference to it names nothing.
+        value: by_planner { text, rendered, unnamed },
     }
     attributes {
         labels: Text,
