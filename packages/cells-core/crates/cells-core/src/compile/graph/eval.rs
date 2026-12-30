@@ -26,9 +26,11 @@ use super::*;
 use crate::error::Error;
 use crate::index::CellIdx;
 use crate::program::{
-    Dist, MAX_PRIME, MAX_PRIME_SPAN, Range, fewest_in_sequence, primes_between, sequence_count,
-    sequence_index,
+    Dist, MAX_PRIME, MAX_PRIME_SPAN, Range, VecOp, fewest_in_sequence, primes_between,
+    sequence_count, sequence_index,
 };
+
+mod combos;
 
 /// What a stable-reference need comes to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -769,7 +771,12 @@ pub(crate) fn check_choices(
             node: super::cycles::written_around(c, g, super::Comp::Elem(t, e))
                 .filter(|&n| c.dast.str(n) != "document"),
         };
-        check_sequence(g, k, c, t, e).map_err(fail)?;
+        check_sequence(g, k, c, t, e)
+            .or_else(|error| match error_may_be_combined(&error) {
+                true if sequence_combinations(g, k, c, t, e) == Some(true) => Ok(()),
+                _ => Err(error),
+            })
+            .map_err(fail)?;
         let tag = match node {
             Some(n) if c.dast.kind(n) == crate::dast::NodeKind::Element => c.dast.str(n),
             _ => row.component_type.tag(),
@@ -1748,6 +1755,140 @@ fn check_sequence(
     Ok(())
 }
 
+/// Whether `error`, of a selection's parameters, says the ranges taken
+/// one by one may fail or can't be told: what every combination of their
+/// values may still prove can always be made (CHOICES-2.5, #5395).
+fn error_may_be_combined(error: &Error) -> bool {
+    match error {
+        Error::AtAttr { error, .. } => error_may_be_combined(error),
+        Error::ChoiceDomain { .. }
+        | Error::SelectTooFewValues { .. }
+        | Error::ChoiceNotAnalysable { .. } => true,
+        _ => false,
+    }
+}
+
+/// Whether the values from a sequence, or the primes, that pick `(t, e)`
+/// draws can be drawn at every combination of the values its parameters
+/// read (CHOICES-2.5, #5395): Some(true) where they can, None where the
+/// combinations can't be enumerated.
+fn sequence_combinations(
+    g: &TemplateGraph,
+    k: &mut Constants<'_, '_>,
+    c: CompiledRef<'_>,
+    t: TemplateId,
+    e: ElemId,
+) -> Option<bool> {
+    let tpl = &c.plans.templates[t.index()];
+    let (op, args) = tpl.plan(e).props.iter().find_map(|s| match s {
+        Source::Flow(Flow::Op(spec, args)) => match **spec {
+            OpSpec::Vec(op @ (VecOp::SequencePick { .. } | VecOp::Draws { .. })) => {
+                Some((op, args))
+            }
+            _ => None,
+        },
+        _ => None,
+    })?;
+    let ports: Vec<GraphNode> = (args.iter())
+        .map(|a| match a {
+            Arg::Own(p) => Some(g.port(t, e, p.index())),
+            _ => None,
+        })
+        .collect::<Option<_>>()?;
+    // Primes or not, how many parameters, excludes and values; whether
+    // the values are drawn again, and counted by the last input.
+    let (primes, n_exclude, replace, n, counted) = match op {
+        VecOp::SequencePick { n_exclude } => (false, n_exclude as usize, true, 1, false),
+        VecOp::Draws {
+            dist:
+                Dist::Sequence {
+                    replace,
+                    avoid: crate::program::Avoid::Nothing,
+                    ..
+                },
+            n,
+            n_exclude,
+            counted,
+        } => (false, n_exclude as usize, replace, n as usize, counted),
+        VecOp::Draws {
+            dist:
+                Dist::Primes {
+                    replace,
+                    avoid: crate::program::Avoid::Nothing,
+                    ..
+                },
+            n,
+            n_exclude,
+            counted,
+        } => (true, n_exclude as usize, replace, n as usize, counted),
+        _ => return None,
+    };
+    let n_params = if primes { 2 } else { 3 };
+    // No combination avoided: the parameters, the excludes and the count.
+    if ports.len() != 1 + n_params + n_exclude + usize::from(counted) {
+        return None;
+    }
+    let roots = &ports[1..];
+    k.every_combination(roots, |vals| {
+        let need = if counted {
+            let count = vals[vals.len() - 1];
+            if !(count.fract() == 0.0 && (0.0..=n as f64).contains(&count)) {
+                return false;
+            }
+            if replace { count.min(1.0) } else { count }
+        } else if replace {
+            1.0
+        } else {
+            n as f64
+        };
+        if need == 0.0 {
+            return true;
+        }
+        let excludes = &vals[n_params..n_params + n_exclude];
+        if excludes.iter().any(|x| !x.is_finite()) {
+            return false;
+        }
+        let hits = |values: &mut dyn Iterator<Item = f64>| {
+            let mut left = 0.0;
+            for v in values {
+                if !excludes
+                    .iter()
+                    .any(|x| (v - x).abs() <= 1e-10 * x.abs().max(1.0))
+                {
+                    left += 1.0;
+                }
+            }
+            left
+        };
+        if primes {
+            let (f, to) = (vals[0], vals[1]);
+            match primes_between(f, to) {
+                Some(ps) => hits(&mut ps.into_iter().map(|p| p as f64)) >= need,
+                None => false,
+            }
+        } else {
+            let (f, s, to) = (vals[0], vals[1], vals[2]);
+            if !(f.is_finite() && s.is_finite() && to.is_finite()) || s == 0.0 {
+                return false;
+            }
+            let count = sequence_count(f, s, to);
+            if count < need {
+                return false;
+            }
+            // Each exclude takes off at most one value.
+            let mut hit: Vec<u64> = Vec::new();
+            for &x in excludes {
+                if let Some(i) = sequence_index(f, s, count, x)
+                    && !hit.contains(&i)
+                {
+                    hit.push(i);
+                }
+            }
+            count - hit.len() as f64 >= need
+        }
+    })
+}
+
 /// Primes drawn from `from` to `to` less the excludes: the range within
 /// what a draw sieves, and holding `need` primes for every value the
 /// parameters can take.
@@ -1841,7 +1982,12 @@ fn check_select(
     }
     let port = g.port(t, e, pi);
     constant_param(k, c, "select", node, "numToSelect", port)?;
-    let r = k.range(port);
+    // One the ranges taken one by one can't tell, the values it takes over
+    // every combination of what it reads (CHOICES-2.5, #5395).
+    let r = match k.range(port) {
+        Range::Top => k.range_over_combinations(port).unwrap_or(Range::Top),
+        r => r,
+    };
     let domain = |reason: String, left| Error::ChoiceDomain {
         tag: "select".into(),
         reason,
