@@ -36,6 +36,10 @@ spec! {
                   <slider name="s" from="$f" initialValue="4"><label>s</label></slider>
                   <slider name="t" to="$b" initialValue="4"><label>t</label></slider>
                   <slider name="u" step="$st" initialValue="4"><label>u</label></slider>"#;
+        // Each an info at load, and at s and t that a reader can put
+        // `from` above `to` (slider.md, DIAGNOSTICS-2.9, #4270, #4261).
+        diagnostics["cells-setting-default", "cells-slider-reader-can-empty",
+            "cells-setting-default", "cells-slider-reader-can-empty", "cells-setting-default"]
         expect { "s.value" = 4, "s.from" = 0, "t.value" = 4, "t.to" = 10, "u.value" = 4, "u.step" = 1 }
         request { "b.expr" = "3" }
         expect { "t.value" = 3, "t.to" = 3 }

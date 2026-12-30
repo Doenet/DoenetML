@@ -4186,6 +4186,11 @@ attribute-unsupported =
 slider-range-empty =
     This `<slider>` takes no value: its `from`, { $from }, is above its `to`, { $to }.
 
+# A slider whose `from` or `to` a reader enters, which they can make
+# `from` above `to`: an info at load (DIAGNOSTICS-2.9).
+slider-reader-can-empty =
+    A reader can make this `<slider>`'s `from` greater than its `to`: while it is, the slider takes no other value and stays at its `from`.
+
 clamp-number-range-empty =
     No value is in the range of this `<clampNumber>`: its `lowerValue`, { $lower }, is above its `upperValue`, { $upper }.
 

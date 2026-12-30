@@ -590,6 +590,7 @@ export const CELLS_DIAGNOSTIC_CODES = {
     "cells-setting-default": "attribute-default-while-unusable",
     "cells-side-by-side-not-a-block": "side-by-side-child-not-a-block",
     "cells-slider-empty-range": "slider-range-empty",
+    "cells-slider-reader-can-empty": "slider-reader-can-empty",
     "cells-spreadsheet-cell-displaced": "spreadsheet-cell-displaced",
     "cells-style-definitions-not-needed": "style-definitions-not-needed",
     "cells-target-no-place": "search-sorted-target-not-a-number",
