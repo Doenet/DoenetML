@@ -3686,10 +3686,12 @@ makes, why an extend can't change it, and what to write instead.
   a `<point>`, `<line>`, `<matrix>`, `<function>`, `<answer>`, `<m>`, …): children written inside
   its extend are an error, which suggests a new tag holding the reference (`<math>$m+1</math>`) or a
   `copy`.
-- **An `<angle>`'s measure is what it holds:** `radians` or `degrees` on its extend is an error at the
-  attribute, whatever its value, even the source's; the message suggests `inDegrees`, which changes how
-  the measure is shown, or a `copy`, a new angle (`angle.extend`; decided on #3250). This is for angles
-  only: a coordinate on an extend of a `<point>`, and the like, replace the source's (REFERENCES-1.5).
+- **An `<angle>`'s measure is what it holds:** `radians` or `degrees` on an `<angle>` that extends another,
+  or anything else with a value (a `<math>`, a number), is an error at the attribute, whatever its value,
+  even the source's; an empty one is read as not written, with a warning (DIAGNOSTICS-2.8). The message
+  suggests `inDegrees`, which changes how the measure is shown, or a `copy`, a new angle (`angle.extend`;
+  decided on #3250). This is for angles only: a coordinate on an extend of a `<point>`, and the like,
+  replace the source's (REFERENCES-1.5).
 - **A starting value on an extend of an input is ignored**, with a warning at the attribute: the
   extend holds what its source holds. Starting values are `prefill`, `prefillLatex` and
   `bindValueTo`, a `<slider>`'s `initialValue` and a `<choiceInput>`'s `preselectChoice`. An input

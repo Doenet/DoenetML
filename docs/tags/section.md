@@ -235,17 +235,20 @@ expect:
 
 ### section.as-list: `asList` lays a section's sections out as a list
 
-**Statement.** A section with `asList`, which a `<problems>` is, shows the sections and problems in it
-as the items of a list, with its title, its `<introduction>` and its `<conclusion>`. One that a
-`<group>`, a `<repeat>`, a `<select>` or a `<conditionalContent>` puts there is an item too, and so is
-one in a `<page>` or a `<cascade>` there (PROPERTIES-2.2). Other content in it isn't drawn, with a
-warning at it (DIAGNOSTICS-2.1), such as a paragraph, a graph, a list, a math or a reference to one; for
-loose text, the warning is at the tag it is in. That holds on a `<page>` there too (page.transparent).
-A tag that may stand in any section and never draws there has no warning: a `<setup>`, a
-`<styleDefinition>`, a `<variantControl>`, an action that something triggers. Not stated yet: whether an
-`<aside>`, a `<proof>` or an `<objectives>` in the list is an item, what becomes of a paragraph in a
-`<cascade>` there, and whether content that is hidden anyway has the warning. `asList` is the
-section's own attribute, not the one `displayWithCommas` replaced (LISTS-1.1), and gives no warning.
+**Statement.** A section with `asList`, which a `<problems>` is, shows the sections and problems in
+it as the items of a list, with its title, its `<introduction>` and its `<conclusion>`. Another
+titled block, such as an `<aside>`, a `<definition>` or an `<objectives>`, is an item too, numbered
+with the problems (PROPERTIES-2.2). So is a section or a block that a `<group>`, a `<repeat>`, a
+`<select>` or a `<conditionalContent>` puts there, or one in a `<page>` or a `<cascade>` there.
+Other content in it isn't drawn, with a warning at it (DIAGNOSTICS-2.1), such as a paragraph, a
+graph, a list, a math or a reference to one; for loose text, the warning is at the tag it is in.
+That holds on a `<page>` (page.transparent) and in a `<cascade>` there too, and for content that is
+hidden anyway: the warning doesn't depend on `hide`. A tag that may stand in any section and never
+draws there has no warning: a `<setup>`, a `<styleDefinition>`, a `<variantControl>`, an action that
+something triggers. Not stated yet: whether a `<proof>` in the list is a numbered item, and whether
+content in a `<cascade>` that isn't drawn still holds back the step after it, as an answer in it
+would. `asList` is the section's own attribute, not the one `displayWithCommas` replaced
+(LISTS-1.1), and gives no warning.
 
 ```yaml case
 name: a list of problems shows its introduction and its conclusion
@@ -351,6 +354,87 @@ expectedFailures:
         fails:
             - 'no warning at "<section name=\"t\" asList>loose<section><p>a</p></section></section>"'
             - 'unexpected warning doenet-w0108 at "asList"'
+```
+
+```yaml case
+name: an aside in a list of problems is a numbered item, which opens
+principle: PROPERTIES-2.2
+doenetML: <problems name="s"><problem><p>a</p></problem><aside name="w"><title>T</title><p>h</p></aside><problem name="z"><p>b</p></problem></problems>
+expect: { showsOf: [{ name: s, shows: a T b }], renders: { w: { heading: "2. T" }, z: { heading: "3." } } }
+steps:
+    - { do: open, name: w, expect: { showsOf: [{ name: s, shows: a T h b }] } }
+expectedFailures:
+    cells:
+        ref: "#5657, #4091"
+        reason: "the aside is not drawn, and an item has no number"
+        fails:
+            - 's shows'
+            - 'renders w'
+            - 'renders z: heading'
+            - 'step 1'
+```
+
+```yaml case
+name: a definition, an example, a theorem, a note and an objectives in a list are items, counted with its problems
+principle: PROPERTIES-2.2
+doenetML: |
+    <problems name="s"><definition><p>d</p></definition><example><p>e</p></example><theorem><p>t</p></theorem><note><p>n</p></note><objectives><p>o</p></objectives><problem name="z"><p>a</p></problem></problems>
+    <p name="p">$z.sectionNumber</p>
+expect: { showsOf: [{ name: s, shows: d e t n o a }, { name: p, shows: "6" }] }
+```
+
+```yaml case
+name: a paragraph and a math in a cascade in a list aren't drawn, with a warning at each
+principle: DIAGNOSTICS-2.1
+doenetML: <problems name="s"><cascade><p>q</p><problem><p>a</p></problem><math>x</math></cascade></problems>
+expect:
+    showsOf: [{ name: s, shows: a }]
+    diagnostics:
+        - { level: warning, marks: '<p>q</p>' }
+        - { level: warning, marks: '<math>x</math>' }
+expectedFailures:
+    js:
+        ref: "#5558"
+        reason: "no warning at what is left out"
+        fails:
+            - 'no warning at "<p>q</p>"'
+            - 'no warning at "<math>x</math>"'
+    cells:
+        ref: "#5658, #5558"
+        reason: "what should be left out is drawn, with no warning"
+        fails:
+            - 's shows'
+            - 'no warning at "<p>q</p>"'
+            - 'no warning at "<math>x</math>"'
+```
+
+```yaml case
+name: hidden content beside the problems of a list has the warning too, whether hide is written or comes from a value
+principle: DIAGNOSTICS-2.1
+doenetML: |
+    <setup><boolean name="b">true</boolean></setup>
+    <problems name="s"><p hide>h</p><graph hide><point>(1,2)</point></graph><problem><p>a</p></problem><p hide="$b">k</p></problems>
+expect:
+    showsOf: [{ name: s, shows: a }]
+    diagnostics:
+        - { level: warning, marks: '<p hide>h</p>' }
+        - { level: warning, marks: '<graph hide><point>(1,2)</point></graph>' }
+        - { level: warning, marks: '<p hide="$b">k</p>' }
+expectedFailures:
+    js:
+        ref: "#5558"
+        reason: "no warning at what is left out"
+        fails:
+            - 'no warning at "<p hide>h</p>"'
+            - 'no warning at "<graph hide><point>(1,2)</point></graph>"'
+            - 'no warning at "<p hide=\"$b\">k</p>"'
+    cells:
+        ref: "#5558"
+        reason: "no warning at what is left out"
+        fails:
+            - 'no warning at "<p hide>h</p>"'
+            - 'no warning at "<graph hide><point>(1,2)</point></graph>"'
+            - 'no warning at "<p hide=\"$b\">k</p>"'
 ```
 
 ```yaml case

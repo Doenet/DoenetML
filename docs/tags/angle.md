@@ -80,11 +80,15 @@ expect:
 
 **Statement.** An extend of an angle is the same angle again, so `radians` or `degrees` on it is an
 error at the attribute, whatever its value, even the source's, with the error box in place of the
-angle (REFERENCES-1.9); an empty one is an open item, below. The message names the source, and suggests `inDegrees`, which says how the
-measure is shown, or a `copy`, for an angle with a measure of its own. `inDegrees`, the display
-settings, a style and a label may be written on an extend. A measure written on a copy, in
-`radians`, in `degrees` or as content, replaces one its source is written with, in whichever way,
-with no warning (COPIES-1.10, COPIES-2.3).
+angle (REFERENCES-1.9). It is the same error on an `<angle>` that extends anything else with a
+value, such as a `<math>` or a number: the angle takes its measure from its source. An empty one is
+read as not written, with a warning, as on any angle (angle.empty-attribute). The message names the
+source, and suggests `inDegrees`, which says how the measure is shown, or a `copy`, for an angle
+with a measure of its own. `inDegrees`, the display settings, a style and a label may be written on
+an extend. A measure written on a copy, in `radians`, in `degrees` or as content, replaces one its
+source is written with, in whichever way, with no warning (COPIES-1.10, COPIES-2.3). On a copy of an
+angle made by points or lines it is used too, turned from the first side they give
+(angle.partly-placed), with no warning at a point or a line that the copy then doesn't use.
 
 ```yaml case
 name: a measure written on an extend is an error at it, in either unit, over a source written in radians, in degrees, as content or by points
@@ -254,6 +258,77 @@ expectedFailures:
             - '$a2.degrees is'
             - '$a3.degrees is'
             - '$b3.degrees is'
+```
+
+```yaml case
+name: a measure on an angle that extends a math, a number or a coordinate is the same error
+principle: REFERENCES-1.9
+doenetML: |
+    <setup><math name="m">pi/3</math><number name="n">2</number><point name="P">(3,4)</point></setup>
+    <p name="p"><angle extend="$m" degrees="11"/>|<angle extend="$n" radians="1"/>|<angle extend="$P.x" degrees="12"/></p>
+expect:
+    showsOf: [{ name: p, shows: "⟦⟧|⟦⟧|⟦⟧" }]
+    diagnostics:
+        - { level: error, marks: 'degrees="11"', quotes: ["$m", inDegrees, copy] }
+        - { level: error, marks: 'radians="1"', quotes: ["$n", inDegrees, copy] }
+        - { level: error, marks: 'degrees="12"', quotes: ["$P.x", inDegrees, copy] }
+expectedFailures:
+    js:
+        ref: "#5635"
+        reason: "no error, and the measure is ignored"
+        fails:
+            - 'p shows'
+            - 'no error at "degrees=\"11\""'
+            - 'no error at "radians=\"1\""'
+            - 'no error at "degrees=\"12\""'
+    cells:
+        ref: "#5635"
+        reason: "no error, and the measure is used"
+        fails:
+            - 'p shows'
+            - 'no error at "degrees=\"11\""'
+            - 'no error at "radians=\"1\""'
+            - 'no error at "degrees=\"12\""'
+```
+
+```yaml case
+name: an empty radians or degrees on an extend is read as not written, with a warning
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <setup><angle name="a" radians="pi/3"/><angle name="b" degrees="60"/></setup>
+    <p name="p"><angle extend="$a" degrees=""/>|<angle extend="$b" radians=""/></p>
+expect:
+    showsOf: [{ name: p, shows: '\frac{\pi}{3}|\frac{\pi}{3}' }]
+    diagnostics: [{ level: warning, marks: 'degrees=""' }, { level: warning, marks: 'radians=""' }]
+expectedFailures:
+    js:
+        ref: "#4169"
+        reason: "read as a blank, with no warning"
+        fails:
+            - 'p shows'
+            - 'no warning at "degrees=\"\""'
+            - 'no warning at "radians=\"\""'
+```
+
+```yaml case
+name: a measure on a copy of an angle made by points or lines is used, turned from its first side, with no warning
+principle: COPIES-1.9
+doenetML: |
+    <graph>
+      <angle name="a" through="(1,1) (0,0) (-1,1)"/><line name="k" through="(0,0) (1,1)"/><line name="l" through="(0,0) (-1,1)"/><angle name="b" betweenLines="$k $l"/>
+      <angle name="ac" copy="$a" degrees="30"/><angle name="bc" copy="$b" radians="pi/6"/>
+    </graph>
+expect:
+    references: [{ ref: $a.degrees, value: 90 }, { ref: $b.degrees, value: 90 }, { ref: $ac.degrees, value: 30 }, { ref: $bc.degrees, value: 30 }]
+    renders: { a: { arc: [45, 135] }, b: { arc: [45, 135] }, ac: { arc: [45, 75] }, bc: { arc: [45, 75] } }
+    diagnostics: []
+expectedFailures:
+    js:
+        ref: "#5544"
+        reason: "drawn as the points or the lines give it, though its measure is right"
+        fails:
+            - 'renders ac: arc'
+            - 'renders bc: arc'
 ```
 
 ### angle.no-measure: an angle whose measure nothing gives is blank
@@ -1822,13 +1897,6 @@ expectedFailures:
 
 ## Open items
 
-- **Points or lines on an extend of an angle made by points or lines**: they replace its source's
-  (REFERENCES-1.5) on both cores, and so change its measure, which `radians` and `degrees` can't
-  (angle.extend). Whether they may isn't stated.
-- **A measure on an angle that extends something else** (`<angle extend="$m" degrees="30"/>` of a
-  `<math>`): whether it is an error too isn't stated. The JavaScript core ignores it, and the cells core
-  uses it, with no diagnostic on either.
-- **A measure on a copy of an angle made by points or lines**: both cores use the measure. Whether what the
-  copy then leaves unused (a third point, a second line) has a warning (angle.overspecified) isn't stated.
-- **An empty `radians` or `degrees` on an extend**: whether it is the error too isn't stated. Elsewhere, an
-  empty one is read as not written, with a warning (angle.empty-attribute).
+- **Points, lines or `chooseReflexAngle` on an extend of an angle made by points or lines**: points and
+  lines replace its source's (REFERENCES-1.5) on both cores, and so change its measure, which `radians`
+  and `degrees` can't (angle.extend). Whether they may, and whether `chooseReflexAngle` may, isn't stated.
