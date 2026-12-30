@@ -5840,13 +5840,6 @@ expect: { shows: x x }
 name: a list from a group of several is one item, the group
 doenetML: <group name="g"><math>1</math><math>x</math></group><p><list name="l" extend="$g"/></p><p>$l.numItems</p>
 expect: { shows: "1 x 1 x 1" }
-expectedFailures:
-    cells:
-        ref: "#5160"
-        reason: "a group of several is its children, not one item"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0065 at "<list name=\"l\" extend=\"$g\"/>"'
 ```
 
 ```yaml case

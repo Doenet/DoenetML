@@ -35,11 +35,10 @@ fn a_repeats_hide_follows_a_reference() {
 }
 
 /// `<repeat for="$g">` over a `<group>` holding several components: one
-/// item (REPEATS-2.1), which this core doesn't make of values yet, so a
-/// refusal at each repeat, never the group iterated component by component
-/// (#3825).
+/// item (REPEATS-2.1, #4057), never the group iterated component by
+/// component (#3825); a `<math>` can't read that item, a warning there.
 #[test]
-fn a_repeat_over_a_group_of_several_is_refused() {
+fn a_repeat_over_a_group_of_several_is_one_item() {
     let doc = load(
         r#"
 <math name="a">3</math><math name="b">1</math>
@@ -54,5 +53,7 @@ fn a_repeat_over_a_group_of_several_is_refused() {
     )
     .unwrap();
     let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
-    assert_eq!(codes, ["cells-unsupported", "cells-unsupported"]);
+    assert_eq!(codes, ["doenet-w0203"]);
+    assert_eq!(text(&doc, "p1"), "(1, ＿)");
+    assert_eq!(text(&doc, "p2"), "-105");
 }

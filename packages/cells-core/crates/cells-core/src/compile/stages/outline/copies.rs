@@ -2557,8 +2557,7 @@ impl Outlining<'_> {
             for e in ElemId::below(self.outlined(t).elems.len()) {
                 let el = &self.outlined(t).elems[e.index()];
                 let (node, scope) = (el.node, el.name_scope);
-                if !el.copy.unlinked()
-                    || el.extend.is_some()
+                if el.extend.is_some()
                     || node == NodeId::NONE
                     || d.kind(node) != NodeKind::Element
                     || d.str(node) != "list"
@@ -2575,12 +2574,69 @@ impl Outlining<'_> {
                 let planned = self.ar.refs.len();
                 let made = Reader::new(d, &self.settled)
                     .plan_ref_naming(&mut self.ar, t, scope, m)
-                    .is_ok_and(|p| self.list_copy_of_a_repeat(t, e, p));
+                    .is_ok_and(|p| {
+                        self.list_copy_of_a_repeat(t, e, p) || self.list_of_a_group(t, e, p)
+                    });
                 if !made {
                     self.ar.truncate_refs(planned);
                 }
             }
         }
+    }
+
+    /// Whether element `e` of template `t` is a `<list>` written with no
+    /// content whose `extend`, `copy` or `copyWithState` reference `p`
+    /// names a `<group>` of several: made the list holding that group,
+    /// one item (LISTS-2.5, #5160), as `<list><group>…</group></list>` is.
+    fn list_of_a_group(&mut self, t: TemplateId, e: ElemId, p: RefId) -> bool {
+        let d = self.dast;
+        let el = &self.outlined(t).elems[e.index()];
+        let (node, copy) = (el.node, el.copy);
+        // A typed list holds values of its type: a group of several is
+        // an error there (COPIES-2.2).
+        if el.cloned
+            || d.attr_peek(node, "type").is_some()
+            || !d.children(node).iter().all(|&k| match d.kind(k) {
+                NodeKind::Text => d.str(k).trim().is_empty(),
+                NodeKind::Other => true,
+                _ => false,
+            })
+        {
+            return false;
+        }
+        let plan = &self.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return false;
+        }
+        let Some((gt, ge)) = self.rd().static_target(&self.ar, t, p) else {
+            return false;
+        };
+        if self.outlined(gt).elems[ge.index()].cloned || !self.group_of_several(gt, ge) {
+            return false;
+        }
+        let ty = self.outlined(gt).elems[ge.index()].component_type;
+        let x = self.add_synthetic(t, ty, StrId::NONE);
+        {
+            let row = &mut self.outlined_mut(t).elems[x.index()];
+            row.extend = Some(p);
+            row.copy = copy;
+            row.cloned = true;
+            row.clones_pending = true;
+        }
+        record_read(&mut self.work.reads, t, x, p);
+        self.container_copies.push((t, x));
+        {
+            let own = ComponentType::from_tag(d.str(node));
+            let row = &mut self.outlined_mut(t).elems[e.index()];
+            row.children = vec![Child::Elem(x)];
+            row.copy = CopyKind::Extend;
+            if let Some(own) = own {
+                (row.component_type, row.planned_as) = (own, own);
+            }
+        }
+        self.settled.pasted_lists.insert((t, e), x);
+        self.work.to_plan.push((t, x));
+        true
     }
 
     fn list_copy_of_a_repeat(&mut self, t: TemplateId, e: ElemId, p: RefId) -> bool {

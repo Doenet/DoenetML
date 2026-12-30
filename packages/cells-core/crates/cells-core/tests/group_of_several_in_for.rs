@@ -1,7 +1,7 @@
 //! A `<group>` in a repeat's `for` that holds several components is one
-//! item (REPEATS-2.1), which this core doesn't make of values yet: a loud
-//! refusal at the repeat, never the group iterated component by component
-//! (#3825). One holding one component stands for it.
+//! item (REPEATS-2.1, #4057), its components shown together, never the
+//! group iterated component by component (#3825). One holding one
+//! component stands for it.
 
 use cells_core::DiagnosticKind;
 use cells_core::testing::test_utils::load;
@@ -14,16 +14,22 @@ fn errors(doc: &cells_core::Document) -> Vec<&'static str> {
 }
 
 #[test]
-fn a_group_of_several_values_in_for_is_refused() {
-    for src in [
-        r#"<group name="h"><text>a</text><text>b</text><text>c</text></group><p name="p"><repeat for="$h" valueName="v">[$v]</repeat></p>"#,
-        r#"<group name="h"><group><math>1</math><math>2</math></group><math>5</math></group><p name="p"><repeat for="$h" valueName="v">[$v]</repeat></p>"#,
+fn a_group_of_several_values_in_for_is_one_item() {
+    for (src, shown) in [
+        (
+            r#"<group name="h"><text>a</text><text>b</text><text>c</text></group><p name="p"><repeat for="$h" valueName="v">[$v]</repeat></p>"#,
+            "[abc]",
+        ),
+        (
+            r#"<group name="h"><group><math>1</math><math>2</math></group><math>5</math></group><p name="p"><repeat for="$h" valueName="v">[$v]</repeat></p>"#,
+            "[125]",
+        ),
     ] {
         let doc = load(src).unwrap();
-        assert_eq!(errors(&doc), ["cells-unsupported"], "{src}");
-        assert!(
-            !doc.rendered_text(doc.resolve_path("p").unwrap())
-                .contains("[a]"),
+        assert!(errors(&doc).is_empty(), "{src}: {:?}", doc.diagnostics());
+        assert_eq!(
+            doc.rendered_text(doc.resolve_path("p").unwrap()),
+            shown,
             "{src}"
         );
     }

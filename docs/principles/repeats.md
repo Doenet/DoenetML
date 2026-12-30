@@ -1190,13 +1190,6 @@ expect: { shows: "3 3+1, x+1" }
 name: a group of several is one item
 doenetML: '<group name="g"><text>a</text><text>b</text></group><repeat for="$g" valueName="v"><p>item: $v</p></repeat>'
 expect: { shows: "ab item: ab" }
-expectedFailures:
-    cells:
-        ref: "#5160, #3825"
-        reason: "a group of several in for is refused at the repeat, not yet one item"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$g\" valueName=\"v\"><p>item: $v</p></repeat>"'
 ```
 
 ```yaml case
@@ -1418,13 +1411,6 @@ doenetML: |
     <p><repeat for="$h" valueName="v" indexName="i">[$i: $v]</repeat></p>
     <p><repeat for="$nested" valueName="v">[$v]</repeat></p>
 expect: { shows: "[1: (1,2)3] [125]" }
-expectedFailures:
-    cells:
-        ref: "#3825"
-        reason: "a group holding a group, of values, is refused at the repeat, not yet one item (parked on #4057)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$nested\" valueName=\"v\">[$v]</repeat>"'
 ```
 
 ```yaml case

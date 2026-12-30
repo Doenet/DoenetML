@@ -311,14 +311,13 @@ impl Outlining<'_> {
             let content = whole && {
                 let el = &self.outlined(rt).elems[re.index()];
                 if is_plain_group(el) {
-                    let mut items = Vec::new();
+                    // A group of several is one item, whatever its
+                    // components (REPEATS-2.1, #4057).
                     self.group_of_one_repeat(rt, re).is_none()
                         && !matches!(
                             self.group_shape(rt, re),
                             GroupShape::Empty | GroupShape::One
                         )
-                        && !(self.group_item_kinds(rt, re, &mut items)
-                            && value_kind(&items).is_some())
                 } else {
                     matches!(el.body, Body::Plain)
                         && ty.def().list.is_none()
@@ -1200,6 +1199,15 @@ impl Outlining<'_> {
             crate::compile::read::record_read(&mut self.work.reads, t, e, q);
         }
         crate::components::types::join(&found)
+    }
+
+    /// Whether element `g` of template `t` is a `<group>` holding several
+    /// components, so one item (REPEATS-2.1, LISTS-2.5, #4057): not one
+    /// holding a repeat alone, which stands for the repeat.
+    pub(super) fn group_of_several(&self, t: TemplateId, g: ElemId) -> bool {
+        is_plain_group(&self.outlined(t).elems[g.index()])
+            && self.group_of_one_repeat(t, g).is_none()
+            && matches!(self.group_shape(t, g), GroupShape::Several)
     }
 
     /// What `<group>` `g` of template `t` holds, beside blank text and a
