@@ -8144,7 +8144,8 @@ with special cases in every list, operator and answer.
 
 **Related.** LISTS-1.8, LISTS-2.9, VALUES-1.4, ANSWERS-1.8, INTERACTION-1.7, DIAGNOSTICS-2.2.
 
-**Status.** Known violations: #3311 (both cores: a type mismatch is a warning, and one value compared
+**Status.** Known violations: #5832 (the cells core: `assumptions` with a comma is read as several),
+#3311 (both cores: a type mismatch is a warning, and one value compared
 with or ordered against a list of several gets no diagnostic, both with no error box), #5719 (the
 cells core: `or` with `matchPartial` gives full credit as soon as a part earns some), #5720 (the
 cells core: one value isn't ordered against a sequence of one whose length comes from a value), #3949

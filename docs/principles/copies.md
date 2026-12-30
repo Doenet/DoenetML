@@ -4097,7 +4097,9 @@ the component gathered: a copy of it keeps everything its source wrote, `styleNu
 
 **Related.** COPIES-1.7, COPIES-2.1, PROPERTIES-1.1, LISTS-1.4.
 
-**Status.** Known violation: #5241 (the cells core: a copy of an entry of a `<collect>` loses what
+**Status.** Known violations: #5858 (the cells core: a copy of an entry an index names nothing for follows the
+index),
+#5241 (the cells core: a copy of an entry of a `<collect>` loses what
 its source wrote).
 
 **Cases.**

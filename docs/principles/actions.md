@@ -1297,7 +1297,9 @@ reader's entry is (INTERACTION-1.1).
 **Related.** TYPES-1.1, TYPES-2.3, REFERENCES-1.3, REFERENCES-2.2, ACTIONS-1.4, INTERACTION-1.1,
 DIAGNOSTICS-1.2.
 
-**Status.** Known violations: #2706 (a `<choiceInput>` target is ignored, and the targets the load
+**Status.** Known violations: #5830 (the cells core: a value with a comma for a list a conditional shows is
+refused), #5831 (both cores: a value with a comma for a math),
+#2706 (a `<choiceInput>` target is ignored, and the targets the load
 doesn't read yet: a `<collect>`, a `<sequence>`, a wrapper made by `extend` or `copy`), #2825 (the
 errors show no error box), #4120 (the JavaScript core: a literal `newValue` the target can't hold is
 a warning at load, `w0203`, not an error, and the `<updateValue>` a button; one reference of a type

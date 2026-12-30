@@ -219,7 +219,7 @@ expect: { showsOf: [{ name: p, shows: "＿ ＿ 0 \\sin(10 y)|＿ 0 0 \\sin(10 y)
 
 ```yaml case
 # Pinning: no principle decides what a formula gives at a pole or at infinity. Both cores agree.
-name: at a pole the value is ∞ or -∞, by the sign of the factors as written, and at ∞ it is what the formula nears, or NaN for a sine
+name: at a pole the value is ∞ or -∞, by the sign of the factors as written, and at ∞ 1/x is 0, x^3 is ∞ and a sine is NaN
 doenetML: |
     <setup><function name="a" symbolic="false">1/x</function><function name="b" symbolic="false">1/(-x)</function><function name="c" symbolic="false">1/(x(x-1))</function><function name="d" symbolic="false">x^3</function><function name="s" symbolic="false">sin(x)</function><function name="e">1/x</function></setup>
     <p name="p">$$a(0) $$b(0) $$c(0) $$c(1) $$e(0)|<evaluate function="$a" input="0" forceSymbolic simplify/> <evaluate function="$b" input="0" forceSymbolic simplify/></p>

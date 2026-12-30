@@ -4328,7 +4328,8 @@ from a reader.
 
 **Related.** DIAGNOSTICS-1.2, DIAGNOSTICS-2.4, VALUES-1.2, NAMES-1.7.
 
-**Status.** Known violations: #2857 (an error other than `e0104`–`e0106` inside a `<math>` makes the
+**Status.** Known violations: #5833 (the cells core: a point in error is drawn in a graph as a number),
+#2857 (an error other than `e0104`–`e0106` inside a `<math>` makes the
 whole tag the error: `<math>1 + <bogus/></math>` is one error box; a `<bogus/>` in a graph's
 `<annotations>` or `<legend>`), #2854 (cycles the load check misses hang or overflow), #3071 (a
 cycle after an update, or one where no composite can be singled out, still stops the document),

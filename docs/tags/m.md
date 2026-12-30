@@ -23,7 +23,8 @@ viewer draws an embedded input is its renderer's, which no case reads.
 its commas, which in an `<m>` are LaTeX, not lists (`<intComma>` included). `$m.latex` is the LaTeX
 it draws, and `$m.text` its text, for LaTeX that reads as a math. What `$m.text` is for LaTeX that
 doesn't read as a math is open. `$m.latex` can be set, by an action or an input bound to it, where the `<m>`
-holds only LaTeX written in it, or nothing; where it holds a reference, an input or a tag it can't.
+holds only LaTeX written in it, or nothing; where it holds a reference or an input beside LaTeX, it can't.
+Whether that of an `<m>` holding one reference alone, or of an `<me>`, can be set isn't stated.
 
 ```yaml case
 name: an m draws its LaTeX commands and commas as written

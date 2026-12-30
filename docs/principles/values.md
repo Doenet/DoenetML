@@ -1217,7 +1217,9 @@ two-valued boolean keeps every "not answered yet" condition simple.
 
 **Related.** VALUES-1.2, VALUES-2.4, VALUES-2.5, ANSWERS-1.2, ANSWERS-1.9.
 
-**Status.** Known violations: #2830 (`∋`, `⊆`, `⊇` and their negations aren't evaluated), #3509 (the JavaScript core gives no
+**Status.** Known violations: #5864 (the JavaScript core: a boolean made from an entry that isn't there takes a
+change),
+#2830 (`∋`, `⊆`, `⊇` and their negations aren't evaluated), #3509 (the JavaScript core gives no
 warning at a math that doesn't parse).
 
 **Cases.**
@@ -1566,7 +1568,9 @@ hiding it behind a value: `0 × ＿` is `＿`. A math can hold the blank as a pa
 
 **Related.** VALUES-1.2, VALUES-2.5, VALUES-2.6, LISTS-1.2.
 
-**Status.** Known violations: #3210 (the JavaScript core shows `NaN` for a number computed from a
+**Status.** Known violations: #5868 (both cores: a point whose content is a tuple plus a blank), #5871 (the cells
+core: the vertex of a parabola with `a` 0),
+#3210 (the JavaScript core shows `NaN` for a number computed from a
 blank input or entry, for a number list's blank entry and `<sum>`, and for `<number
 extend="$P.z"/>`), #3949 and #5180 (no info at load at `$P.z` of a point whose dimension can
 change), #4448 (the JavaScript core gives an empty text for the value of a text choice no longer
