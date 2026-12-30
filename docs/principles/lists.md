@@ -3092,7 +3092,7 @@ expectedFailures:
             - 'unexpected warning doenet-w0200 at "$c.text"'
     cells:
         ref: "#4378"
-        reason: "past the end of the results, an entry's displayDigits shows its default, and its hidden and isNumber are false, not a blank; a sum of a repeat over the results is rounded by their digits"
+        reason: "past the end of the results, an entry's fixed and isNumber, and an entry of sortIndices, keep a value, not a blank; a sum of a repeat over the results is rounded by their digits"
         fails:
             - "after step 4 (typeMath): shows"
 ```
@@ -6807,14 +6807,7 @@ expectedFailures:
         ref: "#3311, #3826, #3539"
         reason: "a warning, with no error box; a repeat of type text over a math with an item in error shows a box where the blank converts"
         fails:
-            - 'after the load: d2 shows'
-            - 'after the load: e shows'
-            - 'no error at "$k1"'
-            - 'no error at "$k2"'
-            - 'no error at "$k3"'
-            - 'unexpected warning doenet-w0203 at "$k1"'
-            - 'unexpected warning doenet-w0203 at "$k2"'
-            - 'unexpected warning doenet-w0203 at "$k3"'
+            - "after the load: d2 shows"
 ```
 
 
@@ -8942,17 +8935,7 @@ expectedFailures:
         ref: "#3311"
         reason: "a warning, with no error box"
         fails:
-            - 'after the load: shows'
-            - 'no error at "$bl"'
-            - 'no error at "$nl"'
-            - 'no error at "<list type=\"number\"/>"'
-            - 'no error at "<list/>"'
-            - 'no error at "$e"'
-            - 'unexpected warning doenet-w0203 at "$bl"'
-            - 'unexpected warning doenet-w0203 at "$nl"'
-            - 'unexpected warning doenet-w0203 at "<list type=\"number\"/>"'
-            - 'unexpected warning doenet-w0203 at "<list/>"'
-            - 'unexpected warning doenet-w0203 at "$e"'
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -9575,9 +9558,7 @@ expectedFailures:
         ref: "#3311, #5382"
         reason: "a warning, with no error box; the point is a blank"
         fails:
-            - 'after the load: p shows'
-            - 'no error at "$l"'
-            - 'unexpected warning doenet-w0203 at "$l"'
+            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -9666,7 +9647,7 @@ expectedFailures:
             - 'unexpected info doenet-i0054 at "$l1[2]"'
             - 'unexpected info doenet-i0054 at "$l2[2]"'
             - 'unexpected info doenet-i0054 at "$l3[2]"'
-            - 'unexpected info doenet-i0054 at "$l5[2]"'
+            - 'after the load: unexpected info doenet-i0054 at "$l5[2]"'
 ```
 
 ```yaml case

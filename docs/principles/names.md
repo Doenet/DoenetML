@@ -185,7 +185,7 @@ expectedFailures:
         reason: "the error is at name=\"a\""
         fails:
             - 'after the load: no error at "NAME=\"b\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "name=\"a\""'
+            - 'after the load: unexpected error cells-unsupported-attribute at "NAME=\"b\""'
 ```
 
 ```yaml case
@@ -295,11 +295,12 @@ expectedFailures:
         ref: "#5344, #5094"
         reason: "the value in another case is read where it comes first, the error is at the one that is read and names the other, and a copy written twice is an error at the whole tag"
         fails:
-            - 'after the load: p shows'
+            - "after the load: p shows"
             - 'after the load: no error at "xmin=\"-3\""'
             - 'after the load: no error at "Copy=\"$g.xMin\""'
             - 'after the load: unexpected error cells-unsupported-attribute at "xMin=\"1\""'
             - 'after the load: unexpected error cells-banned at "<math copy=\"$m\" Copy=\"$g.xMin\"/>"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "xmin=\"-3\""'
 ```
 
 ```yaml case
@@ -3698,9 +3699,7 @@ expectedFailures:
         ref: "#3311"
         reason: "a warning for the boolean, with no error box, and nothing for the number"
         fails:
-            - 'no error at "$viaBoolean"'
             - 'no error at "$viaNumber"'
-            - 'unexpected warning doenet-w0203 at "$viaBoolean"'
 ```
 
 ```yaml case
@@ -5132,9 +5131,7 @@ expectedFailures:
         reason: "each is another error, at the whole tag"
         fails:
             - 'after the load: no error at "$a.latex"'
-            - 'after the load: no error at "$c.selectedIndices"'
             - 'after the load: unexpected error cells-unsupported at "<mathInput name=\"a\" prefillLatex=\"$a.latex\"/>"'
-            - 'after the load: unexpected warning doenet-w0203 at "$c.selectedIndices"'
 ```
 
 ```yaml case
@@ -5183,9 +5180,7 @@ expectedFailures:
         ref: "#5149"
         reason: "a warning that a number is not a boolean, and no cycle"
         fails:
-            - 'after the load: no error at "$l[$i]"'
             - 'after the load: no error at "$i"'
-            - 'after the load: unexpected warning doenet-w0203 at "$l[$i]"'
 ```
 
 ```yaml case
@@ -5630,11 +5625,7 @@ expectedFailures:
         ref: "#5134"
         reason: "a ref and a graph written in themselves are a warning, and the description has a warning beside its error"
         fails:
-            - 'after the load: no error at "$c"'
-            - 'after the load: no error at "$d"'
             - 'after the load: unexpected warning doenet-w0107 at "$b"'
-            - 'after the load: unexpected warning doenet-w0203 at "$c"'
-            - 'after the load: unexpected warning doenet-w0203 at "$d"'
 ```
 
 ```yaml case
@@ -5949,18 +5940,14 @@ expectedFailures:
         ref: "#3311, #5187"
         reason: "a warning, with no error box; a line in a label is a blank with a warning, not its equation"
         fails:
-            - 'after the load: renders l: label'
-            - 'after the load: renders m: label'
-            - 'after the load: renders n: label'
-            - 'after the load: renders c: label'
-            - 'after the load: renders d: label'
-            - 'no error at "$c"'
-            - 'no error at "$d2"'
-            - 'unexpected warning doenet-w0203 at "$l"'
-            - 'unexpected warning doenet-w0203 at "$m"'
-            - 'unexpected warning doenet-w0203 at "$n2"'
-            - 'unexpected warning doenet-w0203 at "$c"'
-            - 'unexpected warning doenet-w0203 at "$d2"'
+            - "after the load: renders l: label"
+            - "after the load: renders m: label"
+            - "after the load: renders n: label"
+            - "after the load: renders c: label"
+            - "after the load: renders d: label"
+            - 'after the load: unexpected error doenet-w0203 at "$l"'
+            - 'after the load: unexpected error doenet-w0203 at "$m"'
+            - 'after the load: unexpected error doenet-w0203 at "$n2"'
 ```
 
 ```yaml case
@@ -6172,8 +6159,7 @@ expectedFailures:
         ref: "#5518"
         reason: "a reference to a div named in an option is refused"
         fails:
-            - 'no error at "$w"'
-            - 'unexpected error cells-unsupported at "<label>$w</label>"'
+            - 'after the load: unexpected error doenet-w0203 at "$w"'
 ```
 
 ```yaml case
@@ -6288,14 +6274,12 @@ expectedFailures:
         fails:
             - 'no error at "$w1"'
             - 'no error at "$q1"'
-            - 'no error at "$c4"'
             - 'no error at "$w4"'
             - 'no error at "$v4"'
             - 'no error at "$q4"'
             - 'no error at "$c5"'
             - 'no error at "$w5"'
             - 'no error at "$q5"'
-            - 'unexpected warning doenet-w0203 at "$c4"'
 ```
 
 ```yaml case
@@ -6389,14 +6373,14 @@ expectedFailures:
         ref: "#5512"
         reason: "a type warning at the collect, and the points in the label are plain text"
         fails:
-            - 'after the load: renders a: label'
-            - 'after the load: renders b: label'
-            - 'after the load: renders e: label'
-            - 'after the load: renders k: label'
-            - 'unexpected warning doenet-w0203 at "$c"'
-            - 'unexpected warning doenet-w0203 at "$d"'
-            - 'unexpected warning doenet-w0203 at "$f"'
-            - 'unexpected warning doenet-w0203 at "$m"'
+            - "after the load: renders a: label"
+            - "after the load: renders b: label"
+            - "after the load: renders e: label"
+            - "after the load: renders k: label"
+            - 'after the load: unexpected error doenet-w0203 at "$c"'
+            - 'after the load: unexpected error doenet-w0203 at "$d"'
+            - 'after the load: unexpected error doenet-w0203 at "$f"'
+            - 'after the load: unexpected error doenet-w0203 at "$m"'
 ```
 
 ```yaml case
@@ -6490,18 +6474,16 @@ expectedFailures:
         ref: "#5515"
         reason: "a reference to an em in a text is a type warning and a blank"
         fails:
-            - 'after the load: p shows'
-            - 'after the load: renders b: label'
-            - 'after the load: q shows'
-            - 'after the load: renders d: label'
-            - 'after the load: renders k: label'
-            - 'unexpected warning doenet-w0203 at "$h"'
-            - 'unexpected warning doenet-w0203 at "$i"'
+            - "after the load: p shows"
+            - "after the load: renders b: label"
+            - "after the load: q shows"
+            - "after the load: renders d: label"
+            - "after the load: renders k: label"
             - 'no error at "$v"'
-            - 'no error at "$g"'
-            - 'unexpected warning doenet-w0203 at "$e"'
-            - 'unexpected warning doenet-w0203 at "$f"'
-            - 'unexpected warning doenet-w0203 at "$g"'
+            - 'after the load: unexpected error doenet-w0203 at "$e"'
+            - 'after the load: unexpected error doenet-w0203 at "$f"'
+            - 'after the load: unexpected error doenet-w0203 at "$h"'
+            - 'after the load: unexpected error doenet-w0203 at "$i"'
 ```
 
 ```yaml case
@@ -6527,8 +6509,8 @@ expectedFailures:
             - 'unexpected error doenet-e0005 at "$q"'
             - 'unexpected error doenet-e0005 at "$s"'
             - 'unexpected error doenet-e0005 at "$r"'
-            - 'unexpected warning doenet-w0203 at "$c"'
             - 'after the load: unexpected error doenet-e0005 at "$m"'
+            - 'after the load: unexpected error doenet-w0203 at "$c"'
 ```
 
 ## Tier 3
