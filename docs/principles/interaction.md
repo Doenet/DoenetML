@@ -49,8 +49,8 @@ the change (#3620). An input bound to nothing keeps what the reader enters, star
   written and says why, and offers both ways forward: bind to something that can change, or make the
   input `disabled` or `fixed` to only show the value. There is no warning when the input itself is
   `disabled` or `fixed`, written on it or inherited. A `<booleanInput>` bound to a type mix (a
-  `<number>` or a `<text>`, VALUES-1.4) can never write either, and its one warning is the type
-  mix's, at the reference (`$n`): there is no second warning at the input (#3623).
+  `<number>` or a `<text>`, VALUES-1.4) can never write either, and its one diagnostic is the type
+  mix's error, at the reference (`$n`): there is no warning at the input (#3623).
 - **An edit applies or snaps back, never half.** An entry the value can take only in part (another
   dimension, INTERACTION-1.6; another count, INTERACTION-1.7) snaps back whole, with no diagnostic:
   the reader's entry decided it, not the DoenetML.
@@ -62,8 +62,10 @@ the change (#3620). An input bound to nothing keeps what the reader enters, star
   it. An `<integer>` takes a number that isn't an integer rounded to the nearest integer, as it
   rounds its content, and the input shows it rounded. An entry is read as the value's content would
   be written: a `<textInput>` bound to a number takes `2/4` as `0.5`, and refuses an entry that
-  doesn't parse, and one in LaTeX, which is a math input's notation (#3624). A `<booleanInput>` bound
-  to a type mix (a `<number>`, VALUES-1.4) can't write it, so checking it snaps back (#3623).
+  doesn't parse, and one in LaTeX, which is a math input's notation (#3624). A `<booleanInput>` bound by its
+  content to a type mix (`<booleanInput>$n</booleanInput>` of a `<number>`, VALUES-1.4) is bound to a
+  blank and can't write it, so checking it snaps back (#3623). A `bindValueTo` that is one is read as
+  not written, so the input is bound to nothing.
 - **A math takes any math.** A `<math>` holding a number takes `x` typed into an input bound to it.
   A point's coordinate is a math, so it takes an entry that isn't a number as that math: `b` typed
   into an input bound to `$P.x` makes the point `(b, 2)`.

@@ -1936,7 +1936,7 @@ expectedFailures:
 
 ```yaml case
 principle: LISTS-1.7
-name: a list of points as a point's newValue is a blank, a warning at the reference and an error at load
+name: a list of points as a point's newValue is an error at load at the `<updateValue>`
 doenetML: |
     <point name="P">(1,2)</point>
     <list name="Qs" type="point">(1,2,3) (4,5,6)</list>
@@ -1944,15 +1944,20 @@ doenetML: |
 expect:
     shows: "(1, 2) (1, 2, 3), (4, 5, 6) ⟦⟧"
     diagnostics:
-        - { level: warning, marks: $Qs }
         - { level: error, marks: '<updateValue name="u" target="$P" newValue="$Qs"/>' }
 expectedFailures:
     js:
-        ref: "#4120"
-        reason: "no error at load: the click is refused with a warning"
+        ref: "#3311, #4120"
+        reason: "a warning, with no error box; no error at load: the click is refused with a warning"
         fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<updateValue name=\"u\" target=\"$P\" newValue=\"$Qs\"/>"'
+            - 'after the load: shows'
+            - 'no error at "<updateValue name=\"u\" target=\"$P\" newValue=\"$Qs\"/>"'
+            - 'unexpected warning doenet-w0203 at "$Qs"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'unexpected warning doenet-w0203 at "$Qs"'
 ```
 
 ```yaml case

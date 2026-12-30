@@ -493,7 +493,7 @@ An argument with no numerical value leaves the function as written: `min(x, 1)` 
 argument, so `sum(3 17)` is 51; a reference to a number or a math, and a `<number>` or `<math>`
 written there, is its value (VALUES-1.1, VALUES-1.5); a list given by reference gives its items,
 beside other arguments too (`sum(1, $l, 10)` of the list `3 1 2` is 17); and a `<group>` of
-several is a blank with a warning at the reference.
+several is a type mismatch, an error at the reference (LISTS-1.7).
 
 A `<number>` reads its content as a math does and evaluates it (VALUES-2.8), so it computes these
 functions with no `simplify`: `<number>mod(17, 3)</number>` is 2, and
@@ -939,27 +939,36 @@ expect:
 
 ```yaml case
 principle: LISTS-1.7
-name: a group of several given to a function in a math is a blank, with a warning, with asList too
+name: a group of several given to a function in a math is an error, with a blank there, with asList too
 doenetML: |
     <setup><group name="g"><number>3</number><number>17</number></group><group name="h" asList><number>3</number><number>17</number></group><number name="a">5</number></setup>
     <p><math>sum($g)</math>|<math simplify>max($g)</math>|<math>mean($a, $g)</math>|<math>min($h)</math></p>
 expect:
-    shows: '\operatorname{sum}(＿)|\operatorname{max}(＿)|\operatorname{mean}(5, ＿)|\operatorname{min}(＿)'
+    shows: '\operatorname{sum}(＿) ⟦⟧|\operatorname{max}(＿) ⟦⟧|\operatorname{mean}(5, ＿) ⟦⟧|\operatorname{min}(＿) ⟦⟧'
     diagnostics:
         - { level: warning, marks: asList }
-        - { level: warning, marks: $g, code: doenet-w0203 }
-        - { level: warning, marks: $g, code: doenet-w0203 }
-        - { level: warning, marks: $g, code: doenet-w0203 }
-        - { level: warning, marks: $h, code: doenet-w0203 }
+        - { level: error, marks: $g }
+        - { level: error, marks: $g }
+        - { level: error, marks: $g }
+        - { level: error, marks: $h }
 expectedFailures:
     js:
-        ref: "#2747, #2845"
-        reason: "a group is read as the product of its items, with asList as its items, and no warning"
+        ref: "#3311, #2747, #2845"
+        reason: "no error, and no error box; a group is read as the product of its items, with asList as its items, and no warning"
         fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "asList"'
-            - 'after the load: no warning at "$g"'
-            - 'after the load: no warning at "$h"'
+            - 'after the load: shows'
+            - 'no warning at "asList"'
+            - 'no error at "$g"'
+            - 'no error at "$h"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$g"'
+            - 'no error at "$h"'
+            - 'unexpected warning doenet-w0203 at "$g"'
+            - 'unexpected warning doenet-w0203 at "$h"'
 ```
 
 ```yaml case

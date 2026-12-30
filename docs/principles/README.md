@@ -233,8 +233,8 @@ A keyword in an attribute's value, such as `"full"` or `"true"`, can be written 
    the referent's current value written there. (VALUES-1.1) Every value a reference reaches has one
    type, decided from the DoenetML; what the reader enters, and saved state, never change it.
    (TYPES-1.1) A boolean is never read as a number, nor a number or a text as a boolean:
-   written where the other is wanted, it is a blank with a warning, and an error in an attribute
-   (`hide="1"`). (VALUES-1.4)
+   written where the other is wanted, it is an error, with a blank in its place, or an attribute read as
+   not written (`hide="1"`). (VALUES-1.4)
 10. An attribute is read in one of three ways:
    - plain text is parsed as the attribute's type;
    - exactly one reference *is* that reference, in both directions;

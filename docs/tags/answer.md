@@ -5009,29 +5009,39 @@ doenetML: |
     <answer name="a4"><award><when>true</when></award></answer>
     <p>$a1.creditAchieved $a2.creditAchieved $a3.creditAchieved $a4.creditAchieved</p>
 expect:
-    shows: "true true [answer] [answer] [answer] [answer] 0 0 0 0"
+    shows: "true true ⟦⟧ [answer] [answer] [answer] [answer] 0 0 0 0"
     diagnostics:
-        - { level: warning, marks: $z }
+        - { level: error, marks: $z }
         - { level: warning, marks: credit="$z" }
 steps:
-    - { do: submit, name: a1, expect: { diagnostics: [{ level: warning, marks: $z }, { level: warning, marks: credit="$z" }] } }
-    - { do: submit, name: a2, expect: { diagnostics: [{ level: warning, marks: $z }, { level: warning, marks: credit="$z" }] } }
-    - { do: submit, name: a3, expect: { diagnostics: [{ level: warning, marks: $z }, { level: warning, marks: credit="$z" }] } }
+    - { do: submit, name: a1, expect: { diagnostics: [{ level: error, marks: $z }, { level: warning, marks: credit="$z" }] } }
+    - { do: submit, name: a2, expect: { diagnostics: [{ level: error, marks: $z }, { level: warning, marks: credit="$z" }] } }
+    - { do: submit, name: a3, expect: { diagnostics: [{ level: error, marks: $z }, { level: warning, marks: credit="$z" }] } }
     - do: submit
       name: a4
       expect:
-          shows: "true true [answer] [answer] [answer] [answer] 0 1 1 1"
+          shows: "true true ⟦⟧ [answer] [answer] [answer] [answer] 0 1 1 1"
           diagnostics:
-              - { level: warning, marks: $z }
+              - { level: error, marks: $z }
               - { level: warning, marks: credit="$z" }
 expectedFailures:
     js:
-        ref: "#3733"
-        reason: "no warning at a blank credit; the type-mix warning marks the whole <boolean> (#3210)"
+        ref: "#3311, #3733"
+        reason: "a warning, with no error box; no warning at a blank credit; the type-mix warning marks the whole <boolean> (#3210)"
         fails:
-            - 'no warning at "$z'
-            - 'no warning at "credit=\"$z\"'
-            - 'unexpected warning doenet-w0203 at "<boolean name=\"bm\">not $z</boolean>'
+            - 'after the load: shows'
+            - 'no error at "$z"'
+            - 'no warning at "credit=\"$z\""'
+            - 'unexpected warning doenet-w0203 at "<boolean name=\"bm\">not $z</boolean>"'
+            - 'after step 4 (submit): shows'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$z"'
+            - 'unexpected warning doenet-w0203 at "$z"'
+            - 'after step 4 (submit): shows'
 ```
 
 ## C. Responses and submission

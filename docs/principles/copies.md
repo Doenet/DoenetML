@@ -5045,14 +5045,23 @@ doenetML: |
     <setup><number name="n">2</number></setup>
     <p><number copy="$n">5</number>|<number copy="$n"><line through="(0,0) (1,2)"/></number></p>
 expect:
-    shows: "5|＿"
-    diagnostics: [{ level: warning, marks: '<line through="(0,0) (1,2)"/>', code: doenet-w0203 }]
+    shows: "5|＿ ⟦⟧"
+    diagnostics: [{ level: error, marks: '<line through="(0,0) (1,2)"/>' }]
 expectedFailures:
     js:
-        ref: "#3210"
-        reason: "the blank is NaN"
+        ref: "#3311, #3210"
+        reason: "a warning, with no error box; the blank is NaN"
         fails:
             - 'after the load: shows'
+            - 'no error at "<line through=\"(0,0) (1,2)\"/>"'
+            - 'unexpected warning doenet-w0203 at "<line through=\"(0,0) (1,2)\"/>"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "<line through=\"(0,0) (1,2)\"/>"'
+            - 'unexpected warning doenet-w0203 at "<line through=\"(0,0) (1,2)\"/>"'
 ```
 
 ### COPIES-1.11: a `<label>` or description written on a copy replaces only the source's
