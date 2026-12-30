@@ -349,7 +349,7 @@ jobs:
     principle-cases:
         name: Principle cases (both cores)
         runs-on: ubuntu-latest
-        # About 20 minutes. A source that loops inside the wasm core can't be
+        # About 15 minutes. A source that loops inside the wasm core can't be
         # stopped by a test's timeout (the loop is synchronous), so the job's
         # own limit ends it, rather than GitHub's six hours, which held every
         # later run on the branch behind it.
@@ -376,10 +376,11 @@ jobs:
               env:
                   WIREIT_CACHE: "local"
 
-            # Three runs at once, as the cases of the two cores are one file, which
-            # Vitest runs in one thread. The report has to name both cores: a
-            # `-t` that matches no test passes. A stall in one source once held
-            # this step for over an hour.
+            # Four runs at once, as the cases are one file, which Vitest runs in one
+            # thread: the cells core's, the JavaScript core's of each directory,
+            # which take the longest, and the other tests. The report has to name
+            # each part: a `-t` that matches no test passes. A stall in one source
+            # once held this step for over an hour.
             - name: Test the principle cases
               timeout-minutes: 30
               working-directory: packages/doenetml-worker-javascript
@@ -387,14 +388,14 @@ jobs:
                   npm run test:before
                   dir=src/test/principles
                   npx vitest run $dir/ --exclude "**/cases.test.ts" & pids=($!)
-                  for core in js cells; do
-                      npx vitest run $dir/cases.test.ts -t "^Principle cases $core core " & pids+=($!)
+                  for part in "cells core " "js core principles/" "js core tags/"; do
+                      npx vitest run $dir/cases.test.ts -t "^Principle cases $part" & pids+=($!)
                   done
                   status=0
                   for pid in "${pids[@]}"; do wait "$pid" || status=1; done
-                  for core in js cells; do
-                      grep -q "^\[$core\]" "$PRINCIPLE_CASES_REPORT" || { echo "No case ran on the $core core."; status=1; }
-                  done
+                  for core in cells js; do for part in principles tags; do
+                      grep -qE "^\[$core\] [^:]+: $part/" "$PRINCIPLE_CASES_REPORT" || { echo "No case of $part ran on the $core core."; status=1; }
+                  done; done
                   exit $status
               env:
                   PRINCIPLE_CASES_REPORT: ${{ runner.temp }}/principle-cases.txt
