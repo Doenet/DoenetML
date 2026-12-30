@@ -7890,13 +7890,6 @@ doenetML: |
     <setup><number name="n1">3</number><number name="n2">4</number><math name="m1">x</math></setup>
     <p name="p"><point xs="$n1-$n2 $n1$m1"/>|<point xs="$n1 -$n2"/></p><p name="q"><point xs="$n1+$n2, $n2 $m1"/></p>
 expect: { showsOf: [{ name: p, shows: "(-1, 3 x)|(3, -4)" }, { name: q, shows: "(7, 4 x)" }] }
-expectedFailures:
-    cells:
-        ref: "#5771"
-        reason: "an xs with commas and operators is refused"
-        fails:
-            - "after the load: q shows"
-            - 'after the load: unexpected error cells-bad-attribute-value at "xs=\"$n1+$n2, $n2 $m1\""'
 ```
 
 ```yaml case

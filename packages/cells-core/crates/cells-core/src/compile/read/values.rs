@@ -892,12 +892,70 @@ impl<'a> SourceReader<'a> {
         }
     }
 
+    /// The items of `atoms`, the runs of a list of scalars, split at each
+    /// comma outside brackets, the runs between joined: None where there is
+    /// no such comma, as the list is then split at its spaces (LISTS-1.6).
+    /// An empty item is a lone comma, which is refused.
+    fn comma_items(atoms: &[ListAtom]) -> Option<Vec<ListAtom>> {
+        let at_top = |atom: &ListAtom, depth: &mut i32| {
+            let mut top = Vec::new();
+            for (k, tok) in atom.toks.iter().enumerate() {
+                if tok.opens() {
+                    *depth += 1;
+                } else if tok.closes() {
+                    *depth -= 1;
+                } else if *tok == Token::Comma && *depth == 0 {
+                    top.push(k);
+                }
+            }
+            top
+        };
+        let mut depth = 0;
+        let commas: Vec<Vec<usize>> = atoms.iter().map(|a| at_top(a, &mut depth)).collect();
+        // Brackets that don't balance are refused as they are.
+        if depth != 0 || commas.iter().all(Vec::is_empty) {
+            return None;
+        }
+        let mut items = vec![ListAtom::default()];
+        for (atom, commas) in atoms.iter().zip(commas) {
+            let item = items.last_mut().expect("an item");
+            if commas.is_empty() && item.toks.is_empty() {
+                *item = atom.clone();
+                continue;
+            }
+            let mut macros = atom.macros.iter().copied();
+            let mut start = 0;
+            for end in commas.into_iter().chain([atom.toks.len()]) {
+                let item = items.last_mut().expect("an item");
+                item.word = None;
+                for tok in &atom.toks[start..end] {
+                    if matches!(tok, Token::Cell(_)) {
+                        item.macros.extend(macros.next());
+                    }
+                    item.toks.push(tok.clone());
+                }
+                if end < atom.toks.len() {
+                    items.push(ListAtom::default());
+                }
+                start = end + 1;
+            }
+        }
+        for item in &mut items {
+            if item.toks.is_empty() {
+                item.toks.push(Token::Comma);
+            }
+        }
+        Some(items)
+    }
+
     /// A list of scalars ([`AttrKind::Scalars`](crate::components::AttrKind::Scalars)): items separated by spaces, as
     /// DoenetML writes a list, each a literal number, one reference, or an
     /// expression of them (`xs="2$n+1 1"`, ATTRIBUTES-1.3, ADR 0113) recomputed
     /// from its references. Spaces inside brackets, or around an operator
     /// between two operands (`$a - $b`), do not end an item; `-$b` after a
-    /// space starts one. A comma, or text that is no math, is refused.
+    /// space starts one. With a comma outside brackets, the commas end the
+    /// items instead (LISTS-1.6). An empty item, or text that is no math,
+    /// is refused.
     pub(in crate::compile) fn plan_scalar_list(
         &self,
         ar: &mut Arenas,
@@ -952,11 +1010,14 @@ impl<'a> SourceReader<'a> {
             }
         }
         flush(&mut cur, &mut atoms);
-        // An item goes on across a space inside brackets and around an
-        // operator between operands.
+        // A comma outside brackets separates the items, and then spaces
+        // don't (LISTS-1.6, #5771): `xs="$a+$b, $b"` is two.
+        let commas = Self::comma_items(&atoms);
+        // Else an item goes on across a space inside brackets and around
+        // an operator between operands.
         let mut items: Vec<ListAtom> = Vec::new();
         let mut depth = 0i32;
-        for atom in atoms {
+        for atom in atoms.into_iter().filter(|_| commas.is_none()) {
             let opens = |x: &ListAtom| {
                 x.toks.iter().filter(|k| k.opens()).count() as i32
                     - x.toks.iter().filter(|k| k.closes()).count() as i32
@@ -975,6 +1036,7 @@ impl<'a> SourceReader<'a> {
             }
             depth += delta;
         }
+        let items = commas.unwrap_or(items);
         let mut out = Vec::new();
         for item in items {
             if item.toks.contains(&Token::Comma) {
@@ -1627,7 +1689,7 @@ pub(super) fn prop_is_text(component_type: ComponentType, prop: Option<&str>) ->
 /// A run of a list attribute's tokens with no space between
 /// (`Reader::plan_scalar_list`), with the `$ref` nodes its placeholders
 /// stand for, and its text when it is one word of text alone.
-#[derive(Default)]
+#[derive(Default, Clone)]
 struct ListAtom {
     toks: Vec<Token>,
     macros: Vec<NodeId>,
