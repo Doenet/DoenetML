@@ -1,5 +1,4 @@
 import type { FlatDastRootWithErrors } from "@doenet/doenetml-worker";
-import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
 import * as Xast from "xast";
 import {
     renderFlatDastToPretext,
@@ -179,11 +178,4 @@ export async function flatDastToPretext(
     flatDast: FlatDastRootWithErrors,
 ): Promise<Xast.Root> {
     return renderFlatDastToPretext(flatDast);
-}
-
-/**
- * Convert DoenetML source text into normalized DAST.
- */
-export function getNormalizedDast(source: string) {
-    return normalizeDocumentDast(lezerToDast(source));
 }

@@ -4,8 +4,9 @@ import ts from "typescript";
 
 /**
  * Fail a package's build on a declaration in `dir` that imports a package the
- * published one doesn't bring: to whoever installs it, those types would be
- * `any`. For the `afterBuild` of `vite-plugin-dts`, whose `bundledPackages`
+ * published one doesn't bring, or a file beside it that the rollup left out: to
+ * whoever installs it, those types would be `any`. Fail it too when there is no
+ * declaration at all. For the `afterBuild` of `vite-plugin-dts`, whose `bundledPackages`
  * lists the packages whose types are written into the declarations instead.
  */
 export async function checkDeclarations(
@@ -14,8 +15,13 @@ export async function checkDeclarations(
     isInstalled: (id: string) => boolean,
 ) {
     const problems: string[] = [];
-    for (const name of await fs.readdir(dir)) {
-        if (!name.endsWith(".d.ts")) continue;
+    const names = (await fs.readdir(dir)).filter((name) =>
+        name.endsWith(".d.ts"),
+    );
+    if (names.length === 0) {
+        throw new Error(`No declarations in ${dir}.`);
+    }
+    for (const name of names) {
         const file = path.join(dir, name);
         const { importedFiles, typeReferenceDirectives } = ts.preProcessFile(
             await fs.readFile(file, "utf-8"),

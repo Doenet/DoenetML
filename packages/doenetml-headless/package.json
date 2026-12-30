@@ -43,6 +43,7 @@
                 "vite.config.ts",
                 "../../scripts/check-declarations.ts",
                 "../../scripts/transform-package-json.ts",
+                "../../scripts/vite-plugins.ts",
                 "../doenetml-core/src/**/*.ts",
                 "../doenetml-worker/src/cells/**/*.ts"
             ],

@@ -200,7 +200,7 @@ async function checkSavedState({
     if (state.data_format_version !== dataFormatVersion) {
         throw new HeadlessError(
             "dataFormatVersion",
-            `The saved state has data_format_version ${JSON.stringify(state.data_format_version ?? null)}; this core reads only ${JSON.stringify(dataFormatVersion)}. States are not converted between formats.`,
+            `The saved state has data_format_version ${JSON.stringify(state.data_format_version ?? null)}; this core reads only ${JSON.stringify(dataFormatVersion)}. States are not converted between formats: grade it with a release that reads its format.`,
         );
     }
     if (

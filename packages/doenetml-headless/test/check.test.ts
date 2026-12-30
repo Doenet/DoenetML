@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { check } from "../src";
 
 describe("check", () => {
-    // #3075: the cells core reports no accessibility or info diagnostics for
-    // this document, only errors and warnings.
+    // #3075: the cells core reports no info diagnostic for this document: the
+    // sequence's `from` is an error there.
     it.fails("returns diagnostics of every type", async () => {
         const result = await check(`
     <answer>x</answer>

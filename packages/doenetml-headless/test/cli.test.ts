@@ -195,7 +195,11 @@ describe("doenet-headless CLI", () => {
             "--json",
         ]);
         expect(json.code).toBe(3);
-        expect(JSON.parse(json.stderr).refused).toBe("dataFormatVersion");
+        const refusal = JSON.parse(json.stderr);
+        expect(refusal.refused).toBe("dataFormatVersion");
+        // It names the state's format and says what to do.
+        expect(refusal.message).toContain('"0.7.0"');
+        expect(refusal.message).toContain("grade it with a release that");
 
         // Valid JSON that is not a state report is refused, not a crash
         const notStateFile = path.join(dir, "not-state.json");

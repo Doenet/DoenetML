@@ -268,10 +268,6 @@ Any other core plugs in by passing its factory as the `coreFactory` option of
 that saved it: each core writes its own `data_format_version`, and refuses
 another's.
 
-On the cells core, an answer's stable key is its name where that name reaches
-the answer and nothing else. A key through a repeat or a named container is not
-formed yet, so such an answer has none.
-
 A document's external DoenetML is not fetched: a `copy="doenet:..."` reference
 is reported as an error, and the document is graded without the content it
 names, where a viewer whose host fetches it shows that content and its answers.
