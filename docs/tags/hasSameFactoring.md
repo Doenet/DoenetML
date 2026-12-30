@@ -16,6 +16,9 @@ are equal and neither is a product. A power is as many factors as its exponent, 
 factors doesn't matter, nor which of them have a minus sign or a number taken out of them: `(2x-2)(x+1)/2` is
 factored as `(x-1)(x+1)` is, and `x^2-1` isn't. It follows its maths as they change.
 
+A factor that has other variables but not `variable` counts as one of the first degree, so `y(x+1)` is two factors.
+One factor over a number isn't a product, though a number times one is: `(x+1)/2` isn't factored as `1/2(x+1)` is.
+
 With other than two maths it is `false`, with a warning at it (DIAGNOSTICS-2.1).
 
 ```yaml case
@@ -59,6 +62,22 @@ expect: { shows: "true|true|false" }
 name: variable says what the factors are factors in
 doenetML: <p><hasSameFactoring variable="z"><math>5(6z-4)(z+2)</math> <math>(6z-4)(5z+10)</math></hasSameFactoring>|<hasSameFactoring variable="z"><math>30z^2+40z-40</math> <math>(6z-4)(5z+10)</math></hasSameFactoring>|<hasSameFactoring variable="z"><math>(z^2-1)(z+2)</math> <math>(z-1)(z^2+3z+2)</math></hasSameFactoring>|<hasSameFactoring variable="z"><math>(z^2-1)(z+2)</math> <math>(z-1)(z+1)(z+2)</math></hasSameFactoring></p>
 expect: { shows: "true|false|true|false" }
+```
+
+```yaml case
+# Pinning: that a factor without the variable counts as one of the first degree: both cores count it so.
+name: a factor that has only other variables counts as one of the first degree
+doenetML: |
+    <p><hasSameFactoring><math>y(x+1)(x+2)</math> <math>(x+1)(x+2)y</math></hasSameFactoring>|<hasSameFactoring><math>y(x+1)(x+2)</math> <math>(x y+y)(x+2)</math></hasSameFactoring></p>
+    <p><hasSameFactoring><math>5(6z-4)(z+2)</math> <math>(6z-4)(5z+10)</math></hasSameFactoring>|<hasSameFactoring><math>(30z-20)(z+2)</math> <math>(6z-4)(5z+10)</math></hasSameFactoring>|<hasSameFactoring><math>5(2-3z)(z+2)(-2)</math> <math>(6z-4)(5z+10)</math></hasSameFactoring>|<hasSameFactoring><math>30z^2+40z-40</math> <math>(6z-4)(5z+10)</math></hasSameFactoring></p>
+expect: { shows: "true|false true|true|true|false" }
+```
+
+```yaml case
+# Pinning: that one factor over a number isn't a product, and a number times one is: both cores have it so.
+name: one factor over a number isn't a product, and a number times one is
+doenetML: <p><hasSameFactoring><math>(x+1)/2</math> <math>x/2+1/2</math></hasSameFactoring>|<hasSameFactoring><math>(x+1)/2</math> <math>1/2(x+1)</math></hasSameFactoring>|<hasSameFactoring><math>2(x+1)</math> <math>2x+2</math></hasSameFactoring>|<hasSameFactoring><math>2(x+1)</math> <math>(x+1)2</math></hasSameFactoring></p>
+expect: { shows: "true|false|false|true" }
 ```
 
 ```yaml case
@@ -118,8 +137,9 @@ expectedFailures:
 
 **Statement.** Each of these is `false` unless written, may be a reference, and asks for all the ones above it do:
 
-- `restrictDivision`: a product divided by a number isn't factored alike, though one times a fraction is:
-  `(2x-2)(x+1)/2` isn't factored as `(x-1)(x+1)` is, and `1/2(2x-2)(x+1)` is.
+- `restrictDivision`: a whole product over a number isn't factored as a product is, though one times a fraction, or with
+  a factor over a number, is: `(2x-2)(x+1)/2` isn't factored as `(x-1)(x+1)` is, and `1/2(2x-2)(x+1)` and
+  `(2x-2)/2(x+1)` are.
 - `monomialFactorMustMatch`: the product of the factors that are numbers or variables on their own is the same in both, but
   for a sign, and they are written side by side: `4(x-1)(x+1)` is factored as `4(2x-2)(x/2+1/2)` is, not as `2(x-1)(2x+2)`.
 - `allowOnlySignDifferences`: the other factors are the same too, but for signs.
@@ -151,6 +171,23 @@ doenetML: |
     <p><hasSameFactoring monomialFactorMustMatch><math>4(x+2)(x+2)</math> <math>2^2(x+2)^2</math></hasSameFactoring>|<hasSameFactoring monomialFactorMustMatch><math>4(x+2)^2</math> <math>2^2(x+2)^2</math></hasSameFactoring>|<hasSameFactoring monomialFactorMustMatch><math>4(2x+4)(x/2+1)</math> <math>2^2(x+2)^2</math></hasSameFactoring>|<hasSameFactoring monomialFactorMustMatch><math>(2x+4)^2</math> <math>2^2(x+2)^2</math></hasSameFactoring>|<hasSameFactoring monomialFactorMustMatch><math>(x+4+x)^2</math> <math>2^2(x+2)^2</math></hasSameFactoring></p>
     <p><hasSameFactoring allowOnlySignDifferences><math>4(x+2)(x+2)</math> <math>2^2(x+2)^2</math></hasSameFactoring>|<hasSameFactoring allowOnlySignDifferences><math>4(x+2)^2</math> <math>2^2(x+2)^2</math></hasSameFactoring>|<hasSameFactoring allowOnlySignDifferences><math>4(2x+4)(x/2+1)</math> <math>2^2(x+2)^2</math></hasSameFactoring>|<hasSameFactoring allowOnlySignDifferences><math>(2x+4)^2</math> <math>2^2(x+2)^2</math></hasSameFactoring>|<hasSameFactoring allowOnlySignDifferences><math>(x+4+x)^2</math> <math>2^2(x+2)^2</math></hasSameFactoring></p>
 expect: { shows: "true|true|true|true|true true|true|true|false|false true|true|false|false|false" }
+```
+
+```yaml case
+# Pinning: that the numbers and variables are to be side by side: no principle asks it, and both cores do.
+name: numbers and variables written apart don't match, even in the same math twice
+doenetML: |
+    <p><hasSameFactoring monomialFactorMustMatch><math>2(1-x)(1+x)(-2)</math> <math>4(x-1)(x+1)</math></hasSameFactoring>|<hasSameFactoring monomialFactorMustMatch><math>(1-x)(1+x)(-4)</math> <math>4(x-1)(x+1)</math></hasSameFactoring>|<hasSameFactoring monomialFactorMustMatch><math>2*2(x-1)(x+1)</math> <math>4(x-1)(x+1)</math></hasSameFactoring>|<hasSameFactoring monomialFactorMustMatch><math>2x(x+1)</math> <math>2x(x+1)</math></hasSameFactoring>|<hasSameFactoring monomialFactorMustMatch><math>2x(x+1)</math> <math>x(2x+2)</math></hasSameFactoring>|<hasSameFactoring monomialFactorMustMatch><math>2(x+1)x</math> <math>2(x+1)x</math></hasSameFactoring></p>
+    <p><hasSameFactoring restrictDivision><math>2(1-x)(1+x)(-2)</math> <math>4(x-1)(x+1)</math></hasSameFactoring>|<hasSameFactoring restrictDivision><math>(2x-2)/2(x+1)</math> <math>(x-1)(x+1)</math></hasSameFactoring>|<hasSameFactoring allowOnlySignDifferences><math>(1-x)(1+x)(-4)</math> <math>4(x-1)(x+1)</math></hasSameFactoring></p>
+expect: { shows: "false|true|true|true|false|false true|true|true" }
+```
+
+```yaml case
+name: a number taken out of a squared factor is a number on its own
+doenetML: |
+    <p><hasSameFactoring monomialFactorMustMatch><math>4(x+2)^2</math> <math>(2x+4)^2</math></hasSameFactoring>|<hasSameFactoring monomialFactorMustMatch><math>(x+4+x)^2</math> <math>(2x+4)^2</math></hasSameFactoring>|<hasSameFactoring monomialFactorMustMatch><math>(4x+8)(x+2)</math> <math>(2x+4)^2</math></hasSameFactoring></p>
+    <p><hasSameFactoring allowOnlySignDifferences><math>4(x+2)^2</math> <math>(2x+4)^2</math></hasSameFactoring>|<hasSameFactoring allowOnlySignDifferences><math>(x+4+x)^2</math> <math>(2x+4)^2</math></hasSameFactoring>|<hasSameFactoring allowOnlySignDifferences><math>(4x+8)(x+2)</math> <math>(2x+4)^2</math></hasSameFactoring></p>
+expect: { shows: "false|true|true false|true|false" }
 ```
 
 ```yaml case
@@ -204,7 +241,17 @@ steps:
 ## Open items
 
 - **A factor of the third degree or higher, or one that isn't a polynomial.** Both cores have `false`, even for the same
-  math twice: `(x^3+2)(x+1)` and `(x^3+2)(x+1)`, or `sin(x)(x+1)` and `(x+1)sin(x)`. No statement says so, and no case
-  checks it.
+  math twice: `(x^3+2)(x+1)` and `(x^3+2)(x+1)`, or `sin(x)(x+1)` and `(x+1)sin(x)`. With `allowOnlySignDifferences`
+  these are `true`. Two quotients are `true` too, `(x-1)(x+1)/x` and `(x^2-1)/x`, as neither is a product. No statement
+  says so, and no case checks it.
+- **Both maths over a number, with an attribute.** `(x^2-1)/2` and `(x-1)(x+1)/2` are `false` with no attribute, and
+  `true` with any of the three on both cores, though each attribute is to ask for more. No case checks it yet.
+- **Signs that `allowOnlySignDifferences` doesn't allow.** `(1-x)^2` and `(x-1)^2`, or `(-x)(x+1)` and `-x(x+1)`, differ
+  only by signs, and are `false` with it on both cores. No case checks it yet.
+- **A power of a product.** The cores differ. The JavaScript core counts the factors in it, so `((x-1)(x+1))^2` is factored
+  as `(x-1)^2(x+1)^2` is; the cells core counts the product as one factor, so it is factored as `(x^2-1)^2` is. With
+  `monomialFactorMustMatch`, `(2(x+2))^2` is factored as `(2x+4)^2` is on the cells core alone. No case checks it yet.
+- **`pi` as a factor.** Both cores count it as a variable, so `pi(x-1)(x+1)` isn't factored as `(x-1)(pi x+pi)` is. No case
+  checks it yet.
 - **Text written in it.** `<hasSameFactoring>(x-1)(x+1) x^2-1</hasSameFactoring>` is `false` on both cores, with a
   warning on the JavaScript core. A `<matchesPattern>` reads text as a math.

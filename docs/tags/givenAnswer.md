@@ -117,3 +117,9 @@ expectedFailures:
             - 'after step 2 (reload): shows'
             - 'after step 2 (reload): renders g: open is true, expected false'
 ```
+
+## Open items
+
+- **In a pretzel's problem.** A `<pretzel>` takes an `<answer>` in each problem (pretzel.arrangement). Both cores take a
+  `<givenAnswer>` there as one, its content shown from the load with no heading, and give no warning. No statement says so,
+  and no case checks it.
