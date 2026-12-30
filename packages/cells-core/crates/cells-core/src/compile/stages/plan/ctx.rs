@@ -6004,6 +6004,25 @@ impl<'a> PlanCtx<'_, 'a> {
         let rt = self.p.rd.template_up(t, plan.hops);
         let row = self.p.rd.referent_row(rt, e);
         let ty = row.component_type;
+        // A module attribute an instance writes: its text there, not the
+        // default's (ADR 0117, #4944).
+        if let Some((_, a)) = self.p.rd.module_attr(&self.p.ar, rt, e) {
+            let text = self.p.rd.attr_text(a)?;
+            return match &plan.entries[..] {
+                // A list's, [`Self::known_list_texts`].
+                [] if plan.prop.is_none() && ty.entry_row().is_none() => {
+                    Some(text.trim().to_string())
+                }
+                [entry] if ty.entry_row().is_some() => {
+                    let k = usize::try_from(entry.index.constant_value()?).ok()?;
+                    let pieces = crate::components::values::list::split_pieces(&text);
+                    k.checked_sub(1)
+                        .and_then(|i| pieces.get(i))
+                        .map(|t| t.trim().to_string())
+                }
+                _ => None,
+            };
+        }
         let record = self.p.parsed.record_ref(rt, e)?;
         if let [entry] = &plan.entries[..] {
             let k = usize::try_from(entry.index.constant_value()?).ok()?;
@@ -6059,6 +6078,61 @@ impl<'a> PlanCtx<'_, 'a> {
             .map(|&k| (d.kind(k) == NodeKind::Text).then(|| d.str(k)))
             .collect::<Option<String>>()
             .map(|text| text.trim().to_string())
+    }
+
+    /// The text of each entry of the list reference `p` names whole by a
+    /// path of names alone, where the DoenetML fixes each: the list a
+    /// module attribute gives, written by the instance or its default
+    /// (#4944). None for anything else, or an entry not known so.
+    pub(crate) fn known_list_texts(&self, p: RefId) -> Option<Vec<String>> {
+        let plan = &self.p.ar.refs[p.index()];
+        if plan.then.is_some()
+            || plan.prop.is_some()
+            || !plan.entries.is_empty()
+            || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+        {
+            return None;
+        }
+        let Some(&Step::Elem(e)) = plan.steps.last() else {
+            return None;
+        };
+        let rt = self.p.rd.template_up(self.t, plan.hops);
+        let row = self.p.rd.referent_row(rt, e);
+        // Capped, as a copy of its module may give it any count.
+        if row.component_type.entry_row().is_none()
+            || row.extend.is_some() && !row.cloned
+            || !self.p.rd.declares_module_attr(&self.p.ar, rt, e)
+        {
+            return None;
+        }
+        if let Some((_, a)) = self.p.rd.module_attr(&self.p.ar, rt, e) {
+            let text = self.p.rd.attr_text(a)?;
+            return Some(crate::components::values::list::split_pieces(&text));
+        }
+        // The default's, a clone's its original's (a list in a copy's
+        // iteration).
+        let (mut at, mut x) = (rt, e);
+        let record = loop {
+            if let Some(record) = self.p.parsed.record_ref(at, x) {
+                break record;
+            }
+            let row = self.p.rd.referent_row(at, x);
+            if !row.cloned {
+                return None;
+            }
+            (at, x) = self.p.rd.static_target(&self.p.ar, at, row.extend?)?;
+        };
+        record
+            .list_pieces()
+            .iter()
+            .map(|piece| match piece {
+                record::ListPiece::Text(text) => Some(text.trim().to_string()),
+                record::ListPiece::Math(_) => None,
+                record::ListPiece::Reference(q) | record::ListPiece::Element(q) => {
+                    self.known_text_from(at, *q, 1)
+                }
+            })
+            .collect()
     }
 
     /// The literal text the element reference `p` names by a path of names
