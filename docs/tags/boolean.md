@@ -11,11 +11,11 @@ their cases; a statement here names the principle:
   negated relation the negation of its relation, and a blank operand of `not`, `and` or `or` isn't
   true (VALUES-1.3); `isblank()` (VALUES-2.5);
 - a number, a math, a text, a point or a vector is not a boolean, nor a boolean a number: where one
-  is read as the other it is a type mix, a blank with a warning, so the boolean is `false`, and so
-  is a word or a symbol written as its content that isn't `true` or `false` (`hello`, `x`, `ture`)
-  (VALUES-1.4); `true`, `false`, the operator words and the tests `isblank()`, `isnumber()` and
-  `isinteger()` are keywords, in any case (VALUES-1.4, VALUES-1.6); `isnumber()` reads the
-  expression as written (VALUES-2.9);
+  is read as the other it is a type mix, an error, with a blank there, so the boolean is `false`; a
+  word or a symbol written as its content that isn't `true` or `false` (`hello`, `x`, `ture`) is
+  `false` too, with a warning (VALUES-1.4); `true`, `false`, the operator words and the tests
+  `isblank()`, `isnumber()` and `isinteger()` are keywords, in any case (VALUES-1.4, VALUES-1.6);
+  `isnumber()` reads the expression as written (VALUES-2.9);
 - a reference read in its content acts as its value written there (VALUES-1.1), and what is written
   inside it is part of its value (VALUES-1.5);
 - membership and containment, and sets compared as sets, with a lone value never a set
@@ -50,14 +50,14 @@ spaces around it (VALUES-1.4: they are keywords), or a condition: a comparison (
 logic over booleans (boolean.logic). A `<boolean>` with no content, or only spaces, is `false`. A
 `<boolean>` written as its whole content is its value, and so is a reference to one (VALUES-1.1). A
 `<group>` in it is read as its content (REFERENCES-1.3).
-Content that doesn't parse (`x = `, `and true`, `(true`, `true or`) is `false`, with a warning at the
-`<boolean>`, as a math written that doesn't parse is (VALUES-1.3); it isn't an error. A word or a
-symbol that isn't `true` or `false` (`hello`, `x`, `ture`) is a type mix: `false`, with a warning
-(VALUES-1.4). So are two booleans with nothing between them, written in place
-(`<boolean>true</boolean><boolean>false</boolean>`) or by reference (`$a$b`): they are read as a
-product, and each boolean as an operand is a type mix, so the `<boolean>` is `false`, with a warning
-at each of them (VALUES-1.4). Such a pair compared with a value (`$a$b = true`) is no value, so the
-comparison is `false` (VALUES-1.3), with the same warnings.
+Content that doesn't parse (`x = `, `and true`, `(true`, `true or`) is `false`, with a warning at
+the `<boolean>`, as a math written that doesn't parse is (VALUES-1.3); it isn't an error. A word or
+a symbol that isn't `true` or `false` (`hello`, `x`, `ture`) is `false`, with a warning
+(VALUES-1.4). Two booleans with nothing between them, written in place
+(`<boolean>true</boolean><boolean>false</boolean>`) or by reference (`$a$b`), are read as a product,
+and each boolean as an operand is a type mix, so the `<boolean>` is `false`, with an error at each
+of them (VALUES-1.4). Such a pair compared with a value (`$a$b = true`) is no value, so the
+comparison is `false` (VALUES-1.3), with the same errors.
 
 ```yaml case
 name: true and false in any case, with spaces around them
@@ -105,55 +105,80 @@ expectedFailures:
 ```
 
 ```yaml case
-name: two booleans with nothing between them are a type mix, false with a warning at each
+name: two booleans with nothing between them are a type mix, false with an error at each
 doenetML: |
     <boolean name="a">true</boolean><boolean name="b">false</boolean>
     <p><boolean><boolean>true</boolean><boolean>false</boolean></boolean>|<boolean><boolean>true</boolean><boolean>true</boolean></boolean>|<boolean>$a$b</boolean></p>
 expect:
-    shows: "true false false|false|false"
+    shows: "true false false ⟦⟧ ⟦⟧|false ⟦⟧ ⟦⟧|false ⟦⟧ ⟦⟧"
     diagnostics:
-        - { level: warning, marks: <boolean>true</boolean> }
-        - { level: warning, marks: <boolean>false</boolean> }
-        - { level: warning, marks: <boolean>true</boolean> }
-        - { level: warning, marks: <boolean>true</boolean> }
-        - { level: warning, marks: $a }
-        - { level: warning, marks: $b }
+        - { level: error, marks: <boolean>true</boolean> }
+        - { level: error, marks: <boolean>false</boolean> }
+        - { level: error, marks: <boolean>true</boolean> }
+        - { level: error, marks: <boolean>true</boolean> }
+        - { level: error, marks: $a }
+        - { level: error, marks: $b }
 expectedFailures:
     js:
-        ref: "#2854"
-        reason: "false, with no warning"
+        ref: "#3311, #2854"
+        reason: "no error, and no error box; false, with no warning"
         fails:
-            - 'after the load: no warning at "<boolean>true</boolean>"'
-            - 'after the load: no warning at "<boolean>false</boolean>"'
-            - 'after the load: no warning at "$a"'
-            - 'after the load: no warning at "$b"'
+            - 'after the load: shows'
+            - 'no error at "<boolean>true</boolean>"'
+            - 'no error at "<boolean>false</boolean>"'
+            - 'no error at "$a"'
+            - 'no error at "$b"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "<boolean>true</boolean>"'
+            - 'no error at "<boolean>false</boolean>"'
+            - 'no error at "$a"'
+            - 'no error at "$b"'
+            - 'unexpected warning doenet-w0203 at "<boolean>true</boolean>"'
+            - 'unexpected warning doenet-w0203 at "<boolean>false</boolean>"'
+            - 'unexpected warning doenet-w0203 at "$a"'
+            - 'unexpected warning doenet-w0203 at "$b"'
 ```
 
 ```yaml case
-name: two booleans with nothing between them compared with a value make the comparison false, with the same warnings
+name: two booleans with nothing between them compared with a value make the comparison false, with the same errors
 doenetML: |
     <boolean name="a">true</boolean><boolean name="b">false</boolean><boolean name="f">false</boolean>
     <p><boolean>$a$b = true</boolean>|<boolean>$a$b = false</boolean>|<boolean>$f$f = false</boolean>|<boolean>$a$a = true</boolean></p>
 expect:
-    shows: "true false false false|false|false|false"
+    shows: "true false false false ⟦⟧ ⟦⟧|false ⟦⟧ ⟦⟧|false ⟦⟧ ⟦⟧|false ⟦⟧ ⟦⟧"
     diagnostics:
-        - { level: warning, marks: $a }
-        - { level: warning, marks: $b }
-        - { level: warning, marks: $a }
-        - { level: warning, marks: $b }
-        - { level: warning, marks: $f }
-        - { level: warning, marks: $f }
-        - { level: warning, marks: $a }
-        - { level: warning, marks: $a }
+        - { level: error, marks: $a }
+        - { level: error, marks: $b }
+        - { level: error, marks: $a }
+        - { level: error, marks: $b }
+        - { level: error, marks: $f }
+        - { level: error, marks: $f }
+        - { level: error, marks: $a }
+        - { level: error, marks: $a }
 expectedFailures:
     js:
-        ref: "#4393, #2854"
-        reason: "true, with no warning"
+        ref: "#3311, #4393, #2854"
+        reason: "no error, and no error box; true, with no warning"
         fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "$a"'
-            - 'after the load: no warning at "$b"'
-            - 'after the load: no warning at "$f"'
+            - 'after the load: shows'
+            - 'no error at "$a"'
+            - 'no error at "$b"'
+            - 'no error at "$f"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$a"'
+            - 'no error at "$b"'
+            - 'no error at "$f"'
+            - 'unexpected warning doenet-w0203 at "$a"'
+            - 'unexpected warning doenet-w0203 at "$b"'
+            - 'unexpected warning doenet-w0203 at "$f"'
 ```
 
 ### boolean.logic: `not`, `and` and `or`, with brackets; a comparison groups first, then `not`, then `and`, then `or`
@@ -1233,7 +1258,8 @@ expect: { shows: "false|true" }
 the one in its place, compared as its type compares (maths as maths, texts as texts, booleans as
 booleans): `<list>1 2</list>` equals `<list>1, 2</list>` and a `<sequence>` from 1 to 2, not
 `<list>2 1</list>`; two empty lists are equal, and an empty list doesn't equal a list of one. A list
-of one entry equals that entry: `<list>1</list> = 1` holds, and `<list>1 2</list> = 1` doesn't.
+of one entry equals that entry: `<list>1</list> = 1` holds. One of several never equals one value, so
+`<list>1 2</list> = 1` is `false`, with an error at the list (LISTS-1.7).
 Order doesn't count when one of the lists is `unordered`, or the boolean has `unorderedCompare`,
 which also compares a tuple's entries in any order: `(1,2) = (2,1)` holds with it. This is how an
 answer compares a list (ANSWERS-1.8). In a membership or a containment, a list is the set of its
@@ -1336,13 +1362,22 @@ doenetML: |
     <p><boolean><list></list> = <list></list></boolean>|<boolean><list type="text"></list> = <list type="text"></list></boolean>|<boolean><list>1</list> = 1</boolean>|<boolean>1 = <list>1</list></boolean>|<boolean><list>1</list> = <math>1</math></boolean>|<boolean><list>1</list> = <number>1</number></boolean>|<boolean><list>1</list> = 2</boolean>|<boolean><list>1 2</list> = 1</boolean>|<boolean><list></list> = <list>1</list></boolean></p>
     <p><boolean>1 elementof <list>1 2</list></boolean>|<boolean><math>1</math> elementof <list>1 2</list></boolean>|<boolean>2x elementof <list>x+x y</list></boolean>|<boolean>1 elementof <sequence from="1" to="2"/></boolean>|<boolean>3 elementof <list>1 2</list></boolean>|<boolean>3 notelementof <list>1 2</list></boolean>|<boolean>1 elementof <list></list></boolean>|<boolean>abc elementof <list type="text">abc def</list></boolean>|<boolean>b elementof <list type="text">abc</list></boolean></p>
     <p><boolean><list>1</list> subset <list>1 2</list></boolean>|<boolean><list>2 1 1</list> subset <list>1 2</list></boolean>|<boolean><list>1 2</list> superset <list>2</list></boolean>|<boolean>{1} subset <list>1 2</list></boolean>|<boolean><list>1 2</list> subset {1,2,3}</boolean>|<boolean><list>1 3</list> subset <list>1 2</list></boolean>|<boolean><list>1 3</list> notsubset <list>1 2</list></boolean>|<boolean><list type="text">a b</list> subset <list type="text">b c a</list></boolean></p>
-expect: { shows: "true|true|true|true|true|true|false|false|false true|true|true|true|false|true|false|true|false true|true|true|true|true|false|true|true" }
+expect:
+    shows: "true|true|true|true|true|true|false|false ⟦⟧|false true|true|true|true|false|true|false|true|false true|true|true|true|true|false|true|true"
+    diagnostics: [{ level: error, marks: <list>1 2</list> }]
 expectedFailures:
     js:
-        ref: "#3556"
-        reason: "two empty lists aren't equal, and membership in a list of texts matches part of an entry"
+        ref: "#3311, #3556"
+        reason: "no error, and no error box; two empty lists aren't equal, and membership in a list of texts matches part of an entry"
         fails:
-            - "after the load: shows"
+            - 'after the load: shows'
+            - 'no error at "<list>1 2</list>"'
+    cells:
+        ref: "#3311"
+        reason: "no error, and no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "<list>1 2</list>"'
 ```
 
 ```yaml case

@@ -526,8 +526,8 @@ the load can read (CHOICES-2.6).
 **Exceptions.**
 - An attribute that names a type, a tag or a property, or decides whether a value is one value or
   a list, is written as plain text: a reference there is an error, TYPES-2.5.
-- A value of a type the attribute can't be made from (a text in `hide`) is a blank with a warning:
-  REFERENCES-2.2.
+- A value of a type the attribute can't be made from (a text in `hide`) is an error,
+  and the attribute is read as not written: VALUES-1.4.
 
 **Related.** ATTRIBUTES-2.2, ATTRIBUTES-1.3, REFERENCES-2.2, TYPES-2.5.
 
