@@ -56,6 +56,20 @@ export default class Choiceinput extends Input {
     static choiceChildTypes = ["choice"];
     static choiceChildrenOnlyWhenShuffled = true;
 
+    /**
+     * `textsAlwaysHeld`, made only when asked for (by a `<graph>` whose
+     * `displayXAxis` names this input, `utils/axisDisplay.js`): the texts of
+     * the choices when the input always holds exactly one of them, else
+     * `null`. It does when one is chosen from the start, only one can be
+     * chosen, no `bindValueTo` can leave it with none, and neither the
+     * choices nor which one is preselected can change.
+     */
+    createOnDemandStateVariableDefinitions({ stateVariable }) {
+        return stateVariable === "textsAlwaysHeld"
+            ? [[stateVariable, textsAlwaysHeldDefinition()]]
+            : [];
+    }
+
     static createAttributesObject() {
         let attributes = super.createAttributesObject();
 
@@ -1899,4 +1913,55 @@ export default class Choiceinput extends Input {
 
         return { success: true, desiredVariant };
     }
+}
+
+function textsAlwaysHeldDefinition() {
+    const variables = [
+        "choiceTexts",
+        "choicePreselects",
+        "preselectChoice",
+        "selectMultiple",
+        "hasBoundValue",
+    ];
+    return {
+        returnDependencies: () => ({
+            ...Object.fromEntries(
+                variables.map((variableName) => [
+                    variableName,
+                    { dependencyType: "stateVariable", variableName },
+                ]),
+            ),
+            decidedByDoenetML: {
+                dependencyType: "decidedByDoenetML",
+                attributeNames: ["preselectChoice", "selectMultiple"],
+                childGroups: ["choices"],
+            },
+        }),
+        definition({ dependencyValues }) {
+            const {
+                choiceTexts,
+                choicePreselects,
+                preselectChoice,
+                selectMultiple,
+                hasBoundValue,
+                decidedByDoenetML,
+            } = dependencyValues;
+            const oneIsPreselected =
+                choicePreselects.includes(true) ||
+                (Number.isInteger(preselectChoice) &&
+                    preselectChoice >= 1 &&
+                    preselectChoice <= choiceTexts.length);
+            return {
+                setValue: {
+                    textsAlwaysHeld:
+                        oneIsPreselected &&
+                        !selectMultiple &&
+                        !hasBoundValue &&
+                        decidedByDoenetML
+                            ? [...choiceTexts]
+                            : null,
+                },
+            };
+        },
+    };
 }

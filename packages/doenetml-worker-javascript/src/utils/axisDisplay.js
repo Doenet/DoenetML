@@ -87,25 +87,6 @@ function textOf(child) {
  */
 const isBlank = (child) => child?.stateValues?.value?.tree === "\uff3f";
 
-/** What is read of the `<choiceInput>` a reference is to (`alwaysAWord`). */
-const CHOICE_INPUT_VARIABLES = [
-    "choiceTexts",
-    "preselectChoice",
-    "selectMultiple",
-];
-
-/**
- * Whether the text is one that a reader picks in a `<choiceInput>` whose
- * choices are all words: always one of them, as one is chosen from the start
- * and only one at a time.
- */
-const alwaysAWord = ({ choiceTexts, preselectChoice, selectMultiple }) =>
-    Array.isArray(choiceTexts) &&
-    choiceTexts.every(isWord) &&
-    preselectChoice >= 1 &&
-    preselectChoice <= choiceTexts.length &&
-    !selectMultiple;
-
 export function returnAxisDisplayStateVariableDefinitions() {
     const definitions = {};
 
@@ -184,14 +165,13 @@ export function returnAxisDisplayStateVariableDefinitions() {
                     },
                 };
                 if (children.length === 1 && typeof children[0] !== "string") {
-                    for (const variable of CHOICE_INPUT_VARIABLES) {
-                        dependencies[variable] = {
-                            dependencyType: "stateVariable",
-                            componentIdx: children[0].componentIdx,
-                            variableName: referentVariableName(variable),
-                            variablesOptional: true,
-                        };
-                    }
+                    // the choices of a `<choiceInput>` that always holds one
+                    dependencies.textsAlwaysHeld = {
+                        dependencyType: "stateVariable",
+                        componentIdx: children[0].componentIdx,
+                        variableName: referentVariableName("textsAlwaysHeld"),
+                        variablesOptional: true,
+                    };
                 }
                 return dependencies;
             },
@@ -216,9 +196,10 @@ export function returnAxisDisplayStateVariableDefinitions() {
                 const unusable =
                     (readsText && !isWord(word)) ||
                     (givenText && isBlank(children[0]));
+                const alwaysAWord =
+                    dependencyValues.textsAlwaysHeld?.every(isWord) ?? false;
                 const canBeUnusable =
-                    unusable ||
-                    (readsText && canChange && !alwaysAWord(dependencyValues));
+                    unusable || (readsText && canChange && !alwaysAWord);
 
                 let portionAsked = null;
                 if (unusable) {

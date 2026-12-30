@@ -1639,6 +1639,57 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a choice input that always holds one of the words has no diagnostic, and one whose choices, or which is chosen, can change has an info at load
+principle: [DIAGNOSTICS-2.2, DIAGNOSTICS-2.9]
+doenetML: |
+    <choiceInput name="c1" preselectChoice="1"><choice>positiveOnly</choice><choice>none</choice></choiceInput>
+    <choiceInput name="c2"><choice>none</choice><choice preSelect>full</choice></choiceInput>
+    <textInput name="t" prefill="none"/><choiceInput name="c3" preselectChoice="1"><choice>full</choice><choice>$t</choice></choiceInput>
+    <textInput name="u" prefill="none"/><choiceInput name="c4" bindValueTo="$u"><choice>full</choice><choice>none</choice></choiceInput>
+    <graph name="g1" displayXAxis="$c1"/>
+    <graph name="g2" displayXAxis="$c2"/>
+    <graph name="g3" displayXAxis="$c3"/>
+    <graph name="g4" displayXAxis="$c4"/>
+expect:
+    renders:
+        g1: { xAxis: true, xAxisPortion: positiveOnly }
+        g2: { xAxis: true, xAxisPortion: full }
+        g3: { xAxis: true, xAxisPortion: full }
+        g4: { xAxis: false }
+    diagnostics:
+        - { level: info, marks: 'displayXAxis="$c3"' }
+        - { level: info, marks: 'displayXAxis="$c4"' }
+steps:
+    - { do: choose, name: c1, text: none, expect: { renders: { g1: { xAxis: false } } } }
+    - { do: typeText, name: t, value: foo, expect: { renders: { g3: { xAxis: true, xAxisPortion: full } } } }
+    - { do: choose, name: c3, text: foo, expect: { renders: { g3: { xAxis: true, xAxisPortion: full } } } }
+    - { do: typeText, name: u, value: foo, expect: { renders: { g4: { xAxis: true, xAxisPortion: full } } } }
+expectedFailures:
+    cells:
+        ref: "#5630"
+        reason: "`displayXAxis` and `displayYAxis` take only true and false"
+        fails:
+            - "after the load: renders g1: xAxis is"
+            - "after the load: renders g1: xAxisPortion is"
+            - "after the load: renders g2: xAxis is"
+            - "after the load: renders g2: xAxisPortion is"
+            - "after the load: renders g3: xAxis is"
+            - "after the load: renders g3: xAxisPortion is"
+            - 'no info at "displayXAxis=\"$c3\""'
+            - 'no info at "displayXAxis=\"$c4\""'
+            - 'unexpected warning doenet-w0203 at "$c1"'
+            - 'unexpected warning doenet-w0203 at "$c2"'
+            - 'unexpected warning doenet-w0203 at "$c3"'
+            - 'unexpected warning doenet-w0203 at "$c4"'
+            - "after step 2 (typeText): renders g3: xAxis is"
+            - "after step 2 (typeText): renders g3: xAxisPortion is"
+            - "after step 3 (choose): renders g3: xAxis is"
+            - "after step 3 (choose): renders g3: xAxisPortion is"
+            - "after step 4 (typeText): renders g4: xAxis is"
+            - "after step 4 (typeText): renders g4: xAxisPortion is"
+```
+
+```yaml case
 name: a word a case holds as plain text, by reference to the conditional, is read as a text is
 principle: [CHOICES-1.8, DIAGNOSTICS-2.2]
 doenetML: |
