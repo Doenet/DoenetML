@@ -136,6 +136,17 @@ expectedFailures:
             - 'after the load: no error at "<searchSorted target=\"2\"><point>(1,2)</point><point>(3,4)</point></searchSorted>"'
 ```
 
+```yaml case
+name: infinities among the items, or as the target, are placed as in a sort, equal to themselves, and an indexOf finds them
+principle: [searchSorted.place, indexOf.first-position, LISTS-2.5]
+doenetML: |
+    <setup><list name="l" type="number">-Infinity 3 Infinity</list><list name="m" type="number">Infinity 3 -Infinity</list></setup>
+    <p><searchSorted target="Infinity">$l</searchSorted> <searchSorted target="Infinity" side="right">$l</searchSorted> <searchSorted target="-Infinity" side="right">$l</searchSorted> <searchSorted target="5">$l</searchSorted></p>
+    <p><searchSorted allowUnsorted target="Infinity">$m</searchSorted> <searchSorted allowUnsorted target="-Infinity" side="right">$m</searchSorted></p>
+    <p><indexOf target="Infinity">$l</indexOf> <indexOf target="-Infinity">$m</indexOf></p>
+expect: { shows: "3 4 2 3 3 2 3 3" }
+```
+
 ### searchSorted.targets: one place for each target, in the order of the targets
 
 **Statement.** A `target` of several values, or a reference to a collection, gives one place for
@@ -157,6 +168,44 @@ expect: { shows: "1, 1, 4, 5 1, 1, 4, 5" }
 name: an empty target is an empty list of targets, and gives nothing, with no diagnostic
 doenetML: <p>a<searchSorted target="">1 2</searchSorted>b</p>
 expect: { shows: "ab" }
+```
+
+```yaml case
+name: a target of texts written with a space is two targets, and a text referenced is one
+doenetML: |
+    <setup><text name="w">New York</text></setup><p><searchSorted type="text" target="New York"><text>Boston</text><text>Rome</text></searchSorted>|<searchSorted type="text" target="$w"><text>Boston</text><text>Rome</text></searchSorted></p>
+expect: { shows: "2, 3|2" }
+```
+
+```yaml case
+name: a place reads another list's entry by an index, one of several is read by its own, and they add up
+principle: [searchSorted.targets, LISTS-1.2]
+doenetML: |
+    <setup><list name="pop" type="number">30 45 12 60</list><cumulativeSum name="cum">$pop</cumulativeSum><list name="town" type="text">A B C D</list><searchSorted name="one" target="80">$cum</searchSorted><searchSorted name="ws" target="1 31 147">$cum</searchSorted></setup>
+    <p>$town[$one]|$ws|$ws[3]|$town[$ws[2]]|<sum>$ws</sum></p>
+expect: { shows: "C|1, 2, 4|4|B|7" }
+```
+
+```yaml case
+name: there are as many places as there are targets, as their number changes, none too
+doenetML: |
+    <mathInput name="n" prefill="2"/><setup><sequence name="t" length="$n"/></setup><p name="p">[<searchSorted name="s" target="$t">1 2 3</searchSorted>] $s.numItems</p>
+expect: { showsOf: [{ name: p, shows: "[1, 2] 2" }], diagnostics: [{ level: info, marks: 'length="$n"' }] }
+steps:
+    - { do: typeMath, name: n, value: "4", expect: { showsOf: [{ name: p, shows: "[1, 2, 3, 4] 4" }] } }
+    - { do: typeMath, name: n, value: "0", expect: { showsOf: [{ name: p, shows: "[] 0" }] } }
+    - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: p, shows: "[1] 1" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```
 
 ### searchSorted.unsorted: items not in ascending order give 0, unless `allowUnsorted`
@@ -251,6 +300,44 @@ expectedFailures:
             - 'no info at "<searchSorted target=\"4\">$nl</searchSorted>"'
 ```
 
+```yaml case
+name: an entry of a list of numbers with no value goes after the others, so before one it is out of order, and so are two others out of order around it
+principle: [searchSorted.unsorted, LISTS-2.5, VALUES-1.1]
+doenetML: |
+    <setup><list name="a" type="number">x x 1 9</list><list name="b" type="number">1 x 9</list><list name="c" type="number">9 x 1</list><list name="d" type="number">1 9 x</list></setup>
+    <p name="p"><searchSorted target="10">$a</searchSorted> <searchSorted target="4">$b</searchSorted> <searchSorted target="4">$c</searchSorted></p><p name="q"><searchSorted allowUnsorted target="10">$a</searchSorted> <searchSorted target="10">$d</searchSorted></p>
+expect:
+    showsOf: [{ name: p, shows: "0 0 0" }, { name: q, shows: "3 3" }]
+    diagnostics:
+        - { level: warning, marks: <searchSorted target="10">$a</searchSorted> }
+        - { level: warning, marks: <searchSorted target="4">$b</searchSorted> }
+        - { level: warning, marks: <searchSorted target="4">$c</searchSorted> }
+expectedFailures:
+    js:
+        ref: "#4540"
+        reason: "an entry with no value takes no part in the order, so 5 and 2 with no warning"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no warning at "<searchSorted target=\"10\">$a</searchSorted>"'
+            - 'after the load: no warning at "<searchSorted target=\"4\">$b</searchSorted>"'
+    cells:
+        ref: "#5772"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<searchSorted target=\"10\">$a</searchSorted>"'
+            - 'after the load: no warning at "<searchSorted target=\"4\">$b</searchSorted>"'
+            - 'after the load: no warning at "<searchSorted target=\"4\">$c</searchSorted>"'
+```
+
+```yaml case
+name: several targets among items out of order each give 0, with one warning, and allowUnsorted leaves the list it reads as it is
+principle: [searchSorted.unsorted, DIAGNOSTICS-2.4]
+doenetML: |
+    <setup><list name="u" type="number">9 1 5</list></setup>
+    <p><searchSorted target="1 5 9">$u</searchSorted>|<searchSorted allowUnsorted target="1 5 9">$u</searchSorted>|$u</p>
+expect: { shows: "0, 0, 0|1, 2, 3|9, 1, 5", diagnostics: [{ level: warning, marks: <searchSorted target="1 5 9">$u</searchSorted> }] }
+```
+
 ## Diagnostics
 
 ### searchSorted.nothing-to-search: with no items, it gives 0, with a warning, or an info when a value decides
@@ -301,6 +388,31 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "<searchSorted target=\"2\">$mi</searchSorted>"'
+```
+
+```yaml case
+name: with nothing to search, several targets each give 0, with one warning, and so with allowUnsorted
+principle: [searchSorted.nothing-to-search, DIAGNOSTICS-2.4]
+doenetML: |
+    <setup><list name="e" type="number"/></setup>
+    <p><searchSorted target="1 2 3"/>|<searchSorted allowUnsorted target="2">$e</searchSorted></p>
+expect:
+    shows: "0, 0, 0|0"
+    diagnostics: [{ level: warning, marks: <searchSorted target="1 2 3"/> }, { level: warning, marks: <searchSorted allowUnsorted target="2">$e</searchSorted> }]
+expectedFailures:
+    js:
+        ref: "#4181"
+        reason: "an info, not a warning"
+        fails:
+            - 'after the load: no warning at "<searchSorted target=\"1 2 3\"/>"'
+            - 'after the load: no warning at "<searchSorted allowUnsorted target=\"2\">$e</searchSorted>"'
+            - 'after the load: unexpected info doenet-i0049 at "<searchSorted target=\"1 2 3\"/>"'
+            - 'after the load: unexpected info doenet-i0049 at "<searchSorted allowUnsorted target=\"2\">$e</searchSorted>"'
+    cells:
+        ref: "#5773"
+        reason: "no warning with several targets"
+        fails:
+            - 'after the load: no warning at "<searchSorted target=\"1 2 3\"/>"'
 ```
 
 ### searchSorted.no-target: with no `target`, it is an error

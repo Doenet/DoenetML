@@ -2192,6 +2192,28 @@ expectedFailures:
             - "after step 1 (drag): Error: no drag for a <_error>"
 ```
 
+```yaml case
+name: with relativeToGraphScales, the nearest side of a polygon or a polyline is the nearest in the graph's scales
+doenetML: |
+    <graph xMin="-100" xMax="100" yMin="-1" yMax="1">
+        <polyline name="p" vertices="(-50,0) (-40,0.8) (70,0.8) (70,-0.8)"/><polygon name="q" vertices="(-50,0) (-40,0.8) (70,0.8) (70,-0.8)"/>
+        <point name="A">(60,0)<constrainTo relativeToGraphScales>$p</constrainTo></point>
+        <point name="B">(60,0)<constrainTo relativeToGraphScales>$q</constrainTo></point>
+        <point name="C">(60,0)<constrainTo>$p</constrainTo></point>
+    </graph>
+expect:
+    renders: { A: { coords: [70, 0] }, B: { coords: [70, 0] }, C: { coords: [60, 0.8] } }
+steps:
+    - { do: drag, name: A, to: [10, 0.7], expect: { renders: { A: { coords: [10, 0.8] } } } }
+expectedFailures:
+    cells:
+        ref: "#5778"
+        reason: "the side is the nearest in the graph's numbers"
+        fails:
+            - "after the load: renders A: coords"
+            - "after the load: renders B: coords"
+```
+
 ### point.attraction: an attraction moves a point only when it is near
 
 **Statement.** `<attractToGrid/>` and `<attractTo>` an object move the point onto the grid or the

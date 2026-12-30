@@ -244,20 +244,20 @@ expect: { shows: "( 2, 1 ), ( 1, 3 )" }
 ```
 
 ```yaml case
-name: sortByProp sorts again as the property changes, and ties keep the order written
+name: sortByProp sorts again as the property changes, a point of an empty input one coordinate, and ties keep the order written
 doenetML: |
-    <mathInput name="cs" prefill="(1,2)"/>
-    <p><sort sortByProp="numDimensions"><point>(a,b)</point><point>(x,y,z)</point><point>(s,t,u,v)</point><point coords="$cs"/></sort></p>
-expect: { shows: "[(1, 2)] (a, b), (1, 2), (x, y, z), (s, t, u, v)", diagnostics: [{ level: info, marks: 'coords="$cs"' }] }
+    <mathInput name="cs"/>
+    <p><sort sortByProp="numDimensions"><point>(a,b)</point><point>w</point><point x="x" y="y" z="z"/><point xs="s t u v"/><point coords="$cs"/></sort></p>
+expect: { shows: "[] w, ＿, (a, b), (x, y, z), (s, t, u, v)", diagnostics: [{ level: info, marks: 'coords="$cs"' }] }
 steps:
     - do: typeMath
       name: cs
       value: "(a,b,c,d)"
-      expect: { shows: "[(a, b, c, d)] (a, b), (x, y, z), (s, t, u, v), (a, b, c, d)" }
+      expect: { shows: "[(a, b, c, d)] w, (a, b), (x, y, z), (s, t, u, v), (a, b, c, d)" }
     - do: typeMath
       name: cs
       value: "(3,4,5)"
-      expect: { shows: "[(3, 4, 5)] (a, b), (x, y, z), (3, 4, 5), (s, t, u, v)" }
+      expect: { shows: "[(3, 4, 5)] w, (a, b), (x, y, z), (3, 4, 5), (s, t, u, v)" }
 expectedFailures:
     js:
         ref: "#3949"
@@ -266,9 +266,13 @@ expectedFailures:
             - 'no info at "coords=\"$cs\""'
     cells:
         ref: "#3444, #5180"
-        reason: "the point from the input is an arity error (cells-arity-mismatch), so the sort is a mix, an error box; no info at load where a reader could cause it"
+        reason: "the point from the input is an arity error (cells-arity-mismatch), so the sort is an error box; no info at load where a reader could cause it"
         fails:
+            - "after the load: shows"
             - 'no info at "coords=\"$cs\""'
+            - 'unexpected error cells-arity-mismatch at "<sort sortByProp=\"numDimensions\"><point>(a,b)</point><point>w</point><point x=\"x\" y=\"y\" z=\"z\"/><point xs=\"s t u v\"/><point coords=\"$cs\"/></sort>"'
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
 ```
 
 ```yaml case

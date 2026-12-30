@@ -98,6 +98,21 @@ expectedFailures:
             - 'after the load: no warning at "<ref to=\"$p\"/>"'
 ```
 
+```yaml case
+name: a ref to a subsection or a problem a cascade holds back, untitled, shows its name and its whole number, which stay as the steps reveal
+principle: [section.number, problem.number, cascade.steps]
+doenetML: |
+    <section><title>S</title><subsection/><cascade name="c"><subsection><answer name="a">1</answer></subsection><cascadeMessage>m</cascadeMessage><subsection name="d"><p>d</p></subsection><example name="x"><p>x</p></example></cascade><subsection name="e"/></section>
+    <problems><problem/><cascade><problem><answer name="b">1</answer></problem><problem name="q"><cascadeMessage>n</cascadeMessage><p>q</p></problem></cascade><problem name="r"/></problems>
+    <p name="p"><ref to="$d"/>, <ref to="$q"/>|$d.title, $q.title|$d.sectionNumber $x.sectionNumber $e.sectionNumber $q.sectionNumber $r.sectionNumber|$c.numCompleted</p>
+expect: { showsOf: [{ name: p, shows: "Section 1.3, Problem 3|Section 1.3, Problem 3|1.3 1 1.4 3 4|0" }] }
+steps:
+    - { do: typeMath, name: a, value: "1", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "Section 1.3, Problem 3|Section 1.3, Problem 3|1.3 1 1.4 3 4|3" }] } }
+    - { do: typeMath, name: b, value: "1", expect: {} }
+    - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "Section 1.3, Problem 3|Section 1.3, Problem 3|1.3 1 1.4 3 4|3" }, { name: q, shows: q }] } }
+```
+
 ## Open
 
 What these refs show is left open, so no case pins it. The decision reads "any other section" as
