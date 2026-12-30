@@ -1655,15 +1655,6 @@ steps:
     - { do: typeText, name: ti, value: "y", expect: { shows: "[false][3][y]onebigmore" } }
     - { do: setBoolean, name: bi, value: true, expect: { shows: "[true][3][y]onefourbigmore" } }
     - { do: reload, expect: { shows: "[true][3][y]onefourbigmore" } }
-expectedFailures:
-    cells:
-        ref: "#5356"
-        reason: "the hide compares the unordered math in order"
-        fails:
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeText): shows"
-            - "after step 3 (setBoolean): shows"
-            - "after step 4 (reload): shows"
 ```
 
 ```yaml case

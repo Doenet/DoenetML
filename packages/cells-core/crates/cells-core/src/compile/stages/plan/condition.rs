@@ -206,8 +206,27 @@ impl<'a> Planning<'a> {
             return Ok(port);
         }
         let (toks, src) = self.condition_tokens(t, e, nodes)?;
+        // An unordered math compares in any order, as the same words in a
+        // `<boolean>` do (ATTRIBUTES-1.3, #5356).
+        let (unordered, unordered_by_value) = self.unordered_refs(t, &toks);
         let kinds = self.ref_kinds(t, &toks);
-        self.plan_condition_tokens(t, wiring, &toks, src, Compare::default(), kinds)
+        let mut p = CondParser {
+            t,
+            toks: &toks,
+            pos: 0,
+            dast: self.rd.dast,
+            src,
+            compare: Compare::default(),
+            unordered,
+            unordered_by_value,
+            kinds,
+            counting: false,
+        };
+        let port = p.or(self, wiring)?;
+        if p.pos != toks.len() {
+            return Err(p.err(format!("unexpected {:?}", toks[p.pos])));
+        }
+        Ok(port)
     }
 
     /// `math_tokens` for a condition, where a boolean may be read.
