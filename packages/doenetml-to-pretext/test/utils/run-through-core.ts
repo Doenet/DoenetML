@@ -1,6 +1,6 @@
 /**
  * This file exports an object that can be used in tests. It spawns a headless browser and
- * loads the doenet core worker into that browser.
+ * loads the PreTeXt export, with its core, into that browser.
  */
 import http from "node:http";
 import type { AddressInfo } from "node:net";
@@ -13,13 +13,11 @@ const convertScript: string = _convertScript;
 /**
  * Serve the test page and the convert script to the browser over loopback.
  *
- * The convert script is ~37 MB. It used to be pushed into the page as the
+ * The convert script is tens of MB. It used to be pushed into the page as the
  * argument of a `browser.execute`, serialized through WebDriver, which took
  * ~32 s of a browser startup on a 4-core machine — most of the 40 s the
  * `beforeAll` of `pretext-export.test.ts` then had. Fetched by Chrome itself,
- * it loads in a few seconds. Serving the page from a real HTTP origin also
- * keeps what the old `browser.mock` was for: module workers from blob URLs need
- * a non-null origin, and Chrome rejects them on about:blank.
+ * it loads in a few seconds.
  *
  * One server for the whole test process, started on first use; `unref` so it
  * never keeps the process alive.
@@ -71,17 +69,10 @@ const PAGE_BUDGET_MS = 5000;
  * no longer answering at all, which is how `pretext-export.test.ts` failed
  * three times on this branch, always in the last tests of the file.
  *
- * What was actually wrong was upstream of WebDriver: every conversion leaked
- * its core worker, so one page accumulated ~50 of them. Measured across the
- * file, Chrome grew by 7.0 GB and was still climbing at the last test; with
- * the leak fixed the same measurement is 1.9 GB and plateaus. The renderer ran
- * the runner out of memory and stopped servicing BiDi — the run that prompted
- * this note reported it as `Command network.continueRequest ... timed out`.
- * `sharedConverter` fixes that — one converter, and so one core worker, for
- * the whole page: capped at 6 GB with `systemd-run -p MemoryMax=6G`, the
- * leaking build never finished at all while the fixed one passes in ~66 s. On
- * CI the same file went from 166,595 ms with two failures to ~52,000 ms with
- * none.
+ * What was wrong then was upstream of WebDriver: the export ran each
+ * conversion's core in a worker of its own and never ended it, until the
+ * renderer had taken all the machine's memory. The export has no worker now;
+ * its core runs in the page.
  *
  * This budget stays as the net underneath, because a session that has stopped
  * answering must not be waited on: it does not fail, it hangs, and a hang
@@ -202,26 +193,14 @@ class StartupSteps {
  * *serialized* into the browser and so cannot share anything with this module —
  * every helper it needs has to be written inside it, and was, three times over.
  */
-type PageJob = { core: TestCore } & (
+type PageJob =
     | {
           kind: "convert";
           source: string;
           fragment: boolean;
           variantIndex?: number;
       }
-    | { kind: "convertMultiple"; sources: string[] }
-);
-
-/**
- * The core the export runs on in this test run: the cells core, the
- * default, or the JavaScript core when `DOENET_PRETEXT_TEST_CORE` is
- * `javascript` (the `javascript` vitest project).
- */
-export type TestCore = "cells" | "javascript";
-export const TEST_CORE: TestCore =
-    process.env.DOENET_PRETEXT_TEST_CORE === "javascript"
-        ? "javascript"
-        : "cells";
+    | { kind: "convertMultiple"; sources: string[] };
 
 /**
  * A processor that allows calls to be made to core via a headless browser.
@@ -422,18 +401,19 @@ export class RunThroughCore {
                         try {
                             if (theJob.kind === "convertMultiple") {
                                 resolve(
-                                    await sharedConverter(
-                                        theJob.core,
-                                    ).convertMultiple(theJob.sources),
+                                    await sharedConverter().convertMultiple(
+                                        theJob.sources,
+                                    ),
                                 );
                             } else {
                                 // @ts-ignore
-                                const dast = await sharedConverter(
-                                    theJob.core,
-                                ).convert(theJob.source, {
-                                    fragment: theJob.fragment,
-                                    variantIndex: theJob.variantIndex,
-                                });
+                                const dast = await sharedConverter().convert(
+                                    theJob.source,
+                                    {
+                                        fragment: theJob.fragment,
+                                        variantIndex: theJob.variantIndex,
+                                    },
+                                );
                                 resolve(dast);
                             }
                         } catch (e) {
@@ -472,7 +452,6 @@ export class RunThroughCore {
      */
     async processToFlatDast(input: string): Promise<FlatDastRoot> {
         return (await this.run({
-            core: TEST_CORE,
             kind: "convert",
             source: input,
             fragment: false,
@@ -487,7 +466,6 @@ export class RunThroughCore {
         { variantIndex }: { variantIndex?: number } = {},
     ): Promise<FlatDastRoot> {
         return (await this.run({
-            core: TEST_CORE,
             kind: "convert",
             source: input,
             fragment: true,
@@ -503,7 +481,6 @@ export class RunThroughCore {
         inputs: string[],
     ): Promise<string[]> {
         return (await this.run({
-            core: TEST_CORE,
             kind: "convertMultiple",
             sources: inputs,
         })) as string[];

@@ -80,6 +80,7 @@
                 "standalone/modern-fonts.ts",
                 "README.npm.md",
                 "package.json",
+                "../../scripts/check-declarations.ts",
                 "../../scripts/transform-package-json.ts",
                 "../../scripts/vite-plugins.ts"
             ],

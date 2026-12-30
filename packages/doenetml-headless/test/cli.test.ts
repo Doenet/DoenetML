@@ -1,11 +1,10 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { execFile } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { loadDefaultCoreFactory, setValue, submit } from "../src";
-import { CORE, failsOnCells } from "./knownFailures";
 import { stateAfter } from "./helpers";
 
 // These run the built CLI (`npm run test` builds the package first) in a
@@ -18,7 +17,6 @@ const data_format_version = (await loadDefaultCoreFactory()).dataFormatVersion;
 
 function childEnv() {
     const env = { ...process.env };
-    delete env.DOENET_HEADLESS_RESOLVER_WASM;
     delete env.DOENET_HEADLESS_CELLS_WASM;
     return env;
 }
@@ -197,7 +195,11 @@ describe("doenet-headless CLI", () => {
             "--json",
         ]);
         expect(json.code).toBe(3);
-        expect(JSON.parse(json.stderr).refused).toBe("dataFormatVersion");
+        const refusal = JSON.parse(json.stderr);
+        expect(refusal.refused).toBe("dataFormatVersion");
+        // It names the state's format and says what to do.
+        expect(refusal.message).toContain('"0.7.0"');
+        expect(refusal.message).toContain("grade it with a release that");
 
         // Valid JSON that is not a state report is refused, not a crash
         const notStateFile = path.join(dir, "not-state.json");
@@ -250,40 +252,65 @@ describe("doenet-headless CLI", () => {
         // Any other failure: here, no WASM where the core's is said to be
         const missingWasm = path.join(dir, "missing.wasm");
         const failed = await runCli(["check", docFile], {
-            [CORE === "cells"
-                ? "DOENET_HEADLESS_CELLS_WASM"
-                : "DOENET_HEADLESS_RESOLVER_WASM"]: missingWasm,
+            DOENET_HEADLESS_CELLS_WASM: missingWasm,
         });
         expect(failed.code).toBe(2);
         expect(failed.stdout).toBe("");
         expect(failed.stderr).toContain(missingWasm);
     });
 
-    failsOnCells(
-        "#3163",
-        "the cells core logs nothing for a text-format math that does not parse, so the line this test routes is not there",
-    )("keeps what the core logs off standard output", async () => {
-        // The core logs a line with `console.log` for a text-format <math>
-        // whose content does not parse. On standard output it would come
-        // before the report and break --json.
-        const loggingFile = path.join(dir, "logs.doenet");
-        fs.writeFileSync(
-            loggingFile,
-            `<math name="m" format="text">?</math>\n<answer name="a">x</answer>\n`,
-        );
-        const logged = "Invalid value for a math of text format";
+    it("keeps what a core logs off standard output", async () => {
+        // On standard output it would come before the report and break
+        // --json. The cells core logs nothing, so a stand-in for `check` does.
+        vi.resetModules();
+        vi.doMock("../src/check", async (original) => {
+            const actual = await original<typeof import("../src/check")>();
+            return {
+                ...actual,
+                check: (...args: Parameters<typeof actual.check>) => {
+                    for (const method of [
+                        "log",
+                        "info",
+                        "debug",
+                        "warn",
+                    ] as const) {
+                        console[method](method, "of the core");
+                    }
+                    return actual.check(...args);
+                },
+            };
+        });
+        try {
+            const { runCli: runInProcess } = await import("../src/cli");
+            const out: string[] = [];
+            const err: string[] = [];
+            const code = await runInProcess(["check", docFile, "--json"], {
+                out: (t) => out.push(t),
+                err: (t) => err.push(t),
+            });
+            expect(code).toBe(0);
+            expect(() => JSON.parse(out.join("\n"))).not.toThrow();
+            expect(err).toEqual([
+                "log of the core",
+                "info of the core",
+                "debug of the core",
+                "warn of the core",
+            ]);
+        } finally {
+            vi.doUnmock("../src/check");
+            vi.resetModules();
+        }
+    });
 
-        const json = await runCli(["check", loggingFile, "--json"]);
-        expect(json.code).toBe(0);
-        expect(JSON.parse(json.stdout).answers[0].stableKey).toBe("a");
-        expect(json.stdout).not.toContain(logged);
-        expect(json.stderr).toContain(logged);
-
-        const text = await runCli(["check", loggingFile]);
-        expect(text.code).toBe(0);
-        expect(text.stdout).not.toContain(logged);
-        expect(text.stdout).toContain("  a: mathInput");
-        expect(text.stderr).toContain(logged);
+    it("has no option for another core", async () => {
+        const { code, stderr } = await runCli([
+            "check",
+            docFile,
+            "--core",
+            "javascript",
+        ]);
+        expect(code).toBe(2);
+        expect(stderr).toContain("--core");
     });
 
     it("restores the console after a run in-process", async () => {

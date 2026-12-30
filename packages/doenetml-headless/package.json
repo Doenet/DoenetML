@@ -41,7 +41,9 @@
                 "README.md",
                 "tsconfig.json",
                 "vite.config.ts",
+                "../../scripts/check-declarations.ts",
                 "../../scripts/transform-package-json.ts",
+                "../../scripts/vite-plugins.ts",
                 "../doenetml-core/src/**/*.ts",
                 "../doenetml-worker/src/cells/**/*.ts"
             ],
@@ -55,8 +57,6 @@
         "build:deps": {
             "dependencies": [
                 "../utils:build",
-                "../doenetml-worker-javascript:build",
-                "../doenetml-worker-rust:build:rust",
                 "../cells-core:build:rust"
             ]
         },
@@ -64,7 +64,9 @@
             "//": "Bare `vitest`, not `vitest run`: the root `test` scripts pass `run` through (see packages/math).",
             "command": "vitest",
             "dependencies": [
-                "build"
+                "build",
+                "../doenetml-worker-javascript:build",
+                "../doenetml-worker-rust:build:rust"
             ]
         }
     },

@@ -1,6 +1,7 @@
-import { defineConfig, type Plugin } from "vite";
+import { defineConfig } from "vite";
 import dts from "vite-plugin-dts";
 import { viteStaticCopy } from "vite-plugin-static-copy";
+import { checkDeclarations } from "../../scripts/check-declarations";
 import { createPackageJsonTransformer } from "../../scripts/transform-package-json";
 import {
     cellsWasmNotInlinedPlugin,
@@ -21,70 +22,39 @@ const EXTERNAL_DEPS = ["math-expressions"];
 // resolve to the seam in this repository). Keep the two in step.
 const MATH_EXPRESSIONS_PUBLISHED_RANGE = "^3.0.0-alpha.2";
 
-/**
- * Keep the resolver WASM out of the bundle.
- *
- * The wasm-bindgen glue's fallback, `new URL("lib_doenetml_worker_bg.wasm",
- * import.meta.url)`, is an asset reference to Vite, which in library mode
- * inlines it as a ~10 MB base64 `data:` URL. The WASM is shipped as a file
- * beside the bundle instead (the copy below) and handed to `init`
- * explicitly, so the reference is marked for Vite to leave alone; left as it
- * is, it also names that same file.
- */
-function keepResolverWasmExternal(): Plugin {
-    return {
-        name: "keep-resolver-wasm-external",
-        enforce: "pre",
-        transform(code, id) {
-            if (!id.endsWith("lib_doenetml_worker.js")) {
-                return null;
-            }
-            const replaced = code.replace(
-                /new URL\((['"])lib_doenetml_worker_bg\.wasm\1, import\.meta\.url\)/,
-                "new URL(/* @vite-ignore */ $1lib_doenetml_worker_bg.wasm$1, import.meta.url)",
-            );
-            if (replaced === code) {
-                this.error(
-                    "keep-resolver-wasm-external: the wasm-bindgen glue no longer names its WASM the way this plugin expects; update the pattern, or the WASM will be inlined into the bundle.",
-                );
-            }
-            return { code: replaced, map: null };
-        },
-    };
-}
-
 // https://vitejs.dev/config/
 export default defineConfig({
     base: "./",
     plugins: [
         ignoreWireitCachesPlugin(),
         suppressLogPlugin(),
-        keepResolverWasmExternal(),
-        // The default core's WASM: shipped as a file beside the code too
+        // The core's WASM is shipped as a file beside the code
         // (the copy below), and always handed to the glue by
         // `src/cellsWasm.ts`, so the glue's own default URL goes.
         cellsWasmNotInlinedPlugin(),
         // The public types (`HeadlessCore`, `HeadlessSavedState`, ...) are
-        // declared in `@doenet/utils`, which is bundled into the code and is
-        // no dependency of the published package, so its declarations are
-        // inlined into `index.d.ts` too.
+        // declared in `@doenet/utils`, which names types of the other two.
+        // They are bundled into the code and are no dependencies of the
+        // published package, so their declarations are inlined into
+        // `index.d.ts` too.
         dts({
             rollupTypes: true,
             pathsToAliases: false,
-            bundledPackages: ["@doenet/utils"],
+            bundledPackages: [
+                "@doenet/utils",
+                "@doenet/i18n",
+                "@doenet/parser",
+                "@types/unist",
+            ],
+            afterBuild: () =>
+                checkDeclarations("dist", (id) => EXTERNAL_DEPS.includes(id)),
         }),
         viteStaticCopy({
             targets: [
                 {
-                    // The resolver WASM, beside the code that reads it
-                    // (`src/resolverWasm.ts`): a file read from disk in Node,
-                    // rather than ~MBs of base64 inlined into the bundle.
-                    src: "../doenetml-worker-rust/lib-js-wasm-binding/pkg/lib_doenetml_worker_bg.wasm",
-                    dest: "./",
-                },
-                {
                     // The cells core's WASM, beside the code that reads it
-                    // (`src/cellsWasm.ts`), for the same reason.
+                    // (`src/cellsWasm.ts`): a file read from disk in Node,
+                    // rather than MBs of base64 in the bundle.
                     src: "../cells-core/pkg/cells_wasm_bg.wasm",
                     dest: "./",
                 },
