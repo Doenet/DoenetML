@@ -1146,6 +1146,15 @@ impl<'s, 'a> Types<'s, 'a> {
         if ok || !cells.lands || !cells.known {
             return Ok(());
         }
+        // An index into a repeat, written in its own template, names an
+        // iteration holding the reference too: a cycle, an error at the
+        // reference (DIAGNOSTICS-2.4, #5130).
+        if let Some(error) = self.reads_own_iteration(t, cells.plan) {
+            return Err(Failure {
+                error,
+                node: Some(self.row(t, e).node).filter(|&n| n != NodeId::NONE),
+            });
+        }
         let component_type = self.row(t, e).component_type;
         let check = match of {
             ArityOf::MathLeaf => {
@@ -1700,6 +1709,39 @@ impl<'s, 'a> Types<'s, 'a> {
         let target = self.walk_uncached(t, p);
         self.walks.insert(key, (target.at.clone(), target.lands));
         target
+    }
+
+    /// The cycle reference `p`, read in template `t`, closes when it is an
+    /// index alone into a repeat that `t` is made inside: each iteration
+    /// holds the reference itself.
+    fn reads_own_iteration(&self, t: TemplateId, p: RefId) -> Option<Error> {
+        let plan = &self.seal.ar.refs[p.index()];
+        let [Step::Elem(x), Step::Iter(_)] = plan.steps[..] else {
+            return None;
+        };
+        if plan.prop.is_some() || !plan.entries.is_empty() || plan.node == NodeId::NONE {
+            return None;
+        }
+        let mut at = t;
+        for _ in 0..plan.hops {
+            at = self.seal.templates[at.index()].parent?.0;
+        }
+        let mut up = t;
+        let mut steps = 0;
+        while let Some(parent) = self.seal.templates[up.index()].parent
+            && steps < 64
+        {
+            if parent == (at, x) {
+                return Some(Error::CycleAt {
+                    label: self.seal.ar.ref_display(self.seal.dast, p),
+                    marks: vec![plan.node],
+                    boxes: Vec::new(),
+                });
+            }
+            up = parent.0;
+            steps += 1;
+        }
+        None
     }
 
     fn walk_uncached(&mut self, t: TemplateId, p: RefId) -> Target {

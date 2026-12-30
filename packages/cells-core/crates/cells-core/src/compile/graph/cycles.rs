@@ -716,6 +716,11 @@ fn loop_references(
         .filter(|p| p.node != NodeId::NONE)
         .map(|p| (p.node, p))
         .collect();
+    // Each macro node's plans, all of them.
+    let mut plans_of: FxMap<NodeId, Vec<&RefPlan>> = FxMap::default();
+    for p in c.plans.refs.iter().filter(|p| p.node != NodeId::NONE) {
+        plans_of.entry(p.node).or_default().push(p);
+    }
     // Whether template `t` has element `x`. A macro planned in several
     // templates (an option of a select, each copy of it) has one plan
     // here, which may be another's: none where it names past its rows.
@@ -967,20 +972,24 @@ fn loop_references(
             if d.kind(m) != crate::dast::NodeKind::Macro {
                 continue;
             }
-            let Some(p) = plan_of.get(&m) else { continue };
-            if let Some(x) = target(t, p)
-                && elems.binary_search(&x).is_ok()
-            {
+            // Every plan of the macro: one planned in several templates
+            // (a repeat's in a case, #5130) has a plan for each, and only
+            // the one of `t` reads it rightly.
+            let Some(plans) = plans_of.get(&m) else {
+                continue;
+            };
+            let on_loop = |x: &(TemplateId, ElemId)| elems.binary_search(x).is_ok();
+            if let Some(x) = plans.iter().find_map(|p| target(t, p).filter(on_loop)) {
                 let at = if makes.contains(&m) { node } else { m };
                 marks.push((declared(x), at));
                 holders.push((declared(x), node));
-            } else if let Some(x) = indexed(t, p)
-                && elems.binary_search(&x).is_ok()
-            {
+            } else if let Some(x) = plans.iter().find_map(|p| indexed(t, p).filter(on_loop)) {
                 by_index.push((declared(x), m, node));
-            } else if let Some(x) = target(t, p).or_else(|| indexed(t, p))
-                && holds_member(x.0, x.1)
-            {
+            } else if let Some(x) = plans.iter().find_map(|p| {
+                target(t, p)
+                    .or_else(|| indexed(t, p))
+                    .filter(|x| holds_member(x.0, x.1))
+            }) {
                 // Through a conditional's case too (`<math extend="$c2"/>`
                 // of one whose case holds the next on the loop, #5013).
                 let at = if makes.contains(&m) { node } else { m };

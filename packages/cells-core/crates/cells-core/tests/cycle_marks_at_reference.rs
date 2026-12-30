@@ -48,3 +48,20 @@ fn a_containers_setting_that_reads_what_it_holds_is_marked() {
         ["$b.fixed", "$d.fixLocation", "$f.hidden", "$n.hidden"]
     );
 }
+
+#[test]
+fn an_index_into_a_repeat_in_its_template_in_a_case_is_marked() {
+    let found = marked(
+        r#"<booleanInput name="b"/><conditionalContent condition="$b"><repeat name="r" for="1 2" valueName="v"><math>$v+$r[1]</math></repeat></conditionalContent><p>end</p>"#,
+    );
+    assert_eq!(found.iter().map(|m| at(m)).collect::<Vec<_>>(), ["$r[1]"]);
+}
+
+#[test]
+fn an_index_alone_into_a_repeat_of_two_in_its_template_is_marked() {
+    let found = marked(
+        r#"<repeat name="r2" for="1 2" valueName="v"><math name="m">$v</math><math>$r2[2]</math></repeat>
+<repeat name="r3" for="1 2" valueName="v"><math name="m">$v</math><math>$r3[2].m</math></repeat><p>end</p>"#,
+    );
+    assert_eq!(found.iter().map(|m| at(m)).collect::<Vec<_>>(), ["$r2[2]"]);
+}

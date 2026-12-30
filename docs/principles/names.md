@@ -5336,13 +5336,6 @@ expect:
         - { level: error, marks: "$r2[2]" }
         - { level: error, marks: "$r3[1].m" }
         - { level: error, marks: "$r4[1].m" }
-expectedFailures:
-    cells:
-        ref: "#5130"
-        reason: "the error is at the math that holds the reference, not at the reference; for an iteration of two maths it is another error, there too"
-        fails:
-            - 'after the load: no error at "$r2[2]"'
-            - 'after the load: unexpected error cells-bad-math at "<math>$r2[2]</math>"'
 ```
 
 ```yaml case
@@ -5356,15 +5349,6 @@ expect: &e
     diagnostics: [{ level: error, marks: "$r[1]" }, { level: error, marks: $a.currentResponse }]
 steps:
     - { do: setBoolean, name: b, value: true, expect: *e }
-expectedFailures:
-    cells:
-        ref: "#5130"
-        reason: "the error is at the math that holds the reference, not at the reference"
-        fails:
-            - 'after the load: no error at "$r[1]"'
-            - 'after the load: unexpected error doenet-e0005 at "<math>$v+$r[1]</math>"'
-            - 'after step 1 (setBoolean): no error at "$r[1]"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0005 at "<math>$v+$r[1]</math>"'
 ```
 
 ```yaml case
