@@ -5,7 +5,7 @@ each statement has an id from what it says, and under it the cases that check it
 JavaScript core and the cells core.
 
 What a diagram is, and how one is written, is in [`orbitalDiagram.md`](orbitalDiagram.md). A `<label>` in the input, or one `for`
-it, names it (INHERITANCE-1.9).
+it, names it (INHERITANCE-1.9, label.for).
 
 The buttons a reader builds a diagram with, and the row and the box now selected, have no step: a case reads what the input holds from the
 load. An `<orbitalDiagram>` that extends the input shows it.
@@ -13,8 +13,8 @@ load. An `<orbitalDiagram>` that extends the input shows it.
 ### orbitalDiagramInput.value: its value is the diagram it holds, one row with no box unless `prefill` is written
 
 **Statement.** `prefill` is a diagram, written as an `<orbitalDiagram>`'s content is, or a reference to one, such as an atom's
-`$a.orbitalDiagram`. `prefillLabel` is the rows' labels, from the first row on, in place of any the prefill has there. With no
-`prefill` the input holds one row, with no label and no box. `numRows` is how many rows it has. The input follows a `prefill`
+`$a.orbitalDiagram`. `prefillLabel` is the rows' labels, from the first row on, in place of any the prefill has there. With
+neither, the input holds one row, with no label and no box. `numRows` is how many rows it has. The input follows a `prefill`
 that changes until the reader changes the diagram (INTERACTION-1.1). A label past the last row does nothing, with a warning
 at `prefillLabel` (DIAGNOSTICS-2.1). A `prefill` with an entry that is no box (orbitalDiagram.not-a-box) is an error at it,
 read as not written, and an empty one is read as not written with a warning (DIAGNOSTICS-2.8).
@@ -50,6 +50,7 @@ expectedFailures:
 ```
 
 ```yaml case
+# Pinning: that `()` is a row of one empty box: no statement says so, and both cores do it.
 name: a prefill from an atom, and rows of empty boxes
 doenetML: |
     <setup><atom symbol="B" name="b"/></setup>
@@ -189,7 +190,8 @@ expect:
 
 ### orbitalDiagramInput.compare: it equals a diagram with the same rows, labels and boxes
 
-**Statement.** `=` compares the diagram an orbitalDiagramInput holds with another whole: the labels, the boxes and the arrows in them.
+**Statement.** `=` compares the diagram an orbitalDiagramInput holds with another whole, as it does two diagrams
+(orbitalDiagram.compare): the labels, the boxes and the arrows in them.
 An `<award>` whose `<when>` compares them is earned when they are equal.
 
 ```yaml case
@@ -212,7 +214,7 @@ one written on it (COPIES-1.1, COPIES-1.9).
 
 ```yaml case
 name: an extend, and a copy with a prefill of its own
-principle: [REFERENCES-1.9, COPIES-1.1]
+principle: [REFERENCES-1.9, COPIES-1.1, COPIES-1.9]
 doenetML: |
     <orbitalDiagramInput name="o" prefill="(ud)"/><orbitalDiagramInput name="e" extend="$o"/><orbitalDiagramInput name="c" copy="$o"/><orbitalDiagramInput name="k" copy="$o" prefill="(u) (d)"/>
     <p name="p">$o.numRows $e.numRows $c.numRows $k.numRows</p>
@@ -293,4 +295,8 @@ expectedFailures:
 
 - **Binding one to a diagram**: INTERACTION-1.1 has every input take a reference as its child or `bindValueTo`, and an
   `<orbitalDiagramInput>` has no `bindValueTo` on either core.
-- **One written in an `<answer>`**: whether the answer takes it as its input isn't stated.
+- **A `prefillLabel` with no `prefill`**: whether it labels the one row isn't stated. Both cores leave that row with no label, and
+  give no diagnostic. With `prefill=""`, which is read as not written, the JavaScript core labels it and the cells core doesn't.
+- **One written in an `<answer>`**: ANSWERS-1.2 makes the inputs written in an answer its responses. The JavaScript core doesn't
+  take this one: it warns that an `<award>` can't hold it, and the answer has no response. The cells core refuses the answer. Neither
+  has `forAnswer` on it. Whether it is to be a response isn't decided.

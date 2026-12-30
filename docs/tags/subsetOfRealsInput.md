@@ -5,12 +5,12 @@ spec ([README](README.md)): each statement has an id from what it says, and unde
 check it, run on the JavaScript core and the cells core.
 
 What it shares with every input is the principles': it shows the value it is bound to (INTERACTION-1.1), a `<label>` in it
-or one `for` it names it (INHERITANCE-1.9), and one written where it isn't shown is an error (REFERENCES-1.11).
+or one `for` it names it (INHERITANCE-1.9, label.for), and one written where it isn't shown is an error (REFERENCES-1.11).
 What a set is, how one is written and compared, and what a `<subsetOfReals>` extending the input is, are in
 [`subsetOfReals.md`](subsetOfReals.md) (subsetOfReals.from-input).
 
-How the number line is drawn, and what a click on it does, are the viewer's and have no case: a case changes the set
-through an input bound to it.
+How the number line is drawn is the viewer's and has no case. Nor has a click on it, which adds, moves or removes a point or an
+interval: a case has no step for one, and changes the set through an input bound to it.
 
 ### subsetOfRealsInput.value: its value is the set it holds, empty unless `prefill` is written
 
@@ -56,7 +56,7 @@ steps:
     - { do: reload, expect: { showsOf: [{ name: p, shows: "(5,6)" }] } }
 expectedFailures:
     cells:
-        ref: "#5710"
+        ref: "#3010"
         reason: "the attribute can't be written with a reference"
         fails:
             - 'p shows'
@@ -318,7 +318,7 @@ expect: { showsOf: [{ name: p, shows: "0, 1, 4|(0,1)|4|t|text|(0,1) union {4}" }
 ### subsetOfRealsInput.answer: an award compares the set it holds
 
 **Statement.** An `<award>` whose `<when>` compares a subsetOfRealsInput with a `<subsetOfReals>` is earned when they are the same set,
-however each is written (subsetOfReals' comparison). `referencesAreResponses` makes what the input holds the response.
+however each is written (subsetOfReals.display-mode). `referencesAreResponses` makes what the input holds the response.
 
 ```yaml case
 name: the set is graded by what it holds, however it is written
@@ -372,19 +372,32 @@ expectedFailures:
 
 ### subsetOfRealsInput.references: an extend is the input again, a copy a new one
 
-**Statement.** An extend of a subsetOfRealsInput holds the same set, and what changes one changes the other (REFERENCES-1.4). A copy starts from
-the source's `prefill`, or its own, and then has its own set (COPIES-1.1, COPIES-1.9). A `prefill` or `bindValueTo` on an
+**Statement.** An extend of a subsetOfRealsInput holds the same set, and what changes one changes the other (REFERENCES-1.4). A copy is a
+new input, written as the source is but for what it writes (COPIES-1.1, COPIES-1.9): it starts from the source's `prefill`, or its
+own, and then has its own set, and a copy of one with `bindValueTo` is bound to the same set. A `prefill` or `bindValueTo` on an
 extend is ignored, with a warning (REFERENCES-1.9).
 
 ```yaml case
 name: an extend changes with it, and a copy doesn't
-principle: [REFERENCES-1.9, COPIES-1.1]
+principle: [REFERENCES-1.4, COPIES-1.1]
 doenetML: |
     <subsetOfRealsInput name="S" prefill="(0,1)"/><subsetOfRealsInput name="E" extend="$S"/><subsetOfRealsInput name="C" copy="$S"/>
     <mathInput name="a" bindValueTo="$E"/><p name="p">$S $E $C</p>
 expect: { showsOf: [{ name: p, shows: "(0,1) (0,1) (0,1)" }] }
 steps:
     - { do: typeMath, name: a, value: "[2,5]", expect: { showsOf: [{ name: p, shows: "[2,5] [2,5] (0,1)" }] } }
+```
+
+```yaml case
+name: a copy of a bound one is bound to the same set, and its own prefill isn't used
+principle: [COPIES-1.1, INTERACTION-1.1]
+doenetML: |
+    <subsetOfRealsInput name="r" prefill="(0,1)"/><subsetOfRealsInput name="S" bindValueTo="$r"/>
+    <subsetOfRealsInput name="C" copy="$S"/><subsetOfRealsInput name="D" copy="$S" prefill="(7,8)"/>
+    <mathInput name="a" bindValueTo="$C"/><p name="p">$r $S $C $D</p>
+expect: { showsOf: [{ name: p, shows: "(0,1) (0,1) (0,1) (0,1)" }] }
+steps:
+    - { do: typeMath, name: a, value: "[2,5]", expect: { showsOf: [{ name: p, shows: "[2,5] [2,5] [2,5] [2,5]" }] } }
 ```
 
 ```yaml case
@@ -414,6 +427,25 @@ expectedFailures:
             - 'after the load: p shows'
             - 'after the load: no warning at "prefill=\"(2,3)\""'
             - 'after the load: no warning at "bindValueTo=\"$r\""'
+```
+
+```yaml case
+name: an extend with a variable of its own holds the same set
+principle: REFERENCES-1.9
+doenetML: |
+    <subsetOfRealsInput name="A" prefill="x > 1"/><subsetOfRealsInput name="E" extend="$A" variable="t"/><p name="p">$A|$E|$E.variable</p>
+expect: { showsOf: [{ name: p, shows: "(1,\\infty)|(1,\\infty)|t" }] }
+expectedFailures:
+    js:
+        ref: "#5760"
+        reason: "the source's prefill is read again in the extend's variable, a blank"
+        fails:
+            - 'after the load: p shows'
+    cells:
+        ref: "#5760"
+        reason: "the source's prefill is read again in the extend's variable, a blank"
+        fails:
+            - 'after the load: p shows'
 ```
 
 ### subsetOfRealsInput.placement: one in a `<p>` is drawn, with a warning, and one where a value is read is an error
@@ -462,6 +494,8 @@ expectedFailures:
 ## Open items
 
 - **What the line looks like**: no case reads it. The viewer draws every line from -10 to 10 and at one size, whatever
-  `xMin`, `xMax`, `xLabel`, `width` and `height` say (#391).
+  `xMin`, `xMax`, `xLabel`, `width` and `height` say, and those attributes are left out of the reference page until it does (#391).
 - **An `xMin` that is more than `xMax`**: what it means isn't stated. Both cores keep the two as written, with no diagnostic.
-- **One written in an `<answer>`**: whether the answer takes it as its input isn't stated.
+- **One written in an `<answer>`**: ANSWERS-1.2 makes the inputs written in an answer its responses. The JavaScript core doesn't
+  take this one: it warns that an `<award>` can't hold it, and the answer has no response. The cells core refuses the answer. Neither
+  has `forAnswer` on it. Whether it is to be a response isn't decided.
