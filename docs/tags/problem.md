@@ -4,8 +4,8 @@ What a `<problem>` does, with an `<exercise>` and an `<example>`, the titled blo
 work is written in: its number, its title, the credit it holds, and the `<part>`s and `<task>`s it
 is divided into. This is a tag spec ([README](README.md)): each statement has an id from what it
 says, `problem.credit`, and under it the cases that check it, run on the JavaScript core and the
-cells core. An `<exercise>` and an `<example>` are numbered and titled as a problem is, so their
-statements are here.
+cells core. An `<exercise>` and an `<example>` are numbered and titled as a problem is, and so are an `<activity>`, a
+`<question>` and a `<note>`, so their statements are here.
 
 What problems share with other tags is stated by the principles, and checked there; a statement
 here names the principle:
@@ -47,7 +47,7 @@ expect: { shows: e a b 1 2 }
 ### problem.title: a problem's title is its `<title>`, else its kind and number
 
 **Statement.** As a section's title is (`section.title`): the text of its `<title>`, else the word
-for its kind and its number, "Problem 1", "Exercise 2", "Example 3". `$p.title` is the title.
+for its kind and its number, "Problem 1", "Exercise 2", "Example 3", "Activity 4". `$p.title` is the title.
 
 ```yaml case
 name: a problem is headed as a section is, by its title or its kind and number
@@ -89,8 +89,9 @@ expect:
 **Statement.** A problem's `creditAchieved` is the weighted mean of the credit of the answers in it,
 each weighted by its `weight` (1 by default), as last submitted (ANSWERS-1.1, ANSWERS-1.5). A
 problem aggregates its scores: it counts as one part of the score around it, with a `weight` of its
-own. A `<section>` counts as a part only when it aggregates (`aggregateScores`); otherwise its
-answers count individually (ANSWERS-1.5, which checks it).
+own. So do an `<exercise>`, an `<activity>` and a `<question>`. A `<section>`, an `<example>` or a `<note>` counts as a part
+only when it aggregates (`aggregateScores`); otherwise its answers count individually (ANSWERS-1.5, which checks it for a
+section).
 
 ```yaml case
 name: a problem's credit is the weighted mean of its answers' credit

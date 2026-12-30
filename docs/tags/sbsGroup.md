@@ -10,7 +10,11 @@ the width share it out, are in [`sideBySide.md`](sideBySide.md).
 **Statement.** The `<sideBySide>`s in an sbsGroup are drawn one below the other, in the order written. Its `width` or
 `widths`, `margins`, and `vAlign` or `vAligns` are read as a side by side's are, and hold for each side by side in it.
 What a side by side writes of its own comes first, entry by entry: where the group has `widths="20% 60%"` and
-the side by side `widths="40%"`, its panels are given 40% and 60%.
+the side by side `widths="40%"`, its panels are given 40% and 60%. One with fewer panels than the group has widths
+or alignments takes the first ones. A side by side that a `<group>` or a `<repeat>` puts there is one of them
+(PLACEMENT-1.1), and an extend or a copy of a side by side takes the layout of the group it is in, not of the one its source is
+in (INHERITANCE-2.4, INHERITANCE-1.7). A reader's change to the layout through a bound input is refused, as a side by
+side's is (ATTRIBUTES-2.1).
 
 ```yaml case
 name: with no attributes each side by side is as it is alone
@@ -59,6 +63,72 @@ expect:
 ```
 
 ```yaml case
+name: a side by side's own list comes before the group's one width, margins or alignment
+doenetML: |
+    <sbsGroup width="25%" margins="10%" vAlign="middle">
+      <sideBySide name="s" widths="40% 20%" vAligns="top"><p>a</p><p>b</p></sideBySide>
+      <sideBySide name="t" margins="15% 5%" vAligns="bottom top"><p>c</p><p>d</p></sideBySide>
+    </sbsGroup>
+expect:
+    shows: a b c d
+    renders:
+        s: { widths: [40, 20], margins: [10, 10], valigns: [top, middle], gapWidth: 0 }
+        t: { widths: [25, 25], margins: [15, 5], valigns: [bottom, top], gapWidth: 10 }
+```
+
+```yaml case
+name: a side by side with fewer panels than the group has widths takes the first ones
+doenetML: |
+    <sbsGroup widths="20% 30% 40%" vAligns="middle bottom top">
+      <sideBySide name="s"><p>a</p></sideBySide>
+      <sideBySide name="t"><p>b</p><p>c</p></sideBySide>
+      <sideBySide name="u"><p>d</p><p>e</p><p>f</p></sideBySide>
+    </sbsGroup>
+expect:
+    shows: a b c d e f
+    renders:
+        s: { widths: [20], margins: [40, 40], valigns: [middle] }
+        t: { widths: [20, 30], margins: [12.5, 12.5], valigns: [middle, bottom] }
+        u: { widths: [20, 30, 40], margins: [1.6666666666666667, 1.6666666666666667], valigns: [middle, bottom, top] }
+```
+
+```yaml case
+name: the side by sides that a group and a repeat put there have the group's layout
+principle: [PLACEMENT-1.1, PLACEMENT-1.2]
+doenetML: |
+    <sbsGroup widths="20% 60%" vAlign="middle"><group><sideBySide name="s"><p>a</p><p>b</p></sideBySide></group><repeat name="r" for="1 2" valueName="v"><sideBySide name="t"><p>$v</p><p>c</p></sideBySide></repeat></sbsGroup>
+expect:
+    shows: a b 1 c 2 c
+    renders:
+        s: { widths: [20, 60], margins: [5, 5], valigns: [middle, middle] }
+        "r[1].t": { widths: [20, 60], margins: [5, 5], valigns: [middle, middle] }
+        "r[2].t": { widths: [20, 60], margins: [5, 5], valigns: [middle, middle] }
+```
+
+```yaml case
+name: an extend or a copy of a side by side has the layout of the group it is in, not of its source's
+principle: [INHERITANCE-2.4, INHERITANCE-1.7]
+doenetML: |
+    <sbsGroup widths="20% 60%"><sideBySide name="s"><p>a</p><p>b</p></sideBySide></sbsGroup>
+    <sideBySide name="t" extend="$s"/><sideBySide name="u" copy="$s"/>
+    <sbsGroup widths="30% 10%"><sideBySide name="v" extend="$s"/><sideBySide name="w" copy="$s"/></sbsGroup>
+expect:
+    renders:
+        s: { widths: [20, 60] }
+        t: { widths: [50, 50] }
+        u: { widths: [50, 50] }
+        v: { widths: [30, 10] }
+        w: { widths: [30, 10] }
+expectedFailures:
+    cells:
+        ref: "#5752"
+        reason: "an extend has the layout of the group its source is in"
+        fails:
+            - 'after the load: renders t: widths is [20,60], expected [50,50]'
+            - 'after the load: renders v: widths is [20,60], expected [30,10]'
+```
+
+```yaml case
 name: an extend or a copy of the group has its layout, but for what it writes, and so do the side by sides in it
 principle: [REFERENCES-2.4, COPIES-1.1]
 doenetML: |
@@ -86,7 +156,34 @@ doenetML: |
     <sbsGroup name="g" width="30%" vAlign="middle"><sideBySide name="s"><p>a</p><p>b</p></sideBySide></sbsGroup>
     <sbsGroup name="k" copy="$g"/><sbsGroup name="w" extend="$g" margins="5%"/>
     <p name="p">$k.s.widths, $k.s.vAligns|$w.s.widths, $w.s.vAligns</p>
-expect: { showsOf: [{ name: p, shows: "30, 30, middle, middle|30, 30, middle, middle" }] }
+    <p name="q">$k.widths, $k.margins, $k.vAligns|$w.widths, $w.margins, $w.vAligns</p>
+expect:
+    showsOf:
+        - { name: p, shows: "30, 30, middle, middle|30, 30, middle, middle" }
+        - { name: q, shows: "30, 30, 10, 10, middle, middle|30, 30, 5, 5, middle, middle" }
+expectedFailures:
+    cells:
+        ref: "#5752"
+        reason: "the group's own widths and alignments are those of a group that writes none"
+        fails:
+            - 'after the load: q shows'
+```
+
+```yaml case
+name: along a chain of extends of a group, each one's own attributes come first, and reach the side by sides in it
+principle: REFERENCES-1.5
+doenetML: |
+    <sbsGroup name="g" widths="25% 15%" margins="5% 10%" vAligns="middle top"><sideBySide name="s" width="20%" vAlign="top"><p>a</p><p>b</p></sideBySide><sideBySide name="t" margins="8%"><p>c</p><p>d</p></sideBySide></sbsGroup>
+    <sbsGroup name="h" extend="$g" widths="30% 10%" margins="1% 3%" vAligns="bottom middle"/><sbsGroup name="k" extend="$h" widths="7%" vAligns="top bottom"/>
+    <p name="p">$k.widths, $k.margins, $k.vAligns|$k.s.widths, $k.s.margins, $k.s.vAligns|$k.t.widths, $k.t.margins, $k.t.vAligns</p>
+expect:
+    showsOf: [{ name: p, shows: "7, 85, 1, 3, top, bottom|20, 20, 1, 3, top, top|7, 61, 8, 8, top, bottom" }]
+expectedFailures:
+    cells:
+        ref: "#5752"
+        reason: "the last extend loses the margins, and the side by sides have the first group's layout"
+        fails:
+            - 'after the load: p shows'
 ```
 
 ```yaml case
@@ -109,6 +206,105 @@ expectedFailures:
             - 'after step 1 (slide): renders s: it does not resolve (notFound)'
             - 'after step 1 (slide): renders t: it does not resolve (notFound)'
             - 'after step 1 (slide): unexpected error cells-banned at "<sbsGroup width=\"$w%\"><sideBySide name=\"s\"><p>a</p><p>b</p></sideBySide><sideBySide name=\"t\" width=\"50%\"><p>c</p><p>d</p></sideBySide></sbsGroup>"'
+```
+
+```yaml case
+name: the group's widths, margins and alignments written from inputs follow them, in the side by sides that write none
+principle: ATTRIBUTES-1.3
+doenetML: |
+    <mathInput name="w1" prefill="20"/><mathInput name="m" prefill="10"/><textInput name="v" prefill="middle"/>
+    <sbsGroup widths="$(w1)% 10%" margins="$(m)%" vAligns="$v bottom"><sideBySide name="s"><p>a</p><p>b</p></sideBySide><sideBySide name="t" margins="0%" vAlign="top"><p>c</p><p>d</p></sideBySide></sbsGroup>
+expect:
+    renders:
+        s: { widths: [20, 10], margins: [10, 10], valigns: [middle, bottom] }
+        t: { widths: [20, 10], margins: [0, 0], valigns: [top, top] }
+    diagnostics:
+        - { level: info, marks: 'widths="$(w1)% 10%"' }
+        - { level: info, marks: 'margins="$(m)%"' }
+        - { level: info, marks: 'vAligns="$v bottom"' }
+steps:
+    - do: typeMath
+      name: w1
+      value: "30"
+      expect: { renders: { s: { widths: [30, 10], margins: [10, 10] }, t: { widths: [30, 10], margins: [0, 0] } } }
+    - do: typeMath
+      name: m
+      value: "5"
+      expect: { renders: { s: { widths: [30, 10], margins: [5, 5] }, t: { widths: [30, 10], margins: [0, 0] } } }
+    - do: typeText
+      name: v
+      value: top
+      expect: { renders: { s: { valigns: [top, bottom] }, t: { valigns: [top, top] } } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "widths=\"$(w1)% 10%\""'
+            - 'no info at "margins=\"$(m)%\""'
+            - 'no info at "vAligns=\"$v bottom\""'
+    cells:
+        ref: "#5752, #5180"
+        reason: "an error: the attributes take no reference; and no info at load where a reader could cause it"
+        fails:
+            - 'renders s: it does not resolve (notFound)'
+            - 'renders t: it does not resolve (notFound)'
+            - 'no info at "widths=\"$(w1)% 10%\""'
+            - 'no info at "margins=\"$(m)%\""'
+            - 'no info at "vAligns=\"$v bottom\""'
+            - 'unexpected error cells-banned at "<sbsGroup widths=\"$(w1)% 10%\" margins=\"$(m)%\" vAligns=\"$v bottom\">'
+```
+
+```yaml case
+name: a reader's change to the group's layout, or to that of a side by side in it, through a bound input is refused
+principle: ATTRIBUTES-2.1
+doenetML: |
+    <sbsGroup name="g" widths="30% 50%"><sideBySide name="s"><p>l</p><p>r</p></sideBySide></sbsGroup>
+    <p name="p"><mathInput name="w" bindValueTo="$g.widths[1]"/><mathInput name="m" bindValueTo="$g.margins[1]"/><textInput name="v" bindValueTo="$g.vAligns[1]"/><mathInput name="ws" bindValueTo="$s.widths[1]"/><mathInput name="free"/></p>
+expect:
+    showsOf: [{ name: p, shows: "[30] [5] [top] [30] []" }]
+    renders: { s: { widths: [30, 50], margins: [5, 5], valigns: [top, top] } }
+steps:
+    - do: typeMath
+      name: w
+      value: "40"
+      expect: { showsOf: [{ name: p, shows: "[30] [5] [top] [30] []" }], renders: { s: { widths: [30, 50], margins: [5, 5] } } }
+    - do: typeMath
+      name: m
+      value: "2"
+      expect: { showsOf: [{ name: p, shows: "[30] [5] [top] [30] []" }], renders: { s: { widths: [30, 50], margins: [5, 5] } } }
+    - do: typeText
+      name: v
+      value: middle
+      expect: { showsOf: [{ name: p, shows: "[30] [5] [top] [30] []" }], renders: { s: { valigns: [top, top] } } }
+    - do: typeMath
+      name: ws
+      value: "20"
+      expect: { showsOf: [{ name: p, shows: "[30] [5] [top] [30] []" }], renders: { s: { widths: [30, 50], margins: [5, 5] } } }
+    - do: typeMath
+      name: free
+      value: "1"
+      expect: { showsOf: [{ name: p, shows: "[30] [5] [top] [30] [1]" }], renders: { s: { widths: [30, 50], margins: [5, 5], valigns: [top, top] } } }
+expectedFailures:
+    js:
+        ref: "#4527"
+        reason: "the change is taken"
+        fails:
+            - 'after step 1 (typeMath): p shows'
+            - 'after step 1 (typeMath): renders s: widths'
+            - 'after step 1 (typeMath): renders s: margins'
+            - 'after step 2 (typeMath): p shows'
+            - 'after step 2 (typeMath): renders s: widths'
+            - 'after step 2 (typeMath): renders s: margins'
+            - 'after step 3 (typeText): p shows'
+            - 'after step 3 (typeText): renders s: valigns'
+            - 'after step 4 (typeMath): p shows'
+            - 'after step 4 (typeMath): renders s: widths'
+            - 'after step 4 (typeMath): renders s: margins'
+            - 'after step 5 (typeMath): p shows'
+            - 'after step 5 (typeMath): renders s: widths'
+            - 'after step 5 (typeMath): renders s: margins'
+            - 'after step 5 (typeMath): renders s: valigns'
 ```
 
 ```yaml case

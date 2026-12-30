@@ -8,8 +8,9 @@ the cells core. How thick the rule is, and its color, are the viewer's.
 
 **Statement.** An `<hr>` is a block: it is written between paragraphs and other blocks, in the document or in what holds
 blocks. It has no text, so `shows` gives nothing for it, and it takes no content: what is written in it isn't
-drawn, with a warning at it (DIAGNOSTICS-2.1). In a `<p>`, which holds no blocks, it is a misplaced child,
-with a warning at it.
+drawn, with a warning at it, or at the `<hr>` for loose text (DIAGNOSTICS-2.1). In a `<p>`, which holds no blocks, it is a
+misplaced child, with a warning at it. In a `<sideBySide>` it is a panel, as any block is (`sideBySide.panels`).
+`$h`, an extend and a copy draw the rule again.
 
 ```yaml case
 name: a rule between paragraphs, in a section and hidden, adds no text and has no diagnostic
@@ -53,4 +54,54 @@ expectedFailures:
         reason: "no warning"
         fails:
             - 'after the load: no warning at "<hr/>"'
+```
+
+```yaml case
+name: loose text written in it isn't drawn, with a warning at the rule
+principle: DIAGNOSTICS-2.1
+doenetML: <hr>text</hr><p>c</p>
+expect: { shows: c, diagnostics: [{ level: warning, marks: <hr>text</hr> }] }
+expectedFailures:
+    cells:
+        ref: "#5232"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<hr>text</hr>"'
+```
+
+```yaml case
+name: an unknown tag written in it is an error at that tag, with its box
+principle: [DIAGNOSTICS-1.2, DIAGNOSTICS-2.1]
+doenetML: <hr><foo/></hr><p>c</p>
+expect: { shows: ⟦⟧ c, diagnostics: [{ level: error, marks: <foo/> }] }
+expectedFailures:
+    cells:
+        ref: "#5758"
+        reason: "no error, and no box"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no error at "<foo/>"'
+```
+
+```yaml case
+name: a rule in a side by side is a panel
+principle: sideBySide.panels
+doenetML: <sideBySide name="s"><p>a</p><hr/><p>b</p></sideBySide><sideBySide name="t"><stack><p>c</p><hr/></stack><p>d</p></sideBySide>
+expect:
+    shows: a b c d
+    renders: { s: { widths: [33.333333333333336, 33.333333333333336, 33.333333333333336] }, t: { widths: [50, 50] } }
+```
+
+```yaml case
+name: a reference to a rule, an extend and a copy have no diagnostic, and show no text
+principle: REFERENCES-1.2
+doenetML: <hr name="h"/><p>a</p>$h<p>b</p><hr extend="$h"/><hr copy="$h"/><p>c</p>
+expect: { shows: a b c }
+expectedFailures:
+    cells:
+        ref: "#5759"
+        reason: "a bare reference to a rule is an error"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-uncopyable-type at "$h"'
 ```
