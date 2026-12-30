@@ -4328,7 +4328,8 @@ from a reader.
 
 **Related.** DIAGNOSTICS-1.2, DIAGNOSTICS-2.4, VALUES-1.2, NAMES-1.7.
 
-**Status.** Known violations: #2857 (an error other than `e0104`–`e0106` inside a `<math>` makes the
+**Status.** Known violations: #5833 (the cells core: a point in error is drawn in a graph as a number),
+#2857 (an error other than `e0104`–`e0106` inside a `<math>` makes the
 whole tag the error: `<math>1 + <bogus/></math>` is one error box; a `<bogus/>` in a graph's
 `<annotations>` or `<legend>`), #2854 (cycles the load check misses hang or overflow), #3071 (a
 cycle after an update, or one where no composite can be singled out, still stops the document),
@@ -5064,6 +5065,30 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0064 at "<math extend=\"$s\"/>"'
             - 'after the load: unexpected error doenet-e0064 at "<math extend=\"$sh\"/>"'
             - 'after the load: unexpected error doenet-e0064 at "<math extend=\"$l\"/>"'
+```
+
+```yaml case
+name: a math in error in a setup is a blank where it is read, and a point or a vector in error drawn in a graph by a reference isn't drawn there
+doenetML: |
+    <setup><math name="m">1, 2</math><math name="n">3</math></setup><p name="p">$m $n</p>
+    <p name="a"><point name="P">1, 2</point> <vector name="v">1, 2</vector></p><p name="q">$P</p><graph name="g">$P $v</graph>
+expect:
+    shows: "⟦⟧ ＿ 3 ⟦⟧ ⟦⟧ ＿ [graph:]"
+    diagnostics:
+        - { level: error, marks: '<math name="m">1, 2</math>' }
+        - { level: error, marks: '<point name="P">1, 2</point>' }
+        - { level: error, marks: '<vector name="v">1, 2</vector>' }
+expectedFailures:
+    js:
+        ref: "#2825"
+        reason: "no error box for the math in the setup"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#5833"
+        reason: "the point and the vector are drawn as numbers"
+        fails:
+            - "after the load: shows"
 ```
 
 ### DIAGNOSTICS-2.6: the diagnostics are the same after a reload

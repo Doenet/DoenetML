@@ -110,6 +110,21 @@ expectedFailures:
             - "after the load: q shows"
 ```
 
+```yaml case
+name: the iterates of a numerical function whose formula has a symbol that isn't its variable are NaN
+principle: [functionIterates.iterates, evaluate.symbolic]
+doenetML: |
+    <setup><function name="f" symbolic="false">2x^2</function><function name="g" symbolic="false" variables="y">2x^2</function><functionIterates name="a" function="$f" initialValue="1/4" numIterates="3"/><functionIterates name="b" function="$g" initialValue="1/4" numIterates="3"/></setup>
+    <p name="p">$a.iterates|$b.iterates|$$g(1)</p>
+expect: { showsOf: [{ name: p, shows: "0.125, 0.0313, 0.00195|NaN, NaN, NaN|NaN" }] }
+expectedFailures:
+    cells:
+        ref: "#5841"
+        reason: "blanks, not NaN"
+        fails:
+            - "after the load: p shows"
+```
+
 ### functionIterates.collection: it is the list of its iterates
 
 **Statement.** A `<functionIterates>` is many things, its iterates (LISTS-1.3): written in text,

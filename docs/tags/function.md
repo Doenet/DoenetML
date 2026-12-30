@@ -741,6 +741,33 @@ expectedFailures:
             - "after the load: p shows"
 ```
 
+```yaml case
+name: with its variables and its formula from a reader's inputs, numInputs and numOutputs follow them
+principle: [function.several-inputs, function.outputs]
+doenetML: |
+    <mathInput list name="v" prefill="x,y"/><mathInput name="e" prefill="(x+y, x-y)"/><setup><function name="f" variables="$v">$e</function></setup>
+    <p name="p">$f.numInputs $f.numOutputs</p>
+expect: { showsOf: [{ name: p, shows: "2 2" }], diagnostics: [{ level: info, marks: 'variables="$v"' }] }
+steps:
+    - { do: typeMath, name: v, value: "x,y,z", expect: { showsOf: [{ name: p, shows: "3 2" }] } }
+    - { do: typeMath, name: e, value: "(x,y,z,x)", expect: { showsOf: [{ name: p, shows: "3 4" }] } }
+    - { do: typeMath, name: v, value: "z", expect: { showsOf: [{ name: p, shows: "1 4" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave the variables unusable, and nothing says so at load"
+        fails:
+            - 'no info at "variables=\"$v\""'
+    cells:
+        ref: "#5835"
+        reason: "both counts are 1"
+        fails:
+            - "after the load: p shows"
+            - "after step 1 (typeMath): p shows"
+            - "after step 2 (typeMath): p shows"
+            - "after step 3 (typeMath): p shows"
+```
+
 ### function.outputs: a formula that is a tuple or a vector gives the function several outputs
 
 **Statement.** A function whose formula is a tuple, `(x^2, x^3)`, or a vector, `⟨x^2, x^3⟩`, has an
@@ -895,6 +922,28 @@ expectedFailures:
         reason: "numOutputs is 1"
         fails:
             - "after the load: $f.numOutputs is"
+```
+
+```yaml case
+name: a formula that evaluates a function whose formula is a tuple has the tuple's outputs, alone or in a sum, numerical too
+doenetML: |
+    <setup><function name="f">(x^2,x^3)</function><function name="g">$$f(x)</function><function name="h">$$f(x)+2$$f(x+1)</function></setup>
+    <setup><function name="k" variables="x y">(x+y,x y)</function><function name="u" variables="x y">$$k(x,y)</function><function name="v" variables="x y"><evaluate function="$k" input="y x+1"/></function></setup>
+    <setup><function name="n" symbolic="false">(x^2,x^3)</function><function name="w" symbolic="false">$$n(x)</function></setup>
+    <p name="p">$$g(2) $$h(2) $$u(1,2) $$v(1,2)|$g.numOutputs $h.numOutputs $u.numOutputs $v.numOutputs</p><p name="q">$$w(2) $w.numOutputs</p>
+expect: { showsOf: [{ name: p, shows: "(4, 8) (22, 62) (3, 2) (4, 4)|2 2 2 2" }, { name: q, shows: "(4, 8) 2" }] }
+expectedFailures:
+    js:
+        ref: "#5834"
+        reason: "a sum has 1 output"
+        fails:
+            - "after the load: p shows"
+    cells:
+        ref: "#5834"
+        reason: "each has 1 output, and the numerical one is NaN"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
 ```
 
 ### function.formula-follows: a formula written from a value follows it, and a reload keeps it
@@ -1077,6 +1126,43 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'no warning at "$$g()"'
+```
+
+```yaml case
+name: a function whose formula evaluates one of three variables, with a domain or without, at its own variable and numbers, has the values and the maximum of the formula written directly
+principle: [function.evaluate, function.extrema]
+doenetML: |
+    <setup>
+        <function name="n" variables="x mu sigma">1/(sigma*sqrt(2pi))*e^(-0.5*((x-mu)/sigma)^2)</function><function name="d" extend="$n" domain="[-50,50] [-50,50] [0.1,50]"/>
+        <function name="f">$$n(x, 0, 1)</function><function name="g" variables="t">2$$n(t, 1, 2) + 1</function><function name="h"><evaluate function="$n" input="x 0 1"/></function><function name="k">$$d(x, 0, 1)</function>
+    </setup>
+    <p name="p"><number>$$f(0)</number> <number>$$g(1)</number> <number>$$h(2)</number> <number>$$k(2)</number></p><p name="q">$$k(51)</p>
+    <p name="r">$f.maxima $f.numMinima|$g.maxima $g.numMinima|$k.maxima $k.numMinima</p>
+expect: { showsOf: [{ name: p, shows: "0.399 1.4 0.054 0.054" }, { name: q, shows: "＿" }, { name: r, shows: "(0, 0.399) 0|(1, 1.4) 0|(0, 0.399) 0" }] }
+expectedFailures:
+    cells:
+        ref: "#4843"
+        reason: "the domain isn't applied"
+        fails:
+            - "after the load: q shows"
+```
+
+```yaml case
+name: formulas that evaluate a function at a sum, with subscripted variables, and that add an evaluation of a function with a domain
+doenetML: |
+    <setup><function name="g" variables="x_1">x_1^2</function><function name="f">$$g(x+1)</function><function name="h">x^2</function><function name="k" variables="x_1">$$h(x_1+1) + x_1</function></setup>
+    <setup><function name="c" domain="[0,10]">x^3</function><function name="m">$$h(x+1) + $$c(x)</function></setup>
+    <p name="p">$$f(2) $$k(2) $$m(2)</p>
+expect: { showsOf: [{ name: p, shows: "9 11 17" }] }
+```
+
+```yaml case
+name: a function whose formula is a reference to an evaluate at its variable, alone or in a sum, is evaluated at its own argument
+doenetML: |
+    <setup><function name="g">x^2</function><function name="n" symbolic="false">x^2</function><evaluate name="e" function="$g" input="x"/><evaluate name="o" function="$n" input="x"/></setup>
+    <setup><function name="a">$e</function><function name="b">$e+1</function><function name="c">$o</function><function name="d">$o+1</function></setup>
+    <p name="p">$$a(2) $$b(2) $$c(2) $$d(2)</p>
+expect: { showsOf: [{ name: p, shows: "4 5 4 5" }] }
 ```
 
 ## Domain
@@ -1868,7 +1954,8 @@ maximum at each point of `maxima`; `extrema` gives points that are either
 (function.interpolated-points). With one point of `minima` alone it is the parabola with its
 vertex there, `minima="(3,4)"` taking the values of `(x-3)^2+4`, and with one point of `maxima`
 alone the parabola opening down, `maxima="(-1,2)"` those of `-(x+1)^2+2`. How it goes between its
-points and past them is function.interpolated-shape. A third coordinate of a point in `through` is dropped, with a
+points and past them is function.interpolated-shape. A formula written beside these points isn't used, with
+a warning at the function (DIAGNOSTICS-2.1). A third coordinate of a point in `through` is dropped, with a
 warning at the attribute.
 
 ```yaml case
@@ -1904,6 +1991,29 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'after the load: no warning at "through=\"(1,2) (5,6,7) (3,0)\""'
+```
+
+```yaml case
+name: a formula beside points is ignored, with a warning at the function, and a function whose formula evaluates that one has its points
+principle: [function.interpolated, DIAGNOSTICS-2.1]
+doenetML: |
+    <setup><function name="f" maxima="(2,3)">x^2</function><function name="g" through="(0,0) (1,1)">x^2</function><function name="h">$$f(x+1)+1</function></setup><p name="p">$$f(2) $$f(0)|$$g(3)|$$h(1)</p>
+expect:
+    showsOf: [{ name: p, shows: "3 -1|3|4" }]
+    diagnostics: [{ level: warning, marks: '<function name="f" maxima="(2,3)">x^2</function>' }, { level: warning, marks: '<function name="g" through="(0,0) (1,1)">x^2</function>' }]
+expectedFailures:
+    js:
+        ref: "#5870"
+        reason: "no diagnostic"
+        fails:
+            - 'after the load: no warning at "<function name=\"f\" maxima=\"(2,3)\">x^2</function>"'
+            - 'after the load: no warning at "<function name=\"g\" through=\"(0,0) (1,1)\">x^2</function>"'
+    cells:
+        ref: "#5870"
+        reason: "no diagnostic"
+        fails:
+            - 'after the load: no warning at "<function name=\"f\" maxima=\"(2,3)\">x^2</function>"'
+            - 'after the load: no warning at "<function name=\"g\" through=\"(0,0) (1,1)\">x^2</function>"'
 ```
 
 ### function.interpolated-points: `minima`, `maxima` and `extrema` say where it turns, and may leave a coordinate out
@@ -2118,12 +2228,39 @@ expect:
         - { name: q, shows: "0|( 6, 6 )" }
 ```
 
+```yaml case
+name: an xScale from an empty input is 1 until a number is typed, with an info at load, and an extend's follows it
+principle: [function.interpolated-shape, DIAGNOSTICS-2.9]
+doenetML: |
+    <mathInput name="mi"/><setup><function name="f" minima="(0,1)" xScale="$mi"/><function name="g" extend="$f"/></setup><p name="p">$f.xScale $g.xScale $$g(2)</p>
+expect: { showsOf: [{ name: p, shows: "1 1 5" }], diagnostics: [{ level: info, marks: 'xScale="$mi"' }] }
+steps:
+    - { do: typeMath, name: mi, value: "2", expect: { showsOf: [{ name: p, shows: "2 2 2" }] } }
+    - { do: typeMath, name: mi, value: "", expect: { showsOf: [{ name: p, shows: "1 1 5" }] } }
+expectedFailures:
+    js:
+        ref: "#5837"
+        reason: "NaN, with no info"
+        fails:
+            - "after the load: p shows"
+            - 'no info at "xScale=\"$mi\""'
+            - "after step 2 (typeMath): p shows"
+    cells:
+        ref: "#5837"
+        reason: "a blank, with no info"
+        fails:
+            - "after the load: p shows"
+            - 'no info at "xScale=\"$mi\""'
+            - "after step 2 (typeMath): p shows"
+```
+
 ### function.through-slopes: `throughSlopes` gives the slope at each `through` point
 
 **Statement.** `throughSlopes` lists the function's slope at each point of `through`, in order. A
 point with none has the slope that fits the points beside it. Slopes that can't be had by only
 rising or only falling make the function turn between its points. A slope read from a value follows
-it (VALUES-1.1).
+it (VALUES-1.1). While that value is a blank or isn't a number, it is as if that slope weren't given, with
+an info at `throughSlopes` at load (DIAGNOSTICS-2.9).
 
 ```yaml case
 principle: derivative.interpolated
@@ -2147,6 +2284,35 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "-13 7|-7 -1 8 14|2 2" }] }
 steps:
     - { do: slide, name: s, to: -3, expect: { showsOf: [{ name: p, shows: "17 -13|8 -1 8 -1|-3 -3" }] } }
+```
+
+```yaml case
+name: a slope from an input that is empty is as if it weren't given, with an info at load, and follows what is typed
+principle: [function.through-slopes, DIAGNOSTICS-2.9]
+doenetML: |
+    <mathInput name="mi"/><setup><function name="f" through="(1,2)" throughSlopes="$mi"/><function name="g" through="(1,2) (3,4)" throughSlopes="$mi 1"/></setup><p name="p">$$f(2) $$g(2)</p>
+expect: { showsOf: [{ name: p, shows: "2 3" }], diagnostics: [{ level: info, marks: 'throughSlopes="$mi"' }, { level: info, marks: 'throughSlopes="$mi 1"' }] }
+steps:
+    - { do: typeMath, name: mi, value: "2", expect: { showsOf: [{ name: p, shows: "4 3.25" }] } }
+    - { do: typeMath, name: mi, value: "-3", expect: { showsOf: [{ name: p, shows: "-1 2" }] } }
+    - { do: typeMath, name: mi, value: "", expect: { showsOf: [{ name: p, shows: "2 3" }] } }
+expectedFailures:
+    js:
+        ref: "#5200, #3949"
+        reason: "an info at the tag, only while the slope isn't a number"
+        fails:
+            - 'no info at "throughSlopes=\"$mi\""'
+            - 'no info at "throughSlopes=\"$mi 1\""'
+            - 'after the load: unexpected info doenet-w0040 at "<function name=\"f\" through=\"(1,2)\" throughSlopes=\"$mi\"/>"'
+            - 'after the load: unexpected info doenet-w0040 at "<function name=\"g\" through=\"(1,2) (3,4)\" throughSlopes=\"$mi 1\"/>"'
+            - 'after step 3 (typeMath): unexpected info doenet-w0040 at "<function name=\"f\" through=\"(1,2)\" throughSlopes=\"$mi\"/>"'
+            - 'after step 3 (typeMath): unexpected info doenet-w0040 at "<function name=\"g\" through=\"(1,2) (3,4)\" throughSlopes=\"$mi 1\"/>"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "throughSlopes=\"$mi\""'
+            - 'no info at "throughSlopes=\"$mi 1\""'
 ```
 
 ### function.points-not-numbers: an entry that isn't a point of numbers is an error, and the others make the function
@@ -3032,8 +3198,6 @@ expect: { showsOf: [{ name: p, shows: "2|3|-5 -8" }] }
   `infinity`, `∞` or `oo`.
 - **A formula that doesn't parse** (`x^`), and `formula` written as an attribute: not stated yet.
 - **Dragging a function's curve**: not stated.
-- **A formula written with `through`, `minima` or the like** (`<function maxima="(5,4)">x^2</function>`):
-  not stated. Both cores make the function from the points and ignore the formula.
 - **The kind of an extremum of `extrema` with nothing before it**, beyond what the cases check: not
   stated. Both cores may make it the kind that doesn't fit, with a turn added:
   `extrema="(0,0)" through="(3,5)"` has a maximum at `(0,0)`, and `extrema="(0,0)" minima="(3,-5)"` a
@@ -3043,10 +3207,10 @@ expect: { showsOf: [{ name: p, shows: "2|3|-5 -8" }] }
 - **A point of `through` with a coordinate left out** (`through="(0,3) (2,) (5,8)"`): not stated. The
   JavaScript core makes the function without it, with a warning at the function; the cells core puts
   a number in its place, with none.
-- **A slope or a coordinate a reader can leave blank, or make something that isn't a number**
-  (`throughSlopes="$mi"`): not stated. While it is, both cores make the function without that slope
-  or that point, but the cells core, with a coordinate that is a blank, makes it a blank everywhere.
-  The JavaScript core gives an info at the function meanwhile, the cells core none.
+- **A coordinate a reader can leave blank, or make something that isn't a number**
+  (`through="(1,$mi)"`): not stated. While it is, the JavaScript core makes the function without that
+  point, and the cells core makes it a blank everywhere. The JavaScript core gives an info at the
+  function meanwhile, the cells core none.
 - **An `xScale` or a `yScale` that isn't positive**: not stated. The JavaScript core computes with it
   (`xScale="0"` gives `NaN`), the cells core as with `1`, neither with a diagnostic.
 - **Extrema that are hard to find by computing the function at many numbers**: which are given is not
