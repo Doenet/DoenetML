@@ -287,8 +287,9 @@ Needs PR 3: until then the built package imports `@doenet/doenetml`.
   browser tests of the older cores.
 - Check: install the packed tarball in an empty Vite app and type-check it.
 
-`packages/doenetml` still bundles React DOM's renderer (#3999) and inlines five
-formats of Symbola (#4002). It is not published after PR 9.
+Today's `packages/doenetml`, which PR 7 renames `packages/doenetml-legacy`,
+still bundles React DOM's renderer (#3999) and inlines five formats of Symbola
+(#4002). It is not published after PR 9.
 
 ### PR 7. Rename `packages/doenetml` to `packages/doenetml-legacy`
 
