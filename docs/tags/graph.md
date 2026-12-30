@@ -6108,7 +6108,8 @@ expectedFailures:
 
 **Statement.** PreFigure draws a function, a `<curve>` of one function or two, a curve through points and
 a piecewise function where a graph draws them, and a region between two curves over the interval between
-its two `boundaryValues`. A curve stops at the ends of its function's domain (curve.function-domain).
+its two `boundaryValues`. A curve stops at the ends of its function's domain (curve.function-domain). What a
+function's variable is called makes no difference.
 
 PreFigure draws functions from their formulas. One it has no function for (`sign`), a region whose
 functions aren't formulas or are flipped, and an object it has no way to draw at all (a `<parabola>`, a
@@ -6499,14 +6500,15 @@ slopeField.lattice, vectorField.arrows). They are in the field's line color and 
 rounded to a whole pixel, as a vector's is. An arrow under 2 pixels long isn't drawn.
 
 PreFigure has a length of its own for a slope field's marks, from how far apart they are, and draws every
-field's marks as solid lines that nothing shows through. So `markLength` in a slope field, and a
-`lineStyle` or a `lineOpacity` other than those, do nothing here: a warning at the attribute
-(DIAGNOSTICS-2.1), or at the field when a style definition has it. Where a unit across isn't as long as a unit
+field's marks as solid lines that nothing shows through. So a slope field's `markLength`, a dashed or
+dotted `lineStyle` and a style definition's `lineOpacity` do nothing here, with a warning: at the attribute when
+the field has it (DIAGNOSTICS-2.1), or at the field when a style definition does. Where a unit across isn't as long as a unit
 up, `normalize` doesn't make a field's arrows as long as each other, but as long in the graph's units, with a
 warning at `normalize`.
 
-A field whose function isn't a formula, or uses one PreFigure has no function for, isn't drawn, with a
-warning at it, as a curve isn't (graph.prefigure-curves). A field or a curve that has no value anywhere, as one
+A field whose function isn't a formula, as one through points or a piecewise one, isn't drawn, with a
+warning at it, though a curve of such a function is (graph.prefigure-curves). Nor is a field, as a curve isn't,
+whose formula has a function PreFigure doesn't have (`sign`). A field or a curve that has no value anywhere, as one
 with a symbol in its formula that isn't its variable, isn't drawn either, with no diagnostic, as without PreFigure.
 
 ```yaml case
@@ -6556,15 +6558,20 @@ expect:
 ```
 
 ```yaml case
-# Pinning: both renderers of a graph keep every third line of the lattice, through its offsets, the
-# fewest left out that leave no more than 100 marks.
-name: past maxMarks, a field keeps the marks of every second line, or third, or as many as it takes
-doenetML: <graph name="g" renderer="prefigure"><slopeField maxMarks="100">y</slopeField></graph>
+# Pinning: which lines: both renderers of a graph count them from the offsets, and leave out no more than it
+# takes to come to `maxMarks`.
+name: past maxMarks, a field keeps the marks of every second line of its lattice, or of every third
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <slopeField maxMarks="200">y</slopeField><slopeField maxMarks="100">y</slopeField>
+    </graph>
 expect:
     renders:
         g:
             kind: prefigure
-            draws: [{ kind: slopeField, marks: [[0, 0, 0], [3, 3, 3], [-9, 9, 9], [2, 3, null], [3, 2, null], [10, 10, null]] }]
+            draws:
+                - { kind: slopeField, marks: [[0, 0, 0], [2, 2, 2], [-10, 10, 10], [1, 2, null], [2, 3, null]] }
+                - { kind: slopeField, marks: [[0, 0, 0], [3, 3, 3], [-9, 9, 9], [2, 3, null], [3, 2, null], [10, 10, null]] }
 ```
 
 ```yaml case
@@ -6610,7 +6617,7 @@ expect:
 ```
 
 ```yaml case
-name: a field with no point in its domain, no value, no length or no width isn't drawn, nor a hidden one
+name: a field with no point in its domain, no value or no length isn't drawn, nor a hidden one, nor a vector field of width 0
 doenetML: |
     <graph name="g" renderer="prefigure">
         <slopeField><function domain="[20,30]">x</function></slopeField><slopeField>ln(-1 - x^2)</slopeField>

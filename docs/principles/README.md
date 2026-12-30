@@ -1101,8 +1101,8 @@ An `expect` has any of:
           where it isn't drawn, compared as a graph's curve is.
         - a `regionBetweenCurves`: `covers`, a list of `[x, low, high]`, the heights it is between at `x`, or
           `[x, null, null]` where it isn't.
-        - a `slopeField` and a `vectorField`: `marks`, a list of `[x, y, mark]`, as a field's are, `null` where it
-          draws none, at a point that isn't in its lattice too. A slope field's is the mark's slope; a vector
+        - a `slopeField` and a `vectorField`: `marks`, a list of `[x, y, mark]`, as a field's are: `null` where it
+          draws none, as at a point that isn't in its lattice. A slope field's is the mark's slope; a vector
           field's is how far its arrow goes on the screen, `[right, up]` in pixels.
 
       All but a point and a text have their line's `color`, `opacity`, `lineWidth`, in pixels, and `lineStyle`
