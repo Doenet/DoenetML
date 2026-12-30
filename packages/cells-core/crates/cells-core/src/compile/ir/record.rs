@@ -1128,8 +1128,12 @@ impl Reader<'_> {
         // content (a select's letters to exclude), which the plan may read
         // as text (#4944).
         // A repeat's count follows its own way (a structural sequence).
+        // Only a type that draws reads its parameters so: the plans of
+        // others (a circle's radius) are shared, as they read nothing at
+        // the load.
         let given = || {
             !matches!(el.body, Body::Repeat { .. })
+                && el.planned_as.creates_variants().is_some()
                 && self.dast.attrs(node).any(|a| {
                     self.attr_text(a).is_none()
                         && self

@@ -1371,11 +1371,13 @@ impl<'a> Planning<'a> {
                 crate::components::AttrKind::Literal { .. } | crate::components::AttrKind::Limit
             ) && mine.literal_at(i) != theirs.literal_at(i)
         })
-            // Or an attribute's reference names a component a module's
-            // attribute gives other content than its original's: what
-            // the original's plan read as text (a select's letters to
-            // exclude) is the copy's own (#4944).
+            // Or, of a type that draws, an attribute's reference names a
+            // component a module's attribute gives other content than its
+            // original's: what the original's plan read as text at the
+            // load (a select's letters to exclude) is the copy's own
+            // (#4944). Another's plan (a circle's) reads nothing so.
             || !matches!(self.rd.own_row(t, e).body, Body::Repeat { .. })
+                && ty.creates_variants().is_some()
                 && (mine.value_references().into_iter())
                 .zip(theirs.value_references())
                 .any(|(q, r)| self.module_giver(t, q) != self.module_giver(wt, r))
