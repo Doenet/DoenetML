@@ -12,9 +12,9 @@ point of its lattice, or `null` where it draws none.
 ### vectorField.arrows: an arrow at each point of its lattice, along its function's vector there
 
 **Statement.** The function's two outputs are the horizontal and vertical parts of the vector at a
-point, whose arrow starts there. None is drawn where the vector has no value, or no length. With
-`normalize` every arrow has the same length; without it, the longest is `markLength` pixels long, 24 by
-default.
+point, whose arrow starts there. None is drawn where a part has no value or is infinite, or
+where the vector has no length. With `normalize` every arrow has the same length; without it, the longest is
+`markLength` pixels long, 24 by default.
 
 ```yaml case
 name: an expression, and a function by reference, by its own variables
@@ -26,6 +26,20 @@ expect:
         a: { kind: vectorField, marks: [[3, 5, [5, -3]], [0, 0, null]] }
         b: { marks: [[3, 5, [5, -6]]] }
         c: { marks: [[3, 5, [5, -3]]] }
+```
+
+```yaml case
+name: where a part of the vector is infinite or has no value, there is no arrow
+doenetML: |
+    <graph>
+        <vectorField name="a">(1/x, 0)</vectorField><vectorField name="b">(1, ln(|y|))</vectorField>
+        <vectorField name="c">(1, sqrt(y))</vectorField>
+    </graph>
+expect:
+    renders:
+        a: { marks: [[2, 1, [0.5, 0]], [0, 1, null]] }
+        b: { marks: [[3, 1, [1, 0]], [3, 0, null]] }
+        c: { marks: [[3, 4, [1, 2]], [3, -4, null]] }
 ```
 
 ```yaml case

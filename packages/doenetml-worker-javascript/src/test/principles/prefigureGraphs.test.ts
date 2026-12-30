@@ -638,14 +638,28 @@ describe("what a graph's diagram draws", () => {
         expect(
             marks(field("slope", "y/x"), [
                 [0, 0, null],
-                [0, 3, null],
+                [0, 3, "upright"],
+                [0, -3, "upright"],
             ]),
-        ).toEqual(["draws[1].marks: at (0, 3): it draws an upright mark"]);
+        ).toEqual([]);
+        expect(
+            marks(field("slope", "y/x"), [
+                [0, 3, null],
+                [0, 3, 3],
+                [0, 0, "upright"],
+                [1, 3, "upright"],
+            ]),
+        ).toEqual([
+            "draws[1].marks: at (0, 3) it draws an upright mark, expected none",
+            "draws[1].marks: at (0, 3) it draws an upright mark, expected 3",
+            "draws[1].marks: at (0, 0) it draws none, expected an upright mark",
+            "draws[1].marks: at (1, 3) it draws 3, expected an upright mark",
+        ]);
         // A function that divides by 0 is an upright mark too, but an error in
         // a vector field, which PreFigure stops at.
-        expect(marks(field("slope", "csc(x)"), [[0, 3, null]])).toEqual([
-            "draws[1].marks: at (0, 3): it draws an upright mark",
-        ]);
+        expect(marks(field("slope", "csc(x)"), [[0, 3, "upright"]])).toEqual(
+            [],
+        );
         expect(() =>
             describeOf(field("vector", "(1,cot(x))", 'scale="1"')),
         ).toThrow(/nothing from a field on: no value at \[0,-9\]/);

@@ -1101,7 +1101,7 @@ describe("Spec-file cases", () => {
         ).eqls([]);
         for (const marks of [3, [[0, 1]], [[0, null, 1]], [[0, 1, [2]]]]) {
             expect(problems({ f: { marks } })).eqls([
-                "expect: renders f: marks is not a list of marks [x, y, mark] (a slope, a vector [u, v], or null for none drawn)",
+                "expect: renders f: marks is not a list of marks [x, y, mark] (a slope, upright, a vector [u, v], or null for none drawn)",
             ]);
         }
         expect(
