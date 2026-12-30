@@ -107,7 +107,7 @@ async function resolveAllCopyTags(
     for (let round = 0; ; round++) {
         let core: Awaited<ReturnType<typeof createCoreForLookup>>;
         try {
-            core = await loadForLookup(tree, context, fetchExternalDoenetML);
+            core = await loadForLookup(tree, fetchExternalDoenetML);
         } catch (e) {
             if (round > 0) {
                 // The previous round's document loaded, but this round's conversions can
@@ -161,7 +161,6 @@ async function resolveAllCopyTags(
  */
 async function loadForLookup(
     tree: DastRoot,
-    context: AssignNamesContext,
     fetchExternalDoenetML: FetchExternalDoenetML | undefined,
 ) {
     try {
@@ -537,7 +536,9 @@ function lookupTree(tree: DastRoot): DastRoot {
  * of the group `g`, and `$s[1][2]` that of the first `<option>` the select `s` chose.
  *
  * A curve's `<controlVectors>` is a composite too, but a copy in it can be of the curve
- * itself, which loads as an error until that copy has a stand-in.
+ * itself, which loads as an error until that copy has a stand-in. A `<mathList>` or a
+ * `<sort>` that holds a `<copy>` is an error too. So a copy written in one, of the
+ * component around the list, is left and reported.
  */
 function isCountedByIndex(elementName: string) {
     return (
