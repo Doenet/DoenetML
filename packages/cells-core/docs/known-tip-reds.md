@@ -25,9 +25,7 @@ their owner fixes them, or re-records the marker if the change is intended.
 
 | Test or case | Since | Owner | Status | Confirmed |
 | --- | --- | --- | --- | --- |
-| docs examples `reference/choiceInput.mdx:458` and `:495`: an unexpected info `doenet-i0054` at `$question1.selectedIndices[2]`, after the load and the choose step | 14fd38cc5 (#5180) | its session (019Xq7C1AWR) | routed | 2026-12-29 23:15, d33ccf6b6 |
-| `screening.test.ts`, 2 records cite cases the checkpoint merge 1d918ebc4 dropped from `copies.md`: "a copy of a group holding an input starts from the prefill…" (main's 62c861d08, #5352) and "an extend and a copy of a polygon whose vertices are a list of points…" (main's 9d5c7042f, #5368) | 1d918ebc4 | its session (019Xq7C1Mg) | routed | 2026-12-29 17:30, 103fae127 |
-| nightly fuzz on main (d31de6158, 12-29, the 10th red night): `load_and_tick` panics at `compile/read/reader.rs:343`; `load_json` and `load_binary` time out (32 s and 42 s, limit 30 s); `math_text` passes. On 12-28 the panics were at `plan/condition.rs` and `ir/math.rs`; C4 says 6eb1fa03, on the tip but not in main, fixed the condition.rs one. The inputs are only in the run's artifacts, which a cloud session can't download | 12-20 onward | C4 | owned | 2026-12-29 10:00, d31de6158 (main) |
+| nightly fuzz on main (887ce3355, 12-30, the 11th red night): `load_and_tick` and `load_json` panic at `compile/stages/plan/copies.rs:1317`; `load_binary` panics at `compile/read/reader.rs:353`; `math_text` passes. On 12-29 (d31de6158) `load_and_tick` panicked at `reader.rs:343` and the other two timed out. The inputs are only in the run's artifacts, which a cloud session can't download | 12-20 onward | C4 | owned | 2026-12-30 15:15, 887ce3355 (main) |
 
 **The viewer loads pruned, the spec runner unpruned.** Stream 19's comparison of the two on 39389c647, at the load and after each step and reload: 9 cases and docs examples differ. 6 are html id hashes, 1 is the comparison's own (it reads a value the pruned document leaves out), and 2 are a hand-graded answer whose button stayed submitted after an edit in the viewer, a real fault fixed in a53fa3e1b.
 
@@ -135,6 +133,26 @@ Cargo 2120/0, fmt and clippy clean, docs examples 5014/5014, cells cases with no
 Confirmed fixed since pass 21: interaction "an entry equal to the value…"; subsetOfRealsInput PreTeXt ×2 (68c3097db); feedback ×2 (4991520c6); the `doenet-e0095` cases and "$s makes 2 picks" (0ca15e0c7); the #3893 cases in references, inheritance and repeats; `( NaN, 9 )`, now a loud refusal (148d1f24b); docs `polygon.mdx#819587e7bd` (its record is gone); names `$vl[2].value[1]` (no `doenet-w0104`; the case still fails as its marker says). actions "a target that is a group of several…": the marker now names the coded box, no drift. Hidden rows cleared: conditionalContent "what is entered in an extend's case…" and lists "what is typed in an entry of a reference to a group…" pass; the two `cells-arity-mismatch` rows of 5477df1d0 no longer show that error (both cases still fail as marked).
 
 A debug wasm (pkg-test) stops on `seal/types.rs:320`, a `debug_assert`, in about 11 cases that load on the release wasm. Run the cases on `pkg`.
+
+## Pass 46 (a3e6824f2; markers on 83cee54c2)
+
+- Paused by the maintainer from 00:30 to 13:20; restarted on a3e6824f2.
+- Cargo 3916/0 (batched); fmt and clippy clean. doenetml-core 292/292. events 146/146, worker.test 87/87.
+- Docs examples 4948/4948: C9's a6fbb4b7 fixed the 2 choiceInput reds (both pages now expect the info,
+  and JS has a known-failure record for each, #3949). Row dropped.
+- Principles 27687/27687. On cells, after rebuilding the release wasm at 5853a5ba5:
+  - 2 unexpected passes in interaction.md, both attractToGrid cases; lifted.
+  - 4 stale entries (2 in interaction.md, 2 in references.md); cleared in 83cee54c2.
+  - interaction.md "a rigid polygon one of whose vertices reads how many vertices it has doesn't move":
+    the `rigid` error and the warning it already names at the load now also show after each drag. Bisected
+    to 019Xq7C2ben's 48ad0eaaa (#4852): the polygon now loads its vertices around the repeat. The values are
+    right, so this is the same gap; re-recorded by hand, because the quoted name defeats rerecord.py.
+  - curve.md and references.md drifts on a3e6824f2 were gone on 5853a5ba5 (e16bd3846 and 060dc7b6b).
+- Markers on 83cee54c2: 1,464 of 8,908 (1,454 to do, 10 accepted), from 888 of 7,998 at Pass 45. Main's
+  spec merge added 910 cases (the baseline after #5194 is 740). The JavaScript core: 2,989.
+- Checkpoint 6e0d7bb9e: 30 succeeded, 1 skipped; Principle cases (both cores) failed on the 2 odeSystem.md
+  cases, which pass on the tip since d33ccf6b6. Size: 9,418.4 / 2,563.6 kB (95.6%); eager JS 4,822.3 /
+  1,124.1 kB.
 
 ## Pass 45 (6a7cd5c4c; markers on d33ccf6b6)
 

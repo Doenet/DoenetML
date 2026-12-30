@@ -9561,6 +9561,10 @@ expectedFailures:
         fails:
             - 'after the load: unexpected error cells-unsupported-attribute at "rigid"'
             - 'after the load: unexpected warning cells-request-reaches-its-source-twice at ""'
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "rigid"'
+            - 'after step 1 (drag): unexpected warning cells-request-reaches-its-source-twice at ""'
+            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "rigid"'
+            - 'after step 2 (drag): unexpected warning cells-request-reaches-its-source-twice at ""'
 ```
 
 ```yaml case
