@@ -245,7 +245,8 @@ impl Core {
     }
 
     /// This core's release id: saved state records it in full, and a core
-    /// of the same minor release restores it (ADR 0148).
+    /// of the same minor release and no earlier patch restores it (ADR
+    /// 0148).
     pub fn release_id() -> String {
         cells_core::RELEASE.to_string()
     }

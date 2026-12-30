@@ -938,9 +938,10 @@ pub enum Error {
     #[error("Variant name {0} that is specified for select is not a possible variant name.")]
     SelectVariantNotPossible(String),
     /// Saved state handed to the core was written by another minor
-    /// release of the core; a patch of its own restores it (ADR 0148).
+    /// release of the core, or a later patch of its own; an earlier patch's
+    /// or its own restores (ADR 0148).
     #[error(
-        "saved state from core release {saved}, of another minor release, cannot be restored by release {core}"
+        "saved state from core release {saved}, of another minor release or a later patch, cannot be restored by release {core}"
     )]
     OtherRelease {
         /// The release that wrote the state.

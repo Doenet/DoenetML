@@ -5,8 +5,9 @@
  * Saved state is never migrated between cores, nor across minor releases of
  * the cells core (ADR 0148 in `packages/cells-core`, superseding ADR 0017
  * §6): an attempt stays on the core and minor release it started with, and
- * a patch of that release restores it. The cells worker refuses a state
- * written by another core or by another minor release of the cells core. A JavaScript-core
+ * an equal or later patch of that release restores it. The cells worker
+ * refuses a state written by another core, by another minor release of the
+ * cells core, or by a later patch (no rollback). A JavaScript-core
  * state names no release, so `DoenetViewer` refuses it only when its format
  * (`data_format_version`) is not its own; it cannot tell another release's
  * state in the same format, which is why the host has to keep each attempt
@@ -76,30 +77,78 @@ export type SnapshotMismatch =
     | "notAState"
     /** Another core wrote it. */
     | "otherCore"
-    /** Another minor release of the core wrote it (ADR 0148). */
+    /** Another minor release of the core, or a later patch, wrote it (ADR
+     * 0148: no rollback). */
     | "otherRelease"
     /** It is in a format this release does not read. */
     | "otherFormat";
+
+/** A release id's version: major, minor, patch and prerelease part (empty
+ * for none), the build after `+` left out; `null` with no version. */
+function releaseVersion(
+    release: string,
+): [number, number, number, string] | null {
+    const m = /^(\d+)\.(\d+)(?:\.(\d+))?(?:-([^+]*))?(?:\+.*)?$/.exec(release);
+    return m
+        ? [Number(m[1]), Number(m[2]), Number(m[3] ?? 0), m[4] ?? ""]
+        : null;
+}
 
 /**
  * The major and minor version of a release id (`0.1.0+rev`: `[0, 1]`), or
  * `null` when it starts with no version.
  */
 export function releaseMinor(release: string): [number, number] | null {
-    const m = /^(\d+)\.(\d+)(?:[.+-]|$)/.exec(release);
-    return m ? [Number(m[1]), Number(m[2])] : null;
+    const v = releaseVersion(release);
+    return v ? [v[0], v[1]] : null;
+}
+
+/** Semver's precedence of two prerelease parts, as -1, 0 or 1: none ranks
+ * above any, and identifiers compare numerically where both are numbers. */
+function prereleaseOrder(a: string, b: string): number {
+    if (a === b) return 0;
+    if (a === "") return 1;
+    if (b === "") return -1;
+    const x = a.split(".");
+    const y = b.split(".");
+    for (let i = 0; i < Math.max(x.length, y.length); i++) {
+        if (i >= x.length) return -1;
+        if (i >= y.length) return 1;
+        const p = x[i];
+        const q = y[i];
+        const pn = /^\d+$/.test(p);
+        const qn = /^\d+$/.test(q);
+        const o =
+            pn && qn
+                ? Math.sign(Number(p) - Number(q))
+                : pn
+                  ? -1
+                  : qn
+                    ? 1
+                    : p < q
+                      ? -1
+                      : p > q
+                        ? 1
+                        : 0;
+        if (o !== 0) return o;
+    }
+    return 0;
 }
 
 /**
  * Whether a core of release `core` restores state release `saved` wrote:
- * the same major and minor version, a patch or a build apart or none (ADR
- * 0148, step 4). An id with no version restores only under the same id.
- * As the cells core's `restores_release`.
+ * the same major and minor version, and no later patch than its own, a
+ * build apart or none (ADR 0148, step 4). Rollback is not supported: a
+ * later patch's state is refused as another release's. An id with no
+ * version restores only under the same id. As the cells core's
+ * `restores_release`.
  */
 export function restoresRelease(saved: string, core: string): boolean {
-    const a = releaseMinor(saved);
-    const b = releaseMinor(core);
-    return a && b ? a[0] === b[0] && a[1] === b[1] : saved === core;
+    const a = releaseVersion(saved);
+    const b = releaseVersion(core);
+    if (!a || !b) return saved === core;
+    if (a[0] !== b[0] || a[1] !== b[1]) return false;
+    return a[2] < b[2] || (a[2] === b[2] && prereleaseOrder(a[3], b[3]) <= 0);
 }
 
 /**

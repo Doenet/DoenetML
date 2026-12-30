@@ -45,16 +45,20 @@ fn a_save_names_the_version_it_was_made_in() {
 
 // State stays with the minor release that made it (ADR 0148, step 4):
 // another minor release's is refused before any entry is read, as is
-// another format's, and another patch's, or another build's, restores.
+// another format's and a later patch's (no rollback), and an earlier
+// patch's, or another build's, restores.
 #[test]
 fn state_from_another_minor_release_or_format_is_refused() {
     let mut doc = load(DOC).unwrap();
     set(&mut doc, "p", "x", 3.5);
     let saved = doc.save_state();
     let (major, minor) = cells_core::release_minor(RELEASE).unwrap();
+    // This core's own patch, another build of it, or an earlier prerelease.
+    let own = RELEASE.split('+').next().unwrap();
     for patch in [
-        format!("{major}.{minor}.99+elsewhere"),
-        format!("{major}.{minor}.0"),
+        own.to_string(),
+        format!("{own}+elsewhere"),
+        format!("{major}.{minor}.0-alpha.1+elsewhere"),
     ] {
         let mut fresh = load(DOC).unwrap();
         fresh
@@ -62,6 +66,14 @@ fn state_from_another_minor_release_or_format_is_refused() {
             .unwrap();
         assert_eq!(v(&fresh, "p", "x"), 3.5, "{patch}");
     }
+    // A later patch is refused: rollback isn't supported (ADR 0148).
+    let mut fresh = load(DOC).unwrap();
+    let later = saved.replace(RELEASE, &format!("{major}.{minor}.9999+elsewhere"));
+    assert!(matches!(
+        fresh.restore_state(&later),
+        Err(Error::OtherRelease { .. })
+    ));
+    assert_eq!(v(&fresh, "p", "x"), 1.0);
     let other = saved.replace(RELEASE, &format!("{major}.{}.0+elsewhere", minor + 1));
     let mut fresh = load(DOC).unwrap();
     assert!(matches!(
@@ -87,6 +99,14 @@ fn a_release_id_reads_its_major_and_minor() {
     assert_eq!(release_minor("1.12.3-alpha.1+abc.dirty"), Some((1, 12)));
     assert_eq!(release_minor("custom"), None);
     assert!(restores_release("0.1.0+a", "0.1.7+b"));
+    assert!(restores_release("0.1.7+a", "0.1.7+b"));
+    // No rollback: a later patch, or a later prerelease of one, is refused.
+    assert!(!restores_release("0.1.7+b", "0.1.0+a"));
+    assert!(!restores_release("0.8.0+a", "0.8.0-alpha.2+a"));
+    assert!(!restores_release("0.8.0-alpha.10", "0.8.0-alpha.2"));
+    assert!(restores_release("0.8.0-alpha.2", "0.8.0-alpha.10"));
+    assert!(restores_release("0.8.0-alpha.2", "0.8.0"));
+    assert!(restores_release("0.8.0-alpha", "0.8.0-alpha.1"));
     assert!(!restores_release("0.1.0+a", "0.2.0+a"));
     assert!(!restores_release("0.1.0+a", "1.1.0+a"));
     assert!(restores_release("custom", "custom"));

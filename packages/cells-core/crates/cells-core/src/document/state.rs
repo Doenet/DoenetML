@@ -311,8 +311,9 @@ impl Document {
 
     /// Applies `saved` to the document as it is compiled.
     fn restore_saved(&mut self, saved: &Value) -> crate::Result<()> {
-        // Nothing is read from state another format, or another minor
-        // release, wrote; a patch of its own restores it (ADR 0148).
+        // Nothing is read from state another format, another minor
+        // release or a later patch wrote; an earlier patch of its own
+        // restores it (ADR 0148, no rollback).
         let version = saved.get("v").and_then(Value::as_u64);
         if version != Some(FORMAT) {
             return Err(Error::Unsupported(format!(
