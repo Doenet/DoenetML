@@ -3203,7 +3203,8 @@ steps:
 boolean. Nor is a point, a vector or an interval a number, or an interval a point or a vector. Where
 one is read as the other (in a tag's content, an operator, an attribute), it is a type mix. So is
 comparing a boolean with a number or a math (`$b = 1`, `$n = true`). Other values of different types
-compared, such as a point with a number, are only not equal.
+compared, such as a point with a number, are only not equal: `=` is `false` and `!=` is `true`, with
+no diagnostic.
 
 **A type mix, or type mismatch, is an error.** It is a value of one type where another is read that
 isn't made from it, here or by another principle, as a list in a math is (LISTS-1.7). What is made
@@ -3236,14 +3237,16 @@ the attribute read as not written that a type mix has:
   LISTS-2.5's error). It is marked at the reference, or at the component written there. A container,
   such as a `<p>`, is a type mismatch (REFERENCES-1.3);
 - **content a `<boolean>` or a `<when>` can't read:** a word or a symbol that isn't `true` or `false`,
-  alone or in an expression (`hello`, `not x`, `x + 1`), or content that doesn't parse (`(true`). It
-  is marked at the tag. An expression of numbers alone (`2*3`) is a number, a type mix;
+  alone or in an expression (`hello`, `not x`, `x + 1`), or content that doesn't parse (`(true`). What
+  can't be read isn't true, so `hello` is `false` and `not x` is `true`. It is marked at the tag. An expression of numbers alone (`2*3`) is a number, a type mix;
 - **ordering a text against a number or a math** (`<`, `>`, `≤`, `≥`), marked at the text;
 - **award content of another type than its input,** which can never earn credit: ANSWERS-1.3;
 - **one value compared with, or ordered against, a list of several:** LISTS-1.7.
 
 Content that can't be read stays a warning where it leaves a blank, as `<math>@</math>` does: the
 blank shows that something is missing. A `<boolean>` has no blank. It shows `false`, as if it worked.
+A blank in a side of a comparison (`2+ = 3`) is a math's, and follows the `<math>` rule: a warning
+(boolean.written-blanks).
 
 `<number convertBoolean>` counts every boolean in its expression as `1` or `0`, and a comparison
 (`$n != 0`, `$t = true`) decides a boolean. `true` and `false` written in a boolean or a boolean
@@ -3737,7 +3740,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a word or a symbol in a boolean can't be read, so it is false, with an error
+name: a word or a symbol in a boolean can't be read, so it isn't true, with an error
 doenetML: <p><boolean>hello</boolean>|<boolean>x</boolean>|<boolean>ture</boolean>|<boolean>not x</boolean>|<boolean>x and true</boolean>|<boolean>true</boolean>|<boolean>x = x</boolean></p>
 expect:
     shows: "false ⟦⟧|false ⟦⟧|false ⟦⟧|true ⟦⟧|false ⟦⟧|true|true"
@@ -3922,6 +3925,77 @@ expectedFailures:
             - 'after the load: shows'
             - 'no error at "$n"'
             - 'unexpected warning doenet-w0203 at "$n"'
+```
+
+```yaml case
+name: ordering a text against a math, on either side, and in an attribute or a when, is an error at the text
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <text name="t">3</text> <mathInput name="mi" prefill="5"/>
+    <p name="p"><boolean>$t &lt; $mi</boolean>|<boolean>2 &lt; $t</boolean>|<boolean>$mi >= $t</boolean></p>
+    <p hide="$t > 2">a</p>
+    <answer name="a"><award><when>$t &lt; $mi</when></award></answer>
+expect:
+    shows: "3 [5] false ⟦⟧|false ⟦⟧|false ⟦⟧ a ⟦⟧ [answer] ⟦⟧"
+    diagnostics:
+        - { level: error, marks: $t }
+        - { level: error, marks: $t }
+        - { level: error, marks: $t }
+        - { level: error, marks: $t }
+        - { level: error, marks: $t }
+expectedFailures:
+    js:
+        ref: "#3311, #3210"
+        reason: "a warning, with no error box; the warning marks the whole tag or attribute"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$t"'
+            - 'unexpected warning doenet-w0204 at "<boolean>$t &lt; $mi</boolean>"'
+            - 'unexpected warning doenet-w0204 at "<boolean>2 &lt; $t</boolean>"'
+            - 'unexpected warning doenet-w0204 at "<boolean>$mi >= $t</boolean>"'
+            - 'unexpected warning doenet-w0204 at "hide=\"$t > 2\""'
+            - 'unexpected warning doenet-w0204 at "<when>$t &lt; $mi</when>"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$t"'
+            - 'unexpected warning doenet-w0204 at "$t"'
+```
+
+```yaml case
+name: a component with no value read in an attribute or a when is an error at it, and the attribute is read as not written
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <setup><circle name="c"/></setup>
+    <p hide="$c">a</p><p><math displayDigits="$c">1.234</math></p>
+    <answer name="a"><award><when>$c</when></award></answer>
+expect:
+    shows: "a ⟦⟧ 1.234 ⟦⟧ [answer] ⟦⟧"
+    diagnostics:
+        - { level: error, marks: $c }
+        - { level: error, marks: $c }
+        - { level: error, marks: $c }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box; each warning is at the tag or the attribute that reads the component"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$c"'
+            - 'unexpected warning doenet-w0107 at "<when>$c</when>"'
+            - 'unexpected warning doenet-w0106 at "hide=\"$c\""'
+            - 'unexpected warning doenet-w0106 at "displayDigits=\"$c\""'
+    cells:
+        ref: "#3311"
+        reason: "for `hide` and a `<when>`, an error at the whole tag, not at the reference; for a number attribute, a warning with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$c"'
+            - 'unexpected error cells-no-default-prop at "<p hide=\"$c\">a</p>"'
+            - 'unexpected warning doenet-w0203 at "$c"'
+            - 'unexpected error cells-no-default-prop at "<when>$c</when>"'
 ```
 
 ```yaml case

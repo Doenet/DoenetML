@@ -7458,8 +7458,11 @@ with special cases in every list, operator and answer.
 
 **Related.** LISTS-1.8, LISTS-2.9, VALUES-1.4, ANSWERS-1.8, INTERACTION-1.7, DIAGNOSTICS-2.2.
 
-**Status.** Known violations: #3311 (both cores: a type mismatch is a warning, with no error box),
-#2747 (the JavaScript core: a list where one value is read, a list input bound to a math), #2764 (`list` on an extend or copy of an input), #2825 (a math attribute in
+**Status.** Known violations: #3311 (both cores: a type mismatch is a warning, and one value compared
+with or ordered against a list of several gets no diagnostic, both with no error box), #5719 (the
+cells core: `or` with `matchPartial` gives full credit as soon as a part earns some), #5720 (the
+cells core: one value isn't ordered against a sequence of one whose length comes from a value), #3949
+(the JavaScript core: no info where a value can make a count unusable), #2747 (the JavaScript core: a list where one value is read, a list input bound to a math), #2764 (`list` on an extend or copy of an input), #2825 (a math attribute in
 error shows no error box), #5423 (both cores: too few arguments is an info where what is in an
 argument can change), #4702 (an empty list input given as all of a function's arguments gives no
 info), #4656 (the JavaScript core gives a function an atom's or an ion's symbol, a function or an

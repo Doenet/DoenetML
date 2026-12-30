@@ -1446,7 +1446,7 @@ What the author wrote decides the level:
 | ----------------------------------------------------------------------------------------------- | ---------------------------------- |
 | A tag, a name or an attribute that doesn't exist, or an attribute value the attribute can't use | error                              |
 | A tag without an attribute it can't work without                                                | error, at the tag                  |
-| What can never work, whatever the values: a value of one type where another is read, a component with no value read as one, a comparison that can never hold, an award that can never earn credit (VALUES-1.4) | error |
+| What can never work, whatever the values, as VALUES-1.4 lists: a value of one type where another is read, a component with no value read as one, a text ordered against a number, one value compared with a list of several, award content of another type than its input | error |
 | Content inside a tag that can't be read, such as `<math>@</math>`                               | warning, with a blank there; in a `<boolean>`, which shows no blank, an error |
 | A tag without content it needs                                                                  | warning, at the tag                |
 | Something valid that is ignored or does nothing, such as a fourth vertex of a triangle          | warning, at what is ignored        |
@@ -1462,7 +1462,8 @@ both (VALUES-1.4), and so is content a `<boolean>` can't read: it shows `false`,
 What can never work is judged by what the DoenetML fixes whatever the values are: types, and what is
 written as text. Where another value in the same place would work, it is a warning, or an info when the
 value can change (DIAGNOSTICS-2.2): an index that a `<number>` puts past the end, two points at one
-place. What a tag ignores, working as it would without it, is a warning too.
+place. What a tag ignores, working as it would without it, is a warning too, and so is a binding that
+can never write (INTERACTION-1.1): the input still shows the value.
 
 A value of the right type that is out of the attribute's range is one it can't use, an error too:
 `width="150%"`, `numVariants="2000"`. So is a value that the DoenetML shows to be missing, such as
@@ -1539,7 +1540,8 @@ drawn either, with a warning that suggests an input in the math answered with `f
 
 **Related.** DIAGNOSTICS-2.2, DIAGNOSTICS-2.7, DIAGNOSTICS-2.8, DIAGNOSTICS-1.3.
 
-**Status.** Known violations: #3872 (the JavaScript core: a `<collect>` with no `componentType` is a
+**Status.** Known violations: #3311 (both cores: what can never work is a
+warning, or gets no diagnostic), #3872 (the JavaScript core: a `<collect>` with no `componentType` is a
 warning, `w0252`, with no error box), #4035 (the JavaScript core: no warning for a `<cell>` outside
 a table, nor for a `<row>` at the top level), #4061 (the cells core: no warning for a `<point>` in a
 shape other than a `<polygon>` or a `<polyline>`, such as a `<lineSegment>` or a `<circle>`, nor for

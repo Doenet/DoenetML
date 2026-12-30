@@ -3391,6 +3391,29 @@ expectedFailures:
 ```
 
 ```yaml case
+name: with matchPartial, an or inside an and counts for the credit of its best part, times the award's credit
+principle: LISTS-1.7
+doenetML: |
+    <mathInput name="i"/><mathInput name="l" list/>
+    <answer name="a"><award><when matchPartial>($l = <list>1 6</list> or $l = <list>1 7 8 9</list>) and $i = 3</when></award></answer>
+    <answer name="b"><award credit="0.5"><when matchPartial>$l = <list>1 6</list> or $l = <list>1 7 8 9</list></when></award></answer>
+    <p name="p">$a.creditAchieved $b.creditAchieved</p>
+expect: { showsOf: [{ name: p, shows: "0 0" }] }
+steps:
+    - { do: typeMath, name: l, value: "1, 5", expect: {} }
+    - { do: typeMath, name: i, value: "3", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "0.75 0" }] } }
+    - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "0.75 0.25" }] } }
+expectedFailures:
+    cells:
+        ref: "#5719"
+        reason: "`or` gives 1 as soon as a part earns some credit, not the credit of the best part"
+        fails:
+            - 'after step 3 (submit): p shows'
+            - 'after step 4 (submit): p shows'
+```
+
+```yaml case
 name: a condition joined with and earns credit for each part that holds, times the award's credit
 doenetML: |
     <p><mathInput name="mi"/> <textInput name="ti"/></p>

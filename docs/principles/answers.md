@@ -1029,8 +1029,9 @@ another case is read as the type it names, with a warning at `type`.
   of such a type, as a `<collect>` of texts beside a math input. Where the content itself holds a
   type mismatch, as a boolean read in a `<number>` is, that error is the one diagnostic
   (VALUES-1.4). The message about a reference names its value ("`$t` gives a text").
-- With several inputs, an award with content and no `<when>` is compared with nothing, so it can
-  never earn credit either: an error at load at the award, suggesting a `<when>`.
+- With several inputs, or with none, as when `<considerAsResponses>` records a `forAnswer` input, an
+  award with content and no `<when>` is compared with nothing, so it can never earn credit either: an
+  error at load at the award, suggesting a `<when>`.
 - A `forAnswer` input is reached only through a `<when>`. An answer with one, whose award has
   content and no `<when>`, adds an input of its own, which can earn its credit: a warning at load at
   the award, suggesting moving the input inside or a `<when>`.
@@ -1762,19 +1763,38 @@ expect:
 ```
 
 ```yaml case
-name: with considerAsResponses and no input added, the warning names no input
+name: with considerAsResponses and no input added, the content is compared with nothing, an error that names no input
 doenetML: |
     <mathInput name="mi" forAnswer="$a"/>
     <answer name="a"><considerAsResponses>$mi</considerAsResponses><award>1</award></answer>
     <mathInput name="mi2" forAnswer="$b"/>
     <answer name="b"><considerAsResponses>$mi2</considerAsResponses>1</answer>
 expect:
-    shows: "[] [answer] [] [answer]"
+    shows: "[] [answer] ⟦⟧ [] [answer] ⟦⟧"
     diagnostics:
-        - { level: warning, marks: <award>1</award>, quotes: [no input] }
-        - level: warning
+        - { level: error, marks: <award>1</award>, quotes: [no input] }
+        - level: error
           marks: <answer name="b"><considerAsResponses>$mi2</considerAsResponses>1</answer>
           quotes: [no input]
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "<award>1</award>"'
+            - 'no error at "<answer name=\"b\"><considerAsResponses>$mi2</considerAsResponses>1</answer>"'
+            - 'unexpected warning doenet-w0207 at "<award>1</award>"'
+            - 'unexpected warning doenet-w0207 at "<answer name=\"b\"><considerAsResponses>$mi2</considerAsResponses>1</answer>"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "<award>1</award>"'
+            - 'no error at "<answer name=\"b\"><considerAsResponses>$mi2</considerAsResponses>1</answer>"'
+            - 'unexpected warning doenet-w0207 at "<award>1</award>"'
+            - 'unexpected warning doenet-w0207 at "<answer name=\"b\"><considerAsResponses>$mi2</considerAsResponses>1</answer>"'
 ```
 
 ```yaml case

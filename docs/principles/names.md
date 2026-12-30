@@ -3490,7 +3490,8 @@ keeps one mistake from stopping the document.
 
 **Related.** DIAGNOSTICS-2.5, NAMES-1.5, CHOICES-2.7, LISTS-1.2.
 
-**Status.** Known violations: #3071 (a cycle that appears only after an update, or a sixth
+**Status.** Known violations: #3311 (the cells core: a circle read in its own label is a warning),
+#3071 (a cycle that appears only after an update, or a sixth
 independent one at load, stops the document), #2854 (`disabled` and `styleNumber` cycles report one
 of two; an index into an extend of a `<module>`, and a copy of a `<callAction>` with its label, run
 away), #2699 (a property reference leading back to a list is found only as the document runs), #3233
@@ -5964,8 +5965,8 @@ expect:
     diagnostics: [{ level: error, marks: $c }, { level: error, marks: $d2 }]
 expectedFailures:
     js:
-        ref: "#3311, #5186, #5187"
-        reason: "no error, and no error box; each line and circle in its own label is a cycle, and the label is empty"
+        ref: "#5186, #5187"
+        reason: "each line and circle in its own label is a cycle, and the label is empty"
         fails:
             - 'after the load: renders l: label'
             - 'after the load: renders m: it'
