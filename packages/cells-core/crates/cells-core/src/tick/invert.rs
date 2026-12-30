@@ -2453,6 +2453,45 @@ impl RequestEngine<'_> {
                         None => false,
                     }
                 }
+                // A text `<substitute>`'s value: each replacement made the
+                // match again, written to its text, as the current core's
+                // inverse (substitute.change, #5360); the value itself when
+                // nothing is substituted; refused where a replacement in
+                // the text or a match in the value can't be told apart.
+                Op::Sym(_, _, s, start)
+                    if matches!(self.program.syms[s.index()].kind, SymKind::SubstituteText) =>
+                {
+                    let inputs = self.program.operands_at(start, 6);
+                    let v = |k: usize| self.cells[inputs[k].index()];
+                    let missing = |x: f64| crate::program::is_missing(x) || x.is_nan();
+                    let d = desired[0].expect("the first output is asked: checked above");
+                    let written = if missing(v(1)) || missing(v(2)) {
+                        Some(d)
+                    } else if missing(v(0)) || missing(d) {
+                        None
+                    } else {
+                        let opts = crate::program::text_ops::ReplaceOpts {
+                            match_case: v(3) == 1.0,
+                            whole_word: v(4) == 1.0,
+                            preserve_case: v(5) == 1.0,
+                        };
+                        let texts = self.sym.texts.as_mut();
+                        texts.and_then(|t| {
+                            let text = |x: f64| t.get(x).unwrap_or("").to_string();
+                            let (o, m, r, want) = (text(v(0)), text(v(1)), text(v(2)), text(d));
+                            let back =
+                                crate::program::text_ops::unreplace(&o, &want, &m, &r, opts)?;
+                            Some(t.intern(&back))
+                        })
+                    };
+                    match written {
+                        Some(w) => {
+                            produced.write(inputs[0], w);
+                            true
+                        }
+                        None => false,
+                    }
+                }
                 // A text read as math (a spreadsheet's cell, #3444), or a
                 // list of texts as one of maths: the math asked, as text, to
                 // the text it reads.

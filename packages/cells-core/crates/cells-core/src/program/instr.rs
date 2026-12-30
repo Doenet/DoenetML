@@ -2003,7 +2003,9 @@ impl SymKind {
             SymKind::RowAnchor => 1,
             // A matrix input's boxes, not its size (#4549).
             SymKind::Grid => !0b11,
+            // A text substitute's value, to its text (#5360).
             SymKind::Substitute { .. }
+            | SymKind::SubstituteText
             | SymKind::Normalize { .. }
             | SymKind::NormalizeBy { .. } => 1,
             // The value written, to what is shown where it isn't blank
