@@ -116,8 +116,11 @@ steps:
 ### ref.url: `url` is where a ref leads, and `linkText` what it shows
 
 **Statement.** `$r.url` is the address a `<ref>` leads to: as written, for a web address or another
-document (`doenet:abc`), and `#` and the name, for a component of this document. `$r.linkText` is the text it
-shows. An extend of a ref has both.
+document (`doenet:abc`), and `#` and the name, for a component of this document reached by its name alone.
+`$r.linkText` is the text it shows. An extend of a ref has both.
+
+Not stated: the `url` for a name inside another (`$s.q`, `$r[2].z`). The JavaScript core has `#q` and `#r:2.z`,
+the cells core `#s.q` and `#r.z`, which is the same for each iteration.
 
 ```yaml case
 name: url and linkText of refs to a web address, a component and another document, and of an extend of each
