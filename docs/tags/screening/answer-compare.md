@@ -45,7 +45,7 @@ none reads the current or submitted responses or the number of submissions, so n
 cases of that bookkeeping (`answer.current-response`, `answer.submitted-response`).
 
 `factoring.test.ts` and `matchingPatterns.test.ts` check `<hasSameFactoring>` and `<matchesPattern>`,
-tags of their own: they wait for those tags' specs (#3664). `factoringOldAlgorithm.test.ts` checks the
+tags with specs of their own. `factoringOldAlgorithm.test.ts` checks the
 same factoring with a document built from `<extractMath>` and `<conditionalContent>`; its documents are
 kept as cases, as stress tests of a complicated condition (#3664).
 
@@ -74,14 +74,14 @@ kept as cases, as stress tests of a complicated condition (#3664).
 
 | Line | Test | Sorted as | Where | Why | Tagged with |
 | ---- | ---- | --------- | ----- | --- | ----------- |
-| 146 | factor x^2-1 | open: another spec | `<hasSameFactoring>` | What `<hasSameFactoring>` and its `restrictDivision`, `monomialFactorMustMatch` and `allowOnlySignDifferences` accept as factored, read through an award's `<when>`: the tag's own spec's (#3664). |  |
-| 198 | factor 4x^2-4 | open: another spec | `<hasSameFactoring>` | As the test at line 146, for `4(x-1)(x+1)`. |  |
-| 223 | factor (6z-4)(5z+10) | open: another spec | `<hasSameFactoring>` | As the test at line 146, for `(6z-4)(5z+10)`. |  |
-| 247 | factor (6z-4)(z+2)5 | open: another spec | `<hasSameFactoring>` | As the test at line 146, for `(6z-4)(z+2)5`. |  |
-| 269 | factor (2x+4)^2 | open: another spec | `<hasSameFactoring>` | As the test at line 146, for `(2x+4)^2`. |  |
-| 291 | factor 2^2(x+2)^2 | open: another spec | `<hasSameFactoring>` | As the test at line 146, for `2^2(x+2)^2`. |  |
-| 314 | factor (x-1/2)(x+1) | open: another spec | `<hasSameFactoring>` | As the test at line 146, for `(x-1/2)(x+1)`. |  |
-| 342 | factor (x-1)(x+1)^2 | open: another spec | `<hasSameFactoring>` | As the test at line 146, with a second, half-credit award for the partial factoring `(x+1)(x^2-1)`. |  |
+| 146 | factor x^2-1 | tag spec case | `hasSameFactoring.value: equal maths are factored alike when both are products of the same number of factors, in any order, with numbers and signs moved between them`, `hasSameFactoring.value: a math that isn't factored, that isn't equal, or that has another factor isn't factored alike`, `hasSameFactoring.strictness: each asks for more, of a product with no number` | Which entries are factored as `(x-1)(x+1)` is, with none of the attributes and with each, read as credit from an award. The cases read the tag itself; an award is `hasSameFactoring.award`. The cases have some of the test's entries, not each. |  |
+| 198 | factor 4x^2-4 | tag spec case | `hasSameFactoring.strictness: each asks for more, of a product with a number` | As the test at line 146, for `4(x-1)(x+1)`. The cases have some of the test's entries, not each. |  |
+| 223 | factor (6z-4)(5z+10) | tag spec case | `hasSameFactoring.value: variable says what the factors are factors in`, `hasSameFactoring.strictness: each asks for more, of a product with a number` | As the test at line 146, for `(6z-4)(5z+10)`, which has no `x` in it: the test doesn't write `variable`, and the case does. The cases have some of the test's entries, not each. |  |
+| 247 | factor (6z-4)(z+2)5 | tag spec case | `hasSameFactoring.value: variable says what the factors are factors in`, `hasSameFactoring.strictness: each asks for more, of a product with a number` | As the test at line 146, for `(6z-4)(z+2)5`. The cases have some of the test's entries, not each. |  |
+| 269 | factor (2x+4)^2 | tag spec case | `hasSameFactoring.value: a power is as many factors as its exponent` | As the test at line 146, for `(2x+4)^2`. The cases have some of the test's entries, not each. |  |
+| 291 | factor 2^2(x+2)^2 | tag spec case | `hasSameFactoring.strictness: a power of a number is a number, and one of a factor is that factor again` | As the test at line 146, for `2^2(x+2)^2`. The cases have some of the test's entries, not each. |  |
+| 314 | factor (x-1/2)(x+1) | tag spec case | `hasSameFactoring.strictness: each asks for more, of a product with no number` | As the test at line 146, for `(x-1/2)(x+1)`. The cases have some of the test's entries, not each. |  |
+| 342 | factor (x-1)(x+1)^2 | tag spec case | `hasSameFactoring.value: a power is as many factors as its exponent`, `hasSameFactoring.award: an award earned by the factoring of the entry, and less by a factoring in part` | As the test at line 146, with a second, half-credit award for the partial factoring `(x+1)(x^2-1)`. The cases have some of the test's entries, not each. |  |
 
 ## [`factoringOldAlgorithm.test.ts`](../../../packages/doenetml-worker-javascript/src/test/answerValidation/factoringOldAlgorithm.test.ts)
 

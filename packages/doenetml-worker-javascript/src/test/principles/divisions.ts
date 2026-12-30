@@ -28,6 +28,7 @@
  *   one that isn't collapsible open.
  * - A solution draws a disclosure whose summary is its `sectionName`
  *   (`heading`) and whose content shows when it is `open` (`solution.tsx`).
+ *   A `<givenAnswer>` is one, headed "Answer".
  * - A hint draws a disclosure whose summary is its title, else "Hint"
  *   (`heading`), and whose content shows when it is `open` (`hint.tsx`).
  *   The cells core sends `title` as its title element's id; the JavaScript
@@ -68,6 +69,10 @@ export type DisclosureDescription = {
     heading: string;
     open: boolean;
 };
+
+/** What is drawn as a solution: a `<givenAnswer>` is one headed "Answer",
+ * which the JavaScript core sends by its own name. */
+export const SOLUTIONS = new Set(["solution", "givenAnswer"]);
 
 /** The fields a `renders` check may name for these. */
 export const DIVISION_FIELDS = new Set([
@@ -198,7 +203,7 @@ export function describeDisclosure(
     textOf: TextOf = plainText,
 ): DisclosureDescription | null {
     const props = propsOf(element);
-    if (element.name === "solution") {
+    if (SOLUTIONS.has(element.name)) {
         return {
             kind: "solution",
             heading: tidy(

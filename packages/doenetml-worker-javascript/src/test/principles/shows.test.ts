@@ -457,10 +457,12 @@ describe("shows", () => {
             children: ["body"],
         });
         expect(shows(notCollapsible)).toBe("body");
-        const solution = (open: boolean) =>
-            flat({ name: "solution", props: { open }, children: ["s"] });
-        expect(shows(solution(false))).toBe("");
-        expect(shows(solution(true))).toBe("s");
+        for (const name of ["solution", "givenAnswer"]) {
+            const solution = (open: boolean) =>
+                flat({ name, props: { open }, children: ["s"] });
+            expect(shows(solution(false))).toBe("");
+            expect(shows(solution(true))).toBe("s");
+        }
         // A closed hint with no title shows nothing.
         const untitled = flat({
             name: "hint",

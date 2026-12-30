@@ -2902,7 +2902,7 @@ describe("an open or a close step", () => {
             expect(stepActions(core, step("open"), 3, "solution")).toEqual([
                 { componentIdx: 3, actionName: "revealSolution", args: {} },
             ]);
-            expect(stepActions(core, step("close"), 3, "solution")).toEqual([
+            expect(stepActions(core, step("close"), 3, "givenAnswer")).toEqual([
                 { componentIdx: 3, actionName: "closeSolution", args: {} },
             ]);
             expect(stepActions(core, step("open"), 3, "section")).toEqual([
