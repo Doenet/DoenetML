@@ -145,3 +145,32 @@ describe("a ref within the document", () => {
         act(() => root.unmount());
     });
 });
+
+describe("a ref in another ref", () => {
+    it.each([{}, { createButton: true }])(
+        "is its text, not a link or a button in the outer one's (%o)",
+        (props) => {
+            const inner = {
+                type: "element",
+                name: "ref",
+                attributes: {},
+                children: [],
+                data: { id: 4, props: { url: "https://b.org", ...props } },
+            } as any;
+            const html = render(
+                { url: "https://a.org", ...props },
+                undefined,
+                <Ref
+                    node={inner}
+                    htmlId="inner"
+                    ancestors=""
+                    annotation="original"
+                >
+                    b
+                </Ref>,
+            );
+            expect(html).toContain('<span id="inner">b</span>');
+            expect(html.match(/<(a|button)\b/g)).toHaveLength(1);
+        },
+    );
+});

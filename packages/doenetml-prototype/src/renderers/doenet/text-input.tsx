@@ -78,7 +78,10 @@ export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
     // As `DoenetViewer`'s `expandedRelativeWidth`: only a relative width
     // needs the row stretched to the column to measure itself against.
     const stretch = expanded && widthProp?.isAbsolute !== true;
-    const state = useInputValidationState(labelProps.creditAchieved);
+    const state = useInputValidationState(
+        labelProps.creditAchieved,
+        labelProps.answerJustSubmitted,
+    );
     const t = useT();
     // A verdict is the document's word, as `DoenetViewer`'s (`tContent`).
     const tContent = useContentT();

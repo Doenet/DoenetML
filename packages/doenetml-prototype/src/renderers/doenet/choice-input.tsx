@@ -72,6 +72,8 @@ type ChoiceInputData = {
         choicesHidden: boolean[];
         /** The credit it shows once its answer is submitted (ADR 0077). */
         creditAchieved?: number;
+        // Sent to one that names its answer with `forAnswer` (#3879).
+        answerJustSubmitted?: boolean;
         /** Its answer's `colorCorrectness`: false, its border takes no
          * credit class, as `DoenetViewer`'s doesn't. */
         colorCorrectness?: boolean;
@@ -154,7 +156,10 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
     // inputs' radios never join one group.
     const groupName = useElementId(htmlId);
     const props = node.data.props;
-    const validationState = useInputValidationState(props.creditAchieved);
+    const validationState = useInputValidationState(
+        props.creditAchieved,
+        props.answerJustSubmitted,
+    );
     // The outline its credit draws (`_input-credit.css`), once its answer
     // was just submitted.
     const creditClass = CREDIT_CLASS[validationState ?? "unvalidated"];

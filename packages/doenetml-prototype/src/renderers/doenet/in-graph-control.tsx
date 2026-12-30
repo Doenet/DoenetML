@@ -14,6 +14,7 @@ import {
 } from "./jsxgraph/use-graph-objects";
 import { useCoreAction } from "./_core-action";
 import { OnBoardContext } from "./on-board";
+import { isHeld } from "./jsxgraph/style";
 
 /** What an input placed in a graph is sent about its place in it. */
 type Placement = {
@@ -23,7 +24,15 @@ type Placement = {
     positionFromAnchor?: string;
     /** Whether a drag moves it. */
     draggable?: boolean;
+    /** Held in place, whatever `draggable` says. */
+    fixed?: boolean;
+    fixLocation?: boolean;
 };
+
+/** Whether no drag moves it. */
+function staysPut(placement: Placement): boolean {
+    return isHeld(placement) || placement.draggable === false;
+}
 
 /**
  * An input placed in a graph. One its core places (`numericalAnchor`,
@@ -101,7 +110,7 @@ function AtAnchor({
             const text = board.create("text", [0, 0, ""], {
                 anchorX,
                 anchorY,
-                fixed: placement.draggable === false,
+                fixed: staysPut(placement),
                 parse: false,
                 display: "html",
                 layer: LAYER_OFFSETS.text,
@@ -129,7 +138,7 @@ function AtAnchor({
         },
         update: (made, placement) => {
             const [x, y] = placement.numericalAnchor!;
-            setFixed(made.text, placement.draggable === false);
+            setFixed(made.text, staysPut(placement));
             setVisible(made.text, finite(x, y));
             setTextCoords(made.text, x, y);
         },

@@ -18,7 +18,8 @@
  *   refuses with a diagnostic is fine: its error box is the spec's).
  *
  * It fails on a finding that `renderer-crash.allowlist.ts` doesn't name, by
- * its signature (the message with its numbers and names blanked), and on
+ * its signature (the message with its numbers and names blanked), on one
+ * found in a case its entry's `only` leaves out, and on
  * an allowlisted signature no longer found, as its `seen` says (unless
  * `CRASH_ONLY` or `CRASH_SHARD` narrows the run). The fuzz takes about
  * half an hour; `CRASH_SHARD=<i>/<n>` splits it over processes. Slow, so it is in the
@@ -72,7 +73,8 @@ type Kind = "boundary" | "uncaught" | "console" | "core";
 type Finding = {
     kind: Kind;
     signature: string;
-    where: string;
+    /** The cases that gave it, in the order drawn. */
+    where: string[];
     count: number;
     /** The first message in full. */
     sample: string;
@@ -124,12 +126,14 @@ test("no renderer throws on the spec, the docs examples or odd attributes", asyn
     const record = (kind: Kind, message: string) => {
         const signature = signatureOf(kind, message);
         const found = findings.get(signature);
-        if (found) found.count++;
-        else
+        if (found) {
+            found.count++;
+            if (!found.where.includes(where)) found.where.push(where);
+        } else
             findings.set(signature, {
                 kind,
                 signature,
-                where,
+                where: [where],
                 count: 1,
                 sample: message.slice(0, 1200),
             });
@@ -258,8 +262,21 @@ test("no renderer throws on the spec, the docs examples or odd attributes", asyn
     const found = [...findings.values()].sort((a, b) => b.count - a.count);
     write();
     const unknown = found
-        .filter((f) => !(f.signature in CRASH_KNOWN))
-        .map((f) => `${f.signature} (×${f.count}, first in ${f.where})`);
+        .map((f) => {
+            const known = CRASH_KNOWN[f.signature];
+            const { only } = known ?? {};
+            const where = only
+                ? f.where.filter((w) => !only.includes(w))
+                : known
+                  ? []
+                  : f.where;
+            return { ...f, where };
+        })
+        .filter((f) => f.where.length > 0)
+        .map(
+            (f) =>
+                `${f.signature} (×${f.count}, first in ${f.where[0]}; ${f.where.length} cases)`,
+        );
     // What this run must find again: the corpus's entries, and with the
     // fuzz the fuzz's too; not what a run may miss.
     const fuzzed = Boolean(process.env.CRASH_FUZZ);

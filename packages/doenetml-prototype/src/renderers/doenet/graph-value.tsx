@@ -13,10 +13,24 @@ import {
 import { useCoreAction } from "./_core-action";
 import { typesetBoardText } from "./jsxgraph/typeset";
 import { labelMaskCss } from "./jsxgraph/label";
+import { boardLayer, isHeld } from "./jsxgraph/style";
 
-/** A value's CSS: the canvas's text color, and a `<label>`'s mask. */
+/** A value's CSS: the canvas's text color, a `<label>`'s mask, and its
+ * place among the board's texts. */
 function css(props: ValueData["props"]): string {
-    return `color: var(--canvasText); ${labelMaskCss(props)}`;
+    return `color: var(--canvasText); ${labelMaskCss(props)} ${stackingCss(props)}`;
+}
+
+/**
+ * Where a value is stacked among the texts at an anchor: one of a larger
+ * `layer` over one of a smaller (graph.painting-order). A z-index, as the
+ * texts are HTML over the board, and not the text's JSXGraph `layer`,
+ * which JSXGraph can't change on an HTML text once it is made. A masked
+ * `<label>` is over the others of its layer, as in `DoenetViewer`.
+ */
+function stackingCss({ layer, maskLabel }: ValueData["props"]): string {
+    const offset = LAYER_OFFSETS.text + (maskLabel ? 3 : 0);
+    return `z-index: ${boardLayer(10 * (layer ?? 0) + offset)};`;
 }
 
 type ValueData = {
@@ -43,7 +57,11 @@ type ValueData = {
         hasLatex?: boolean;
         /** An opaque background behind it (a `<label>`'s `maskLabel`). */
         maskLabel?: boolean;
+        /** One of a larger layer is drawn over one of a smaller. */
         layer?: number;
+        /** Held in place, whatever `draggable` says. */
+        fixed?: boolean;
+        fixLocation?: boolean;
     };
 };
 
@@ -148,13 +166,13 @@ export const ValueInGraph: BasicComponent<ValueData> = ({ node, htmlId }) => {
     const send = useCoreAction(node.name, node.data.id);
     const id = node.data.id;
     const name = node.name;
-    // Fixed on the board when a drag could not move it: `draggable="false"`,
-    // or its anchor not writable (a `fixed` or `fixLocation` one, which the
-    // core sends with no writable anchor). A fixed text takes no press, so
+    // Fixed on the board when a drag could not move it: `fixed`,
+    // `fixLocation`, `draggable="false"`, or its anchor not writable. A fixed text takes no press, so
     // a point under it is dragged, as in `DoenetViewer`, where `fixed`
     // makes the text JSXGraph-fixed.
     const held = React.useRef(false);
     held.current =
+        isHeld(node.data.props) ||
         node.data.props.draggable === false ||
         !anchorIsWritable((node.data as { writable?: unknown }).writable);
 

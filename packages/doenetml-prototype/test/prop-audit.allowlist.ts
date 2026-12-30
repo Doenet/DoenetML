@@ -14,18 +14,6 @@ export const UNREAD: Record<string, string> = {
         "not drawn by either viewer: a math function inside a point's coordinates (interaction.md); the point is what is drawn and dragged",
     "abs.positionFromAnchor":
         "not drawn by either viewer: a math function inside a point's coordinates (interaction.md); the point is what is drawn and dragged",
-    "angle.emphasizeRightAngle":
-        "not drawn by either viewer: the corpus's only angle is one with a point missing (values.md), which draws nothing",
-    "angle.labelForGraph":
-        "not drawn by either viewer: the corpus's only angle is one with a point missing (values.md), which draws nothing",
-    "angle.labelHasLatex":
-        "not drawn by either viewer: the corpus's only angle is one with a point missing (values.md), which draws nothing",
-    "angle.movable":
-        "not drawn by either viewer: the corpus's only angle is one with a point missing (values.md), which draws nothing",
-    "angle.numericalThirdPoint":
-        "not drawn by either viewer: the corpus's only angle is one with a point missing (values.md), which draws nothing",
-    "angle.radius":
-        "not drawn by either viewer: the corpus's only angle is one with a point missing (values.md), which draws nothing",
     "answer.colorCorrectness":
         "read by each input from its own colorCorrectness, which the core resolves onto it; the answer's own copy is not drawn (DoenetViewer answer.tsx does not read it)",
     "answer.shortDescription":
@@ -72,6 +60,8 @@ export const UNREAD: Record<string, string> = {
         "internal to the core, and DoenetViewer does not read it either",
     "document.suppressAnswerSubmitButtons":
         "internal to the core, and DoenetViewer does not read it either",
+    "evaluate.draggable":
+        "read when it is drawn on a JSXGraph board (graph-value.tsx); the corpus places one only in a prefigure graph, a still picture",
     "feedback.heading":
         "internal to the core, and DoenetViewer does not read it either: a feedback has no heading of its own on screen",
     "figure.listItemInlineAlignment":
@@ -85,31 +75,37 @@ export const UNREAD: Record<string, string> = {
     "fractionInput.disabled":
         "DoenetViewer does not draw it either (criterion 2: nothing the old viewer drew is missing)",
     "fractionInput.labelHasLatex":
-        "read only with a label (ownLabel, _labeled-input.tsx:196); the corpus's fractionInput cases have none",
-    "graph.controlsPosition":
-        "read only with addControls, which the corpus's case for this element does not write",
-    "graph.graphicalDescendantsForControls":
-        "read only with addControls, which the corpus's case for this element does not write",
-    "graph.listItemInlineAlignment":
-        "read only in a list item: the list item passes it through context, and the corpus's case for this element is not in a list",
+        "read only with a label (ownLabel, _labeled-input.tsx); the corpus's fractionInput cases have none",
+    "fractionInput.minComponentWidth":
+        "resolved by the core onto each box as its minWidth, which the box reads; the input's own copy is not drawn",
     "graph.madeByReference":
         "internal to the core, and DoenetViewer does not read it either",
     "image.listItemInlineAlignment":
         "read only in a list item: the list item passes it through context, and the corpus's case for this element is not in a list",
     "image.renderInlineForListItem":
         "read only in a list item: the list item passes it through context, and the corpus's case for this element is not in a list",
+    "legend.madeByReference":
+        "internal to the core, and DoenetViewer does not read it either",
     "li.label":
         'DoenetViewer does not draw it either (list.tsx: "TODO: incorporate label")',
     "li.numSubmissions":
         "internal to the core, and DoenetViewer does not read it either",
     "li.suppressAnswerSubmitButtons":
         "internal to the core, and DoenetViewer does not read it either",
+    "matrixInput.answerJustSubmitted":
+        "DoenetViewer doesn't color a matrix's boxes or describe its table by its credit (matrixInput.tsx reads it only for its check-work button, which the prototype's answer draws)",
+    "matrixInput.colorCorrectness":
+        "DoenetViewer doesn't color a matrix's boxes or describe its table by its credit (matrixInput.tsx reads it only for its check-work button, which the prototype's answer draws)",
+    "matrixInput.creditAchieved":
+        "DoenetViewer doesn't color a matrix's boxes or describe its table by its credit (matrixInput.tsx reads it only for its check-work button, which the prototype's answer draws)",
     "matrixInput.externalLabel":
-        "read only with a label placed outside the input; the corpus's case for a matrixInput has none",
+        "its table is named by the <label for> itself, by its id (externalLabelElementId), so the label's text is not needed",
+    "matrixInput.minComponentWidth":
+        "resolved by the core onto each box as its minWidth, which the box reads; the input's own copy is not drawn",
+    "mdn.draggable":
+        "read when it is drawn on a JSXGraph board (graph-value.tsx); the corpus places one only in a prefigure graph, a still picture",
     "mrow.typesetByParent":
         "read by the md that typesets its rows; an mrow alone is not drawn",
-    "ol.listDepth":
-        "internal to the core, and DoenetViewer does not read it either",
     "ol.numSubmissions":
         "internal to the core, and DoenetViewer does not read it either",
     "ol.suppressAnswerSubmitButtons":
@@ -117,8 +113,6 @@ export const UNREAD: Record<string, string> = {
     "orbitalDiagramInput.disabled":
         "DoenetViewer does not draw it either (criterion 2: nothing the old viewer drew is missing)",
     "orbitalDiagramInput.labelPosition":
-        "DoenetViewer does not read it either (criterion 2: nothing the old viewer drew is missing)",
-    "orbitalDiagramInput.shortDescription":
         "DoenetViewer does not read it either (criterion 2: nothing the old viewer drew is missing)",
     "p.listItemInlineAlignment":
         "read only in a list item: the list item passes it through context, and the corpus's case for this element is not in a list",
@@ -130,14 +124,14 @@ export const UNREAD: Record<string, string> = {
         "the paginator draws its current page; a <paginatorControls> reads its own currentPage and numPages, and DoenetViewer has no paginator renderer",
     "paginator.numPages":
         "the paginator draws its current page; a <paginatorControls> reads its own currentPage and numPages, and DoenetViewer has no paginator renderer",
-    "parsons.horizontalAlign":
-        "read per block and with a label (parsons.tsx:444, :521); a <parsons/> alone has neither",
     "parsons.labelHasLatex":
-        "read per block and with a label (parsons.tsx:444, :521); a <parsons/> alone has neither",
+        "read only for a label the view sends as text alone (ownLabel, _labeled-input.tsx); a parsons's <label> is drawn as its element (labelElementId), with its markup",
     "parsons.labelPosition":
         "DoenetViewer does not read it either (criterion 2: nothing the old viewer drew is missing)",
     "pre.listItemInlineAlignment":
         "read only in a list item: the list item passes it through context, and the corpus's case for this element is not in a list",
+    "pretzel.colorCorrectness":
+        "DoenetViewer's pretzel.tsx does not read it either: it colors its check-work button, which shows the credit whatever colorCorrectness says, and never its boxes",
     "pretzel.mode": "neither viewer reads it: the pretzel draws its own frame",
     "proof.divisionType":
         "internal to the core, and DoenetViewer does not read it either",
@@ -157,20 +151,22 @@ export const UNREAD: Record<string, string> = {
         "resolved by the core onto each cell, which reads its own; the row or tabular copy is not drawn",
     "sideBySide.renderInlineForListItem":
         "read only in a list item: the list item passes it through context, and the corpus's case for this element is not in a list",
+    "slopeField.normalize":
+        "only a <vectorField> has the attribute, and its renderer reads it; the core sends both fields one record, and a slope field's segments are all one length",
     "span.numSubmissions":
         "internal to the core, and DoenetViewer does not read it either",
     "span.suppressAnswerSubmitButtons":
         "internal to the core, and DoenetViewer does not read it either",
     "span.wraps":
         "internal to the core, and DoenetViewer does not read it either",
+    "stack.listItemInlineAlignment":
+        "read only by a sideBySide in a list item (side-by-side.tsx), which places its panels by it; DoenetViewer's containerBlock.tsx does not read it",
     "subsetOfRealsInput.disabled":
         "DoenetViewer does not draw it either (criterion 2: nothing the old viewer drew is missing)",
     "subsetOfRealsInput.labelPosition":
         "DoenetViewer does not read it either (criterion 2: nothing the old viewer drew is missing)",
     "subsetOfRealsInput.line":
         "DoenetViewer does not draw it either (criterion 2: nothing the old viewer drew is missing)",
-    "subsetOfRealsInput.shortDescription":
-        "DoenetViewer does not read it either (criterion 2: nothing the old viewer drew is missing)",
     "table.codeNumber":
         "internal to the core, and DoenetViewer does not read it either",
     "table.divisionDepth":
@@ -191,12 +187,6 @@ export const UNREAD: Record<string, string> = {
         "resolved by the core onto each cell, which reads its own; the row or tabular copy is not drawn",
     "tabular.vAlign":
         "resolved by the core onto each cell, which reads its own; the row or tabular copy is not drawn",
-    "text.fixed":
-        "read only for a clickable text (DoenetViewer text.tsx:301 too); the corpus's case is not clickable",
-    "text.madeByReference":
-        "internal to the core, and DoenetViewer does not read it either",
-    "ul.listDepth":
-        "internal to the core, and DoenetViewer does not read it either",
     "ul.numSubmissions":
         "internal to the core, and DoenetViewer does not read it either",
     "ul.suppressAnswerSubmitButtons":

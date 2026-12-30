@@ -7,8 +7,16 @@
  * `CRASH_FUZZ`; `sometimes`, a leftover of an earlier case that a run may
  * or may not catch. An `always` entry a run no longer finds, or a `fuzz`
  * one a fuzz run doesn't, fails the audit until it is removed.
+ *
+ * `only` names the cases (by their place, as the audit prints it) that may
+ * give it: for a fault known in those alone, so the same signature in any
+ * other case still fails.
  */
-export type Known = { seen: "always" | "fuzz" | "sometimes"; reason: string };
+export type Known = {
+    seen: "always" | "fuzz" | "sometimes";
+    reason: string;
+    only?: string[];
+};
 
 /** jsdom and no network: no renderer fault. */
 const environment = (reason: string, seen: Known["seen"] = "always") => ({
@@ -31,13 +39,24 @@ export const CRASH_KNOWN: Record<string, Known> = {
         environment(
             "jsdom has no layout: CodeMirror measures text with Range.getClientRects",
         ),
-    "console: Failed to initialize diagnostics handler TypeError: URL.createObjectURL is not a function":
+    "console: Failed to initialize diagnostics handler TypeError: Cannot read properties of undefined (reading '…')":
         environment(
-            "jsdom has no blob URLs: the code editor's language worker is made from one",
+            "jsdom has no blob URLs, and the URL.createObjectURL that Vitest 4 gives it can't read jsdom's Blob (no `_buffer` in it): the code editor's language worker is made from one",
         ),
+    "console: Encountered two children with the same key, `…`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may cause children to be duplicated and/or omitted — the behavior is unsupported and could ch":
+        {
+            seen: "always",
+            reason: "#5316: the core sends an item twice for a list written in a sort by a property; the renderer keys each child by the id the core gives it",
+            only: [
+                "docs/principles/lists.md: a list written in a sort of objects by a property, or in a list the sort reads, is its items, sorted with those beside it",
+            ],
+        },
     "core: Error: The cells core stopped: panicked at crates/cells-core/src/compile/stages/plan/copies.rs:N:N:":
         {
             seen: "always",
             reason: "#5178: a list copied in what a button adds to a section that is extended",
+            only: [
+                "docs/tags/callAction.md: a copy of a list added to a section an extend shows keeps its values when an action changes the list",
+            ],
         },
 };

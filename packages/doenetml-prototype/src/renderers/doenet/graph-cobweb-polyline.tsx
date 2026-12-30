@@ -13,23 +13,25 @@ import {
 } from "./jsxgraph/use-graph-objects";
 import { look } from "./jsxgraph/look";
 import type { StyleProps } from "./jsxgraph/style";
+import type { GraphLabelProps } from "./jsxgraph/label";
 import { useCoreAction } from "./_core-action";
 import { asArray } from "./_view-values";
 
 type CobwebData = {
-    props: StyleProps & {
-        /** Its shown vertices: the initial point, then alternately on the
-         * function's graph and on the diagonal, where the student put
-         * them. */
-        numericalVertices: [number, number][];
-        /** Whether a drag may move a vertex. */
-        draggable: boolean;
-        /** Its function's curve, through its samples; empty without a
-         * function. */
-        numericalCurve: [number, number][];
-        /** Each vertex's label (`(x_0, x_1)`). */
-        vertexLabels: string[];
-    };
+    props: StyleProps &
+        GraphLabelProps & {
+            /** Its shown vertices: the initial point, then alternately on the
+             * function's graph and on the diagonal, where the student put
+             * them. */
+            numericalVertices: [number, number][];
+            /** Whether a drag may move a vertex. */
+            draggable: boolean;
+            /** Its function's curve, through its samples; empty without a
+             * function. */
+            numericalCurve: [number, number][];
+            /** Each vertex's label (`(x_0, x_1)`). */
+            vertexLabels: string[];
+        };
 };
 
 /**
@@ -37,7 +39,8 @@ type CobwebData = {
  * its function's graph, the diagonal `y = x`, and the polyline through
  * its vertices. Only the last vertex shows, labeled, and only while a drag
  * may move it; dragged, it asks the core for where it was dropped, and
- * the core puts it where it belongs when it is near enough. A change in
+ * the core puts it where it belongs when it is near enough. Its `<label>`
+ * is the polyline's. A change in
  * the number of vertices draws it anew.
  */
 export const CobwebPolylineInGraph: BasicComponent<CobwebData> = ({
@@ -131,6 +134,12 @@ export const CobwebPolylineInGraph: BasicComponent<CobwebData> = ({
                 }
                 setCoords(vertex, x, y);
             });
+        },
+        // Its `<label>` is on its polyline, where JSXGraph puts a curve's.
+        label: {
+            of: ({ polyline }) => polyline,
+            kind: "outline",
+            color: "var(--canvasText)",
         },
         // Its polyline and its vertex in its style (#2922); its function's
         // graph and the diagonal keep their own colors, as the current

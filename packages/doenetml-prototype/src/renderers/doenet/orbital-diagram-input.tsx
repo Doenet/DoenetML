@@ -1,7 +1,7 @@
 import React from "react";
 import { Button as UiButton } from "@doenet/ui-components";
 import { BasicComponent } from "../types";
-import { InputLabelProps, processLabelWithMath } from "./_labeled-input";
+import { InputLabelProps, ownLabel, useGroupProps } from "./_labeled-input";
 import {
     OrbitalSvgBox,
     orbitalRowStyle,
@@ -10,6 +10,7 @@ import {
 import { useT, type Translator } from "../../i18n";
 import { useElementId } from "../utils";
 import { useCoreAction } from "./_core-action";
+import { asText } from "./_view-values";
 
 type OrbitalDiagramInputData = {
     props: InputLabelProps & {
@@ -80,6 +81,7 @@ export const OrbitalDiagramInput: BasicComponent<OrbitalDiagramInputData> = ({
     const {
         label,
         labelHasLatex,
+        labelElementId,
         rows = [],
         selectedRowIndex,
         selectedBoxIndex,
@@ -145,19 +147,18 @@ export const OrbitalDiagramInput: BasicComponent<OrbitalDiagramInputData> = ({
         </div>
     );
 
-    const hasLabel = !!label;
+    const hasLabel = !!asText(label)?.trim();
+    const groupProps = useGroupProps(node.data.props, `${id}-label`);
     return (
         <>
             {hasLabel ? (
                 <div id={`${id}-label`}>
-                    {processLabelWithMath(label, labelHasLatex)}
+                    {ownLabel({ label, labelHasLatex, labelElementId })}
                 </div>
             ) : null}
             <div
                 id={id}
-                {...(hasLabel
-                    ? { role: "group", "aria-labelledby": `${id}-label` }
-                    : {})}
+                {...groupProps}
                 dir="ltr"
                 style={{ width: "fit-content", maxWidth: "100%" }}
             >

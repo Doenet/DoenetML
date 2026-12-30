@@ -3,7 +3,7 @@ import { BasicComponent } from "../types";
 import { Element } from "../element";
 import { useAppSelector } from "../../state/hooks";
 import { renderingOnServerSelector } from "../../state/redux-slices/global";
-import { processLabelWithMath } from "./_labeled-input";
+import { ownLabel } from "./_labeled-input";
 import {
     Arrangement,
     ParsonsOptions,
@@ -33,6 +33,8 @@ type ParsonsData = {
     props: {
         label: string;
         labelHasLatex: boolean;
+        /** Its `<label>` as an element, drawn with its markup. */
+        labelElementId?: number;
         shortDescription?: string;
         /** The element ids of its blocks, in the order the author wrote
          * them; a block's index below is its place here, from 1. */
@@ -518,7 +520,7 @@ export const Parsons: BasicComponent<ParsonsData> = ({
         >
             {hasLabel ? (
                 <p id={labelId} className="parsons-heading">
-                    {processLabelWithMath(props.label, props.labelHasLatex)}
+                    {ownLabel(props)}
                 </p>
             ) : null}
             <p id={instructionsId} className="parsons-sr-only">

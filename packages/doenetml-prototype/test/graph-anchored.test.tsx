@@ -1,0 +1,210 @@
+// @vitest-environment jsdom
+/**
+ * What a graph places at an anchor: one that is `fixed` or has
+ * `fixLocation` can't be dragged, whatever kind it is; a text of a larger
+ * `layer` is stacked over one of a smaller (graph.painting-order); and a
+ * cobweb polyline draws its `<label>`. From the cells core's view.
+ */
+import "../src/index";
+import React, { act } from "react";
+import { createRoot } from "react-dom/client";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { Provider } from "react-redux";
+import { afterEach, beforeAll, describe, expect, test } from "vitest";
+import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
+import JXG from "jsxgraph";
+import { createDoenetStore } from "../src/state/store";
+import { _dastReducerActions } from "../src/state/redux-slices/dast";
+import {
+    Element,
+    loadAllLazyRenderers,
+    loadGraphRenderers,
+} from "../src/renderers";
+import { initCellsCore, loadCellsDocument } from "./cellsDocument";
+
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+// jsdom has none; JSXGraph listens for printing through it.
+window.matchMedia ??= (() => ({
+    matches: false,
+    addEventListener() {},
+    removeEventListener() {},
+    addListener() {},
+    removeListener() {},
+})) as unknown as typeof window.matchMedia;
+for (const name of ["IntersectionObserver", "ResizeObserver"]) {
+    (globalThis as any)[name] ??= class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+    };
+}
+
+const packages = resolve(__dirname, "../..");
+
+beforeAll(async () => {
+    await loadAllLazyRenderers();
+    await loadGraphRenderers();
+    await initCellsCore(
+        readFileSync(resolve(packages, "cells-core/pkg/cells_wasm_bg.wasm")),
+    );
+});
+
+let unmount: (() => void) | undefined;
+afterEach(() => {
+    unmount?.();
+    unmount = undefined;
+});
+
+/** Draws `source`, as a page in a browser does, and gives what it is
+ * drawn in; `change` alters the view first. */
+async function draw(
+    source: string,
+    change?: (elements: any[]) => void,
+): Promise<HTMLElement> {
+    const bridge = await loadCellsDocument(
+        normalizeDocumentDast(lezerToDast(source)),
+    );
+    const flat = bridge.flatDast();
+    change?.(flat.elements);
+    const store = createDoenetStore();
+    store.dispatch(_dastReducerActions._setFlatDastRoot(flat));
+    const page = {
+        ...store,
+        getState: () => {
+            const state = store.getState();
+            return {
+                ...state,
+                global: { ...state.global, renderingOnServer: false },
+            };
+        },
+    };
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    unmount = () => {
+        act(() => root.unmount());
+        host.remove();
+    };
+    await act(async () =>
+        root.render(
+            <Provider store={page as any}>
+                {flat.children
+                    .filter((child: any) => typeof child === "object")
+                    .map((child: any) => (
+                        <Element
+                            key={child.id}
+                            id={child.id}
+                            ancestors=""
+                            annotation="original"
+                        />
+                    ))}
+            </Provider>,
+        ),
+    );
+    return host;
+}
+
+/** The objects of type `elType` on the board of a graph of `body`. */
+async function drawn(
+    body: string,
+    elType: string,
+    change?: (elements: any[]) => void,
+): Promise<any[]> {
+    const before = new Set(Object.keys((JXG as any).boards));
+    await draw(`<graph>${body}</graph>`, change);
+    const id = Object.keys((JXG as any).boards).find((k) => !before.has(k));
+    return (JXG as any).boards[id!].objectsList.filter(
+        (o: any) => o.elType === elType,
+    );
+}
+
+/** The kinds a drag moves: what each writes, given `attributes`, and what
+ * JSXGraph object it is drawn as. */
+const KINDS: [string, (attributes: string) => string, string][] = [
+    ["text", (a) => `<text anchor="(1,2)" ${a}>T</text>`, "text"],
+    ["math", (a) => `<math anchor="(1,2)" ${a}>x</math>`, "text"],
+    ["number", (a) => `<number anchor="(1,2)" ${a}>3</number>`, "text"],
+    [
+        "image",
+        (a) =>
+            `<image anchor="(1,2)" ${a} source="https://doenet.org/a.png" decorative />`,
+        "image",
+    ],
+    [
+        "textInput",
+        (a) => `<textInput anchor="(1,2)" ${a}><label>L</label></textInput>`,
+        "text",
+    ],
+    [
+        "updateValue",
+        (a) =>
+            `<updateValue anchor="(1,2)" ${a} target="$n" newValue="1" type="number"><label>L</label></updateValue>`,
+        "text",
+    ],
+    [
+        "triggerSet",
+        (a) => `<triggerSet anchor="(1,2)" ${a}><label>L</label></triggerSet>`,
+        "text",
+    ],
+];
+
+describe("an object at an anchor", () => {
+    test.each(KINDS)("a %s is dragged unless it is held", async (_, of, el) => {
+        // An axis's or an object's own label is a text of the board too.
+        const at = async (attributes: string) =>
+            (await drawn(of(attributes), el)).filter(
+                (o) => el === "image" || (o.X() === 1 && o.Y() === 2),
+            );
+        for (const [attributes, fixed] of [
+            ["", false],
+            ["fixed", true],
+            ["fixLocation", true],
+            [`draggable="false"`, true],
+        ] as const) {
+            const objects = await at(attributes);
+            expect(objects, attributes).toHaveLength(1);
+            expect(objects[0].getAttribute("fixed"), attributes).toBe(fixed);
+            unmount?.();
+            unmount = undefined;
+        }
+    });
+
+    test("one of a larger layer is stacked over one of a smaller", async () => {
+        const texts = await drawn(
+            `<text anchor="(1,2)" layer="1">over</text><text anchor="(1,2)">under</text>` +
+                `<label anchor="(1,2)" maskLabel>masked</label><text anchor="(1,2)" layer="-1">below 0</text>`,
+            "text",
+        );
+        const z = (shown: string) =>
+            Number(
+                texts.find((t) => t.plaintext === shown).rendNode.style.zIndex,
+            );
+        expect(z("over")).toBeGreaterThan(z("masked"));
+        expect(z("masked")).toBeGreaterThan(z("under"));
+        expect(z("under")).toBeGreaterThan(z("below 0"));
+    });
+});
+
+// The core doesn't send a cobweb's label yet (cobwebPolyline.md, #5535), so
+// the view is given one.
+test("a cobweb polyline draws its label", async () => {
+    const labels = async (label: string) =>
+        (
+            await drawn(
+                `<function name="f">x^2/4</function><cobwebPolyline function="$f" numPoints="3" />`,
+                "curve",
+                (elements) => {
+                    elements.find(
+                        (e) => e.name === "cobwebPolyline",
+                    ).data.props.labelForGraph = label;
+                },
+            )
+        )
+            .filter((c) => c.hasLabel)
+            .map((c) => c.label.plaintext);
+    expect(await labels("web")).toEqual(["web"]);
+    unmount?.();
+    unmount = undefined;
+    expect(await labels("")).toEqual([]);
+});
