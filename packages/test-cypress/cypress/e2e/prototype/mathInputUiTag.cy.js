@@ -974,6 +974,80 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
         cy.get("#credit").should("have.text", "1");
     });
 
+    it("virtual keyboard ∪ and ∩ keys type what \\cup and \\cap type", () => {
+        loadPrototype(`
+    <answer name="unionKeyAns">
+        <mathInput name="unionKey" />
+        <award><when>$unionKey = <math format="latex">(-\\infty,2)\\cup[5,\\infty)</math></when></award>
+    </answer>
+    <answer name="unionTypedAns">
+        <mathInput name="unionTyped" />
+        <award><when>$unionTyped = <math format="latex">(-\\infty,2)\\cup[5,\\infty)</math></when></award>
+    </answer>
+    <answer name="intersectionKeyAns">
+        <mathInput name="intersectionKey" />
+        <award><when>$intersectionKey = <math format="latex">(-\\infty,5]\\cap(2,\\infty)</math></when></award>
+    </answer>
+    <answer name="intersectionTypedAns">
+        <mathInput name="intersectionTyped" />
+        <award><when>$intersectionTyped = <math format="latex">(-\\infty,5]\\cap(2,\\infty)</math></when></award>
+    </answer>
+    <p><text name="unionKeyLatex">$unionKey.rawRendererValue</text></p>
+    <p><text name="unionTypedLatex">$unionTyped.rawRendererValue</text></p>
+    <p><text name="intersectionKeyLatex">$intersectionKey.rawRendererValue</text></p>
+    <p><text name="intersectionTypedLatex">$intersectionTyped.rawRendererValue</text></p>
+    <p><number name="unionKeyCredit">$unionKeyAns.creditAchieved</number></p>
+    <p><number name="unionTypedCredit">$unionTypedAns.creditAchieved</number></p>
+    <p><number name="intersectionKeyCredit">$intersectionKeyAns.creditAchieved</number></p>
+    <p><number name="intersectionTypedCredit">$intersectionTypedAns.creditAchieved</number></p>
+    `);
+
+        cy.get("#unionTyped textarea").type(
+            "(-\\infty ,2)\\cup [5,\\infty ){enter}",
+            { force: true },
+        );
+        cy.get("#intersectionTyped textarea").type(
+            "(-\\infty ,5]\\cap (2,\\infty ){enter}",
+            { force: true },
+        );
+
+        cy.get("#unionKey textarea").type("(-\\infty ,2)", { force: true });
+        cy.get(".open-keyboard-button").click();
+        cy.get("#virtual-keyboard-tray .virtual-keyboard-tab-list button")
+            .contains("$%∞")
+            .click({ force: true });
+        cy.get("#virtual-keyboard-tray .key-union")
+            .should("have.attr", "title", "Type union")
+            .click({ force: true });
+        cy.get("#unionKey textarea").type("[5,\\infty ){enter}", {
+            force: true,
+        });
+
+        cy.get("#intersectionKey textarea").type("(-\\infty ,5]", {
+            force: true,
+        });
+        cy.get("#virtual-keyboard-tray .key-intersection")
+            .should("have.attr", "title", "Type intersection")
+            .click({ force: true });
+        cy.get("#intersectionKey textarea").type("(2,\\infty ){enter}", {
+            force: true,
+        });
+
+        for (const [operator, command] of [
+            ["union", "\\cup"],
+            ["intersection", "\\cap"],
+        ]) {
+            cy.get(`#${operator}TypedLatex`)
+                .should("contain.text", command)
+                .invoke("text")
+                .then((typed) => {
+                    cy.get(`#${operator}KeyLatex`).should("have.text", typed);
+                });
+            cy.get(`#${operator}TypedCredit`).should("have.text", "1");
+            cy.get(`#${operator}KeyCredit`).should("have.text", "1");
+        }
+    });
+
     it("virtual keyboard abs key after a given bar does not pair with it", () => {
         // A typed | pairs with a single bar into an absolute value. The abs
         // key asks for a new absolute value explicitly, so it must not do
