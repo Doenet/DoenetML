@@ -146,6 +146,8 @@ pub(crate) mod character {
             /// `<hr/>`: a horizontal rule, a block; no text.
             "hr",
         }
+        // A bare reference makes another (REFERENCES-1.2, #5759).
+        flags: [copyable],
         children: None,
         planner: Props,
     }
