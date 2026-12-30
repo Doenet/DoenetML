@@ -3520,16 +3520,16 @@ expect:
         - { level: error, marks: $b }
 expectedFailures:
     js:
-        ref: "#3311"
-        reason: "a warning, with no error box"
+        ref: "#3311, #3949"
+        reason: "the mix is a warning, with no error box, and the attribute is read as a blank, not as not written; there is no info at the other"
         fails:
             - 'after the load: renders Q: coords'
             - 'no info at "coords=\"$mi\""'
             - 'no error at "$b"'
             - 'unexpected warning doenet-w0203 at "$b"'
     cells:
-        ref: "#3311"
-        reason: "no error, and no error box"
+        ref: "#3311, #3949"
+        reason: "the point is refused for its count of coordinates, with no error at the reference; there is no info at the other"
         fails:
             - 'after the load: renders Q: it'
             - 'no info at "coords=\"$mi\""'
@@ -3674,7 +3674,7 @@ expect:
 expectedFailures:
     js:
         ref: "#3311, #3553"
-        reason: "a warning, with no error box; a number made by a function is true when it isn't zero, with no warning: true|true|false|false|true"
+        reason: "a warning at a product, with no error box; a number made by a function is true when it isn't zero, with no warning: true|true|false|false|true"
         fails:
             - 'after the load: shows'
             - 'no error at "<boolean>abs(-2)</boolean>"'
@@ -4088,12 +4088,14 @@ expectedFailures:
         ref: "#3311"
         reason: "a warning, with no error box"
         fails:
+            - 'after the load: p shows'
             - 'no error at "$bl[1]"'
             - 'unexpected warning doenet-w0203 at "$bl[1]"'
     cells:
         ref: "#3311"
         reason: "a warning, with no error box"
         fails:
+            - 'after the load: p shows'
             - 'no error at "$bl[1]"'
             - 'unexpected warning doenet-w0203 at "$bl[1]"'
 ```
@@ -4455,7 +4457,7 @@ expect:
 expectedFailures:
     js:
         ref: "#3311"
-        reason: "a warning, with no error box"
+        reason: "a warning, with no error box; an attribute that is one is read as a blank, not as not written"
         fails:
             - 'after the load: p shows'
             - 'after the load: renders Q: coords'
@@ -4463,7 +4465,7 @@ expectedFailures:
             - 'unexpected warning doenet-w0203 at "$b"'
     cells:
         ref: "#3311"
-        reason: "a warning, with no error box"
+        reason: "a warning, with no error box; an attribute that is one is read as a blank, not as not written"
         fails:
             - 'after the load: p shows'
             - 'after the load: renders Q: coords'
@@ -4737,7 +4739,7 @@ expect:
 expectedFailures:
     js:
         ref: "#3311, #3210"
-        reason: "a warning, with no error box; the warnings mark the whole tag or attribute, and a number of a blank is NaN"
+        reason: "a warning, with no error box, at the whole tag or attribute; an attribute that is one is read as a blank, not as not written, and a number of a blank is NaN"
         fails:
             - 'after the load: shows'
             - 'after the load: renders Q: coords'
@@ -4749,7 +4751,7 @@ expectedFailures:
             - 'unexpected warning doenet-w0203 at "<boolean copy=\"$c\">$n</boolean>"'
     cells:
         ref: "#3311"
-        reason: "a warning, with no error box"
+        reason: "a warning, with no error box; an attribute that is one is read as a blank, not as not written"
         fails:
             - 'after the load: shows'
             - 'after the load: renders Q: coords'

@@ -1948,14 +1948,14 @@ expect:
 expectedFailures:
     js:
         ref: "#3311, #4120"
-        reason: "a warning, with no error box; no error at load: the click is refused with a warning"
+        reason: "no error at load, but a warning at the reference: the click is refused with a warning"
         fails:
             - 'after the load: shows'
             - 'no error at "<updateValue name=\"u\" target=\"$P\" newValue=\"$Qs\"/>"'
             - 'unexpected warning doenet-w0203 at "$Qs"'
     cells:
         ref: "#3311"
-        reason: "a warning, with no error box"
+        reason: "a second diagnostic, a warning at the reference"
         fails:
             - 'unexpected warning doenet-w0203 at "$Qs"'
 ```

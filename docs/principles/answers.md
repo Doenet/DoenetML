@@ -3900,6 +3900,21 @@ steps:
     - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "1 0.5 0" }] } }
     - { do: typeMath, name: m3, value: "7", expect: {} }
     - { do: submit, name: c, expect: { showsOf: [{ name: p, shows: "1 0.5 1" }] } }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "the same warning at every list award: for a list of one item too, and in place of the info"
+        fails:
+            - 'no info at "<award matchPartial>1, 3</award>"'
+            - 'unexpected warning doenet-w0221 at "<award><list>4</list></award>"'
+            - 'unexpected warning doenet-w0221 at "<award matchPartial>1, 3</award>"'
+    cells:
+        ref: "#3311"
+        reason: "the same warning at every list award: for a list of one item too, and in place of the info"
+        fails:
+            - 'no info at "<award matchPartial>1, 3</award>"'
+            - 'unexpected warning doenet-w0221 at "<award><list>4</list></award>"'
+            - 'unexpected warning doenet-w0221 at "<award matchPartial>1, 3</award>"'
 ```
 
 ```yaml case

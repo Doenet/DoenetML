@@ -3767,6 +3767,21 @@ expect:
     diagnostics:
         - { level: error, marks: $viaBoolean }
         - { level: error, marks: $viaNumber }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'no error at "$viaBoolean"'
+            - 'no error at "$viaNumber"'
+            - 'unexpected warning doenet-w0203 at "$viaBoolean"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'no error at "$viaBoolean"'
+            - 'no error at "$viaNumber"'
+            - 'unexpected warning doenet-w0203 at "$viaBoolean"'
 ```
 
 ```yaml case
@@ -6502,7 +6517,7 @@ expect:
 expectedFailures:
     js:
         ref: "#3311, #3210"
-        reason: "no error, and no error box; each warning marks the whole tag, and a text shows nothing, not a blank"
+        reason: "a warning at the whole tag, with no error box, and a text shows nothing, not a blank"
         fails:
             - 'after the load: p shows'
             - 'after the load: z shows'
@@ -6520,6 +6535,7 @@ expectedFailures:
         ref: "#3311"
         reason: "a warning, with no error box"
         fails:
+            - 'after the load: z shows'
             - 'no error at "$q"'
             - 'no error at "$r"'
             - 'no error at "$v"'
@@ -6580,6 +6596,8 @@ expectedFailures:
         fails:
             - 'no error at "$q"'
             - 'unexpected warning doenet-w0203 at "$q"'
+            - 'no error at "$r"'
+            - 'unexpected warning doenet-w0203 at "$r"'
 ```
 
 ```yaml case

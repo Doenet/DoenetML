@@ -1258,7 +1258,7 @@ expect:
 expectedFailures:
     js:
         ref: "#3311, #3210"
-        reason: "no error, and no error box; the warning marks the whole tag, not the reference, the text shows nothing, and the number shows NaN"
+        reason: "a warning at the whole tag, with no error box; the text shows nothing, and the number shows NaN"
         fails:
             - 'after the load: q shows'
             - 'no error at "$pp"'

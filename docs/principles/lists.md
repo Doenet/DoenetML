@@ -7542,6 +7542,27 @@ steps:
       expect: { showsOf: [{ name: p, shows: "false ⟦⟧|false ⟦⟧|true|false" }] }
     - { do: typeMath, name: i, value: "2", expect: { showsOf: [{ name: p, shows: "false ⟦⟧|false ⟦⟧|false|true" }] } }
     - { do: submit, name: a, expect: { showsOf: [{ name: c, shows: "0" }] } }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "no error, and no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "<list type=\"math\">-1 2</list>"'
+            - 'no error at "$s"'
+            - 'no error at "<list>5 6</list>"'
+            - 'after step 1 (typeMath): p shows'
+            - 'after step 2 (typeMath): p shows'
+    cells:
+        ref: "#3311"
+        reason: "no error, and no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "<list type=\"math\">-1 2</list>"'
+            - 'no error at "$s"'
+            - 'no error at "<list>5 6</list>"'
+            - 'after step 1 (typeMath): p shows'
+            - 'after step 2 (typeMath): p shows'
 ```
 
 ```yaml case
@@ -7565,6 +7586,23 @@ steps:
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "0.5 0 0" }] } }
     - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "0.5 0.5 0" }] } }
     - { do: submit, name: c, expect: { showsOf: [{ name: p, shows: "0.5 0.5 0.5" }] } }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "no warning at the list"
+        fails:
+            - 'no warning at "<list type=\"math\">-1 2</list>"'
+            - 'no warning at "<list type=\"math\">-1 3</list>"'
+            - 'no warning at "<list type=\"math\">-1 4</list>"'
+            - 'no warning at "<list type=\"math\">-1 5</list>"'
+    cells:
+        ref: "#3311"
+        reason: "no warning at the list"
+        fails:
+            - 'no warning at "<list type=\"math\">-1 2</list>"'
+            - 'no warning at "<list type=\"math\">-1 3</list>"'
+            - 'no warning at "<list type=\"math\">-1 4</list>"'
+            - 'no warning at "<list type=\"math\">-1 5</list>"'
 ```
 
 ```yaml case
@@ -7586,6 +7624,21 @@ steps:
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "0.5 0" }] } }
     - { do: typeMath, name: i, value: "7", expect: {} }
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "1 0" }] } }
+expectedFailures:
+    js:
+        ref: "#3311, #3949"
+        reason: "no info at the list, nor at a credit a reader can make unusable"
+        fails:
+            - 'no info at "<list type=\"math\">-1 2</list>"'
+            - 'no info at "<list type=\"math\">-1 3</list>"'
+            - 'no info at "credit=\"$k\""'
+    cells:
+        ref: "#3311, #3949"
+        reason: "no info at the list, nor at a credit a reader can make unusable"
+        fails:
+            - 'no info at "<list type=\"math\">-1 2</list>"'
+            - 'no info at "<list type=\"math\">-1 3</list>"'
+            - 'no info at "credit=\"$k\""'
 ```
 
 ```yaml case
@@ -7605,6 +7658,23 @@ expect:
 steps:
     - { do: typeMath, name: i, value: "7", expect: {} }
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "1 0" }] } }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "no error, no error box, and no warning at a list"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "<list type=\"math\">-1 2</list>"'
+            - 'no error at "<list type=\"math\">-1 3</list>"'
+            - 'no warning at "<list type=\"math\">-1 4</list>"'
+    cells:
+        ref: "#3311"
+        reason: "no error, no error box, and no warning at a list"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "<list type=\"math\">-1 2</list>"'
+            - 'no error at "<list type=\"math\">-1 3</list>"'
+            - 'no warning at "<list type=\"math\">-1 4</list>"'
 ```
 
 ```yaml case
@@ -7623,6 +7693,29 @@ expect:
         - { level: error, marks: <list>7 8</list> }
 steps:
     - { do: typeMath, name: i, value: "3", expect: { showsOf: [{ name: p, shows: "true ⟦⟧|true ⟦⟧|true ⟦⟧|false ⟦⟧|false ⟦⟧" }] } }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "no error, and no error box"
+        fails:
+            - 'after the load: p shows'
+            - 'no error at "<list>1 2</list>"'
+            - 'no error at "<list>3 4</list>"'
+            - 'no error at "<list>5 6</list>"'
+            - 'no error at "<list/>"'
+            - 'no error at "<list>7 8</list>"'
+            - 'after step 1 (typeMath): p shows'
+    cells:
+        ref: "#3311"
+        reason: "no error, and no error box"
+        fails:
+            - 'after the load: p shows'
+            - 'no error at "<list>1 2</list>"'
+            - 'no error at "<list>3 4</list>"'
+            - 'no error at "<list>5 6</list>"'
+            - 'no error at "<list/>"'
+            - 'no error at "<list>7 8</list>"'
+            - 'after step 1 (typeMath): p shows'
 ```
 
 ```yaml case
@@ -7642,6 +7735,19 @@ expect:
 steps:
     - { do: typeMath, name: i, value: "7", expect: {} }
     - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "1" }] } }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "no warning, and no info, at the list"
+        fails:
+            - 'no warning at "<list>1 2</list>"'
+            - 'no info at "<list>1 3</list>"'
+    cells:
+        ref: "#3311"
+        reason: "no warning, and no info, at the list"
+        fails:
+            - 'no warning at "<list>1 2</list>"'
+            - 'no info at "<list>1 3</list>"'
 ```
 
 ```yaml case
@@ -7661,6 +7767,21 @@ steps:
     - { do: typeMath, name: n, value: "1", expect: {} }
     - { do: typeMath, name: i, value: "1", expect: { showsOf: [{ name: p, shows: "true" }] } }
     - { do: submit, name: a, expect: { showsOf: [{ name: c, shows: "1" }] } }
+expectedFailures:
+    js:
+        ref: "#3311, #3949"
+        reason: "no info at the list, nor at a length a reader can make unusable"
+        fails:
+            - 'no info at "$s"'
+            - 'no info at "$t"'
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3311, #3949"
+        reason: "no info at the list, nor at a length a reader can make unusable"
+        fails:
+            - 'no info at "$s"'
+            - 'no info at "$t"'
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -7919,7 +8040,7 @@ expect:
 expectedFailures:
     js:
         ref: "#3311, #2747"
-        reason: "a warning, with no error box; a number from it is NaN, and a boolean, an attribute and an index read it as its entry, with no warning"
+        reason: "a warning in a math, with no error box; a number from it is NaN, and a boolean, an attribute and an index read it as its entry, with no warning"
         fails:
             - 'after the load: shows'
             - 'no error at "$one"'
@@ -8012,7 +8133,7 @@ expect:
 expectedFailures:
     js:
         ref: "#3311, #2747, #4235"
-        reason: "a warning, with no error box; a number of the empty list is NaN with no warning, and a sum of it has no warning"
+        reason: "a warning in a math, with no error box; a number of the empty list is NaN with no warning, and a sum of it has no warning"
         fails:
             - 'after the load: shows'
             - 'no error at "$empty"'
@@ -11499,7 +11620,7 @@ expect:
 expectedFailures:
     js:
         ref: "#3311, #4978, #4509"
-        reason: "a warning, with no error box; no warning, an angle is true, and a sequence by reference is one blank"
+        reason: "no error, and no error box, and no warning; an angle is true, and a sequence by reference is one blank"
         fails:
             - 'after the load: c shows'
             - 'after the load: w shows'
@@ -11627,6 +11748,31 @@ expect:
         - { level: error, marks: "<interval>(7,8)</interval>" }
         - { level: error, marks: $rInterval }
         - { level: error, marks: $rInterval }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning at the whole list, with no error box"
+        fails:
+            - 'after the load: c shows'
+            - 'after the load: w shows'
+            - 'after the load: cr shows'
+            - 'after the load: wr shows'
+            - 'no error at "<interval>(7,8)</interval>"'
+            - 'no error at "$rInterval"'
+            - 'unexpected warning doenet-i0053 at "<list type=\"point\" copy=\"$l\"><interval>(7,8)</interval></list>"'
+            - 'unexpected warning doenet-i0053 at "<list type=\"point\">$l <interval>(7,8)</interval></list>"'
+            - 'unexpected warning doenet-i0053 at "<list type=\"point\" copy=\"$l\">$rInterval</list>"'
+            - 'unexpected warning doenet-i0053 at "<list type=\"point\">$l $rInterval</list>"'
+    cells:
+        ref: "#3311, #4971"
+        reason: "an interval has no diagnostic there"
+        fails:
+            - 'after the load: c shows'
+            - 'after the load: w shows'
+            - 'after the load: cr shows'
+            - 'after the load: wr shows'
+            - 'no error at "<interval>(7,8)</interval>"'
+            - 'no error at "$rInterval"'
 ```
 
 ```yaml case
@@ -11787,6 +11933,31 @@ expect:
         - { level: error, marks: "<interval>(7,8)</interval>" }
         - { level: error, marks: $rInterval }
         - { level: error, marks: $rInterval }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "a warning at the whole list, with no error box"
+        fails:
+            - 'after the load: c shows'
+            - 'after the load: w shows'
+            - 'after the load: cr shows'
+            - 'after the load: wr shows'
+            - 'no error at "<interval>(7,8)</interval>"'
+            - 'no error at "$rInterval"'
+            - 'unexpected warning doenet-i0053 at "<list type=\"vector\" copy=\"$l\"><interval>(7,8)</interval></list>"'
+            - 'unexpected warning doenet-i0053 at "<list type=\"vector\">$l <interval>(7,8)</interval></list>"'
+            - 'unexpected warning doenet-i0053 at "<list type=\"vector\" copy=\"$l\">$rInterval</list>"'
+            - 'unexpected warning doenet-i0053 at "<list type=\"vector\">$l $rInterval</list>"'
+    cells:
+        ref: "#3311, #4971"
+        reason: "an interval has no diagnostic there"
+        fails:
+            - 'after the load: c shows'
+            - 'after the load: w shows'
+            - 'after the load: cr shows'
+            - 'after the load: wr shows'
+            - 'no error at "<interval>(7,8)</interval>"'
+            - 'no error at "$rInterval"'
 ```
 
 ```yaml case

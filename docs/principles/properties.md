@@ -1197,8 +1197,8 @@ expectedFailures:
         ref: "#3210"
         reason: "the warning marks the whole <boolean>"
         fails:
-            - 'after the load: no warning at "$t.sectionNumber"'
-            - 'after the load: unexpected warning doenet-w0204 at "<boolean>$t.sectionNumber >'
+            - 'no warning at "$t.sectionNumber"'
+            - 'unexpected warning doenet-w0204 at "<boolean>$t.sectionNumber > 1</boolean>"'
 ```
 
 ### PROPERTIES-2.2: sections are numbered among themselves, and titled blocks share a counter within their section
