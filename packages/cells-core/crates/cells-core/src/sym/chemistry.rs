@@ -155,6 +155,9 @@ pub(crate) fn number_of_symbol(symbol: &str) -> f64 {
 /// A column of the table, or a value computed from one row alone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Column {
+    /// The element's atomic number; the blank where it names none
+    /// (VALUES-2.3, #5524).
+    AtomicNumber,
     /// The element's name.
     Name,
     /// The element's symbol.
@@ -386,9 +389,18 @@ fn invalid(what: &str, latex: bool) -> String {
 }
 
 fn datum(c: Column, e: Option<&Element>) -> Made {
-    let text = |f: fn(&Element) -> &str| Made::Text(e.map(|e| f(e).to_string()));
-    let num = |f: fn(&Element) -> f64| Made::Number(e.map_or(f64::NAN, f));
+    // What the table has nothing for is a blank, a number and a text
+    // alike (VALUES-2.3, #5523).
+    let text = |f: fn(&Element) -> &str| {
+        Made::Text(e.map(f).filter(|t| !t.is_empty()).map(str::to_string))
+    };
+    let num =
+        |f: fn(&Element) -> f64| Made::Number(e.map(f).filter(|x| !x.is_nan()).unwrap_or(MISSING));
     match c {
+        Column::AtomicNumber => Made::Number(e.map_or(MISSING, |e| {
+            let at = elements().iter().position(|x| std::ptr::eq(x, e));
+            at.map_or(MISSING, |k| (k + 1) as f64)
+        })),
         Column::Name => text(|e| &e.name),
         Column::Symbol => text(|e| &e.symbol),
         Column::PhaseAtStp => text(|e| &e.phase_at_stp),

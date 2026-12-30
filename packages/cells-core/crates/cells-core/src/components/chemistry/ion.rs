@@ -97,7 +97,12 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let number: Wire = match (child, by_symbol, attrs.atomicNumber) {
         (Some(number), _, _) => Source::Flow(Flow::Alias(number)).into(),
         (None, Some(number), _) => number.into(),
-        (None, None, Some(number)) => Wire::scalar(number, GivenId::Attr(attr::atomicNumber, 0)),
+        // Rounded, as an atom's (#5524).
+        (None, None, Some(number)) => {
+            let given =
+                wiring.hidden_wire(Wire::scalar(number, GivenId::Attr(attr::atomicNumber, 0)));
+            Source::computed(OpSpec::Round, vec![given]).into()
+        }
         (None, None, None) => Wire::absent(),
     };
     let at = Props::PORTS;
@@ -125,8 +130,11 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     }
     let charge = match charge {
         Some(charge) => {
+            // A whole number, rounded as the current core rounds one
+            // (`Math.round`, ATTRIBUTES-1.1, #5524).
             let given = wiring.hidden_wire(Wire::scalar(charge, GivenId::Attr(attr::charge, 0)));
-            Source::computed_k(OpSpec::NanTo, given, 0.0).into()
+            let whole = wiring.hidden(Source::computed(OpSpec::Round, vec![given]));
+            Source::computed_k(OpSpec::NanTo, whole, 0.0).into()
         }
         None => Wire::own(super::common_charge(&mut wiring, at.atomicNumber)),
     };

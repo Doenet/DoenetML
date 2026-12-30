@@ -19,6 +19,7 @@ component! {
     flags: [copyable, math_in_math],
     text: Text(text),
     props {
+        // The element's, rounded; the blank where none is named (#5524).
         atomicNumber: by_planner,
         symbol: computed(datum(Column::Symbol), [atomicNumber]) { text },
         name: computed(datum(Column::Name), [atomicNumber]) { text },
@@ -71,13 +72,20 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         Some(symbol) if read_symbol => super::of_symbol(ctx, &mut wiring, symbol)?,
         _ => None,
     };
-    let atomic_number = match (by_symbol, attrs.atomicNumber) {
-        (Some(number), _) => number.into(),
-        (None, Some(number)) => Wire::scalar(number, GivenId::Attr(attr::atomicNumber, 0)),
-        (None, None) => Wire::absent(),
+    // A written atomic number is a whole number, rounded as the current
+    // core rounds one (`Math.round`, ATTRIBUTES-1.1, #5524).
+    let named = match (by_symbol, attrs.atomicNumber) {
+        (Some(number), _) => number,
+        (None, Some(number)) => {
+            let given =
+                wiring.hidden_wire(Wire::scalar(number, GivenId::Attr(attr::atomicNumber, 0)));
+            Source::computed(OpSpec::Round, vec![given])
+        }
+        (None, None) => Source::constant(f64::NAN),
     };
+    let named = wiring.hidden(named);
     wiring.set_planned(Planned {
-        atomicNumber: atomic_number,
+        atomicNumber: Source::computed(datum(Column::AtomicNumber), vec![named]).into(),
     });
     Ok(wiring)
 }
