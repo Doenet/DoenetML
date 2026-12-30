@@ -186,6 +186,20 @@ describe("an object at an anchor", () => {
     });
 });
 
+test("an image of a larger layer is drawn over what is on a smaller", async () => {
+    const layerOf = async (attributes: string) =>
+        (
+            await drawn(
+                `<image anchor="(1,2)" ${attributes} source="https://doenet.org/a.png" decorative />`,
+                "image",
+            )
+        )[0].getAttribute("layer");
+    expect(await layerOf("")).toBe(1);
+    unmount?.();
+    unmount = undefined;
+    expect(await layerOf(`layer="1"`)).toBe(11);
+});
+
 // A text written after it would otherwise cover it and take its presses.
 test.each([
     `<textInput anchor="(1,2)"/>`,
