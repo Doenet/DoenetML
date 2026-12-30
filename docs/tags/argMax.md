@@ -104,8 +104,8 @@ doenetML: <p>a<argMax/>b</p>
 expect: { shows: "a0b", diagnostics: [{ level: warning, marks: <argMax/> }] }
 expectedFailures:
     js:
-        ref: "#5235"
-        reason: "no diagnostic"
+        ref: "#4181"
+        reason: "no items written is an info, i0049, not a warning"
         fails:
             - 'after the load: no warning at "<argMax/>"'
             - 'after the load: unexpected info doenet-i0049 at "<argMax/>"'

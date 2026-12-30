@@ -169,8 +169,8 @@ expect:
         - { level: warning, marks: <argMin>$e</argMin> }
 expectedFailures:
     js:
-        ref: "#5235"
-        reason: "no diagnostic"
+        ref: "#4181"
+        reason: "no items written is an info, i0049, not a warning"
         fails:
             - 'after the load: no warning at "<argMin/>"'
             - 'after the load: no warning at "<argMin>$e</argMin>"'
