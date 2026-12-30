@@ -5134,14 +5134,6 @@ expectedFailures:
             - 'no warning at "credit=\"$z\""'
             - 'unexpected warning doenet-w0203 at "<boolean name=\"bm\">not $z</boolean>"'
             - 'after step 4 (submit): shows'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'after the load: shows'
-            - 'no error at "$z"'
-            - 'unexpected warning doenet-w0203 at "$z"'
-            - 'after step 4 (submit): shows'
 ```
 
 ## C. Responses and submission

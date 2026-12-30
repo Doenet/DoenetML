@@ -1275,13 +1275,6 @@ expectedFailures:
             - 'after the load: shows'
             - 'no error at "$t.sectionNumber"'
             - 'unexpected warning doenet-w0204 at "<boolean>$t.sectionNumber > 1</boolean>"'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'after the load: shows'
-            - 'no error at "$t.sectionNumber"'
-            - 'unexpected warning doenet-w0204 at "$t.sectionNumber"'
 ```
 
 ```yaml case

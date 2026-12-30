@@ -5231,14 +5231,6 @@ expectedFailures:
             - 'no error at "$cc2.z"'
             - 'unexpected warning doenet-w0203 at "$cc2.z"'
             - 'after step 1 (setBoolean): shows'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'after the load: shows'
-            - 'no error at "$cc2.z"'
-            - 'unexpected warning doenet-w0203 at "$cc2.z"'
-            - 'after step 1 (setBoolean): shows'
 ```
 
 ```yaml case
@@ -8436,13 +8428,6 @@ expectedFailures:
             - 'after the load: shows'
             - 'no error at "$cc"'
             - 'unexpected warning doenet-w0203 at "$cc"'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'after the load: shows'
-            - 'no error at "$cc"'
-            - 'unexpected warning doenet-w0203 at "$cc"'
 ```
 
 ```yaml case
@@ -8558,17 +8543,6 @@ expectedFailures:
             - 'after step 2 (setBoolean): shows'
             - 'after step 3 (reload): shows'
             - 'after step 4 (setBoolean): shows'
-    cells:
-        ref: "#3311, #5180"
-        reason: "a warning, with no error box; no info at load where a reader could cause it"
-        fails:
-            - 'after the load: shows'
-            - 'no error at "$mix"'
-            - 'unexpected warning doenet-w0203 at "$mix"'
-            - 'after step 1 (setBoolean): shows'
-            - 'after step 2 (setBoolean): shows'
-            - 'after step 3 (reload): shows'
-            - 'after step 4 (setBoolean): shows'
 ```
 
 ```yaml case
@@ -8598,17 +8572,6 @@ expect:
         - { level: warning, marks: "$$h($gr)", code: doenet-w0249 }
 expectedFailures:
     js:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'after the load: shows'
-            - 'no error at "$two"'
-            - 'no error at "$gtwo"'
-            - 'no error at "$para"'
-            - 'unexpected warning doenet-w0203 at "$two"'
-            - 'unexpected warning doenet-w0203 at "$gtwo"'
-            - 'unexpected warning doenet-w0203 at "$para"'
-    cells:
         ref: "#3311"
         reason: "a warning, with no error box"
         fails:

@@ -977,15 +977,6 @@ expectedFailures:
             - 'no warning at "asList"'
             - 'no error at "$g"'
             - 'no error at "$h"'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'after the load: shows'
-            - 'no error at "$g"'
-            - 'no error at "$h"'
-            - 'unexpected warning doenet-w0203 at "$g"'
-            - 'unexpected warning doenet-w0203 at "$h"'
 ```
 
 ```yaml case

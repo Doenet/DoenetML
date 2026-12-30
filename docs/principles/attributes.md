@@ -1079,14 +1079,6 @@ expectedFailures:
             - 'after the load: no error at "$n"'
             - 'after the load: unexpected warning doenet-w0203 at "condition=\"$t\""'
             - 'after the load: unexpected warning doenet-w0203 at "condition=\"$n\""'
-    cells:
-        ref: "#3311"
-        reason: "a warning"
-        fails:
-            - 'after the load: no error at "$t"'
-            - 'after the load: no error at "$n"'
-            - 'after the load: unexpected warning doenet-w0203 at "$t"'
-            - 'after the load: unexpected warning doenet-w0203 at "$n"'
 ```
 
 ```yaml case

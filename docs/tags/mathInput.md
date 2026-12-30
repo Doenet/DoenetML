@@ -1825,13 +1825,6 @@ expectedFailures:
             - 'after the load: shows'
             - 'no error at "$l"'
             - 'unexpected warning doenet-w0203 at "$l"'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'after the load: shows'
-            - 'no error at "$l"'
-            - 'unexpected warning doenet-w0203 at "$l"'
 ```
 
 ## Properties

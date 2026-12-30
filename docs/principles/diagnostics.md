@@ -2307,15 +2307,6 @@ expectedFailures:
             - 'no error at "$n"'
             - 'unexpected warning doenet-w0203 at "$b"'
             - 'unexpected warning doenet-w0203 at "<boolean>$n</boolean>"'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'after the load: shows'
-            - 'no error at "$b"'
-            - 'no error at "$n"'
-            - 'unexpected warning doenet-w0203 at "$b"'
-            - 'unexpected warning doenet-w0203 at "$n"'
 ```
 
 ```yaml case
@@ -6928,13 +6919,6 @@ expectedFailures:
         fails:
             - 'after the load: p shows'
             - 'no warning at "convertBoolean=\"\""'
-            - 'no error at "$b"'
-            - 'unexpected warning doenet-w0203 at "$b"'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'after the load: p shows'
             - 'no error at "$b"'
             - 'unexpected warning doenet-w0203 at "$b"'
 ```

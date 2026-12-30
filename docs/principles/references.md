@@ -788,18 +788,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0203 at "<boolean extend=\"$b\"/>"'
             - 'after step 1 (setBoolean): b1 shows'
             - 'after step 1 (setBoolean): b2 shows'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'after the load: b1 shows'
-            - 'after the load: b2 shows'
-            - 'no error at "$b"'
-            - 'no error at "<boolean extend=\"$b\"/>"'
-            - 'unexpected warning doenet-w0203 at "$b"'
-            - 'unexpected warning doenet-w0203 at "<boolean extend=\"$b\"/>"'
-            - 'after step 1 (setBoolean): b1 shows'
-            - 'after step 1 (setBoolean): b2 shows'
 ```
 
 ```yaml case
@@ -1032,13 +1020,6 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'no error at "$l"'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'after the load: shows'
-            - 'no error at "$l"'
-            - 'unexpected warning doenet-w0203 at "$l"'
 ```
 
 ```yaml case
@@ -1285,13 +1266,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0107 at "<text>$pp</text>"'
             - 'unexpected warning doenet-w0107 at "<math>$pp</math>"'
             - 'unexpected warning doenet-w0107 at "<number>$pp</number>"'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'after the load: q shows'
-            - 'no error at "$pp"'
-            - 'unexpected warning doenet-w0203 at "$pp"'
 ```
 
 ```yaml case
@@ -3469,12 +3443,6 @@ steps:
     - { do: reload, expect: { showsOf: [{ name: p, shows: "1, 5|1, 5, 7" }], diagnostics: *d } }
 expectedFailures:
     js:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'no error at "$b"'
-            - 'unexpected warning doenet-w0203 at "$b"'
-    cells:
         ref: "#3311"
         reason: "a warning, with no error box"
         fails:
@@ -6060,13 +6028,6 @@ expectedFailures:
             - 'after the load: shows'
             - 'no error at "$c"'
             - 'unexpected warning doenet-w0107 at "<text>$c</text>"'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'after the load: shows'
-            - 'no error at "$c"'
-            - 'unexpected warning doenet-w0203 at "$c"'
 ```
 
 ```yaml case
@@ -6315,23 +6276,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0203 at "$lb"'
             - 'unexpected warning doenet-w0203 at "<boolean>$l</boolean>"'
             - 'unexpected warning doenet-w0203 at "<boolean>$e</boolean>"'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'after the load: n shows'
-            - 'after the load: m shows'
-            - 'after the load: b shows'
-            - 'no error at "$l"'
-            - 'no error at "<line through=\"(0,0) (1,1)\"/>"'
-            - 'no error at "$f"'
-            - 'no error at "$lb"'
-            - 'no error at "$e"'
-            - 'unexpected warning doenet-w0203 at "$l"'
-            - 'unexpected warning doenet-w0203 at "<line through=\"(0,0) (1,1)\"/>"'
-            - 'unexpected warning doenet-w0203 at "$f"'
-            - 'unexpected warning doenet-w0203 at "$lb"'
-            - 'unexpected warning doenet-w0203 at "$e"'
 ```
 
 ```yaml case
@@ -6350,13 +6294,6 @@ expectedFailures:
             - 'no error at "$i"'
             - 'unexpected warning doenet-w0203 at "$i"'
             - 'unexpected warning doenet-w0203 at "<boolean>$i</boolean>"'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'after the load: p shows'
-            - 'no error at "$i"'
-            - 'unexpected warning doenet-w0203 at "$i"'
 ```
 
 ```yaml case
@@ -6378,19 +6315,6 @@ expectedFailures:
     js:
         ref: "#3311, #3210"
         reason: "a warning, with no error box; the numbers are NaN, not blanks"
-        fails:
-            - 'after the load: n shows'
-            - 'no error at "$cc"'
-            - 'no error at "$g"'
-            - 'no error at "$s"'
-            - 'no error at "$r[1]"'
-            - 'unexpected warning doenet-w0203 at "$cc"'
-            - 'unexpected warning doenet-w0203 at "$g"'
-            - 'unexpected warning doenet-w0203 at "$s"'
-            - 'unexpected warning doenet-w0203 at "$r[1]"'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
         fails:
             - 'after the load: n shows'
             - 'no error at "$cc"'

@@ -651,14 +651,6 @@ expectedFailures:
             - 'no error at "$b"'
             - 'unexpected warning doenet-w0203 at "$b"'
             - 'after step 1 (typeMath): p shows'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'after the load: p shows'
-            - 'no error at "$b"'
-            - 'unexpected warning doenet-w0203 at "$b"'
-            - 'after step 1 (typeMath): p shows'
 ```
 
 ## In a graph

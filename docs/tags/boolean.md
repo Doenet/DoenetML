@@ -168,17 +168,6 @@ expectedFailures:
             - 'no error at "$a"'
             - 'no error at "$b"'
             - 'no error at "$f"'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'after the load: shows'
-            - 'no error at "$a"'
-            - 'no error at "$b"'
-            - 'no error at "$f"'
-            - 'unexpected warning doenet-w0203 at "$a"'
-            - 'unexpected warning doenet-w0203 at "$b"'
-            - 'unexpected warning doenet-w0203 at "$f"'
 ```
 
 ### boolean.logic: `not`, `and` and `or`, with brackets; a comparison groups first, then `not`, then `and`, then `or`

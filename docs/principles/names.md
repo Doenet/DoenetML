@@ -6018,12 +6018,6 @@ expectedFailures:
         fails:
             - 'after the load: no error at "$s"'
             - 'after the load: no error at "$t"'
-    cells:
-        ref: "#5188"
-        reason: "in a math, a type warning, not an error"
-        fails:
-            - 'after the load: no error at "$s"'
-            - 'after the load: unexpected warning doenet-w0203 at "$s"'
 ```
 
 ```yaml case
@@ -6099,15 +6093,6 @@ expect:
         - { level: error, marks: $c }
         - { level: error, marks: $t }
         - { level: error, marks: $v }
-expectedFailures:
-    cells:
-        ref: "#5134"
-        reason: "in a text or a math in the label, a type warning, not a cycle"
-        fails:
-            - 'no error at "$t"'
-            - 'no error at "$v"'
-            - 'unexpected warning doenet-w0203 at "$v"'
-            - 'unexpected warning doenet-w0203 at "$t"'
 ```
 
 ```yaml case
@@ -6339,12 +6324,6 @@ expectedFailures:
             - 'unexpected error doenet-e0005 at "<point extend=\"$c\"/>"'
             - 'after step 1 (drag): p shows'
             - 'after step 1 (drag): renders a: label'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'no error at "$q"'
-            - 'unexpected warning doenet-w0203 at "$q"'
 ```
 
 ```yaml case
@@ -6454,19 +6433,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0107 at "<text name=\"u\">$r</text>"'
             - 'unexpected warning doenet-w0107 at "<text>$v</text>"'
             - 'unexpected warning doenet-w0107 at "<text name=\"y\">$p</text>"'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'after the load: z shows'
-            - 'no error at "$q"'
-            - 'no error at "$r"'
-            - 'no error at "$v"'
-            - 'no error at "$p"'
-            - 'unexpected warning doenet-w0203 at "$q"'
-            - 'unexpected warning doenet-w0203 at "$r"'
-            - 'unexpected warning doenet-w0203 at "$v"'
-            - 'unexpected warning doenet-w0203 at "$p"'
 ```
 
 ```yaml case
@@ -6489,14 +6455,6 @@ expectedFailures:
             - 'after the load: renders C: label'
             - 'unexpected error doenet-e0005 at "<text copy=\"$t\"/>"'
             - 'unexpected error doenet-e0005 at "<math copy=\"$m\"/>"'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'no error at "$q"'
-            - 'no error at "$r"'
-            - 'unexpected warning doenet-w0203 at "$q"'
-            - 'unexpected warning doenet-w0203 at "$r"'
 ```
 
 ```yaml case
@@ -6513,14 +6471,6 @@ expectedFailures:
         fails:
             - 'unexpected error doenet-e0005 at "$s"'
             - 'after step 1 (load): Error: Circular dependency involving 5.'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'no error at "$q"'
-            - 'unexpected warning doenet-w0203 at "$q"'
-            - 'no error at "$r"'
-            - 'unexpected warning doenet-w0203 at "$r"'
 ```
 
 ```yaml case

@@ -50,13 +50,6 @@ expectedFailures:
             - 'after the load: shows'
             - 'after the load: no error at "$o"'
             - 'after the load: unexpected warning doenet-w0107 at "<coords>$o</coords>"'
-    cells:
-        ref: "#3311"
-        reason: "a blank, with no error box"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$o"'
-            - 'after the load: unexpected warning doenet-w0203 at "$o"'
 ```
 
 ```yaml case

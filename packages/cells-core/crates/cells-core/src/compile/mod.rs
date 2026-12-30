@@ -322,6 +322,7 @@ pub(crate) fn compile(
     quote_references(&dast, &mut list);
     say_what_is_refused(&dast, &mut list);
     one_position_info_at_a_place(&dast, &mut list);
+    never_working_is_an_error(&mut list);
     crate::diagnostics::sort(&mut list);
     // What a reference site causes is the site's, not the document's.
     let mut sites: Vec<Vec<Diagnostic>> = vec![Vec::new(); dast.sites().len()];
@@ -349,6 +350,27 @@ pub(crate) fn compile(
             styles,
         }),
     })
+}
+
+/// What can never work, whatever the values, is an error at load
+/// (VALUES-1.4, DIAGNOSTICS-2.1, #3311): a type mismatch (`w0203`,
+/// `w0204`), award content of another type than its input or compared
+/// with several or none (`w0205`, `w0206`, `w0221`, ANSWERS-1.3). The
+/// value it leaves is as before: a blank, a `false`, an attribute read as
+/// not written.
+fn never_working_is_an_error(list: &mut [Diagnostic]) {
+    const NEVER: [&str; 5] = [
+        "doenet-w0203",
+        "doenet-w0204",
+        "doenet-w0205",
+        "doenet-w0206",
+        "doenet-w0221",
+    ];
+    for d in list.iter_mut() {
+        if d.kind == Kind::Warning && NEVER.contains(&d.code) {
+            d.kind = Kind::Error;
+        }
+    }
 }
 
 /// A type mix in text (`not 1`) is told at what holds the text (VALUES-1.4,

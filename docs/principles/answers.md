@@ -1111,13 +1111,6 @@ expectedFailures:
             - 'after the load: shows'
             - 'no error at "<math>2</math>"'
             - 'unexpected warning doenet-w0205 at "<math>2</math>"'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'after the load: shows'
-            - 'no error at "<math>2</math>"'
-            - 'unexpected warning doenet-w0205 at "<math>2</math>"'
 ```
 
 ```yaml case
@@ -1137,13 +1130,6 @@ expectedFailures:
             - 'after the load: shows'
             - 'no error at "$t"'
             - 'unexpected warning doenet-w0205 at "$t"'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'after the load: shows'
-            - 'no error at "$t"'
-            - 'unexpected warning doenet-w0205 at "$t"'
 ```
 
 ```yaml case
@@ -1155,13 +1141,6 @@ expect:
         - { level: error, marks: <award>x</award> }
 expectedFailures:
     js:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'after the load: shows'
-            - 'no error at "<award>x</award>"'
-            - 'unexpected warning doenet-w0206 at "<award>x</award>"'
-    cells:
         ref: "#3311"
         reason: "a warning, with no error box"
         fails:
@@ -1439,13 +1418,6 @@ expectedFailures:
             - 'after the load: shows'
             - 'no error at "$ti"'
             - 'unexpected warning doenet-w0205 at "$ti"'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'after the load: shows'
-            - 'no error at "$ti"'
-            - 'unexpected warning doenet-w0205 at "$ti"'
 ```
 
 ```yaml case
@@ -1485,14 +1457,6 @@ steps:
               - { level: error, marks: $m.latex }
 expectedFailures:
     js:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'after the load: shows'
-            - 'no error at "$m.latex"'
-            - 'unexpected warning doenet-w0205 at "$m.latex"'
-            - 'after step 2 (submit): shows'
-    cells:
         ref: "#3311"
         reason: "a warning, with no error box"
         fails:
@@ -1553,19 +1517,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0205 at "<number>1</number>"'
             - 'after step 6 (submit): shows'
             - 'after step 8 (submit): shows'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'after the load: shows'
-            - 'no error at "<math>2</math>"'
-            - 'no error at "$t"'
-            - 'no error at "<number>1</number>"'
-            - 'unexpected warning doenet-w0205 at "<math>2</math>"'
-            - 'unexpected warning doenet-w0205 at "$t"'
-            - 'unexpected warning doenet-w0203 at "<number>1</number>"'
-            - 'after step 6 (submit): shows'
-            - 'after step 8 (submit): shows'
 ```
 
 ```yaml case
@@ -1607,16 +1558,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0107 at "<answer><textInput/> <math>x</math> <award><text>hello</text></award> <math>y</math></answer>"'
             - 'unexpected warning doenet-w0107 at "<answer name=\"c\"><text>hello</text><award><text>hi</text></award><math>y</math></answer>"'
             - 'after step 2 (submit): shows'
-    cells:
-        ref: "#3311, #5232"
-        reason: "a warning, with no error box; the warning is at the answer that holds the misplaced math, not at it"
-        fails:
-            - 'after the load: shows'
-            - 'no error at "<math>x</math>"'
-            - 'after step 2 (submit): shows'
-            - 'after the load: unexpected warning doenet-w0205 at "<math>x</math>"'
-            - 'after step 1 (typeText): unexpected warning doenet-w0205 at "<math>x</math>"'
-            - 'after step 2 (submit): unexpected warning doenet-w0205 at "<math>x</math>"'
 ```
 
 ```yaml case
@@ -1644,16 +1585,6 @@ steps:
               - { level: error, marks: <answer name="b"><textInput name="tb"/><mathInput/>hello</answer> }
 expectedFailures:
     js:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'after the load: shows'
-            - 'no error at "<award>hello</award>"'
-            - 'no error at "<answer name=\"b\"><textInput name=\"tb\"/><mathInput/>hello</answer>"'
-            - 'unexpected warning doenet-w0206 at "<award>hello</award>"'
-            - 'unexpected warning doenet-w0206 at "<answer name=\"b\"><textInput name=\"tb\"/><mathInput/>hello</answer>"'
-            - 'after step 4 (submit): shows'
-    cells:
         ref: "#3311"
         reason: "a warning, with no error box"
         fails:
@@ -1761,14 +1692,6 @@ expectedFailures:
             - 'no error at "<award><when>$mi = x</when> y</award>"'
             - 'unexpected warning doenet-w0206 at "<award><when>$mi = x</when> y</award>"'
             - 'after step 2 (submit): shows'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'after the load: shows'
-            - 'no error at "<award><when>$mi = x</when> y</award>"'
-            - 'unexpected warning doenet-w0206 at "<award><when>$mi = x</when> y</award>"'
-            - 'after step 2 (submit): shows'
 ```
 
 ```yaml case
@@ -1812,12 +1735,6 @@ steps:
               - { level: error, marks: <award><group><math>x</math></group></award> }
 expectedFailures:
     js:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'no error at "<award><group><math>x</math></group></award>"'
-            - 'unexpected warning doenet-w0206 at "<award><group><math>x</math></group></award>"'
-    cells:
         ref: "#3311"
         reason: "a warning, with no error box"
         fails:
@@ -2016,13 +1933,6 @@ expectedFailures:
             - 'after the load: shows'
             - 'no error at "<math>x</math>"'
             - 'unexpected warning doenet-w0205 at "<math>x</math>"'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'after the load: shows'
-            - 'no error at "<math>x</math>"'
-            - 'unexpected warning doenet-w0205 at "<math>x</math>"'
 ```
 
 ```yaml case
@@ -2056,13 +1966,6 @@ expectedFailures:
             - 'after the load: shows'
             - 'no error at "$n"'
             - 'unexpected warning doenet-w0203 at "$n"'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'after the load: shows'
-            - 'no error at "$n"'
-            - 'unexpected warning doenet-w0203 at "$n"'
 ```
 
 ```yaml case
@@ -2077,15 +1980,6 @@ expect:
         - { level: error, marks: <answer>2 and true<label>M</label><booleanInput/></answer> }
 expectedFailures:
     js:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'after the load: shows'
-            - 'no error at "1 and true"'
-            - 'no error at "<answer>2 and true<label>M</label><booleanInput/></answer>"'
-            - 'unexpected warning doenet-w0203 at "1 and true"'
-            - 'unexpected warning doenet-w0203 at "<answer>2 and true<label>M</label><booleanInput/></answer>"'
-    cells:
         ref: "#3311"
         reason: "a warning, with no error box"
         fails:
@@ -4088,18 +3982,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0221 at "<award><list>1 2</list></award>"'
             - 'unexpected info doenet-i0066 at "<mathInput name=\"m1\"/>"'
             - 'after step 4 (submit): shows'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'after the load: shows'
-            - 'no error at "<award>1, 2</award>"'
-            - 'no error at "<answer><mathInput/>1, 2</answer>"'
-            - 'no error at "<award><list>1 2</list></award>"'
-            - 'unexpected warning doenet-w0221 at "<award>1, 2</award>"'
-            - 'unexpected warning doenet-w0221 at "<answer><mathInput/>1, 2</answer>"'
-            - 'unexpected warning doenet-w0221 at "<award><list>1 2</list></award>"'
-            - 'after step 4 (submit): shows'
 ```
 
 ```yaml case
@@ -4151,15 +4033,6 @@ expect:
         - { level: error, marks: <award><list type="number">1 2</list></award> }
 expectedFailures:
     js:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'after the load: shows'
-            - 'no error at "<list type=\"text\">a b</list>"'
-            - 'no error at "<award><list type=\"number\">1 2</list></award>"'
-            - 'unexpected warning doenet-w0205 at "<list type=\"text\">a b</list>"'
-            - 'unexpected warning doenet-w0221 at "<award><list type=\"number\">1 2</list></award>"'
-    cells:
         ref: "#3311"
         reason: "a warning, with no error box"
         fails:
@@ -4266,17 +4139,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0205 at "<list type=\"text\">a b</list>"'
             - 'unexpected warning doenet-w0205 at "<list type=\"text\">c d</list>"'
             - 'unexpected warning doenet-w0205 at "<list type=\"text\">e f</list>"'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'after the load: shows'
-            - 'no error at "<list type=\"text\">a b</list>"'
-            - 'no error at "<list type=\"text\">c d</list>"'
-            - 'no error at "<list type=\"text\">e f</list>"'
-            - 'unexpected warning doenet-w0205 at "<list type=\"text\">a b</list>"'
-            - 'unexpected warning doenet-w0205 at "<list type=\"text\">c d</list>"'
-            - 'unexpected warning doenet-w0205 at "<list type=\"text\">e f</list>"'
 ```
 
 ```yaml case
@@ -4322,25 +4184,6 @@ expectedFailures:
             - 'no error at "<award><group><select><option><list>1 2</list></option></select></group></award>"'
             - 'no error at "<collect from=\"$g\"/>"'
             - 'unexpected warning doenet-w0252 at "<collect from=\"$g\"/>"'
-            - 'unexpected warning doenet-w0221 at "<award><collect from=\"$g\" componentType=\"math\"/></award>"'
-            - 'unexpected warning doenet-w0221 at "<award>$s</award>"'
-            - 'unexpected warning doenet-w0221 at "<award><sequence length=\"2\"/></award>"'
-            - 'unexpected warning doenet-w0221 at "<award><list type=\"point\">(1,2) (3,4)</list></award>"'
-            - 'unexpected warning doenet-w0221 at "<award><group><collect from=\"$g\" componentType=\"math\"/></group></award>"'
-            - 'unexpected warning doenet-w0221 at "<award><select><option><list>1 2</list></option></select></award>"'
-            - 'unexpected warning doenet-w0221 at "<award><group><select><option><list>1 2</list></option></select></group></award>"'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'after the load: shows'
-            - 'no error at "<award><collect from=\"$g\" componentType=\"math\"/></award>"'
-            - 'no error at "<award>$s</award>"'
-            - 'no error at "<award><sequence length=\"2\"/></award>"'
-            - 'no error at "<award><list type=\"point\">(1,2) (3,4)</list></award>"'
-            - 'no error at "<award><group><collect from=\"$g\" componentType=\"math\"/></group></award>"'
-            - 'no error at "<award><select><option><list>1 2</list></option></select></award>"'
-            - 'no error at "<award><group><select><option><list>1 2</list></option></select></group></award>"'
             - 'unexpected warning doenet-w0221 at "<award><collect from=\"$g\" componentType=\"math\"/></award>"'
             - 'unexpected warning doenet-w0221 at "<award>$s</award>"'
             - 'unexpected warning doenet-w0221 at "<award><sequence length=\"2\"/></award>"'
@@ -4730,12 +4573,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0203 at "<when>not $mi</when>"'
             - 'unexpected warning doenet-w0203 at "<when>$mi or true</when>"'
             - 'after step 3 (submit): p shows'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'no error at "$mi"'
-            - 'unexpected warning doenet-w0203 at "$mi"'
 ```
 
 ```yaml case

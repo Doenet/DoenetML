@@ -4557,13 +4557,6 @@ expectedFailures:
             - 'after the load: shows'
             - 'no error at "<line through=\"(0,0) (1,2)\"/>"'
             - 'unexpected warning doenet-w0203 at "<line through=\"(0,0) (1,2)\"/>"'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'after the load: shows'
-            - 'no error at "<line through=\"(0,0) (1,2)\"/>"'
-            - 'unexpected warning doenet-w0203 at "<line through=\"(0,0) (1,2)\"/>"'
 ```
 
 ```yaml case
