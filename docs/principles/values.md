@@ -1126,7 +1126,8 @@ DIAGNOSTICS-2.8.
 **Status.** Known violations: #5009 (both cores: what holds nothing, or is in error, is counted among
 what a group holds), #5253 (the cells core: a `<conditionalContent>` with no case shown is a blank
 item of a `for`), #5663 (the JavaScript core: an empty list in a `<considerAsResponses>` is no
-response), #5716 (both cores: an attribute that refers to an empty `<group>`).
+response), #5716 (both cores: an attribute that refers to an empty `<group>`), #5822 (the cells
+core: a point a conditional doesn't show, in a line's `through` or a shape's `vertices`).
 
 **Cases.**
 
