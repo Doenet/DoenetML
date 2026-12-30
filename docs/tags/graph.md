@@ -2972,7 +2972,8 @@ expectedFailures:
 a point in the graph's coordinates, the origin unless written. `positionFromAnchor` says which side
 of the anchor it is drawn on, as `labelPosition` does for a point's label (point.label-position):
 `center`, the default, or `upperRight`, `top`, `left`, …, in any case. It shows there what it would
-show elsewhere, and follows its content. `$t.anchor` is its anchor and `$t.positionFromAnchor` its
+show elsewhere, and follows its content. One written outside a graph and drawn in it by a reference is at
+its anchor there too. `$t.anchor` is its anchor and `$t.positionFromAnchor` its
 placement.
 
 The anchor may come from other values, and it follows them: anchored at a point (`anchor="$P"`) or
@@ -5238,6 +5239,87 @@ expect: { renders: { m: { anchor: [3, 4], textColor: green }, ma: { anchor: [3, 
 steps:
     - { do: drag, name: ma, to: [5, 6], expect: { renders: { m: { anchor: [5, 6] }, ma: { anchor: [5, 6] } } } }
     - { do: drag, name: m, to: [1, 2], expect: { renders: { m: { anchor: [1, 2] }, ma: { anchor: [1, 2] } } } }
+```
+
+```yaml case
+name: a text, a math, a number and a label written outside a graph and extended into it are drawn at their anchors, in a setup, a paragraph or a section, with the position written there
+doenetML: |
+    <setup><text name="t" anchor="(1,2)" positionFromAnchor="top">a</text><label name="l" anchor="(3,4)">L</label></setup>
+    <p><math name="m" anchor="(5,6)">x</math></p><section><number name="n" anchor="(7,8)">3</number><p><text name="z">b</text></p></section>
+    <graph><text name="t2" extend="$t"/><label name="l2" extend="$l"/><math name="m2" extend="$m"/><number name="n2" extend="$n"/><text name="z2" extend="$z"/></graph>
+expect:
+    renders:
+        t2: { kind: text, anchor: [1, 2], positionFromAnchor: top, text: a }
+        l2: { kind: label, anchor: [3, 4], text: L }
+        m2: { kind: math, anchor: [5, 6], text: x }
+        n2: { kind: number, anchor: [7, 8], text: "3" }
+        z2: { kind: text, anchor: [0, 0], text: b }
+steps:
+    - { do: drag, name: t2, to: [3, 3], expect: { renders: { t2: { anchor: [3, 3] } }, references: [{ ref: $t.anchor, value: "(3,3)" }] } }
+expectedFailures:
+    cells:
+        ref: "#5828"
+        reason: "its anchor isn't sent, so it isn't drawn"
+        fails:
+            - "after the load: renders t2: anchor"
+            - "after the load: renders l2: anchor"
+            - "after the load: renders m2: anchor"
+            - "after the load: renders n2: anchor"
+            - "after the load: renders z2: anchor"
+            - "after step 1 (drag): renders t2: anchor"
+            - "after step 1 (drag): $t.anchor is"
+```
+
+```yaml case
+name: an image, an input and a button written outside a graph and extended into it are drawn at their anchors
+doenetML: |
+    <setup><image name="i" anchor="(1,2)" source="a.png"><shortDescription>x</shortDescription></image></setup>
+    <p><mathInput name="mi" anchor="(3,4)"><shortDescription>y</shortDescription></mathInput> <updateValue name="u" anchor="(5,6)" target="$mi" newValue="1"><label>u</label></updateValue></p>
+    <graph><image name="i2" extend="$i"/><mathInput name="mi2" extend="$mi"/><updateValue name="u2" extend="$u"/></graph>
+expect:
+    renders:
+        i2: { kind: image, anchor: [1, 2] }
+        mi2: { kind: mathInput, anchor: [3, 4] }
+        u2: { kind: updateValue, anchor: [5, 6] }
+expectedFailures:
+    cells:
+        ref: "#5828"
+        reason: "its anchor isn't sent, so it isn't drawn"
+        fails:
+            - "after the load: renders i2: anchor"
+            - "after the load: renders mi2: anchor"
+            - "after the load: renders u2: anchor"
+```
+
+```yaml case
+name: a text in a group, a repeat, a conditional or a module written outside a graph is drawn at its anchor where a copy or an extend of it is in one
+doenetML: |
+    <setup>
+        <group name="g"><text name="a" anchor="(1,2)">a</text></group>
+        <repeat name="r" for="1 2" valueName="v"><text name="b" anchor="($v,3)">b</text></repeat>
+        <conditionalContent name="c"><case condition="true"><text name="d" anchor="(4,5)">d</text></case></conditionalContent>
+        <module name="m"><moduleAttributes><point name="A">(6,7)</point></moduleAttributes><text name="e" anchor="$A">e</text></module>
+    </setup>
+    <graph><group name="g2" extend="$g"/><repeat name="r2" extend="$r"/><conditionalContent name="c2" extend="$c"/><module name="m2" copy="$m" A="(8,9)"/><module name="m3" extend="$m"/></graph>
+expect:
+    renders:
+        g2.a: { anchor: [1, 2] }
+        "r2[1].b": { anchor: [1, 3] }
+        "r2[2].b": { anchor: [2, 3] }
+        c2.d: { anchor: [4, 5] }
+        m2.e: { anchor: [8, 9] }
+        m3.e: { anchor: [6, 7] }
+expectedFailures:
+    cells:
+        ref: "#5828"
+        reason: "its anchor isn't sent, so it isn't drawn"
+        fails:
+            - "after the load: renders g2.a: anchor"
+            - "after the load: renders r2[1].b: anchor"
+            - "after the load: renders r2[2].b: anchor"
+            - "after the load: renders c2.d: anchor"
+            - "after the load: renders m2.e: anchor"
+            - "after the load: renders m3.e: anchor"
 ```
 
 ### graph.painting-order: objects that overlap are painted by kind and `layer`, with text over everything
