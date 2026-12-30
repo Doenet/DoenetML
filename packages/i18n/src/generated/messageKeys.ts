@@ -950,6 +950,7 @@ export type MessageKey =
     | "input-may-be-held"
     | "fit-data-from-input"
     | "radius-follows-drag"
+    | "radius-from-dragged-point"
     | "point-blank-coordinate"
     | "coords-overridden-now"
     | "chart-value-from-input"
@@ -2025,6 +2026,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "input-may-be-held",
     "fit-data-from-input",
     "radius-follows-drag",
+    "radius-from-dragged-point",
     "point-blank-coordinate",
     "coords-overridden-now",
     "chart-value-from-input",

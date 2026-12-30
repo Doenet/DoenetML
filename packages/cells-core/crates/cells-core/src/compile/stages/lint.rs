@@ -86,6 +86,7 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
     list.extend(graph_settings(dast, &shown));
     list.extend(shapes_a_reader_unmakes(dast, &shown, &names));
     list.extend(blank_coordinates(dast, &shown));
+    list.extend(radii_from_dragged_points(dast, &shown, &names));
     list.extend(positions_from_anchor(dast, &shown));
     list.extend(annotation_refs_of_text(dast, &shown));
     list.extend(unpaired_legend_labels(dast, &shown, &names));
@@ -235,6 +236,97 @@ fn shapes_a_reader_unmakes(
         ]);
         info.attribute = Some("through".to_string());
         out.push(info);
+    }
+    out
+}
+
+/// An info at a circle's `radius` that reads a coordinate of a point a
+/// reader drags (`radius="$P.x"`, or `$pX` naming a `<math>` or a
+/// `<number>` that holds only such a reference): a drag can make it
+/// negative, read as not written meanwhile (DIAGNOSTICS-2.9,
+/// circle.definition, #5486). A point held by an attribute, an extend or
+/// anything written in it besides its coordinates is left out.
+fn radii_from_dragged_points(
+    d: &Dast,
+    shown: &crate::fx::HashSet<NodeId>,
+    names: &Names,
+) -> Vec<Diagnostic> {
+    // The one reference nodes `kids` hold beside blank text.
+    let only_macro = |kids: &[NodeId]| -> Option<NodeId> {
+        let mut found = None;
+        for &c in kids {
+            match d.kind(c) {
+                NodeKind::Text if d.str(c).trim().is_empty() => {}
+                NodeKind::Macro if found.is_none() && !d.macro_has_index(c) => found = Some(c),
+                _ => return None,
+            }
+        }
+        found
+    };
+    // Whether reference `m` is `$P.x` or `$P.y` of a point a reader drags.
+    let dragged_coordinate = |m: NodeId| -> bool {
+        let &[name, coord] = d.macro_path(m) else {
+            return false;
+        };
+        if !matches!(d.strings.get(coord), "x" | "y") {
+            return false;
+        }
+        let Some(p) = names.only(d, d.strings.get(name)) else {
+            return false;
+        };
+        let held = [
+            "fixed",
+            "fixLocation",
+            "draggable",
+            "extend",
+            "copy",
+            "constrainTo",
+        ];
+        d.str(p) == "point"
+            && d.copy_kind(p).is_none()
+            && !held.iter().any(|a| d.attr_peek(p, a).is_some())
+            && d.children(p).iter().all(|&c| match d.kind(c) {
+                NodeKind::Text => true,
+                NodeKind::Element => {
+                    matches!(d.str(c), "label" | "shortDescription" | "description")
+                }
+                _ => false,
+            })
+    };
+    let mut out = Vec::new();
+    for n in NodeId::below(d.len()) {
+        if d.kind(n) != NodeKind::Element
+            || d.str(n) != "circle"
+            || shown.contains(&n)
+            || d.copy_kind(n).is_some()
+        {
+            continue;
+        }
+        let Some(a) = d.attr_peek(n, "radius") else {
+            continue;
+        };
+        let Some(m) = only_macro(d.attr_children(a)) else {
+            continue;
+        };
+        let reads = dragged_coordinate(m)
+            || matches!(d.macro_path(m), &[name] if names
+                .only(d, d.strings.get(name))
+                .filter(|&v| {
+                    matches!(d.str(v), "math" | "number")
+                        && d.copy_kind(v).is_none()
+                        && d.attrs(v).all(|a| matches!(d.attr_name(a), "name" | "hide"))
+                })
+                .and_then(|v| only_macro(d.children(v)))
+                .is_some_and(dragged_coordinate));
+        if reads {
+            let mut info = Diagnostic::info(
+                "cells-radius-from-dragged-point",
+                Some(n),
+                "`radius` is read from a point a reader can drag. While that makes it negative, it is read as not written.".to_string(),
+            );
+            info.attribute = Some("radius".to_string());
+            out.push(info);
+        }
     }
     out
 }

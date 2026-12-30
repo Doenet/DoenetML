@@ -3032,11 +3032,6 @@ expectedFailures:
         reason: "no info at load where a reader could make the radius negative"
         fails:
             - 'no info at "radius=\"$pX\""'
-    cells:
-        ref: "#5486"
-        reason: "no info at load where a reader could make the radius negative"
-        fails:
-            - 'no info at "radius=\"$pX\""'
 ```
 
 ```yaml case
@@ -3159,11 +3154,6 @@ steps:
               - { ref: $rn, value: 1 }
 expectedFailures:
     js:
-        ref: "#5486"
-        reason: "no info at load where a reader could make the radius negative"
-        fails:
-            - 'no info at "radius=\"$pX\""'
-    cells:
         ref: "#5486"
         reason: "no info at load where a reader could make the radius negative"
         fails:

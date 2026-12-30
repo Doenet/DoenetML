@@ -4250,6 +4250,9 @@ radius-follows-drag =
        *[other] `radius` is read from where a reader can drag this circle. While that makes it negative, it is read as not written.
     }
 
+# A circle's radius reads a coordinate of a point a reader can drag.
+radius-from-dragged-point = `radius` is read from a point a reader can drag. While that makes it negative, it is read as not written.
+
 # $attribute is a shape's attribute of points, such as `vertices`, and
 # $point the point written in it with a blank coordinate, such as `(,1)`;
 # both stay as written.
