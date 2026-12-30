@@ -1934,7 +1934,7 @@ function entriesDifferences(want: unknown, got: LegendEntry[]): string[] {
  * size, for a height larger than 1: the cells core sends points along the
  * curve, read between them on a line), or not drawn there, for `y`
  * `null`. */
-function passesThroughDifferences(
+export function passesThroughDifferences(
     want: unknown,
     heights: CurveHeights | CurvePath,
 ): string[] {

@@ -185,44 +185,251 @@ describe("what a graph's diagram draws", () => {
         expect(() => text("x", "red")).toThrow(/aligned/);
     });
 
-    it("has a shape's line and its fill, its pattern as an author writes it", () => {
-        const shape = (attributes: string, name = "polygon") =>
-            describeOf(
-                `<${name} at="s" stroke="blue" stroke-opacity="0.6" ${attributes} />`,
-            ).draws[0];
+    const LINE = `stroke="blue" thickness="3" stroke-opacity="0.6"`;
+    const STYLE = {
+        color: "blue",
+        opacity: 0.6,
+        lineWidth: 3,
+        lineStyle: "solid",
+    };
+    const NO_FILL = { fillColor: null, fillOpacity: null, fillStyle: null };
+    const NO_LABEL = { label: "", side: null, labelNear: null };
+
+    it("has a shape's place, its line and its fill, its pattern as an author writes it", () => {
+        const shape = (name: string, attributes: string) =>
+            describeOf(`<${name} at="s" ${LINE} ${attributes} />`).draws[0];
         expect(
             shape(
-                `closed="yes" fill-pattern="dot" fill="green" fill-opacity="0.8"`,
+                "polygon",
+                `points="((0,0),(2,0),(1,1))" closed="yes" fill-pattern="dot" fill="green" fill-opacity="0.8"`,
             ),
         ).toEqual({
             kind: "polygon",
-            color: "blue",
-            opacity: 0.6,
+            vertices: [
+                [0, 0],
+                [2, 0],
+                [1, 1],
+            ],
+            ...STYLE,
             fillColor: "green",
             fillOpacity: 0.8,
             fillStyle: "dots",
         });
-        expect(shape(`fill="green"`, "circle").fillStyle).toBe("solid");
-        expect(shape(`closed="no"`)).toMatchObject({
+        expect(
+            shape("polygon", `points="((0,0),(2,0))" closed="no" dash="9 9"`),
+        ).toEqual({
             kind: "polyline",
-            fillColor: null,
-            fillOpacity: null,
-            fillStyle: null,
+            vertices: [
+                [0, 0],
+                [2, 0],
+            ],
+            ...STYLE,
+            lineStyle: "dashed",
+            ...NO_FILL,
         });
-        expect(shape("", "graph").kind).toBe("curve");
-        // The converter gives a line a fill, which nothing shows.
-        expect(shape(`fill="blue" fill-opacity="0.3"`, "line")).toMatchObject({
+        expect(
+            shape(
+                "circle",
+                `center="(1,2)" radius="3" fill="green" dash="4 4"`,
+            ),
+        ).toMatchObject({
+            kind: "circle",
+            center: [1, 2],
+            radius: 3,
+            fillStyle: "solid",
+            lineStyle: "dotted",
+        });
+        expect(() =>
+            shape("circle", `center="(1,2)" radius="3" dash="1 2"`),
+        ).toThrow(/dashed "1 2"/);
+        expect(() => shape("circle", `center="(1,2)" radius="nan"`)).toThrow(
+            /nan/,
+        );
+    });
+
+    it("has a line by two points of it, a segment by its ends, and no fill, which nothing shows", () => {
+        const line = (attributes: string, label = "") =>
+            describeOf(
+                `<line at="s" ${LINE} fill="blue" fill-opacity="0.3" ${attributes}>${label}</line>`,
+            ).draws[0];
+        expect(line(`endpoints="((0,0),(1,1))" infinite="yes"`)).toEqual({
             kind: "line",
-            fillColor: null,
-            fillOpacity: null,
-            fillStyle: null,
+            through: [
+                [0, 0],
+                [1, 1],
+            ],
+            ...STYLE,
+            ...NO_FILL,
+            ...NO_LABEL,
         });
-        expect(shape("", "parametric-curve").kind).toBe("curve");
+        const segment = `endpoints="((0,0),(1,1))" infinite="no"`;
+        expect(line(segment)).toMatchObject({
+            kind: "lineSegment",
+            ends: [
+                [0, 0],
+                [1, 1],
+            ],
+        });
+        const near = (more: string, ends = "((0,0),(1,1))") => {
+            const { label, side, labelNear } = line(
+                `endpoints="${ends}" infinite="no" ${more}`,
+                "A",
+            );
+            return [label, side, labelNear];
+        };
+        expect(near(`alignment="n"`)).toEqual(["A", "top", "middle"]);
+        expect(near(`alignment="s" label-location="0.1"`)).toEqual([
+            "A",
+            "bottom",
+            "left",
+        ]);
+        expect(near(`alignment="n" label-location="0.9"`)[2]).toBe("right");
+        const up = "((1,-2),(1,2))";
+        expect(near(`alignment="n" label-location="0.1"`, up)[2]).toBe(
+            "bottom",
+        );
+        expect(near(`alignment="n" label-location="0.9"`, up)[2]).toBe("top");
+        // Of one that runs out of the graph, the part in view.
+        const long = "((-30,1),(6,1))";
+        expect(near(`alignment="n" label-location="0.7778"`, long)[2]).toBe(
+            "middle",
+        );
+        expect(near(`alignment="n" label-location="0.6"`, long)[2]).toBe(
+            "left",
+        );
+        expect(() => near(`alignment="n"`, long)).toThrow(/out of the graph/);
+        expect(near(`alignment="n"`, "((0,20),(6,20))")[2]).toBeNull();
+        expect(near(`alignment="n"`, "((0,20),(6,21))")[2]).toBeNull();
+        // One written from right to left would be upside down.
+        expect(() => near(`alignment="n"`, "((1,1),(0,0))")).toThrow(/along/);
+        expect(() => near(`alignment="n" label-location="1.2"`)).toThrow(
+            /along/,
+        );
+    });
+
+    it("has a vector's and an angle's ends and sides, each with the label drawn beside it", () => {
+        const vector = `<vector at="v" tail="(3,3)" v="(-3,-3)" ${LINE} fill="blue" />`;
+        const arc = `<arc at="a" points="((1,0),(0,0),(0,-1))" radius="1" sector="yes" ${LINE} fill="blue" fill-opacity="0.3" />`;
+        const beside = (more: string, label: string) =>
+            `<label ${more} color="currentColor">${label}</label>`;
+        const { draws } = describeOf(
+            [
+                vector,
+                beside(`p="(2.85,2.85)" alignment="north"`, "V"),
+                arc,
+                beside(`anchor="(0.8,0.8)"`, "<m>x</m>"),
+                arc.replace(`"a"`, `"b"`),
+                `<group at="w" />`,
+                beside(`p="(2,0)" alignment="north"`, "w"),
+            ].join(""),
+        );
+        expect(draws[0]).toEqual({
+            kind: "vector",
+            tail: [3, 3],
+            head: [0, 0],
+            ...STYLE,
+            ...NO_FILL,
+            label: "V",
+            side: "top",
+            labelNear: "right",
+        });
+        expect(draws[1]).toEqual({
+            kind: "angle",
+            vertex: [0, 0],
+            arc: [0, 270],
+            radius: 1,
+            ...STYLE,
+            fillColor: "blue",
+            fillOpacity: 0.3,
+            fillStyle: "solid",
+            label: "\\(x\\)",
+        });
+        expect(draws[2].label).toBe("");
+        // The label of a vector that draws nothing is all there is of it.
+        expect(draws[3]).toMatchObject({ kind: "text", at: [2, 0], text: "w" });
+        expect(draws).toHaveLength(4);
+        expect(() => describeOf(arc.replace("yes", "no"))).toThrow(/rim/);
+    });
+
+    it("has where a curve goes, in one piece or several, and what a region covers", () => {
+        const curve = (handle: string, f: string, domain: string) =>
+            `<graph at="${handle}" function="${handle}_f(x)=${f}" domain="${domain}" ${LINE} />`;
+        const passes = (drawing: string, passesThrough: unknown[]) =>
+            prefigureDifferences(
+                { draws: [{ passesThrough }] },
+                describeOf(drawing),
+            );
+        expect(
+            describeOf(curve("c", "x^2", "(-12,12)")).draws[0],
+        ).toMatchObject({ kind: "curve", ...STYLE, ...NO_FILL });
+        expect(
+            passes(curve("c", "x^2", "(-12,12)"), [
+                [3, 9],
+                [10, 100],
+                [11, null],
+            ]),
+        ).toEqual([]);
+        expect(passes(curve("c", "x^2", "(-1,12)"), [[-2, 4]])).toEqual([
+            "draws[1].passesThrough: it isn't drawn at x = -2, expected 4",
+        ]);
+        const pieces = `<group at="c">${curve("c_0", "x", "(-1,1)")}${curve("c_1", "9", "(1,1)")}${curve("c_2", "x^2", "(2,3)")}</group>`;
+        expect(
+            passes(pieces, [
+                [1, 1],
+                [1.5, null],
+                [3, 9],
+            ]),
+        ).toEqual([]);
+        const path = `<parametric-curve at="c" function="r(t)=(3*t,t^2)" domain="(-2,3)" ${LINE} />`;
+        expect(
+            passes(path, [
+                [-6, 4],
+                [9, 9],
+                [10, null],
+            ]),
+        ).toEqual([]);
+        expect(passes(path, [[0, 1]])).toHaveLength(1);
+
+        const region = `<definition>f1(x)=x^2</definition><definition>f2(x)=x + 1</definition><area-between-curves at="r" function1="f1" function2="f2" domain="(-1,2)" ${LINE} fill="pink" fill-opacity="0.3" />`;
+        const { draws } = describeOf(region);
+        expect(draws).toHaveLength(1);
+        expect(draws[0]).toMatchObject({
+            kind: "regionBetweenCurves",
+            fillColor: "pink",
+        });
+        expect(
+            prefigureDifferences(
+                {
+                    draws: [
+                        {
+                            covers: [
+                                [0, 0, 1],
+                                [2, 3, 4],
+                                [3, null, null],
+                            ],
+                        },
+                    ],
+                },
+                describeOf(region),
+            ),
+        ).toEqual([]);
+        expect(
+            prefigureDifferences(
+                { draws: [{ covers: [[0, 0, 2]] }] },
+                describeOf(region),
+            ),
+        ).toEqual(["draws[1].covers at x = 0 is [0,1], expected [0,2]"]);
+        expect(() => describeOf(region.replace("f2(x)", "f3(x)"))).toThrow(
+            /f2, which isn't defined/,
+        );
+        expect(() => describeOf(curve("c", "sign(x)", "(-1,1)"))).toThrow(
+            /can't read/,
+        );
     });
 
     it("has an object drawn in pieces once, and refuses what isn't described", () => {
-        const curve = (handle: string) =>
-            `<graph at="${handle}" stroke="blue" />`;
+        const curve = (handle: string, more = LINE) =>
+            `<graph at="${handle}" function="f(x)=x" domain="(0,1)" ${more} />`;
         const { draws, spoken } = describeOf(
             `<group at="c">${curve("c_0")}${curve("c_1")}</group>${point("p")}`,
             `<annotation ref="p" text="P"></annotation>`,
@@ -234,10 +441,19 @@ describe("what a graph's diagram draws", () => {
         ).toThrow(/pieces that aren't alike/);
         expect(() =>
             describeOf(
-                `<group at="g">${curve("c")}<graph at="d" stroke="red" /></group>`,
+                `<group at="g">${curve("c")}${curve("d", `stroke="red"`)}</group>`,
             ),
         ).toThrow(/pieces that aren't alike/);
-        expect(() => describeOf(`<group at="g"></group>`)).toThrow(/a group/);
+        expect(() => describeOf(`<group at="g">${point("p")}</group>`)).toThrow(
+            /a group of <point>s/,
+        );
+        // An empty one draws nothing, and an annotation of it is about nothing.
+        const empty = describeOf(
+            `<group at="g" />${point("p")}`,
+            `<annotation ref="g" text="G"></annotation>`,
+        );
+        expect(empty.draws).toHaveLength(1);
+        expect(empty.spoken?.about).toBeNull();
         expect(() =>
             describeOf(
                 `<point at="p" p="(1,2)" style="circle" fill="red" stroke="blue" />`,
@@ -248,11 +464,8 @@ describe("what a graph's diagram draws", () => {
                 `<point at="p" p="(1,2)" style="circle" fill="red" stroke="red" fill-opacity="0.1" stroke-opacity="0.7" />`,
             ),
         ).toThrow(/inside/);
-        expect(() => describeOf(`<vector at="v" />`)).toThrow(
-            /<vector>, which isn't described yet/,
-        );
-        expect(() => describeOf(`<line at="v" infinite="no" />`)).toThrow(
-            /isn't described yet/,
+        expect(() => describeOf(`<slope-field at="v" />`)).toThrow(
+            /<slope-field>, which isn't described yet/,
         );
         expect(() => describeOf(point("p") + point("p"))).toThrow(
             /two objects called p/,
@@ -385,6 +598,43 @@ describe("a check of a graph drawn by PreFigure", () => {
         ).toHaveLength(1);
     });
 
+    it("takes any two points of a line, and a segment's ends in either order", () => {
+        const drawn = (infinite: string) =>
+            describeOf(
+                `<line at="s" endpoints="((0,1),(2,3))" infinite="${infinite}" stroke="red" />`,
+            );
+        const through = (points: unknown) =>
+            prefigureDifferences({ draws: [{ through: points }] }, drawn("yes"))
+                .length;
+        const ends = (points: unknown) =>
+            prefigureDifferences({ draws: [{ ends: points }] }, drawn("no"))
+                .length;
+        expect([
+            through([
+                [-1, 0],
+                [9, 10],
+            ]),
+            through([
+                [0, 1],
+                [2, 4],
+            ]),
+        ]).toEqual([0, 1]);
+        expect([
+            ends([
+                [0, 1],
+                [2, 3],
+            ]),
+            ends([
+                [2, 3],
+                [0, 1],
+            ]),
+            ends([
+                [0, 1],
+                [1, 2],
+            ]),
+        ]).toEqual([0, 0, 1]);
+    });
+
     it("names what differs, and how many are drawn or said", () => {
         expect(
             differences({
@@ -425,7 +675,18 @@ describe("a check of a graph drawn by PreFigure", () => {
             prefigureFieldsProblems({
                 kind: "prefigure",
                 grid: [null, 2],
-                draws: [{ kind: "text", at: [1, 2], side: null }],
+                draws: [
+                    { kind: "text", at: [1, 2], side: null },
+                    { passesThrough: [[1, null]], covers: [[1, 2, 3]] },
+                    {
+                        ends: [
+                            [1, 2],
+                            [3, 4],
+                        ],
+                        arc: [0, 90],
+                        labelNear: "left",
+                    },
+                ],
                 spoken: { about: "graph", parts: [{ about: 1, text: "a" }] },
             }),
         ).toEqual([]);
@@ -436,7 +697,10 @@ describe("a check of a graph drawn by PreFigure", () => {
                 toString: 1,
                 grid: "dense",
                 xRange: [1],
-                draws: [{ at: 3, colour: "red" }],
+                draws: [
+                    { at: 3, colour: "red" },
+                    { passesThrough: [[1]], covers: [[1, 2]], ends: [1, 2] },
+                ],
                 spoken: { about: "P", parts: [{ said: "a" }, 1] },
             }),
         ).toEqual([
@@ -446,6 +710,9 @@ describe("a check of a graph drawn by PreFigure", () => {
             "xRange is not what it is written as",
             "draws[1]: at is not what it is written as",
             'draws[1]: unknown field "colour"',
+            "draws[2]: passesThrough is not what it is written as",
+            "draws[2]: covers is not what it is written as",
+            "draws[2]: ends is not what it is written as",
             "spoken: about is not what it is written as",
             'spoken.parts[1]: unknown field "said"',
             "spoken.parts[2] is not a mapping",

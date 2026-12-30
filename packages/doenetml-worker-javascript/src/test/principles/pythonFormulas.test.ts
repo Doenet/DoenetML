@@ -1,0 +1,75 @@
+/** The self-tests of reading a PreFigure diagram's formulas
+ * (`./pythonFormulas.ts`). */
+import { describe, expect, it } from "vitest";
+import { readFormula, readFunction } from "./pythonFormulas";
+
+const value = (text: string, x = 0) => readFormula(text)({ x });
+
+describe("a formula in a PreFigure diagram", () => {
+    it.each([
+        ["1 + 2*3", 7],
+        ["(1 + 2)*3", 9],
+        ["10 - 3 - 2", 5],
+        ["8/4/2", 1],
+        // A power is read from the right, before a sign ahead of it.
+        ["2^3^2", 512],
+        ["-2^2", -4],
+        ["(-2)^2", 4],
+        ["2^-1", 0.5],
+        ["-3*-2", 6],
+        [".5 + 1.5e2 + 2e-1", 150.7],
+    ])("is worked out as Python does: %s", (text, expected) => {
+        expect(value(text)).toBeCloseTo(expected, 12);
+    });
+
+    it.each([
+        ["sin(pi/2)", 1],
+        ["ln(e)", 1],
+        ["log(e)", 1],
+        ["log(8, 2)", 3],
+        ["log10(1000)", 3],
+        ["sqrt(9) + cbrt(8)", 5],
+        ["atan2(1, 1)", Math.PI / 4],
+        ["max(1, 3, 2) - min(4, 2)", 1],
+        ["sec(0) + csc(pi/2) + cot(pi/4)", 3],
+        ["gamma(5)", 24],
+        ["erf(0.5)", 0.5204998778],
+        ["copysign(2, -3)", -2],
+        ["copysign(2, 0)", 2],
+        ["copysign(2, -0.0)", -2],
+        ["copysign(floor(abs(-2.5) + 0.5), -2.5)", -3],
+    ])("has the functions PreFigure does: %s", (text, expected) => {
+        expect(value(text)).toBeCloseTo(expected, 9);
+    });
+
+    it("has its variables, before a constant of the same name, and pairs", () => {
+        expect(readFormula("e*gamma_")({ e: 2, gamma_: 5 })).toBe(10);
+        expect(readFunction("c_0_r(t)=(3*t,t^2)")).toMatchObject({
+            name: "c_0_r",
+        });
+        expect(readFunction("c_0_r(t)=(3*t,t^2)").at(2)).toEqual([6, 4]);
+        expect(readFunction("f(x, y)=x - 2*y").at(5, 1)).toBe(3);
+        expect(value("sqrt(x)", -1)).toBeNaN();
+    });
+
+    it.each([
+        "1 +",
+        "(1",
+        "1)",
+        "2 3",
+        "sign(x)",
+        "y",
+        "x**2",
+        "",
+        "toString(1)",
+        "sin()",
+        "(1,2) + 1",
+        "1e999",
+    ])("is an error where PreFigure can't read it: %s", (text) => {
+        expect(() => value(text)).toThrow();
+    });
+
+    it("is of a function with a name and variables", () => {
+        expect(() => readFunction("x^2")).toThrow(/not a function/);
+    });
+});

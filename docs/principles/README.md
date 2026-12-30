@@ -1079,14 +1079,27 @@ An `expect` has any of:
       `[0.5, 5]`, `null` for one with no line in the graph.
     - Which end of its axis a label is at isn't described: PreFigure puts it there.
     - `draws`: the objects drawn, in order, a later one painted over those before it. Each has its
-      `kind`: `point` (an endpoint and an equilibrium point too), `text` (a text, a number, a math or a
-      label at its anchor), or a shape's (`line`, `polyline`, `polygon`, `circle`, `curve`). A point has
-      `at`, `marker`, `size`, `filled`, `color`, `opacity`, `label` and the `side` its label is on
-      (`null` with none). A text has `at`, `text`, `side` and `color`. A shape has its line's `color` and
-      `opacity`, and `fillColor`, `fillOpacity` and `fillStyle`, `null` with no fill; where it is, its
-      label, and its line's width and dashes aren't described yet. A side is as
-      `positionFromAnchor` says it, in lowercase, and a marker and a pattern as `markerStyle` and
-      `fillStyle` do. The page's text color is `black`.
+      `kind`, and:
+        - a `point` (an endpoint and an equilibrium point too): `at`, `marker`, `size`, `filled`, `color`,
+          `opacity`, its `label` and the `side` its label is on (`null` with none).
+        - a `text` (a text, a number, a math or a label at its anchor): `at`, `text`, `side` and `color`.
+        - a `line`: `through`, two points of it, any two; a `lineSegment`, or a ray, as far as the graph shows it:
+          `ends`, in either order; a `vector`: `tail` and `head`. Each has its `label`, written along it, the `side`
+          of it the label is on (`top` or `bottom`), and which part of it the label is near, `labelNear`: `left`,
+          `middle` or `right`, or, of an upright one, `bottom`, `middle` or `top`.
+        - a `circle`: `center` and `radius`; a `polygon` (a triangle and a rectangle too) and a `polyline`:
+          `vertices`.
+        - an `angle`: its `vertex`, its `arc`, the directions of its sides in degrees, `[0, 90]`, drawn
+          counterclockwise from the first to the second, its `radius` and its `label`.
+        - a `curve` (a function's too), one for all its pieces: `passesThrough`, a list of points `[x, y]`, `y` `null`
+          where it isn't drawn, compared as a graph's curve is.
+        - a `regionBetweenCurves`: `covers`, a list of `[x, low, high]`, the heights it is between at `x`, or
+          `[x, null, null]` where it isn't.
+
+      All but a point and a text have their line's `color`, `opacity`, `lineWidth`, in pixels, and `lineStyle`
+      (`solid`, `dashed` or `dotted`), and `fillColor`, `fillOpacity` and `fillStyle`, `null` with no fill, as a
+      line and a curve have. A side is as `positionFromAnchor` says it, in lowercase, and a marker and a
+      pattern as `markerStyle` and `fillStyle` do. The page's text color is `black`.
     - `spoken`: what a screen reader says as a reader steps through the picture, from the graph's
       `<annotations>`: `{ about, text, speech, sonify, circular, parts }`, the first annotation and in
       its `parts` those in it. `about` is what is highlighted: `graph`, the number of an object in
@@ -1098,8 +1111,8 @@ An `expect` has any of:
   math don't count. A drawing that is wrong whatever the case expects fails every check of it: a grid
   line that isn't at a multiple of its spacing, or a multiple with none; a grid or an axis over an
   object; an annotation of something not drawn; two objects with one name; a curve in pieces that aren't
-  alike; a point whose inside isn't in the color of its outline; a number that isn't finite; an object that isn't described yet (a vector, an angle, a
-  region, a field, a line segment, a ray). A mismatch names the field and the entry, from 1: `renders g:
+  alike; a point whose inside isn't in the color of its outline; a number that isn't finite; a label past the ends of its line; a formula that
+  PreFigure can't read; an object that isn't described yet (a slope field, a vector field). A mismatch names the field and the entry, from 1: `renders g:
   draws[2].at is [3,4], expected [3,5]`.
 
   ```yaml

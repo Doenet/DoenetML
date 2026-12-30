@@ -273,6 +273,35 @@ expect:
 ```
 
 ```yaml case
+name: a ref names a vector, an angle or a region
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <vector name="v"/><angle name="a" through="(1,0) (0,0) (0,1)"/>
+        <regionBetweenCurves name="r" boundaryValues="0 1"><function>x</function><function>x^2</function></regionBetweenCurves>
+        <annotations>
+            <annotation text="all"><annotation ref="$v" text="a"/><annotation ref="$a" text="b"/><annotation ref="$r" text="c"/></annotation>
+        </annotations>
+    </graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws: [{ kind: vector }, { kind: angle }, { kind: regionBetweenCurves }]
+            spoken: { parts: [{ about: 1 }, { about: 2 }, { about: 3 }] }
+expectedFailures:
+    js:
+        ref: "#5667"
+        reason: "the annotation of the angle names nothing in the drawing"
+        fails:
+            - 'after the load: renders g: its drawing can''t be read: an annotation of angle_1, which isn''t drawn'
+    cells:
+        ref: "#5667"
+        reason: "the annotation of the angle names nothing in the drawing"
+        fails:
+            - 'after the load: renders g: its drawing can''t be read: an annotation of angle_1, which isn''t drawn'
+```
+
+```yaml case
 name: a ref names an object that a repeat makes
 doenetML: |
     <graph name="g" renderer="prefigure">
