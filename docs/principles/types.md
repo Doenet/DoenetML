@@ -1674,29 +1674,6 @@ expectedFailures:
             - 'no warning at "<sort>x² 1 ＿ a</sort>"'
             - 'no warning at "<sortIndices>x² 1 ＿ a</sortIndices>"'
             - 'no warning at "<sortIndices>＿ a+＿ x² b</sortIndices>"'
-    cells:
-        ref: "#4616, #4624, #1965, #5234"
-        reason: "no warning at the tag, or none at all, for a piece that doesn't parse, and no error at an attribute"
-        fails:
-            - 'after the load: c4 shows'
-            - 'after step 1 (reload): c4 shows'
-            - 'after the load: c5 shows'
-            - 'after step 1 (reload): c5 shows'
-            - 'no warning at "<indexOf target=\"y ＿\">x² y</indexOf>"'
-            - 'no warning at "<tally>x² ＿ x</tally>"'
-            - 'no warning at "<tally categories=\"＿\">x² ＿ $e</tally>"'
-            - 'no warning at "<tally categories=\"x ＿\">x ＿ x²</tally>"'
-            - 'no error at "categories=\"＿ x²\""'
-            - 'no error at "categories=\"x²\""'
-            - 'no warning at "<searchSorted target=\"1\" side=\"right\">1 1 x²</searchSorted>"'
-            - 'no warning at "<sort>x² 1 ＿ a</sort>"'
-            - 'no warning at "<sortIndices>x² 1 ＿ a</sortIndices>"'
-            - 'no warning at "<sortIndices>＿ a+＿ x² b</sortIndices>"'
-            - 'no info at "<tally categories=\"＿\">x² ＿ $e</tally>"'
-            - 'no info at "<tally categories=\"x ＿\">x ＿ x²</tally>"'
-            - 'no info at "<tally categories=\"＿ ＿\">＿</tally>"'
-            - 'no info at "<tally type=\"math\" categories=\"＿ x²\">＿</tally>"'
-            - 'no info at "<tally categories=\"x²\">＿ $e</tally>"'
 ```
 
 ---

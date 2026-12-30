@@ -1532,6 +1532,10 @@ pub(crate) fn operand_ports_read(
     opts: Option<&crate::sym::ParseOpts>,
 ) -> Result<Vec<Port>> {
     let mut ports = Vec::with_capacity(ops.len());
+    // A piece read as math that doesn't parse is a blank, with the warning
+    // the same text gives in a `<math>`, at the tag holding it (TYPES-2.6,
+    // VALUES-1.2, #4616): once, for the first.
+    let mut bad = None;
     for o in ops {
         let (e, kind) = (o.entry.clone(), o.kind);
         let port = match e {
@@ -1541,7 +1545,27 @@ pub(crate) fn operand_ports_read(
                     Mode::Text => Wire::given_text(id, ctx.intern(text.trim())),
                     Mode::Math => {
                         let mut engine = crate::sym::Engine::new();
-                        Wire::given_math(id, engine.parse_tree_as(text.trim(), opts).ok())
+                        let parsed = engine.parse_tree_as(text.trim(), opts);
+                        // Unbalanced brackets are said once, by
+                        // `doenet-i0058` (LISTS-1.6).
+                        let opens = text
+                            .chars()
+                            .filter(|c| matches!(c, '(' | '[' | '{'))
+                            .count();
+                        let closes = text
+                            .chars()
+                            .filter(|c| matches!(c, ')' | ']' | '}'))
+                            .count();
+                        if let Err(reason) = &parsed
+                            && bad.is_none()
+                            && opens == closes
+                        {
+                            bad = Some(Error::BadMath {
+                                text: text.trim().to_string(),
+                                reason: reason.clone(),
+                            });
+                        }
+                        Wire::given_math(id, parsed.ok())
                     }
                     Mode::Boolean => {
                         let v = text.trim().eq_ignore_ascii_case("true");
@@ -1623,6 +1647,9 @@ pub(crate) fn operand_ports_read(
             },
         };
         ports.push(port);
+    }
+    if let Some(error) = bad {
+        ctx.warn_with(error.code(), &error.to_string(), &error.args());
     }
     Ok(ports)
 }
