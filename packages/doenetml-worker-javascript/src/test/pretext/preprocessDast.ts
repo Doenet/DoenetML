@@ -2,8 +2,9 @@ import { DastRoot, isDastElement, visit } from "@doenet/parser";
 import { Plugin, unified } from "unified";
 
 /**
- * Preprocess normalized DAST for PreTeXt export.
- * Currently, this marks all <graph> elements with renderer="prefigure".
+ * Prepare a document for PreTeXt export on the JavaScript core, which has no
+ * flags for it: every <graph> is marked renderer="prefigure" and every
+ * <cascade> revealAll. For the comparison with the cells core's export only.
  */
 const addPrefigureRendererToGraphs: Plugin<[], DastRoot, DastRoot> = () => {
     return (tree) => {

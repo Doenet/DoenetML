@@ -23,9 +23,9 @@ import path from "node:path";
 import { toXml } from "xast-util-to-xml";
 import { renderFlatDastToPretext } from "../../../../doenetml-to-pretext/src/utils/pretext/render-to-pretext";
 import { fromApiTree } from "../../../../doenetml-to-pretext/src/utils/pretext/api-flat-dast";
-import { preprocessDastForPretext } from "../../../../doenetml-to-pretext/src/utils/pretext/preprocess-dast";
 import { lezerToDast, toXml as dastToXml } from "@doenet/parser";
 import { loadCore, type DoenetCore } from "../../../../doenetml-core/src";
+import { preprocessDastForPretext } from "./preprocessDast";
 import { headlessFactory } from "../utils/headless-cores";
 import { loadPages, writePages } from "../docsExamples/knownFailures/load";
 import {

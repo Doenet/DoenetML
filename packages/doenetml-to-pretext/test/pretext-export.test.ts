@@ -1142,12 +1142,9 @@ describe("Pretext export", async () => {
 
     it("a label that comes from no `<label>` is printed from its string", async () => {
         source = `<p><textInput name="yourName" labelIsName /></p>`;
-        // The words keep their case (INHERITANCE-1.9); the JavaScript core
-        // lowercases them (#3636).
+        // The words keep their case (INHERITANCE-1.9).
         expect(await coreRunner.processToFlatDastAsFragment(source)).toContain(
-            TEST_CORE === "cells"
-                ? `<p>your Name <fillin`
-                : `<p>your name <fillin`,
+            `<p>your Name <fillin`,
         );
     });
 
@@ -1278,20 +1275,13 @@ describe("Pretext export", async () => {
         ).toMatchInlineSnapshot(`"Apple, Pear"`);
     });
 
-    // The `<asList>` tag is gone on the cells core, which reads it as
-    // `<group displayWithCommas>` (LISTS-1.1); the JavaScript core has only
-    // the tag. Each is written as its core reads it, to the same export.
-    it("asList renders setup number values as comma-separated text", async () => {
-        const list =
-            TEST_CORE === "cells"
-                ? `<group displayWithCommas>$a $b $c</group>`
-                : `<asList>$a $b $c</asList>`;
+    it("a group with displayWithCommas renders setup number values as comma-separated text", async () => {
         source = `<setup>
   <number name="a">2</number>
   <number name="b">3</number>
   <number name="c">5</number>
 </setup>
-<p>The first three primes are: ${list}.</p>`;
+<p>The first three primes are: <group displayWithCommas>$a $b $c</group>.</p>`;
         expect(await coreRunner.processToFlatDastAsFragment(source))
             .toMatchInlineSnapshot(`
           "
