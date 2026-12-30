@@ -13,6 +13,7 @@ import {
 import { useCoreAction } from "./_core-action";
 import { typesetBoardText } from "./jsxgraph/typeset";
 import { labelMaskCss } from "./jsxgraph/label";
+import { boardLayer } from "./jsxgraph/style";
 import type { ResolvedStyleDefinition } from "@doenet/utils";
 import { useAppSelector } from "../../state/hooks";
 import { darkModeSelector } from "../../state/redux-slices/global";
@@ -35,8 +36,13 @@ function css(props: ValueData["props"], darkMode: boolean): string {
     const background = darkMode
         ? style?.backgroundColorDarkMode
         : style?.backgroundColor;
+    // Unmasked, its `z-index` is left to its layer (`layerOf`), which
+    // JSXGraph puts on its node: the mask CSS's `z-index: auto` would undo it.
+    const mask = props.maskLabel
+        ? labelMaskCss(props)
+        : "background-color: transparent;";
     return (
-        `color: ${textColor(props, darkMode)}; ${labelMaskCss(props)}` +
+        `color: ${textColor(props, darkMode)}; ${mask}` +
         (background ? ` background-color: ${background};` : "")
     );
 }
@@ -70,6 +76,28 @@ type ValueData = {
         layer?: number;
     };
 };
+
+/** The board layer a value is drawn on: its `layer` (default 0), each a
+ * step of 10 above a text's offset, so `layer="1"` draws it over a value
+ * with none (`graph.painting-order`), as the current core's viewer does. */
+function layerOf(props: { layer?: number }): number {
+    const layer = Number.isFinite(props.layer) ? props.layer! : 0;
+    return boardLayer(10 * layer + LAYER_OFFSETS.text);
+}
+
+/** Move an HTML text to `layer`. JSXGraph draws one in a `div` whose
+ * `z-index` its layer gives when it is made; its `setAttribute({ layer })`
+ * would move that `div` into the SVG's layer group, so the `z-index` is
+ * set here as JSXGraph sets it. */
+function setHtmlTextLayer(label: JSG.Text, layer: number) {
+    (label.visProp as Record<string, unknown>).layer = layer;
+    const node = (label as unknown as { rendNode?: HTMLElement }).rendNode;
+    if (node?.style) {
+        const container = label.board.containerObj as HTMLElement | undefined;
+        const z = parseInt(container?.style.zIndex ?? "", 10);
+        node.style.zIndex = String((Number.isNaN(z) ? 0 : z) + layer);
+    }
+}
 
 /** JSXGraph's `anchorX` and `anchorY` for where a value sits against its
  * anchor, as the current core's renderers place it. */
@@ -205,7 +233,7 @@ export const ValueInGraph: BasicComponent<ValueData> = ({ node, htmlId }) => {
                         props.latex !== undefined || props.hasLatex === true,
                     parse: false,
                     display: "html",
-                    layer: LAYER_OFFSETS.text,
+                    layer: layerOf(props),
                     highlight: false,
                     cssStyle: css(props, dark.current),
                     strokeColor: textColor(props, dark.current),
@@ -231,6 +259,7 @@ export const ValueInGraph: BasicComponent<ValueData> = ({ node, htmlId }) => {
                 shown: content(props),
                 hasMath,
                 css: css(props, dark.current),
+                layer: layerOf(props),
             };
         },
         update: (made, props) => {
@@ -244,7 +273,8 @@ export const ValueInGraph: BasicComponent<ValueData> = ({ node, htmlId }) => {
                 }
             }
             const style = css(props, dark.current);
-            if (style !== made.css) {
+            const restyled = style !== made.css;
+            if (restyled) {
                 made.label.setAttribute({
                     strokeColor: textColor(props, dark.current),
                     highlightStrokeColor: textColor(props, dark.current),
@@ -252,6 +282,12 @@ export const ValueInGraph: BasicComponent<ValueData> = ({ node, htmlId }) => {
                     highlightCssStyle: style,
                 } as JSG.TextAttributes);
                 made.css = style;
+            }
+            const layer = layerOf(props);
+            // A mask that went sets no `z-index` of its own any more.
+            if (layer !== made.layer || (restyled && !props.maskLabel)) {
+                setHtmlTextLayer(made.label, layer);
+                made.layer = layer;
             }
             if (made.label.visProp.fixed !== held.current) {
                 made.label.setAttribute({ fixed: held.current });
