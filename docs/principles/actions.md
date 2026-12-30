@@ -27,7 +27,8 @@ or when one of their triggers fires:
 - `triggerWhenObjectsClicked` and `triggerWhenObjectsFocused` fire when a reader clicks or focuses
   one of the objects named.
 
-A `triggerWhen` overrides a `triggerWith` or `triggerWhenObjectsClicked` written beside it: the
+A `triggerWhen` overrides a `triggerWith`, `triggerWhenObjectsClicked` or
+`triggerWhenObjectsFocused` written beside it: the
 action acts only when `triggerWhen` fires, and each overridden attribute is a warning at it
 (DIAGNOSTICS-2.8). An action fired by something other than a click (written with `triggerWhen`,
 `triggerWith`, `triggerWhenObjectsClicked` or `triggerWhenObjectsFocused`) is drawn with no button,
@@ -79,8 +80,8 @@ which actions run: ACTIONS-2.1. A copy of an action and its triggers: ACTIONS-2.
 **Related.** ACTIONS-1.5, ACTIONS-2.1, ACTIONS-2.2, DIAGNOSTICS-2.5, SAVING-1.1, INTERACTION-1.5,
 INTERACTION-1.8.
 
-**Status.** Known violations: #4114 (the JavaScript core gives no warning at a `triggerWith` or
-`triggerWhenObjectsClicked` that a `triggerWhen` beside it overrides); #3632 (the JavaScript core
+**Status.** Known violations: #4114 (the JavaScript core gives no warning at a `triggerWith`,
+`triggerWhenObjectsClicked` or `triggerWhenObjectsFocused` that a `triggerWhen` beside it overrides); #3632 (the JavaScript core
 fires when a boolean input is set to the value it has); #3726 (and when a choice input is given the
 choice it has); #3940 (the JavaScript core doesn't run what is chained to an action whose target
 isn't shown); #3942 (the JavaScript core fires an action in a repeat iteration that isn't shown, and
@@ -923,6 +924,45 @@ expectedFailures:
         fails:
             - 'no warning at "triggerWith=\"$a\""'
             - 'no warning at "triggerWhenObjectsClicked=\"$P\""'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: with triggerWhen, triggerWhenObjectsFocused is ignored, with a warning, and the triggerWhen fires
+doenetML: |
+    <booleanInput name="b"/><graph><point name="P">(1,2)</point></graph><p name="p"><number name="n">0</number></p>
+    <updateValue target="$n" newValue="$n+1" triggerWhenObjectsFocused="$P" triggerWhen="$b"/>
+expect: { showsOf: [{ name: p, shows: "0" }], diagnostics: [{ level: warning, marks: triggerWhenObjectsFocused="$P" }] }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "1" }] } }
+expectedFailures:
+    js:
+        ref: "#4114"
+        reason: "the ignored trigger is silent: no warning"
+        fails:
+            - 'no warning at "triggerWhenObjectsFocused=\"$P\""'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: with triggerWhen, a focus doesn't fire the triggerWhenObjectsFocused beside it
+doenetML: |
+    <booleanInput name="b"/><graph><point name="P">(1,2)</point></graph><p name="p"><number name="n">0</number> <number name="m">0</number></p>
+    <updateValue target="$n" newValue="$n+1" triggerWhenObjectsFocused="$P" triggerWhen="$b"/><updateValue target="$m" newValue="$m+1" triggerWhenObjectsFocused="$P"/>
+expect: { showsOf: [{ name: p, shows: 0 0 }], diagnostics: [{ level: warning, marks: triggerWhenObjectsFocused="$P" }] }
+steps:
+    - { do: focus, name: P, expect: { showsOf: [{ name: p, shows: 0 1 }] } }
+expectedFailures:
+    js:
+        ref: "#4114"
+        reason: "the ignored trigger is silent: no warning"
+        fails:
+            - 'no warning at "triggerWhenObjectsFocused=\"$P\""'
+    cells:
+        ref: "#5903"
+        reason: "a focus isn't translated: the action throws"
+        fails:
+            - "after step 1 (focus): Error: the cells bridge has no renderer action point.pointFocused"
 ```
 
 ```yaml case

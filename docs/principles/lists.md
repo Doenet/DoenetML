@@ -17784,4 +17784,5 @@ steps:
 - Spacing: `shows` ignores spaces, so two things are unchecked: that nothing is drawn between the
   items on the page under `displayWithCommas="false"`, and the spaces kept in `<m>`, `<me>` and
   `<md>`. Only a `<text>`'s value is checked exactly, through `references`.
-- LISTS-2.6: a case's `click` names a component, so it can't click a list entry as it is drawn.
+- LISTS-2.6: a step clicks an entry drawn in a graph by its place there (`g/point[2]`), but none that is a
+  math, an interval or a vector, nor any drawn outside a graph.

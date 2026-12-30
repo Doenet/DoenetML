@@ -156,9 +156,8 @@ type SentStep = Exclude<ComponentStep, { do: Resize }>;
  * `numberClicked`, `labelClicked`, `imageClicked`. A line's renderer
  * sends `switchLine` first only when the line is `switchable`, which only
  * an `<equilibriumLine>` is, so a `<line>`'s click is `lineClicked`
- * alone. The cells
- * prototype's renderers send no click for a shape yet (#3346): the step
- * sends the JavaScript renderer's action there too, as it does a point's. */
+ * alone. The cells prototype's renderers send the same names
+ * (`sendClicked`, `_click-target.tsx`). */
 function clickAction(componentType: string): string {
     switch (componentType) {
         case "updateValue":
