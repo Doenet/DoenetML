@@ -995,6 +995,26 @@ impl Reader<'_> {
         if let Some(a) = given {
             record.children = self.given_children(ar, t, given_scope, a, planned_as)?;
         }
+        // A value tag's `initialValue` is its content, which planning
+        // holds once made (COPIES-1.7, #3244); with content, `copy` or
+        // `extend`, which give the value too, an error.
+        if let Some(a) = self.dast.attr(node, "initialValue")
+            && planned_as
+                .def()
+                .attributes
+                .iter()
+                .any(|d| d.name == "initialValue")
+        {
+            if !matches!(record.children.content, Content::Absent)
+                || self.dast.extend_attr_count(node) > 0
+            {
+                return Err(Error::Banned(format!(
+                    "a <{}> with initialValue and also content, copy or extend: each gives its value; write one",
+                    self.dast.str(node)
+                )));
+            }
+            record.children = self.given_children(ar, t, scope, a, planned_as)?;
+        }
         Ok(record)
     }
 

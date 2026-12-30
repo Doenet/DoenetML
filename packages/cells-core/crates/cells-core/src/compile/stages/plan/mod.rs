@@ -1131,6 +1131,9 @@ impl<'a> Planning<'a> {
         {
             self.seed_what_reads(t, e, p);
         }
+        if r.is_ok() {
+            self.seed_initial_value(t, e);
+        }
         // A copy of a value in error, writing nothing of its own, is
         // missing, not a box: it shows the blank, and the error is reported
         // once, at its cause (DIAGNOSTICS-2.5, VALUES-1.2, #3668). It

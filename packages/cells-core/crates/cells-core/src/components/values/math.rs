@@ -123,6 +123,9 @@ component! {
         anchor: [anchorX, anchorY],
     }
     attributes {
+        // Its first value, read once when it is made and then its own
+        // (COPIES-1.7, #3244): parsed as its content would be.
+        initialValue: Written,
         expand: On,
         // `full` (bare, `true`), `none` (`false`), or a level short of
         // full (`numbers`, ADR 0095); one reference, followed as the
