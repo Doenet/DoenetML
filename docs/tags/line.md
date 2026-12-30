@@ -243,9 +243,9 @@ expect:
 
 ### line.parallel-perpendicular: `parallelTo` and `perpendicularTo` give the direction
 
-**Statement.** `parallelTo` or `perpendicularTo`, a line or a vector, gives a line's direction:
-the line through its point (the origin when none is written) parallel or perpendicular to it. It
-follows the line or vector it names.
+**Statement.** `parallelTo` or `perpendicularTo`, a line, a segment, a ray or a vector, gives a line's
+direction: the line through its point (the origin when none is written) parallel or perpendicular to it.
+It follows what it names.
 
 ```yaml case
 # Pinning: where the second point is drawn (one unit along the line, to the right) isn't decided
@@ -277,6 +277,21 @@ steps:
           references:
               - { ref: $p.slope, value: 0.5 }
               - { ref: $q.slope, value: -2 }
+```
+
+```yaml case
+name: parallel and perpendicular to a ray, and parallel to a segment
+doenetML: <graph><ray name="r" endpoint="(0,0)" through="(1,2)"/><line name="a" through="(1,2)" parallelTo="$r"/><line name="b" through="(1,2)" perpendicularTo="$r"/><lineSegment name="s" endpoints="(0,0) (1,3)"/><line name="c" parallelTo="$s"/></graph>
+expect: { references: [{ ref: $a.slope, value: 2 }, { ref: $b.slope, value: -0.5 }, { ref: $c.slope, value: 3 }] }
+expectedFailures:
+    cells:
+        ref: "#5794"
+        reason: "a ray gives no direction"
+        fails:
+            - 'after the load: $a.slope is'
+            - 'after the load: $b.slope is'
+            - 'after the load: unexpected warning doenet-w0203 at "$r"'
+            - 'after the load: unexpected warning doenet-w0203 at "$r"'
 ```
 
 ### line.overspecified: what two points leave unused is ignored, with a warning
@@ -1704,4 +1719,139 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "<line name=\"l\">y = $a x</line>"'
+```
+
+### line.drag-point: a point that is one of a line's points, dragged, moves that point and may turn the line
+
+**Statement.** A point extending one of a line's points (`<point extend="$l.points[1]"/>`) is that point (REFERENCES-1.4),
+so dragging it moves the point the line is drawn through, in every graph the line or an extend of it is drawn in. Of a line drawn
+through points, written or not (line.defaults), it moves that point alone, and the other holds. Of a line that has a `slope`, a
+`parallelTo` or a `perpendicularTo`, its first point moves the line without turning it, and its second turns it about
+the first. What the line is written from takes the change (INTERACTION-1.2): a point or a math in `through`, a `slope`
+(`Infinity` for a vertical line, line.properties), or the line, segment or vector in `parallelTo` or `perpendicularTo`,
+which turns so that it still gives the line's direction.
+
+```yaml case
+name: a line through points turns about the point that isn't dragged, in each graph, and what it is written from moves
+principle: [INTERACTION-1.2, REFERENCES-1.4]
+doenetML: |
+    <setup><math name="m">(4,7)</math><math name="u">1</math><math name="v">2</math></setup>
+    <graph name="g"><point name="A">(1,2)</point><line name="l" through="$A $m"/><point name="p1" extend="$l.points[1]"/><point name="p2" extend="$l.points[2]"/><line name="k" through="($u,$v) (4,7)"/><point name="q1" extend="$k.points[1]"/><point name="q2" extend="$k.points[2]"/></graph>
+    <graph name="h"><line name="l2" extend="$g.l"/><point name="r1" extend="$l2.points[1]"/><point name="r2" extend="$l2.points[2]"/></graph>
+    <p name="p">$l.points|$l2.points|$A|$m</p><p name="q">$k.points|$u $v</p>
+expect: { showsOf: [{ name: p, shows: "(1,2), (4,7)|(1,2), (4,7)|(1,2)|(4,7)" }, { name: q, shows: "(1,2), (4,7)|1 2" }] }
+steps:
+    - { do: drag, name: p1, to: [5, 6], expect: { showsOf: [{ name: p, shows: "(5,6), (4,7)|(5,6), (4,7)|(5,6)|(4,7)" }], references: [{ ref: $l.slope, value: -1 }] } }
+    - { do: drag, name: r2, to: [5, 9], expect: { showsOf: [{ name: p, shows: "(5,6), (5,9)|(5,6), (5,9)|(5,6)|(5,9)" }], references: [{ ref: $l2.slope, value: .inf }] } }
+    - { do: drag, name: r1, to: [3, 5], expect: { showsOf: [{ name: p, shows: "(3,5), (5,9)|(3,5), (5,9)|(3,5)|(5,9)" }], references: [{ ref: $l.slope, value: 2 }] } }
+    - { do: drag, name: q1, to: [0, 3], expect: { showsOf: [{ name: q, shows: "(0,3), (4,7)|0 3" }] } }
+    - { do: drag, name: q2, to: [2, 3], expect: { showsOf: [{ name: q, shows: "(0,3), (2,3)|0 3" }], references: [{ ref: $k.slope, value: 0 }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "(3,5), (5,9)|(3,5), (5,9)|(3,5)|(5,9)" }, { name: q, shows: "(0,3), (2,3)|0 3" }] } }
+```
+
+```yaml case
+name: points a line has without their being written move alone too, onto each other and apart
+principle: INTERACTION-1.2
+doenetML: |
+    <graph><line name="l"/><point name="p1" extend="$l.points[1]"/><point name="p2" extend="$l.points[2]"/><point name="O">(0,0)</point><line name="k" through="$O"/><point name="q1" extend="$k.points[1]"/><point name="q2" extend="$k.points[2]"/></graph>
+    <p name="p">$l.points</p><p name="q">$k.points|$O</p>
+expect:
+    showsOf: [{ name: p, shows: "(1,0), (0,0)" }, { name: q, shows: "(0,0), (0,0)|(0,0)" }]
+    diagnostics: &i [{ level: info, marks: 'through="$O"' }]
+steps:
+    - { do: drag, name: p1, to: [5, 6], expect: { showsOf: [{ name: p, shows: "(5,6), (0,0)" }], references: [{ ref: $l.slope, value: 1.2 }], diagnostics: *i } }
+    - { do: drag, name: p2, to: [5, 6], expect: { showsOf: [{ name: p, shows: "(5,6), (5,6)" }], diagnostics: *i } }
+    - { do: drag, name: p2, to: [5, 1], expect: { showsOf: [{ name: p, shows: "(5,6), (5,1)" }], references: [{ ref: $l.slope, value: .inf }], diagnostics: *i } }
+    - { do: drag, name: q2, to: [2, 6], expect: { showsOf: [{ name: q, shows: "(0,0), (2,6)|(0,0)" }], references: [{ ref: $k.slope, value: 3 }], diagnostics: *i } }
+    - { do: drag, name: q1, to: [1, 4], expect: { showsOf: [{ name: q, shows: "(1,4), (2,6)|(1,4)" }], references: [{ ref: $k.slope, value: 2 }], diagnostics: *i } }
+expectedFailures:
+    js:
+        ref: "#4168, #4423"
+        reason: "no info at load, and the slope of a line going straight down is -Infinity"
+        fails:
+            - 'after the load: no info at "through=\"$O\""'
+            - 'after step 1 (drag): no info at "through=\"$O\""'
+            - 'after step 2 (drag): no info at "through=\"$O\""'
+            - 'after step 3 (drag): $l.slope is'
+            - 'after step 3 (drag): no info at "through=\"$O\""'
+            - 'after step 4 (drag): no info at "through=\"$O\""'
+            - 'after step 5 (drag): no info at "through=\"$O\""'
+    cells:
+        ref: "#4168"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'after the load: no info at "through=\"$O\""'
+            - 'after step 1 (drag): no info at "through=\"$O\""'
+            - 'after step 2 (drag): no info at "through=\"$O\""'
+            - 'after step 3 (drag): no info at "through=\"$O\""'
+            - 'after step 4 (drag): no info at "through=\"$O\""'
+            - 'after step 5 (drag): no info at "through=\"$O\""'
+```
+
+```yaml case
+name: a line with a slope moves by its first point and turns by its second, which the slope takes
+principle: INTERACTION-1.2
+doenetML: |
+    <setup><number name="s">0</number></setup><graph><point name="A">(1,2)</point><line name="l" through="$A" slope="$s"/><point name="p1" extend="$l.points[1]"/><point name="p2" extend="$l.points[2]"/><line name="k" slope="1"/><point name="q1" extend="$k.points[1]"/><point name="q2" extend="$k.points[2]"/></graph>
+    <p name="p">$l.points|$A|$s</p><p name="q">$k.points[1]</p>
+expect: { showsOf: [{ name: p, shows: "(1,2), (2,2)|(1,2)|0" }, { name: q, shows: "(0,0)" }] }
+steps:
+    - { do: drag, name: p1, to: [5, 6], expect: { showsOf: [{ name: p, shows: "(5,6), (6,6)|(5,6)|0" }] } }
+    - { do: drag, name: p2, to: [7, 10], expect: { showsOf: [{ name: p, shows: "(5,6), (7,10)|(5,6)|2" }] } }
+    - { do: drag, name: p1, to: [0, 0], expect: { showsOf: [{ name: p, shows: "(0,0), (2,4)|(0,0)|2" }] } }
+    - { do: drag, name: p2, to: [0, 3], expect: { references: [{ ref: $l.slope, value: .inf }, { ref: "$l.points[2]", value: "(0,3)" }, { ref: $s, value: .inf }] } }
+    - { do: drag, name: q1, to: [2, 1], expect: { showsOf: [{ name: q, shows: "(2,1)" }], references: [{ ref: $k.slope, value: 1 }] } }
+    - { do: drag, name: q2, to: [4, 2], expect: { showsOf: [{ name: q, shows: "(2,1)" }], references: [{ ref: $k.slope, value: 0.5 }] } }
+    - { do: reload, expect: { showsOf: [{ name: q, shows: "(2,1)" }], references: [{ ref: "$k.points[2]", value: "(4,2)" }, { ref: "$l.points[2]", value: "(0,3)" }] } }
+```
+
+```yaml case
+name: a line with a parallelTo or a perpendicularTo moves by its first point, and turns what gives its direction by its second
+principle: INTERACTION-1.2
+doenetML: |
+    <graph>
+      <point name="B">(3,4)</point><line name="a" through="(0,0) $B"/><line name="l" through="(1,2)" parallelTo="$a"/><point name="p1" extend="$l.points[1]"/><point name="p2" extend="$l.points[2]"/>
+      <lineSegment name="c" endpoints="(0,0) (1,2)"/><line name="m" through="(1,2)" perpendicularTo="$c"/><point name="q2" extend="$m.points[2]"/>
+      <vector name="d" head="(1,3)"/><line name="n" perpendicularTo="$d"/><point name="r2" extend="$n.points[2]"/>
+      <point name="E">(1,2)</point><line name="o" parallelTo="($E.x,$E.y)"/><point name="t2" extend="$o.points[2]"/>
+    </graph>
+expect: { references: [{ ref: $l.slope, value: "4/3" }, { ref: $m.slope, value: -0.5 }, { ref: $n.slope, value: "-1/3" }, { ref: $o.slope, value: 2 }] }
+steps:
+    - { do: drag, name: p1, to: [5, 6], expect: { references: [{ ref: "$l.points[1]", value: "(5,6)" }, { ref: $l.slope, value: "4/3" }, { ref: $B, value: "(3,4)" }] } }
+    - { do: drag, name: p2, to: [7, 7], expect: { references: [{ ref: "$l.points[1]", value: "(5,6)" }, { ref: "$l.points[2]", value: "(7,7)" }, { ref: $l.slope, value: 0.5 }, { ref: $a.slope, value: 0.5 }] } }
+    - { do: drag, name: B, to: [2, 6], expect: { references: [{ ref: "$l.points[1]", value: "(5,6)" }, { ref: $l.slope, value: 3 }] } }
+    - { do: drag, name: q2, to: [3, 6], expect: { references: [{ ref: $m.slope, value: 2 }, { ref: $c.slope, value: -0.5 }] } }
+    - { do: drag, name: r2, to: [1, 2], expect: { references: [{ ref: $n.slope, value: 2 }, { ref: "$d.y/$d.x", value: -0.5 }] } }
+    - { do: drag, name: t2, to: [2, 2], expect: { references: [{ ref: $o.slope, value: 1 }] } }
+```
+
+```yaml case
+name: a line made from another's points or equation follows a point of the other that is dragged
+principle: PROPERTIES-1.1
+doenetML: |
+    <graph><line name="l" through="(1,2) (3,6)"/><point name="p1" extend="$l.points[1]"/></graph>
+    <graph><line name="a" through="$l.points"/><point name="q2" extend="$a.points[2]"/><line name="b" equation="$l.equation"/></graph>
+    <p name="p">$a.points|$l.points</p>
+expect: { showsOf: [{ name: p, shows: "(1,2), (3,6)|(1,2), (3,6)" }], references: [{ ref: $b.slope, value: 2 }] }
+steps:
+    - { do: drag, name: p1, to: [2, 3], expect: { showsOf: [{ name: p, shows: "(2,3), (3,6)|(2,3), (3,6)" }], references: [{ ref: $b.slope, value: 3 }] } }
+    - { do: drag, name: q2, to: [4, 4], expect: { showsOf: [{ name: p, shows: "(2,3), (4,4)|(2,3), (4,4)" }], references: [{ ref: $b.slope, value: 0.5 }] } }
+```
+
+```yaml case
+name: a line whose equation is written from another's coefficients follows a point of the other that is dragged
+principle: PROPERTIES-1.1
+doenetML: |
+    <graph><line name="l" through="(1,2) (3,6)"/><point name="p1" extend="$l.points[1]"/></graph>
+    <graph><line name="c" variables="u v" equation="$l.coeffVar1 u + $l.coeffVar2 v + $l.coeff0 = 0"/></graph>
+expect: { references: [{ ref: $c.slope, value: 2 }, { ref: $c.yIntercept, value: 0 }] }
+steps:
+    - { do: drag, name: p1, to: [2, 3], expect: { references: [{ ref: $c.slope, value: 3 }, { ref: $c.yIntercept, value: -3 }] } }
+expectedFailures:
+    cells:
+        ref: "#5795"
+        reason: "a warning that a drag of the line could not be taken"
+        fails:
+            - 'after the load: unexpected warning cells-request-reaches-its-source-twice at "<line name=\"c\" variables=\"u v\" equation=\"$l.coeffVar1 u + $l.coeffVar2 v + $l.coeff0 = 0\"/>"'
+            - 'after step 1 (drag): unexpected warning cells-request-reaches-its-source-twice at "<line name=\"c\" variables=\"u v\" equation=\"$l.coeffVar1 u + $l.coeffVar2 v + $l.coeff0 = 0\"/>"'
 ```
