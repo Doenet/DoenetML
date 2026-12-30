@@ -179,13 +179,6 @@ expect:
     showsOf: [{ name: a, shows: Hello }, { name: q, shows: Hello }]
     diagnostics:
         - { level: error, marks: NAME="b", quotes: [NAME, name], code: doenet-e0004 }
-expectedFailures:
-    cells:
-        ref: "#5094"
-        reason: "the error is at name=\"a\""
-        fails:
-            - 'after the load: no error at "NAME=\"b\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "NAME=\"b\""'
 ```
 
 ```yaml case

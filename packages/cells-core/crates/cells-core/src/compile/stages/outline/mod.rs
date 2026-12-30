@@ -1624,6 +1624,18 @@ impl<'a> Outlining<'a> {
                                 .case_member_nodes(&component_type.def().children, n)
                                 .is_some()
                             || self.named_owned(component_type, n)
+                            // A tag no type has, or a reference, written in
+                            // one that takes no content (`<hr><foo/></hr>`,
+                            // `<hr>$nope</hr>`): checked all the same, an
+                            // error with its box where it is one
+                            // (DIAGNOSTICS-2.1, #5758). Neither is drawn.
+                            || (component_type.def().children.kind
+                                == crate::components::ChildrenKind::None
+                                && !component_type.def().flags.shows_source
+                                && !component_type.def().flags.source_content
+                                && (d.kind(n) == NodeKind::Element
+                                    && ComponentType::from_tag(d.str(n)).is_none()
+                                    || d.kind(n) == NodeKind::Macro))
                     })
                     .chain(self.named_in_members(component_type, el))
                     .collect();
@@ -1636,6 +1648,11 @@ impl<'a> Outlining<'a> {
                     let mut kids =
                         self.add_children(t, Some(e), child_scope, &presentational, false);
                     let mut values = self.value_kids(t, component_type, el, &kids);
+                    // A reference written in one that takes no content
+                    // (`<hr>$n</hr>`): checked, never drawn (#5758).
+                    if component_type.def().children.kind == crate::components::ChildrenKind::None {
+                        kids.retain(|k| !matches!(k, Child::Macro(_)));
+                    }
                     // A named member it reads (`named_in_owner`): never
                     // drawn.
                     values.extend(
