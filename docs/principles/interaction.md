@@ -5916,6 +5916,15 @@ A list's items in brackets are coordinates of the tuple too (LISTS-2.9): each it
 coordinate, as `$a` does in `($a, x)`, and an empty list takes none. An entry with another count
 than the tuple has snaps back whole (INTERACTION-2.2).
 
+A text whose whole content is one list, written there or a reference to one (`<text>$l</text>`), is
+set as a whole, as a list is (INTERACTION-1.7, ACTIONS-1.4). What is typed is split at its commas
+outside brackets, and each item takes its part. An entry of another count snaps back whole, also where
+the list has its own entries, though an input bound to that list itself can change their number. So
+does an entry where any item can't take its part: a `fixed` item, one whose value doesn't run backward
+(INTERACTION-2.2), or one that can't hold what is typed for it (`5, a` for a list of numbers). Unlike in a tuple, no part is written alone. An input
+bound to a text that the DoenetML shows can never take an entry, as with a `fixed` item, has the
+warning of a binding that can never write (INTERACTION-1.1).
+
 A drag gives decimals, and what it sets back in a math or a math input is a decimal too: with `2$a`
 a point's x, a drag to x = 5 sets `a` to `2.5`, not `5/2`. Typing keeps the kind of number typed: in
 an input bound to `2$a`, or to that point's x, `5` sets `a` to `5/2`, `1/3` to `1/6`, and `2.5` to
@@ -5936,12 +5945,14 @@ an input bound to `2$a`, or to that point's x, `5` sets `a` to `5/2`, `1/3` to `
 **Exceptions.** What doesn't run backward: INTERACTION-2.2. An operator that snaps its value:
 INTERACTION-2.3.
 
-**Related.** INTERACTION-1.2, INTERACTION-2.2, INTERACTION-2.3, LISTS-2.9.
+**Related.** INTERACTION-1.2, INTERACTION-1.7, INTERACTION-2.2, INTERACTION-2.3, ACTIONS-1.4, LISTS-2.9.
 
 **Status.** Known violations: #4351 (the JavaScript core: a drag back through a product writes a
 fraction in a math or a math input), #5597 (the cells core: typing beside a LaTeX command, such as a
 `\frac`, in a tuple snaps back), #5607 (the JavaScript core: an entry of more coordinates than the
-tuple has is written). Open: whether a text that holds a list takes a change (#5598).
+tuple has is written), #5598 (both cores: what is typed for a text that holds a list).
+Open: whether a text that is a list of one text takes an entry with a comma whole, as both
+cores do, or refuses it as one of another count.
 
 **Cases.**
 
@@ -6866,6 +6877,84 @@ expectedFailures:
             - "after step 2 (typeMath): shows"
 ```
 
+```yaml case
+name: what is typed for a text that is a list goes to what each item is written from, through a reload
+doenetML: |
+    <text name="x">a</text><list name="l" type="text">$x <text name="y">b</text></list><text name="t">$l</text><textInput name="ti">$t</textInput><p name="p">$x|$y|$l|$t</p>
+expect: { showsOf: [{ name: p, shows: "a|b|a, b|a, b" }] }
+steps:
+    - { do: typeText, name: ti, value: "d, e", expect: { showsOf: [{ name: p, shows: "d|e|d, e|d, e" }, { name: ti, shows: "[d, e]" }] } }
+    - { do: typeText, name: ti, value: "g", expect: { showsOf: [{ name: p, shows: "d|e|d, e|d, e" }, { name: ti, shows: "[d, e]" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "d|e|d, e|d, e" }] } }
+expectedFailures:
+    cells:
+        ref: "#5598"
+        reason: "every entry snaps back"
+        fails:
+            - 'after step 1 (typeText): p shows'
+            - 'after step 1 (typeText): ti shows'
+            - 'after step 2 (typeText): p shows'
+            - 'after step 2 (typeText): ti shows'
+            - 'after step 3 (reload): p shows'
+```
+
+```yaml case
+name: a text that is a list with a fixed item takes no entry, whole or in part, with a warning at an input bound to it
+principle: [INTERACTION-1.7, ACTIONS-1.4, INTERACTION-1.1]
+doenetML: |
+    <text name="x">a</text><list name="l" type="text">$x <text fixed>c</text></list><text name="t">$l</text><textInput name="ti">$t</textInput><textInput name="free">$x</textInput><p name="p">$x|$l|$t</p>
+expect:
+    showsOf: [{ name: p, shows: "a|a, c|a, c" }]
+    diagnostics: [{ level: warning, marks: <textInput name="ti">$t</textInput> }]
+steps:
+    - { do: typeText, name: ti, value: "d, e", expect: { showsOf: [{ name: p, shows: "a|a, c|a, c" }, { name: ti, shows: "[a, c]" }] } }
+    - { do: typeText, name: ti, value: "d, c", expect: { showsOf: [{ name: p, shows: "a|a, c|a, c" }, { name: ti, shows: "[a, c]" }] } }
+    - { do: typeText, name: free, value: "g", expect: { showsOf: [{ name: p, shows: "g|g, c|g, c" }, { name: ti, shows: "[g, c]" }] } }
+expectedFailures:
+    js:
+        ref: "#5598, #3178"
+        reason: "the entry is written to the item that isn't fixed, and there is no warning at the binding"
+        fails:
+            - 'no warning at "<textInput name=\"ti\">$t</textInput>"'
+            - 'after step 1 (typeText): p shows'
+            - 'after step 1 (typeText): ti shows'
+            - 'after step 2 (typeText): p shows'
+            - 'after step 2 (typeText): ti shows'
+    cells:
+        ref: "#3178"
+        reason: "no warning at a binding that can never write"
+        fails:
+            - 'no warning at "<textInput name=\"ti\">$t</textInput>"'
+```
+
+```yaml case
+name: what is typed for a text that is a list of maths or of numbers goes to each item, as it goes to the one math or number a text holds, and snaps back whole when a number can't hold its part
+doenetML: |
+    <list name="l">x y</list><text name="t">$l</text><textInput name="ti">$t</textInput><list name="n" type="number">1 2</list><text name="u">$n</text><textInput name="ui">$u</textInput>
+    <math name="m">x</math><text name="v">$m</text><textInput name="vi">$v</textInput><p name="p">$l|$n|$m</p>
+expect: { showsOf: [{ name: p, shows: "x, y|1, 2|x" }] }
+steps:
+    - { do: typeText, name: vi, value: z^2, expect: { showsOf: [{ name: p, shows: "x, y|1, 2|z^{2}" }] } }
+    - { do: typeText, name: ti, value: "z^2, 3", expect: { showsOf: [{ name: p, shows: "z^{2}, 3|1, 2|z^{2}" }] } }
+    - { do: typeText, name: ui, value: "5, 7", expect: { showsOf: [{ name: p, shows: "z^{2}, 3|5, 7|z^{2}" }] } }
+    - { do: typeText, name: ui, value: "8, a", expect: { showsOf: [{ name: p, shows: "z^{2}, 3|5, 7|z^{2}" }] } }
+expectedFailures:
+    js:
+        ref: "#5598"
+        reason: "an entry for a list of maths or numbers snaps back"
+        fails:
+            - 'after step 2 (typeText): p shows'
+            - 'after step 3 (typeText): p shows'
+            - 'after step 4 (typeText): p shows'
+    cells:
+        ref: "#5598"
+        reason: "every entry for a list snaps back"
+        fails:
+            - 'after step 2 (typeText): p shows'
+            - 'after step 3 (typeText): p shows'
+            - 'after step 4 (typeText): p shows'
+```
+
 ### INTERACTION-2.2: what doesn't run backward snaps back
 
 **Rule.** A formula that isn't one changeable value through `+ − × ÷` by constants (`$n^2`,
@@ -6877,8 +6966,8 @@ binding to one of these is a warning (INTERACTION-1.1).
   `$b or false`, `true implies $b`, `$b implies false`). The same holds for the tags (`<not>`,
   `<xor>`, …). Two changeable values (`$a xor $b`), or a comparison of numbers (`$x > 3`), never run
   backward.
-- **A `<text>` runs backward only when it is one value as written:** `<text>Hello $t</text>` takes
-  no change.
+- **A `<text>` runs backward only when it is one value as written, or one list
+  (INTERACTION-1.3):** `<text>Hello $t</text>` and `<text>Hello $l</text>` take no change.
 
 **Examples.**
 | Written | Result |
@@ -6892,7 +6981,8 @@ binding to one of these is a warning (INTERACTION-1.1).
 | `<math name="n">3</math><math name="t" simplify>$n(3,4)</math><mathInput name="mi" bindValueTo="$t"/>` | shows `3 (9, 12) [(9, 12)]`, a warning at the `<mathInput>` quoting `$t`. Type `(6,8)` in `mi`: the same |
 | `<math name="u">1</math><math name="c" fixed>-2</math><graph><point name="P" x="$u+$c" y="0"/></graph>` | shows `1 -2 [graph]`, `P` at (-1, 0). Drag `P` to (5, 0): `7 -2 [graph]`, `P` at (5, 0): `c` is fixed, so `u` is the one changeable value |
 
-**Exceptions.** A tuple writes the coordinates that run backward: INTERACTION-1.3.
+**Exceptions.** A tuple writes the coordinates that run backward: INTERACTION-1.3. A text that is one
+list is set as a whole: INTERACTION-1.3, INTERACTION-1.7.
 
 **Why.** A change that could land in more than one way (`$a+$b`, `$a xor $b`), or in none, would
 guess; snapping back shows the reader the value didn't change. A boolean that reduces to `$b` or

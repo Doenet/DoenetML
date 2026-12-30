@@ -546,8 +546,9 @@ The features of the case format a row may name, as `open: needs a format feature
 - `a step that switches an endpoint`: a reader's click that opens or closes an `<endpoint>` written
   with `switchable`, which its `open` reports.
 - `statistics over draws`: a check of how values drawn at random are distributed, over many
-  variants or many draws, which a case can't make: it checks only that each draw is one the
-  statement allows.
+  variants or many draws. A case can count how often a pick comes up among a few hundred
+  selections of one document, within a range that chance leaves less than once in 100,000
+  (CHOICES-2.4); the rows that still name this wait to be screened again, or need more draws.
 - `a drag of one vertex of a polygon or an endpoint of a segment`: a drag step that moves one
   vertex of a `<polygon>` or `<polyline>`, or one endpoint of a `<lineSegment>`. The `drag` step
   now has it (`part` a vertex's number, from 1); it stays listed while screening records name it,
