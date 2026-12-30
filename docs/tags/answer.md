@@ -5107,29 +5107,39 @@ doenetML: |
     <answer name="a4"><award><when>true</when></award></answer>
     <p>$a1.creditAchieved $a2.creditAchieved $a3.creditAchieved $a4.creditAchieved</p>
 expect:
-    shows: "true true [answer] [answer] [answer] [answer] 0 0 0 0"
+    shows: "true true ⟦⟧ [answer] [answer] [answer] [answer] 0 0 0 0"
     diagnostics:
-        - { level: warning, marks: $z }
+        - { level: error, marks: $z }
         - { level: warning, marks: credit="$z" }
 steps:
-    - { do: submit, name: a1, expect: { diagnostics: [{ level: warning, marks: $z }, { level: warning, marks: credit="$z" }] } }
-    - { do: submit, name: a2, expect: { diagnostics: [{ level: warning, marks: $z }, { level: warning, marks: credit="$z" }] } }
-    - { do: submit, name: a3, expect: { diagnostics: [{ level: warning, marks: $z }, { level: warning, marks: credit="$z" }] } }
+    - { do: submit, name: a1, expect: { diagnostics: [{ level: error, marks: $z }, { level: warning, marks: credit="$z" }] } }
+    - { do: submit, name: a2, expect: { diagnostics: [{ level: error, marks: $z }, { level: warning, marks: credit="$z" }] } }
+    - { do: submit, name: a3, expect: { diagnostics: [{ level: error, marks: $z }, { level: warning, marks: credit="$z" }] } }
     - do: submit
       name: a4
       expect:
-          shows: "true true [answer] [answer] [answer] [answer] 0 1 1 1"
+          shows: "true true ⟦⟧ [answer] [answer] [answer] [answer] 0 1 1 1"
           diagnostics:
-              - { level: warning, marks: $z }
+              - { level: error, marks: $z }
               - { level: warning, marks: credit="$z" }
 expectedFailures:
     js:
-        ref: "#3733"
-        reason: "no warning at a blank credit; the type-mix warning marks the whole <boolean> (#3210)"
+        ref: "#3311, #3733"
+        reason: "a warning, with no error box; no warning at a blank credit; the type-mix warning marks the whole <boolean> (#3210)"
         fails:
-            - 'no warning at "$z'
-            - 'no warning at "credit=\"$z\"'
-            - 'unexpected warning doenet-w0203 at "<boolean name=\"bm\">not $z</boolean>'
+            - 'after the load: shows'
+            - 'no error at "$z"'
+            - 'no warning at "credit=\"$z\""'
+            - 'unexpected warning doenet-w0203 at "<boolean name=\"bm\">not $z</boolean>"'
+            - 'after step 4 (submit): shows'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$z"'
+            - 'unexpected warning doenet-w0203 at "$z"'
+            - 'after step 4 (submit): shows'
 ```
 
 ## C. Responses and submission
@@ -5648,9 +5658,9 @@ kind of value, through a submission and a reload: a `<label>` is its text, a mat
 angle its angle, a subset of the reals its subset, a point its coordinates. A `<mathInput list>` or
 a `<choiceInput selectMultiple>` is one response holding a list (ANSWERS-1.2), and so is a
 `<list>`, a `<sequence>`, or a property that is a list, named by a reference (`$l`, `$pl.vertices`)
-or written there: it counts once in `$a.numResponses`, not once for each entry, and when it is
-the only response, `$a.submittedResponse` is the whole list. Each component a `<repeat>` written
-there makes is a response of its own.
+or written there. It counts once in `$a.numResponses`, not once for each entry, and also while it is
+empty (VALUES-1.7). When it is the only response, `$a.submittedResponse` is the whole list. Each
+component a `<repeat>` written there makes is a response of its own.
 
 ```yaml case
 name: an input a repeat in the answer makes is a response, through its iteration
@@ -5947,6 +5957,29 @@ expectedFailures:
             - 'unexpected error  at "$b.submittedResponse"'
             - "after step 1 (submit): q shows"
             - "after step 2 (submit): q shows"
+```
+
+```yaml case
+name: an empty list is one response, before it fills and after
+principle: [VALUES-1.7, ANSWERS-1.2]
+doenetML: |
+    <list name="l"/><updateValue name="u" target="$l" newValue="5 6"/>
+    <answer name="a"><award><when>true</when></award><considerAsResponses>$l</considerAsResponses></answer>
+    <p name="p">$a.numResponses|$a.submittedResponse</p>
+expect: { showsOf: [{ name: p, shows: "1|＿" }] }
+steps:
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "1|" }] } }
+    - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "1|" }] } }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "1|5, 6" }] } }
+expectedFailures:
+    js:
+        ref: "#5663"
+        reason: "each entry is a response of its own, so an empty list is none"
+        fails:
+            - "after the load: p shows"
+            - "after step 1 (submit): p shows"
+            - "after step 2 (click): p shows"
+            - "after step 3 (submit): p shows"
 ```
 
 ### answer.for-answer: an input written elsewhere with `forAnswer` is one of the answer's responses

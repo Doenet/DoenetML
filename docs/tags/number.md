@@ -617,17 +617,27 @@ name: convertBoolean of false is as if it weren't written
 principle: VALUES-1.4
 doenetML: <setup><boolean name="b">true</boolean></setup><p name="p"><number convertBoolean="false">$b</number>|<number name="a">2</number>|<number name="f" convertBoolean="false">$a+5</number></p><mathInput name="mi">$f</mathInput>
 expect:
-    showsOf: [{ name: p, shows: "＿|2|7" }]
-    diagnostics: [{ level: warning, marks: $b, code: doenet-w0203 }]
+    showsOf: [{ name: p, shows: "＿ ⟦⟧|2|7" }]
+    diagnostics: [{ level: error, marks: $b }]
 steps:
-    - { do: typeMath, name: mi, value: "10", expect: { showsOf: [{ name: p, shows: "＿|5|10" }], diagnostics: [{ level: warning, marks: $b, code: doenet-w0203 }] } }
+    - { do: typeMath, name: mi, value: "10", expect: { showsOf: [{ name: p, shows: "＿ ⟦⟧|5|10" }], diagnostics: [{ level: error, marks: $b }] } }
 expectedFailures:
     js:
-        ref: "#3210"
-        reason: "a number computed from a blank is NaN"
+        ref: "#3311, #3210"
+        reason: "a warning, with no error box; a number computed from a blank is NaN"
         fails:
-            - "after the load: p shows"
-            - "after step 1 (typeMath): p shows"
+            - 'after the load: p shows'
+            - 'no error at "$b"'
+            - 'unexpected warning doenet-w0203 at "$b"'
+            - 'after step 1 (typeMath): p shows'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: p shows'
+            - 'no error at "$b"'
+            - 'unexpected warning doenet-w0203 at "$b"'
+            - 'after step 1 (typeMath): p shows'
 ```
 
 ## In a graph

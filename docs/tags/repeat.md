@@ -352,10 +352,10 @@ principle: VALUES-1.4
 name: a written type types every item though the load can't read the for
 doenetML: <group name="g"><boolean>true</boolean></group><collect name="c" from="$g"/><repeat for="$c" type="boolean" valueName="v"><p><number>$v+1</number></p></repeat><repeat for="$c" type="math" valueName="v"><sort>$v <text>hi</text></sort></repeat>
 expect:
-    shows: "true ⟦⟧ ⟦⟧"
+    shows: "true ⟦⟧ ⟦⟧ ⟦⟧"
     diagnostics:
         - { level: error, marks: <collect name="c" from="$g"/> }
-        - { level: warning, marks: $v, code: doenet-w0203 }
+        - { level: error, marks: $v }
         - {
               level: error,
               marks: <sort>$v <text>hi</text></sort>,
@@ -363,17 +363,20 @@ expect:
           }
 expectedFailures:
     js:
-        ref: "#3872, #2825"
-        reason: "a <collect> with no componentType is a warning, w0252, not an error, so it has no box; nor has the <sort>'s error, as the repeat has no iterations"
+        ref: "#3311, #3872, #2825"
+        reason: "a warning, with no error box; a <collect> with no componentType is a warning, w0252, not an error, so it has no box; nor has the <sort>'s error, as the repeat has no iterations"
         fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<collect name=\"c\" from=\"$g\"/>"'
-            - 'after the load: unexpected warning doenet-w0252 at "<collect name=\"c\" from=\"$g\"/>"'
+            - 'after the load: shows'
+            - 'no error at "<collect name=\"c\" from=\"$g\"/>"'
+            - 'no error at "$v"'
+            - 'unexpected warning doenet-w0252 at "<collect name=\"c\" from=\"$g\"/>"'
+            - 'unexpected warning doenet-w0203 at "$v"'
     cells:
-        ref: "#3826"
-        reason: "over a for in error the written type doesn't type the item, so there is no w0203 at $v"
+        ref: "#3311, #3826"
+        reason: "no error, and no error box; over a for in error the written type doesn't type the item, so there is no w0203 at $v"
         fails:
-            - 'after the load: no warning at "$v"'
+            - 'after the load: shows'
+            - 'no error at "$v"'
 ```
 
 ### repeat.for-error: a `for` in error makes no iterations
@@ -1692,7 +1695,7 @@ component, and the attribute is ignored (DIAGNOSTICS-2.8): what each iteration h
 name: in an award, isResponse designates each iteration
 doenetML: |
     <mathInput name="mi"/>
-    <answer name="a"><award><when><repeat isResponse for="1 2" valueName="v"><math>$v$mi</math></repeat> = (x, 2x)</when></award></answer>
+    <answer name="a"><award><when>(<repeat isResponse for="1 2" valueName="v"><math>$v$mi</math></repeat>) = (x, 2x)</when></award></answer>
     <p>$a.numSubmittedResponses</p>
 expect: { shows: "[] [answer] 0" }
 steps:

@@ -48,23 +48,25 @@ the change (#3620). An input bound to nothing keeps what the reader enters, star
   (INTERACTION-2.2), a property that never takes a change (`$m.latex`). The message quotes what was
   written and says why, and offers both ways forward: bind to something that can change, or make the
   input `disabled` or `fixed` to only show the value. There is no warning when the input itself is
-  `disabled` or `fixed`, written on it or inherited. A `<booleanInput>` bound to a type mix (a
-  `<number>` or a `<text>`, VALUES-1.4) can never write either, and its one warning is the type
-  mix's, at the reference (`$n`): there is no second warning at the input (#3623).
+  `disabled` or `fixed`, written on it or inherited. A `<booleanInput>` bound by its content to a
+  type mix (a `<number>` or a `<text>`, VALUES-1.4) can never write either, and its one diagnostic
+  is the type mix's error, at the reference (`$n`): there is no warning at the input (#3623).
 - **An edit applies or snaps back, never half.** An entry the value can take only in part (another
   dimension, INTERACTION-1.6; another count, INTERACTION-1.7) snaps back whole, with no diagnostic:
   the reader's entry decided it, not the DoenetML.
-- **A value refuses an entry it can't hold.** A `<number>` refuses an entry that isn't a number,
-  and so does an `<integer>`, and a `<boolean>` refuses a text that isn't one of its words (`true`
-  or `false` in any case, or their words in the document's language: [its spec](../tags/boolean.md)):
+- **A value refuses an entry it can't hold.** A `<number>` refuses an entry that isn't a number, and
+  so does an `<integer>`, and a `<boolean>` refuses a text that isn't one of its words (`true` or
+  `false` in any case, or their words in the document's language: [its spec](../tags/boolean.md)):
   the input snaps back, and nothing changes. A `<number>` or an `<integer>` refuses a blank entry
   too: a bound input writes a number or nothing. One entry of a list of numbers, `$l[2]`, refuses
   what a `<number>` does. There is no diagnostic: the reader's entry decided it. An `<integer>`
   takes a number that isn't an integer rounded to the nearest integer, as it rounds its content, and
   the input shows it rounded. An entry is read as the value's content would be written: a
   `<textInput>` bound to a number takes `2/4` as `0.5`, and refuses an entry that doesn't parse, and
-  one in LaTeX, which is a math input's notation (#3624). A `<booleanInput>` bound to a type mix (a
-  `<number>`, VALUES-1.4) can't write it, so checking it snaps back (#3623).
+  one in LaTeX, which is a math input's notation (#3624). A `<booleanInput>` bound by
+  its content to a type mix (`<booleanInput>$n</booleanInput>` of a `<number>`, VALUES-1.4) is bound
+  to a blank and can't write it, so checking it snaps back (#3623). A `bindValueTo` that is one is
+  read as not written, so the input is bound to nothing.
 - **A math takes any math.** A `<math>` holding a number takes `x` typed into an input bound to it.
   A point's coordinate is a math, so it takes an entry that isn't a number as that math: `b` typed
   into an input bound to `$P.x` makes the point `(b, 2)`.
@@ -1358,10 +1360,11 @@ expectedFailures:
 `<updateValue target="$l">` would with that value (ACTIONS-1.4): a list of its own entries takes
 any number of them; a list whose entries come from elsewhere takes the same number, writing each
 through to where it comes from; a list whose whole content is one list passes the entry to it. An
-entry the list can't take (another count where it is fixed, more than `maxNumber`, a `<sequence>`,
-even one written `fixed="false"`, a `<collect>`, `<sort>`, `<shuffle>` or `fixed` list) snaps back
-whole, with no diagnostic at the entry. A binding that the DoenetML shows can never take an entry gives,
-at load, the warning of a binding that can never write (INTERACTION-1.1): one to a `fixed` list, a
+entry the list can't take (for a list of numbers, one such as `4,,6` or `4,x,6`, with a blank or
+with something that isn't a number in it; another count where it is fixed, more than `maxNumber`, a
+`<sequence>`, even one written `fixed="false"`, a `<collect>`, `<sort>`, `<shuffle>` or `fixed` list)
+snaps back whole, with no diagnostic at the entry. A binding that the DoenetML shows can never take an
+entry gives, at load, the warning of a binding that can never write (INTERACTION-1.1): one to a `fixed` list, a
 `<sequence>` whose entries are fixed (INHERITANCE-2.3), a `<collect>`, a `<sort>` or a `<shuffle>`.
 A `<sequence fixed="false">` gives no warning, since an entry of it can be written on its own
 (INHERITANCE-2.3), though the list input's entry snaps back. Bound to one math, the input sees a
@@ -1380,7 +1383,8 @@ INTERACTION-1.6.
 
 **Related.** INTERACTION-1.1, ACTIONS-1.4, LISTS-2.5.
 
-**Status.** Known violations: #3178 (the warning at a binding that can never write isn't given).
+**Status.** Known violations: #3178 (the warning at a binding that can never write isn't given), #5688
+(the JavaScript core: a list of numbers takes a blank, or an entry that isn't a number, as `NaN`).
 
 **Cases.**
 
@@ -2000,6 +2004,30 @@ expectedFailures:
         fails:
             - "after step 3 (typeMath): shows"
             - "after step 4 (typeMath): shows"
+```
+
+```yaml case
+name: "a list of numbers refuses, whole, a list with a blank or with an entry that isn't a number"
+principle: INTERACTION-1.1
+doenetML: |
+    <p name="p"><list name="l" type="number">1 2 3</list> <mathInput name="mi" list>$l</mathInput></p>
+    <p name="q"><number name="a">1</number> <number name="b">2</number> <mathInput name="mr" list>$m</mathInput></p>
+    <setup><list name="m">$a $b</list></setup>
+expect: { showsOf: [{ name: p, shows: "1, 2, 3 [1, 2, 3]" }, { name: q, shows: "1 2 [1, 2]" }] }
+steps:
+    - { do: typeMath, name: mi, value: "4,,6", expect: { showsOf: [{ name: p, shows: "1, 2, 3 [1, 2, 3]" }] } }
+    - { do: typeMath, name: mi, value: "4,x,6", expect: { showsOf: [{ name: p, shows: "1, 2, 3 [1, 2, 3]" }] } }
+    - { do: typeMath, name: mi, value: "4,5", expect: { showsOf: [{ name: p, shows: "4, 5 [4, 5]" }] } }
+    - { do: typeMath, name: mr, value: "5,x", expect: { showsOf: [{ name: q, shows: "1 2 [1, 2]" }] } }
+    - { do: typeMath, name: mr, value: "5,6", expect: { showsOf: [{ name: q, shows: "5 6 [5, 6]" }] } }
+expectedFailures:
+    js:
+        ref: "#5688"
+        reason: "the entry becomes `NaN`"
+        fails:
+            - "after step 1 (typeMath): p shows"
+            - "after step 2 (typeMath): p shows"
+            - "after step 4 (typeMath): q shows"
 ```
 
 ### INTERACTION-1.6: a change never changes an object's dimension
