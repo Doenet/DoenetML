@@ -243,6 +243,12 @@ export type UnresolvedAttribute = {
      * `Copy.js`); a `copy` of it is given this instead (COPIES-1.1).
      */
     authoredChildren?: (UnflattenedComponent | string)[];
+    /**
+     * Whether it is a reference to a text in a boolean attribute that also
+     * takes words, passed on to the attribute component it becomes
+     * (`doenetAttributes.givenText`, `booleanNumberMixAtLoad.ts`).
+     */
+    givenText?: boolean;
     position?: Position;
     sourceDoc?: number;
     ignoreFixed?: boolean;

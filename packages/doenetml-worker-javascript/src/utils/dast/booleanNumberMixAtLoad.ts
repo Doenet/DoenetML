@@ -1790,7 +1790,9 @@ export function checkBooleanNumberMixAtLoad({
                 componentClass.returnChildGroups ===
                 booleanClass?.returnChildGroups
             ) {
-                if (!isWordOfAttribute(component, owner, attributeName)) {
+                if (isWordOfAttribute(component, owner, attributeName)) {
+                    component.doenetAttributes.givenText = true;
+                } else {
                     checkLogic(
                         component,
                         fallback,
@@ -2016,6 +2018,9 @@ export function checkBooleanNumberMixAtLoad({
             visit(stand, owner, name, undefined, true);
             // content all literal is made one new blank
             written.children = stand.children;
+            if (stand.doenetAttributes?.givenText) {
+                written.givenText = true;
+            }
         }
     }
 
@@ -2092,7 +2097,8 @@ export function checkBooleanNumberMixAtLoad({
      * Whether `component`, the attribute component of `owner`'s
      * `attributeName`, is one text (`displayXAxis="$t"`) in a boolean
      * attribute that also takes words (it has `validValues`): it may be one of
-     * them, so it isn't a type mix.
+     * them, so it isn't a type mix. The attribute is marked `givenText`, and
+     * the graph says when the text is none of them (`axisDisplay.js`).
      */
     function isWordOfAttribute(
         component: SerializedComponent,

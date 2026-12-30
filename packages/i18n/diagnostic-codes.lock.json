@@ -431,5 +431,6 @@
     "doenet-w0274": "variant-names-unused",
     "doenet-w0275": "variant-seeds-no-effect",
     "doenet-w0276": "variant-seeds-too-few",
-    "doenet-w0277": "attribute-empty-ignored"
+    "doenet-w0277": "attribute-empty-ignored",
+    "doenet-w0279": "attribute-text-not-a-word"
 }
