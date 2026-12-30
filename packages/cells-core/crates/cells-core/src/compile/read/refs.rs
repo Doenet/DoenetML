@@ -712,6 +712,42 @@ impl<'a> SourceReader<'a> {
         }
     }
 
+    /// What element `e` of template `t`, a selection, picks where it picks
+    /// one: Some of its entries' kind, read from its source through
+    /// extends; Some(None) where it picks several, or its kind can't be
+    /// read; None while an extend of it isn't resolved, which is judged
+    /// once it is.
+    fn one_pick(&self, ar: &Arenas, t: TemplateId, e: ElemId) -> Option<Option<EntryKind>> {
+        let el = &self.outlined(t).elems[e.index()];
+        let node = el.node;
+        let unresolved = el.extend.is_none()
+            && node != NodeId::NONE
+            && ["extend", "copy", "copyWithState"]
+                .iter()
+                .any(|a| self.dast.attr_peek(node, a).is_some());
+        if unresolved {
+            return None;
+        }
+        if !self.makes_one_value(ar, t, e, 0) {
+            return Some(None);
+        }
+        let (mut st, mut se) = (t, e);
+        for _ in 0..8 {
+            let Some(p) = self.outlined(st).elems[se.index()].extend else {
+                break;
+            };
+            let Some(next) = self.static_target(ar, st, p) else {
+                return Some(None);
+            };
+            (st, se) = next;
+        }
+        let source = self.outlined(st).elems[se.index()].node;
+        if source == NodeId::NONE {
+            return Some(None);
+        }
+        Some(self.own_entry_kind(el.component_type, source))
+    }
+
     /// Whether element `e` of template `t` makes one value it picks or
     /// samples (a `<selectFromSequence>` with no `numToSelect`, a
     /// `<sampleRandomNumbers>` with no `numSamples`), which it stands for:
@@ -6912,6 +6948,17 @@ impl<'a> SourceReader<'a> {
                                 Some(itself) if name == "value" => itself,
                                 _ => name,
                             };
+                            // A selection that picks one letter stands for
+                            // it: its text is the letter (CHOICES-1.8).
+                            let name = if name == "text"
+                                && component_type.shows_its_one_number()
+                                && self.one_pick(ar, cur_t, e)
+                                    == Some(Some(crate::components::EntryKind::Text))
+                            {
+                                "value"
+                            } else {
+                                name
+                            };
                             if component_type.entry_itself() == Some(name)
                                 && matches!(
                                     steps.last(),
@@ -7649,38 +7696,11 @@ impl<'a> SourceReader<'a> {
                                 // number are that one number's: none where it
                                 // picks several, or picks no number (#5224).
                                 let shown = || {
-                                    let el = &self.outlined(cur_t).elems[e.index()];
-                                    let node = el.node;
-                                    // An extend not yet resolved is judged once
-                                    // it is.
-                                    let unresolved = el.extend.is_none()
-                                        && node != NodeId::NONE
-                                        && ["extend", "copy", "copyWithState"]
-                                            .iter()
-                                            .any(|a| self.dast.attr_peek(node, a).is_some());
-                                    // Its kind is its source's, through
-                                    // extends.
-                                    let source = || {
-                                        let (mut st, mut se) = (cur_t, e);
-                                        for _ in 0..8 {
-                                            let Some(p) =
-                                                self.outlined(st).elems[se.index()].extend
-                                            else {
-                                                break;
-                                            };
-                                            (st, se) = self.static_target(ar, st, p)?;
-                                        }
-                                        Some(self.outlined(st).elems[se.index()].node)
-                                            .filter(|&n| n != NodeId::NONE)
-                                    };
                                     matches!(own, "text" | "latex" | "math")
                                         && component_type.shows_its_one_number()
-                                        && !unresolved
-                                        && (!self.makes_one_value(ar, cur_t, e, 0)
-                                            || source().is_none_or(|n| {
-                                                self.own_entry_kind(component_type, n)
-                                                    != Some(crate::components::EntryKind::Number)
-                                            }))
+                                        && self.one_pick(ar, cur_t, e).is_some_and(|kind| {
+                                            kind != Some(crate::components::EntryKind::Number)
+                                        })
                                 };
                                 // An attribute the core reads is no property
                                 // (LISTS-2.3).
