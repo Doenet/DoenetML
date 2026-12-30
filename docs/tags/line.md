@@ -2041,7 +2041,6 @@ expectedFailures:
         ref: "#3798"
         reason: "no info at load where a reader could cause it"
         fails:
-            - 'no info at "slope=\"$s\""'
             - 'no info at "parallelTo=\"$d\""'
             - 'no info at "perpendicularTo=\"$e\""'
 ```
