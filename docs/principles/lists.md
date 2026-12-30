@@ -7383,7 +7383,7 @@ Several values are a `<list>`, and each math in a list is one entry, whatever it
     | The list | `matchPartial` | At load, at the list |
     | --- | --- | --- |
     | holds one value | either | nothing: it works |
-    | holds several | no | an error: they are never equal. The message suggests `<mathInput list>` |
+    | holds several, or is written with no items | no | an error: they are never equal. The message suggests `<mathInput list>` |
     | holds several | yes | a warning: it can earn part of the credit, never all of it |
     | holds several | yes, and another `<award>` of the same `<answer>` can give full credit | an info: it may be meant to give a first part of the credit |
     | holds a number of values that can change, and may be one | either | an info (DIAGNOSTICS-2.9) |
@@ -7392,9 +7392,15 @@ Several values are a `<list>`, and each math in a list is one entry, whatever it
   and it isn't itself limited by this table to part of the credit or to none. When every award is
   limited so, each has its own diagnostic. The error stays whatever the other awards give, since its
   award can never earn anything. A set isn't one value here: what a set, or a
-  `<periodicSet>`, compared with a list gives is ANSWERS-1.6 and `periodicSet.value`. A comparison with
-  `≠`, under `not` or joined by `or`, a list written with no items, and a text compared with a list of
-  texts are open (#3311, #3541).
+  `<periodicSet>`, compared with a list gives is ANSWERS-1.6 and `periodicSet.value`. A text compared with a list of texts is
+  open (#3541).
+
+  The same reasoning decides a comparison that is part of a larger condition. The error is the
+  comparison's own, which can never hold, so it is there wherever the comparison is written: joined by
+  `and` or `or`, under `not`, or with `≠`, which then always holds. The warning and the info with
+  `matchPartial` are about the credit the award can earn: the warning only where the comparison is the
+  whole `<when>` or is joined by `and`; an info where it is joined by `or`, as another part can give full
+  credit; and nothing under `not`.
 - **A function given a list**, or anything else that is many things (`$$f($l)`, `$$f($P.xs)`), takes
   its items as its arguments. An entry, a property of one value, a math, a tuple and a wrapper of
   one are each one argument. A `<group>` of several is not a value: given to a function it is a type
@@ -7449,10 +7455,8 @@ center comes from an input), #5353 (the cells core: too few arguments in a point
 function's formula refuses the point or the function), #5354 (the cells core: no warning where the
 function's `variables` is a reference), #5382 (both cores: a point whose `coords` is a list is a
 blank), #5383 (the cells core refuses
-a `numInputs` read from an input, and doesn't follow one read from a number a reader changes). Open: #3311
-(one value compared with a list with `≠`, under `not` or joined by `or`, or with a list written with no
-items), #3541 (a text
-compared with a list of texts).
+a `numInputs` read from an input, and doesn't follow one read from a number a reader changes). Open: #3541 (a text compared with a list of
+texts).
 
 **Cases.**
 
@@ -7600,6 +7604,43 @@ expect:
 steps:
     - { do: typeMath, name: i, value: "7", expect: {} }
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "1 0" }] } }
+```
+
+```yaml case
+name: one value compared with a list of several in a larger condition, with not equal, or with a list written with no items, is an error at the list
+principle: VALUES-1.4
+doenetML: |
+    <mathInput name="i"/>
+    <p name="p"><boolean>$i = <list>1 2</list> or $i = 3</boolean>|<boolean>not ($i = <list>3 4</list>)</boolean>|<boolean>$i != <list>5 6</list></boolean>|<boolean>$i = <list/></boolean>|<boolean>$i = 3 and $i = <list>7 8</list></boolean></p>
+expect:
+    showsOf: [{ name: p, shows: "false ⟦⟧|true ⟦⟧|true ⟦⟧|false ⟦⟧|false ⟦⟧" }]
+    diagnostics:
+        - { level: error, marks: <list>1 2</list> }
+        - { level: error, marks: <list>3 4</list> }
+        - { level: error, marks: <list>5 6</list> }
+        - { level: error, marks: <list/> }
+        - { level: error, marks: <list>7 8</list> }
+steps:
+    - { do: typeMath, name: i, value: "3", expect: { showsOf: [{ name: p, shows: "true ⟦⟧|true ⟦⟧|true ⟦⟧|false ⟦⟧|false ⟦⟧" }] } }
+```
+
+```yaml case
+name: one value compared with a list of several with matchPartial is a warning where and joins it, an info where or does, and nothing under not
+principle: ANSWERS-1.8
+doenetML: |
+    <mathInput name="i"/>
+    <answer name="a"><award><when matchPartial>$i = <list>1 2</list> and $i = 1</when></award></answer>
+    <answer name="b"><award><when matchPartial>$i = <list>1 3</list> or $i = 7</when></award></answer>
+    <answer name="c"><award><when matchPartial>not ($i = <list>1 4</list>)</when></award></answer>
+    <p name="p">$b.creditAchieved</p>
+expect:
+    shows: "[] [answer] [answer] [answer] 0"
+    diagnostics:
+        - { level: warning, marks: <list>1 2</list> }
+        - { level: info, marks: <list>1 3</list> }
+steps:
+    - { do: typeMath, name: i, value: "7", expect: {} }
+    - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "1" }] } }
 ```
 
 ```yaml case
