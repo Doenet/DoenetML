@@ -166,6 +166,40 @@ expectedFailures:
             - "after the load: $h.parMax is"
 ```
 
+```yaml case
+name: a parMin or a parMax that isn't a number is an error at it, and the curve is drawn as if it weren't written
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <graph>
+        <curve name="c" parMin="a"><function>x^2</function></curve>
+        <curve name="d" parMax="a"><function>3x</function><function>x^2</function></curve>
+    </graph>
+expect:
+    renders:
+        c: { passesThrough: [[-3, 9], [2, 4]] }
+        d: { passesThrough: [[-6, 4], [3, 1]] }
+    diagnostics:
+        - { level: error, marks: 'parMin="a"' }
+        - { level: error, marks: 'parMax="a"' }
+expectedFailures:
+    js:
+        ref: "#5234"
+        reason: "no error, and the curve of two functions isn't drawn"
+        fails:
+            - 'after the load: renders d: passesThrough: its height at x = -6 can''t be read from what is sent'
+            - 'after the load: renders d: passesThrough: its height at x = 3 can''t be read from what is sent'
+            - 'after the load: no error at "parMin=\"a\""'
+            - 'after the load: no error at "parMax=\"a\""'
+    cells:
+        ref: "#5234"
+        reason: "no error, and the curve of two functions isn't drawn"
+        fails:
+            - 'after the load: renders d: passesThrough: nothing of it is drawn, expected (-6, 4)'
+            - 'after the load: renders d: passesThrough: nothing of it is drawn, expected (3, 1)'
+            - 'after the load: no error at "parMin=\"a\""'
+            - 'after the load: no error at "parMax=\"a\""'
+```
+
 ### curve.function-domain: a function's curve is drawn only where the function is defined
 
 **Statement.** A curve of a function stops at the ends of the function's domain, also where a written

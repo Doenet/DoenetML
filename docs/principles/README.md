@@ -1072,7 +1072,10 @@ An `expect` has any of:
   A check that says `kind: prefigure` reads what PreFigure draws for a `<graph renderer="prefigure">`
   (`prefigureGraphs.ts`, beside `charts.ts`), in the graph's own coordinates and words, from the diagram
   PreFigure draws it from on both cores, as a chart is read. It says nothing of how the diagram is
-  written. (Without `kind: prefigure`, a graph's check reads what the core sends for it, whatever draws
+  written. It is what PreFigure is given to draw, but for some of what PreFigure 0.7.6, the version the viewer uses, doesn't draw of it: a
+  curve up a y-axis whose bounds are reversed, and one from where a power in it has no real value on. The check doesn't know
+  the rest of what it doesn't draw, such as grid lines across an axis with reversed bounds, and a region from a
+  whole number to another with a power of `x` in it. (Without `kind: prefigure`, a graph's check reads what the core sends for it, whatever draws
   it.) Its fields:
     - `width` (`425px`) and `aspectRatio`; `xRange` and `yRange`, `[-10, 10]`; `xAxis` and `yAxis`,
       whether each is drawn, and `xAxisPortion` and `yAxisPortion`, how much of one that is (`full`, as
@@ -1081,14 +1084,28 @@ An `expect` has any of:
       `[0.5, 5]`, `null` for one with no line in the graph.
     - Which end of its axis a label is at isn't described: PreFigure puts it there.
     - `draws`: the objects drawn, in order, a later one painted over those before it. Each has its
-      `kind`: `point` (an endpoint and an equilibrium point too), `text` (a text, a number, a math or a
-      label at its anchor), or a shape's (`line`, `polyline`, `polygon`, `circle`, `curve`). A point has
-      `at`, `marker`, `size`, `filled`, `color`, `opacity`, `label` and the `side` its label is on
-      (`null` with none). A text has `at`, `text`, `side` and `color`. A shape has its line's `color` and
-      `opacity`, and `fillColor`, `fillOpacity` and `fillStyle`, `null` with no fill; where it is, its
-      label, and its line's width and dashes aren't described yet. A side is as
-      `positionFromAnchor` says it, in lowercase, and a marker and a pattern as `markerStyle` and
-      `fillStyle` do. The page's text color is `black`.
+      `kind`, and:
+        - a `point` (an endpoint and an equilibrium point too): `at`, `marker`, `size`, `filled`, `color`,
+          `opacity`, its `label` and the `side` its label is on (`null` with none).
+        - a `text` (a text, a number, a math or a label at its anchor): `at`, `text`, `side` and `color`.
+        - a `line`: `through`, two points of it, any two; a `lineSegment`, or a ray, as far as the graph shows it:
+          `ends`, in either order; a `vector`: `tail` and `head`. Each has its `label`, the `side` of it the label
+          is on, `top` or `bottom` (of an upright one, its left and its right), and which part of it the label
+          is near, of what the graph shows of it, `labelNear`: `left`, `middle` or `right`, or, of an upright
+          one, `bottom`, `middle` or `top`; `outside` for a label out of the graph. With no label, both are `null`.
+        - a `circle`: `center` and `radius`; a `polygon` (a triangle and a rectangle too) and a `polyline`:
+          `vertices`.
+        - an `angle`: its `vertex`, its `arc`, the directions of its sides in degrees, `[0, 90]`, drawn
+          counterclockwise from the first to the second, its `radius` and its `label`, but not where that is.
+        - a `curve` (a function's too), one for all its pieces: `passesThrough`, a list of points `[x, y]`, `y` `null`
+          where it isn't drawn, compared as a graph's curve is.
+        - a `regionBetweenCurves`: `covers`, a list of `[x, low, high]`, the heights it is between at `x`, or
+          `[x, null, null]` where it isn't.
+
+      All but a point and a text have their line's `color`, `opacity`, `lineWidth`, in pixels, and `lineStyle`
+      (`solid`, `dashed` or `dotted`), and `fillColor`, `fillOpacity` and `fillStyle`, `null` with no fill, as a
+      line and a curve have. Whatever has a label has its `labelColor`. A side is as `positionFromAnchor` says it, in lowercase, and a marker and a
+      pattern as `markerStyle` and `fillStyle` do. The page's text color is `black`.
     - `spoken`: what a screen reader says as a reader steps through the picture, from the graph's
       `<annotations>`: `{ about, text, speech, sonify, circular, parts }`, the first annotation and in
       its `parts` those in it. `about` is what is highlighted: `graph`, the number of an object in
@@ -1100,8 +1117,8 @@ An `expect` has any of:
   math don't count. A drawing that is wrong whatever the case expects fails every check of it: a grid
   line that isn't at a multiple of its spacing, or a multiple with none; a grid or an axis over an
   object; an annotation of something not drawn; two objects with one name; a curve in pieces that aren't
-  alike; a point whose inside isn't in the color of its outline; a number that isn't finite; an object that isn't described yet (a vector, an angle, a
-  region, a field, a line segment, a ray). A mismatch names the field and the entry, from 1: `renders g:
+  alike; a point whose inside isn't in the color of its outline; a number that isn't finite; a line's label upside down; a formula that
+  PreFigure can't read; a region, or a curve of two functions, with a place where one has no value, at which PreFigure stops; an object that isn't described yet (a slope field, a vector field). A mismatch names the field and the entry, from 1: `renders g:
   draws[2].at is [3,4], expected [3,5]`.
 
   ```yaml
