@@ -16,7 +16,6 @@
 # Tags.
 <asList>                           #2957  retired by LISTS-1.1: removed-in-0.8.md
 <else>                             #3052  a branch its parent reads: the export lists types
-<response>                         #3349  matching and cardSort
 
 # Matching and cardSort (#3349): what the first cut leaves out.
 

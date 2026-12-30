@@ -705,5 +705,28 @@ pub fn schema() -> Value {
             }));
         }
     }
+    // A tag a parent alone reads, as one of its own types (a matching's
+    // `<response>`, `child_types`): its element, with what that type
+    // accepts and what a reference reads of it.
+    for &t in ComponentType::ALL {
+        for &(tag, ty) in t.def().child_types {
+            if elements.iter().any(|e| e["name"] == tag) {
+                continue;
+            }
+            let attributes: Vec<Value> = accepted_attributes(ty)
+                .into_iter()
+                .map(|(name, kind)| schema_attr(name, kind))
+                .collect();
+            let properties: Vec<Value> = prop_names(ty)
+                .into_iter()
+                .map(|n| schema_prop(ty, n))
+                .collect();
+            elements.push(json!({
+                "name": tag,
+                "attributes": attributes,
+                "properties": properties,
+            }));
+        }
+    }
     json!({ "elements": elements })
 }
