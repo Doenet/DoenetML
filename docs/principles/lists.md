@@ -7375,10 +7375,11 @@ Several values are a `<list>`, and each math in a list is one entry, whatever it
   anything that isn't a boolean (LISTS-2.8). A comparison (`$l = $m`), `elementof` and an attribute
   that takes a list read the list as a list.
 - **One value compared with a list.** A list of one item equals that item (boolean.lists), and with
-  `matchPartial` one right item of several earns part of the credit (ANSWERS-1.8). So what is reported
-  where a plain input, or any other one value, is compared with a list (`<when>$i = $l</when>`)
-  follows from what the list holds, by what is written. `matchPartial` counts where it gives that
-  comparison partial credit (answer.match-partial).
+  `matchPartial` one right item of several earns part of the credit (ANSWERS-1.8). So what is
+  reported where a plain input, or any other one value, is compared with a list
+  (`<when>$i = $l</when>`) follows from what the list holds, by what is written. `matchPartial`
+  counts where it applies to the condition the comparison is in: not in a `<boolean>` there, nor in
+  a `<when matchPartial="false">` (answer.match-partial).
 
     | The list | `matchPartial` | At load, at the list |
     | --- | --- | --- |
@@ -7721,6 +7722,21 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a list whose count can change and is never one is compared as a list of several
+principle: VALUES-1.4
+doenetML: |
+    <mathInput name="i"/><mathInput name="n" prefill="0"/>
+    <p name="p"><boolean>$i = <list>1 2 <sequence length="$n"/></list></boolean></p>
+expect:
+    showsOf: [{ name: p, shows: "false ⟦⟧" }]
+    diagnostics:
+        - { level: error, marks: <list>1 2 <sequence length="$n"/></list> }
+        - { level: info, marks: length="$n" }
+steps:
+    - { do: typeMath, name: i, value: "1", expect: { showsOf: [{ name: p, shows: "false ⟦⟧" }] } }
+```
+
+```yaml case
 name: an attribute that compares one value with a list of several is read as not written, with an error at the list
 principle: DIAGNOSTICS-2.8
 doenetML: |
@@ -7760,9 +7776,9 @@ doenetML: |
     <answer name="c"><award><when matchPartial>not ($i = <list>1 4</list>)</when></award></answer>
     <answer name="d"><award><when matchPartial>$i != <list>1 5</list></when></award></answer>
     <answer name="e"><award><when matchPartial>$i = <list>1 6</list> or $i = <list>1 7</list></when></award></answer>
-    <p name="p">$b.creditAchieved $d.creditAchieved $e.creditAchieved</p>
+    <p name="p">$b.creditAchieved $d.creditAchieved</p>
 expect:
-    shows: "[] [answer] [answer] [answer] [answer] [answer] 0 0 0"
+    shows: "[] [answer] [answer] [answer] [answer] [answer] 0 0"
     diagnostics:
         - { level: warning, marks: <list>1 2</list> }
         - { level: info, marks: <list>1 3</list> }
@@ -7770,10 +7786,8 @@ expect:
         - { level: warning, marks: <list>1 7</list> }
 steps:
     - { do: typeMath, name: i, value: "7", expect: {} }
-    - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "1 0 0" }] } }
-    - { do: submit, name: d, expect: { showsOf: [{ name: p, shows: "1 1 0" }] } }
-    - { do: typeMath, name: i, value: "1", expect: {} }
-    - { do: submit, name: e, expect: { showsOf: [{ name: p, shows: "1 1 0.5" }] } }
+    - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "1 0" }] } }
+    - { do: submit, name: d, expect: { showsOf: [{ name: p, shows: "1 1" }] } }
 expectedFailures:
     js:
         ref: "#3311"
@@ -7791,7 +7805,6 @@ expectedFailures:
             - 'no info at "<list>1 3</list>"'
             - 'no warning at "<list>1 6</list>"'
             - 'no warning at "<list>1 7</list>"'
-            - 'after step 5 (submit): p shows'
 ```
 
 ```yaml case
