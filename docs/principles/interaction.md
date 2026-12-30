@@ -10170,11 +10170,12 @@ negative (DIAGNOSTICS-2.9). A negative one typed into an input bound to the thre
 the entry snaps back (INTERACTION-1.1).
 
 A blank threshold, as from an input a reader has cleared, attracts nothing, not even an object exactly
-in place, for every tag that has one. An `angleThreshold` that is blank turns nothing. There is an info
-at the attribute, at load, where a reader can clear it (DIAGNOSTICS-2.9). An attribute written empty
+in place, for every tag that has one. An `angleThreshold` that is blank turns nothing. A vertex of a
+cobweb that is exactly where it belongs is still right (cobwebPolyline.correct). There is an info at
+the attribute, at load, where a reader can clear it (DIAGNOSTICS-2.9). An attribute written empty
 (`threshold=""`) isn't blank: it is read as not written (DIAGNOSTICS-2.8).
 
-With `relativeToGraphScales`, the threshold of a `<stickyGroup>` is always a fraction of the graph's
+With `relativeToGraphScales`, the `threshold` of a `<stickyGroup>` is always a fraction of the graph's
 width and height, whatever is dragged and whatever it is near: also for a side or a segment beside a
 point or a shorter segment.
 
@@ -10188,9 +10189,8 @@ point or a shorter segment.
 
 **Exceptions.** `<setSmallToZero>`'s `threshold` attracts nothing: a number at it is kept
 (setSmallToZero.threshold). Not stated: how far a `<stickyGroup>` counts two sides or a segment and a
-side to be as a whole, when their ends are at different distances (#5653 looks into it); how near an
-object being turned has to be to line up with another's side; and whether a vertex of a cobweb placed
-exactly where it belongs is right (cobwebPolyline.correct) while `attractThreshold` is blank.
+side to be as a whole, when their ends are at different distances (#5653 looks into it); and how near
+an object being turned has to be to line up with another's side.
 
 **Why.** An author who writes `threshold="0.25"` means that 0.25 counts, and a point the reader puts
 exactly in place is in place. One rule for every tag is easier to rely on than one for each.
@@ -11610,8 +11610,8 @@ expectedFailures:
 ```yaml case
 name: with relativeToGraphScales a segment in a stickyGroup is attracted to a shorter one and to a longer one by a fraction of the graph's width and height
 doenetML: |
-    <graph xMin="-4" xMax="4" yMin="-8" yMax="8"><stickyGroup threshold="0.125" relativeToGraphScales><lineSegment endpoints="(-1,0) (1,0)"/><lineSegment name="t" endpoints="(-2,6) (2,6)"/></stickyGroup></graph>
-    <graph xMin="-4" xMax="4" yMin="-8" yMax="8"><stickyGroup threshold="0.125" relativeToGraphScales><lineSegment endpoints="(-2,0) (2,0)"/><lineSegment name="u" endpoints="(-1,6) (1,6)"/></stickyGroup></graph>
+    <graph xMin="-4" xMax="4" yMin="-8" yMax="8"><stickyGroup threshold="0.125" relativeToGraphScales><lineSegment endpoints="(-0.5,0) (0.5,0)"/><lineSegment name="t" endpoints="(-2,6) (2,6)"/></stickyGroup></graph>
+    <graph xMin="-4" xMax="4" yMin="-8" yMax="8"><stickyGroup threshold="0.125" relativeToGraphScales><lineSegment endpoints="(-3,0) (3,0)"/><lineSegment name="u" endpoints="(-1,6) (1,6)"/></stickyGroup></graph>
     <p name="p">$t.endpoints</p><p name="q">$u.endpoints</p>
 expect:
     showsOf: [{ name: p, shows: "(-2,6), (2,6)" }, { name: q, shows: "(-1,6), (1,6)" }]
@@ -11637,7 +11637,7 @@ expectedFailures:
 name: with relativeToGraphScales a side of a polygon in a stickyGroup is attracted to a point and to a shorter segment by a fraction of the graph's width and height
 doenetML: |
     <graph xMin="-4" xMax="4" yMin="-8" yMax="8"><stickyGroup threshold="0.125" relativeToGraphScales><point>(0,0)</point><polygon name="R" vertices="(-2,4) (2,4) (2,7) (-2,7)"/></stickyGroup></graph>
-    <graph xMin="-4" xMax="4" yMin="-8" yMax="8"><stickyGroup threshold="0.125" relativeToGraphScales><lineSegment endpoints="(-1,0) (1,0)"/><polygon name="Q" vertices="(-2,4) (2,4) (2,7) (-2,7)"/></stickyGroup></graph>
+    <graph xMin="-4" xMax="4" yMin="-8" yMax="8"><stickyGroup threshold="0.125" relativeToGraphScales><lineSegment endpoints="(-0.5,0) (0.5,0)"/><polygon name="Q" vertices="(-2,4) (2,4) (2,7) (-2,7)"/></stickyGroup></graph>
     <p name="p">$R.vertices</p><p name="q">$Q.vertices</p>
 expect:
     showsOf: [{ name: p, shows: "(-2,4), (2,4), (2,7), (-2,7)" }, { name: q, shows: "(-2,4), (2,4), (2,7), (-2,7)" }]
