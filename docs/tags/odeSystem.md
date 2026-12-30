@@ -388,10 +388,22 @@ doenetML: |
     <mathInput name="d" prefill="10"/>
     <odeSystem name="ode" displayDigits="$d" initialConditions="9.87654321987654321"><rightHandSide>0.123456789123456789x</rightHandSide></odeSystem>
 expect:
+    diagnostics: [{ level: info, marks: 'displayDigits="$d"' }]
     showsOf: [{ name: ode, shows: "\\frac{dx}{dt} &= 0.1234567891x\\notag\\\\x(0) &= 9.87654322\\notag" }]
 steps:
     - { do: typeMath, name: d, value: "2", expect: { showsOf: [{ name: ode, shows: "\\frac{dx}{dt} &= 0.12x\\notag\\\\x(0) &= 9.9\\notag" }] } }
     - { do: typeMath, name: d, value: "14", expect: { showsOf: [{ name: ode, shows: "\\frac{dx}{dt} &= 0.12345678912346x\\notag\\\\x(0) &= 9.8765432198765\\notag" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "displayDigits=\"$d\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "displayDigits=\"$d\""'
 ```
 
 ```yaml case
@@ -469,6 +481,7 @@ doenetML: |
     <p name="p"><round numDecimals="4">$$f(1)</round> <round numDecimals="4"><evaluate function="$f" input="1"/></round> <round numDecimals="4">$$ode.numericalSolutions[1](1)</round></p>
     <p name="q"><round numDecimals="2">$$f(5)</round></p>
 expect:
+    diagnostics: [{ level: info, marks: 'y="$ic"' }]
     showsOf: [{ name: p, shows: "2.7183 2.7183 2.7183" }, { name: q, shows: "148.41" }]
     renders: { f: { passesThrough: [[1, 2.71828], [2, 7.38906]] } }
 steps:
@@ -477,6 +490,17 @@ steps:
     - { do: drag, name: P, to: [0, -5], expect: { showsOf: [{ name: p, shows: "-0.6767 -0.6767 -0.6767" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "-0.6767 -0.6767 -0.6767" }] } }
     - { do: typeMath, name: ic, value: "0", expect: { showsOf: [{ name: p, shows: "0 0 0" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "y=\"$ic\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "y=\"$ic\""'
 ```
 
 ```yaml case
@@ -488,12 +512,26 @@ doenetML: |
     <graph><curve name="c" parMin="0" parMax="10"><function>$f1</function><function>$f2</function></curve><point name="P" x="$a" y="$b"/></graph>
     <p name="p"><round numDecimals="3">$$f1(2)</round> <round numDecimals="3">$$f2(2)</round> <round numDecimals="3">$$f1(10)</round> <round numDecimals="3">$$f2(10)</round></p>
 expect:
+    diagnostics: [{ level: info, marks: 'x="$a"' }, { level: info, marks: 'y="$b"' }]
     showsOf: [{ name: p, shows: "-0.672 5.557 -29.977 40.85" }]
     renders: { c: { passesThrough: [[1, 3], [-0.6716, 5.5572]] } }
 steps:
     - { do: typeMath, name: a, value: "3", expect: {} }
     - { do: typeMath, name: b, value: "-1", expect: { showsOf: [{ name: p, shows: "3.394 -0.951 3.484 1.952" }] } }
     - { do: drag, name: P, to: [-5, 2], expect: { showsOf: [{ name: p, shows: "-5.837 2.172 -8.921 0.766" }], renders: { c: { passesThrough: [[-5, 2], [-5.8366, 2.1724]] } } } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "x=\"$a\""'
+            - 'no info at "y=\"$b\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "x=\"$a\""'
+            - 'no info at "y=\"$b\""'
 ```
 
 ```yaml case
