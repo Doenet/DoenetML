@@ -4913,19 +4913,6 @@ steps:
     - { do: typeMath, name: ic, value: "50", expect: { shows: "2 1, 2 2 2 25, 2 2 [2 25][2 2]" } }
     - { do: typeMath, name: ie, value: "60", expect: { shows: "2 1, 2 30 2 25, 2 2 [2 25][2 30]" } }
     - { do: reload, expect: { shows: "2 1, 2 30 2 25, 2 2 [2 25][2 30]" } }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "refused loudly (cells-unsupported): the copy would alias the repeat's entries, linked to them; the real fix is the copy pasting its own repeat (COPIES-1.9)"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"c\" copyWithState=\"$e\"/>"'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<list name=\"c\" copyWithState=\"$e\"/>"'
-            - 'after step 2 (typeMath): shows'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<list name=\"c\" copyWithState=\"$e\"/>"'
-            - 'after step 3 (reload): shows'
-            - 'after step 3 (reload): unexpected error cells-unsupported at "<list name=\"c\" copyWithState=\"$e\"/>"'
 ```
 
 ```yaml case
