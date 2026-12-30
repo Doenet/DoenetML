@@ -464,9 +464,10 @@ doenetML: |
       <line name="h" through="(1,1) (3,1)"/><line name="k" through="(1,1) (1,3)"/><angle name="a" through="(3,2) (2,2) (2,3)"/><angle name="b" betweenLines="$h $k"/><angle name="c" degrees="90"/>
       <angle name="ae" extend="$a" betweenLines=""/><angle name="be" extend="$b" betweenLines=""/><angle name="ce" extend="$c" betweenLines=""/>
     </graph>
+    <p name="p">$ae.degrees|$be.degrees|$ce.degrees</p>
 expect:
     renders: { ae: { vertex: [2, 2], arc: [0, 90] }, be: { vertex: [1, 1], arc: [0, 90] }, ce: { vertex: [0, 0], arc: [0, 90] } }
-    references: [{ ref: $ae.degrees, value: 90 }, { ref: $be.degrees, value: 90 }, { ref: $ce.degrees, value: 90 }]
+    showsOf: [{ name: p, shows: 90|90|90 }]
     diagnostics: []
 expectedFailures:
     js:
@@ -480,7 +481,7 @@ expectedFailures:
         fails:
             - 'renders be: vertex'
             - 'renders be: arc'
-            - '$be.degrees is'
+            - 'p shows'
 ```
 
 ```yaml case
