@@ -7,7 +7,8 @@ cells core. `packages/doenetml-prototype` becomes `@doenet/doenetml`.
 and the legacy viewer ship in nothing, and still run locally.
 
 **Status.** The five [decisions](#decisions) were made on 2026-12-29. PR 1
-(#5641), PR 2 (#5642), PR 3 (#5702) and PR 4 (#5880) are merged. PR 6 is under way.
+(#5641), PR 2 (#5642), PR 3 (#5702), PR 4 (#5880) and PR 6 (#5889) are merged.
+PR 5 is under way.
 
 **Starting points.** Issues #2862, #2875, #2868, #2953 and #1962;
 [ADR 0147](../packages/cells-core/docs/adr/0147-the-prototype-viewer-is-the-product-viewer.md);
@@ -246,12 +247,18 @@ Needs PR 3.
 - Headless: remove the four JS options in row 5 above and the resolver WASM.
   Pass `coreFactory` for a custom core, as now.
 - PreTeXt export: remove `core: "javascript"` and `index-inline-worker.ts`.
-  `switch-plan.md`'s precondition is met: no test uses `failsOnCells` now.
+  Its `javascript` test project goes with them.
 - VS Code: remove the worker blob, and the JS worker from
   `build-doenetml-worker.mjs`. Keep that script's copy of `cells_wasm_bg.wasm`,
   which the extension gives its language server.
+  The extension's preview still draws the legacy viewer, so its bundle holds the
+  JS core until PR 9.
 - Tests that compare the two cores import the JS factory from
   `doenetml-worker-javascript` directly.
+- Headless's declarations imported `@doenet/i18n` and `@doenet/parser`, which
+  aren't published. They are written into `index.d.ts` now, and the build fails
+  if it imports a private package (`scripts/check-declarations.ts`, shared with
+  the prototype).
 
 ### PR 6. Make the prototype publishable
 
