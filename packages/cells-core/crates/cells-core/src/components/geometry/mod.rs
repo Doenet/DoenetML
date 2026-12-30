@@ -343,6 +343,94 @@ fn read_back_threshold(
     }
 }
 
+/// What a setting of a drawing takes (#5234): a finite number, or one
+/// other than 0 (a spacing, `dx`).
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Takes {
+    /// A finite number.
+    Number,
+    /// A number, infinite too (a curve's `parMin`).
+    Extended,
+    /// A number other than 0.
+    NonZero,
+}
+
+impl Takes {
+    /// Whether `v` is one it takes.
+    fn takes(self, v: f64) -> bool {
+        match self {
+            Takes::Number => v.is_finite(),
+            Takes::Extended => !v.is_nan(),
+            Takes::NonZero => v.is_finite() && v != 0.0,
+        }
+    }
+}
+
+/// Whether setting `name` holds for good a value it doesn't [`Takes`]:
+/// then an error where written, a warning where a reference gives it
+/// (DIAGNOSTICS-2.8, #5234). One written empty has its warning already.
+pub(crate) fn refuse_untaken(ctx: &mut PlanCtx<'_, '_>, name: &str, takes: Takes) -> bool {
+    let Some(text) = ctx.attr_fixed_text(name) else {
+        return false;
+    };
+    if !text.trim().is_empty()
+        && !crate::compile::constant_math(text.trim()).is_some_and(|v| takes.takes(v))
+    {
+        let literal = ctx
+            .written_attr_nodes(name)
+            .is_some_and(|nodes| ctx.literal_text(&nodes).is_some());
+        let (wants, wanted) = match takes {
+            Takes::Number | Takes::Extended => ("a number", "number"),
+            Takes::NonZero => ("a number other than 0", "nonZero"),
+        };
+        let message = format!(
+            "`{name}` can't be `{}`, so it is ignored. It takes {wants}.",
+            text.trim()
+        );
+        let args = [
+            ("attribute", name.to_string()),
+            ("value", text.trim().to_string()),
+            ("wanted", wanted.to_string()),
+        ];
+        let code = "cells-bad-attribute-value";
+        if literal {
+            ctx.error_at_attribute(name, code, &message, &args);
+        } else {
+            ctx.warn_at_attribute(name, code, &message, &args);
+        }
+        return true;
+    }
+    false
+}
+
+/// A setting `name` of a drawing written as `written`, as the drawing
+/// uses it: the value where it [`Takes`] it, else `default`, the default
+/// when none is written; a reader's value too, read as not written while
+/// it is one it doesn't take (DIAGNOSTICS-2.8, #5234). One the DoenetML
+/// fixes that it doesn't take is an error where written, a warning where
+/// a reference gives it; one written empty has its warning already.
+pub(crate) fn setting(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    name: &str,
+    written: Option<Source>,
+    default: f64,
+    takes: Takes,
+) -> Wire {
+    let Some(written) = written else {
+        return Wire::constant(default);
+    };
+    refuse_untaken(ctx, name, takes);
+    // Each step inverts, so a change asked of the setting writes what it
+    // reads, a value it takes.
+    let x = wiring.hidden(written);
+    let x = match takes {
+        Takes::Number | Takes::Extended => x,
+        Takes::NonZero => wiring.hidden(Source::computed_k(OpSpec::ZeroTo, x, default)),
+    };
+    Source::computed_k(OpSpec::FiniteTo, x, default).into()
+}
+
 /// The diagnostics of threshold `name` of node `node`, a point's
 /// constraint or a member the element plans, written with `source`: one
 /// the DoenetML fixes negative, an error where written, a warning where a

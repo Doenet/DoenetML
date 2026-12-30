@@ -110,4 +110,14 @@ spec! {
                   <math name="a">$s</math><math name="b">$u</math>"#;
         expect { "a.expr" = "∅", "b.expr" = "(-1, 3]" }
     }
+
+    // A prefill that is no subset, and an end that is no number, are
+    // errors at them, read as not written (DIAGNOSTICS-2.8, #5234).
+    case "a prefill that is no set, and an end that is no number, read as not written" {
+        doenet r#"<subsetOfRealsInput name="S" prefill="(1,2"/><subsetOfRealsInput name="T" prefill="(a,b)"/>
+                  <subsetOfRealsInput name="U" prefill="t > 1"/><subsetOfRealsInput name="W" variable="t" prefill="t > 1"/>
+                  <subsetOfRealsInput name="A" xMin="cat" prefill="(0,1)"/>"#;
+        diagnostics["cells-bad-attribute-value", "cells-bad-attribute-value", "cells-bad-attribute-value", "cells-bad-attribute-value"]
+        expect { "S.subsetValue" = "∅", "T.subsetValue" = "∅", "U.subsetValue" = "∅", "W.subsetValue" = "(1, ∞)", "A.xMin" = -10 }
+    }
 }

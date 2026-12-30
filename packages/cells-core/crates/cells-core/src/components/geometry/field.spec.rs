@@ -46,4 +46,31 @@ spec! {
         doenet r#"<graph><slopeField name="sf"><function domain="(-2,2)">x/2</function></slopeField></graph>"#;
         expect { "sf.haveFunction" = 1, "sf.numInputs" = 1, "sf.domainMin" = -2, "sf.domainMax" = 2 }
     }
+
+    // A spacing of 0 or no number, and a mark length that is no number,
+    // are errors at them, read as not written; a reader's spacing is 1
+    // while it is 0, no number or cleared (DIAGNOSTICS-2.8, #5234). A
+    // change asked of a spacing writes what it reads.
+    case "a spacing of 0 or no number, and a mark length that is no number, read as not written" {
+        doenet r#"<graph><slopeField name="a" dx="0">x</slopeField><slopeField name="b" dy="0">x</slopeField><slopeField name="c" dx="k">x</slopeField>
+                  <vectorField name="v" markLength="q">(x, y)</vectorField><slopeField name="s" markLength="q">x</slopeField></graph>"#;
+        diagnostics["cells-bad-attribute-value", "cells-bad-attribute-value", "cells-bad-attribute-value", "cells-bad-attribute-value", "cells-bad-attribute-value"]
+        expect { "a.dx" = 1, "b.dy" = 1, "c.dx" = 1, "v.markLength" = 24, "s.markLength" = 20 }
+    }
+
+    case "a spacing a reader makes 0, no number or nothing is 1 meanwhile" {
+        doenet r#"<mathInput name="n" prefill="2"><label>n</label></mathInput>
+                  <graph><vectorField name="a" dy="$n">(x, y)</vectorField></graph>
+                  <updateValue name="u" target="$a.dy" newValue="3"/>"#;
+        diagnostics["cells-setting-default"]
+        expect { "a.dy" = 2 }
+        request { "n.expr" = "0" }
+        expect { "a.dy" = 1 }
+        request { "n.expr" = "k" }
+        expect { "a.dy" = 1 }
+        request { "n.value" = f64::NAN }
+        expect { "a.dy" = 1 }
+        act("u", "updateValue")
+        expect { "a.dy" = 3, "n.value" = 3 }
+    }
 }

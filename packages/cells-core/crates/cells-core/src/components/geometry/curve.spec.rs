@@ -310,4 +310,38 @@ spec! {
                   </graph>"#;
         diagnostics["cells-unsupported"]
     }
+
+    // A parameter range that is no number is an error at it, and the curve
+    // is drawn as if it weren't written; an infinite one is a number
+    // (DIAGNOSTICS-2.8, #5234).
+    case "a parMin or a parMax that is no number is read as not written" {
+        doenet r#"<graph><curve name="c" parMin="a"><function>x^2</function></curve>
+                    <curve name="d" parMax="a"><function>3x</function><function>x^2</function></curve>
+                    <curve name="e" parMin="-infinity" parMax="2"><function>x^2</function></curve></graph>"#;
+        diagnostics["cells-bad-attribute-value", "cells-bad-attribute-value"]
+        expect { "c.parMin" = -10, "d.parMin" = -10, "d.parMax" = 10, "e.parMin" = f64::NEG_INFINITY, "e.parMax" = 2 }
+    }
+
+    // A pointNumber that isn't a positive whole number is an error at it,
+    // and names no point (DIAGNOSTICS-2.8, #3072); one fixed through a
+    // reference names its point; one a reader decides is refused, named
+    // or not, not a crash (#5336).
+    case "a pointNumber that is no positive whole number names no point" {
+        doenet r#"<number name="n">2</number><graph>
+                    <curve name="a" through="(1,2) (3,4)"><bezierControls><controlVectors pointNumber="0">(1,1)</controlVectors></bezierControls></curve>
+                    <curve name="b" through="(1,2) (3,4)"><bezierControls><controlVectors>(1,2)</controlVectors><controlVectors pointNumber="-1">(1,1)</controlVectors></bezierControls></curve>
+                    <curve name="c" through="(1,2) (3,4)"><bezierControls><controlVectors name="cv" pointNumber="abc">(1,1)</controlVectors></bezierControls></curve>
+                    <curve name="d" through="(1,2) (3,4)"><bezierControls><controlVectors name="dv" pointNumber="$n">(1,0)</controlVectors></bezierControls></curve></graph>
+                  <p name="p">$a.controlVectors[1][1] $b.controlVectors[2][1] $c.controlVectors[1][1] $d.controlVectors[2][1] $dv.pointNumber</p><text name="t">$p.text</text>"#;
+        diagnostics["cells-bad-attribute-value", "cells-bad-attribute-value", "cells-bad-attribute-value"]
+        expect { "t.value" = "(1, 1) (1, 1) (1, 1) (1, 0) 2" }
+    }
+
+    case "a pointNumber a reader decides is refused" {
+        doenet r#"<mathInput name="n" prefill="2"><label>n</label></mathInput>
+                  <graph><curve through="(1,2) (3,4)"><bezierControls><controlVectors name="v" pointNumber="$n">(1,0)</controlVectors></bezierControls></curve>
+                  <curve through="(1,2) (3,4)"><bezierControls><controlVectors pointNumber="$n">(1,0)</controlVectors></bezierControls></curve></graph>"#;
+        diagnostics["cells-unsupported", "cells-unsupported"]
+        expect { "n.value" = 2 }
+    }
 }

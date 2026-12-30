@@ -1290,6 +1290,17 @@ impl Engine {
         self.push(out)
     }
 
+    /// Whether `h` names a subset of the reals in variable `var` (an
+    /// interval, an inequality, `R`, a union of them): what a
+    /// `<subsetOfRealsInput>`'s prefill must be (#5234).
+    pub fn names_subset(&self, h: Handle, var: &str) -> bool {
+        let e = me::to_intervals(&self.exprs[h.index()]);
+        !matches!(
+            super::subset::Subset::read(&e, &Expr::sym(var)),
+            super::subset::Subset::Invalid
+        )
+    }
+
     /// A subset `h` as a `<subsetOfReals>` writes it: an open interval a
     /// pair and a closed one brackets, as its math is read
     /// ([`me::to_intervals`]), so a change solves for what it is written
