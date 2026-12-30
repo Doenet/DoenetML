@@ -96,7 +96,7 @@ fn style_in_chart(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring) -> Wire {
     }
 }
 
-/// The outliers among `args`, its values ([`ChartDatum::Outliers`]).
+/// The outliers among `args`, its values ([`ChartDatum::Outliers`](crate::program::ChartDatum::Outliers)).
 fn outliers_of(wiring: &mut ElemWiring, args: &[Port]) -> Wire {
     use crate::program::{ChartDatum, OpSpec, SymKind};
     let n = crate::limits::two_bytes(args.len());
