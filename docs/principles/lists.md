@@ -6912,11 +6912,11 @@ expect: { shows: "0 0" }
 
 **Rule.** Every list written as text (a `<list>`, an attribute made as a list such as `vertices`
 or `exclude`, a `<select>`'s options, a repeat's `for`, the operands of an operator, a grid,
-variant names) is split the same way. An operator, and every tag that computes over several items
-(`<sum>`, `<max>`, `<count>`, `<and>`, `<sort>`, `<tally>`, `<indexOf>`, `<sortIndices>`, …), splits
-what is written in it exactly as a `<list>` does: `<sum>$a $b</sum>` adds two operands, `<sum>$a$b
-7</sum>` the product `$a$b` and 7, and `<sum>$a $b, 2</sum>`, with its comma, the product and 2. The
-rule:
+variant names) is split the same way. An operator on several items, and every other tag that
+computes over several (`<sum>`, `<max>`, `<count>`, `<and>`, `<sort>`, `<tally>`, `<indexOf>`,
+`<sortIndices>`, …), splits what is written in it exactly as a `<list>` does: `<sum>$a $b</sum>`
+adds two operands, `<sum>$a$b 7</sum>` the product `$a$b` and 7, and `<sum>$a $b, 2</sum>`, with its
+comma, the product and 2. The rule:
 
 - **the separator:** if the text has a comma outside brackets, commas separate the entries and the
   spaces around each are trimmed. Otherwise spaces separate them, a run of spaces counting as one.
@@ -6937,8 +6937,8 @@ rule:
 - **references with nothing between them are one entry,** read as the list's type reads them: in
   maths or numbers `$a$b` is the product, in texts the two texts joined, and in booleans no
   boolean, so `false`, with an error at each (boolean.content);
-- **a tag written in the list is an entry of its own,** with or without a space beside it:
-  `<math>x</math><math>y</math>` is two entries, and so is `$a<math>y</math>`;
+- **a tag written in the list, outside brackets, is an entry of its own,** with or without a space
+  beside it: `<math>x</math><math>y</math>` is two entries, and so is `$a<math>y</math>`;
 - **an entry that can't be a value on its own is a warning** at load, at the entry: in a list of
   maths or numbers split by spaces, an entry that is only an operator (`/`, `+`, `=`) or otherwise
   half an expression. The warning says the spaces split one expression and suggests writing it
@@ -6984,9 +6984,11 @@ warning, a grid's at the whole graph), #5045 (the cells core splits the lists of
 where the diagnostic is an error at the attribute), #4885, #5686 and #5718 (the cells
 core: with no comma, references with nothing between them, `$a$b`, are an entry each, in a list, in
 a sort or a shuffle, and in an operator), #5717 (the JavaScript core takes each reference in an
-operator as an operand of its own), #4726 (the cells core refuses a comparison as an operand of a
-logical operator). Open: what references to objects with nothing between them are
-(`<sort>$P$Q</sort>` of points, `<intersection>$l$m</intersection>` of lines).
+operator as an operand of its own), #1980 (the JavaScript core: references with spaces between them
+and text after them, `$a $b 7`, are one item in a `<sort>` or an `<indexOf>`), #4726 (the cells core
+refuses a comparison as an operand of a logical operator). Open: what references to objects with
+nothing between them are (`<sort>$P$Q</sort>` of points, `<intersection>$l$m</intersection>` of
+lines).
 
 **Cases.**
 
@@ -7295,11 +7297,14 @@ doenetML: |
     <p name="p"><sum>$x$y 7</sum>|<sum>$x $y, 2</sum>|<sum>2$x 7</sum></p>
     <p name="q"><max>$x$y 7</max>|<count>$x$y 7</count>|<median>$x$y 7</median>|<mod>$x$y 4</mod></p>
     <p name="r"><cumulativeSum>$x$y 7</cumulativeSum>|<sum><list type="number">1 2</list> $x$y</sum></p>
+    <setup><list type="number" name="l">4 6</list><function name="f">x+1</function></setup>
+    <p name="s"><sum>$l[1]$y 7</sum>|<sum>$$f(1)$x 7</sum></p>
 expect:
     showsOf:
         - { name: p, shows: "22|17|13" }
         - { name: q, shows: "15|2|11|3" }
         - { name: r, shows: "15, 22|18" }
+        - { name: s, shows: "27|13" }
 expectedFailures:
     js:
         ref: "#5717"
@@ -7308,6 +7313,7 @@ expectedFailures:
             - 'after the load: p shows'
             - 'after the load: q shows'
             - 'after the load: r shows'
+            - 'after the load: s shows'
     cells:
         ref: "#5718"
         reason: "with no comma, each reference is an operand of its own"
@@ -7315,6 +7321,7 @@ expectedFailures:
             - 'after the load: p shows'
             - 'after the load: q shows'
             - 'after the load: r shows'
+            - 'after the load: s shows'
 ```
 
 ```yaml case
@@ -7350,7 +7357,7 @@ expectedFailures:
 
 ```yaml case
 name: a comparison is one operand of a logical operator, the references in it included
-principle: ANSWERS-1.3
+principle: VALUES-1.4
 doenetML: |
     <setup><number name="x">3</number><number name="y">5</number><boolean name="t">true</boolean></setup>
     <p name="p"><or>false, $x = 3</or>|<and>$x$y = 15, $t</and>|<xor>$x = 3, $y = 5</xor></p>
