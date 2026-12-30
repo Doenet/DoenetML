@@ -195,8 +195,9 @@ boolean response `false`), #4383 (the JavaScript core: an input named also by
 `referencesAreResponses`, or read twice by the awards, counts twice), #4482 (the JavaScript core: an
 input's name is no error when the response is its entry), #3886 (the JavaScript core: an error in
 the reference of an `extend` is marked at the tag), #5234 (both cores: a warning, or nothing, where
-the diagnostic is an error at the attribute). Open: #3192. `numResponses`, a boolean response before
-a submission, and an input as one response: decided on #3250.
+the diagnostic is an error at the attribute), #5182 (the cells core: a bare `$a` of a choice answer
+isn't its response). Open: #3192. `numResponses`, a boolean response before a submission, and an
+input as one response: decided on #3250.
 
 **Cases.**
 
@@ -936,6 +937,76 @@ expectedFailures:
         fails:
             - 'after the load: p shows'
             - 'after step 1 (typeMath): p shows'
+```
+
+```yaml case
+name: a bare $a of an answer with a choice input in it is the text of the choice submitted
+principle: REFERENCES-1.3
+doenetML: |
+    <answer name="a"><choiceInput name="ci"><choice credit="1">red</choice><choice>blue</choice></choiceInput></answer>
+    <text name="t">red</text>
+    <p name="p">$a, <text>$a</text>, <text extend="$a"/></p>
+    <p name="q"><boolean>$a = red</boolean> <boolean>$a = <text>red</text></boolean> <boolean>$a = $t</boolean></p>
+expect: {}
+steps:
+    - { do: choose, name: ci, text: red, expect: {} }
+    - do: submit
+      name: a
+      expect:
+          showsOf:
+              - { name: p, shows: "red, red, red" }
+              - { name: q, shows: "true true true" }
+expectedFailures:
+    cells:
+        ref: "#5182"
+        reason: "a bare `$a` isn't the response"
+        fails:
+            - "after step 2 (submit): p shows"
+            - "after step 2 (submit): q shows"
+```
+
+```yaml case
+name: a bare $a of an answer with choices written in it is the choice submitted
+principle: REFERENCES-1.3
+doenetML: |
+    <answer name="a"><choice credit="1"><text name="t1">red</text></choice><choice><text>blue</text></choice></answer>
+    <answer name="b"><choice credit="1"><math>x</math></choice><choice><math>y</math></choice></answer>
+    <p name="p">$a, <boolean>$a = red</boolean> <boolean>$a = $t1</boolean></p>
+    <p name="q">$b</p>
+expect:
+    showsOf: [{ name: p, shows: "＿, false false" }, { name: q, shows: "＿" }]
+steps:
+    - { do: choose, name: a, text: red, expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "red, true true" }] } }
+    - { do: choose, name: b, index: 1, expect: {} }
+    - { do: submit, name: b, expect: { showsOf: [{ name: q, shows: "x" }] } }
+expectedFailures:
+    cells:
+        ref: "#5182"
+        reason: "a bare `$a` isn't the response"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - "after step 2 (submit): p shows"
+            - "after step 4 (submit): q shows"
+```
+
+```yaml case
+name: a math, a text and a boolean made from an answer hold the response submitted
+principle: REFERENCES-1.3
+doenetML: |
+    <answer name="x"><mathInput name="mi"/><award>x</award></answer>
+    <answer name="h" type="text"><textInput name="ti"/><award>hello</award></answer>
+    <answer name="b" type="boolean"><booleanInput name="bi"/><award>true</award></answer>
+    <p name="p">$x|$h|$b|<math extend="$x"/>|<text extend="$h"/>|<boolean extend="$b"/></p>
+expect: {}
+steps:
+    - { do: typeMath, name: mi, value: x, expect: {} }
+    - { do: submit, name: x, expect: {} }
+    - { do: typeText, name: ti, value: hello, expect: {} }
+    - { do: submit, name: h, expect: {} }
+    - { do: setBoolean, name: bi, value: true, expect: {} }
+    - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "x|hello|true|x|hello|true" }] } }
 ```
 
 ### ANSWERS-1.3: an answer's type comes from its input

@@ -3281,7 +3281,8 @@ on the copy tag itself resolves where the copy is written: NAMES-1.5.
 
 **Related.** COPIES-1.6, COPIES-1.13, REFERENCES-1.8, NAMES-1.4.
 
-**Status.** Holds.
+**Status.** Known violation: #5602 (the cells core: in a copy of a module, a list copied in what a
+button adds is refused).
 
 **Cases.**
 
@@ -3492,6 +3493,29 @@ expectedFailures:
             - "after step 1 (typeText): unexpected error cells-unsupported at \"<repeat name=\\\"a\\\" for=\\\"$ti\\\" valueName=\\\"x\\\""
             - "after step 1 (typeText): unexpected error cells-unsupported at \"<group name=\\\"c\\\" copy=\\\"$g\\\"/>\""
             - "after step 2 (typeText): Error: \"c.ti\" does not resolve: notFound"
+```
+
+```yaml case
+name: in a copy of a module, a button adds a copy of the copy's own list to the copy's own section
+doenetML: |
+    <module name="m">
+      <section name="g"><p>a</p></section>
+      <list name="l" type="number">1 2</list>
+      <updateValue name="u" target="$l" newValue="3 4"/>
+      <callAction name="add" target="$g" actionName="addChildren"><label>add</label><list type="number" copyWithState="$l"/></callAction>
+    </module>
+    <module name="m2" copy="$m"/>
+expect:
+    showsOf: [{ name: m.g, shows: "a" }, { name: m2.g, shows: "a" }]
+steps:
+    - { do: click, name: m2.add, expect: { showsOf: [{ name: m.g, shows: "a" }, { name: m2.g, shows: "a 1, 2" }] } }
+expectedFailures:
+    cells:
+        ref: "#5602"
+        reason: "the list in the copy is refused"
+        fails:
+            - 'unexpected error cells-unsupported at "<list type=\"number\" copyWithState=\"$l\"/>'
+            - "after step 1 (click): m2.g shows"
 ```
 
 ### COPIES-1.6: references to outside the copied part keep their referents
@@ -4424,7 +4448,8 @@ written on the copy applies.
 
 **Related.** REFERENCES-1.5, COPIES-1.1, COPIES-2.3, INHERITANCE-1.7.
 
-**Status.** Holds.
+**Status.** Known violation: #5636 (both cores: `degrees` on a copy of an
+angle written with `radians`).
 
 **Cases.**
 
@@ -4528,7 +4553,8 @@ whole copy, they would make it act as `<list copy="$r"><text>x</text></list>`.
 
 **Status.** Known violations: #2804 (a name inside the content the copy replaced, `$P2.h`, is a
 blank with no message), #4519 (the JavaScript core: a constraint in a copy of a list of points is an
-error), #5232 (both cores: the warning for a misplaced tag is at what holds it, not at the tag).
+error), #5232 (both cores: the warning for a misplaced tag is at what holds it, not at the tag), #5636
+(the cells core: content on a copy of an angle written with `radians` or `degrees`).
 
 **Cases.**
 
@@ -5090,12 +5116,12 @@ expect: { shows: "(1, 2) (1, 2) A B" }
 
 **Rule.** A copy is written again, so it may change what an `extend` can't (REFERENCES-1.9): a
 `<module>`'s declared attributes, and the attributes that decide a repeat's iterations (`for`,
-`from`, `to`, `valueName`, `indexName`) or a `<conditionalContent>`'s case (`condition`). A
-`condition` written on a copy is the condition of the one case a `condition` makes, and children
-written in that copy join the case, after the source's (COPIES-1.10); on a copy of a
-`<conditionalContent>` written with `<case>` or `<else>` children, even one, it is ignored, with a
-warning, as it is when written on such a tag (the conditions are its cases',
-conditionalContent.condition-with-cases).
+`from`, `to`, `valueName`, `indexName`), a `<conditionalContent>`'s case (`condition`), or an
+`<angle>`'s measure (`angle.extend`). A `condition` written on a copy is the condition of the one
+case a `condition` makes, and children written in that copy join the case, after the source's
+(COPIES-1.10); on a copy of a `<conditionalContent>` written with `<case>` or `<else>` children,
+even one, it is ignored, with a warning, as it is when written on such a tag (the conditions are its
+cases', conditionalContent.condition-with-cases).
 
 **Examples.**
 | Written | Result |
@@ -5111,7 +5137,8 @@ COPIES-1.3.
 
 **Related.** REFERENCES-1.9, PLACEMENT-1.3, COPIES-1.1, COPIES-1.3, NAMES-1.5.
 
-**Status.** Holds.
+**Status.** Known violations: #5636 (both cores: an angle's measure written in another way than its
+source's), #4881 (the cells core: `hide` in a module's copy doesn't follow the copy's attributes).
 
 **Cases.**
 
@@ -5244,6 +5271,65 @@ expectedFailures:
         fails:
             - 'after the load: q shows'
             - 'after the load: unexpected error cells-banned at "<select copy=\"$s\" numToSelect=\"1\"/>"'
+```
+
+```yaml case
+name: what a module hides by its attribute shows in a copy whose attribute doesn't hide it
+principle: COPIES-1.4
+doenetML: |
+    <module name="m">
+      <moduleAttributes><boolean name="b">true</boolean></moduleAttributes>
+      <p>door <text name="t" hide="$b">x</text> $t.hidden</p>
+    </module>
+    <module copy="$m" b="false"/>
+expect: { shows: "door true door x false" }
+expectedFailures:
+    cells:
+        ref: "#4881"
+        reason: "`hide` follows the source's attribute, not the copy's"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: a paragraph and a point a module hides show in a copy whose attributes don't hide them
+principle: COPIES-1.4
+doenetML: |
+    <module name="m">
+      <moduleAttributes><boolean name="b">true</boolean><number name="k">1</number></moduleAttributes>
+      <p>a</p><p hide="$b">c</p><p hide="$k = 1">d</p>
+      <graph><shortDescription>one point</shortDescription><point hide="$b">(1,2)</point></graph>
+    </module>
+    <module copy="$m" b="false" k="2"/>
+expect: { shows: "a [graph:] a c d [graph: point]" }
+expectedFailures:
+    cells:
+        ref: "#4881"
+        reason: "`hide` follows the source's attributes, not the copy's"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: a module copied inside a copied module hides by its own attributes
+principle: COPIES-1.4
+doenetML: |
+    <setup><module name="t">
+      <moduleAttributes><number name="s">0</number></moduleAttributes>
+      <setup><module name="d">
+        <moduleAttributes><number name="n">1</number></moduleAttributes>
+        <p>$n<text hide="$n = $s">c</text><text hide="$n != $s">g</text></p>
+      </module></setup>
+      <module copy="$d" n="1"/><module copy="$d" n="2"/>
+    </module></setup>
+    <module copy="$t" s="1"/>
+expect: { shows: "1g 2c" }
+expectedFailures:
+    cells:
+        ref: "#4881"
+        reason: "both texts are shown in both copies"
+        fails:
+            - "after the load: shows"
 ```
 
 ### COPIES-1.13: what a copy holds is reached through the copy's own name
@@ -5658,7 +5744,8 @@ an error at load that names the mismatch.
 
 **Related.** REFERENCES-2.2, COPIES-1.8, COPIES-2.4, TYPES-1.1.
 
-**Status.** Holds.
+**Status.** Known violation: #4876 (the cells core refuses a number that is a `copy` of a sampler of
+one value).
 
 **Cases.**
 
@@ -5740,20 +5827,42 @@ steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "[⟦⟧]" }], diagnostics: *d2 } }
 ```
 
+```yaml case
+name: a number made from a sampler of one value
+principle: [LISTS-1.3, CHOICES-1.8, REFERENCES-2.2]
+doenetML: |
+    <sampleRandomNumbers name="w" from="4" to="4" type="discreteUniform"/>
+    <p name="p"><number>$w</number> <number extend="$w"/> <number copy="$w"/> <number copyWithState="$w"/></p>
+expect:
+    showsOf: [{ name: p, shows: "4 4 4 4" }]
+expectedFailures:
+    cells:
+        ref: "#4876"
+        reason: "a `copy` and a `copyWithState` are refused"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error doenet-e0065 at "<number copy=\"$w\"/>'
+            - 'after the load: unexpected error doenet-e0065 at "<number copyWithState=\"$w\"/>'
+```
+
 ### COPIES-2.3: writing either spelling of an attribute that has two replaces both of the source's
 
 **Rule.** When an attribute has an alternative spelling (`displayDigits`/`displayDecimals`,
 `variable`/`variables`, `derivVariable(s)`), writing either one on a copy replaces both of the
-source's.
+source's. An `<angle>`'s `radians`, `degrees` and content are three ways to write one thing, its
+measure, so writing any of them on a copy replaces the source's, whichever it has, with no warning
+(`angle.extend`).
 
 **Examples.**
 | Written | Result |
 |---|---|
 | `<math name="m" displayDecimals="1">1.23456</math><math copy="$m" displayDigits="3"/>` | shows `1.2 1.23`, the copy by `displayDigits` alone |
+| `<angle name="a" radians="pi/3"/><angle copy="$a" degrees="30"/>` | the copy is 30 degrees |
 
 **Related.** REFERENCES-2.5, COPIES-1.9.
 
-**Status.** Holds.
+**Status.** Known violation: #5636 (both cores: an angle's measure written in another way than its
+source's).
 
 **Cases.**
 

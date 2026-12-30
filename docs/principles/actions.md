@@ -2040,8 +2040,8 @@ SAVING-2.1.
 is a warning when clicked, not an error at load), #4112 (the JavaScript core: a count or a
 `maxNumber` the DoenetML fixes is a warning when clicked, not an error at load), #5419 (both cores:
 a point's or a vector's `xs` takes a tuple, and refuses a list, but for one written with commas on
-the cells core), #2674 (a name after a collection in
-a target is a warning, `w0200`, with no error box).
+the cells core), #2674 (a name after a collection in a target is a warning, `w0200`, with no error
+box), #3988 (the cells core: `newValue="()"` makes an entry of a math list `NaN`).
 
 **Cases.**
 
@@ -3186,6 +3186,26 @@ expectedFailures:
         fails:
             - 'after the load: b shows'
             - 'after the load: no error at "<updateValue name=\"u3\" target=\"$e\" newValue=\"1,2,3\"/>"'
+```
+
+```yaml case
+name: an entry of a math list set to a blank is a blank
+principle: VALUES-1.2
+doenetML: |
+    <list name="l">1 2 3</list>
+    <updateValue name="v" target="$l[2]" newValue="()"/>
+    <p name="p">$l</p>
+expect:
+    showsOf: [{ name: p, shows: "1, 2, 3" }]
+steps:
+    - { do: click, name: v, expect: { showsOf: [{ name: p, shows: "1, ＿, 3" }] } }
+expectedFailures:
+    cells:
+        ref: "#3988"
+        reason: "the entry becomes `NaN`, with a warning at load"
+        fails:
+            - 'unexpected warning cells-bad-math at "<updateValue name=\"v\" target=\"$l[2]\" newValue=\"()\"/>'
+            - "after step 1 (click): p shows"
 ```
 
 ### ACTIONS-1.5: a `<callAction>` runs its target's action, with one `value` read as that action declares

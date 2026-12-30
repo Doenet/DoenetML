@@ -1402,6 +1402,24 @@ expectedFailures:
             - 'after the load: no warning at "$t[$five]"'
 ```
 
+```yaml case
+name: lists of texts compared beside another condition
+doenetML: |
+    <text name="a">x</text><list name="l" type="text">x y</list>
+    <p name="p"><boolean>1 = 1 and <list type="text" unordered>$a y</list> = <list type="text">y x</list></boolean></p>
+    <p name="q"><boolean>1 = 1 and $l = <list type="text">x y</list></boolean></p>
+expect:
+    showsOf: [{ name: p, shows: "true" }, { name: q, shows: "true" }]
+expectedFailures:
+    cells:
+        ref: "#4880"
+        reason: "a list of texts beside another condition is refused"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - 'after the load: unexpected error cells-unsupported at "<boolean>'
+```
+
 ### boolean.intervals: an interval is the set of the reals in it
 
 **Statement.** In a membership or a containment, an interval is a set (ANSWERS-1.6): the set of the
