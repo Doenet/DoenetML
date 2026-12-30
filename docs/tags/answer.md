@@ -5658,9 +5658,9 @@ kind of value, through a submission and a reload: a `<label>` is its text, a mat
 angle its angle, a subset of the reals its subset, a point its coordinates. A `<mathInput list>` or
 a `<choiceInput selectMultiple>` is one response holding a list (ANSWERS-1.2), and so is a
 `<list>`, a `<sequence>`, or a property that is a list, named by a reference (`$l`, `$pl.vertices`)
-or written there: it counts once in `$a.numResponses`, not once for each entry, and when it is
-the only response, `$a.submittedResponse` is the whole list. Each component a `<repeat>` written
-there makes is a response of its own.
+or written there. It counts once in `$a.numResponses`, not once for each entry, and also while it is
+empty (VALUES-1.7). When it is the only response, `$a.submittedResponse` is the whole list. Each
+component a `<repeat>` written there makes is a response of its own.
 
 ```yaml case
 name: an input a repeat in the answer makes is a response, through its iteration
@@ -5957,6 +5957,29 @@ expectedFailures:
             - 'unexpected error  at "$b.submittedResponse"'
             - "after step 1 (submit): q shows"
             - "after step 2 (submit): q shows"
+```
+
+```yaml case
+name: an empty list is one response, before it fills and after
+principle: [VALUES-1.7, ANSWERS-1.2]
+doenetML: |
+    <list name="l"/><updateValue name="u" target="$l" newValue="5 6"/>
+    <answer name="a"><award><when>true</when></award><considerAsResponses>$l</considerAsResponses></answer>
+    <p name="p">$a.numResponses|$a.submittedResponse</p>
+expect: { showsOf: [{ name: p, shows: "1|＿" }] }
+steps:
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "1|" }] } }
+    - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "1|" }] } }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "1|5, 6" }] } }
+expectedFailures:
+    js:
+        ref: "#5663"
+        reason: "each entry is a response of its own, so an empty list is none"
+        fails:
+            - "after the load: p shows"
+            - "after step 1 (submit): p shows"
+            - "after step 2 (click): p shows"
+            - "after step 3 (submit): p shows"
 ```
 
 ### answer.for-answer: an input written elsewhere with `forAnswer` is one of the answer's responses

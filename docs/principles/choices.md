@@ -4146,10 +4146,10 @@ JavaScript core marks the error of a name on a tag, `<math extend="$x"/>`, at th
 JavaScript core takes a group of several and a group made from an iteration holding a repeat as one
 type), #3949 and #5180 (the JavaScript core and the cells core: no info at load at a name in a case
 that may not be shown), #5514 (the cells core: an index after a choice, a branch of which holds
-nothing), #5627, #5518 and #4506 (the cells core refuses a reference to a graph, a span, a
-paragraph, a div or a table every option names), #5615 (the JavaScript core takes a `<sum>` and a
-`<math>` as two types, and the cells core a `<latex>` and a `<text>`). Open: whether an input in one
-branch and a value of its type in another are one type.
+nothing), #5627 (the cells core refuses a reference to a graph, a span, a paragraph, a div or
+a table every option names), #5615 (the JavaScript core takes a `<sum>` and a `<math>` as two types,
+and the cells core a `<latex>` and a `<text>`). Open: whether an input in one branch and a value of
+its type in another are one type.
 
 **Cases.**
 
@@ -5993,7 +5993,7 @@ expect:
     showsOf: [{ name: d, shows: "hello" }]
 expectedFailures:
     cells:
-        ref: "#5518"
+        ref: "#5627"
         reason: "a paragraph or a div in an option can't be named"
         fails:
             - "after the load: d shows"
@@ -6009,7 +6009,7 @@ expect:
     showsOf: [{ name: d, shows: "hello" }]
 expectedFailures:
     cells:
-        ref: "#5518"
+        ref: "#5627"
         reason: "a paragraph or a div in an option can't be named"
         fails:
             - "after the load: d shows"
@@ -6028,7 +6028,7 @@ expect:
     showsOf: [{ name: d, shows: "a" }]
 expectedFailures:
     cells:
-        ref: "#4506"
+        ref: "#5627"
         reason: "a table in an option can't be named"
         fails:
             - "after the load: d shows"
@@ -8363,7 +8363,8 @@ doesn't follow a conditional written in it), #5218 (the cells core refuses a con
 an answer or an award), #5626 (the cells core refuses a conditional in a math when a case holds an
 evaluation in an expression, or another conditional), #4876 (the cells core refuses a number that is
 a `copy` of a sampler of one value), #5224 (the cells core: a selection from a sequence that picks
-one has no `text`, `latex` or `math`).
+one has no `text`, `latex` or `math`), #5687 (the cells core: one number selected or sampled has no
+`value` or `text`).
 
 **Cases.**
 
