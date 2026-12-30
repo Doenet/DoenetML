@@ -2475,6 +2475,8 @@ impl OpSpec {
                 | SymKind::BezierEnds { .. },
             ) => usize::MAX,
             OpSpec::Sym(SymKind::NearestOnCurve) => 6 + 2 * (DOMAIN_CELLS + PIECE_CELLS),
+            // With the allowed error its third operand (#5580).
+            OpSpec::Sym(SymKind::Compare { opts }) if opts.error_from_arg => 3,
             OpSpec::Sym(
                 SymKind::DerivativeBy
                 | SymKind::Subset { .. }

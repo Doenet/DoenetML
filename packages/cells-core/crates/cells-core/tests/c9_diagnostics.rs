@@ -321,3 +321,28 @@ fn a_text_compared_with_the_equals_sign() {
         assert_eq!(common::text(&doc, "p"), shows);
     }
 }
+
+/// An allowedErrorInNumbers written as one reference follows it, a math
+/// input's or a number's (#5580).
+#[test]
+fn an_allowed_error_from_a_value_follows_it() {
+    for src in [
+        r#"<mathInput name="tol" prefill="0.1"/><mathInput name="x" prefill="1.05"/><answer name="a" allowedErrorInNumbers="$tol" allowedErrorIsAbsolute><when>$x = 1</when></answer>"#,
+        r#"<mathInput name="tol" prefill="0.1"/><answer name="a" allowedErrorInNumbers="$tol" allowedErrorIsAbsolute><mathInput name="x" prefill="1.05"/><award>1</award></answer>"#,
+    ] {
+        let mut doc = load(src).unwrap();
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .all(|d| d.code.starts_with("doenet-a")),
+            "{:?}",
+            doc.diagnostics()
+        );
+        let a = doc.resolve_path("a").unwrap();
+        doc.submit(a);
+        assert_eq!(doc.value("a", "creditAchieved"), Some(1.0), "{src}");
+        common::type_into(&mut doc, "tol", "0.01");
+        doc.submit(a);
+        assert_eq!(doc.value("a", "creditAchieved"), Some(0.0), "{src}");
+    }
+}
