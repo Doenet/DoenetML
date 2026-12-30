@@ -227,6 +227,9 @@ fn worked_out(wiring: &mut ElemWiring, given: [Option<Source>; 4]) -> Vec<Source
 /// arithmetic on a parameter that is no literal: whether the sequence is
 /// ever too short is the check's.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    // In an iteration in a `copyWithState`, what a module attribute
+    // written on it passes is not taken (`PlanCtx::known_list_texts`).
+    ctx.warn_held_module_attrs();
     let mut attrs = Attrs::of(ctx.record());
     let kind = SeqKind::of(attrs.r#type.as_deref());
     let n = std::mem::replace(&mut attrs.numToSelect, Ok(1.0));

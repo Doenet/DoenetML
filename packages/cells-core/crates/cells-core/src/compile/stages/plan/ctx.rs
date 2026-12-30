@@ -6006,7 +6006,11 @@ impl<'a> PlanCtx<'_, 'a> {
         let ty = row.component_type;
         // A module attribute an instance writes: its text there, not the
         // default's (ADR 0117, #4944).
-        if let Some((_, a)) = self.p.rd.module_attr(&self.p.ar, rt, e) {
+        if let Some((module, a)) = self.p.rd.module_attr(&self.p.ar, rt, e) {
+            // One a `copyWithState` writes is not taken: not known here.
+            if self.p.rd.referent_row(rt, module).copy == CopyKind::CopyWithState {
+                return None;
+            }
             let text = self.p.rd.attr_text(a)?;
             return match &plan.entries[..] {
                 // A list's, [`Self::known_list_texts`].
@@ -6105,18 +6109,22 @@ impl<'a> PlanCtx<'_, 'a> {
         {
             return None;
         }
-        if let Some((_, a)) = self.p.rd.module_attr(&self.p.ar, rt, e) {
-            let text = self.p.rd.attr_text(a)?;
-            return Some(crate::components::values::list::split_pieces(&text));
-        }
-        // The default's, a clone's its original's (a list in a copy's
+        // What the module instance writes; one a `copyWithState` writes is
+        // not taken (a warning at it), as its referent's state is kept.
+        // Else the default's, a clone's its original's (a list in a copy's
         // iteration).
         let (mut at, mut x) = (rt, e);
         let record = loop {
-            if let Some(record) = self.p.parsed.record_ref(at, x) {
-                break record;
+            if let Some(a) = self.given_attr(at, x) {
+                let text = self.p.rd.attr_text(a)?;
+                return Some(crate::components::values::list::split_pieces(&text));
             }
             let row = self.p.rd.referent_row(at, x);
+            if self.p.rd.module_attr(&self.p.ar, at, x).is_none()
+                && let Some(record) = self.p.parsed.record_ref(at, x)
+            {
+                break record;
+            }
             if !row.cloned {
                 return None;
             }
@@ -6133,6 +6141,20 @@ impl<'a> PlanCtx<'_, 'a> {
                 }
             })
             .collect()
+    }
+
+    /// The module attribute an instance that isn't a `copyWithState`
+    /// writes for element `x` of template `at`.
+    fn given_attr(&self, at: TemplateId, x: ElemId) -> Option<crate::dast::AttrId> {
+        let (module, a) = self.p.rd.module_attr(&self.p.ar, at, x)?;
+        (self.p.rd.referent_row(at, module).copy != CopyKind::CopyWithState).then_some(a)
+    }
+
+    /// `doenet-w0186` at each `copyWithState` of a module whose attribute
+    /// reaches this element, made in an iteration in it: its picks are the
+    /// state the copy keeps (COPIES-1.3, #4944). False when none reaches it.
+    pub(crate) fn warn_held_module_attrs(&mut self) -> bool {
+        self.p.warn_held_module_attrs(self.t, self.e, None)
     }
 
     /// The literal text the element reference `p` names by a path of names

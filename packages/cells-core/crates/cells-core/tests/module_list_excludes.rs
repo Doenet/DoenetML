@@ -86,3 +86,14 @@ fn an_entry_that_is_no_letters_excludes_nothing_in_a_copys_repeat_too() {
         assert_eq!(seed, [all.clone(), all, vec![]]);
     }
 }
+
+#[test]
+fn a_copy_with_state_keeps_the_picks_of_its_repeat_with_a_warning() {
+    let src = r#"<setup><module name="e"><moduleAttributes><list name="ex" type="text"><text>a b</text></list></moduleAttributes><p name="p"><repeatForSequence length="2"><selectFromSequence type="letters" from="a" to="e" numToSelect="5" exclude="$ex"/>;</repeatForSequence></p></module></setup>
+    <module name="e1" copy="$e"/><module name="ew" copyWithState="$e1" ex="c"/><p name="q">$e1.p | $ew.p</p>"#;
+    for (text, codes) in read(src) {
+        let (mine, kept) = text.split_once('|').unwrap();
+        assert_eq!(mine.trim(), kept.trim());
+        assert_eq!(codes, ["doenet-w0186"]);
+    }
+}

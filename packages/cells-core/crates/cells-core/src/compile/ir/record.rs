@@ -1107,14 +1107,16 @@ impl Reader<'_> {
         // Or one reference to a component a module's attribute may give
         // content (a select's letters to exclude), which the plan may read
         // as text (#4944).
+        // A repeat's count follows its own way (a structural sequence).
         let given = || {
-            self.dast.attrs(node).any(|a| {
-                self.attr_text(a).is_none()
-                    && self
-                        .single_macro(a)
-                        .and_then(|m| self.literal_target(t, el.name_scope, m))
-                        .is_some_and(|(tt, x)| self.declares_module_attr(ar, tt, x))
-            })
+            !matches!(el.body, Body::Repeat { .. })
+                && self.dast.attrs(node).any(|a| {
+                    self.attr_text(a).is_none()
+                        && self
+                            .single_macro(a)
+                            .and_then(|m| self.literal_target(t, el.name_scope, m))
+                            .is_some_and(|(tt, x)| self.declares_module_attr(ar, tt, x))
+                })
         };
         let referenced = referenced || given();
         if !referenced {
@@ -1282,7 +1284,10 @@ impl Reader<'_> {
             false
         };
         let held_here = match el.copy {
-            CopyKind::CopyWithState => el.cloned || made_again,
+            // Or made in an iteration of a repeat in one (#4944).
+            CopyKind::CopyWithState => {
+                el.cloned || made_again || el.node != NodeId::NONE && in_copy(t)
+            }
             _ => el.node != NodeId::NONE && in_copy(t),
         };
         if !held_here {

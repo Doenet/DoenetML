@@ -1326,7 +1326,8 @@ impl<'a> Planning<'a> {
             // attribute gives other content than its original's: what
             // the original's plan read as text (a select's letters to
             // exclude) is the copy's own (#4944).
-            || (mine.value_references().into_iter())
+            || !matches!(self.rd.own_row(t, e).body, Body::Repeat { .. })
+                && (mine.value_references().into_iter())
                 .zip(theirs.value_references())
                 .any(|(q, r)| self.module_giver(t, q) != self.module_giver(wt, r))
     }
