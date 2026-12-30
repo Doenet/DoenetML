@@ -400,12 +400,6 @@ expect:
     references:
         - { ref: $a.renderAsMath, value: true }
         - { ref: $b.renderAsMath, value: false }
-expectedFailures:
-    cells:
-        ref: "#5812"
-        reason: "it is drawn as text"
-        fails:
-            - 'after the load: renders p: values'
 ```
 
 ## Properties

@@ -290,6 +290,26 @@ fn display_input_or_row(doc: &Document, k: CompIdx) -> bool {
                 .any(|child| matches!(child, Child::Component(i) if embedded_input(doc, i))))
 }
 
+/// Whether number `c` is typeset as a math (`renderAsMath`): its prop,
+/// where something reads it and so it has a cell, else the attribute
+/// written on it, or on what it was made from (`$n` is typeset as `n`
+/// is), a flag written bare or `true`.
+fn renders_as_math(r: &mut Reader<'_>, c: CompIdx) -> bool {
+    if prop_cell(r.doc, c, "renderAsMath").is_some() {
+        return r.bool(c, "renderAsMath");
+    }
+    let mut k = Some(c);
+    for _ in 0..32 {
+        let Some(at) = k else { break };
+        if let Some(text) = r.doc.attr_text(at, "renderAsMath") {
+            let text = text.trim();
+            return text.is_empty() || text.eq_ignore_ascii_case("true");
+        }
+        k = r.doc.referent(at);
+    }
+    false
+}
+
 /// The contracts of the values and math, by tag.
 pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
     let with = |props: fn(&mut Reader<'_>, CompIdx) -> Props| Contract {
@@ -325,6 +345,13 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                             ("clickTarget", r.doc.click_target(c).into()),
                         ])
                     };
+                    // With `renderAsMath`, typeset as a math with the same
+                    // digits: its LaTeX beside its text, as the JavaScript
+                    // core sends it (number.render-as-math, #5812).
+                    if !out.contains_key("latex") && renders_as_math(r, c) {
+                        out.insert("renderAsMath".into(), true.into());
+                        out.insert("latex".into(), r.value_latex(c).into());
+                    }
                     insert_text_style(r, c, &mut out);
                     out
                 }),

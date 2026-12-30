@@ -220,12 +220,6 @@ expect:
                 - { as: text, textColor: black }
                 - { as: display, textColor: "#D4042D" }
                 - { as: inline, textColor: black }
-expectedFailures:
-    cells:
-        ref: "#5812"
-        reason: "a number with renderAsMath is drawn as text"
-        fails:
-            - 'after the load: renders p: values'
 ```
 
 ### PROPERTIES-1.2: a change to `$x.prop` changes x
