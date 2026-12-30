@@ -7,7 +7,7 @@ cells core. `packages/doenetml-prototype` becomes `@doenet/doenetml`.
 and the legacy viewer ship in nothing, and still run locally.
 
 **Status.** The five [decisions](#decisions) were made on 2026-12-29. PR 1
-(#5641) and PR 2 (#5642) are open.
+(#5641) and PR 2 (#5642) are merged. PR 3 is #5702.
 
 **Starting points.** Issues #2862, #2875, #2868, #2953 and #1962;
 [ADR 0147](../packages/cells-core/docs/adr/0147-the-prototype-viewer-is-the-product-viewer.md);
@@ -174,9 +174,10 @@ both viewers. It holds what the prototype now takes from `packages/doenetml`:
   the utilities they use, with `viewerComponent` **required**. The legacy
   package passes `DocViewer`, also from its `<codeEditor>` renderer, which mounts
   the editor; the new one passes its own viewer.
-- `i18n.ts`, `source-navigation.ts` and `mathjax-tab-order.ts`. The last is
-  used by four prototype renderers and is missing from `switch-plan.md`'s list
-  of circular imports.
+- `source-navigation.ts` and `mathjax-tab-order.ts`. (`i18n.ts` stays, since both
+  packages import `@doenet/i18n` by name, and a bundler gives them one copy.)
+  `mathjax-tab-order.ts` is used by four prototype renderers and is missing from
+  `switch-plan.md`'s list of circular imports.
 - The 18 shared stylesheets, plus `DoenetML.css` and its fonts. In the trial
   the fonts were left behind and returned 404.
 
@@ -210,11 +211,11 @@ settings as props; what it shares is the page's `doenetGlobalConfig` object,
 So give each stateful module one home, and import it from there everywhere else.
 Don't copy one into the new package. To check, for both packages:
 
-- **In the build.** `npm run check:i18n-instances` already counts the copies of
-  `@doenet/i18n` in each built script, by a string that survives minifying. Do
-  the same for each stateful module, with a string of its own. `utils/i18n` has
-  none, so give one of its contexts a `displayName`. Add up a build's chunks: two
-  copies can sit in two chunks.
+- **In the build.** `npm run check:i18n-instances` counts the copies of
+  `@doenet/i18n` in each built script, by a string that survives minifying.
+  `npm run check:state-instances` does the same for each module in the table,
+  with a string of its own, over all the chunks of a build together. CI runs
+  both.
 - **In a browser**, on the built standalone bundle: an editor with `uiLocale`
   set to another language shows its controls and its viewer's in that language,
   the virtual keyboard types into a math input in the editor's viewer, that
@@ -231,6 +232,8 @@ Needs PR 3.
   `global-config.ts`, not a key of `window.doenetGlobalConfig`, so the shared
   editor has to be passed the URL. The legacy package passes it
   `doenetWorkerUrl` instead, as its language server still runs on the JS core.
+  Today `EditorHostProps` (`packages/doenetml-editor`) requires
+  `getDoenetWorkerUrl` of both: make it take either URL.
   The existing `cellsWasmUrl()` helper
   in `editor-viewer.tsx` resolves against the worker's URL, which fails when
   that is a `blob:` (a CDN page or the single-file build).
@@ -255,6 +258,33 @@ Needs PR 3.
 
 Needs PR 3: until then the built package imports `@doenet/doenetml`.
 
+- **Bundle the two private packages.** After PR 3 the prototype's library build
+  leaves `@doenet/doenetml-editor` and `@doenet/i18n` external. Both are private,
+  so nobody could install the published package. It has to hold both:
+    - _Code._ Take them out of `EXTERNAL_DEPS` and `EXTERNAL_WITH_SUBPATHS` in
+      `vite.config.ts`. Keep the editor a lazy chunk of its own.
+    - _Types._ The declarations name both packages. Copy the editor's into
+      `dist/` and point the rest at the copy, as `useCopiedEditorTypes` in
+      `packages/doenetml/vite.config.ts` does. The other private packages they
+      name are #4001. Also, `dist/i18n.d.ts` and `dist/source-navigation.d.ts`
+      declare `src/i18n.tsx` and `src/source-navigation.ts`, not the entries
+      built under those names (`i18n-entry.ts`, `source-navigation-entry.ts`).
+    - _Stylesheet._ A host is now told to load `@doenet/doenetml-editor/style.css`
+      beside the package's own `style.css` (the comment on `DoenetEditor` in
+      `doenet-editor.tsx`). Instead, import `@doenet/doenetml-editor`'s
+      `styles/DoenetML.css` and `styles/editor.css` in `src/index.ts`, as the
+      legacy package's `doenetml.tsx` does, so that `style.css` holds both. Don't
+      import the built `style.css`: Vite then inlines its fonts, 0.6 MB. Don't
+      import them in `doenet-editor.tsx` either: the standalone bundle uses that
+      file, and would load the editor's rules on every page. Copy the fonts into
+      `dist/fonts/`, add `dist/fonts/**/*` to the build's wireit `output`, and
+      change that comment and `dev/main.tsx`.
+    - _The i18n check._ `test-viewer` and `test-cypress` draw both viewers, and
+      share the legacy package's copy of `@doenet/i18n` through an alias. With
+      another copy inside the prototype they hold two, and
+      `npm run check:i18n-instances` fails (tried with `test-viewer`). These
+      development apps install no locale loaders, so exempt them, and remove the
+      aliases.
 - `package.json`: use the shared `createPackageJsonTransformer`. The
   prototype's own copy writes externals to `devDependencies`, and would publish
   `math-expressions` as `file:../math`. Publish it as a peer dependency with
@@ -271,8 +301,10 @@ Needs PR 3: until then the built package imports `@doenet/doenetml`.
 Directory only; it keeps its npm name until PR 9. Update the path references:
 the root `package.json` (workspaces and scripts), wireit dependencies,
 `publish.yml`, the screenshots path in `ci.yml`, `validate-tag-versions.mjs`,
-`setup.py` in the Python package, `standalone`'s `transform-package-json.test.mjs`, and the
-relative imports in `doenetml-worker-javascript`, `benchmark`, `test-cypress`,
+`setup.py` in the Python package, `standalone`'s `transform-package-json.test.mjs`,
+the sources and the bundle named in `scripts/check-state-instances.mjs` (and its
+npm script), the fonts path in `docs-nextra`'s `package.json`, and the relative
+imports in `doenetml-worker-javascript`, `benchmark`, `test-cypress`,
 `docs-nextra` and `doenetml-iframe`.
 
 **Do not combine it with PR 9's rename.** In a test repository, moving both
@@ -305,10 +337,12 @@ doesn't undo what was published ([Rolling back](#rolling-back)).
    from `0.9.0-alpha1` to the group's. Point the paths PR 7 changed in the root
    `package.json`, `publish.yml`, `validate-tag-versions.mjs`, `setup.py` and
    `transform-package-json.test.mjs` back at `packages/doenetml`; otherwise the
-   release builds the legacy package. Leave `test:doenetml-cypress` and its
-   screenshots path in `ci.yml` on the legacy package, which has those specs. The
-   version must change before Changesets sees it: with 0.9 in the fixed group,
-   the whole group became `0.9.0-alpha.0` in my test.
+   release builds the legacy package. Do the same for the wireit dependencies of
+   what now uses the new package, and for `docs-nextra`'s fonts path. Leave
+   `test:doenetml-cypress` and its screenshots path in `ci.yml` on the legacy
+   package, which has those specs. The version must change before Changesets
+   sees it: with 0.9 in the fixed group, the whole group became `0.9.0-alpha.0`
+   in my test.
 2. **Prerelease mode.** In one commit, run `npx changeset pre enter alpha`, set
    every package in the group to `0.8.0-alpha.0`, and update the lockfile
    (`docs/RELEASING.md`, "Cutting a prerelease"). Changesets numbers
@@ -331,6 +365,9 @@ doesn't undo what was published ([Rolling back](#rolling-back)).
    build afterwards, and update what uses it: `ci.yml`,
    `scripts/typecheck.mjs`, `benchmark`, `docs-nextra`, `docs-cypress`,
    `test-cypress` and the iframe's tests. Update the size budgets.
+   In `check:state-instances`, drop that build, and require the modules marked
+   `legacyOnly` of the legacy package only: `standalone` and the new
+   `packages/doenetml` won't hold them.
 4. **`doenetml-iframe`.** In the test server, serve the cells worker as
    `index.js`, where the JS worker is now. Keep the pool's `index.js`
    default, which 0.7 bundles need.

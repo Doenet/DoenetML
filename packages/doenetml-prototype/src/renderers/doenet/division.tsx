@@ -16,7 +16,7 @@ import {
 import { suffixedId, useElementId } from "../utils";
 import { ClickToToggle, DisclosureButton } from "./_disclosure";
 
-import "../../../../doenetml/src/Viewer/renderers/section.css";
+import "@doenet/doenetml-editor/styles/renderers/section.css";
 import { useCoreAction } from "./_core-action";
 import { useTextRendererStyle } from "../../utils/use-renderer-style";
 import type { ResolvedStyleDefinition } from "@doenet/utils";

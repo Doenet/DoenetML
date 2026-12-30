@@ -5,7 +5,7 @@ import { ResolvedStyleDefinition } from "@doenet/utils";
 import { useTextRendererStyle } from "../../utils/use-renderer-style";
 import { useContentT } from "../../i18n";
 import { MathSlot, MathSlotProvider, useMathSlots } from "./_math-slots";
-import "../../../../doenetml/src/Viewer/renderers/math.css";
+import "@doenet/doenetml-editor/styles/renderers/math.css";
 import { useElementId } from "../utils";
 
 /**

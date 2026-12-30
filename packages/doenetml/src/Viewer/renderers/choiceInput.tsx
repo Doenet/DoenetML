@@ -20,7 +20,7 @@ import Select, {
 } from "react-select";
 import { CANVAS_DARK_MODE_COLOR } from "@doenet/utils/style";
 import { DocContext } from "../DocViewer";
-import "./choiceInput.css";
+import "@doenet/doenetml-editor/styles/renderers/choiceInput.css";
 import {
     calculateValidationState,
     createCheckWorkComponent,

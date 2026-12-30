@@ -1,6 +1,6 @@
 import React from "react";
 import me from "math-expressions";
-import { DynamicMath } from "../Viewer/renderers/utils/DynamicMath";
+import { DynamicMath } from "./DynamicMath";
 
 const MATH_TYPES = ["math", "point", "matrix", "vector"];
 

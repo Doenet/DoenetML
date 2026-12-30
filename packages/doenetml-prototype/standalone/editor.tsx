@@ -1,9 +1,9 @@
 /**
  * The standalone bundle's editor (`renderDoenetEditorToContainer` in
- * `./index.tsx`): the prototype's `DoenetEditor`, the legacy editor of
- * `@doenet/doenetml` around the prototype's viewer. A chunk of its own,
+ * `./index.tsx`): the prototype's `DoenetEditor`, the editor of
+ * `@doenet/doenetml-editor` around the prototype's viewer. A chunk of its own,
  * imported when an editor is first drawn, so a page that only shows
- * documents loads neither `@doenet/doenetml` nor its stylesheet.
+ * documents loads neither the editor nor its stylesheet.
  *
  * That stylesheet is a file of its own beside the bundle, scoped to the
  * bundle's containers like `style.css`: a library build puts every

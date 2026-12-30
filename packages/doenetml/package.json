@@ -74,6 +74,7 @@
             ],
             "dependencies": [
                 "../doenetml-worker:build",
+                "../doenetml-editor:build",
                 "../codemirror:build",
                 "../ui-components:build",
                 "../i18n:build",
@@ -91,6 +92,7 @@
         "react-dom": "^19.2.3"
     },
     "dependencies": {
+        "@doenet/doenetml-editor": "*",
         "@doenet/lsp-tools": "*",
         "@doenet/static-assets": "*",
         "dompurify": "^3.5.2",

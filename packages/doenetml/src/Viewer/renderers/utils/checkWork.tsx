@@ -9,7 +9,7 @@ import {
     faTimes,
 } from "@fortawesome/free-solid-svg-icons";
 import type { Translator } from "@doenet/i18n";
-import "./checkWork.css";
+import "@doenet/doenetml-editor/styles/renderers/utils/checkWork.css";
 
 /** Validation state for answer submissions */
 export type ValidationState =

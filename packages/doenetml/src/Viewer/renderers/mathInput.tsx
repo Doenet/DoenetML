@@ -33,7 +33,7 @@ import * as Ariakit from "@ariakit/react";
 
 import { MathJax } from "better-react-mathjax";
 
-import "./mathInput.css";
+import "@doenet/doenetml-editor/styles/renderers/mathInput.css";
 import {
     FocusedMathInputContext,
     LegacyKeyboardTrayContext,

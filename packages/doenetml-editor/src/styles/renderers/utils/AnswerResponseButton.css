@@ -1,4 +1,6 @@
-.answer-response-button {
+/* `.doenet-button` is named so that these win over its own rules
+   (`@doenet/ui-components`), whichever stylesheet a page loads last. */
+.doenet-button.answer-response-button {
     --button-color: var(--revealButtonSurface);
     --button-hover-color: color-mix(
         in srgb,
@@ -15,8 +17,8 @@
     height: 2.2em;
     width: 2.2em;
 }
-.answer-response-button:hover,
-.answer-response-button:active {
+.doenet-button.answer-response-button:hover,
+.doenet-button.answer-response-button:active {
     color: var(--canvasText);
 }
 .answer-response-tooltip-anchor {

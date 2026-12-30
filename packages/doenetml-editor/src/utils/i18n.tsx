@@ -36,6 +36,8 @@ const I18nContext = createContext<{ translate: Translator; locale: string }>({
     translate: EN_CHROME_TRANSLATOR,
     locale: DEFAULT_LOCALE,
 });
+// Counted in the built bundles by `npm run check:state-instances`.
+I18nContext.displayName = "DoenetChromeI18nContext";
 
 /**
  * The catalogs available for a set of locales: whatever the host supplied,

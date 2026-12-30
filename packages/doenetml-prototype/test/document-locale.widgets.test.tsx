@@ -33,7 +33,7 @@ import {
     fetchLocaleLoaders,
     setLocaleLoaders,
     stripBidiIsolates,
-} from "@doenet/doenetml/i18n.js";
+} from "@doenet/i18n";
 import { DoenetML } from "../src/DoenetML";
 import { doenetGlobalConfig } from "../src/global-config";
 import { initCellsCore } from "../../doenetml-core/src/cells/bridge/loadCellsCore";

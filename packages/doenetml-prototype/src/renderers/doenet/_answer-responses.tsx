@@ -19,7 +19,7 @@ import {
 import { useAppStore } from "../../state/hooks";
 import { useT } from "../../i18n";
 import { IdPrefixContext } from "../utils";
-import "../../../../doenetml/src/Viewer/renderers/utils/AnswerResponseButton.css";
+import "@doenet/doenetml-editor/styles/renderers/utils/AnswerResponseButton.css";
 
 export type AnswerResponses = {
     showAnswerResponseButton: boolean;

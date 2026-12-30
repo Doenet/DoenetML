@@ -38,7 +38,7 @@ export type {
 // own entry point, `@doenet/doenetml/codemirror.js`, so that importing this
 // one does not statically pull the editor stack into a viewer-only page —
 // the editor loads through the lazy boundary in
-// `EditorViewer/EditorViewerLazy.tsx` instead.
+// `@doenet/doenetml-editor`'s `EditorViewerLazy.tsx` instead.
 
 // Where a host installs the message catalogs the viewer in *this* bundle reads.
 //

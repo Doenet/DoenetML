@@ -21,7 +21,7 @@ import {
 } from "./_labeled-input";
 import { useDescription } from "./_description";
 // `DoenetViewer`'s own stylesheet for the field, so the two can't drift.
-import "../../../../doenetml/src/Viewer/renderers/mathInput.css";
+import "@doenet/doenetml-editor/styles/renderers/mathInput.css";
 import { suffixedId, useElementId } from "../utils";
 import { useElementHtmlId } from "./ref";
 import {

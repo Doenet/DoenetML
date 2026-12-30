@@ -10,7 +10,7 @@
  */
 import type React from "react";
 import { describe, expectTypeOf, it } from "vitest";
-import type { EditorEmbeddedViewerProps } from "@doenet/doenetml";
+import type { EditorEmbeddedViewerProps } from "@doenet/doenetml-editor";
 import type { DoenetML, DoenetMLProps } from "../src/DoenetML";
 
 describe("DoenetML as the editor's viewer", () => {
