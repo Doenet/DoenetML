@@ -179,6 +179,29 @@ describe("an axis's label", () => {
         expect(xaxis.hasLabel).toBe(false);
     });
 
+    test("with math is drawn in HTML, where MathJax's typeset takes room, and made anew when it changes", () => {
+        const xaxis = board.create("axis", [
+            [0, 0],
+            [1, 0],
+        ]);
+        const drawn: DrawnLabel = { key: null };
+        syncAxisLabel(xaxis, drawn, "x", { text: "\\(t\\)", hasLatex: true });
+        const typeset = xaxis.label as unknown as {
+            visProp: Record<string, unknown>;
+        };
+        expect(typeset.visProp.display).toBe("html");
+        expect(typeset.visProp.usemathjax).toBe(true);
+
+        // Plain text again: drawn in SVG, as the board's other texts.
+        syncAxisLabel(xaxis, drawn, "x", { text: "time", hasLatex: false });
+        const plain = xaxis.label as unknown as {
+            visProp: Record<string, unknown>;
+        };
+        expect(plain).not.toBe(typeset);
+        expect(plain.visProp.display).toBe("internal");
+        expect(labelText(xaxis)).toBe("time");
+    });
+
     test("of the y-axis sits by its position and alignment", () => {
         expect(
             axisLabelAttributes("y", { text: "h", hasLatex: true }),

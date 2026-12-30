@@ -418,6 +418,10 @@ export function axisLabelAttributes(
     }
     return {
         ...placement,
+        // The board draws its texts in SVG, where MathJax's HTML takes no
+        // room and isn't drawn: a label with math is drawn in HTML, as the
+        // graph's other labels with math are.
+        display: hasLatex ? "html" : "internal",
         useMathJax: hasLatex,
         parse: false,
         strokeColor: "var(--canvasText)",
@@ -453,11 +457,21 @@ export function syncAxisLabel(
         return;
     }
     const attributes = axisLabelAttributes(axis, label!);
+    const { display, ...settings } = attributes;
+    // JSXGraph draws a text in HTML or in SVG as it was made, and fails
+    // when told to change: a label that changes between them is made anew.
+    const made = axisElement.label as
+        (JSG.Text & { visProp: Record<string, unknown> }) | null | undefined;
+    if (made && made.visProp.display !== display) {
+        axisElement.board.removeObject(made);
+        (axisElement as unknown as { label: null }).label = null;
+    }
+    // Its settings before it is made, so it is made as they say.
     axisElement.setAttribute({
-        withLabel: true,
         label: attributes,
     } as JSG.GeometryElementAttributes);
-    axisElement.label?.setAttribute(attributes);
+    axisElement.setAttribute({ withLabel: true });
+    axisElement.label?.setAttribute(settings);
     axisElement.setName(label!.text);
     if (axisElement.label) {
         axisElement.label.needsUpdate = true;

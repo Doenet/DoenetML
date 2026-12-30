@@ -366,8 +366,7 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     lsq: renderAs("‘"),
     m: { component: M, passthroughChildren: true },
     matchesPattern: { component: Boolean },
-    // Drawn by the current core's flat DAST (`flatDastFromJS`): the cells
-    // core has no matching or card sort yet (#3349).
+    // A matching and a card sort, from the cells core's view (#3349).
     matching: {
         component: lazyRenderer("Matching", () => import("./doenet/matching")),
     },
