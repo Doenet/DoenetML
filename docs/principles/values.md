@@ -1535,15 +1535,6 @@ expectedFailures:
         reason: "the responses are NaN"
         fails:
             - "after step 1 (submit): q shows"
-    cells:
-        ref: "#5269"
-        reason: "a function has no globalMinimumLocation"
-        fails:
-            - "after the load: p shows"
-            - 'unexpected error doenet-e0106 at "$f.globalMinimumLocation"'
-            - 'unexpected error doenet-e0106 at "$g.globalMinimumLocation"'
-            - "after step 1 (submit): p shows"
-            - "after step 1 (submit): q shows"
 ```
 
 ### VALUES-2.3: what is computed from a blank: the result's type decides

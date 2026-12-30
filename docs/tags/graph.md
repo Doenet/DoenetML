@@ -5210,12 +5210,6 @@ name: each entry of a list of points or vectors has one control, a point written
 doenetML: |
     <graph name="g" addControls><list type="point"><point>(1,2)</point> (3,4) <list type="point">(5,6)</list></list><list type="vector">(1,1)</list><point>(5,5)</point></graph>
 expect: { renders: { g: { controls: [point both, point both, point both, vector displacement, point both] } } }
-expectedFailures:
-    cells:
-        ref: "#5807"
-        reason: "a list's vector has no control"
-        fails:
-            - 'after the load: renders g: controls'
 ```
 
 ### graph.painting-order: objects that overlap are painted by kind and `layer`, with text over everything

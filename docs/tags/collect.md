@@ -733,9 +733,9 @@ expectedFailures:
         ref: "#5799, #5828"
         reason: "a value read by a reference has no anchor"
         fails:
-            - 'after the load: renders g/math[2]: it is drawn as a math, which has no description yet: no anchor to check'
-            - 'after the load: renders i/math[2]: it is drawn as a math, which has no description yet: no anchor to check'
             - 'after the load: renders h/text[1]: anchor is [null,null], expected [1,3]'
+            - 'after the load: renders g/math[2]: anchor is [0,0], expected [5,5]'
+            - 'after the load: renders i/math[2]: anchor is [0,0], expected [5,5]'
 ```
 
 ```yaml case
@@ -771,12 +771,6 @@ steps:
     - { do: drag, name: E, to: [0, 0], expect: { renders: { F: { coords: [5, 6] } } } }
     - { do: drag, name: V, part: whole, to: [[1, 1], [2, 3]], expect: { renders: { v: { tail: [0, 0], head: [1, 2] } } } }
     - { do: drag, name: free, to: [-3, 0], expect: { renders: { B: { coords: [-3, 0] } } } }
-expectedFailures:
-    cells:
-        ref: "#5308"
-        reason: "an entry written as text doesn't have the list's fixLocation"
-        fails:
-            - 'after the load: renders K1: movable is true, expected false'
 ```
 
 ### collect.max-number: `maxNumber` keeps the first that many

@@ -3972,12 +3972,6 @@ expect:
         - { level: info, marks: styleNumber="2" }
         - { level: info, marks: styleNumber="2" }
         - { level: info, marks: styleNumber="2" }
-expectedFailures:
-    cells:
-        ref: "#4227"
-        reason: "no text color is sent for a point drawn as text"
-        fails:
-            - 'after the load: renders D: textColor'
 ```
 
 ```yaml case

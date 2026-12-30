@@ -2061,17 +2061,12 @@ expectedFailures:
         ref: "#5830"
         reason: "through a conditional, a value with a comma isn't taken"
         fails:
-            - "after step 2 (click): p shows"
-            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"uc\" target=\"$cc\" newValue=\"4, 5\"/>"'
-            - "after step 3 (click): p shows"
-            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"uc\" target=\"$cc\" newValue=\"4, 5\"/>"'
-            - "after step 4 (click): p shows"
-            - 'after step 4 (click): unexpected info doenet-w0223 at "<updateValue name=\"uc\" target=\"$cc\" newValue=\"4, 5\"/>"'
-            - "after step 5 (click): p shows"
-            - 'after step 5 (click): unexpected info doenet-w0223 at "<updateValue name=\"uc\" target=\"$cc\" newValue=\"4, 5\"/>"'
-            - "after step 6 (click): p shows"
-            - 'after step 6 (click): unexpected info doenet-w0223 at "<updateValue name=\"uc\" target=\"$cc\" newValue=\"4, 5\"/>"'
-            - "after step 7 (reload): p shows"
+            - 'after step 2 (click): p shows'
+            - 'after step 3 (click): p shows'
+            - 'after step 4 (click): p shows'
+            - 'after step 5 (click): p shows'
+            - 'after step 6 (click): p shows'
+            - 'after step 7 (reload): p shows'
 ```
 
 ```yaml case

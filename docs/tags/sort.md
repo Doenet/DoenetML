@@ -363,7 +363,6 @@ expectedFailures:
         reason: "no warning"
         fails:
             - 'after the load: no warning at "sortByProp=\"unordered\""'
-            - 'after the load: no warning at "sortByProp=\"UNORDERED\""'
 ```
 
 ## As the document runs

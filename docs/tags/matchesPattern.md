@@ -245,12 +245,28 @@ expectedFailures:
         ref: "#5872"
         reason: "the entry name is an error"
         fails:
-            - "after the load: q shows"
+            - 'after the load: q shows'
             - 'no warning at "$a.patternMatch3"'
             - 'unexpected error doenet-e0106 at "$a.patternMatch3"'
-            - "after step 1 (typeMath): q shows"
-            - "after step 2 (typeMath): q shows"
-            - "after step 3 (typeMath): q shows"
+            - 'after step 1 (typeMath): q shows'
+            - 'after step 2 (typeMath): q shows'
+            - 'after step 3 (typeMath): q shows'
+            - 'after the load: unexpected info doenet-i0054 at "$a.patternMatches[1]"'
+            - 'after the load: unexpected info doenet-i0054 at "$a.patternMatches[2]"'
+            - 'after the load: unexpected info doenet-i0054 at "$b.patternMatches[1]"'
+            - 'after the load: unexpected info doenet-i0054 at "$b.patternMatches[2]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$a.patternMatches[1]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$a.patternMatches[2]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$b.patternMatches[1]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$b.patternMatches[2]"'
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$a.patternMatches[1]"'
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$a.patternMatches[2]"'
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$b.patternMatches[1]"'
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$b.patternMatches[2]"'
+            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$a.patternMatches[1]"'
+            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$a.patternMatches[2]"'
+            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$b.patternMatches[1]"'
+            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$b.patternMatches[2]"'
 ```
 
 ### matchesPattern.parameters: `parameters` names the placeholders, each matching the same math wherever it stands
@@ -455,11 +471,6 @@ expectedFailures:
             - 'after the load: no error at "parameters=\"()\""'
             - 'after the load: unexpected warning doenet-w0017 at "parameters=\"f''\""'
             - 'after the load: unexpected warning doenet-w0017 at "parameters=\"()\""'
-    cells:
-        ref: "#4904"
-        reason: "the blank is taken as a parameter"
-        fails:
-            - "after the load: p shows"
 ```
 
 ### matchesPattern.blanks: a math with a blank in it matches only with `matchExpressionWithBlanks`
