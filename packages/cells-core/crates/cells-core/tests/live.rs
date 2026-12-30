@@ -330,7 +330,9 @@ fn census() {
     // A function's global extrema's locations and values, each a number
     // (function.global-extrema, #5269): 4 instructions each of the 8, 32
     // more, dead where none is read.
-    assert!(golden[0] <= 254 && golden[1] == 650, "{golden:?}");
+    // The area of a circle of two points and a radius is blank while no
+    // circle is made (#4168): 2 more instructions, for the one there is.
+    assert!(golden[0] <= 254 && golden[1] == 652, "{golden:?}");
 }
 
 /// At four seeds, and with every repeat at 0 to 4 iterations, the record

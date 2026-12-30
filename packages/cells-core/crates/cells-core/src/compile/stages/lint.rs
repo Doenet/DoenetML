@@ -99,7 +99,9 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
 /// reader may drag to where they make none, while they are there the
 /// shape blank (DIAGNOSTICS-2.9, #4168): a line's two points at one place
 /// at load, or both held to a grid, which a reader can put at one place;
-/// a circle's three in one line at load. Each is a `<point>` named by a
+/// a circle's three in one line at load; a circle's two beside a radius
+/// it writes as a number, wherever they start, as a reader drags them too
+/// far apart with no exact coincidence (circle.degenerate). Each is a `<point>` named by a
 /// reference written alone, its coordinates numbers it writes, with no
 /// constraint but a grid and nothing that fixes it. Points only free
 /// drags could bring there have none: a reader all but never lands them
@@ -161,10 +163,26 @@ fn shapes_a_reader_unmakes(
             continue;
         }
         let tag = d.str(n);
+        // A radius the circle writes as a number, beside two points.
+        let radius = (tag == "circle")
+            .then(|| d.attr_peek(n, "radius"))
+            .flatten()
+            .map(|a| {
+                let mut text = String::new();
+                for &c in d.attr_children(a) {
+                    if d.kind(c) != NodeKind::Text {
+                        return None;
+                    }
+                    text.push_str(d.str(c));
+                }
+                text.trim().parse::<f64>().ok().filter(|r| r.is_finite())
+            });
         if !matches!(tag, "line" | "circle")
-            || ["extend", "copy", "equation", "center", "radius", "slope"]
+            || matches!(radius, Some(None))
+            || ["extend", "copy", "equation", "center", "slope"]
                 .iter()
                 .any(|a| d.attr_peek(n, a).is_some())
+            || tag == "line" && d.attr_peek(n, "radius").is_some()
             || d.children(n).iter().any(|&c| {
                 d.kind(c) != NodeKind::Element
                     && !(d.kind(c) == NodeKind::Text && d.str(c).trim().is_empty())
@@ -191,6 +209,10 @@ fn shapes_a_reader_unmakes(
             continue;
         }
         let message = match (tag, &points[..]) {
+            ("circle", &[_, _]) if radius.is_some() => {
+                "A reader can drag the two points this `<circle>` goes through farther apart than twice its radius, where no circle of that radius goes through them: while they are, the circle is blank"
+            }
+            ("circle", _) if radius.is_some() => continue,
             ("line", &[(p, gp), (q, gq)]) if p == q || (gp && gq) => {
                 "A reader can drag the two points this `<line>` goes through to one place, where they make no line: while they are there, the line is blank"
             }

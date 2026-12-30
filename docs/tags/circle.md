@@ -573,11 +573,10 @@ expectedFailures:
             - 'no info at "through=\"$A $B\""'
             - 'after step 1 (drag): unexpected info doenet-w0031 at "<circle name=\"c\" radius=\"2\" through=\"$A $B\"/>"'
     cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
+        ref: "#5648 (decided 2026-12-29)"
+        reason: "the case puts the center right of the chord from the first point to the second, where circle.md's rule puts it left"
         fails:
             - "after the load: renders c: center"
-            - 'no info at "through=\"$A $B\""'
 ```
 
 ```yaml case
@@ -603,12 +602,6 @@ expectedFailures:
             - 'no info at "radius=\"$r\""'
             - 'after the load: unexpected info doenet-w0031 at "<circle name=\"c\" through=\"(0,0) (10,0)\" radius=\"$r\"/>"'
             - 'after step 2 (typeMath): unexpected info doenet-w0031 at "<circle name=\"c\" through=\"(0,0) (10,0)\" radius=\"$r\"/>"'
-    cells:
-        ref: "#5180, #4168"
-        reason: "a circle that isn't made has an area"
-        fails:
-            - 'after the load: q shows'
-            - 'after step 2 (typeMath): q shows'
 ```
 
 ### circle.empty-attribute: an empty `center` or `radius` is as if not written; an empty `through` is no points

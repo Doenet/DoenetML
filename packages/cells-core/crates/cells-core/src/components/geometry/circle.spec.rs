@@ -130,6 +130,8 @@ spec! {
                     <point name="p1">(0,0)</point><point name="p2">(2,0)</point>
                     <circle name="c" radius="2" through="$p1 $p2"/>
                   </graph>"#;
+        // A reader may drag them too far apart (circle.degenerate).
+        diagnostics["cells-reader-unmakes-shape"]
         expect { "c.cx" = 1, "c.cy" = 3f64.sqrt() }
         request { "c.cx" = 11, "c.cy" = 10.0 + 3f64.sqrt() }
         expect { "p1.coords" = (10, 10), "p2.coords" = (12, 10) }
