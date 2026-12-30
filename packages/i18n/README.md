@@ -4430,7 +4430,9 @@ with a source build of this package can hit it — counted per emitted script,
 since a script is what shares a module registry: a package that emits both a
 bundle and a worker holds a copy in each quite correctly, while the code-split
 standalone bundle is judged over its entry and `chunks/` together, because
-those load into one registry.
+those load into one registry. The chunks of `test-viewer` and `test-cypress`,
+which draw the legacy viewer and the prototype, may hold two, one per viewer:
+they install no loaders.
 
 Two lists have to agree for any of this to hold, and `lint:i18n` checks that
 they do: the locales excluded from the glob in `load.ts` are exactly

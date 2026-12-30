@@ -267,8 +267,8 @@ Needs PR 3: until then the built package imports `@doenet/doenetml`.
       any other (#4001). `utils`, `codemirror`, `lsp-tools` and `parser` named
       each other by broken paths, so their builds changed too.
     - _Stylesheet._ `src/index.ts` imports the editor's stylesheets, so a host
-      loads one `style.css`. Fonts are files in `dist/fonts/`, in WOFF2 only
-      (#4002).
+      loads one `style.css`. Fonts are files in `dist/fonts/`, in WOFF2 only.
+      At 367 KB it is still above the 300 KB #4002 asks for.
     - _The i18n check._ `test-viewer` and `test-cypress` draw both viewers, so
       they hold two copies of `@doenet/i18n`. They install no locale loaders, and
       `npm run check:i18n-instances` allows their own chunks one per viewer.
@@ -286,6 +286,9 @@ Needs PR 3: until then the built package imports `@doenet/doenetml`.
   refuses, and for names it sends as `division`; the analytics state; and the
   browser tests of the older cores.
 - Check: install the packed tarball in an empty Vite app and type-check it.
+
+`packages/doenetml` still bundles React DOM's renderer (#3999) and inlines five
+formats of Symbola (#4002). It is not published after PR 9.
 
 ### PR 7. Rename `packages/doenetml` to `packages/doenetml-legacy`
 
@@ -325,7 +328,9 @@ doesn't undo what was published ([Rolling back](#rolling-back)).
 1. **Packages.** `packages/doenetml-legacy` becomes `@doenet/doenetml-legacy`
    (private, no `publish` script). `packages/doenetml-prototype` moves to
    `packages/doenetml` and becomes `@doenet/doenetml`, with its version changed
-   from `0.9.0-alpha1` to the group's. Point the paths PR 7 changed in the root
+   from `0.9.0-alpha1` to the group's, and its `description`, which npm shows,
+   no longer that of a prototype. Its `CHANGELOG.md` names `packages/doenetml`,
+   by then `packages/doenetml-legacy`. Point the paths PR 7 changed in the root
    `package.json`, `publish.yml`, `validate-tag-versions.mjs`, `setup.py` and
    `transform-package-json.test.mjs` back at `packages/doenetml`; otherwise the
    release builds the legacy package. Do the same for the wireit dependencies of
@@ -348,8 +353,8 @@ doesn't undo what was published ([Rolling back](#rolling-back)).
 
 3. **`standalone`.** Copy the cells worker (as `index.js`), its map and the
    WASM, and do the same in the new `packages/doenetml`. Change what asks for
-   `cells-worker.js` to `index.js`: the viewer's `global-config.ts` and
-   `index-external-worker.ts`, and the pool requests in `coordinated-mode.ts` and
+   `cells-worker.js` to `index.js`: the viewer's `global-config.ts`,
+   `index-external-worker.ts` and `README.npm.md`, and the pool requests in `coordinated-mode.ts` and
    the iframe's `iframe-viewer-index.ts`. Any left out gets a 404. Keep
    `packages/standalone` as the shipped bundle, since it has the version pinning,
    shared pool and locale handling. Delete the prototype's own `standalone/`

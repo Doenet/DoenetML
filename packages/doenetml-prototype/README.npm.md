@@ -30,7 +30,7 @@ differ in where the two come from:
 
 | Entry                         | The worker                                                                                       |
 | ----------------------------- | ------------------------------------------------------------------------------------------------ |
-| `doenetml-inline-worker.js`   | Is in the entry itself, about 12 MB. Nothing to serve.                                           |
+| `doenetml-inline-worker.js`   | Is in the entry itself, 12.5 MB. Nothing to serve.                                               |
 | `doenetml-external-worker.js` | Loads from `doenetml-worker/` beside the entry, or from where `setExternalCoreWorkerUrl` says.   |
 | `@doenet/doenetml`            | Loads from `/doenetml-worker/` on your site: copy the package's `doenetml-worker/` folder there. |
 
@@ -49,13 +49,16 @@ To load neither React nor a bundler, use
 
 `<DoenetEditor>` exposes a ref handle (`DoenetEditorHandle`) so embedding apps
 can open or close the diagnostics/responses panel and switch between its tabs
-(`"errors" | "warnings" | "info" | "accessibility" | "responses"`). Each call
-is independent, so re-clicking a link after the user has closed the panel
-reopens it without consumer state management.
+(`"errors" | "warnings" | "info" | "accessibility" | "responses" | "help"`).
+Each call is independent, so re-clicking a link after the user has closed the
+panel reopens it without consumer state management.
 
 ```tsx
 import { useRef } from "react";
-import { DoenetEditor, type DoenetEditorHandle } from "@doenet/doenetml";
+import {
+    DoenetEditor,
+    type DoenetEditorHandle,
+} from "@doenet/doenetml/doenetml-inline-worker.js";
 
 function App() {
     const editorRef = useRef<DoenetEditorHandle>(null);
@@ -92,6 +95,7 @@ your app from the editor embed), combine the two: pass `initialOpenTab` on
 first mount, then use the ref handle on subsequent clicks.
 
 ```tsx
+// `DiagnosticsTabId` is a type, exported beside `DoenetEditorHandle`.
 const [showEditor, setShowEditor] = useState(false);
 const [pendingTab, setPendingTab] = useState<
     DiagnosticsTabId | undefined

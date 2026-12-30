@@ -191,10 +191,9 @@ viewer's:
 ### Names
 
 - `packages/doenetml-prototype` takes the name `@doenet/doenetml` and its
-  version line (0.8), loses `"private": true` in the published
-  `dist/package.json` (it is already `private` in the source, as
-  `packages/doenetml` is; `transformPackageJson` removes it), and gets
-  `packages/doenetml`'s `publish` script.
+  version line (0.8). It stays `private` in the source, as
+  `packages/doenetml` is: the build leaves that out of `dist/package.json`,
+  which is what is published. It has the `publish` script already.
 - `packages/doenetml` takes a private, unpublished name,
   `@doenet/doenetml-classic`. Nothing in the new package needs it.
 
@@ -224,9 +223,8 @@ The switch commit, in this order. Each step is a few lines; the opt-ins of
 
 1. **Packages.** Rename as in §3: `packages/doenetml/package.json` `name`
    → `@doenet/doenetml-classic`; `packages/doenetml-prototype/package.json`
-   `name` → `@doenet/doenetml`, `version` → the 0.8 line, drop
-   `"private": true`, add the `publish` script. `@doenet/doenetml-classic`
-   is not published in 0.8 (no opt-in, ADR 0147): it stays private,
+   `name` → `@doenet/doenetml`, `version` → the 0.8 line.
+   `@doenet/doenetml-classic` is not published in 0.8 (no opt-in, ADR 0147): it stays private,
    and the 0.7 line keeps publishing from its release branch. Update every workspace `dependencies` entry and every
    wireit `../doenetml:build` / `../doenetml-prototype:build` reference
    (`grep -rn '"\.\./doenetml\(-prototype\)\?:build' packages/*/package.json`).

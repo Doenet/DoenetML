@@ -72,12 +72,12 @@ export const doenetGlobalConfig = {
     },
     /**
      * The cells core's wasm for the worker in force, which the page compiles
-     * once for all its documents (`../cells-wasm.ts`): what this bundle, or
-     * another on the page, recorded with that worker (`setCellsWorkerUrl` records the real URL
-     * behind a cross-origin bootstrap, and the single-file entry its inline
-     * wasm), else `cells_wasm_bg.wasm` beside a worker URL that has a place
-     * (not a `blob:` URL); `null` when neither is known, and the worker
-     * fetches its own.
+     * once for all its documents (`cells-wasm.ts`): what this bundle, or
+     * another on the page, recorded with that worker (`setCellsWorkerUrl`
+     * records the real URL behind a cross-origin bootstrap, and the
+     * single-file entry its inline wasm), else `cells_wasm_bg.wasm` beside a
+     * worker URL that has a place (not a `blob:` URL); `null` when neither is
+     * known, and the worker fetches its own.
      */
     get doenetCellsWasmUrl(): string | null {
         const workerUrl = sharedConfig.doenetCellsWorkerUrl ?? null;
