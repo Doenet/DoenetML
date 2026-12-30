@@ -4400,6 +4400,23 @@ expectedFailures:
             - "after the load: q shows"
 ```
 
+```yaml case
+name: a copy of an entry an index names nothing for when it is made stays a blank when the index names one, through a reload, with an info at load
+doenetML: |
+    <mathInput name="i" prefill="5"/><setup><repeatForSequence name="r" length="2" valueName="v"><math>$v</math></repeatForSequence></setup><p name="p">[<math copy="$r[$i]"/>]</p>
+expect: { showsOf: [{ name: p, shows: "[＿]" }], diagnostics: &d [{ level: info, marks: '<math copy="$r[$i]"/>' }] }
+steps:
+    - { do: typeMath, name: i, value: "1", expect: { showsOf: [{ name: p, shows: "[＿]" }], diagnostics: *d } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "[＿]" }], diagnostics: *d } }
+expectedFailures:
+    cells:
+        ref: "#5858"
+        reason: "the copy follows the index"
+        fails:
+            - "after step 1 (typeMath): p shows"
+            - "after step 2 (reload): p shows"
+```
+
 ### COPIES-1.8: a tag you write with `copy` makes that tag
 
 **Rule.** `<T copy="$x"/>` and `<T copyWithState="$x"/>` make a T, whatever x holds, as an

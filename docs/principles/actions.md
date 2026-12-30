@@ -1979,6 +1979,83 @@ steps:
     - { do: click, name: u2, expect: { showsOf: [{ name: p, shows: zz }], diagnostics: *d } }
 ```
 
+```yaml case
+name: a newValue with a comma is two items for a list input, also through a group, a conditional, a select, a repeat or its value, kept through a reload
+principle: [ACTIONS-1.3, ACTIONS-1.6, LISTS-2.4]
+doenetML: |
+    <group name="g"><mathInput list name="gi"/></group><updateValue name="ug" target="$g" newValue="4, 5"/>
+    <conditionalContent name="cc"><case condition="true"><mathInput list name="ci"/></case></conditionalContent><updateValue name="uc" target="$cc" newValue="4, 5"/>
+    <select name="s"><option><mathInput list name="si"/></option></select><updateValue name="us" target="$s" newValue="4, 5"/>
+    <repeatForSequence name="r" length="1"><mathInput list name="t"/></repeatForSequence><updateValue name="ur" target="$r[1].t" newValue="4, 5"/>
+    <mathInput list name="mi"/><updateValue name="uv" target="$mi.value" newValue="4, 5"/><mathInput list name="mj"/><updateValue name="uj" target="$mj" newValue="4, 5"/>
+    <p name="p">$gi|$cc.ci|$s.si|$r[1].t|$mi|$mj</p>
+expect: { showsOf: [{ name: p, shows: "|||||" }] }
+steps:
+    - { do: click, name: ug, expect: { showsOf: [{ name: p, shows: "4, 5|||||" }] } }
+    - { do: click, name: uc, expect: { showsOf: [{ name: p, shows: "4, 5|4, 5||||" }] } }
+    - { do: click, name: us, expect: { showsOf: [{ name: p, shows: "4, 5|4, 5|4, 5|||" }] } }
+    - { do: click, name: ur, expect: { showsOf: [{ name: p, shows: "4, 5|4, 5|4, 5|4, 5||" }] } }
+    - { do: click, name: uv, expect: { showsOf: [{ name: p, shows: "4, 5|4, 5|4, 5|4, 5|4, 5|" }] } }
+    - { do: click, name: uj, expect: { showsOf: [{ name: p, shows: "4, 5|4, 5|4, 5|4, 5|4, 5|4, 5" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "4, 5|4, 5|4, 5|4, 5|4, 5|4, 5" }] } }
+expectedFailures:
+    cells:
+        ref: "#5830"
+        reason: "through a conditional, a value with a comma isn't taken"
+        fails:
+            - "after step 2 (click): p shows"
+            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"uc\" target=\"$cc\" newValue=\"4, 5\"/>"'
+            - "after step 3 (click): p shows"
+            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"uc\" target=\"$cc\" newValue=\"4, 5\"/>"'
+            - "after step 4 (click): p shows"
+            - 'after step 4 (click): unexpected info doenet-w0223 at "<updateValue name=\"uc\" target=\"$cc\" newValue=\"4, 5\"/>"'
+            - "after step 5 (click): p shows"
+            - 'after step 5 (click): unexpected info doenet-w0223 at "<updateValue name=\"uc\" target=\"$cc\" newValue=\"4, 5\"/>"'
+            - "after step 6 (click): p shows"
+            - 'after step 6 (click): unexpected info doenet-w0223 at "<updateValue name=\"uc\" target=\"$cc\" newValue=\"4, 5\"/>"'
+            - "after step 7 (reload): p shows"
+```
+
+```yaml case
+name: a newValue with a comma for a math, a plain math input or a wrapper of one is an error at newValue, and the click changes nothing
+principle: [ACTIONS-1.3, LISTS-1.7]
+doenetML: |
+    <math name="m">3</math><updateValue name="um" target="$m" newValue="1, 2"/><mathInput name="mi" prefill="7"/><updateValue name="uv" target="$mi.value" newValue="4, 5"/>
+    <group name="g"><mathInput name="gi" prefill="8"/></group><updateValue name="ug" target="$g" newValue="4, 5"/><p name="p">$m $mi $gi</p>
+expect:
+    showsOf: [{ name: p, shows: "3 7 8" }]
+    diagnostics:
+        - { level: error, marks: 'newValue="1, 2"' }
+        - { level: error, marks: 'newValue="4, 5"' }
+        - { level: error, marks: 'newValue="4, 5"' }
+steps:
+    - { do: click, name: um, expect: { showsOf: [{ name: p, shows: "3 7 8" }] } }
+    - { do: click, name: uv, expect: { showsOf: [{ name: p, shows: "3 7 8" }] } }
+    - { do: click, name: ug, expect: { showsOf: [{ name: p, shows: "3 7 8" }] } }
+expectedFailures:
+    js:
+        ref: "#5831"
+        reason: "the error is at the tag, and a click writes a blank"
+        fails:
+            - 'no error at "newValue=\"1, 2\""'
+            - 'no error at "newValue=\"4, 5\""'
+            - 'unexpected error doenet-e0098 at "<updateValue name=\"um\" target=\"$m\" newValue=\"1, 2\"/>"'
+            - 'unexpected error doenet-e0098 at "<updateValue name=\"uv\" target=\"$mi.value\" newValue=\"4, 5\"/>"'
+            - 'unexpected error doenet-e0098 at "<updateValue name=\"ug\" target=\"$g\" newValue=\"4, 5\"/>"'
+            - "after step 1 (click): p shows"
+            - "after step 2 (click): p shows"
+            - "after step 3 (click): p shows"
+    cells:
+        ref: "#5831"
+        reason: "no error, and a click writes both values"
+        fails:
+            - 'no error at "newValue=\"1, 2\""'
+            - 'no error at "newValue=\"4, 5\""'
+            - "after step 1 (click): p shows"
+            - "after step 2 (click): p shows"
+            - "after step 3 (click): p shows"
+```
+
 ### ACTIONS-1.4: a list target is set as a whole
 
 **Rule.** A list named as a target is one target, set as a whole: `newValue` is read as a list of

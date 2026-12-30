@@ -5066,6 +5066,30 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0064 at "<math extend=\"$l\"/>"'
 ```
 
+```yaml case
+name: a math in error in a setup is a blank where it is read, and a point or a vector in error drawn in a graph by a reference isn't drawn there
+doenetML: |
+    <setup><math name="m">1, 2</math><math name="n">3</math></setup><p name="p">$m $n</p>
+    <p name="a"><point name="P">1, 2</point> <vector name="v">1, 2</vector></p><p name="q">$P</p><graph name="g">$P $v</graph>
+expect:
+    shows: "⟦⟧ ＿ 3 ⟦⟧ ⟦⟧ ＿ [graph:]"
+    diagnostics:
+        - { level: error, marks: '<math name="m">1, 2</math>' }
+        - { level: error, marks: '<point name="P">1, 2</point>' }
+        - { level: error, marks: '<vector name="v">1, 2</vector>' }
+expectedFailures:
+    js:
+        ref: "#2825"
+        reason: "no error box for the math in the setup"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#5833"
+        reason: "the point and the vector are drawn as numbers"
+        fails:
+            - "after the load: shows"
+```
+
 ### DIAGNOSTICS-2.6: the diagnostics are the same after a reload
 
 **Rule.** A reload restores what the reader saw (SAVING-2.1), and that includes the diagnostics.

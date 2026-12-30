@@ -190,6 +190,16 @@ expectedFailures:
             - "after step 1 (typeMath): p shows"
 ```
 
+```yaml case
+# Pinning: no principle decides what the derivative of a blank is. Both cores do this.
+name: a blank in a formula is a constant to its derivative, until there is a math there
+doenetML: |
+    <mathInput name="i"/><setup><function name="f">x^2+$i</function><derivative name="d">$f</derivative></setup><p name="p">$d.formula</p>
+expect: { showsOf: [{ name: p, shows: "2 x" }] }
+steps:
+    - { do: typeMath, name: i, value: "3x", expect: { showsOf: [{ name: p, shows: "2 x + 3" }] } }
+```
+
 ## Variables
 
 ### derivative.variables: `derivVariables` names what it is with respect to; `variables` names its inputs
@@ -202,6 +212,8 @@ arguments (function.evaluate). `variables` (or `variable`) written on a derivati
 variables instead, as on a function (function.variables), invalid values included, and with no
 `derivVariables` it is with respect to the first of them. `$d.variables` lists its variables,
 `$d.numInputs` is how many there are, and `$d.derivVariables` the symbols it is with respect to.
+A derivative of a math or a text that writes `derivVariables` and no `variables` has the symbols it is with
+respect to as its variables, each once.
 Where `variables` leaves out a variable of its function, the derivative is a function of the ones
 written alone, the others constants, with a warning at the derivative that names those left out
 (DIAGNOSTICS-2.1), or an info at load where a value a reader can change names the variables
@@ -373,6 +385,14 @@ expectedFailures:
             - 'no warning at "<derivative extend=\"$k\" VARIABLES=\"b\"/>"'
 ```
 
+```yaml case
+# Pinning: no principle decides what variables a math's derivative has. Both cores do this.
+name: of a math, derivVariables with no variables written are its variables too
+doenetML: |
+    <setup><math name="m">x^2 y^3</math><derivative name="d" derivVariables="x y">$m</derivative><derivative name="e" derivVariables="y y">$m</derivative></setup><p>$d.formula|$d.variables|$$d(2,3)</p>
+expect: { shows: "6 x y^{2}|x, y|108" }
+```
+
 ## Tuples and interpolated functions
 
 ### derivative.tuple: of a function whose formula is a tuple, the tuple of the derivatives
@@ -478,9 +498,6 @@ expectedFailures:
 
 ## Open items
 
-- **The variables of a derivative of a math with `derivVariables`** (`<derivative
-  derivVariables="x y">$m</derivative>`, which the JavaScript core makes a function of `x` and `y`):
-  not stated.
 - **The domain of a derivative with more variables than its function**: what `$d.domain` gives is
   not stated (#4757).
 - **`numInputs` written as an attribute on a derivative or a function operator**: not stated.

@@ -22,7 +22,8 @@ viewer draws an embedded input is its renderer's, which no case reads.
 `\cdot`, `\frac`, `\%`, `\approx`, `\mathrm`, `\left(` `\right)`, `\text{}`, `\{ \}`), and
 its commas, which in an `<m>` are LaTeX, not lists (`<intComma>` included). `$m.latex` is the LaTeX
 it draws, and `$m.text` its text, for LaTeX that reads as a math. What `$m.text` is for LaTeX that
-doesn't read as a math is open.
+doesn't read as a math is open. `$m.latex` can be set, by an action or an input bound to it, where the `<m>`
+holds only LaTeX written in it, or nothing; where it holds a reference, an input or a tag it can't.
 
 ```yaml case
 name: an m draws its LaTeX commands and commas as written
@@ -57,6 +58,48 @@ doenetML: |
     <md name="d"><mrow>2x_1y_{23}</mrow><mrow>z^{456}-a^{7+8-90}</mrow></md>
     <p>{$d.text}</p>
 expect: { shows: "2x_1y_{23}+z_{456}-a_{7+8-90} 2x^1y^{23}+z^{456}-a^{7+8-90} {2 x₁ y₂₃ + z₄₅₆ - a₇₊₈₋₉₀} {2 x¹ y²³ + z⁴⁵⁶ - a⁷⁺⁸⁻⁹⁰} \\notag 2x_1y_{23}\\\\\\notag z^{456}-a^{7+8-90} {2 x₁ y₂₃\\\\\nz⁴⁵⁶ - a⁷⁺⁸⁻⁹⁰}" }
+```
+
+```yaml case
+name: the text of an m or an md holds a blank for an empty input and the text of what is typed, and its math the value
+principle: [m.latex, m.inputs, m.as-value]
+doenetML: |
+    <p name="a"><m name="m">x = <textInput name="ti"/> + 3</m></p><p name="b">$m.text|$m.math</p><md name="d"><mrow>q \amp = \sin(x)</mrow><mrow>w \amp = <textInput name="tj"/></mrow></md>
+    <p name="c">$d.latex</p><p name="e">$d.text</p><p name="f"><m name="n">x = <mathInput name="mi"/></m></p><p name="g">$n.latex|$n.text|$n.math</p>
+expect:
+    showsOf:
+        - { name: b, shows: "x = ＿ + 3|x = ＿ + 3" }
+        - { name: c, shows: '\notag q \amp = \sin(x)\\\notag w \amp = \underline{\hspace{2em}}' }
+        - { name: e, shows: 'q = sin(x)\\ w = ＿' }
+steps:
+    - { do: typeText, name: tj, value: "5", expect: { showsOf: [{ name: c, shows: '\notag q \amp = \sin(x)\\\notag w \amp = 5' }, { name: e, shows: 'q = sin(x)\\ w = 5' }] } }
+    - { do: typeMath, name: mi, value: "\\sqrt{2}", expect: { showsOf: [{ name: g, shows: 'x = \sqrt{2}|x = sqrt(2)|x = \sqrt{2}' }] } }
+```
+
+```yaml case
+# Pinning: no principle decides whether an m's latex can be set. Both cores do this.
+name: an m that holds only its own LaTeX, or nothing, has it set by an action or a bound input, through a reload, and one that holds a reference doesn't
+doenetML: |
+    <math name="k">3</math><m name="m"/><m name="n">x</m><m name="w">y $k</m><updateValue name="u" target="$m.latex" newValue="\frac{1}{2}"/><updateValue name="z" target="$w.latex" newValue="q"/><textInput name="b" bindValueTo="$n.latex"/>
+    <p name="p">$m.latex|$n.latex|$w.latex</p>
+expect: { showsOf: [{ name: p, shows: "|x|y 3" }], diagnostics: [{ level: error, marks: '<updateValue name="z" target="$w.latex" newValue="q"/>' }] }
+steps:
+    - { do: click, name: u, expect: { showsOf: [{ name: p, shows: '\frac{1}{2}|x|y 3' }] } }
+    - { do: typeText, name: b, value: "z^2", expect: { showsOf: [{ name: p, shows: '\frac{1}{2}|z^2|y 3' }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: '\frac{1}{2}|z^2|y 3' }] } }
+expectedFailures:
+    js:
+        ref: "#4120"
+        reason: "no error at an action that can never act"
+        fails:
+            - 'no error at "<updateValue name=\"z\" target=\"$w.latex\" newValue=\"q\"/>"'
+    cells:
+        ref: "#4120, #5859"
+        reason: "a warning at an action that can never act; what an action gave the empty m is lost on a reload"
+        fails:
+            - 'no error at "<updateValue name=\"z\" target=\"$w.latex\" newValue=\"q\"/>"'
+            - 'unexpected warning doenet-w0223 at "<updateValue name=\"z\" target=\"$w.latex\" newValue=\"q\"/>"'
+            - "after step 3 (reload): p shows"
 ```
 
 ### m.block-tags: a block tag in typeset math isn't drawn, with a warning
