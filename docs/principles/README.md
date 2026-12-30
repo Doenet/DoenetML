@@ -896,6 +896,11 @@ An `expect` has any of:
   from the bottom up, each `{ label, boxes }`: the label at its left, and what each box holds, its
   arrows from left to right as `U` and `D` (`UD`), `""` for an empty one.
 
+  Outside a graph, `renders` also describes the table a `<summaryStatistics>` draws
+  (`statisticsTables.ts`, beside `graphics.ts`), `kind: summaryStatistics`: `statistics`, its columns
+  whole, from left to right, each `[name, value]`, the value as it is written there (`"1.50"`), `""`
+  for an empty cell. Its caption, in the reader's language, isn't described.
+
   Outside a graph, `renders` also describes what a `<tabular>` and a `<table>` draw, as their
   renderers draw it from what each core sends (`tables.ts`, beside `graphics.ts`):
     - A `<tabular>`'s, `kind: tabular`: `width` and `height`, as CSS draws them (`100%`, `300px`;

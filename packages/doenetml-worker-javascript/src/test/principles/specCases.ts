@@ -53,6 +53,7 @@ import {
 import { isMarkList } from "./fields";
 import { CHECK_WORK_STATES, INPUT_CORRECTNESS } from "./correctness";
 import { orbitalsProblems } from "./orbitalDiagrams";
+import { statisticsProblems } from "./statisticsTables";
 import { TABLE_RENDERS_FIELDS, tableFieldProblems } from "./tables";
 import { failsProblem, type NamedFailure } from "./namedFailures";
 import { chartFieldsProblems, isChartCheck } from "./charts";
@@ -1067,7 +1068,13 @@ function rendersProblems(renders: unknown, where: string): string[] {
             continue;
         }
         for (const [field, value] of Object.entries(fields)) {
-            if (field === "orbitals") {
+            if (field === "statistics") {
+                problems.push(
+                    ...statisticsProblems(value).map(
+                        (p) => `${where}: renders ${name}: ${p}`,
+                    ),
+                );
+            } else if (field === "orbitals") {
                 problems.push(
                     ...orbitalsProblems(value).map(
                         (p) => `${where}: renders ${name}: ${p}`,
