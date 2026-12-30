@@ -3834,8 +3834,8 @@ expect:
         - { level: error, marks: $s.sectionNumber, code: doenet-e0005 }
 expectedFailures:
     cells:
-        ref: "#4346"
-        reason: "a collect of sections is refused"
+        ref: "#4346, #5890"
+        reason: "a collect of sections is refused, until how a collected section is numbered is settled (#5890)"
         fails:
             - 'after the load: no error at "$s.sectionNumber"'
             - "after the load: unexpected error doenet-w0073 at \"componentType=\\\"section\\\"\""
