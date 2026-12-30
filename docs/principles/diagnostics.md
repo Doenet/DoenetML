@@ -3794,7 +3794,7 @@ expect:
         - { level: error, marks: $P }
 expectedFailures:
     js:
-        ref: "#3072"
+        ref: "#5712"
         reason: "a grid from a reference to a point is a warning at the attribute (w0106), not an error at the reference"
         fails:
             - 'after the load: no error at "$P"'

@@ -716,9 +716,9 @@ no. Any other takes words only: a size, a position, a line style, or a border in
 **Exceptions.**
 - `grid` also takes two numbers, each of which may be a reference (`grid="$a $b"`, graph.grid). A text
   that holds two numbers is none of its words.
-- `displaySmallAsZero` is a yes-or-no choice whose yes is a number: `true` is `1e-14` and `false` is `0`.
-  A boolean stands for these, and any other reference is read as a number attribute reads it. So does
-  one in a `credit`, for `1` and `0` (VALUES-1.4).
+- `displaySmallAsZero` and `credit` take a number, or `true` or `false`, which stand for `1e-14` and `0`
+  in the first and for `1` and `0` in the second (VALUES-1.4). A boolean stands for the same, and any
+  other reference is read as a number attribute reads it.
 - A `condition` that can't be used isn't read as not written, which would show the case: the case isn't
   shown (DIAGNOSTICS-2.8).
 - A selection's `sort`, `withReplacement` and `coprime` take only a reference the load can read
@@ -733,14 +733,14 @@ TYPES-2.5.
 
 **Status.** Known violations: #5711 (both cores: a text that says `true` or `false` is read as one,
 but for an axis of a graph), #5712 (the JavaScript core: a text that is none of the words, or a
-value of another type, is an info at the whole tag, or nothing), #5713 (the cells core: it has no
-diagnostic, or an error box in place of the tag), #3311 (both cores: a value of another type in an
-attribute of true or false is a warning), #5714 (the cells core: an attribute's property reads
-`true`, not the word it stands for, and an empty text simplifies in full), #5710, #3010 (the cells
-core: some take no reference, as a selection's `sort`, a function's `simplify` and a math's
-`expand`), #5715 (both cores: `displaySmallAsZero` takes no boolean), #5716 (both cores: an empty
-`<group>`), #5630 (the cells core: `displayXAxis` and `displayYAxis` take no words), #5655 (the
-JavaScript core: a boolean stands for no word in a document in another language).
+value of another type, is an info at the whole tag, or nothing), #5713, #5656, #5677 (the cells
+core: it has no diagnostic, or an error box in place of the tag), #3311 (both cores: a value of
+another type in an attribute of true or false is a warning), #5714 (the cells core: an attribute's
+property reads `true`, not the word it stands for, and an empty text simplifies in full), #5710,
+#3010 (the cells core: some take no reference, as a selection's `sort`, a function's `simplify` and
+a math's `expand`), #5715 (both cores: `displaySmallAsZero` takes no boolean), #5716 (both cores: an
+empty `<group>`), #5630 (the cells core: `displayXAxis` and `displayYAxis` take no words), #5655
+(the JavaScript core: a boolean stands for no word in a document in another language).
 
 **Cases.**
 
@@ -783,6 +783,53 @@ expectedFailures:
             - "after step 1 (setBoolean): $g.addControls is"
             - "after step 1 (setBoolean): $P.addControls is"
             - "after step 1 (setBoolean): $m.simplify is"
+```
+
+```yaml case
+name: in the addControls of each kind of object, a boolean stands for the word its tag names, and follows its input
+doenetML: |
+    <booleanInput name="b" prefill="true"/>
+    <graph><endpoint name="e" addControls="$b">(1,1)</endpoint><equilibriumPoint name="q" addControls="$b">(2,1)</equilibriumPoint><vector name="v" addControls="$b">(1,2)</vector><lineSegment name="s" addControls="$b"/><polygon name="p" addControls="$b" vertices="(1,2) (3,4) (5,1)"/><triangle name="t" addControls="$b"/><circle name="c" addControls="$b"/><regularPolygon name="r" addControls="$b"/><rectangle name="w" addControls="$b"/></graph>
+expect:
+    references:
+        - { ref: $e.addControls, value: both }
+        - { ref: $q.addControls, value: both }
+        - { ref: $v.addControls, value: displacement }
+        - { ref: $s.addControls, value: endpoints }
+        - { ref: $p.addControls, value: center }
+        - { ref: $t.addControls, value: center }
+        - { ref: $c.addControls, value: centerandradius }
+        - { ref: $r.addControls, value: centerandradius }
+        - { ref: $w.addControls, value: centerwidthandheight }
+steps:
+    - do: setBoolean
+      name: b
+      value: false
+      expect:
+          references:
+              - { ref: $e.addControls, value: none }
+              - { ref: $q.addControls, value: none }
+              - { ref: $v.addControls, value: none }
+              - { ref: $s.addControls, value: none }
+              - { ref: $p.addControls, value: none }
+              - { ref: $t.addControls, value: none }
+              - { ref: $c.addControls, value: none }
+              - { ref: $r.addControls, value: none }
+              - { ref: $w.addControls, value: none }
+expectedFailures:
+    cells:
+        ref: "#5714"
+        reason: "the property reads `true` or `false`, not the word it stands for"
+        fails:
+            - "$e.addControls is"
+            - "$q.addControls is"
+            - "$v.addControls is"
+            - "$s.addControls is"
+            - "$p.addControls is"
+            - "$t.addControls is"
+            - "$c.addControls is"
+            - "$r.addControls is"
+            - "$w.addControls is"
 ```
 
 ```yaml case
