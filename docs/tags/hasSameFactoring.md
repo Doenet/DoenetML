@@ -154,7 +154,8 @@ expectedFailures:
   `(2x-2)/2(x+1)` are.
 - `monomialFactorMustMatch`: the product of the factors that are numbers or variables on their own is the same in both, but
   for a sign, and they are written side by side: `4(x-1)(x+1)` is factored as `4(2x-2)(x/2+1/2)` is, not as `2(x-1)(2x+2)`.
-- `allowOnlySignDifferences`: the other factors are the same too, but for signs.
+- `allowOnlySignDifferences`: the other factors, each simplified, are the same too, but for signs: `(x+4+x)(x+1)` is
+  factored as `(2x+4)(x+1)` is, not as `2(x+2)(x+1)`.
 
 ```yaml case
 name: each asks for more, of a product with a number
@@ -259,6 +260,40 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a variable with a minus sign is a variable on its own, so with monomialFactorMustMatch the sign may be anywhere
+doenetML: <p><hasSameFactoring><math>(-x)(x+1)</math> <math>-x(x+1)</math></hasSameFactoring>|<hasSameFactoring monomialFactorMustMatch><math>(-x)(x+1)</math> <math>-x(x+1)</math></hasSameFactoring>|<hasSameFactoring monomialFactorMustMatch><math>2(-y)(x+1)</math> <math>-2y(x+1)</math></hasSameFactoring></p>
+expect: { shows: "true|true|true" }
+expectedFailures:
+    js:
+        ref: "#5732"
+        reason: "a variable with a minus sign isn't counted as one on its own"
+        fails:
+            - 'after the load: shows'
+    cells:
+        ref: "#5732"
+        reason: "a variable with a minus sign isn't counted as one on its own"
+        fails:
+            - 'after the load: shows'
+```
+
+```yaml case
+name: with allowOnlySignDifferences, the factors of two products over numbers are the same too, but for signs
+doenetML: <p><hasSameFactoring allowOnlySignDifferences><math>(1-x)(x+1)/2</math> <math>(x-1)(x+1)/2</math></hasSameFactoring>|<hasSameFactoring allowOnlySignDifferences><math>(x-1)(x+1)/2</math> <math>(x-1)(x+1)/2</math></hasSameFactoring>|<hasSameFactoring allowOnlySignDifferences><math>(2x-2)(x+1)/4</math> <math>(x-1)(x+1)/2</math></hasSameFactoring></p>
+expect: { shows: "false|true|false" }
+expectedFailures:
+    js:
+        ref: "#5732"
+        reason: "a math over a number isn't looked into, so any two that are equal are factored alike"
+        fails:
+            - 'after the load: shows'
+    cells:
+        ref: "#5732"
+        reason: "a math over a number isn't looked into, so any two that are equal are factored alike"
+        fails:
+            - 'after the load: shows'
+```
+
+```yaml case
 name: one follows a reference
 principle: ATTRIBUTES-1.2
 doenetML: <booleanInput name="b"/><p name="p"><hasSameFactoring restrictDivision="$b"><math>(2x-2)(x+1)/2</math> <math>(x-1)(x+1)</math></hasSameFactoring></p>
@@ -312,7 +347,13 @@ steps:
   math twice: `(x^3+2)(x+1)` and `(x^3+2)(x+1)`, or `sin(x)(x+1)` and `(x+1)sin(x)`. With `allowOnlySignDifferences`
   these are `true`. Two quotients are `true` too, `(x-1)(x+1)/x` and `(x^2-1)/x`, as neither is a product, so
   `(x-1)(x+1)x/x` isn't factored as `(x-1)(x+1)` is. No statement says so, and no case checks it.
-- **`pi` as a factor.** Both cores count it as a variable, so `pi(x-1)(x+1)` isn't factored as `(x-1)(pi x+pi)` is. No case
-  checks it yet.
+- **A factor of the second degree whose `x^2` is times another variable.** Both cores have `false`, even for the same math
+  twice, `(a x^2+1)(x+1)` and `(a x^2+1)(x+1)`, though `a x^2+1` is of the second degree in `x`. With
+  `allowOnlySignDifferences` it is `true`. No case checks it.
+- **A factor that is a product with a minus sign, a product over a number, or a power of a power.** Both cores count it as
+  one factor, so `x(-(x-1)(x+1))` isn't factored as `-x(x-1)(x+1)` is, `(x-1)(x+1)/2*2` as `(x-1)(x+1)`, nor
+  `x((x+1)^2)^2` as `x(x+1)^4`. By the statement each would be. No case checks it.
+- **`pi`, `e` or `i` as a factor.** Both cores count it as a variable, so `pi(x-1)(x+1)` isn't factored as `(x-1)(pi x+pi)`
+  is. No case checks it yet.
 - **Text written in it.** `<hasSameFactoring>(x-1)(x+1) x^2-1</hasSameFactoring>` is `false` on both cores, with a
   warning on the JavaScript core. A `<matchesPattern>` reads text as a math.
