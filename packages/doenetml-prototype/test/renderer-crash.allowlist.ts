@@ -10,7 +10,9 @@
  *
  * `only` names the cases (by their place, as the audit prints it) that may
  * give it: for a fault known in those alone, so the same signature in any
- * other case still fails.
+ * other case still fails. Unless `seen` is `sometimes`, each of them must
+ * give it: one that no longer does, or is no longer there (renamed, say),
+ * fails the audit until it is taken out.
  */
 export type Known = {
     seen: "always" | "fuzz" | "sometimes";

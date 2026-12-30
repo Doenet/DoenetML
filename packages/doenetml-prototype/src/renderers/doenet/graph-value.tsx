@@ -26,10 +26,10 @@ function css(props: ValueData["props"]): string {
  * `layer` over one of a smaller (graph.painting-order). A z-index, as the
  * texts are HTML over the board, and not the text's JSXGraph `layer`,
  * which JSXGraph can't change on an HTML text once it is made. A masked
- * `<label>` is over the others of its layer, as in `DoenetViewer`.
+ * `<label>` is over the other texts of its layer.
  */
 function stackingCss({ layer, maskLabel }: ValueData["props"]): string {
-    const offset = LAYER_OFFSETS.text + (maskLabel ? 3 : 0);
+    const offset = maskLabel ? LAYER_OFFSETS.overText : LAYER_OFFSETS.text;
     return `z-index: ${boardLayer(10 * (layer ?? 0) + offset)};`;
 }
 
@@ -167,9 +167,9 @@ export const ValueInGraph: BasicComponent<ValueData> = ({ node, htmlId }) => {
     const id = node.data.id;
     const name = node.name;
     // Fixed on the board when a drag could not move it: `fixed`,
-    // `fixLocation`, `draggable="false"`, or its anchor not writable. A fixed text takes no press, so
-    // a point under it is dragged, as in `DoenetViewer`, where `fixed`
-    // makes the text JSXGraph-fixed.
+    // `fixLocation`, `draggable="false"`, or its anchor not writable. A
+    // fixed text takes no press, so a point under it is dragged, as in
+    // `DoenetViewer`, where `fixed` makes the text JSXGraph-fixed.
     const held = React.useRef(false);
     held.current =
         isHeld(node.data.props) ||

@@ -113,7 +113,8 @@ function AtAnchor({
                 fixed: staysPut(placement),
                 parse: false,
                 display: "html",
-                layer: LAYER_OFFSETS.text,
+                // Over a text placed on it, which would take its presses.
+                layer: LAYER_OFFSETS.overText,
                 highlight: false,
                 // The input's text inherits it: the theme's, as in
                 // `DoenetViewer`, not JSXGraph's black.

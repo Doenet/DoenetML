@@ -19,12 +19,12 @@
  *
  * It fails on a finding that `renderer-crash.allowlist.ts` doesn't name, by
  * its signature (the message with its numbers and names blanked), on one
- * found in a case its entry's `only` leaves out, and on
- * an allowlisted signature no longer found, as its `seen` says (unless
- * `CRASH_ONLY` or `CRASH_SHARD` narrows the run). The fuzz takes about
- * half an hour; `CRASH_SHARD=<i>/<n>` splits it over processes. Slow, so it is in the
- * `prop-audit` project: `npm run test:prop-audit`. `AUDIT_WRITE=<file>`
- * writes what it found there as JSON.
+ * found in a case its entry's `only` leaves out, and on an allowlisted
+ * signature no longer found, or not in each case its `only` names, as its
+ * `seen` says (unless `CRASH_ONLY` or `CRASH_SHARD` narrows the run). The
+ * fuzz takes about half an hour; `CRASH_SHARD=<i>/<n>` splits it over
+ * processes. Slow, so it is in the `prop-audit` project: `npm run
+ * test:prop-audit`. `AUDIT_WRITE=<file>` writes what it found there as JSON.
  */
 import "../src/index";
 import React, { act } from "react";
@@ -285,11 +285,16 @@ test("no renderer throws on the spec, the docs examples or odd attributes", asyn
             ? []
             : Object.entries(CRASH_KNOWN)
                   .filter(
-                      ([s, { seen }]) =>
-                          (seen === "always" || (seen === "fuzz" && fuzzed)) &&
-                          !findings.has(s),
+                      ([, { seen }]) =>
+                          seen === "always" || (seen === "fuzz" && fuzzed),
                   )
-                  .map(([s]) => s);
+                  .flatMap(([s, { only }]) => {
+                      const where = findings.get(s)?.where;
+                      if (!where) return [s];
+                      return (only ?? [])
+                          .filter((w) => !where.includes(w))
+                          .map((w) => `${s} (not in ${w})`);
+                  });
     expect(
         unknown,
         "a renderer crash: fix it, or add it to CRASH_KNOWN with its issue",

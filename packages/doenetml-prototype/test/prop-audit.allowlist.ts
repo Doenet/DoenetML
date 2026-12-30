@@ -75,7 +75,7 @@ export const UNREAD: Record<string, string> = {
     "fractionInput.disabled":
         "DoenetViewer does not draw it either (criterion 2: nothing the old viewer drew is missing)",
     "fractionInput.labelHasLatex":
-        "read only with a label (ownLabel, _labeled-input.tsx); the corpus's fractionInput cases have none",
+        "read only for a label the view sends as text alone (ownLabel, _labeled-input.tsx); a fractionInput's <label> is drawn as its element (labelElementId), with its markup",
     "fractionInput.minComponentWidth":
         "resolved by the core onto each box as its minWidth, which the box reads; the input's own copy is not drawn",
     "graph.madeByReference":

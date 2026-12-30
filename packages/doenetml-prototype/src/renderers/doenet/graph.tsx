@@ -57,6 +57,10 @@ export const LAYER_OFFSETS = {
     controlPoint: 4,
     point: 5,
     text: 6,
+    /** An input, a button and an object's own label, over the texts of
+     * layer 0: JSXGraph's own layer for a text, which `DoenetViewer`
+     * leaves them at. */
+    overText: 9,
 };
 
 type GraphData = {

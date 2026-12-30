@@ -186,6 +186,26 @@ describe("an object at an anchor", () => {
     });
 });
 
+// A text written after it would otherwise cover it and take its presses.
+test.each([
+    `<textInput anchor="(1,2)"/>`,
+    `<booleanInput anchor="(1,2)"/>`,
+    `<updateValue anchor="(1,2)" target="$n" newValue="1" type="number"/>`,
+    `<point><label><m>x^2</m></label></point>`,
+])("%s in a graph is over a text of layer 0", async (over) => {
+    const texts = await drawn(
+        `${over}<text anchor="(1,2)">under</text>`,
+        "text",
+    );
+    const z = (t: any) => Number(t.rendNode.style.zIndex);
+    const under = texts.find((t) => t.plaintext === "under");
+    const label = texts.find((t) => t.plaintext?.includes("x^2"));
+    const control = texts.find(
+        (t) => t !== under && t.X() === 1 && t.Y() === 2,
+    );
+    expect(z(label ?? control)).toBeGreaterThan(z(under));
+});
+
 // The core doesn't send a cobweb's label yet (cobwebPolyline.md, #5535), so
 // the view is given one.
 test("a cobweb polyline draws its label", async () => {
