@@ -63,11 +63,6 @@ expectedFailures:
         reason: "ignored with no diagnostic"
         fails:
             - 'after the load: no warning at "numSides=\"6\""'
-    cells:
-        ref: "#4071"
-        reason: "ignored with no diagnostic"
-        fails:
-            - 'after the load: no warning at "numSides=\"6\""'
 ```
 
 ```yaml case
@@ -351,15 +346,6 @@ expectedFailures:
             - 'after the load: no warning at "area=\"99\""'
             - 'after the load: no warning at "sideLength=\"5\""'
             - 'after the load: no warning at "vertices=\"(0,0) (1,0) (3,3)\""'
-    cells:
-        ref: "#4071"
-        reason: "ignored with no diagnostic"
-        fails:
-            - 'after the load: no warning at "vertices=\"(2,-5) (10,12)\""'
-            - 'after the load: no warning at "circumRadius=\"11\""'
-            - 'after the load: no warning at "area=\"99\""'
-            - 'after the load: no warning at "sideLength=\"5\""'
-            - 'after the load: no warning at "vertices=\"(0,0) (1,0) (3,3)\""'
 ```
 
 ```yaml case
@@ -395,16 +381,6 @@ expect:
         - { level: warning, marks: 'area="99"' }
 expectedFailures:
     js:
-        ref: "#4071"
-        reason: "ignored with no diagnostic"
-        fails:
-            - 'after the load: no warning at "area=\"99\""'
-            - 'after the load: no warning at "perimeter=\"10\""'
-            - 'after the load: no warning at "sideLength=\"5\""'
-            - 'after the load: no warning at "apothem=\"4\""'
-            - 'after the load: no warning at "inRadius=\"3\""'
-            - 'after the load: no warning at "radius=\"6\""'
-    cells:
         ref: "#4071"
         reason: "ignored with no diagnostic"
         fails:

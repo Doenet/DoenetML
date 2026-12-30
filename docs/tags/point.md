@@ -399,12 +399,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "xs=\"3 4\""'
             - 'after the load: no warning at "xs=\"5 6\""'
-    cells:
-        ref: "#4071"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "xs=\"3 4\""'
-            - 'after the load: no warning at "xs=\"5 6\""'
 ```
 
 ```yaml case
@@ -418,12 +412,6 @@ expect:
         - { level: warning, marks: 'xs="1 2"' }
 expectedFailures:
     js:
-        ref: "#4071"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "coords=\"(1,2)\""'
-            - 'after the load: no warning at "xs=\"1 2\""'
-    cells:
         ref: "#4071"
         reason: "no warning"
         fails:

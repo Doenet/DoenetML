@@ -364,14 +364,6 @@ expectedFailures:
             - 'renders be: vertex'
             - 'renders be: arc'
             - '$ae.degrees is'
-    cells:
-        ref: "#5659"
-        reason: "over a source made by points or lines, blank, or the points are ignored"
-        fails:
-            - 'renders ae: arc'
-            - 'renders be: vertex'
-            - 'renders be: arc'
-            - '$ae.degrees is'
 ```
 
 ```yaml case
@@ -412,14 +404,6 @@ expectedFailures:
             - 'renders be: vertex'
             - 'renders be: arc'
             - '$ae.degrees is'
-    cells:
-        ref: "#5659"
-        reason: "over a source made by points the extend is blank, and over one made by lines its point is ignored"
-        fails:
-            - 'renders ae: arc'
-            - 'renders be: vertex'
-            - 'renders be: arc'
-            - '$ae.degrees is'
 ```
 
 ```yaml case
@@ -436,13 +420,6 @@ expect:
     diagnostics: []
 expectedFailures:
     js:
-        ref: "#5659"
-        reason: "over a source made by points the extend is blank, at the origin"
-        fails:
-            - 'renders ae: vertex'
-            - 'renders ae: arc'
-            - '$ae.degrees is'
-    cells:
         ref: "#5659"
         reason: "over a source made by points the extend is blank, at the origin"
         fails:
@@ -470,13 +447,6 @@ expectedFailures:
         reason: "the document does not load"
         fails:
             - 'does not load'
-    cells:
-        ref: "#5659"
-        reason: "over a source made by lines the extend is blank, at the origin"
-        fails:
-            - 'renders be: vertex'
-            - 'renders be: arc'
-            - 'p shows'
 ```
 
 ```yaml case
@@ -510,17 +480,6 @@ expectedFailures:
             - 'no warning at "through=\"(1,1) (0,0) (2,0)\""'
             - 'no warning at "through=\"(1,1) (0,0) (3,0)\""'
             - 'no warning at "through=\"(1,1) (0,0) (4,0)\""'
-    cells:
-        ref: "#5659, #5544"
-        reason: "over a source made by points or lines, the extend's own give its measure, or its points are ignored; no warning"
-        fails:
-            - 'renders ae: arc'
-            - 'renders be: arc'
-            - '$ae.degrees is'
-            - 'no warning at "through=\"(1,1) (0,0) (1,0)\""'
-            - 'no warning at "through=\"(1,1) (0,0) (2,0)\""'
-            - 'no warning at "through=\"(1,1) (0,0) (3,0)\""'
-            - 'no warning at "through=\"(1,1) (0,0) (4,0)\""'
 ```
 
 ```yaml case
@@ -538,14 +497,6 @@ expect:
     diagnostics: []
 expectedFailures:
     js:
-        ref: "#5659"
-        reason: "blank over a source made by points or lines"
-        fails:
-            - 'renders ae: arc'
-            - 'renders be: arc'
-            - '$ae.degrees is'
-            - '$be.degrees is'
-    cells:
         ref: "#5659"
         reason: "blank over a source made by points or lines"
         fails:
@@ -587,18 +538,6 @@ expectedFailures:
             - 'no warning at "betweenLines=\"$l $m2\""'
             - 'no warning at "betweenLines=\"$l $m3\""'
             - 'no warning at "betweenLines=\"$l $m4\""'
-    cells:
-        ref: "#5659, #5544"
-        reason: "over a source made by points or lines, the extend's own give its measure; no warning"
-        fails:
-            - 'renders ae: arc'
-            - 'renders be: arc'
-            - '$ae.degrees is'
-            - '$be.degrees is'
-            - 'no warning at "betweenLines=\"$l $m1\""'
-            - 'no warning at "betweenLines=\"$l $m2\""'
-            - 'no warning at "betweenLines=\"$l $m3\""'
-            - 'no warning at "betweenLines=\"$l $m4\""'
 ```
 
 ```yaml case
@@ -631,18 +570,6 @@ expectedFailures:
             - 'no warning at "chooseReflexAngle=\"ALWAYS\""'
             - 'no warning at "chooseReflexAngle=\"allowed\""'
             - 'no warning at "chooseReflexAngle=\"never\""'
-    cells:
-        ref: "#5659, #4071"
-        reason: "over a source made by points or lines, the extend's choice is used, and nowhere is there a warning"
-        fails:
-            - '$ae.degrees is'
-            - '$be.degrees is'
-            - '$re.degrees is'
-            - 'no warning at "chooseReflexAngle=\"always\""'
-            - 'no warning at "chooseReflexAngle=\"Always\""'
-            - 'no warning at "chooseReflexAngle=\"ALWAYS\""'
-            - 'no warning at "chooseReflexAngle=\"allowed\""'
-            - 'no warning at "chooseReflexAngle=\"never\""'
 ```
 
 ```yaml case
@@ -661,12 +588,6 @@ steps:
     - { do: reload, expect: { showsOf: [{ name: p, shows: "45" }], renders: { a: { arc: [0, 45] }, e: { vertex: [1, 1], arc: [90, 135] } } } }
 expectedFailures:
     js:
-        ref: "#5659"
-        reason: "the extend is blank"
-        fails:
-            - 'p shows'
-            - 'renders e: arc'
-    cells:
         ref: "#5659"
         reason: "the extend is blank"
         fails:
@@ -1678,13 +1599,6 @@ expectedFailures:
             - 'no warning at "through=\"(1,1) (0,0) (-1,1)\""'
             - 'no warning at "betweenLines=\"$l1 $l2\""'
             - 'no warning at "through=\"(1,0) (0,0) (-1,1)\""'
-    cells:
-        ref: "#5544"
-        reason: "no warning at what isn't used"
-        fails:
-            - 'no warning at "through=\"(1,1) (0,0) (-1,1)\""'
-            - 'no warning at "betweenLines=\"$l1 $l2\""'
-            - 'no warning at "through=\"(1,0) (0,0) (-1,1)\""'
 ```
 
 ```yaml case
@@ -1706,11 +1620,6 @@ expectedFailures:
             - 'after step 1 (submit): renders C: arc'
             - 'after step 1 (submit): renders cc.D: arc'
             - 'after step 1 (submit): $C.radians is'
-    cells:
-        ref: "#5544"
-        reason: "no warning at what isn't used"
-        fails:
-            - 'no warning at "through=\"(1,1) (0,0) (-1,1)\""'
 ```
 
 ### angle.point-not-a-point: a point that isn't one, or isn't numbers, gives no measure

@@ -2927,11 +2927,6 @@ expectedFailures:
         reason: "no warning at the xs that a point's coords or a vector's displacement overrides"
         fails:
             - 'after the load: no warning at "xs=\"3 4\""'
-    cells:
-        ref: "#4071"
-        reason: "no warning at the xs that a point's coords or a vector's displacement overrides"
-        fails:
-            - 'after the load: no warning at "xs=\"3 4\""'
 ```
 
 ```yaml case
@@ -3138,11 +3133,6 @@ steps:
           diagnostics: *warnings
 expectedFailures:
     js:
-        ref: "#4071"
-        reason: "no warning at the xs that displacement, or x and y, override"
-        fails:
-            - 'no warning at "xs=\"-4 2\""'
-    cells:
         ref: "#4071"
         reason: "no warning at the xs that displacement, or x and y, override"
         fails:

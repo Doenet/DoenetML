@@ -418,12 +418,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "xs=\"3 4\""'
             - 'after the load: no warning at "xs=\"5 6\""'
-    cells:
-        ref: "#4071"
-        reason: "no warning at the xs that displacement overrides"
-        fails:
-            - 'after the load: no warning at "xs=\"3 4\""'
-            - 'after the load: no warning at "xs=\"5 6\""'
 ```
 
 ```yaml case

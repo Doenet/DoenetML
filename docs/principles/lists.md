@@ -2232,13 +2232,6 @@ expectedFailures:
             - 'no warning at "xs=\"5\""'
             - 'no warning at "xs=\"1 2 3\""'
             - 'no warning at "xs=\"1 2\""'
-    cells:
-        ref: "#4071"
-        reason: "no warning at an xs that coords overrides"
-        fails:
-            - 'no warning at "xs=\"5\""'
-            - 'no warning at "xs=\"1 2 3\""'
-            - 'no warning at "xs=\"1 2\""'
 ```
 
 ```yaml case
