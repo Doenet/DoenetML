@@ -5625,8 +5625,9 @@ options differ in type (`$sel[1]`) has no one type, so among these items it is a
 reference, decided at load, by the every-option, one-type rule (CHOICES-1.5). The types are:
 
 - **a value** (`<math>`, `<number>`, `<integer>`, `<text>`, `<boolean>`, and a reference to an
-  input, `$mi`) has its value's type. So does, as an item, any other tag whose value is one of
-  these, such as a `<sum>`, a `<latex>` or an `<and>`, unless it is an object or content, below.
+  input, `$mi`) has its value's type. So does, as an item or as what a branch of a
+  choice holds (CHOICES-1.5), any other tag whose value is one of these, such as a `<sum>`, a
+  `<latex>` or an `<and>`, unless it is an object or content, below.
   **Integer, number and math are one type**, the widest present (a math, if any item is one); so
   they are wherever one type is asked for: a list, a `<sort>`, a repeat's `for`, the branches of a
   choice (CHOICES-1.5), an `<updateValue>`'s target;
@@ -5717,9 +5718,7 @@ refuses a `<sort>` of a referenced list of objects), #5150 (the cells core: a re
 number or a math is no error), #5328 (an `<indexOf>` or a `<searchSorted>` among points: the
 JavaScript core finds one by its first coordinate, and the cells core refuses the `<indexOf>`), #5594
 (the cells core: a `<latex>` beside a text, or a reference to an `<m>` beside a paragraph, is a type
-mix). Open: which tags are built on which (#3867), and whether a name that is a `<sum>` in one
-branch of a choice and a `<math>` in another has one type, as the two have as items, or two, as a
-part's type is its tag (REFERENCES-2.2; #5615).
+mix). Open: which tags are built on which (#3867).
 
 **Cases.**
 
