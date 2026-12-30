@@ -124,6 +124,27 @@ impl Document {
     /// it shows and its referents, as the current core's prop copies
     /// shadow their owner's settings (ADR 0107).
     /// `reads` takes the cells that say which operand a sort's entry is.
+    /// The text of attribute `name` that `c` or what its settings come
+    /// from writes, nearest first: a list's entry shows as its source does
+    /// (LISTS-1.5, #5813). `reads` as [`Self::settings_chain`]'s.
+    pub(crate) fn written_through_settings(
+        &self,
+        c: CompIdx,
+        name: &str,
+        reads: &mut Vec<CellIdx>,
+    ) -> Option<String> {
+        if let Some(text) = self.attr_through(c, name) {
+            return Some(text);
+        }
+        // A copy of a prop (`$m.value`) has none of its owner's (PROPERTIES-1.1).
+        if let Some(&owner) = self.components.settings_from.get(&c)
+            && !self.component_type(owner).lists_entries()
+        {
+            return None;
+        }
+        (self.settings_chain(c, reads).into_iter()).find_map(|k| self.attr_through(k, name))
+    }
+
     fn settings_chain(&self, c: CompIdx, reads: &mut Vec<CellIdx>) -> Vec<CompIdx> {
         let chain = self.settings_chain_within(c, reads, &mut Vec::new());
         if !self.components.chosen.is_empty() {

@@ -248,7 +248,7 @@ fn math_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
 /// or what it copies, writes that, else `inline` (a mode that is neither
 /// is an error at the attribute, read as unwritten).
 pub(crate) fn render_mode(r: &Reader<'_>, c: CompIdx) -> &'static str {
-    match r.doc.attr_through(c, "renderMode") {
+    match r.doc.written_through_settings(c, "renderMode", &mut Vec::new()) {
         Some(mode) if mode.trim().eq_ignore_ascii_case("display") => "display",
         _ => "inline",
     }
@@ -572,9 +572,10 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                         };
                         return props([("value", value.into())]);
                     }
+                    // As the math it shows is typeset (LISTS-1.5, #5813).
                     props([
                         ("latex", displayed_held_latex(r, c, cell).into()),
-                        ("renderMode", "inline".into()),
+                        ("renderMode", render_mode(r, c).into()),
                     ])
                 }),
                 ..Contract::default()
