@@ -85,6 +85,10 @@ import {
     describeOrbitalDiagram,
     orbitalDiagramDifferences,
 } from "./orbitalDiagrams";
+import {
+    describeStatisticsTable,
+    statisticsTableDifferences,
+} from "./statisticsTables";
 import { TABLE_KINDS, describeTableLike, tableDifferences } from "./tables";
 import { splitTextStyle, textStyleFailures } from "./textStyles";
 import {
@@ -1172,6 +1176,19 @@ async function check(
                 for (const difference of orbitalDiagramDifferences(
                     want,
                     diagram,
+                )) {
+                    failures.push(`${when}: renders ${name}: ${difference}`);
+                }
+                continue;
+            }
+            // A statistics table: its columns (`./statisticsTables.ts`).
+            const statistics = outside
+                ? describeStatisticsTable(outside)
+                : null;
+            if (statistics) {
+                for (const difference of statisticsTableDifferences(
+                    want,
+                    statistics,
                 )) {
                     failures.push(`${when}: renders ${name}: ${difference}`);
                 }

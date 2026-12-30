@@ -116,13 +116,19 @@ of them separate the entries by the same rule:
   commas in a row (`a,,b`) give an empty entry.
 * **Only the text you write decides.** A reference such as `$a` is part of
   the entry it is written in (`2$a + 1, 3`), and a comma in its value does not
-  make the list use commas. In `<sum>{:dn}` and the other math and boolean
-  operators, though, each reference is an entry of its own.
-* **A space beside a reference counts.** Outside those operators, in a list
-  separated by spaces, a reference written with no space beside text or
-  another reference is part of the same entry:
-  `<list>2$a</list>{:dn}` is one entry, 2 times the value of `$a`,
-  while `<list>2 $a</list>{:dn}` is two. In a `<list>{:dn}`, the editor points out such an entry with a hint.
+  make the list use commas.
+* **A space beside a reference counts.** In a list separated by spaces, a
+  reference written with no space beside text or another reference is part of
+  the same entry: `<list>2$a</list>{:dn}` is one entry, 2 times the value of
+  `$a`, while `<list>2 $a</list>{:dn}` is two. In a `<list>{:dn}`, the editor
+  points out such an entry with a hint. In `<sum>{:dn}`, `<sort>{:dn}` and
+  the other tags that work on a list, it is safest to separate references with
+  commas and to write an expression in a tag of its own:
+  `<sum>$a, $b, <number>2$a</number></sum>{:dn}`.
+* **A tag is an entry of its own.** Outside brackets, a tag never joins what is
+  beside it, with or without a space: `<list>2<math>x</math></list>{:dn}` is the
+  two entries 2 and `x`. To use a tag in an expression, write the whole
+  expression in one tag: `<math>2<math>x</math></math>{:dn}`.
 
 Adding one comma changes how the rest of the list is read: `x y, z` is the
 two entries `xy` (the product) and `z`. In a list written between tags,
