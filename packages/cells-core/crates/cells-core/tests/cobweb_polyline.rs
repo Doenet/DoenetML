@@ -101,8 +101,10 @@ fn vertices_of_a_live_count_are_a_list_of_as_many() {
             .replace(' ', "")
     };
     // An index past the points before a list a reader's count decides
-    // may name nothing: an info at each (DIAGNOSTICS-2.9).
+    // may name nothing: an info at each (DIAGNOSTICS-2.9). The count's
+    // own info, at numPoints, is not about an index.
     let infos: Vec<_> = (doc.diagnostics().iter())
+        .filter(|d| d.code != "cells-setting-default")
         .map(|d| (d.code, d.message.split('\'').nth(1).unwrap_or("")))
         .collect();
     assert_eq!(

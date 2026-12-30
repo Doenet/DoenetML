@@ -511,17 +511,6 @@ steps:
     - { do: typeText, name: d, beside: P1, value: "5", expect: {} }
     - { do: typeText, name: d, beside: P2, value: "6", expect: {} }
     - { do: submit, name: d, expect: { showsOf: [{ name: n, shows: "pretzel circuit pretzel|1 1" }] } }
-expectedFailures:
-    cells:
-        ref: "#5501"
-        reason: "the first box is as in the source: the circuit has no 1 in it"
-        fails:
-            - 'after the load (variant 1): c shows'
-            - 'after step 2 (submit) (variant 1): n shows'
-            - 'after step 5 (submit) (variant 1): n shows'
-            - 'after the load (variant 2): c shows'
-            - 'after step 2 (submit) (variant 2): n shows'
-            - 'after step 5 (submit) (variant 2): n shows'
 ```
 
 ```yaml case
@@ -554,20 +543,6 @@ steps:
     - { do: typeText, name: w, beside: P3, value: "3", expect: { showsOf: [{ name: p, shows: "«p»" }, { name: w, shows: "«≠p»" }, { name: w, shows: "«w»" }, { name: v, shows: "«p»" }, { name: x, shows: "«p»" }, { name: y, shows: "«w»" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "«p»" }, { name: w, shows: "«w»" }, { name: v, shows: "«p»" }, { name: x, shows: "«p»" }] } }
     - { do: submit, name: w, expect: { showsOf: [{ name: c, shows: 0 1 0 0 1 }] } }
-expectedFailures:
-    cells:
-        ref: "#5035"
-        reason: "a copyWithState with nothing added is refused as adding options"
-        fails:
-            - 'after the load (variant 1): x shows'
-            - 'after the load (variant 2): x shows'
-            - 'after the load (variant 3): x shows'
-            - 'after step 3 (typeText) (variant 1): x shows "A2[]P3A3[]P1A1[]P2", expected "«p»"'
-            - 'after step 4 (reload) (variant 1): x shows "A2[]P3A3[]P1A1[]P2", expected "«p»"'
-            - 'after step 3 (typeText) (variant 2): x shows "A2[]P3A3[]P1A1[]P2", expected "«p»"'
-            - 'after step 4 (reload) (variant 2): x shows "A2[]P3A3[]P1A1[]P2", expected "«p»"'
-            - 'after step 3 (typeText) (variant 3): x shows "A3[]P1A2[]P3A1[]P2", expected "«p»"'
-            - 'after step 4 (reload) (variant 3): x shows "A3[]P1A2[]P3A1[]P2", expected "«p»"'
 ```
 
 ## Open items

@@ -2186,7 +2186,7 @@ export class CellsDocument implements DoenetDocument {
             case "otherCore":
                 return "another core saved it";
             case "otherRelease":
-                return "another release of the core saved it";
+                return "another minor release of the core saved it";
             default:
                 return "it is in a format this release does not read";
         }

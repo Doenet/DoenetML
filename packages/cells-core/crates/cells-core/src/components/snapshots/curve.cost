@@ -22,3 +22,5 @@ both control vectors at a point have no list of their own: cells 449 · essentia
 the settings of its controls read back, and how many vectors are given: cells 909 · essential 43 · constant 21 · instrs 34 · components 8
 all its control vectors, and points, are a list of points: cells 737 · essential 18 · constant 39 · instrs 76 · components 13
 the graph of an interpolated function: cells 699 · essential 8 · constant 71 · instrs 19 · components 7
+control vectors a list holds: cells 489 · essential 26 · constant 23 · instrs 33 · components 6
+a list with attributes among control vectors is an error: cells 20 · essential 4 · constant 16 · instrs 0 · components 3

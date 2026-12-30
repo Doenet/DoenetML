@@ -85,7 +85,10 @@ impl Dast {
                 && matches!(self.macro_path(m), [name] if choice_answers.contains(self.strings.get(*name).trim()))
         };
         // What names a component rather than reading its value.
-        const NAMING: [&str; 7] = [
+        // A label's `for` names the input the answer makes (#5885).
+        const NAMING: [&str; 9] = [
+            "for",
+            "forobject",
             "extend",
             "copy",
             "copywithstate",

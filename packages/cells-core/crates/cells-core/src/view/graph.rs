@@ -542,6 +542,22 @@ pub(crate) fn curve_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         return Props::new();
     }
     if !r.bool(c, "curve") {
+        // A function of one variable returning a pair: the parametric
+        // curve of its entries (#5257).
+        if prop_cell(r.doc, c, "parametric").is_some() && r.bool(c, "parametric") {
+            let ys = run(r, c, "samples", SAMPLES);
+            let vertices: Vec<Value> = run(r, c, "samplesX", SAMPLES)
+                .into_iter()
+                .zip(ys)
+                .map(|(x, y)| json!([x, y]))
+                .collect();
+            let mut out = props([
+                ("numericalVertices", vertices.into()),
+                ("curveType", "parameterization".into()),
+            ]);
+            out.insert("componentType".into(), r.doc.component_type(c).tag().into());
+            return out;
+        }
         return props([("numericalVertices", json!([]))]);
     }
     let n = SAMPLES;

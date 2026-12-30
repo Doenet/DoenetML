@@ -65,6 +65,12 @@ component! {
         // `samples` is the first of `SAMPLES` consecutive cells, outputs
         // with it when `curve` is 1 (`sampled`).
         samples: by_planner { rendered, sampled: curve },
+        // 1 for one of one variable returning a pair, drawn as the
+        // parametric curve of its two entries (#5257): their x-coordinates
+        // from `samplesX` on, and their y-coordinates from `samples` on.
+        // The view's alone, as the current core has none.
+        parametric: by_planner { rendered, private },
+        samplesX: by_planner { rendered, private, sampled: parametric },
         // Its extrema (ADR 0061), as the current core searches them: the
         // grid's width is 200 `xscale` where the domain is unbounded.
         // Read by its search, no property (a reference to it is unknown, as
@@ -1329,6 +1335,7 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         all.extend(ports);
         let mut ev = Evaluates::of(&attrs, attrs.symbolic, at.expr, n, m);
         ev.symbolic_expr = Wire::own(at.expr);
+        let applies = applying.is_some();
         let (expr, mut vars) = match (formula_derivative, applying) {
             (Some((expr, vars)), _) => (expr, vars),
             (None, Some(applying)) => {
@@ -1340,6 +1347,44 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
                 let vars = n_variables(ctx, written, n);
                 (Source::sym_expr(id, Post::None).into(), vars)
             }
+        };
+        // One variable and a pair, written as one (`(t^2, t)`): drawn as
+        // the parametric curve of its entries, over -10 to 10 on its
+        // domain, as the current core's (#5257).
+        let pair = match is_function && n == 1 && m == 2 && !applies {
+            true if !is_interpolated(&attrs) => {
+                let (toks, _) = ctx.math_tokens(&nodes)?;
+                match tuple_entries(&toks).filter(|e| e.len() == 2) {
+                    Some(entries) => {
+                        let mut samples = Vec::with_capacity(2);
+                        for entry in entries {
+                            let expr = ctx.sym_tokens(&entry)?;
+                            let expr = wiring.hidden(expr);
+                            let mut inputs = vec![
+                                wiring.hidden(Source::constant(-10.0)),
+                                wiring.hidden(Source::constant(10.0)),
+                            ];
+                            for w in whole_line() {
+                                inputs.push(wiring.hidden_wire(w));
+                            }
+                            inputs.extend([
+                                expr,
+                                at.variable,
+                                at.domainMin,
+                                at.domainMax,
+                                at.domainMinClosed,
+                                at.domainMaxClosed,
+                            ]);
+                            samples
+                                .push(Wire::computed(OpSpec::Sym(SymKind::SampleFunction), inputs));
+                        }
+                        let ys = samples.pop();
+                        samples.pop().zip(ys)
+                    }
+                    None => None,
+                }
+            }
+            _ => None,
         };
         let variables = variables_expr(ctx, &vars, at.variable);
         wiring.set_sequence("variables", vars.iter().map(|v| v.wire.clone()).collect());
@@ -1353,7 +1398,11 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
             xmin: Wire::constant(-10.0),
             xmax: Wire::constant(10.0),
             curve: Wire::constant(0.0),
-            samples: Wire::absent(),
+            parametric: Wire::constant(if pair.is_some() { 1.0 } else { 0.0 }),
+            samplesX: pair
+                .as_ref()
+                .map_or_else(Wire::absent, |(xs, _)| xs.clone()),
+            samples: pair.map_or_else(Wire::absent, |(_, ys)| ys),
             xscale,
             minima: extrema.minima,
             maxima: extrema.maxima,
@@ -1536,6 +1585,8 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         xmin,
         xmax,
         curve: Wire::constant(1.0),
+        parametric: Wire::constant(0.0),
+        samplesX: Wire::absent(),
         samples,
         xscale,
         minima: extrema.minima,
@@ -2140,6 +2191,8 @@ fn plan_interpolated(
         xmin: Wire::own(range[0]),
         xmax: Wire::own(range[1]),
         curve: Wire::constant(1.0),
+        parametric: Wire::constant(0.0),
+        samplesX: Wire::absent(),
         samples: Wire::computed(OpSpec::Sym(SymKind::SampleFunction), sampled),
         xscale,
         minima: extrema.minima,

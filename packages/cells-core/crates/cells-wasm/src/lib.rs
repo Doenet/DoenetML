@@ -244,8 +244,9 @@ impl Core {
             .map_or_else(|| "null".into(), |v| v.to_string())
     }
 
-    /// This core's release id: saved state records it, and only a core with
-    /// the same id restores it.
+    /// This core's release id: saved state records it in full, and a core
+    /// of the same minor release and no earlier patch restores it (ADR
+    /// 0148).
     pub fn release_id() -> String {
         cells_core::RELEASE.to_string()
     }
@@ -256,8 +257,10 @@ impl Core {
         cells_core::program::SAMPLES
     }
 
-    /// The session's state as JSON: every essential cell that differs from
-    /// its default, by essential key.
+    /// The session's state as JSON: every essential cell a student
+    /// touched, whether or not it equals its default, by its stable key,
+    /// with the copies a student made and what they changed in a scope the
+    /// document no longer holds (ADR 0017, ADR 0148).
     pub fn save_state(&self) -> String {
         self.doc.save_state()
     }

@@ -3960,7 +3960,10 @@ fn a_collect_of_what_shows_it_is_a_cycle() {
         let doc = load(&format!(r#"{src}<p name="q">a</p>"#)).unwrap();
         let codes = codes_of(&doc);
         assert!(!codes.is_empty(), "{src}");
-        assert!(codes.iter().all(|c| *c == "doenet-e0005"), "{src}: {codes:?}");
+        assert!(
+            codes.iter().all(|c| *c == "doenet-e0005"),
+            "{src}: {codes:?}"
+        );
         assert_eq!(text(&doc, "q"), "a", "{src}");
     }
 }

@@ -3103,7 +3103,8 @@ impl<'a> SourceReader<'a> {
                     if el.node == NodeId::NONE
                         || el.extend.is_some()
                         || el.component_type.is_input()
-                        || d.attrs(el.node).any(|a| d.attr_name(a) != "name")
+                        // `fixed` keeps the text it writes.
+                        || d.attrs(el.node).any(|a| !matches!(d.attr_name(a), "name" | "fixed"))
                     {
                         return None;
                     }

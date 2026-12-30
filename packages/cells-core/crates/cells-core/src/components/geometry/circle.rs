@@ -139,6 +139,49 @@ const INVALID_CENTER: (&str, &str) = (
     "Invalid center or through points of circle.",
 );
 
+/// An info at load at a `radius` that reads the circle's own center or
+/// through points, where a reader can drag the circle (DIAGNOSTICS-2.9,
+/// circle.definition, circle.degenerate, #5180): a drag can make it
+/// negative, read as not written meanwhile, and, with points to go
+/// through, too small for them, which makes no circle. Neither takes an
+/// exact coincidence of drags.
+fn info_if_radius_follows_drag(ctx: &mut PlanCtx<'_, '_>) {
+    let Some(name) = ctx.written_attr_text("name") else {
+        return;
+    };
+    let Some(written) = ctx.attr_ref_written("radius") else {
+        return;
+    };
+    let mut path = written.trim_start_matches('$').split('.');
+    let reads_own_position = path.next().is_some_and(|n| n.trim() == name.trim())
+        && path.next().is_some_and(|p| {
+            ["center", "throughPoints"].contains(&p.split('[').next().unwrap_or("").trim())
+        });
+    let set = |attr: &str| {
+        ctx.written_attr_text(attr)
+            .map(|v| !v.trim().eq_ignore_ascii_case("false"))
+    };
+    let held = set("fixed") == Some(true)
+        || set("fixLocation") == Some(true)
+        || ctx
+            .written_attr_text("draggable")
+            .is_some_and(|v| v.trim().eq_ignore_ascii_case("false"));
+    if !reads_own_position || held {
+        return;
+    }
+    let through = ctx.written_attr_nodes("through").is_some();
+    ctx.info_at_attribute(
+        Some("radius"),
+        "cells-radius-follows-drag",
+        if through {
+            "`radius` is read from where a reader can drag this circle: while that makes it negative, it is read as not written, and while it is too small for the points the circle goes through, there is no circle"
+        } else {
+            "`radius` is read from where a reader can drag this circle: while that makes it negative, it is read as not written"
+        },
+        &[("through", through.to_string())],
+    );
+}
+
 /// Plans a circle from any combination of `center`, `radius` and
 /// `through`.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
@@ -199,6 +242,31 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         |r| r.is_finite() && r >= 0.0,
         "the circle is blank",
     );
+    info_if_radius_follows_drag(ctx);
+    // A negative radius the DoenetML fixes: an error where written, a
+    // warning where a reference gives it (circle.definition, #5486).
+    if let Some(text) = ctx.attr_fixed_text("radius")
+        && let Some(r) = crate::compile::constant_math(text.trim())
+        && r < 0.0
+    {
+        let literal = ctx
+            .written_attr_nodes("radius")
+            .is_some_and(|nodes| ctx.literal_text(&nodes).is_some());
+        let message = format!(
+            "`radius` can't be `{}`, so it is ignored. It takes a number 0 or more.",
+            text.trim()
+        );
+        let args = [
+            ("attribute", "radius".to_string()),
+            ("value", text.trim().to_string()),
+            ("wanted", "notNegative".to_string()),
+        ];
+        if literal {
+            ctx.error_at_attribute("radius", "cells-bad-attribute-value", &message, &args);
+        } else {
+            ctx.warn_at_attribute("radius", "cells-bad-attribute-value", &message, &args);
+        }
+    }
     let through = attrs.through;
     let n = through.len();
     let (hc, hr) = (center.is_some(), radius.is_some());
@@ -218,7 +286,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             Wire::attr(attr::radius, radius.clone())
                 .unwrap_or_else(|| Wire::given_by(attr::radius, 1.0)),
         );
-        Wire::from(Source::computed_k(OpSpec::Max, pres, 0.0))
+        // A negative radius is read as not written (circle.definition,
+        // #5486), and one asked for is refused.
+        Wire::from(Source::computed_k(OpSpec::NonNegTo, pres, 1.0))
     };
     // Through points and the center-as-reference, for `$c.throughPoint1`
     // and `<point extend="$c.center">`. The prescribed center lives on
