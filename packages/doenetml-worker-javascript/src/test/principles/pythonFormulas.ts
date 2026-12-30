@@ -6,7 +6,12 @@
  */
 import me from "math-expressions";
 
-/** A number, `NaN` where the formula has no value, or a pair of them. */
+/** Thrown for a function with no value at a number, where Python's raises an
+ * error: `sqrt(-1)`, `ln(0)`, `exp(1000)`. */
+export class NoValue extends Error {}
+
+/** A number, or a pair of them. A power that has no real value, such as
+ * `(-8)^(1/3)`, is a complex number in Python: `NaN` here. */
 export type FormulaValue = number | number[];
 type Names = Record<string, FormulaValue>;
 type Formula = (names: Names) => FormulaValue;
@@ -112,7 +117,14 @@ export function readFormula(text: string): Formula {
             const call = Object.hasOwn(FUNCTIONS, token)
                 ? FUNCTIONS[token]
                 : fail();
-            return (names) => call(...args.map((arg) => number(arg(names))));
+            return (names) => {
+                const values = args.map((arg) => number(arg(names)));
+                const value = call(...values);
+                if (!Number.isFinite(value) && values.every(Number.isFinite)) {
+                    throw new NoValue(`${token}(${values.join(", ")})`);
+                }
+                return value;
+            };
         }
         return (names) => names[token] ?? CONSTANTS[token] ?? fail();
     }

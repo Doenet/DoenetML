@@ -1070,8 +1070,9 @@ An `expect` has any of:
   A check that says `kind: prefigure` reads what PreFigure draws for a `<graph renderer="prefigure">`
   (`prefigureGraphs.ts`, beside `charts.ts`), in the graph's own coordinates and words, from the diagram
   PreFigure draws it from on both cores, as a chart is read. It says nothing of how the diagram is
-  written. It is what PreFigure is given to draw, but for what PreFigure 0.7.6, the version the viewer uses,
-  is known not to draw of it: a curve up a y-axis whose bounds are reversed. (Without `kind: prefigure`, a graph's check reads what the core sends for it, whatever draws
+  written. It is what PreFigure is given to draw, but for some of what PreFigure 0.7.6, the version the viewer uses, doesn't draw of it: a
+  curve up a y-axis whose bounds are reversed, and one that starts where its power has no real value. (It also
+  leaves out grid lines across an axis with reversed bounds, which the check doesn't know.) (Without `kind: prefigure`, a graph's check reads what the core sends for it, whatever draws
   it.) Its fields:
     - `width` (`425px`) and `aspectRatio`; `xRange` and `yRange`, `[-10, 10]`; `xAxis` and `yAxis`,
       whether each is drawn, and `xAxisPortion` and `yAxisPortion`, how much of one that is (`full`, as
@@ -1088,11 +1089,11 @@ An `expect` has any of:
           `ends`, in either order; a `vector`: `tail` and `head`. Each has its `label`, the `side` of it the label
           is on, `top` or `bottom` (of an upright one, its left and its right), and which part of it the label
           is near, of what the graph shows of it, `labelNear`: `left`, `middle` or `right`, or, of an upright
-          one, `bottom`, `middle` or `top`; `outside` for a label out of the graph.
+          one, `bottom`, `middle` or `top`; `outside` for a label out of the graph. With no label, both are `null`.
         - a `circle`: `center` and `radius`; a `polygon` (a triangle and a rectangle too) and a `polyline`:
           `vertices`.
         - an `angle`: its `vertex`, its `arc`, the directions of its sides in degrees, `[0, 90]`, drawn
-          counterclockwise from the first to the second, its `radius` and its `label`.
+          counterclockwise from the first to the second, its `radius` and its `label`, but not where that is.
         - a `curve` (a function's too), one for all its pieces: `passesThrough`, a list of points `[x, y]`, `y` `null`
           where it isn't drawn, compared as a graph's curve is.
         - a `regionBetweenCurves`: `covers`, a list of `[x, low, high]`, the heights it is between at `x`, or
@@ -1114,7 +1115,7 @@ An `expect` has any of:
   line that isn't at a multiple of its spacing, or a multiple with none; a grid or an axis over an
   object; an annotation of something not drawn; two objects with one name; a curve in pieces that aren't
   alike; a point whose inside isn't in the color of its outline; a number that isn't finite; a line's label upside down; a formula that
-  PreFigure can't read; a region with a place in it where a curve has no value, at which PreFigure stops; an object that isn't described yet (a slope field, a vector field). A mismatch names the field and the entry, from 1: `renders g:
+  PreFigure can't read; a region, or a curve of two functions, with a place where one has no value, at which PreFigure stops; an object that isn't described yet (a slope field, a vector field). A mismatch names the field and the entry, from 1: `renders g:
   draws[2].at is [3,4], expected [3,5]`.
 
   ```yaml

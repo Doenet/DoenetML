@@ -5384,8 +5384,9 @@ expect:
 **Statement.** PreFigure draws a line, a line segment, a ray, a vector, a circle, a polygon (a triangle
 and a rectangle too), a polyline and an angle where a graph draws them, each line in its style's color,
 width and dashes. A ray is drawn to the edge of the graph. A vector's width is rounded to a whole
-pixel, at least 1; one of width 0 isn't drawn, though its label is. An angle is its sector, from its
-first side counterclockwise to its second (angle.reflex), always filled, with its label.
+pixel, at least 1; one of width 0 isn't drawn, though its label is. An angle is the sector of the angle
+it is (angle.reflex), filled, with its label. A right angle has no square (angle.right-angle): that is
+#877.
 
 What a graph draws nothing for, an object with a coordinate that isn't a number, a polygon of two
 vertices or a ray that doesn't cross the graph, PreFigure draws nothing for either, with no
@@ -5432,6 +5433,8 @@ expect:
 
 ```yaml case
 name: a vector from its tail to its head, its width a whole number of pixels, and with none only its label
+# Pinning: PreFigure can draw an arrow only of a whole number of pixels, so both cores round it. A vector
+# of no width has no arrow in any graph.
 doenetML: |
     <graph name="g" renderer="prefigure">
         <vector tail="(3,5)" head="(-4,2)" lineWidth="2.5"/>
@@ -5479,19 +5482,23 @@ expect:
 ```
 
 ```yaml case
-name: an angle is its sector, from its first side counterclockwise to its second, with its label
+name: an angle is the sector of the angle it is, filled, with its label
+# Pinning: no principle says that an angle is filled; both cores fill its sector.
+principle: angle.reflex
 doenetML: |
     <graph name="g" renderer="prefigure">
-        <angle through="(1,0) (0,0) (0,1)"><label><m>\theta</m></label></angle>
-        <angle through="(3,2) (2,2) (2,3)" radius="0.5" chooseReflexAngle="always"/>
+        <angle through="(1,0) (0,0) (1,1)"><label><m>\theta</m></label></angle>
+        <angle through="(3,3) (2,2) (3,2)" radius="2"/>
+        <angle through="(3,2) (2,2) (3,3)" radius="0.5" chooseReflexAngle="always"/>
     </graph>
 expect:
     renders:
         g:
             kind: prefigure
             draws:
-                - { kind: angle, vertex: [0, 0], arc: [0, 90], radius: 1, fillColor: "#1F5DFF", label: '\(\theta\)' }
-                - { kind: angle, vertex: [2, 2], arc: [90, 0], radius: 0.5, label: "" }
+                - { kind: angle, vertex: [0, 0], arc: [0, 45], radius: 1, fillColor: "#1F5DFF", label: '\(\theta\)' }
+                - { kind: angle, vertex: [2, 2], arc: [0, 45], radius: 2, label: "" }
+                - { kind: angle, vertex: [2, 2], arc: [45, 0], radius: 0.5 }
 ```
 
 ```yaml case
@@ -5599,9 +5606,9 @@ expect:
 name: a vector's label is where its position says, whichever way the vector points
 doenetML: |
     <graph name="g" renderer="prefigure">
-        <vector tail="(0,0)" head="(3,3)"><label>1</label></vector>
-        <vector tail="(0,0)" head="(3,3)" labelPosition="right"><label>2</label></vector>
-        <vector tail="(3,3)" head="(0,0)" labelPosition="upperRight"><label>3</label></vector>
+        <vector tail="(-6,1)" head="(6,1)"><label>1</label></vector>
+        <vector tail="(-6,1)" head="(6,1)" labelPosition="right"><label>2</label></vector>
+        <vector tail="(6,1)" head="(-6,1)" labelPosition="upperRight"><label>3</label></vector>
     </graph>
 expect:
     renders:
@@ -5871,26 +5878,37 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a region is drawn where both its functions have a value, and what is after it is drawn
+name: a region and a curve of two functions are drawn where both functions have a value, and so is what is after them
 doenetML: |
-    <graph name="g" renderer="prefigure">
-        <regionBetweenCurves boundaryValues="-1 1"><function>sqrt(x)</function><function>x</function></regionBetweenCurves>
-        <point>(1,2)</point>
+    <graph name="g1" renderer="prefigure">
+        <regionBetweenCurves boundaryValues="-1 1"><function>sqrt(x)</function><function>x</function></regionBetweenCurves><point>(1,2)</point>
+    </graph>
+    <graph name="g2" renderer="prefigure">
+        <regionBetweenCurves boundaryValues="-1 1"><function>sqrt(1-x^2)</function><function>0</function></regionBetweenCurves><point>(1,2)</point>
+    </graph>
+    <graph name="g3" renderer="prefigure">
+        <curve><function>sqrt(x)</function><function>x</function></curve><point>(1,2)</point>
     </graph>
 expect:
     renders:
-        g: { kind: prefigure, draws: [{ kind: regionBetweenCurves, covers: [[0.25, 0.25, 0.5]] }, { kind: point }] }
+        g1: { kind: prefigure, draws: [{ kind: regionBetweenCurves, covers: [[0.25, 0.25, 0.5]] }, { kind: point }] }
+        g2: { kind: prefigure, draws: [{ kind: regionBetweenCurves, covers: [[0, 0, 1]] }, { kind: point }] }
+        g3: { kind: prefigure, draws: [{ kind: point }, { kind: curve, passesThrough: [[2, 4]] }] }
 expectedFailures:
     js:
         ref: "#5673"
-        reason: "PreFigure stops at the region"
+        reason: "PreFigure stops at the region or the curve"
         fails:
-            - 'after the load: renders g: its drawing can''t be read: PreFigure draws nothing from the region on: regionbetweencurves_0_f1 has no value at -1'
+            - 'after the load: renders g1: its drawing can''t be read: PreFigure draws nothing from a region on: no value at -1'
+            - 'after the load: renders g2: its drawing can''t be read: PreFigure draws nothing from a region on: no value at 1.000000000000001'
+            - 'after the load: renders g3: its drawing can''t be read: PreFigure draws nothing from a curve on: no value at -10'
     cells:
         ref: "#5673"
-        reason: "PreFigure stops at the region"
+        reason: "PreFigure stops at the region or the curve"
         fails:
-            - 'after the load: renders g: its drawing can''t be read: PreFigure draws nothing from the region on: regionbetweencurves_0_f1 has no value at -1'
+            - 'after the load: renders g1: its drawing can''t be read: PreFigure draws nothing from a region on: no value at -1'
+            - 'after the load: renders g2: its drawing can''t be read: PreFigure draws nothing from a region on: no value at 1.000000000000001'
+            - 'after the load: renders g3: its drawing can''t be read: PreFigure draws nothing from a curve on: no value at -10'
 ```
 
 ```yaml case
@@ -5903,13 +5921,15 @@ expect:
 expectedFailures:
     js:
         ref: "#5674"
-        reason: "PreFigure's Python has a complex number there"
+        reason: "none of it is drawn, as it starts at a complex number"
         fails:
+            - 'after the load: renders g: draws[1].passesThrough: it isn''t drawn at x = 8, expected 2'
             - 'after the load: renders g: draws[1].passesThrough: it isn''t drawn at x = -8, expected -2'
     cells:
         ref: "#5674"
-        reason: "PreFigure's Python has a complex number there"
+        reason: "none of it is drawn, as it starts at a complex number"
         fails:
+            - 'after the load: renders g: draws[1].passesThrough: it isn''t drawn at x = 8, expected 2'
             - 'after the load: renders g: draws[1].passesThrough: it isn''t drawn at x = -8, expected -2'
 ```
 
@@ -5987,7 +6007,7 @@ doenetML: |
     </graph>
 expect:
     renders:
-        g: { kind: prefigure, draws: [{ kind: curve, label: "" }, { kind: curve, label: "" }] }
+        g: { kind: prefigure, draws: [{ kind: curve }, { kind: curve }] }
     diagnostics:
         - { level: warning, marks: "<label>f</label>" }
         - { level: warning, marks: "<label>h</label>" }

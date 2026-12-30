@@ -33,7 +33,7 @@ import {
     type CurveHeights,
     type CurvePath,
 } from "./graphics";
-import { readFunction, type FormulaValue } from "./pythonFormulas";
+import { NoValue, readFunction, type FormulaValue } from "./pythonFormulas";
 
 type Pair = [number, number];
 
@@ -331,7 +331,28 @@ function aboveOrBelow(alignment: string | undefined): string {
 
 /** A curve while its pieces are read: each piece's points, or its height at
  * an `x`. */
-type Piece = { from: number; to: number; at: (t: number) => FormulaValue };
+type Piece = {
+    from: number;
+    to: number;
+    at: (t: number) => FormulaValue;
+    isPath: boolean;
+};
+
+/** `value()`, or `null` where a function in it has no value. */
+function valueOr<T>(value: () => T): T | null {
+    try {
+        return value();
+    } catch (e) {
+        if (e instanceof NoValue) return null;
+        throw e;
+    }
+}
+
+/** An error for a formula with no value at a place PreFigure 0.7.6 works it
+ * out at with nothing to catch that: it stops there, so that nothing after it
+ * is drawn either. */
+const stops = (what: string, at: number) =>
+    Error(`PreFigure draws nothing from ${what} on: no value at ${at}`);
 
 /** Where a curve in `pieces` goes: its height at each `x`, or, for pieces
  * that aren't functions of `x`, the points along them. */
@@ -339,33 +360,77 @@ function wayOf(
     pieces: Piece[],
     { xRange: [left, right], yRange }: Drawing,
 ): CurveHeights | CurvePath {
-    const isPath = Array.isArray(pieces[0].at(pieces[0].from));
-    if (!isPath) {
+    if (!pieces[0].isPath) {
+        // One that starts at a complex number is lost whole.
+        const drawn = pieces.filter(
+            ({ from, to, at }) =>
+                from < to &&
+                !Number.isNaN(
+                    valueOr(() => at(from === -1e300 ? left : from)) as number,
+                ),
+        );
         return (x) => {
             // Up an axis with its bounds reversed, PreFigure 0.7.6 draws none.
             if (yRange[0] > yRange[1]) return null;
             if (x < Math.min(left, right) || x > Math.max(left, right)) {
                 return null;
             }
-            for (const { from, to, at } of pieces) {
-                // One of no length draws nothing.
-                if (from < to && from <= x && x <= to) {
-                    const y = at(x) as number;
+            for (const { from, to, at } of drawn) {
+                if (from <= x && x <= to) {
+                    const y = valueOr(() => at(x)) as number;
                     if (Number.isFinite(y)) return y;
                 }
             }
             return null;
         };
     }
-    return pieces.flatMap(({ from, to, at }) => [
-        null,
-        ...Array.from({ length: 2001 }, (_, i) => {
-            const [x, y] = at(from + ((to - from) * i) / 2000) as number[];
-            return Number.isFinite(x) && Number.isFinite(y)
-                ? ([x, y] as Pair)
-                : null;
-        }),
-    ]);
+    return pieces.flatMap(({ from, to, at }) => {
+        // It adds up its steps, so that the last may be past the end.
+        let t = from;
+        for (let i = 0; i <= 100; i++) {
+            const point = valueOr(() => at(t)) as Pair | null;
+            if (!point?.every(Number.isFinite)) throw stops("a curve", t);
+            t += (to - from) / 100;
+        }
+        return [
+            null,
+            ...Array.from({ length: 2001 }, (_, i) =>
+                valueOr(() => at(from + ((to - from) * i) / 2000) as Pair),
+            ),
+        ];
+    });
+}
+
+/** What a region between `edges` covers at each `x` from `from` to `to`. */
+function coveredBy(
+    [first, second]: Piece["at"][],
+    from: number,
+    to: number,
+): (x: number) => Pair | null {
+    // PreFigure goes along the first edge and back along the second, adding
+    // up its steps, so that the last may be past the end.
+    const step = (to - from) / 100;
+    const heights: number[] = [];
+    let x = from;
+    const height = (edge: Piece["at"]) => {
+        const value = valueOr(() => edge(x));
+        if (value === null) throw stops("a region", x);
+        heights.push(value as number);
+    };
+    for (let i = 0; i <= 100; i++) {
+        height(first);
+        x += step;
+    }
+    for (let i = 0; i <= 100; i++) {
+        x -= step;
+        height(second);
+    }
+    const isDrawn = heights.every(Number.isFinite);
+    return (x) => {
+        if (!isDrawn || !(from <= x && x <= to)) return null;
+        const [a, b] = [first(x) as number, second(x) as number];
+        return [Math.min(a, b), Math.max(a, b)];
+    };
 }
 
 /** What the drawing's tags are read with: the functions defined before them,
@@ -449,7 +514,16 @@ function objectOf(tag: Tag, drawing: Drawing): PrefigureObject | null {
         const tail = pairIn(attributes.tail);
         const [x, y] = pairIn(attributes.v);
         const head: Pair = [tail[0] + x, tail[1] + y];
-        return { kind: "vector", tail, head, ...line, ...noFill, label: "" };
+        return {
+            kind: "vector",
+            tail,
+            head,
+            ...line,
+            ...noFill,
+            label: "",
+            side: null,
+            labelNear: null,
+        };
     }
     if (name === "group" || name === "graph" || name === "parametric-curve") {
         const pieces = name === "group" ? tagsOf(tag) : [tag];
@@ -481,8 +555,6 @@ function objectOf(tag: Tag, drawing: Drawing): PrefigureObject | null {
             kind: "curve",
             ...line,
             ...noFill,
-            // PreFigure draws no label on one.
-            label: "",
             passesThrough: wayOf([pieceOf(tag)], drawing),
         };
     }
@@ -531,40 +603,26 @@ function objectOf(tag: Tag, drawing: Drawing): PrefigureObject | null {
         const edges = [attributes.function1, attributes.function2].map((f) => {
             const edge = drawing.defined.get(f);
             if (!edge) throw Error(`a region of ${f}, which isn't defined`);
-            // PreFigure works out each edge at 101 places, and stops at one
-            // with no value, with what is drawn after the region.
-            for (let i = 0; i <= 100; i++) {
-                const x = from + ((to - from) * i) / 100;
-                if (!Number.isFinite(edge(x))) {
-                    throw Error(
-                        `PreFigure draws nothing from the region on: ${f} has no value at ${x}`,
-                    );
-                }
-            }
             return edge;
         });
         return {
             kind: "regionBetweenCurves",
-            covers: (x) => {
-                if (!(from <= x && x <= to)) return null;
-                const [a, b] = edges.map((edge) => edge(x) as number);
-                return [Math.min(a, b), Math.max(a, b)];
-            },
+            covers: coveredBy(edges, from, to),
             ...shape,
         };
     }
     throw Error(`the graph draws a <${name}>, which isn't described yet`);
 }
 
-function pieceOf({ attributes }: Tag): Piece {
+function pieceOf({ name, attributes }: Tag): Piece {
     // One with no end goes on to the edge of the graph, or past it.
     const [from, to] = numbersIn(
         attributes.domain?.replace(/\binf\b/g, "1e300"),
     );
     const { at } = readFunction(attributes.function);
     // Read once here, so that one PreFigure can't read is an error.
-    at((from + to) / 2);
-    return { from, to, at };
+    valueOr(() => at(0));
+    return { from, to, at, isPath: name === "parametric-curve" };
 }
 
 /** Give `object` the label drawn beside it, a vector's or an angle's. */
@@ -637,7 +695,7 @@ export function describePrefigureDiagram(xml: string): PrefigureDescription {
     for (const tag of tags) {
         if (tag.name === "definition") {
             const { name, at } = readFunction(textOf(tag));
-            at(0);
+            valueOr(() => at(0));
             defined.set(name, at);
             continue;
         }

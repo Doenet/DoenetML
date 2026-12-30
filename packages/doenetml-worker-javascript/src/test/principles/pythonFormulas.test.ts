@@ -1,7 +1,7 @@
 /** The self-tests of reading a PreFigure diagram's formulas
  * (`./pythonFormulas.ts`). */
 import { describe, expect, it } from "vitest";
-import { readFormula, readFunction } from "./pythonFormulas";
+import { NoValue, readFormula, readFunction } from "./pythonFormulas";
 
 const value = (text: string, x = 0) => readFormula(text)({ x });
 
@@ -35,6 +35,19 @@ describe("a formula in a PreFigure diagram", () => {
         ["sec(0) + csc(pi/2) + cot(pi/4)", 3],
         ["gamma(5)", 24],
         ["erf(0.5)", 0.5204998778],
+        ["cos(0)", 1],
+        ["tan(pi/4)", 1],
+        ["asin(1)", Math.PI / 2],
+        ["acos(0)", Math.PI / 2],
+        ["atan(1)", Math.PI / 4],
+        ["exp(1)", Math.E],
+        ["sinh(1)", (Math.E - 1 / Math.E) / 2],
+        ["cosh(1)", (Math.E + 1 / Math.E) / 2],
+        ["tanh(0.5)", 0.46211715726],
+        ["asinh(sinh(2))", 2],
+        ["acosh(cosh(2))", 2],
+        ["atanh(tanh(0.5))", 0.5],
+        ["ceil(1.2) + floor(1.8)", 3],
         ["copysign(2, -3)", -2],
         ["copysign(2, 0)", 2],
         ["copysign(2, -0.0)", -2],
@@ -50,13 +63,20 @@ describe("a formula in a PreFigure diagram", () => {
         });
         expect(readFunction("c_0_r(t)=(3*t,t^2)").at(2)).toEqual([6, 4]);
         expect(readFunction("f(x, y)=x - 2*y").at(5, 1)).toBe(3);
-        expect(value("sqrt(x)", -1)).toBeNaN();
         // A complex number in Python, which PreFigure 0.7.6 can't draw.
         expect(value("x^(1/3)", -8)).toBeNaN();
     });
 
+    it.each(["sqrt(x)", "ln(x + 1)", "log10(x)", "asin(2*x)", "exp(-1000*x)"])(
+        "has no value where Python's function raises an error: %s",
+        (text) => {
+            expect(() => value(text, -1)).toThrow(NoValue);
+        },
+    );
+
     it.each([
         "1 +",
+        "$",
         "(1",
         "1)",
         "2 3",

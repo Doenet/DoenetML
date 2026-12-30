@@ -285,6 +285,11 @@ describe("what a graph's diagram draws", () => {
             "left",
         ]);
         expect(near(`alignment="n" label-location="0.9"`)[2]).toBe("right");
+        // Nearer an end than a third of the way, or so.
+        const parts = ["0.3", "0.4", "0.6", "0.7"].map(
+            (along) => near(`alignment="n" label-location="${along}"`)[2],
+        );
+        expect(parts).toEqual(["left", "middle", "middle", "right"]);
         const up = "((1,-2),(1,2))";
         expect(near(`alignment="n" label-location="0.1"`, up)[2]).toBe(
             "bottom",
@@ -298,6 +303,19 @@ describe("what a graph's diagram draws", () => {
         expect(near(`alignment="n" label-location="0.6"`, long)[2]).toBe(
             "left",
         );
+        // One that falls, in view from x = 0 on.
+        expect(
+            near(`alignment="n" label-location="0.52"`, "((-10,20),(10,0))")[2],
+        ).toBe("left");
+        // Of a line, it is of the part in the graph whichever points it is by.
+        const infinite = line(
+            `endpoints="((8,0),(9,0))" infinite="yes" alignment="n" label-location="0.1" color="currentColor"`,
+            "A",
+        );
+        expect(infinite).toMatchObject({
+            labelNear: "left",
+            labelColor: "black",
+        });
         for (const away of [long, "((0,20),(6,20))", "((0,20),(6,21))"]) {
             expect(near(`alignment="n"`, away)[2]).toBe("outside");
         }
@@ -349,6 +367,7 @@ describe("what a graph's diagram draws", () => {
             side: "top",
             labelNear: "right",
         });
+        expect(describeOf(vector).draws[0]).toMatchObject(NO_LABEL);
         expect(draws[1]).toEqual({
             kind: "angle",
             vertex: [0, 0],
@@ -372,6 +391,29 @@ describe("what a graph's diagram draws", () => {
         expect(nearOf("(0,0)", "(40,0)", "(20,0)")).toBe("outside");
         expect(nearOf("(0,0)", "(40,0)", "(5,0)")).toBe("middle");
         expect(nearOf("(1,1)", "(0,0)", "(1,1)")).toBe("middle");
+        expect(nearOf("(20,0)", "(5,0)", "(22,0)")).toBe("outside");
+        expect(nearOf("(1,6)", "(0,-12)", "(1,5)")).toBe("top");
+        expect(
+            describeOf(vector + beside(`p="(1,1)" alignment="south"`, "V"))
+                .draws[0].side,
+        ).toBe("bottom");
+        // A label with a name of its own, or a second one, is a text.
+        for (const [first, second] of [
+            [`at="t" anchor="(1,1)"`, ""],
+            [`p="(1,1)" alignment="n"`, `anchor="(2,2)"`],
+        ]) {
+            expect(
+                describeOf(
+                    vector +
+                        beside(first, "V") +
+                        (second && beside(second, "W")),
+                ).draws.map(({ kind }) => kind),
+            ).toEqual(["vector", "text"]);
+        }
+        expect(
+            describeOf(point("p") + beside(`anchor="(1,1)"`, "V")).draws[0]
+                .label,
+        ).toBe("");
         expect(() => describeOf(arc.replace("yes", "no"))).toThrow(/rim/);
     });
 
@@ -417,6 +459,38 @@ describe("what a graph's diagram draws", () => {
                 describeOf(curve("c", "x^2", "(-1,1)"), "", "(-10,10,10,-10)"),
             ),
         ).toEqual([]);
+        const inGraph = (bbox: string, f: string, passesThrough: unknown[]) =>
+            prefigureDifferences(
+                { draws: [{ passesThrough }] },
+                describeOf(curve("c", f, "(-12,12)"), "", bbox),
+            );
+        expect(
+            inGraph("(10,-10,-10,10)", "x", [
+                [3, 3],
+                [11, null],
+            ]),
+        ).toEqual([]);
+        // One with no value for a while is drawn where it has one, but one
+        // that starts at a complex number isn't drawn at all.
+        const box = "(-10,-10,10,10)";
+        expect(
+            inGraph(box, "sqrt(x)", [
+                [-1, null],
+                [4, 2],
+            ]),
+        ).toEqual([]);
+        expect(
+            inGraph(box, "1/x", [
+                [0, null],
+                [2, 0.5],
+            ]),
+        ).toEqual([]);
+        expect(
+            inGraph(box, "x^(1/3)", [
+                [-8, null],
+                [8, null],
+            ]),
+        ).toEqual([]);
         const path = `<parametric-curve at="c" function="r(t)=(3*t,t^2)" domain="(-2,3)" ${LINE} />`;
         expect(
             passes(path, [
@@ -426,6 +500,26 @@ describe("what a graph's diagram draws", () => {
             ]),
         ).toEqual([]);
         expect(passes(path, [[0, 1]])).toHaveLength(1);
+        const piece = (handle: string, r: string, domain: string) =>
+            `<parametric-curve at="${handle}" function="${handle}(t)=${r}" domain="${domain}" ${LINE} />`;
+        const gap = `<group at="c">${piece("a", "(t,0)", "(0,1)")}${piece("b", "(t,0)", "(2,3)")}</group>`;
+        expect(
+            passes(gap, [
+                [0.5, 0],
+                [1.5, null],
+                [2.5, 0],
+            ]),
+        ).toEqual([]);
+        // PreFigure stops at a place where one has no value, or one just past
+        // its end, where adding up its steps leads.
+        for (const r of ["(sqrt(t),t)", "(t^(1/3),t)"]) {
+            expect(() => describeOf(piece("a", r, "(-1,1)"))).toThrow(
+                /nothing from a curve on/,
+            );
+        }
+        expect(() =>
+            describeOf(piece("a", "(sqrt(1-t^2),t)", "(-1,1)")),
+        ).toThrow(/nothing from a curve on/);
 
         const region = `<definition>f1(x)=x^2</definition><definition>f2(x)=x + 1</definition><area-between-curves at="r" function1="f1" function2="f2" domain="(-1,2)" ${LINE} fill="pink" fill-opacity="0.3" />`;
         const { draws } = describeOf(region);
@@ -456,9 +550,40 @@ describe("what a graph's diagram draws", () => {
                 describeOf(region),
             ),
         ).toEqual(["draws[1].covers at x = 0 is [0,1], expected [0,2]"]);
-        expect(() => describeOf(region.replace("x + 1", "ln(x)"))).toThrow(
-            /nothing from the region on/,
-        );
+        // One with a value everywhere, a semicircle, has none just past its end.
+        const round = region.replace("(-1,2)", "(-1,1)");
+        for (const stopping of [
+            region.replace("x^2", "ln(x)"),
+            region.replace("x + 1", "ln(x)"),
+            round.replace("x^2", "sqrt(1-x^2)"),
+        ]) {
+            expect(() => describeOf(stopping)).toThrow(
+                /nothing from a region on/,
+            );
+        }
+        expect(describeOf(round).draws).toHaveLength(1);
+        // One with a complex number is only not drawn.
+        expect(
+            prefigureDifferences(
+                {
+                    draws: [
+                        {
+                            covers: [
+                                [1, null, null],
+                                [-2, null, null],
+                            ],
+                        },
+                    ],
+                },
+                describeOf(region.replace("x^2", "x^(1/3)")),
+            ),
+        ).toEqual([]);
+        expect(
+            prefigureDifferences(
+                { draws: [{ covers: [[-2, 1, 2]] }] },
+                describeOf(region),
+            ),
+        ).toEqual(["draws[1].covers at x = -2 is [null,null], expected [1,2]"]);
         expect(() => describeOf(region.replace("f2(x)", "f3(x)"))).toThrow(
             /f2, which isn't defined/,
         );
