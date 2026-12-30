@@ -1797,19 +1797,7 @@ expectedFailures:
         ref: "#5394, #5395"
         reason: "`coprime` and excludeCombinations a value makes impossible are no error, and a range from a prime selection is one"
         fails:
-            - 'after the load (variant 1): p9 shows'
-            - 'after the load (variant 2): p9 shows'
-            - 'after the load (variant 3): p9 shows'
-            - 'after the load (variant 1): p11 shows'
-            - 'after the load (variant 2): p11 shows'
-            - 'after the load (variant 3): p11 shows'
-            - 'after the load (variant 1): p14 shows'
-            - 'after the load (variant 2): p14 shows'
-            - 'after the load (variant 3): p14 shows'
             - 'no error at "<selectPrimeNumbers to=\"$a6\" numToSelect=\"3\"/>"'
-            - 'no error at "<selectFromSequence from=\"$a9\" to=\"5\" numToSelect=\"2\" coprime/>"'
-            - 'no error at "<selectFromSequence to=\"$a11\" numToSelect=\"2\" withReplacement excludeCombinations=\"(1 1) (2 2)\"/>"'
-            - 'no error at "<selectFromSequence from=\"2\" to=\"4\" exclude=\"$a14\" numToSelect=\"2\" coprime/>"'
             - 'unexpected error doenet-e0074 at "to=\"$a6\""'
 ```
 
@@ -2479,12 +2467,6 @@ expect:
         - { level: error, marks: '<select numToSelect="$n4">u v w</select>' }
         - { level: error, marks: '<select numToSelect="$n5">u v w</select>' }
         - { level: error, marks: '<select numToSelect="$r[1].q">u v w</select>' }
-expectedFailures:
-    cells:
-        ref: "#5394"
-        reason: "no error for a coprime of 6, 10 and 15"
-        fails:
-            - 'no error at "<selectFromSequence from=\"6\" to=\"15\" exclude=\"7 8 9 11 12 13 14\" numToSelect=\"2\" coprime/>"'
 ```
 
 ```yaml case
