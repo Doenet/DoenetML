@@ -5724,7 +5724,9 @@ number or a math is no error), #5328 (an `<indexOf>` or a `<searchSorted>` among
 JavaScript core finds one by its first coordinate, and the cells core refuses the `<indexOf>`), #5594
 (the cells core: a `<latex>` beside a text, or a reference to an `<m>` beside a paragraph, is a type
 mix), #5690 (the cells core: an item of a `<sort type="number">` or a `<shuffle type="number">`
-written as a formula is a wrong number). Open: which tags are built on which (#3867).
+written as a formula is a wrong number), #5730 (the cells core: a `<group>` or a `<select>` holding
+one reference is an item of another type in a list with no `type`). Open: which tags are built on
+which (#3867).
 
 **Cases.**
 
@@ -6906,6 +6908,22 @@ name: a repeat over an empty list of maths makes no iterations, and a list made 
 principle: LISTS-2.5
 doenetML: <setup><list name="z" type="math"/><repeat name="rz" for="$z" valueName="v"><math>$v</math></repeat><conditionalContent name="cc0"><case condition="true"><repeat name="r" for="$z" valueName="v"><math>$v</math></repeat></case></conditionalContent><list name="le0" extend="$cc0.r"/></setup><p>$rz.numItems $le0.numItems</p>
 expect: { shows: "0 0" }
+```
+
+```yaml case
+name: a group or a select holding one reference is an item of the reference's type
+doenetML: |
+    <setup><number name="a">3</number></setup>
+    <p name="p"><list>2<group>$a</group></list>|<list>2<select><option>$a</option></select></list></p>
+expect: { showsOf: [{ name: p, shows: "2, 3|2, 3" }] }
+expectedFailures:
+    cells:
+        ref: "#5730"
+        reason: "it is an item of type group, a type mix"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error doenet-e0076 at "<list>2<group>$a</group></list>"'
+            - 'after the load: unexpected error doenet-e0076 at "<list>2<select><option>$a</option></select></list>"'
 ```
 
 ### LISTS-1.6: a list written as text is split by one rule: commas if there is one, spaces otherwise
