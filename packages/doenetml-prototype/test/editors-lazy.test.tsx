@@ -24,7 +24,7 @@ async function draw(load: () => Record<string, unknown>) {
             return load().DoenetEditor;
         },
     }));
-    const { DoenetEditor } = await import("../src/editors-lazy");
+    const { DoenetEditor } = await import("../src/index");
     const container = document.createElement("div");
     const root = createRoot(container);
     const ref = React.createRef<any>();

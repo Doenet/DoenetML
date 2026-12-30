@@ -6,8 +6,8 @@
  * them in chunks of their own.
  *
  * Each draws nothing until its code has arrived. A fetch that fails is tried
- * again, and one that still fails draws a message to reload the page, as in
- * the legacy package: with no boundary here, React would unmount the host's
+ * again, and one that still fails draws a message to reload the page, in
+ * English, as no language is known out here: with no boundary here, React would unmount the host's
  * whole tree.
  */
 import React from "react";

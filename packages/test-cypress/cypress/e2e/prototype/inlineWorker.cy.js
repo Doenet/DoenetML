@@ -42,6 +42,8 @@ describe(
                 expect(win.doenetGlobalConfig.doenetCellsWorkerUrl).to.match(
                     /^blob:/,
                 );
+                // Nothing starts the JavaScript core's worker.
+                expect(win.doenetGlobalConfig.doenetWorkerUrl).to.eq(undefined);
             });
             cy.get("@workerFile.all").should("have.length", 0);
         });

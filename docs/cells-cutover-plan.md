@@ -94,8 +94,8 @@ So the published packages should ship the cells worker under the name
 Keep the _configuration_ key separate (`doenetCellsWorkerUrl`, not
 `doenetWorkerUrl`). Two DoenetML versions on one page share
 `window.doenetGlobalConfig`, and a 0.8 viewer must not pick up a 0.7 copy's JS
-worker. For the same reason `setExternalCoreWorkerUrl` must stop writing
-`doenetWorkerUrl`. A host that sets `doenetWorkerUrl` itself has to change the
+worker. For the same reason the prototype's `setExternalCoreWorkerUrl`
+doesn't write `doenetWorkerUrl`. A host that sets `doenetWorkerUrl` itself has to change the
 key, which belongs in the release notes.
 
 ### Where the JS core would still get in
