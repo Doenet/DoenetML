@@ -7486,15 +7486,16 @@ fn a_reference_to_a_list_of_a_shapes_points_shows_them() {
     }
 }
 
-/// A reference to an orbital diagram's `value`, or to an orbital diagram
-/// input's `value` or `rows`, is drawn as the diagram, also after it
-/// changes; one made into a text is that text (CORE-REQUESTS row 62).
+/// A reference to an orbital diagram, or to an orbital diagram input's
+/// `value` or `rows`, is drawn as the diagram, also after it changes; one
+/// made into a text is that text (CORE-REQUESTS row 62). A diagram has no
+/// `value` an author names (orbitalDiagram.no-value, #5588).
 #[test]
 fn an_orbital_diagram_referred_to_by_prop_is_drawn_as_one() {
     let mut doc = load(
         r#"<orbitalDiagramInput name="o" prefill="(u) (d)" prefillLabel="1s 2s"><label>o</label></orbitalDiagramInput>
            <orbitalDiagram name="d" labels="1s">(u)</orbitalDiagram>
-           <p>$o</p><p>$o.value</p><p>$o.rows</p><p>$d.value</p><p><text extend="$o.value"/></p><p>$o.numRows</p>"#,
+           <p>$o</p><p>$o.value</p><p>$o.rows</p><p>$d</p><p><text extend="$o.value"/></p><p>$o.numRows</p>"#,
     )
     .unwrap();
     let drawn = |doc: &Document| {
