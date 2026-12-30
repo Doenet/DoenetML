@@ -7735,6 +7735,23 @@ expect:
         - { level: info, marks: length="$n" }
 steps:
     - { do: typeMath, name: i, value: "1", expect: { showsOf: [{ name: p, shows: "false ⟦⟧" }] } }
+expectedFailures:
+    js:
+        ref: "#3311, #3949"
+        reason: "no error, and no error box; no info at a length a reader can make unusable"
+        fails:
+            - 'after the load: p shows'
+            - 'no error at "<list>1 2 <sequence length=\"$n\"/></list>"'
+            - 'no info at "length=\"$n\""'
+            - 'after step 1 (typeMath): p shows'
+    cells:
+        ref: "#3311, #3949"
+        reason: "no error, and no error box; no info at a length a reader can make unusable"
+        fails:
+            - 'after the load: p shows'
+            - 'no error at "<list>1 2 <sequence length=\"$n\"/></list>"'
+            - 'no info at "length=\"$n\""'
+            - 'after step 1 (typeMath): p shows'
 ```
 
 ```yaml case
