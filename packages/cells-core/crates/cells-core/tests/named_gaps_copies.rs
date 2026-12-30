@@ -34,11 +34,12 @@ fn a_repeats_hide_follows_a_reference() {
     assert_eq!(text(&doc, "p2"), "b: ");
 }
 
-/// `<repeat for="$g">` over a `<group>` iterates over its items (ADR
-/// 0041, decision 1): its element children, a nested group's items and
-/// a list's entries in their place.
+/// `<repeat for="$g">` over a `<group>` holding several components: one
+/// item (REPEATS-2.1), which this core doesn't make of values yet, so a
+/// refusal at each repeat, never the group iterated component by component
+/// (#3825).
 #[test]
-fn a_repeat_over_a_group_iterates_over_its_items() {
+fn a_repeat_over_a_group_of_several_is_refused() {
     let doc = load(
         r#"
 <math name="a">3</math><math name="b">1</math>
@@ -52,10 +53,6 @@ fn a_repeat_over_a_group_iterates_over_its_items() {
 "#,
     )
     .unwrap();
-    assert_eq!(doc.warnings(), Vec::<String>::new());
-    assert_eq!(
-        text(&doc, "p1"),
-        "(1, 3), (2, 1), (3, 1), (4, 2), (5, 7), (6, 8)"
-    );
-    assert_eq!(text(&doc, "p2"), "-10, 5");
+    let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+    assert_eq!(codes, ["cells-unsupported", "cells-unsupported"]);
 }

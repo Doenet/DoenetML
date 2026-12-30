@@ -39,3 +39,14 @@ fn a_group_of_one_component_stands_for_it() {
         "[7] [7], [3]"
     );
 }
+
+#[test]
+fn a_group_of_one_list_among_groups_stands_for_the_list() {
+    let src = r#"<setup><group name="g"><list>3 4</list></group><group name="k"><math>7</math></group></setup><p name="p"><repeat for="$g $k" valueName="v">[$v]</repeat></p>"#;
+    let doc = load(src).unwrap();
+    assert!(errors(&doc).is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        "[3], [4], [7]"
+    );
+}

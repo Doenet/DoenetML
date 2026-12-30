@@ -882,8 +882,22 @@ impl Outlining<'_> {
             let (rt, re) = rd.static_target(&self.ar, t, q)?;
             let el = &self.outlined(rt).elems[re.index()];
             if is_plain_group(el) {
-                if matches!(self.group_shape(rt, re), GroupShape::Empty) {
-                    continue;
+                match self.group_shape(rt, re) {
+                    GroupShape::Empty => continue,
+                    // One holding one list stands for the list, whose
+                    // entries are items (REPEATS-2.1, LISTS-2.4): no
+                    // content.
+                    GroupShape::One
+                        if el.children.iter().any(|c| {
+                            matches!(*c, Child::Elem(x) if {
+                                let ty = self.outlined(rt).elems[x.index()].component_type;
+                                ty.def().list.is_some() || ty.plays(Role::ItemList) || ty.lists_items()
+                            })
+                        }) =>
+                    {
+                        return None;
+                    }
+                    _ => {}
                 }
                 // A group of composites alone (conditionals, selects,
                 // repeats) may hold nothing, so be no item: known only at
