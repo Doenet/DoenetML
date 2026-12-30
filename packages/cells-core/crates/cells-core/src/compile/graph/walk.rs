@@ -320,9 +320,33 @@ impl<'c> Stamp<'c> {
                     self.items.count = self.items.count.max(entries.len());
                 }
                 let k = self.index_value(ip, t);
-                match abstract_index(entries.len(), k, varies) {
+                let item = match abstract_index(entries.len(), k, varies) {
                     Some(j) => entries[j].clone(),
                     None => At::Missing,
+                };
+                // An entry of a list whose length is live: nothing while
+                // the index passes it (#4378), as a build has it.
+                let ty = self.component_type(c);
+                let gate = match (step, ty.live_len()) {
+                    (Step::Item(Collection::Items, _), Some(pi))
+                        if ip.constant_value().is_some() && pi < self.n_public(c) =>
+                    {
+                        let live = self.slot(c, pi);
+                        let k = self.constant(k as f64);
+                        let over = self.op(t, OpSpec::Lt, vec![live, k]);
+                        let one = self.constant(1.0);
+                        let index = self.op(t, OpSpec::Add, vec![over, one]);
+                        Some(index)
+                    }
+                    _ => None,
+                };
+                match gate {
+                    Some(index) => At::Chosen {
+                        index: Some(index),
+                        label: Label::new(),
+                        items: vec![item, At::Missing],
+                    },
+                    None => item,
                 }
             }
         }

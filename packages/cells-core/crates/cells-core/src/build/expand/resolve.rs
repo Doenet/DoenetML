@@ -353,12 +353,42 @@ impl<'c> Builder<'c> {
                     });
                 }
                 let k = self.index_value(ip, w.scope);
-                match in_range(entries.len(), k) {
+                let item = match in_range(entries.len(), k) {
                     Some(j) => entries[j].clone(),
                     None => Resolved::Missing,
+                };
+                // An entry of a list whose length is live: nothing while
+                // the index passes it (#4378), as the template graph has it.
+                let gate = match step {
+                    Step::Item(Collection::Items, ip) if ip.constant_value().is_some() => {
+                        self.live_gate(c, k, w.scope)
+                    }
+                    _ => None,
+                };
+                match gate {
+                    Some(index) => Resolved::Chosen {
+                        index,
+                        items: vec![item, Resolved::Missing],
+                    },
+                    None => item,
                 }
             }
         })
+    }
+
+    /// Of `c`, a list with a live length, the choice between its entry `k`
+    /// and nothing: 1 while `k` is within the length, else 2.
+    fn live_gate(&mut self, c: CompIdx, k: i64, scope: ScopeId) -> Option<SlotId> {
+        let ty = self.components.component_type[c.index()];
+        let pi = ty.live_len()?;
+        if pi >= self.slots().n_public(c) {
+            return None;
+        }
+        let live = self.slot(c, pi);
+        let k = self.const_slot(k as f64);
+        let over = self.op_slot(OpSpec::Lt, &[live, k], scope);
+        let one = self.const_slot(1.0);
+        Some(self.op_slot(OpSpec::Add, &[over, one], scope))
     }
 
     /// The slot holding a dynamic index's value in `scope`: its one cell,

@@ -909,6 +909,7 @@ pub(crate) fn wire_order(
             Out::Indices => order,
             _ => held_while_dragged(&mut wiring, order, holds),
         };
+        let mut live_port = None;
         if !counts.is_empty() {
             let live = {
                 let cap = ctx.live_cap();
@@ -916,10 +917,29 @@ pub(crate) fn wire_order(
             };
             wiring.set_live(live);
             live_len = Wire::own(live);
+            live_port = Some(live);
         }
         if out == Out::Indices {
-            // The positions themselves, which no request changes.
-            wiring.set_entries(order.iter().map(|&o| Wire::own(o)).collect());
+            // The positions themselves, which no request changes; none past
+            // the live count, as a sort's values are none there (#4378).
+            let entries = match live_port {
+                None => order.iter().map(|&o| Wire::own(o)).collect(),
+                Some(live) => {
+                    let missing = wiring.hidden(Source::constant(crate::program::MISSING));
+                    let mut entries = Vec::with_capacity(order.len());
+                    for (j, &o) in order.iter().enumerate() {
+                        let k = wiring.hidden(Source::constant((j + 1) as f64));
+                        let over = wiring.hidden(Source::computed(OpSpec::Lt, vec![live, k]));
+                        let pick = wiring.hidden(Source::computed_k(OpSpec::Add, over, 1.0));
+                        entries.push(Wire::own(wiring.hidden(Source::computed(
+                            OpSpec::Vec(VecOp::Choose { n: 2 }),
+                            vec![pick, o, missing],
+                        ))));
+                    }
+                    entries
+                }
+            };
+            wiring.set_entries(entries);
             return Ok((wiring, live_len));
         }
         // Each entry is the operand its position's order picks, and a

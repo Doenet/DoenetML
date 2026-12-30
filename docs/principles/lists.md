@@ -3092,7 +3092,7 @@ expectedFailures:
             - 'unexpected warning doenet-w0200 at "$c.text"'
     cells:
         ref: "#4378"
-        reason: "past the end of the results, an entry's fixed and isNumber, and an entry of sortIndices, keep a value, not a blank; a sum of a repeat over the results is rounded by their digits"
+        reason: "past the end of the results, an entry's displayDigits shows its default, and its hidden and isNumber are false, not a blank; a sum of a repeat over the results is rounded by their digits"
         fails:
             - "after step 4 (typeMath): shows"
 ```

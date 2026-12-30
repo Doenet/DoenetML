@@ -34,3 +34,16 @@ fn a_list_operators_digits_and_style_number_are_no_property_of_it() {
     assert_eq!(codes.len(), 2, "{codes:?}");
     assert!(codes[0].contains("displayDigits") && codes[1].contains("styleNumber"));
 }
+
+#[test]
+fn past_the_live_end_an_entry_and_its_properties_are_blank() {
+    let src = r#"<mathInput name="n" prefill="3"/><setup><sequence name="src" length="$n" from="1.23456" step="1.23456"/>
+        <cumulativeSum name="c">$src</cumulativeSum><sortIndices name="s">$src</sortIndices></setup>
+        <p name="p">$s[2] $s[2].text|$c[2].fixed $c[2].styleNumber $c[2].anchor|$c[1].fixed</p>"#;
+    let mut doc = load(src).unwrap();
+    assert_eq!(common::text(&doc, "p"), "2 2|true 0 (0, 0)|true");
+    common::type_into(&mut doc, "n", "1");
+    assert_eq!(common::text(&doc, "p"), "＿ ＿|＿ ＿ ＿|true");
+    common::type_into(&mut doc, "n", "2");
+    assert_eq!(common::text(&doc, "p"), "2 2|true 0 (0, 0)|true");
+}
