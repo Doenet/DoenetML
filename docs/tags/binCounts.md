@@ -87,6 +87,13 @@ doenetML: <p><binCounts name="b" bins="0 1 2"><number hide>0.5</number> 1 2</bin
 expect: { shows: "1, 2|1, 2|1, 2" }
 ```
 
+```yaml case
+name: an extend applies its own closed and bins to the same items
+principle: REFERENCES-2.4
+doenetML: <p><binCounts name="b" bins="0 1 2">1</binCounts>|<binCounts extend="$b" closed="right"/>|<binCounts extend="$b" bins="0 2 4"/></p>
+expect: { shows: "0, 1|1, 0|1, 0" }
+```
+
 ### binCounts.not-a-number: an item that isn't a number is in no bin
 
 **Statement.** An item that reads as a number is counted as it, a `<text>` too. One that doesn't, such as a
