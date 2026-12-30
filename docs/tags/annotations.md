@@ -464,4 +464,6 @@ expectedFailures:
 - **An annotation of an object a value hides** (`hide="$b"`): whether it has an info at load isn't stated.
   The case has none. A warning that comes only once the object is hidden is wrong either way
   (DIAGNOSTICS-2.9).
+- **An annotation in error** for having no `text`, or a `ref` that names nothing: whether it is still a step
+  isn't stated, as the error must be fixed (DIAGNOSTICS-2.5).
 - **Math in what is read**: whether it warns, as math in a `<shortDescription>` does, is #1898.

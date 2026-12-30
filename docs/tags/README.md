@@ -170,7 +170,7 @@ one per label drawn, each with its `swatch` (`line`, `marker` or `rectangle`), `
 bounds `xMin`, `xMax`, `yMin`, `yMax`, `xAxis`, `yAxis`, `xTicks`, `yTicks`, `xTickLabels`,
 `yTickLabels`, `xLabel`, `yLabel` (`""` on an axis not drawn) with `xLabelHasLatex`,
 `yLabelHasLatex`, `xLabelPosition`, `yLabelPosition`, `yLabelAlignment`, `grid`, `renderer`, `border`,
-`navigable` (not with `fixAxes`), `navigationBar`, `width` (`425px`), `aspectRatio`,
+`navigable` (not with `fixAxes`, nor when PreFigure draws it), `navigationBar`, `width` (`425px`), `aspectRatio`,
 `displayMode`, `horizontalAlign`, `description`, `shortDescription` and `decorative` (below); a
 graph drawn in a graph, by its `kind` alone. A
 `navigate` step pans or zooms a graph to new bounds, `to: [xMin, xMax, yMin, yMax]`; one the core

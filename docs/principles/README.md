@@ -761,7 +761,7 @@ An `expect` has any of:
     - `border`: whether its border is drawn.
     - `navigable`: whether a reader can pan and zoom it: not when `fixAxes` (or `fixed`) holds.
       `navigationBar`: whether the zoom buttons are drawn: with `showNavigation`, and not when
-      it isn't navigable. Neither in a graph that PreFigure draws.
+      it isn't navigable. Both are `false` for a graph PreFigure draws, from its `renderer`.
     - `width`: the width it is drawn at, a CSS length (`425px`): the pixels of its `size` (70,
       255, 425, 595 or 850 for `tiny` … `full`), which a `width` is snapped to. Its `size` isn't
       a field: check `$g.size` with a reference check.
@@ -1075,6 +1075,7 @@ An `expect` has any of:
       whether each is drawn; `xLabel` and `yLabel`, math in `\(…\)`, `""` with none.
     - `grid`: `none`, `medium` (the spacing PreFigure picks), or the spacings across and up,
       `[0.5, 5]`, `null` for one with no line in the graph.
+    - Which end of its axis a label is at isn't described: PreFigure puts it there.
     - `draws`: the objects drawn, in order, a later one painted over those before it. Each has its
       `kind`: `point` (an endpoint and an equilibrium point too), `text` (a text, a number, a math or a
       label at its anchor), or a shape's (`line`, `polyline`, `polygon`, `circle`, `curve`). A point has

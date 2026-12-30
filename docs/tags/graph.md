@@ -4727,9 +4727,9 @@ name: a graph is drawn by PreFigure only where it says so
 doenetML: <graph name="g1"/><graph name="g2" renderer="doenet"/><graph name="g3" renderer="prefigure"/>
 expect:
     renders:
-        g1: { kind: graph, renderer: doenet, navigable: true, navigationBar: true }
+        g1: { kind: graph, renderer: doenet }
         g2: { kind: graph, renderer: doenet }
-        g3: { kind: graph, renderer: prefigure, navigable: false, navigationBar: false }
+        g3: { kind: graph, renderer: prefigure }
 ```
 
 ```yaml case
@@ -4975,7 +4975,7 @@ fill's color, opacity and pattern (`fillStyle`), a pattern as opaque as its `fil
 
 Which objects PreFigure doesn't draw, and which parts of an object's style or label, is #877. Which of
 two objects that overlap is painted over the other isn't stated: today a function's curve is over
-everything else.
+everything else. No case reads where a shape is yet, nor its label or its line's width and dashes.
 
 ```yaml case
 name: a point is drawn in its marker's shape, size, color and opacity
