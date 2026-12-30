@@ -167,7 +167,32 @@ impl Linking<'_, '_> {
     /// keeps its own given value for a leaf its referent has none of.
     fn link_given_leaves(&mut self) {
         let planned = &mut *self.planned;
-        for s in std::mem::take(&mut planned.shares) {
+        for mut s in std::mem::take(&mut planned.shares) {
+            // A bare extend holds no given leaf of its own, each port of
+            // it its source's: what a copy of it shares is its source's
+            // (`<pretzel copyWithState="$e"/>` of `<pretzel extend="$p"/>`
+            // keeps p's order, #5035).
+            if let Referent::Here(mut r) = s.referent {
+                for _ in 0..self.tables[s.t.index()].plans.len() {
+                    if planned.given.contains_key(&(s.t, r)) {
+                        break;
+                    }
+                    let Some(next) = self.tables[s.t.index()].plans[r.index()]
+                        .extend
+                        .and_then(|p| self.rd.plan_elem_target(self.ar, s.t, p))
+                    else {
+                        break;
+                    };
+                    if next == s.e
+                        || next == r
+                        || self.rd.elem(s.t, next).planned_as != self.rd.elem(s.t, r).planned_as
+                    {
+                        break;
+                    }
+                    r = next;
+                }
+                s.referent = Referent::Here(r);
+            }
             let (rt, re) = match s.referent {
                 Referent::Here(r) => (s.t, r),
                 Referent::Path(_, rt, re) => (rt, re),

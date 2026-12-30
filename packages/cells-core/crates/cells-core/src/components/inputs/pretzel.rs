@@ -200,9 +200,14 @@ pub(crate) mod problem {
     /// response is 1.
     pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let attrs = Attrs::of(ctx.record());
-        let circuit = ctx
-            .parent_record()
-            .is_some_and(|r| super::arranger::Attrs::of(r).mode == Some("circuit"));
+        // The mode written on its pretzel, or on the one it is a copy of,
+        // or else the one its arranger has (#5501).
+        let circuit = match ctx.enclosing_copied_attr("mode") {
+            Some(mode) => mode.as_deref() == Some("circuit"),
+            None => ctx
+                .parent_record()
+                .is_some_and(|r| super::arranger::Attrs::of(r).mode == Some("circuit")),
+        };
         let first = ctx.place_among(Role::PretzelProblem) == Some(1);
         let fixed = circuit && first;
         let id = ctx.intern(if fixed { "1" } else { "" });

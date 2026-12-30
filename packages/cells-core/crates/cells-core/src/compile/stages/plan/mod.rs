@@ -1294,6 +1294,46 @@ impl<'a> Planning<'a> {
     /// (COPIES-1.1).
     /// A choice in a copy of a choice input chooses as the copy does, one
     /// or several (`selectMultiple` written on the copy).
+    /// Attribute `name` of the element `e` is in, past the structures
+    /// between (a pretzel's `mode`, past its arranger): as written there,
+    /// or on what it is a copy of, nearest first. `Some(None)` for one
+    /// written otherwise than as a literal.
+    pub(super) fn copied_attr_above(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+        name: &str,
+    ) -> Option<Option<String>> {
+        let (mut t, mut e) = (t, e);
+        let (mut pt, mut pe) = loop {
+            let (at, ae, row) = self.rd.enclosing_row(t, e)?;
+            if row.component_type.structure_kind().is_none() {
+                break (at, ae);
+            }
+            (t, e) = (at, ae);
+        };
+        let ty = self.rd.referent_row(pt, pe).component_type;
+        for _ in 0..16 {
+            let row = self.rd.referent_row(pt, pe);
+            let written = row.written();
+            if written != NodeId::NONE
+                && let Some(a) = self.rd.dast.attr_peek(written, name)
+            {
+                return Some(self.rd.attr_text(a));
+            }
+            let p = row.extend?;
+            if self.ar.refs[p.index()].prop.is_some() {
+                return None;
+            }
+            let (nt, ne) = self.rd.static_target(&self.ar, pt, p)?;
+            if self.rd.referent_row(nt, ne).component_type != ty || (nt, ne) == (pt, pe) {
+                return None;
+            }
+            (pt, pe) = (nt, ne);
+        }
+        None
+    }
+
     fn counts_its_own(&self, t: TemplateId, e: ElemId) -> bool {
         let ty = self.rd.own_row(t, e).planned_as;
         if !matches!(Self::planner(ty), Planner::Plan(_)) {
@@ -1311,6 +1351,11 @@ impl<'a> Planning<'a> {
                 ))
             };
             return several(t, e) != several(wt, w);
+        }
+        // A pretzel's problem, in a copy of a pretzel that writes another
+        // mode: its box is its circuit's first or not (#5501).
+        if ty.plays(crate::components::Role::PretzelProblem) {
+            return self.copied_attr_above(t, e, "mode") != self.copied_attr_above(wt, w, "mode");
         }
         if self.rd.own_row(t, e).copy != CopyKind::Copy {
             return false;

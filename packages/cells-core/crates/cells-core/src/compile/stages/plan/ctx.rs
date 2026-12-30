@@ -10184,6 +10184,15 @@ impl PlanCtx<'_, '_> {
         None
     }
 
+    /// Attribute `name` of the element's nearest ancestor that is no
+    /// structure, as written there or on what that ancestor is a copy of,
+    /// nearest first: `Some(Some(text))` for a literal, `Some(None)` for
+    /// anything else (a pretzel problem's mode, in a copy of the pretzel
+    /// too, #5501). A dependency in the tree (ADR 0050).
+    pub(crate) fn enclosing_copied_attr(&self, name: &str) -> Option<Option<String>> {
+        self.p.copied_attr_above(self.t, self.e, name)
+    }
+
     /// The element's child of type `ty` it uses (a section's `<title>`):
     /// of several, the one not superseded (REFERENCES-1.7), whose ports
     /// its planner reads.
