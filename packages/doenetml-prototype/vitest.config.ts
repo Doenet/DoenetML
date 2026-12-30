@@ -25,6 +25,7 @@ export default defineConfig({
                     name: "node",
                     include: ["test/*.test.ts", "test/*.test.tsx"],
                     testTimeout: 20000,
+                    setupFiles: ["./test/settle-react.setup.ts"],
                 },
             },
         ],

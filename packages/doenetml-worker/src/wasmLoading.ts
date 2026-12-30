@@ -13,10 +13,10 @@
  *    `self.__doenetCellsWasmUrl` (the cells core's, `cells_wasm_bg.wasm`) —
  *    set (before the worker script runs) by consumers that need a
  *    single-file worker with no network access: @doenet/doenetml's and the
- *    prototype's inline-worker entries and the VS Code extension bake the
- *    WASM in as a `data:` URL, which is decoded to bytes here and handed
- *    straight to wasm-bindgen. Fetching data:/blob: URLs is blocked in VS
- *    Code's web extension host, so a `data:` URL is never fetched.
+ *    prototype's inline-worker entries, which the VS Code extension's preview
+ *    runs on, bake the WASM in as a `data:` URL, which is decoded to bytes
+ *    here and handed straight to wasm-bindgen. A `data:` URL is never
+ *    fetched: VS Code blocks that.
  *    Any other value is treated as a URL and fetched (the codemirror
  *    component specs pass a pre-fetched `blob:` URL this way).
  * 2. The file beside `self.__doenetWorkerScriptUrl` — set by the same-origin

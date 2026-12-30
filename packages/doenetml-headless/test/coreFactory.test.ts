@@ -1,14 +1,23 @@
 import { describe, expect, it } from "vitest";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { createJavascriptHeadlessCoreFactory } from "@doenet/doenetml-worker-javascript/headless";
 import type { HeadlessCoreFactory } from "@doenet/utils";
 import {
     check,
     createHeadlessCore,
     gradeState,
     HeadlessError,
-    javascriptCoreFactory,
     loadDefaultCoreFactory,
+    setValue,
+    submit,
 } from "../src";
 import { stateAfter } from "./helpers";
+
+const RESOLVER_WASM = path.resolve(
+    import.meta.dirname,
+    "../../doenetml-worker-rust/lib-js-wasm-binding/pkg/lib_doenetml_worker_bg.wasm",
+);
 
 async function countingFactory(dataFormatVersion?: string) {
     const defaultCoreFactory = await loadDefaultCoreFactory();
@@ -35,14 +44,6 @@ describe("the default core", () => {
         expect(result.diagnostics.filter((d) => d.type === "error")).toEqual(
             [],
         );
-    });
-
-    it("leaves the JavaScript core one option away", async () => {
-        expect(javascriptCoreFactory.dataFormatVersion).not.toMatch(/^cells-/);
-        const result = await check(`<answer name="ans">x</answer>`, {
-            coreFactory: javascriptCoreFactory,
-        });
-        expect(result.answers.map((a) => a.stableKey)).toEqual(["ans"]);
     });
 });
 
@@ -74,5 +75,29 @@ describe("the coreFactory option", () => {
         expect(error).toBeInstanceOf(HeadlessError);
         expect((error as HeadlessError).code).toBe("dataFormatVersion");
         expect(coreFactory.created).toBe(0);
+    });
+
+    it("runs the JavaScript core, and grades a state it saved", async () => {
+        // The other core in the repository, which no published package holds:
+        // its states are in a format of their own.
+        const coreFactory = createJavascriptHeadlessCoreFactory({
+            wasm: () => readFile(RESOLVER_WASM),
+        });
+        const doenetML = `<answer name="ans">x</answer>`;
+        const core = await createHeadlessCore({ doenetML, coreFactory });
+        await setValue(core, { answer: "ans", position: 1 }, "x");
+        await submit(core, "ans");
+        const state = await core.serializeState();
+        await core.terminate();
+
+        const graded = await gradeState(doenetML, 1, state, { coreFactory });
+        expect(graded.answers.map((a) => a.credit)).toEqual([1]);
+
+        const error = await gradeState(doenetML, 1, state).catch((e) => e);
+        expect((error as HeadlessError).code).toBe("dataFormatVersion");
+        const wrongVariant = await gradeState(doenetML, 2, state, {
+            coreFactory,
+        }).catch((e) => e);
+        expect((wrongVariant as HeadlessError).code).toBe("variantMismatch");
     });
 });

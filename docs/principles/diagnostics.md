@@ -1457,6 +1457,14 @@ expectedFailures:
 
 A document with a warning has something to fix. A document waiting for its reader has none.
 
+So a warning always has a fix: something the author can write, or take out, that does what they
+meant. With none, it isn't a warning:
+
+- How the core does its work, or how much work it does, is no diagnostic at all. The document is
+  right.
+- What the core can't do as written is an error, as above.
+- What depends on a value a reader could give is an info (DIAGNOSTICS-2.9).
+
 What the author wrote decides the level:
 
 | What the author wrote                                                                           | Level                              |
@@ -1556,6 +1564,9 @@ drawn either, with a warning that suggests an input in the math answered with `f
   of a `<problems>`, isn't drawn, though it means something on its own, with a warning at it
   (`section.as-list`): the section shows those as a list, with its title, its `<introduction>` and
   its `<conclusion>` (decided on #3250).
+
+**Why.** Some hosts refuse a document that has a warning, so a warning on a document with nothing to
+fix leaves its author stuck.
 
 **Related.** DIAGNOSTICS-2.2, DIAGNOSTICS-2.7, DIAGNOSTICS-2.8, DIAGNOSTICS-1.3.
 
@@ -3237,8 +3248,9 @@ expectedFailures:
 ### DIAGNOSTICS-2.3: a diagnostic names what the author wrote
 
 **Rule.** A diagnostic quotes a reference whole, as written, and names the author's tags and
-attributes, never internal ones. An error says why, and what to write instead. Its message is how
-an author learns the rule, so it is part of the rule.
+attributes, never internal ones. An error or a warning says why, and what to write instead or to take
+out: a warning always has such a fix (DIAGNOSTICS-2.1). Its message is how an author learns the rule,
+so it is part of the rule.
 
 **Examples.**
 
@@ -3248,12 +3260,13 @@ an author learns the rule, so it is part of the rule.
 | `<p>$$f(2)</p>`                                                                                      | `e0104`: "`$$f(2)` names nothing: no component named `f` can be reached from where it is written. …"                                                                                                                                        |
 | `<repeat name="r1" for="1 2" valueName="v"><math>$v</math></repeat><repeat extend="$r1" for="3 4"/>` | `e0056`: "A `<repeat>` makes its content from `for`. An `extend` shows the same content as `$r1`, so it can't change `for`. To show the content of `$r1` again, remove `for`. To make a new `<repeat>` with a different `for`, use `copy`." |
 
-**Related.** DIAGNOSTICS-2.4.
+**Related.** DIAGNOSTICS-2.1, DIAGNOSTICS-2.4.
 
 **Status.** Known violations: #2854 (`w0203` says a `<mathList>` holds numbers; `w0193`'s, `e0095`'s
 and `w0191`'s advice in some options), #2857 (the article in `e0106`'s and `w0200`'s messages),
 #4101 (the cells core: the info of an action that changes nothing names neither its target nor why),
-#5234 (both cores: a warning, or nothing, where the diagnostic is an error at the attribute).
+#5234 (both cores: a warning, or nothing, where the diagnostic is an error at the attribute),
+#5899 (both cores: warnings that don't say what to write or take out).
 
 **Cases.**
 
