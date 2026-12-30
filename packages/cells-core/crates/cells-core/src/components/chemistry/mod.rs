@@ -117,10 +117,12 @@ pub(crate) fn check_element(ctx: &mut PlanCtx<'_, '_>, tag: &str, child: bool) -
         }
     } else if number {
         if let Some(text) = ctx.written_attr_text("atomicNumber") {
+            // Rounded as the plan rounds it (`Math.round`, ATTRIBUTES-1.1,
+            // #5524): `1.5` is helium.
             let named = text
                 .trim()
                 .parse::<f64>()
-                .is_ok_and(|n| n.fract() == 0.0 && (1.0..=118.0).contains(&n));
+                .is_ok_and(|n| (1.0..=118.0).contains(&crate::program::js_round(n)));
             if !named {
                 return Err(no_element("atomicNumber", text.trim().to_string()));
             }

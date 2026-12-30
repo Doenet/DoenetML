@@ -77,3 +77,21 @@ fn a_configuration_text_and_latex_are_its_own() {
         "1s^{2}~2s^{2}~2p^{6}~3s^{2}"
     );
 }
+
+#[test]
+fn a_written_number_that_rounds_to_an_element_is_no_error() {
+    let doc = load(r#"<p name="p"><atom atomicNumber="1.5"/></p>"#).unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.code != "cells-no-element"),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let doc = load(r#"<p name="p"><atom atomicNumber="118.6"/></p>"#).unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-no-element")
+    );
+}
