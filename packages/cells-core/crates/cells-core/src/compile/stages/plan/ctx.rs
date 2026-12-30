@@ -5293,6 +5293,47 @@ impl<'a> PlanCtx<'_, 'a> {
         cases > 0
     }
 
+    /// Whether `p` names a `<conditionalContent>` that a value that can
+    /// change may make show no case: one with no `<else>` and no case
+    /// whose condition is `true` as written, whose own condition, or one
+    /// of whose cases', is a value (#5179, ACTIONS-1.5). An action on it
+    /// does nothing while it shows none.
+    pub(crate) fn ref_may_show_no_case(&self, p: RefId) -> bool {
+        let Some(row) = self.ref_written_row(p) else {
+            return false;
+        };
+        let (d, rd) = (self.p.rd.dast, &self.p.rd);
+        let node = row.node;
+        if node == NodeId::NONE || d.str(node) != "conditionalContent" {
+            return false;
+        }
+        // Its condition as written: Some(Some(text)) a literal,
+        // Some(None) a value, None not written.
+        let condition = |n: NodeId| d.attr_peek(n, "condition").map(|a| rd.attr_text(a));
+        if let Some(own) = condition(node) {
+            return own.is_none();
+        }
+        let mut by_a_value = false;
+        for &k in d.children(node) {
+            if d.kind(k) != NodeKind::Element {
+                continue;
+            }
+            match d.str(k) {
+                "else" => return false,
+                // A case with no condition (an `<else>`, as the tree
+                // may write it) is always shown.
+                "case" => match condition(k) {
+                    None => return false,
+                    Some(Some(t)) if t.trim().eq_ignore_ascii_case("true") => return false,
+                    Some(None) => by_a_value = true,
+                    Some(Some(_)) => {}
+                },
+                _ => {}
+            }
+        }
+        by_a_value
+    }
+
     /// Whether `p`, a name a `<conditionalContent>` writes in its cases
     /// (`$n` of `<case condition="false"><number name="n"/></case>`), is
     /// written only in cases whose condition is `false` as written, so
@@ -5915,6 +5956,141 @@ impl<'a> PlanCtx<'_, 'a> {
                     _ => false,
                 })
         })
+    }
+
+    /// How many coordinates the point reference `p` names has at load where
+    /// a reader decides them: its `coords` one `$name` of a `<mathInput>`,
+    /// whose prefill, or content, is written as a tuple (`(1,2)`: 2). None
+    /// otherwise. Names are matched as written, wherever they are (#5179,
+    /// INTERACTION-1.6).
+    pub(crate) fn ref_dims_at_load(&self, p: RefId) -> Option<usize> {
+        let (d, rd) = (self.p.rd.dast, &self.p.rd);
+        let plan = &self.p.ar.refs[p.index()];
+        if plan.node == NodeId::NONE {
+            return None;
+        }
+        let k = match &plan.entries[..] {
+            [] if plan.prop.is_none() => None,
+            [one] => Some(usize::try_from(one.index.constant_value()?).ok()?),
+            _ => return None,
+        };
+        let named = |tag: &str, name: &str| {
+            let mut found = (0..d.len() as u32).map(NodeId::new).filter(|&n| {
+                d.kind(n) == NodeKind::Element
+                    && d.str(n).eq_ignore_ascii_case(tag)
+                    && d.attr_peek(n, "name")
+                        .and_then(|a| rd.attr_text(a))
+                        .is_some_and(|t| t.trim() == name)
+            });
+            // One of that name, else none: a name written twice is not
+            // guessed at.
+            match (found.next(), found.next()) {
+                (Some(n), None) => Some(n),
+                _ => None,
+            }
+        };
+        let [last] = d.macro_path(plan.node) else {
+            return None;
+        };
+        let written = d.strings.get(*last).trim();
+        // An entry of a list (`$l[1]`) written as references
+        // (`<list>$P $Q</list>`): the k-th of them.
+        let point = match k {
+            None => written,
+            Some(k) => {
+                let list = named("list", written)?;
+                let mut refs = Vec::new();
+                for &c in d.children(list) {
+                    match d.kind(c) {
+                        NodeKind::Text if d.str(c).trim().is_empty() => {}
+                        _ if d.is_macro(c) && !d.macro_has_index(c) => refs.push(c),
+                        _ => return None,
+                    }
+                }
+                let m = *refs.get(k.checked_sub(1)?)?;
+                let [one] = d.macro_path(m) else {
+                    return None;
+                };
+                d.strings.get(*one).trim()
+            }
+        };
+        let node = named("point", point)?;
+        let name = match d.attr_children(d.attr_peek(node, "coords")?) {
+            [m] if d.is_macro(*m) && !d.macro_has_index(*m) => match d.macro_path(*m) {
+                [last] => d.strings.get(*last).trim(),
+                _ => return None,
+            },
+            _ => return None,
+        };
+        let input = named("mathInput", name)?;
+        if d.attr_peek(input, "bindValueTo").is_some() {
+            return None;
+        }
+        let text = match d.attr_peek(input, "prefill") {
+            Some(a) => rd.attr_text(a)?,
+            None => {
+                if !d
+                    .children(input)
+                    .iter()
+                    .all(|&n| d.kind(n) == NodeKind::Text)
+                {
+                    return None;
+                }
+                d.children(input).iter().map(|&n| d.str(n)).collect()
+            }
+        };
+        crate::compile::tuple_dims(&text)
+    }
+
+    /// Whether `p` names a `<matrixInput>` that keeps its size: its
+    /// `showSizeControls` is `false` as written (#5179, ACTIONS-1.4).
+    pub(crate) fn ref_is_fixed_size_matrix(&self, p: RefId) -> bool {
+        self.ref_written_tag(p)
+            .is_some_and(|t| t.eq_ignore_ascii_case("matrixInput"))
+            && self
+                .ref_attr_written(p, "showSizeControls")
+                .flatten()
+                .is_some_and(|t| t.trim().eq_ignore_ascii_case("false"))
+    }
+
+    /// The dimensions of the points other `<updateValue>`s set the whole
+    /// list that `p`, an entry of it (`$l[1]`), indexes into, each the
+    /// first tuple of a newValue written as tuples (`(1,2,3) (4,5,6)`): a
+    /// write to the entry of another dimension then changes nothing
+    /// (#5179, INTERACTION-1.6). Names are matched as written, wherever
+    /// they are.
+    pub(crate) fn entry_dims_set_elsewhere(&self, p: RefId) -> Vec<usize> {
+        let plan = &self.p.ar.refs[p.index()];
+        let d = self.p.rd.dast;
+        if plan.node == NodeId::NONE || !d.is_macro(plan.node) || !d.macro_has_index(plan.node) {
+            return Vec::new();
+        }
+        let Some(&last) = d.macro_path(plan.node).last() else {
+            return Vec::new();
+        };
+        let name = d.strings.get(last).trim();
+        let rd = &self.p.rd;
+        (0..d.len() as u32)
+            .map(NodeId::new)
+            .filter(|&n| {
+                d.kind(n) == NodeKind::Element && d.str(n).eq_ignore_ascii_case("updateValue")
+            })
+            .filter(|&n| {
+                d.attr_peek(n, "target")
+                    .is_some_and(|a| match d.attr_children(a) {
+                        [m] if d.is_macro(*m) && !d.macro_has_index(*m) => d
+                            .macro_path(*m)
+                            .last()
+                            .is_some_and(|&l| d.strings.get(l).trim() == name),
+                        _ => false,
+                    })
+            })
+            .filter_map(|n| {
+                let text = rd.attr_text(d.attr_peek(n, "newValue")?)?;
+                let first = text.trim().split_inclusive(')').next()?.to_string();
+                crate::compile::tuple_dims(&first)
+            })
+            .collect()
     }
 
     /// The tags of the elements a document writes with the name that

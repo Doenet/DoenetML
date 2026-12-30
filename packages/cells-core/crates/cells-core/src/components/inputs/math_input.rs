@@ -285,6 +285,26 @@ pub const EXPR: usize = Props::AT.expr;
 /// where a document reads it.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut wiring = plan_input(ctx)?;
+    // Bound to a `<matrixInput>` that keeps its size: what a reader enters
+    // of another size changes nothing, an info at load, there for good
+    // (#5179, ACTIONS-1.4).
+    {
+        let attrs = Attrs::of(ctx.record());
+        if matches!(attrs.children.value, ChildValue::Blank)
+            && let Some(p) = attrs.bindValueTo
+            && ctx.ref_is_fixed_size_matrix(p)
+        {
+            ctx.info_at_attribute(
+                None,
+                "cells-matrix-size-from-a-reader",
+                &format!(
+                    "This `<mathInput>` is bound to `{}`, which keeps its size: what a reader enters of another size changes nothing.",
+                    ctx.ref_written(p)
+                ),
+                &[("reference", ctx.ref_written(p))],
+            );
+        }
+    }
     if !crate::compile::name_read("prefill") {
         return Ok(wiring);
     }

@@ -945,11 +945,9 @@ expectedFailures:
             - 'after step 3 (click): no info at "<updateValue name=\"uv\" target=\"$cc\" newValue=\"2\"/>"'
             - 'no info at "<animateFromSequence target=\"$cc\" from=\"1\" to=\"3\"/>"'
     cells:
-        ref: "#5179, #5291"
-        reason: "no info at load, and the click changes the math in the case not shown"
+        ref: "#5291"
+        reason: "the click changes the math in the case not shown"
         fails:
-            - 'no info at "<updateValue name=\"uv\" target=\"$cc\" newValue=\"2\"/>"'
-            - 'no info at "<animateFromSequence target=\"$cc\" from=\"1\" to=\"3\"/>"'
             - 'after step 2 (setBoolean): p shows'
 ```
 
@@ -3854,11 +3852,6 @@ steps:
 expectedFailures:
     js:
         ref: "#3949"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<updateValue name=\"uv4\" target=\"$cc\" newValue=\"5\"/>"'
-    cells:
-        ref: "#5179"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "<updateValue name=\"uv4\" target=\"$cc\" newValue=\"5\"/>"'

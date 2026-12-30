@@ -108,7 +108,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // A target a value can hide: an info at load, there for good, since
     // the click while it is hidden changes nothing (#5179, ACTIONS-1.5).
     if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
-        && ctx.ref_may_be_hidden(*p)
+        && (ctx.ref_may_be_hidden(*p) || ctx.ref_may_show_no_case(*p))
     {
         let reference = ctx
             .attr_ref_written("target")
@@ -123,6 +123,27 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 ("componentType", "updateValue".to_string()),
                 ("reference", reference.clone()),
             ],
+        );
+    }
+    // A `<matrixInput>` that keeps its size, given what a reader enters:
+    // one of another size changes nothing, an info at load (#5179,
+    // ACTIONS-1.4).
+    if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
+        && ctx.ref_is_fixed_size_matrix(*p)
+        && let Some(ChildValue::Reference(q)) = attrs.newValue.as_ref().map(|v| &v.value)
+        && ctx.ref_prop_is_none(*q)
+        && ctx.reference_type(*q).ok().flatten() == Some(ComponentType::MathInput)
+    {
+        let reference = ctx
+            .attr_ref_written("target")
+            .unwrap_or_else(|| ctx.ref_shown(*p));
+        ctx.info_at_attribute(
+            None,
+            "doenet-w0223",
+            &format!(
+                "this <updateValue> may change nothing: its target, `{reference}`, keeps its size, and what a reader enters in its newValue may be of another"
+            ),
+            &[],
         );
     }
     // An entry past the end of a list written in it, which a click may
@@ -377,7 +398,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             }
             _ => None,
         };
-        if let Some(written) = written
+        if let Some(written) = written.as_ref()
             && let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
             && let Some(given) = entry_dims(ctx, attrs.newValue.as_ref())?
             && given.len() == written.len()
@@ -404,6 +425,66 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                         ],
                     ));
                 }
+            }
+        }
+        // Where a value decides every entry's dimension and the new value
+        // writes them, or a reader's entries are the new value of entries
+        // the DoenetML decides, a click may change nothing: an info at
+        // load naming the first entry, there for good (#5179,
+        // INTERACTION-1.6).
+        if let Some(written) = written.as_ref()
+            && let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
+        {
+            let p = *p;
+            // An entry the DoenetML gives no dimension takes a reader's,
+            // refused at load where it has another than the new value's
+            // (and the entries the DoenetML decides agree, or the error
+            // above is given): the first such entry.
+            let given = entry_dims(ctx, attrs.newValue.as_ref())?;
+            let entries = ctx.reference_entries(p);
+            let by_values = match (given, entries) {
+                (Some(given), Some(entries))
+                    if given.len() == written.len() && entries.len() == written.len() =>
+                {
+                    written.iter().zip(&given).zip(&entries).position(|((w, g), e)| {
+                        w.is_none()
+                            && matches!(e, ListEntry::Ref(q)
+                                if g.is_some_and(|g| ctx.ref_dims_at_load(*q).is_some_and(|now| now != g)))
+                    })
+                }
+                _ => None,
+            };
+            let by_a_reader = !written.is_empty()
+                && written.iter().all(Option::is_some)
+                && match attrs.newValue.as_ref().map(|v| &v.value) {
+                    Some(ChildValue::Reference(q)) => {
+                        ctx.ref_prop_is_none(*q)
+                            && ctx.reference_type(*q).ok().flatten()
+                                == Some(ComponentType::MathInput)
+                    }
+                    _ => false,
+                };
+            let why = if let Some(k) = by_values {
+                let k = k + 1;
+                Some(format!(
+                    "the entries of its target `{}` come from elsewhere, each keeping its own dimension, which what a reader enters decides: while entry {k}'s is another than its newValue's entry {k}'s, as it is at load, it changes nothing",
+                    ctx.ref_written(p)
+                ))
+            } else if by_a_reader {
+                Some(format!(
+                    "the entries of its target `{}` come from elsewhere, each keeping its own dimension, and what a reader enters in its newValue decides the new entries': while entry 1's is another, it changes nothing",
+                    ctx.ref_written(p)
+                ))
+            } else {
+                None
+            };
+            if let Some(why) = why {
+                ctx.info_at_attribute(
+                    None,
+                    "doenet-w0223",
+                    &format!("this <updateValue> may change nothing: {why}"),
+                    &[],
+                );
             }
         }
         let new_value = list_new_value(ctx, &mut wiring, attrs.newValue, whole)?;
@@ -649,6 +730,22 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             {
                 Some(
                     "its target's dimension is a value's that can change, and while it is another than its newValue's it keeps it",
+                )
+            }
+            // Another action may set the whole list to points of another
+            // dimension, which the entry then keeps (INTERACTION-1.6).
+            (Some(ValueKind::Point), _)
+                if ctx
+                    .literal_text(&v.nodes)
+                    .and_then(|t| crate::compile::tuple_dims(&t))
+                    .is_some_and(|mine| {
+                        ctx.entry_dims_set_elsewhere(p)
+                            .iter()
+                            .any(|&theirs| theirs != mine)
+                    }) =>
+            {
+                Some(
+                    "another action may set its target's list to points of another dimension than its newValue's, which its target then keeps",
                 )
             }
             _ => None,

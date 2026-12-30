@@ -413,6 +413,28 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         Wire::own(at.entry)
     };
     let current_direction = current_direction(ctx, &mut wiring);
+    // A target a value may make show nothing (a `<conditionalContent>`
+    // whose case an input decides): an info at load, there for good, since
+    // the animation changes nothing while it shows none (#5179,
+    // ACTIONS-1.5).
+    if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
+        && ctx.ref_may_show_no_case(*p)
+    {
+        let reference = ctx
+            .attr_ref_written("target")
+            .unwrap_or_else(|| ctx.ref_shown(*p));
+        ctx.info_at_attribute(
+            None,
+            "doenet-i0060",
+            &format!(
+                "this <animateFromSequence> does nothing while its target, `{reference}`, is not shown, which a value that can change decides"
+            ),
+            &[
+                ("componentType", "animateFromSequence".to_string()),
+                ("reference", reference.clone()),
+            ],
+        );
+    }
     let has_target = attrs.target.is_some();
     let target = Wire::attr(attr::target, attrs.target).unwrap_or(Wire::absent());
     wiring.set_planned(Planned {

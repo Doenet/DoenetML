@@ -405,10 +405,20 @@ spec! {
     // A target the DoenetML never shows, a conditionalContent whose
     // conditions are all written false, can never act: an error at load
     // (#4120, ACTIONS-1.6); one a value decides is no error.
+    // A conditional that always shows a case, by its else, has no info
+    // (#5179).
+    case "a target a value decides the case of, with an else, has no info" {
+        doenet r#"<booleanInput name="bi" prefill="true"/>
+                  <conditionalContent name="cc"><case condition="$bi"><boolean>false</boolean></case><else><boolean>false</boolean></else></conditionalContent>
+                  <updateValue name="u1" target="$cc" newValue="true"/>"#;
+        diagnostics[]
+    }
+
     case "a target never shown as written is an error at load" {
         doenet r#"<conditionalContent name="cc"><case condition="false"><number>1</number></case></conditionalContent><updateValue name="uc" target="$cc" newValue="5"/>
                   <booleanInput name="b"/><conditionalContent name="dd"><case condition="$b"><number>1</number></case></conditionalContent><updateValue name="ud" target="$dd" newValue="5"/>"#;
-        diagnostics["cells-action-never-acts"]
+        // One a value decides is an info at load (#5179).
+        diagnostics["cells-action-never-acts", "doenet-i0060"]
     }
 
     // A wrapper of several, a group, a repeat or a repeatForSequence, names
