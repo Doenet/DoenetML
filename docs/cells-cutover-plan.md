@@ -6,8 +6,8 @@ cells core. `packages/doenetml-prototype` becomes `@doenet/doenetml`.
 `@doenet/v06-to-v07` is no longer published from `main`. The JavaScript core
 and the legacy viewer ship in nothing, and still run locally.
 
-**Status.** The five [decisions](#decisions) were made on 2026-12-29. Nothing
-here is implemented yet.
+**Status.** The five [decisions](#decisions) were made on 2026-12-29. PR 1
+(#5641) and PR 2 (#5642) are open.
 
 **Starting points.** Issues #2862, #2875, #2868, #2953 and #1962;
 [ADR 0147](../packages/cells-core/docs/adr/0147-the-prototype-viewer-is-the-product-viewer.md);
@@ -138,8 +138,9 @@ them gives false alarms:
   `index-never-selects-a-child` and `reference-cycles-at-load`. Left in, they
   would still version the package; and `ignore` errors on the mixed ones.
 
-The `0.7` branch keeps publishing it from its own workflow. Any of the three
-deleted changes that 0.7 users need must be backported there.
+The `0.7` branch keeps publishing it from its own workflow. Two of the three
+deleted changes are already released there, in 0.7.29 (#2074 as #2091, and #2076
+as #2092). The third, #2274, is not on `0.7`.
 
 ### PR 2. Teach the release workflow about prereleases
 
@@ -155,6 +156,9 @@ deleted changes that 0.7 users need must be backported there.
 - **PyPI.** `publish-doenetml-to-pretext-python.yml` also runs on every GitHub
   release. `0.8.0-alpha.1` becomes `0.8.0a1`, which `pip` skips unless asked
   for. Let it publish, after PR 5.
+- **Package versions.** Give the 13 private packages whose version is `*`, and
+  `doenetml-to-pretext-python`, which has none, the version `0.0.0`.
+  `changeset version` can't read `*` in prerelease mode, and crashes.
 - Document the alpha channel in `docs/RELEASING.md`.
 
 ### PR 3. Move the editor to an internal package
@@ -173,6 +177,38 @@ both viewers. It holds what the prototype now takes from `packages/doenetml`:
 
 This removes the circular dependency, and is the change that matters most:
 without it, publishing the editor means publishing the legacy viewer.
+
+**The viewer and the editor must not end up with separate copies of anything
+that holds state.** The editor uses shared code outside `src/EditorViewer/`, and
+some of it does:
+
+| Holds state                                                                                                   | What a second copy breaks                                                             |
+| ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `state` (the Redux store)                                                                                     | The keyboard writes to one store and the math inputs read the other                   |
+| `utils/i18n` (three React contexts)                                                                           | A component reads the other copy's default, which is English                          |
+| The three keyboard contexts in `doenetml.tsx`                                                                 | A math input reads the defaults, and gets no keys                                     |
+| `global-config` (adopts `window.doenetGlobalConfig`, and notes at load whether the host set the worker's URL) | The second copy finds the first one's default URL, and takes it for the host's choice |
+
+`flags`, `utils/theme`, `utils/variants`, `utils/diagnostics`,
+`utils/responses`, `utils/sourceNavigation`, `Viewer/sourcePosition` and
+`Viewer/renderersLoadComponent` hold none, so a second copy of those costs only
+size. `slots.tsx` is inside `src/EditorViewer/` and moves with it.
+
+The legacy viewer shares all four with the editor. The prototype's viewer has its
+own store, contexts and keyboard, and takes the editor's settings as props; what
+it shares is the page's `doenetGlobalConfig` object and `@doenet/i18n`, whose
+loader registry is state too.
+
+So give each stateful module one home, and import it from there everywhere else.
+Don't copy one into the new package. To check, for both packages:
+
+- **In the build.** `npm run check:i18n-instances` already counts the copies of
+  `@doenet/i18n` in each built script, by a string that survives minifying. Do
+  the same for each stateful module, with a string of its own. Add up a build's
+  chunks: two copies can sit in two chunks.
+- **In a browser**, on the built standalone bundle: an editor with `uiLocale`
+  set to another language shows its controls and its viewer's in that language,
+  and the virtual keyboard types into a math input in the editor's viewer.
 
 ### PR 4. Take the JS core out of the prototype package
 
@@ -236,7 +272,8 @@ A docs page and the changeset text. Include:
 
 ### PR 9. The switch
 
-Needs PRs 1–7. Everything here lands together, so one revert undoes it.
+Needs PRs 1–7. Everything here lands together, so one revert undoes the code. It
+doesn't undo what was published ([Rolling back](#rolling-back)).
 
 1. **Packages.** `packages/doenetml-legacy` becomes `@doenet/doenetml-legacy`
    (private, no `publish` script). `packages/doenetml-prototype` moves to
@@ -244,12 +281,18 @@ Needs PRs 1–7. Everything here lands together, so one revert undoes it.
    from `0.9.0-alpha1` to the group's. This must happen before Changesets sees
    it: with 0.9 in the fixed group, the whole group became `0.9.0-alpha.0` in
    my test.
-2. **Prerelease mode.** Run `changeset pre enter alpha`, and set every package
-   in the group to `0.8.0-alpha.0` in the same commit. Changesets numbers
-   prereleases from 0; this makes the first real one `alpha.1`. I tested this:
-   it gives `0.8.0-alpha.1`, then `alpha.2`, then `0.8.0` after `pre exit`. It
-   belongs in this PR because dev builds would otherwise ship cells under a
-   0.7.27 version.
+2. **Prerelease mode.** In one commit, run `npx changeset pre enter alpha`, set
+   every package in the group to `0.8.0-alpha.0`, and update the lockfile
+   (`docs/RELEASING.md`, "Cutting a prerelease"). Changesets numbers
+   prereleases from 0; this makes the first real one `alpha.1`. It needs PR 2's
+   package versions: without them `changeset version` crashes. It belongs in
+   this PR because dev builds would otherwise ship cells under a 0.7.27 version.
+
+    _Tested_ on 2026-12-30, by running `changeset version` in scratch copies of
+    `main` with PRs 1 and 2 merged, once as they are and once with step 1's
+    renames. Both gave `0.8.0-alpha.1`, then `alpha.2`, then `0.8.0` after
+    `pre exit`. The version PR's workflow and the release workflow were not run.
+
 3. **`standalone`.** Copy the cells worker (as `index.js`), its map and the
    WASM. Keep `packages/standalone` as the shipped bundle, since it has the
    version pinning, shared pool and locale handling. Delete the prototype's own
@@ -275,13 +318,41 @@ Checks before merging, beyond CI:
 - By hand: a PreTeXt page, the VS Code preview, and doenet.org against a local
   bundle.
 
+### Rolling back
+
+Dev builds and VS Code pre-releases go out as 0.8 from the first merge. A plain
+revert puts `main` back at 0.7.27, below all of them:
+
+- **VS Code.** `vscode-prerelease.yml` takes major.minor from the extension's
+  manifest, so the next pre-release would be `0.7.<hours>`. That sorts below the
+  `0.8.<hours>` already out, so testers would stay on the cells build.
+- **npm.** The `dev` tag moves back, because each dev release sets it. But
+  `0.7.27-dev.N` sorts below every `0.8.0-alpha.0.dev.N`, so a host with a range
+  such as `^0.8.0-alpha.0` stays on the cells build.
+
+So revert the code and keep the version:
+
+1. Revert PR 9, but keep the group's version and `.changeset/pre.json`. The group
+   is then the old packages, and `main` publishes the JS core as 0.8 again.
+2. If `0.8.0-alpha.1` is out, deprecate it on npm, and release the next alpha
+   from the reverted code.
+3. Tell the hosts that use `dev`.
+
+`latest` and the 0.7 releases aren't affected: a prerelease never moves
+`latest`, and 0.7 is released from its own branch.
+
 ### The release: `0.8.0-alpha.1`
 
-1. PR 9 makes version PR #1970 recompute to `0.8.0-alpha.1`. Merge it.
-2. Push the tag `v0.8.0-alpha.1` (a tag alone publishes nothing), run
+1. Run the maintainer's 70 course documents and the second set of 299 calculus
+   documents on the built bundle, and compare with the last results in #4019.
+   These are for the release notes: known failures don't hold the alpha back
+   ([decision 1](#decisions)).
+2. PR 9 makes version PR #1970 recompute to `0.8.0-alpha.1`. Merge it.
+3. Push the tag `v0.8.0-alpha.1` (a tag alone publishes nothing), run
    `publish.yml` by hand on it with `dry_run`, and inspect the four packages.
-3. Create the GitHub Release on that tag, marked as a pre-release.
-4. Check that `latest` still points at 0.7 for all four packages, and `alpha`
+4. Create the GitHub Release on that tag, marked as a pre-release. Link the known
+   failures (#4019) in its notes.
+5. Check that `latest` still points at 0.7 for all four packages, and `alpha`
    at the new version. Load a page from jsDelivr with the exact version.
 
 Tell testers to pin the exact version. `@0.8` matches no prerelease, and
@@ -308,8 +379,11 @@ on `0.7`.
 
 - **Stable 0.8.0** waits for the six
   [exit criteria](../packages/cells-core/docs/exit-criteria.md), then
-  `changeset pre exit`. The usual line change (docs root path, `latest`) is in
-  `docs/RELEASING.md`.
+  `changeset pre exit`. In the same PR, empty `ignore` in
+  `.changeset/config.json`, and put `@doenet/prefigure` back after the version
+  PR merges. Otherwise Changesets raises `@doenet/prefigure`'s version, which
+  publishes it. Those steps, and the usual line change (docs root path,
+  `latest`), are in `docs/RELEASING.md`.
 - **Later:** a 0.7-to-0.8 converter package; removing the language server's JS
   route; retiring the JS core and legacy viewer once parity work no longer
   needs them.
