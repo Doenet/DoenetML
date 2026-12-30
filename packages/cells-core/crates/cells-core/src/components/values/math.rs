@@ -798,6 +798,9 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &MathKind) -> Result<ElemWiring> {
             made => wiring.hidden(made),
         };
         let level = match level_of {
+            // One that names nothing is the missing text, a text as the
+            // level is (#5398's screening found it held as a number).
+            Err(p) if ctx.is_nothing(p) => Source::Leaf(Leaf::missing_text()),
             Err(p) => crate::components::values::text::text_of(ctx, &mut wiring, p),
             Ok(level) => level,
         };

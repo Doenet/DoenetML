@@ -4098,13 +4098,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#5398"
-        reason: "the error is at the parameter, and doesn't say that the name is wrong"
+        reason: "a name inside a repeat, which names nothing from outside it, is an error at the parameter"
         fails:
-            - 'no error at "$nothing"'
-            - 'no error at "$nothing.x"'
             - 'no error at "$q"'
-            - 'unexpected error doenet-e0074 at "exclude=\"$nothing\""'
-            - 'unexpected error doenet-e0074 at "exclude=\"$a $nothing.x\""'
             - 'unexpected error doenet-e0074 at "exclude=\"$q\""'
 ```
 

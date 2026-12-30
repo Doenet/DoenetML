@@ -2462,30 +2462,16 @@ expectedFailures:
             - 'unexpected error doenet-e0036 at "<selectFromSequence to=\"$k\"/>"'
     cells:
         ref: "#5398"
-        reason: "the error is at the parameter or the tag, and doesn't say that the name is wrong"
+        reason: "where the selection checks a parameter apart from its range, the error is at the tag or the attribute, and a selection reading a number in error has one of its own"
         fails:
-            - 'no error at "$n1"'
-            - 'no error at "$n2.x"'
-            - 'no error at "$n3"'
-            - 'no error at "$n4"'
-            - 'no error at "$n5"'
             - 'no error at "$n6"'
             - 'no error at "$n7"'
-            - 'no error at "$n8"'
             - 'no error at "$n9"'
             - 'no error at "$n10"'
-            - 'no error at "$n11"'
-            - 'unexpected error doenet-e0074 at "to=\"$n1\""'
-            - 'unexpected error doenet-e0074 at "to=\"$n2.x+1\""'
-            - 'unexpected error doenet-e0074 at "from=\"$n3\""'
-            - 'unexpected error doenet-e0074 at "step=\"$n4\""'
-            - 'unexpected error doenet-e0074 at "<selectFromSequence length=\"$n5\"/>"'
             - 'unexpected error cells-unsupported at "<selectFromSequence type=\"letters\" to=\"$n6\"/>"'
             - 'unexpected error doenet-e0073 at "<selectFromSequence to=\"5\" numToSelect=\"$n7\"/>"'
-            - 'unexpected error doenet-e0074 at "to=\"$n8\""'
             - 'unexpected error doenet-e0073 at "<select numToSelect=\"$n9\">a b</select>"'
             - 'unexpected error doenet-e0090 at "withReplacement=\"$n10\""'
-            - 'unexpected error doenet-e0074 at "to=\"$n11\""'
             - 'unexpected error doenet-e0074 at "to=\"$k\""'
 ```
 

@@ -1164,6 +1164,14 @@ fn plan_and_check<T>(
                 }
                 continue;
             }
+            // One caused at a node inside the element (a reference that
+            // names nothing, #5398) is marked there; the element is boxed.
+            if let Error::AtNode { mark, error } = &f.error
+                && node.is_some()
+            {
+                errors.push(Diagnostic::error(Some(*mark), error));
+                continue;
+            }
             // A reader of a box reports nothing (DIAGNOSTICS-2.4).
             if !matches!(f.error, Error::BoxedReferent(_)) || node.is_none() {
                 errors.push(Diagnostic::error(node, &f.error));

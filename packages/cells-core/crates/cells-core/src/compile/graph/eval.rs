@@ -1125,6 +1125,11 @@ fn unbounded(
 /// the load can't analyse: `doenet-e0074` at the attribute where written,
 /// quoting the part it can't analyse (CHOICES-2.6, #3163).
 fn not_analysable(c: CompiledRef<'_>, node: NodeId, tag: &str, attr: &str) -> Error {
+    // A reference there that names nothing is the mistake: its error, at
+    // it, says so (DIAGNOSTICS-2.7, #5398).
+    if let Some(error) = names_nothing_in(c, node, attr) {
+        return error;
+    }
     let text = attr_text(c, node, attr);
     let error = Error::ChoiceNotAnalysable {
         tag: tag.into(),
@@ -1133,6 +1138,58 @@ fn not_analysable(c: CompiledRef<'_>, node: NodeId, tag: &str, attr: &str) -> Er
     };
     let written = !node.is_none() && c.dast.attr(node, attr).is_some();
     if written { error.at_attr(attr) } else { error }
+}
+
+/// The error of the first reference in attribute `attr` of `node` that
+/// names nothing, marked at it; where `attr` isn't written (a `from` a
+/// `length` gives), in any attribute of `node`.
+fn names_nothing_in(c: CompiledRef<'_>, node: NodeId, attr: &str) -> Option<Error> {
+    if node.is_none() {
+        return None;
+    }
+    let mut stack: Vec<NodeId> = match c.dast.attr(node, attr) {
+        Some(a) => c.dast.attr_children(a).to_vec(),
+        None => c
+            .dast
+            .attrs(node)
+            .flat_map(|a| c.dast.attr_children(a).iter().copied())
+            .collect(),
+    };
+    let mut macros = Vec::new();
+    while let Some(n) = stack.pop() {
+        if c.dast.kind(n) == crate::dast::NodeKind::Macro {
+            macros.push(n);
+        }
+        stack.extend(c.dast.children(n).iter().copied());
+    }
+    macros.order_by_key(|&m| m.index());
+    let d = c.dast;
+    // A name no attribute in the document gives (`name`, `valueName`, ...):
+    // one made to name nothing for another reason (a boolean read as a
+    // number) has its own diagnostic.
+    let given = |name: &str| {
+        crate::dast::NodeId::below(d.len()).any(|n| {
+            d.kind(n) == crate::dast::NodeKind::Element
+                && d.attrs(n).any(|a| {
+                    let kids = d.attr_children(a);
+                    kids.len() == 1
+                        && d.kind(kids[0]) == crate::dast::NodeKind::Text
+                        && d.str(kids[0]).trim() == name
+                })
+        })
+    };
+    macros.into_iter().find_map(|m| {
+        let name = d.macro_path(m).first().map(|&s| d.strings.get(s))?;
+        (!given(name)
+            && c.plans
+                .refs
+                .iter()
+                .any(|p| p.node == m && p.names_nothing()))
+        .then(|| Error::AtNode {
+            mark: m,
+            error: Box::new(Error::UnknownName(c.dast.macro_written(m).to_string())),
+        })
+    })
 }
 
 /// The term of a parameter written as `text` that the load can't analyse:
