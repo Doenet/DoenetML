@@ -122,10 +122,16 @@ fixable difference under step 2. Credit already recorded cannot change.
 
 A snapshot restores under any patch of the minor release that made it.
 `restore_state` and the worker compare the major and minor versions of
-the release in the snapshot against their own, and refuse only a
-different minor release (`otherRelease` becomes "another minor
-release"). Under 0.x, the minor version is the breaking one. The snapshot
+the release in the snapshot against their own, and refuse a different
+minor release or a later patch (`otherRelease` becomes "another minor
+release, or a later patch"). Under 0.x, the minor version is the breaking one. The snapshot
 keeps the full release id, build included, for diagnosis.
+
+Compatibility runs forward only: rollback is not supported (decided by
+the maintainer, 2026-12-30). A core refuses a snapshot made by a later
+patch than its own, as another release. Withdrawing a patch is done by
+releasing a new patch that fixes it, never by going back to an earlier
+build.
 
 An attempt is pinned to its minor release, not its build. A patch
 reaches it at its next load. A new minor release still reaches a student
@@ -195,18 +201,15 @@ Both run before a patch is released, against the patch it follows.
 
 ## Open questions
 
-- **Rolling back.** Does a snapshot made under patch N+1 restore under
-  patch N, if a patch is withdrawn? Most do, since N+1 adds keys and
-  removes none. A document that uses a component N+1 added does not load
-  on N at all.
+None.
 
 ## Migration
 
 1. **The release check.** `restore_state` (`document/state.rs`, its
    `Error::OtherRelease`) and the worker's `snapshotMismatch` and
    `readInitialState` (`doenetml-core/src/cells/bridge/stateReport.ts`)
-   compare major and minor, not the whole id. `build.rs` keeps the full
-   id in the snapshot.
+   compare major and minor, not the whole id, and refuse a later patch.
+   `build.rs` keeps the full id in the snapshot.
 2. **The checks.** The cross-release signature test and the session
    restore test of step 5, against a pinned previous release, in CI for
    release branches.
