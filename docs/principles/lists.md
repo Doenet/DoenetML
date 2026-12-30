@@ -6039,8 +6039,8 @@ expect:
 ```
 
 ```yaml case
-# Pinning: no statement decides what a summaryStatistics does with an item that has no numerical
-# value; both cores leave it out of its statistics, with no diagnostic (`absent`).
+# Pinning: that nothing is said of an item with no numerical value (`absent`), which a summaryStatistics
+# leaves out (summaryStatistics.missing).
 name: a summaryStatistics reads a text among its numbers as a number, and leaves out one that reads as none
 doenetML: <setup><summaryStatistics name="n">72 91 65 <text>88</text></summaryStatistics><summaryStatistics name="a">72 91 65 <text>absent</text></summaryStatistics></setup><p>$n.count $n.sum | $a.count $a.sum</p>
 expect:
@@ -6050,8 +6050,8 @@ expect:
 
 ```yaml case
 # Pinning: no statement decides what an item with no numerical value becomes; both cores keep `abc`
-# in the expression of a sum, a mean, a min, a max and a cumulativeSum, as the math `a b c`, and a
-# summaryStatistics leaves it out of its statistics.
+# in the expression of a sum, a mean, a min, a max and a cumulativeSum, as the math `a b c`. A
+# summaryStatistics leaves it out (summaryStatistics.missing), and that nothing is said of it is pinned too.
 name: a text that reads as no number is kept in a sum's expression, and a summaryStatistics leaves it out
 doenetML: <setup><summaryStatistics name="s"><number>1</number> <text>abc</text></summaryStatistics></setup><p><sum><number>1</number> <text>abc</text></sum> | <mean><number>1</number> <text>abc</text></mean> | <min><number>7</number> <text>abc</text></min> | <max><number>1</number> <text>abc</text></max> | <cumulativeSum><number>1</number> <text>abc</text></cumulativeSum> | $s.count $s.sum $s.mean</p>
 expect:
