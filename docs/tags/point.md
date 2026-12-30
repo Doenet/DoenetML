@@ -2197,7 +2197,7 @@ expectedFailures:
 **Statement.** `<attractToGrid/>` and `<attractTo>` an object move the point onto the grid or the
 object only when it is near: for a grid, within its `xThreshold` and `yThreshold` (0.2 by default)
 of a grid point; for an object, within its `threshold` (0.5 by default) of it. Exactly at a threshold is
-near, and a negative one can't be used (INTERACTION-2.5). Elsewhere the point
+near, a negative one can't be used, and a blank one attracts nothing (INTERACTION-2.5). Elsewhere the point
 stays where it is put, and `$P.constraintUsed` is `false`. With several objects in one `<attractTo>`, the point is
 attracted to the nearest. An attraction applies wherever the point is put, by a drag of it or
 through another point written from it, and again when the object moves, and its attributes may come from other values, as a
