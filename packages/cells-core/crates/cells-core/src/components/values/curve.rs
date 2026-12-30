@@ -1075,7 +1075,8 @@ fn num_outputs(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs, mt: &MathText) -> Resul
 /// what they enter, or written beside a formula they type, whose number
 /// of outputs is theirs to change, is read as not written while it isn't
 /// the formula's count (function.outputs); an `xScale` or a `yScale` read
-/// from what they enter is 1, as unwritten, while it is no number.
+/// from what they enter is 1, as unwritten, while it is no number; a
+/// slope of `throughSlopes` so is as if not given (function.through-slopes).
 fn info_settings_from_input(ctx: &mut PlanCtx<'_, '_>) {
     use crate::diagnostics::{Meanwhile, meanwhile_args};
     if ctx.written_attr_nodes("numOutputs").is_some()
@@ -1087,6 +1088,15 @@ fn info_settings_from_input(ctx: &mut PlanCtx<'_, '_>) {
             "cells-setting-default",
             "`numOutputs` is read from what a reader enters, or beside a formula they enter: while it isn't the formula's count, it is read as not written",
             &meanwhile_args("numOutputs", Meanwhile::Unwritten),
+        );
+    }
+    // A slider that gives only numbers gives no slope that isn't one.
+    if ctx.position_reads_an_input(Some("throughSlopes")) {
+        ctx.info_at_attribute(
+            Some("throughSlopes"),
+            "cells-setting-default",
+            "`throughSlopes` is read from what a reader enters: while a slope there is no number, it is as if it weren't given",
+            &meanwhile_args("throughSlopes", Meanwhile::Unwritten),
         );
     }
     for name in ["xScale", "yScale"] {

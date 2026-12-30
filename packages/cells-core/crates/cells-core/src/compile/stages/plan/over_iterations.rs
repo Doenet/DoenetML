@@ -13,6 +13,38 @@ use crate::compile::*;
 /// declarations: its count is the structural prop, its item the declared
 /// one.
 impl Planning<'_> {
+    /// An info at load at shape `e`'s `vertices` where they read what a
+    /// reader enters (a list input, `vertices="$i"`): while that isn't
+    /// coordinates, the shape isn't drawn (DIAGNOSTICS-2.9, #5180), as its
+    /// type's planner says of vertices written otherwise.
+    fn info_vertices_from_input(&mut self, t: TemplateId, e: ElemId) {
+        let row = self.rd.own_row(t, e);
+        let (node, scope, tag) = (row.node, row.name_scope, row.component_type.tag());
+        let d = self.rd.dast;
+        if node == NodeId::NONE || d.kind(node) != crate::dast::NodeKind::Element {
+            return;
+        }
+        let Some(a) = d.attr(node, "vertices") else {
+            return;
+        };
+        if !self.rd.values_read_an_input(t, scope, d.attr_children(a)) {
+            return;
+        }
+        let mut info = crate::diagnostics::Diagnostic::info(
+            "cells-position-from-input",
+            Some(node),
+            format!(
+                "`vertices` is read from what a reader enters: while that isn't coordinates, this `<{tag}>` isn't drawn"
+            ),
+        );
+        info.args = crate::diagnostics::texts(vec![
+            ("attribute", "vertices".to_string()),
+            ("componentType", tag.to_string()),
+        ]);
+        info.attribute = Some("vertices".to_string());
+        self.ar.report(info);
+    }
+
     /// Shape `e` of template `t`: its count and drag flags, and its item.
     pub(super) fn plan_over_iterations(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
         let internal = || Error::Internal("a shape over a repeat's points names one".into());
@@ -24,6 +56,7 @@ impl Planning<'_> {
         };
         let item_ty = item.ty;
         let source = self.over_iterations_source(t, e)?;
+        self.info_vertices_from_input(t, e);
         // Entries of its own beside those it extends have no iteration.
         let row = self.rd.own_row(t, e);
         if row.extend.is_some() && row.node != NodeId::NONE && self.writes_content(row.node) {

@@ -254,10 +254,9 @@ expectedFailures:
             - 'no info at "vertices=\"$k\""'
     cells:
         ref: "#5779, #5180"
-        reason: "the list of the input's list gives no vertices, and no info at load where a reader could cause it"
+        reason: "the list of the input's list gives no vertices, and no info at load at it"
         fails:
             - "after the load: renders t: vertices"
-            - 'no info at "vertices=\"$i\""'
             - 'no info at "vertices=\"$k\""'
             - "after step 1 (drag): renders t: vertices"
 ```

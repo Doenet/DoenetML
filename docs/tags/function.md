@@ -2247,10 +2247,9 @@ expectedFailures:
             - "after step 2 (typeMath): p shows"
     cells:
         ref: "#5837"
-        reason: "a blank, with no info"
+        reason: "a blank"
         fails:
             - "after the load: p shows"
-            - 'no info at "xScale=\"$mi\""'
             - "after step 2 (typeMath): p shows"
 ```
 
@@ -2307,12 +2306,6 @@ expectedFailures:
             - 'after the load: unexpected info doenet-w0040 at "<function name=\"g\" through=\"(1,2) (3,4)\" throughSlopes=\"$mi 1\"/>"'
             - 'after step 3 (typeMath): unexpected info doenet-w0040 at "<function name=\"f\" through=\"(1,2)\" throughSlopes=\"$mi\"/>"'
             - 'after step 3 (typeMath): unexpected info doenet-w0040 at "<function name=\"g\" through=\"(1,2) (3,4)\" throughSlopes=\"$mi 1\"/>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "throughSlopes=\"$mi\""'
-            - 'no info at "throughSlopes=\"$mi 1\""'
 ```
 
 ### function.points-not-numbers: an entry that isn't a point of numbers is an error, and the others make the function
