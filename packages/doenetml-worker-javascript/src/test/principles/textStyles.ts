@@ -343,19 +343,22 @@ function propsOf(element: Element): Record<string, any> {
     return (element.data?.props as Record<string, any> | undefined) ?? {};
 }
 
-/** The elements from the root to the one drawn for `componentIdx`, through
+/** The elements from the root to the first drawn that `isIt`, through
  * what isn't hidden; `null` if none is drawn. A title an element names by
  * its element's id (`props.title`, a division's, which both cores send
  * apart from its children) is drawn inside that element, as its renderer
  * draws its heading (as `./shows.ts` reads it). */
-function pathTo(flatDast: HeadlessFlatDast, componentIdx: number) {
+function pathTo(
+    flatDast: HeadlessFlatDast,
+    isIt: (element: Element) => boolean,
+) {
     function search(children: HeadlessFlatDastContent[]): Element[] | null {
         for (const child of children) {
             if (typeof child === "string") continue;
             const element = flatDast.elements[child.id] as Element | undefined;
             if (!element || element.type !== "element") continue;
             if (propsOf(element).hidden === true) continue;
-            if (element.data?.id === componentIdx) return [element];
+            if (isIt(element)) return [element];
             const title = propsOf(element).title;
             const titleApart =
                 typeof title === "number" &&
@@ -405,7 +408,25 @@ export function describeTextStyle(
     flatDast: HeadlessFlatDast,
     componentIdx: number,
 ): TextStyle | string | null {
-    const path = pathTo(flatDast, componentIdx);
+    // A graphical object in text is drawn by the JavaScript core through a
+    // math of its own, whose element records the object it was adapted from.
+    return (
+        textStyleOf(flatDast, (element) => element.data?.id === componentIdx) ??
+        textStyleOf(
+            flatDast,
+            (element) =>
+                (element.data as { adapted_from?: number } | undefined)
+                    ?.adapted_from === componentIdx,
+        )
+    );
+}
+
+/** The same, of the first element drawn that `isIt`. */
+export function textStyleOf(
+    flatDast: HeadlessFlatDast,
+    isIt: (element: Element) => boolean,
+): TextStyle | string | null {
+    const path = pathTo(flatDast, isIt);
     if (path === null) return null;
     const target = path[path.length - 1];
     let colors: { textColor: string; textColorDarkMode: string } | "link" =

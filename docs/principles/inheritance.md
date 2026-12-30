@@ -154,6 +154,12 @@ steps:
 ```
 
 ```yaml case
+name: a fixed text isn't drawn as one to click
+doenetML: <text name="t" fixed>a</text> <text name="u">b</text><number name="n">0</number><updateValue target="$n" newValue="$n+1" triggerWhenObjectsClicked="$t $u"/>
+expect: { renders: { t: { clickable: false }, u: { clickable: true } } }
+```
+
+```yaml case
 name: a fixed vector can't be dragged by its arrow, its head or its tail, and is drawn with no part movable
 doenetML: |
     <graph>
@@ -3726,6 +3732,48 @@ expect:
 ```
 
 ```yaml case
+name: a shape is filled with its style's pattern, or the one written on it, as opaque as written, and is described so
+doenetML: |
+    <setup><styleDefinition styleNumber="2" fillStyle="backDiagonal" fillPatternOpacity="0.5"/><function name="f">x</function><function name="h">x^2</function></setup>
+    <graph><polygon name="P" vertices="(0,0) (1,0) (1,1)" filled fillStyle="horizontal" fillPatternOpacity="0.2"/><circle name="C" center="(3,0)" filled styleNumber="2"/><circle name="D" center="(6,0)" filled/><angle name="A" through="(0,0) (1,0) (1,1)" fillStyle="vertical"/><regionBetweenCurveXAxis name="R" function="$f" boundaryValues="0 1" fillStyle="dots"/><regionBetweenCurves name="B" boundaryValues="0 1" fillStyle="diamonds">$f $h</regionBetweenCurves></graph>
+expect:
+    renders:
+        P: { fillPattern: horizontal, fillPatternOpacity: 0.2 }
+        C: { fillPattern: backdiagonal, fillPatternOpacity: 0.5 }
+        D: { fillPattern: solid, fillPatternOpacity: 1 }
+        A: { fillPattern: vertical }
+        R: { fillPattern: dots }
+        B: { fillPattern: diamonds }
+    references:
+        - { ref: $P.styleDescription, value: filled blue with horizontal lines and thick border }
+        - { ref: $C.styleDescription, value: filled red with reverse diagonal lines }
+```
+
+```yaml case
+name: lineWidth and lineStyle written on a function or a parabola draw its curve so, and describe it so
+doenetML: <graph><function name="f" lineWidth="1" lineStyle="dashed">x^2</function><parabola name="p" through="(0,0) (1,1) (2,0)" lineWidth="1" lineStyle="dashed"/></graph>
+expect:
+    renders:
+        f: { kind: curve, style: { lineWidth: 1, lineStyle: dashed } }
+        p: { kind: curve, style: { lineWidth: 1, lineStyle: dashed } }
+    references:
+        - { ref: $f.styleDescription, value: thin dashed blue }
+        - { ref: $p.styleDescription, value: thin dashed blue }
+```
+
+```yaml case
+name: a button is filled in its style's high-contrast color, style 1's with none written
+doenetML: |
+    <setup><styleDefinition styleNumber="3" highContrastColor="#006600"/></setup><number name="n">0</number>
+    <p><updateValue name="a" target="$n" newValue="1"/><updateValue name="b" target="$n" newValue="3" styleNumber="2"/><triggerSet name="c" styleNumber="3"><updateValue target="$n" newValue="2"/></triggerSet></p>
+expect:
+    renders:
+        a: { buttonColor: "#2963FF" }
+        b: { buttonColor: "#D4042D" }
+        c: { buttonColor: "#006600" }
+```
+
+```yaml case
 principle: INHERITANCE-1.9
 name: a line segment is drawn as a line in its style, labeled in the style's text color
 doenetML: |
@@ -3994,6 +4042,35 @@ expect:
         m: { textColor: "#BE5A0E" }
         v: { textColor: black }
         n: { textColor: "#2963FF" }
+```
+
+```yaml case
+name: a graphical object in text is drawn in the text color around it, not its own style's
+doenetML: |
+    <graph><point name="P" styleNumber="2">(1,2)</point></graph><p><point name="A" styleNumber="2"/> <vector name="v" styleNumber="2"/> <line name="l" styleNumber="2"/> <point name="E" extend="$P"/></p>
+    <p styleNumber="3"><point name="B"/> <point name="C" styleNumber="2"/> <point name="F" extend="$P"/></p><group styleNumber="4"><point name="D"/></group><p name="q" styleNumber="4"><list type="point"><point>(4,4)</point> (5,5)</list> $P</p>
+expect:
+    renders:
+        A: { textColor: black, textColorDarkMode: white }
+        v: { textColor: black }
+        l: { textColor: black }
+        E: { textColor: black }
+        B: { textColor: "#BE5A0E" }
+        C: { textColor: "#BE5A0E" }
+        F: { textColor: "#BE5A0E" }
+        D: { textColor: "#644CD6" }
+        q: { values: [{ textColor: "#644CD6" }, { textColor: "#644CD6" }, { textColor: "#644CD6" }] }
+    diagnostics:
+        - { level: info, marks: styleNumber="2" }
+        - { level: info, marks: styleNumber="2" }
+        - { level: info, marks: styleNumber="2" }
+        - { level: info, marks: styleNumber="2" }
+expectedFailures:
+    cells:
+        ref: "#4227"
+        reason: "no text color is sent for a point drawn as text"
+        fails:
+            - 'after the load: renders D: textColor'
 ```
 
 ```yaml case
@@ -7605,6 +7682,13 @@ expect:
         - { ref: $uv.label, value: Add one }
         - { ref: $roll_dice.label, value: roll dice }
         - { ref: $go_now.label, value: go now }
+```
+
+```yaml case
+name: math in a button's label is typeset, and a text isn't
+doenetML: |
+    <number name="n">0</number><updateValue name="a" target="$n" newValue="1"><label>Hi <m>x^2</m></label></updateValue><triggerSet name="b"><label>Hi <math>x/2</math> <text>y</text></label><updateValue target="$n" newValue="1"/></triggerSet>
+expect: { renders: { a: { values: [inline] }, b: { values: [inline, text] } } }
 ```
 
 ```yaml case

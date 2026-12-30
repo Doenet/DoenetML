@@ -286,7 +286,7 @@ it is filled, its value; cleared, it is a blank again. An inline `<choiceInput>`
 until a choice is chosen, and then that choice. `$m.latex` holds the value of each input and
 reference in it. An `<m>` is a value (VALUES-1.5), so a hidden input or math written in it still
 takes part in it (INHERITANCE-1.12): a filled hidden input's value goes in, and an empty one leaves
-a blank. A `<shortDescription>` in the input changes nothing drawn.
+a blank, with no box drawn for it. A `<shortDescription>` in the input changes nothing drawn.
 
 ```yaml case
 name: an empty input is a blank, a filled one its value, and cleared a blank again
@@ -295,6 +295,14 @@ expect: { shows: "x = ＿" }
 steps:
     - { do: typeMath, name: mi, value: "5", expect: { shows: "x = 5" } }
     - { do: typeMath, name: mi, value: "", expect: { shows: "x = ＿" } }
+```
+
+```yaml case
+name: an input is drawn in the math, empty or filled, and a hidden one isn't
+doenetML: <m name="a">x = <mathInput name="mi"/> + <textInput/></m><m name="b">y = <textInput hide prefill="abc"/></m><m name="c">z</m><md name="d"><mrow>a + <mathInput/></mrow><mrow>b</mrow></md>
+expect: { renders: { a: { inputsDrawn: 2 }, b: { inputsDrawn: 0 }, c: { inputsDrawn: 0 }, d: { inputsDrawn: 1 } } }
+steps:
+    - { do: typeMath, name: mi, value: "5", expect: { renders: { a: { inputsDrawn: 2 } } } }
 ```
 
 ```yaml case

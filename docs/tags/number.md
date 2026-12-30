@@ -406,17 +406,23 @@ expect: { shows: "0.000000000007|0.000000000007|7 * 10^(-12)" }
 
 **Statement.** A number is shown as text unless `renderAsMath` is written: then it is typeset as a
 math is, with the same digits. `$n.renderAsMath` is whether it is (PROPERTIES-2.1), `false` by
-default. How the number is typeset isn't checked yet (a format feature, `how a value is typeset`):
-`shows` reads the same digits either way.
+default.
 
 ```yaml case
-name: renderAsMath is a property
-doenetML: <p><number name="a" renderAsMath>pi</number>|<number name="b">pi</number></p>
+name: renderAsMath is a property, and typesets the number
+doenetML: <p name="p"><number name="a" renderAsMath>pi</number>|<number name="b">pi</number></p>
 expect:
     shows: "3.14|3.14"
+    renders: { p: { values: [inline, text] } }
     references:
         - { ref: $a.renderAsMath, value: true }
         - { ref: $b.renderAsMath, value: false }
+expectedFailures:
+    cells:
+        ref: "#5812"
+        reason: "it is drawn as text"
+        fails:
+            - 'after the load: renders p: values'
 ```
 
 ## Properties

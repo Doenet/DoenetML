@@ -758,6 +758,32 @@ steps:
 ```
 
 ```yaml case
+name: a point extending a vertex, in each graph the polygon is drawn in, moves that vertex alone
+principle: [INTERACTION-1.2, REFERENCES-1.4]
+doenetML: |
+    <graph name="g"><point name="A">(0,0)</point><polygon name="pg" vertices="$A (2,0) (1,3)"/><point name="p1" extend="$pg.vertices[1]"/><point name="p2" extend="$pg.vertices[2]"/></graph>
+    <graph><polygon name="q" extend="$g.pg"/><point name="q2" extend="$q.vertices[2]"/><point name="q3" extend="$q.vertices[3]"/></graph>
+expect: { renders: { pg: { vertices: [[0, 0], [2, 0], [1, 3]] }, q2: { coords: [2, 0] } } }
+steps:
+    - { do: drag, name: p1, to: [-1, 1], expect: { renders: { pg: { vertices: [[-1, 1], [2, 0], [1, 3]] }, q: { vertices: [[-1, 1], [2, 0], [1, 3]] }, A: { coords: [-1, 1] } } } }
+    - { do: drag, name: q2, to: [4, 0], expect: { renders: { pg: { vertices: [[-1, 1], [4, 0], [1, 3]] }, p2: { coords: [4, 0] } } } }
+    - { do: drag, name: q3, to: [2, 5], expect: { renders: { pg: { vertices: [[-1, 1], [4, 0], [2, 5]] }, q: { vertices: [[-1, 1], [4, 0], [2, 5]] } } } }
+```
+
+```yaml case
+name: a graph that reads a polygon's or a polyline's vertices draws them, and a drag of one is a drag of that vertex
+principle: [INTERACTION-1.2, INTERACTION-1.4, PROPERTIES-1.1]
+doenetML: |
+    <graph><polygon name="a" vertices="(0,0) (2,0) (1,3)"/><polygon name="r" rigid vertices="(0,0) (2,0) (1,3)"/><polyline name="b" vertices="(0,0) (2,0) (1,3)"/></graph>
+    <graph name="g">$a.vertices</graph><graph name="h">$r.vertices</graph><graph name="i">$b.vertices</graph>
+expect: { renders: { "g/point[3]": { coords: [1, 3] }, "h/point[3]": { coords: [1, 3] }, "i/point[3]": { coords: [1, 3] } } }
+steps:
+    - { do: drag, name: "g/point[2]", to: [4, 0], expect: { renders: { a: { vertices: [[0, 0], [4, 0], [1, 3]] } } } }
+    - { do: drag, name: "h/point[2]", to: [3, 3], expect: { renders: { r: { vertices: [[2, 0], [2, 2], [-1, 1]] }, "h/point[1]": { coords: [2, 0] } } } }
+    - { do: drag, name: "i/point[3]", to: [5, 5], expect: { renders: { b: { vertices: [[0, 0], [2, 0], [5, 5]] } } } }
+```
+
+```yaml case
 name: a whole polygon with vertices from points constrained to a grid moves by where they land
 doenetML: |
     <graph>
@@ -1034,7 +1060,11 @@ refuses the whole drag; `allowRotation="false"` keeps it from turning, so a poly
 `rotationVertex` names instead of its center, and `rotateAround="point"` about the point `rotationCenter` names. A scale stops where the dragged vertex is `minShrink`
 from the center, and vertices written from constrained points make the drag end at the nearest
 allowed move they all accept, or, when there is none, leave it where it was (INTERACTION-1.4). Which vertices of such a polygon are drawn with a
-handle is open (#3804), so the cases drag only its first vertex and check no `verticesMovable`.
+handle is open (#3804), so the cases drag a handle only at its first vertex and check no `verticesMovable`. A
+point extending a vertex (`<point extend="$pg.vertices[2]"/>`) is that vertex (REFERENCES-1.4), whichever it is, and has a
+handle of its own: dragging it moves the polygon as a drag of the vertex would. With neither turning nor scaling allowed,
+a dragged vertex translates the polygon, unless `allowTranslation="false"` keeps it where it is. A point a vertex is written
+from, or the `rotationCenter`, is dragged as any point: the first deforms the polygon, and the second moves no vertex.
 How far a rigid polygon with a vertex held in place turns about that vertex, when its first vertex
 is dragged and it may be translated, is open too (noted on #4142): the angle a turn about its
 center would take, or toward the drop as seen from the held vertex. No case checks it.
@@ -1113,6 +1143,56 @@ steps:
       expect:
           renders:
               pg: { vertices: [[6, 4], [0, 4], [0, 2], [6, -2]] }
+```
+
+```yaml case
+name: a point extending any vertex turns, scales or translates the polygon as its attributes allow
+principle: [INTERACTION-1.4, REFERENCES-1.4]
+doenetML: |
+    <graph name="g">
+      <point name="A">(0,0)</point>
+      <polygon name="r" rigid vertices="$A (2,0) (1,3)"/><point name="r2" extend="$r.vertices[2]"/>
+      <polygon name="s" preserveSimilarity vertices="(0,0) (2,0) (1,3)"/><point name="s2" extend="$s.vertices[2]"/>
+      <polygon name="d" preserveSimilarity allowRotation="false" vertices="(0,0) (2,0) (1,3)"/><point name="d2" extend="$d.vertices[2]"/>
+      <polygon name="t" preserveSimilarity allowRotation="false" allowDilation="false" vertices="(0,0) (2,0) (1,3)"/><point name="t2" extend="$t.vertices[2]"/>
+      <polygon name="n" preserveSimilarity allowTranslation="false" allowRotation="false" allowDilation="false" vertices="(0,0) (2,0) (1,3)"/><point name="n2" extend="$n.vertices[2]"/>
+    </graph>
+    <graph><polygon name="q" extend="$g.r"/><point name="q3" extend="$q.vertices[3]"/></graph>
+expect: { renders: { r: { vertices: [[0, 0], [2, 0], [1, 3]] } } }
+steps:
+    - { do: drag, name: r2, to: [3, 3], expect: { renders: { r: { vertices: [[2, 0], [2, 2], [-1, 1]] }, q: { vertices: [[2, 0], [2, 2], [-1, 1]] }, A: { coords: [2, 0] } } } }
+    - { do: drag, name: q3, to: [1, 5], expect: { renders: { r: { vertices: [[0, 0], [2, 0], [1, 3]] }, q: { vertices: [[0, 0], [2, 0], [1, 3]] } } } }
+    - { do: drag, name: A, to: [-1, 1], expect: { renders: { r: { vertices: [[-1, 1], [2, 0], [1, 3]] } } } }
+    - { do: drag, name: s2, to: [3, 3], expect: { renders: { s: { vertices: [[3, -1], [3, 3], [-3, 1]] } } } }
+    - { do: drag, name: d2, to: [3, -1], expect: { renders: { d: { vertices: [[-1, -1], [3, -1], [1, 5]] } } } }
+    - { do: drag, name: t2, to: [4, 1], expect: { renders: { t: { vertices: [[2, 1], [4, 1], [3, 4]] } } } }
+    - { do: drag, name: n2, to: [4, 1], expect: { renders: { n: { vertices: [[0, 0], [2, 0], [1, 3]] } } } }
+    - { do: drag, name: n, to: [[1, 1], [3, 1], [2, 4]], expect: { renders: { n: { vertices: [[0, 0], [2, 0], [1, 3]] } } } }
+```
+
+```yaml case
+name: a point extending a vertex turns it about the vertex or the point named, and scales no smaller than minShrink; a rotationCenter dragged moves no vertex
+principle: [INTERACTION-1.4, REFERENCES-1.4]
+doenetML: |
+    <graph>
+      <polygon name="v" rigid rotateAround="vertex" rotationVertex="2" vertices="(0,0) (2,0) (2,2)"/><point name="v3" extend="$v.vertices[3]"/>
+      <point name="R">(5,5)</point><polygon name="c" preserveSimilarity rotateAround="point" rotationCenter="$R" vertices="(0,0) (2,0) (2,2)"/><point name="c3" extend="$c.vertices[3]"/>
+      <polygon name="m" preserveSimilarity minShrink="1" vertices="(2,0) (0,2) (-2,0) (0,-2)"/><point name="m2" extend="$m.vertices[2]"/>
+    </graph>
+expect: {}
+steps:
+    - { do: drag, name: v3, to: [6, 0], expect: { renders: { v: { vertices: [[2, 2], [2, 0], [4, 0]] } } } }
+    - { do: drag, name: R, to: [2, 0], expect: { renders: { c: { vertices: [[0, 0], [2, 0], [2, 2]] } } } }
+    - { do: drag, name: c3, to: [6, 0], expect: { renders: { c: { vertices: [[2, 4], [2, 0], [6, 0]] } } } }
+    - { do: drag, name: m2, to: [0, 0.5], expect: { renders: { m: { vertices: [[1, 0], [0, 1], [-1, 0], [0, -1]] } } } }
+    - { do: drag, name: c, to: [[3, 4], [3, 0], [7, 0]], expect: { renders: { c: { vertices: [[3, 4], [3, 0], [7, 0]] } } } }
+    - { do: drag, name: c3, to: [2, 5], expect: { renders: { c: { vertices: [[-2, 1], [2, 1], [2, 5]] } } } }
+expectedFailures:
+    js:
+        ref: "#5796"
+        reason: "it shrinks past minShrink"
+        fails:
+            - 'after step 4 (drag): renders m: vertices is [[0.5,0],[0,0.5],[-0.5,0],[0,-0.5]], expected [[1,0],[0,1],[-1,0],[0,-1]]'
 ```
 
 ```yaml case

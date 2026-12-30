@@ -621,7 +621,8 @@ expectedFailures:
 
 **Rule.** An error is meant to be obvious, so that an author fixes every error before the document
 is used. Each error shows as an error box in the rendered document, where the author wrote its
-cause, not only in the diagnostics list. One error is one error box, so two errors on one tag are two,
+cause, not only in the diagnostics list. The box says the line its error is on, or the first and the
+last of several. One error is one error box, so two errors on one tag are two,
 in the order written. Warnings and infos are in the
 diagnostics list only.
 
@@ -675,6 +676,22 @@ expect:
     shows: "[graph] ⟦e0002⟧ c"
     diagnostics:
         - { level: error, marks: <bogus/>, code: doenet-e0002 }
+```
+
+```yaml case
+name: a box says the line its error is on, or the first and the last
+doenetML: |
+    <p>a</p>
+    <foo name="f"/>
+    <foo name="g">
+    </foo>
+    <graph><graph><foo name="h"/></graph></graph>
+expect:
+    renders: { f: { foundOn: [2, 2] }, g: { foundOn: [3, 4] }, h: { foundOn: [5, 5] } }
+    diagnostics:
+        - { level: error, code: doenet-e0002, marks: '<foo name="f"/>' }
+        - { level: error, code: doenet-e0002, marks: "<foo name=\"g\">\n</foo>" }
+        - { level: error, code: doenet-e0002, marks: '<foo name="h"/>' }
 ```
 
 ```yaml case

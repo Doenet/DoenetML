@@ -45,8 +45,8 @@ of diagnostics.md). Which code a condition gets, and the words of its message, a
 | ---- | ---- | --------- | ----- | --- | ----------- |
 | 24 | exposes the code and arguments a coded error arrived with | open: needs a format feature | `a renders field` | The code and the arguments sent with an error's box: the box's message in the reader's language is drawn from it, and no check reads an error box's message. The document's `displayDigits` with no value leaves the tag made without it now (DIAGNOSTICS-2.8). | internal |
 | 52 | codes the box a `<select>` replaces itself with | open: needs a format feature | `a renders field` | The same for the box a `<select>` in error shows: the box's message in the reader's language is drawn from it, and no check reads an error box's message. | internal |
-| 88 | takes the source location apart instead of only spelling it out | open: needs a format feature | `a renders field` | The line the box says its error is on, "Found on line 2.": no check reads what an error box says. | internal |
-| 116 | says when an error spans more than one line | open: needs a format feature | `a renders field` | The lines the box says its error is on, "Found on lines 2–4.": no check reads what an error box says. | internal |
+| 88 | takes the source location apart instead of only spelling it out | principle case | `DIAGNOSTICS-1.2: a box says the line its error is on, or the first and the last` | The line the box says its error is on. The case has an unknown tag, as the test's error, an attribute with no value, leaves the tag made now (DIAGNOSTICS-2.8). | internal |
+| 116 | says when an error spans more than one line | principle case | `DIAGNOSTICS-1.2: a box says the line its error is on, or the first and the last` | The lines the box says its error is on, for one that spans several. | internal |
 
 ## [`errorsAfterLoad.test.ts`](../../../packages/doenetml-worker-javascript/src/test/diagnostics/errorsAfterLoad.test.ts)
 

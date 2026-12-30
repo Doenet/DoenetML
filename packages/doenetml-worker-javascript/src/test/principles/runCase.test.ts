@@ -2999,7 +2999,7 @@ describe("the cells core's save and reload of an edit not entered", () => {
             args: { text: "hello" },
         });
         const savedState = await core.serializeState();
-        const left = leave ? await enterEdits(core, new Set(["ti"])) : [];
+        const left = leave ? await enterEdits(core, [{ name: "ti" }]) : [];
         const before = await core.getFlatDast();
         const expected = leave ? await core.serializeState() : savedState;
         await core.terminate();

@@ -72,7 +72,8 @@ expect: { renders: { sol: { heading: Solución } } }
 **Statement.** How a host lets a reader open a solution is the host's `solutionDisplayMode`
 (PLACEMENT-1.5's exceptions), which a case sets in its `flags`. With `button`, the default, a
 solution is as `solution.open` states. With `displayed`, every solution is drawn open from the load,
-its content shown, and a reload keeps it so. With `none`, no solution is drawn, so a reader can't
+its content shown, a click
+doesn't close it, and a reload keeps it so. With `none`, no solution is drawn, so a reader can't
 open one, and its content is never shown. How `buttonRequirePermission` asks the host is the
 host's, which a case can't give.
 
@@ -82,7 +83,7 @@ flags: { solutionDisplayMode: button }
 doenetML: <p>q</p><solution name="sol"><p>A</p></solution>
 expect: { shows: q, renders: { sol: { heading: Solution, open: false } } }
 steps:
-    - { do: open, name: sol, expect: { shows: q A, renders: { sol: { open: true } } } }
+    - { do: open, name: sol, expect: { shows: q A, renders: { sol: { open: true, canBeClosed: true } } } }
     - { do: close, name: sol, expect: { shows: q, renders: { sol: { open: false } } } }
 ```
 
@@ -92,7 +93,7 @@ flags: { solutionDisplayMode: displayed }
 doenetML: <p>q</p><solution name="sol"><p>A</p></solution>
 expect:
     shows: q A
-    renders: { sol: { heading: Solution, open: true } }
+    renders: { sol: { heading: Solution, open: true, canBeClosed: false } }
     references:
         - { ref: $sol.open, value: true }
 steps:

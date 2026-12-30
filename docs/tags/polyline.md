@@ -486,6 +486,19 @@ steps:
 ```
 
 ```yaml case
+name: a point extending a vertex, in each graph the polyline is drawn in, moves that vertex alone
+principle: [INTERACTION-1.2, REFERENCES-1.4]
+doenetML: |
+    <graph name="g"><point name="A">(0,0)</point><polyline name="pg" vertices="$A (2,0) (1,3)"/><point name="p1" extend="$pg.vertices[1]"/><point name="p2" extend="$pg.vertices[2]"/></graph>
+    <graph><polyline name="q" extend="$g.pg"/><point name="q2" extend="$q.vertices[2]"/><point name="q3" extend="$q.vertices[3]"/></graph>
+expect: { renders: { pg: { vertices: [[0, 0], [2, 0], [1, 3]] }, q2: { coords: [2, 0] } } }
+steps:
+    - { do: drag, name: p1, to: [-1, 1], expect: { renders: { pg: { vertices: [[-1, 1], [2, 0], [1, 3]] }, q: { vertices: [[-1, 1], [2, 0], [1, 3]] }, A: { coords: [-1, 1] } } } }
+    - { do: drag, name: q2, to: [4, 0], expect: { renders: { pg: { vertices: [[-1, 1], [4, 0], [1, 3]] }, p2: { coords: [4, 0] } } } }
+    - { do: drag, name: q3, to: [2, 5], expect: { renders: { pg: { vertices: [[-1, 1], [4, 0], [2, 5]] }, q: { vertices: [[-1, 1], [4, 0], [2, 5]] } } } }
+```
+
+```yaml case
 name: a whole polyline with vertices from points constrained to a grid moves by where they land
 doenetML: |
     <graph>

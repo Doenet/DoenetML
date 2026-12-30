@@ -1803,6 +1803,32 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a blank entry of a list of points takes no drag, and the entries after it, there and in a collect, are dragged as themselves; once it names a point it is dragged as that
+principle: [VALUES-1.2, LISTS-1.4]
+doenetML: |
+    <list name="s" type="point">(1,2) (3,4)</list><mathInput name="i" prefill="3"/>
+    <graph name="g"><list name="l" type="point">(1,2) $s[$i] (5,6) <point>(7,8)</point></list></graph><graph name="h"><collect componentType="point" from="$l"/></graph><p name="p">$l|$s</p>
+expect: { showsOf: [{ name: p, shows: "(1,2), ＿, (5,6), (7,8)|(1,2), (3,4)" }], diagnostics: &i [{ level: info, marks: "$s[$i]" }] }
+steps:
+    - { do: drag, name: "h/point[4]", to: [-3, -4], expect: { showsOf: [{ name: p, shows: "(1,2), ＿, (5,6), (-3,-4)|(1,2), (3,4)" }], diagnostics: *i } }
+    - { do: drag, name: "g/point[3]", to: [-1, -2], expect: { showsOf: [{ name: p, shows: "(1,2), ＿, (-1,-2), (-3,-4)|(1,2), (3,4)" }], diagnostics: *i } }
+    - { do: drag, name: "g/point[2]", to: [9, 9], expect: { showsOf: [{ name: p, shows: "(1,2), ＿, (-1,-2), (-3,-4)|(1,2), (3,4)" }], diagnostics: *i } }
+    - { do: typeMath, name: i, value: "2", expect: { showsOf: [{ name: p, shows: "(1,2), (3,4), (-1,-2), (-3,-4)|(1,2), (3,4)" }], diagnostics: *i } }
+    - { do: drag, name: "g/point[2]", to: [9, 9], expect: { showsOf: [{ name: p, shows: "(1,2), (9,9), (-1,-2), (-3,-4)|(1,2), (9,9)" }], diagnostics: *i } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info where a reader could leave something missing"
+        fails:
+            - 'after the load: no info at "$s[$i]"'
+            - 'after step 1 (drag): no info at "$s[$i]"'
+            - 'after step 2 (drag): no info at "$s[$i]"'
+            - 'after step 3 (drag): no info at "$s[$i]"'
+            - 'after step 4 (typeMath): no info at "$s[$i]"'
+            - 'after step 5 (drag): no info at "$s[$i]"'
+```
+
+```yaml case
 name: a list of vectors holds a missing vector as a blank entry
 principle: LISTS-1.2
 doenetML: |
