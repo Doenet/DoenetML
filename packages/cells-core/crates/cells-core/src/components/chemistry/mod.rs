@@ -158,6 +158,43 @@ pub(crate) fn warn_content_ignored(ctx: &mut PlanCtx<'_, '_>, tag: &str) {
     );
 }
 
+/// The charge of what a child of a compound names, where the DoenetML
+/// gives it: an atom or an ion written there, or named by a reference,
+/// with a literal `symbol` or `atomicNumber` and, for an ion, a literal
+/// `charge` or none (the element's common ion's, else 0). None where it
+/// is decided otherwise.
+pub(crate) fn static_charge(ctx: &mut PlanCtx<'_, '_>, piece: &ListPiece) -> Option<f64> {
+    let p = match piece {
+        ListPiece::Reference(p) | ListPiece::Element(p) => *p,
+        ListPiece::Text(_) | ListPiece::Math(_) => return None,
+    };
+    let ty = ctx.reference_type(p).ok().flatten()?;
+    if !ctx.ref_written_alone(p) {
+        return None;
+    }
+    let number = match ctx.ref_attr_written(p, "symbol")? {
+        Some(symbol) => crate::sym::chemistry::number_of_symbol(&symbol),
+        None => ctx
+            .ref_attr_written(p, "atomicNumber")??
+            .trim()
+            .parse()
+            .ok()?,
+    };
+    let element = crate::sym::chemistry::element(number)?;
+    let common = || {
+        let c = element.charge_of_common_ion;
+        if c.is_nan() { 0.0 } else { c }
+    };
+    match ty {
+        ComponentType::Atom => Some(common()),
+        ComponentType::Ion => match ctx.ref_attr_written(p, "charge")? {
+            Some(charge) => charge.trim().parse().ok(),
+            None => Some(common()),
+        },
+        _ => None,
+    }
+}
+
 /// What a child of an ion or a compound names: an atom or an ion (by a
 /// reference, or written there), with its atomic number and, for an ion,
 /// its charge; `None` for anything else.

@@ -34,7 +34,8 @@ spec! {
             "same.text" = "[Invalid Ionic Compound]",
             "same.latex" = r"[\text{Invalid Ionic Compound}]",
         }
-        diagnostics["doenet-w0053"]
+        // Two cations are a warning too (ionicCompound.md, #5529).
+        diagnostics["doenet-w0053", "cells-no-ionic-compound"]
     }
 
     case "it follows its ions' charges" {

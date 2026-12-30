@@ -154,13 +154,6 @@ expect:
     diagnostics:
         - { level: warning, marks: '<ionicCompound name="a">$Li$Ca</ionicCompound>' }
         - { level: warning, marks: '<ionicCompound name="b">$Li<ion symbol="He"/></ionicCompound>' }
-expectedFailures:
-    cells:
-        ref: "#5529"
-        reason: "no warning at two ions that make no compound"
-        fails:
-            - 'after the load: no warning at "<ionicCompound name=\"a\">'
-            - 'after the load: no warning at "<ionicCompound name=\"b\">'
 ```
 
 ```yaml case
@@ -173,12 +166,11 @@ expect:
     diagnostics: [{ level: warning, marks: '<ionicCompound name="a"><atom symbol="Li"/><atom symbol="Ca"/></ionicCompound>' }]
 expectedFailures:
     cells:
-        ref: "#5529, #5573"
-        reason: "the words are in English, with no warning"
+        ref: "#5573"
+        reason: "the words are in English"
         fails:
             - 'p shows'
             - 'q shows'
-            - 'no warning at "<ionicCompound name=\"a\"><atom symbol=\"Li\"/><atom symbol=\"Ca\"/></ionicCompound>"'
 ```
 
 ```yaml case
