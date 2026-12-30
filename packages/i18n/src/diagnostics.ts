@@ -605,6 +605,7 @@ export const CELLS_DIAGNOSTIC_CODES = {
     "cells-atom-passed-over": "ion-atom-passed-over",
     "cells-no-element": "chemical-element-none-named",
     "cells-no-ionic-compound": "ionic-compound-charges-same-sign",
+    "cells-orbital-not-a-box": "orbital-diagram-entry-not-a-box",
 } as const satisfies Record<`cells-${string}`, MessageKey>;
 
 /** Every code with a message: the registry's and the cells core's own. */

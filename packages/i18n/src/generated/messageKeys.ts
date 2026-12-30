@@ -1000,6 +1000,7 @@ export type MessageKey =
     | "chemical-element-none-named"
     | "ion-atom-passed-over"
     | "ionic-compound-charges-same-sign"
+    | "orbital-diagram-entry-not-a-box"
     | "editor-update-viewer"
     | "editor-update-viewer-title"
     | "editor-variant"
@@ -2081,6 +2082,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "chemical-element-none-named",
     "ion-atom-passed-over",
     "ionic-compound-charges-same-sign",
+    "orbital-diagram-entry-not-a-box",
     "editor-update-viewer",
     "editor-update-viewer-title",
     "editor-variant",

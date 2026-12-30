@@ -100,11 +100,6 @@ expectedFailures:
         reason: "no warning at the labels"
         fails:
             - 'after the load: no warning at "prefillLabel=\"1s 2s\""'
-    cells:
-        ref: "#5531"
-        reason: "no warning at the labels"
-        fails:
-            - 'after the load: no warning at "prefillLabel=\"1s 2s\""'
 ```
 
 ```yaml case

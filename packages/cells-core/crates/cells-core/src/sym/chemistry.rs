@@ -520,17 +520,7 @@ pub(crate) fn diagram_rows(text: &str) -> Option<Vec<(String, Vec<String>)>> {
 /// the rows in order.
 pub(crate) fn diagram_of_sugar(pieces: &[String], labels: Option<&str>) -> String {
     let labels: Vec<&str> = labels.unwrap_or("").split_whitespace().collect();
-    let box_of = |entry: &str| -> String {
-        let factors: String = entry
-            .chars()
-            .filter(|c| !c.is_whitespace() && *c != '*')
-            .collect();
-        if factors.chars().all(|c| matches!(c, 'u' | 'U' | 'd' | 'D')) {
-            factors.to_uppercase()
-        } else {
-            String::new()
-        }
-    };
+    let box_of = |entry: &str| sugar_box(entry).unwrap_or_default();
     let rows: Vec<String> = pieces
         .iter()
         .enumerate()
@@ -548,6 +538,36 @@ pub(crate) fn diagram_of_sugar(pieces: &[String], labels: Option<&str>) -> Strin
         return empty_diagram();
     }
     format!("[{}]", rows.join(","))
+}
+
+/// The arrows of one entry of a row written as sugar: `u`, `d`, `ud` or
+/// `du` (a product of them, `u d`, `u*d`, in any case), or none for `e`
+/// or nothing; None for an entry that is no box (`x`, `uu`, `ue`), which
+/// is drawn empty (orbitalDiagram.not-a-box, #5531).
+pub(crate) fn sugar_box(entry: &str) -> Option<String> {
+    let factors: String = entry
+        .chars()
+        .filter(|c| !c.is_whitespace() && *c != '*')
+        .collect::<String>()
+        .to_uppercase();
+    match factors.as_str() {
+        "" | "E" => Some(String::new()),
+        "U" | "D" | "UD" | "DU" => Some(factors),
+        _ => None,
+    }
+}
+
+/// Whether a row written as sugar holds an entry that is no box
+/// ([`sugar_box`]).
+pub(crate) fn sugar_has_no_box(pieces: &[String]) -> bool {
+    pieces.iter().any(|piece| {
+        let piece = piece.trim();
+        let inner = piece
+            .strip_prefix('(')
+            .and_then(|p| p.strip_suffix(')'))
+            .unwrap_or(piece);
+        inner.split(',').any(|entry| sugar_box(entry).is_none())
+    })
 }
 
 /// Text written as rows of a diagram, split into one piece per row: at

@@ -4612,3 +4612,7 @@ ion-atom-passed-over =
 # $componentType is `ionicCompound`.
 ionic-compound-charges-same-sign =
     These two make no ionic compound: it takes a positive ion and a negative one, so it is shown as invalid.
+
+# $componentType is `orbitalDiagram`.
+orbital-diagram-entry-not-a-box =
+    An entry of this diagram is no box: a box is `u`, `d`, `ud`, `du`, or `e` or nothing for an empty one. It is drawn empty.

@@ -85,11 +85,6 @@ expectedFailures:
         reason: "no warning at labels"
         fails:
             - 'after the load: no warning at "labels=\"1s 2s\""'
-    cells:
-        ref: "#5531"
-        reason: "no warning at labels"
-        fails:
-            - 'after the load: no warning at "labels=\"1s 2s\""'
 ```
 
 ### orbitalDiagram.not-a-box: an entry that is no box is an empty one, with a warning
@@ -112,11 +107,6 @@ expectedFailures:
         reason: "no warning at the entry that is no box"
         fails:
             - 'after the load: no warning at "<orbitalDiagram name=\"o\">'
-    cells:
-        ref: "#5531"
-        reason: "no warning at the entry that is no box"
-        fails:
-            - 'after the load: no warning at "<orbitalDiagram name=\"o\">'
 ```
 
 ```yaml case
@@ -132,13 +122,6 @@ expect:
         - { level: warning, marks: '<orbitalDiagram name="b">(ue, d)</orbitalDiagram>' }
 expectedFailures:
     js:
-        ref: "#5531"
-        reason: "uu is two arrows, and neither entry has a warning"
-        fails:
-            - "after the load: renders o: orbitals"
-            - 'after the load: no warning at "<orbitalDiagram name=\"o\">'
-            - 'after the load: no warning at "<orbitalDiagram name=\"b\">'
-    cells:
         ref: "#5531"
         reason: "uu is two arrows, and neither entry has a warning"
         fails:
@@ -169,13 +152,6 @@ expect:
                 - { label: 1s, boxes: [UD] }
                 - { label: 2s, boxes: [UD] }
                 - { label: 2p, boxes: [U, U, U] }
-expectedFailures:
-    cells:
-        ref: "#5532"
-        reason: "a diagram that holds an atom's is refused"
-        fails:
-            - "after the load: renders b: it"
-            - 'after the load: unexpected error cells-unsupported at "<orbitalDiagram name=\"b\">'
 ```
 
 ```yaml case

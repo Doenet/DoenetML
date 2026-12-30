@@ -571,11 +571,7 @@ fn an_unread_attribute_boxes_nothing_and_plans_once() {
     assert_eq!(plans, 1);
     let mut codes: Vec<_> = errors(&list).iter().map(|d| d.code).collect();
     codes.sort();
-    assert_eq!(
-        codes,
-        ["cells-banned", "doenet-e0004"],
-        "{list:?}"
-    );
+    assert_eq!(codes, ["cells-banned", "doenet-e0004"], "{list:?}");
     let doc = load(src).unwrap();
     assert_eq!(
         doc.component_type(doc.resolve_path("g").unwrap()),

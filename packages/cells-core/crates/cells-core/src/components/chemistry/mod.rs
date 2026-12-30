@@ -197,6 +197,27 @@ pub(crate) fn static_charge(ctx: &mut PlanCtx<'_, '_>, piece: &ListPiece) -> Opt
     }
 }
 
+/// A label past the last of `rows` rows of a diagram, in `attr`
+/// (`labels`, `prefillLabel`): it does nothing, a warning at the attribute
+/// (orbitalDiagram.labels, #5531). With nothing written a diagram has one
+/// row.
+pub(crate) fn warn_labels_past_rows(
+    ctx: &mut PlanCtx<'_, '_>,
+    attr: &str,
+    labels: Option<&str>,
+    rows: usize,
+) {
+    let n = labels.map_or(0, |l| l.split_whitespace().count());
+    if n > rows.max(1) {
+        ctx.warn_at_attribute(
+            attr,
+            crate::diagnostics::IGNORED,
+            &format!("`{attr}` names {n} rows, but the diagram has {}: a label past the last row does nothing.", rows.max(1)),
+            &crate::diagnostics::past_the(attr, rows.max(1)),
+        );
+    }
+}
+
 /// What a child of an ion or a compound names: an atom or an ion (by a
 /// reference, or written there), with its atomic number and, for an ion,
 /// its charge; `None` for anything else.

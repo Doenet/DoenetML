@@ -184,6 +184,12 @@ fn unsupported_prefill() -> crate::error::Error {
 fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let rows = prefilled(ctx, &attrs)?;
+    super::warn_labels_past_rows(
+        ctx,
+        "prefillLabel",
+        attrs.prefillLabel.as_deref(),
+        rows.len(),
+    );
     let mut cells = Vec::with_capacity(GRID);
     for r in 0..MAX_ROWS {
         let at = |j: usize| GivenId::Attr(attr::prefill, (r * ROW_CELLS + j) as u32);
