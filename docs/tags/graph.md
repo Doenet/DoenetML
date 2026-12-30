@@ -6470,7 +6470,7 @@ expectedFailures:
 does without it: at the points of the field's lattice, fewer of them past `maxMarks`, each with its function's slope or
 along its vector there, and none where the function has no value (slopeField.marks,
 slopeField.lattice, vectorField.arrows). They are in the field's line color and width, an arrow's width
-rounded to a whole pixel, as a vector's is.
+rounded to a whole pixel, as a vector's is. An arrow under 2 pixels long isn't drawn.
 
 PreFigure has a length of its own for a slope field's marks, from how far apart they are, and draws every
 field's marks as solid lines that nothing shows through. So `markLength` in a slope field, and a
@@ -6542,11 +6542,13 @@ expect:
 ```
 
 ```yaml case
+# Pinning: the arrow at 0.5, of 1.2 pixels, isn't drawn: both cores have PreFigure draw it, which leaves out one
+# under 2.
 name: a vector field's longest arrow is markLength pixels long, and with normalize every one is
 principle: vectorField.arrows
 doenetML: |
     <graph name="g" renderer="prefigure">
-        <vectorField>(x, 0)</vectorField><vectorField markLength="50">(3, 4)</vectorField>
+        <vectorField dx="0.5">(x, 0)</vectorField><vectorField markLength="50">(3, 4)</vectorField>
         <vectorField><function variables="s t">(t, 0)</function></vectorField>
         <vectorField normalize markLength="10">(3y, 4y)</vectorField>
     </graph>
@@ -6555,7 +6557,7 @@ expect:
         g:
             kind: prefigure
             draws:
-                - { kind: vectorField, marks: [[10, 1, [24, 0]], [-5, 1, [-12, 0]], [0, 1, null], [2.5, 1, null]] }
+                - { kind: vectorField, marks: [[10, 1, [24, 0]], [-5, 1, [-12, 0]], [1, 1, [2.4, 0]], [0.5, 1, null], [0, 1, null]] }
                 - { kind: vectorField, marks: [[0, 0, [30, 40]], [-3, 7, [30, 40]]] }
                 - { kind: vectorField, marks: [[1, 5, [12, 0]]] }
                 - { kind: vectorField, marks: [[2, 1, [6, 8]], [2, -9, [-6, -8]], [2, 0, null]] }
