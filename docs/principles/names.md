@@ -3449,7 +3449,7 @@ renders (DIAGNOSTICS-2.5). What a reference reads:
 
 An object's own label is not its content, nor part of its value. So a label may read its object, bare
 or inside a child the label takes, such as an `<em>`: a point shows its coordinates there, a line its
-equation, and a circle, which has nothing to show there, is a blank with a warning (VALUES-1.4). It
+equation, and a circle, which has no value to show there, is an error, with a blank (VALUES-1.4). It
 may also read an extend of the object, a group that holds the object alone, which stands for it
 (LISTS-2.4), and a paragraph or another container that shows an extend. Inside a
 child the label doesn't take, such as a `<section>`, a reference to the object is an error; whether as
@@ -3490,7 +3490,8 @@ keeps one mistake from stopping the document.
 
 **Related.** DIAGNOSTICS-2.5, NAMES-1.5, CHOICES-2.7, LISTS-1.2.
 
-**Status.** Known violations: #3071 (a cycle that appears only after an update, or a sixth
+**Status.** Known violations: #3311 (the cells core: a circle read in its own label is a warning),
+#3071 (a cycle that appears only after an update, or a sixth
 independent one at load, stops the document), #2854 (`disabled` and `styleNumber` cycles report one
 of two; an index into an extend of a `<module>`, and a copy of a `<callAction>` with its label, run
 away), #2699 (a property reference leading back to a list is found only as the document runs), #3233
@@ -5943,7 +5944,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a line in its own label, bare, in an em or by an extend, is its equation, and follows it; a circle there is a blank, with a warning
+name: a line in its own label, bare, in an em or by an extend, is its equation, and follows it; a circle there is an error, with a blank
 principle: [VALUES-1.4, REFERENCES-2.2]
 doenetML: |
     <graph>
@@ -5961,36 +5962,36 @@ expect:
         n: { label: "\\(0 = -2 x + y\\)" }
         c: { label: "＿" }
         d: { label: "a ＿" }
-    diagnostics: [{ level: warning, marks: $c }, { level: warning, marks: $d2 }]
+    diagnostics: [{ level: error, marks: $c }, { level: error, marks: $d2 }]
 expectedFailures:
     js:
         ref: "#5186, #5187"
         reason: "each line and circle in its own label is a cycle, and the label is empty"
         fails:
             - 'after the load: renders l: label'
+            - 'after the load: renders m: it'
             - 'after the load: renders n: it'
             - 'after the load: renders c: label'
-            - 'after the load: no warning at "$c"'
-            - 'after the load: no warning at "$d2"'
-            - 'after the load: unexpected error doenet-e0005 at "$m"'
-            - 'after the load: unexpected error doenet-e0005 at "$n2"'
-            - 'after the load: unexpected error doenet-e0005 at "$d2"'
-            - 'after the load: unexpected error doenet-e0005 at "$l"'
-            - 'after the load: unexpected error doenet-e0005 at "$c"'
-            - 'after the load: renders m: it'
             - 'after the load: renders d: it'
+            - 'unexpected error doenet-e0005 at "$m"'
+            - 'unexpected error doenet-e0005 at "$n2"'
+            - 'unexpected error doenet-e0005 at "$l"'
     cells:
-        ref: "#5187"
-        reason: "a line in a label is a blank with a warning, not its equation"
+        ref: "#3311, #5187"
+        reason: "a warning, with no error box; a line in a label is a blank with a warning, not its equation"
         fails:
             - 'after the load: renders l: label'
+            - 'after the load: renders m: label'
             - 'after the load: renders n: label'
             - 'after the load: renders c: label'
-            - 'after the load: unexpected warning doenet-w0203 at "$l"'
-            - 'after the load: unexpected warning doenet-w0203 at "$m"'
-            - 'after the load: unexpected warning doenet-w0203 at "$n2"'
-            - 'after the load: renders m: label'
             - 'after the load: renders d: label'
+            - 'no error at "$c"'
+            - 'no error at "$d2"'
+            - 'unexpected warning doenet-w0203 at "$l"'
+            - 'unexpected warning doenet-w0203 at "$m"'
+            - 'unexpected warning doenet-w0203 at "$n2"'
+            - 'unexpected warning doenet-w0203 at "$c"'
+            - 'unexpected warning doenet-w0203 at "$d2"'
 ```
 
 ```yaml case

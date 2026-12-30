@@ -492,6 +492,10 @@ once it has any of these it is no longer the bare form.
 - A reference in error: a tag of one component is made without it and shows `＿`, then its error
   box, where the bare form is the box alone; a `<group>` or `<list>` holds nothing
   (DIAGNOSTICS-2.7).
+- Among the items of a list or an operator, `$a$b` is one item, and
+  `<number extend="$a"/><number extend="$b"/>` two: where a value is read, a reference acts as the
+  value written there (VALUES-1.1), so it joins what it touches, and a tag is an item of its own
+  (LISTS-1.6). In a `<math>`, which splits nothing, the two agree.
 
 **Why.** Authors write `$x` all the time; it must mean the one thing they can also write out.
 
@@ -604,6 +608,36 @@ doenetML: |
 expect: { shows: "ab ab ab abab aa" }
 ```
 
+```yaml case
+name: in a list or an operator, references with nothing between them are one item, and their extends two; in a math the two agree
+principle: LISTS-1.6
+doenetML: |
+    <setup><number name="a">3</number><number name="b">5</number><text name="t">hi</text><text name="u">yo</text></setup>
+    <p name="p"><list>$a$b</list>|<list><number extend="$a"/><number extend="$b"/></list></p>
+    <p name="q"><sum>$a$b</sum>|<sum><number extend="$a"/><number extend="$b"/></sum></p>
+    <p name="r"><list type="text">$t$u</list>|<list type="text"><text extend="$t"/><text extend="$u"/></list></p>
+    <p name="s"><math>$a$b</math>|<math><number extend="$a"/><number extend="$b"/></math>|<text>$t$u</text>|<text><text extend="$t"/><text extend="$u"/></text></p>
+expect:
+    showsOf:
+        - { name: p, shows: "15|3, 5" }
+        - { name: q, shows: "15|8" }
+        - { name: r, shows: "hiyo|hi, yo" }
+        - { name: s, shows: "3 5|3 5|hiyo|hiyo" }
+expectedFailures:
+    js:
+        ref: "#5717"
+        reason: "each reference is an operand of its own"
+        fails:
+            - 'after the load: q shows'
+    cells:
+        ref: "#4885, #5718"
+        reason: "each reference is an item of its own"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+            - 'after the load: r shows'
+```
+
 ### REFERENCES-2.1: `$x` and `<T extend="$x"/>` agree on every property
 
 **Rule.** The two forms are built the same way, so they agree on every property and behave the
@@ -615,6 +649,9 @@ before and after the source is hidden.
 |---|---|
 | `<math name="m">x</math><p><math>$m+1</math> <math><math extend="$m"/>+1</math></p>` | shows `x x + 1 x + 1` |
 | `<number name="n" displayDigits="2">3.14159</number><p>$n <number extend="$n"/></p>` | shows `3.1 3.1 3.1` |
+
+**Exceptions.** Among the items of a list or an operator, a reference joins what it touches and a
+tag is an item of its own: LISTS-1.6, REFERENCES-1.2.
 
 **Related.** REFERENCES-1.2, INHERITANCE-2.4.
 
@@ -5789,7 +5826,7 @@ allowed pairs:
   naming the property meant (`$l.slope`, `<text>$l.equation</text>`): `<text extend="$l"/>` and
   `<number extend="$l"/>` are errors. In a text's content and in a label, a line is its equation
   (`<text>$l</text>` shows `0 = -x + y`), as a point there is its coordinates. A component with no
-  value to show there, such as a circle, is a blank, with a warning (VALUES-1.4);
+  value to show there, such as a circle, is an error, with a blank there (VALUES-1.4);
 - **an `<angle>`** is a math: read as math's pairs allow, and made only from a math, number or text
   (a text as math); from a math that is not a measure it is missing;
 - **a `<polygon>` from the other kinds of polygon,** a `<rectangle>`, a `<triangle>` or a
@@ -5860,7 +5897,7 @@ The tag made is linked both ways where the conversion can run backward (REFERENC
 | `<select name="s" numToSelect="2"><option><math>1</math></option><option><math>2</math></option></select><math extend="$s"/>` | shows `1, 2`, then an error box; an error at the `<math>` |
 | `<setup><line name="l1" through="(0,0) (1,1)"/><line name="l2" through="(0,1) (1,0)"/></setup><intersection name="i">$l1 $l2</intersection><point extend="$i"/>` | shows `(0.5, 0.5)`, then an error box; an error at the `<point>` |
 | `<setup><line name="l" through="(0,0) (1,1)"/></setup><p><text>$l</text></p>` | shows `0 = -x + y` |
-| `<setup><circle name="c"/></setup><p><text>$c</text></p>` | shows `＿`, with a warning at `$c` (today `w0203`) |
+| `<setup><circle name="c"/></setup><p><text>$c</text></p>` | shows `＿` and an error box; an error at `$c` |
 | `<setup><line name="l" through="(0,0) (1,1)"/></setup><number extend="$l"/>` | shows an error box; an error at the `<number>` |
 | `<graph><rectangle name="r" vertices="(0,0) (2,3)"/><polygon name="p" extend="$r"/></graph>` | a polygon with the rectangle's vertices, (0, 0), (2, 0), (2, 3), (0, 3) |
 | `<graph><polygon name="p" vertices="(0,0) (2,0) (2,3) (0,3)"/><rectangle extend="$p"/></graph>` | the graph is drawn with the polygon, then an error box; an error at the `<rectangle>` |
@@ -6091,20 +6128,27 @@ expect:
 ```
 
 ```yaml case
-name: in a text's content, a component with no value to show there is a blank with a warning
+name: in a text's content, a component with no value to show there is an error, with a blank there
 doenetML: <setup><circle name="c"/></setup><p><text>$c</text></p>
 expect:
-    shows: ＿
+    shows: "＿ ⟦⟧"
     diagnostics:
-        - { level: warning, marks: $c, code: doenet-w0203 }
+        - { level: error, marks: $c }
 expectedFailures:
     js:
-        ref: "#5187"
-        reason: "nothing is shown, and the warning is at the text"
+        ref: "#3311, #5187"
+        reason: "a warning, with no error box; nothing is shown, and the warning is at the text"
         fails:
             - 'after the load: shows'
-            - 'after the load: no warning at "$c"'
-            - 'after the load: unexpected warning doenet-w0107 at "<text>$c</text>"'
+            - 'no error at "$c"'
+            - 'unexpected warning doenet-w0107 at "<text>$c</text>"'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "$c"'
+            - 'unexpected warning doenet-w0203 at "$c"'
 ```
 
 ```yaml case
@@ -8790,28 +8834,30 @@ expect:
 ```
 
 ```yaml case
-name: a line in a text's content is its equation as text, and follows the line; a circle there is a blank, with a warning
+name: a line in a text's content is its equation as text, and follows the line; a circle there is an error, with a blank
 principle: VALUES-1.4
 doenetML: |
     <graph><line name="l" through="(0,0) (1,1)"/><circle name="c"/></graph><p name="p"><text>$l</text>|<text name="t">the line $l</text>|$t.text|<text>$c</text></p>
 expect:
-    showsOf: [{ name: p, shows: "0 = -x + y|the line 0 = -x + y|the line 0 = -x + y|＿" }]
-    diagnostics: [{ level: warning, marks: $c }]
+    showsOf: [{ name: p, shows: "0 = -x + y|the line 0 = -x + y|the line 0 = -x + y|＿ ⟦⟧" }]
+    diagnostics: [{ level: error, marks: $c }]
 expectedFailures:
     js:
-        ref: "#5187"
-        reason: "the line is a blank with a warning, and the circle is nothing, with the warning at the text"
+        ref: "#3311, #5187"
+        reason: "a warning, with no error box; the line is a blank with a warning, and the circle is nothing, with the warning at the text"
         fails:
             - 'after the load: p shows'
-            - 'after the load: no warning at "$c"'
-            - 'after the load: unexpected warning doenet-w0203 at "$l"'
-            - 'after the load: unexpected warning doenet-w0107 at "<text>$c</text>"'
+            - 'no error at "$c"'
+            - 'unexpected warning doenet-w0203 at "$l"'
+            - 'unexpected warning doenet-w0107 at "<text>$c</text>"'
     cells:
-        ref: "#5187"
-        reason: "the line is a blank with a warning"
+        ref: "#3311, #5187"
+        reason: "a warning, with no error box; the line is a blank with a warning"
         fails:
             - 'after the load: p shows'
-            - 'after the load: unexpected warning doenet-w0203 at "$l"'
+            - 'no error at "$c"'
+            - 'unexpected warning doenet-w0203 at "$l"'
+            - 'unexpected warning doenet-w0203 at "$c"'
 ```
 
 ```yaml case
