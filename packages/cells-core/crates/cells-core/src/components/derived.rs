@@ -887,6 +887,46 @@ pub(crate) const DERIVED: &[Derived] = &[
         echo: None,
         up: None,
     },
+    // A `<selectFromSequence>` that picks one stands for what it shows, a
+    // number: its text, LaTeX and math are that number's (CHOICES-1.8,
+    // #5224). One of several picks has none (a collection's).
+    Derived {
+        of: &[ComponentType::SelectFromSequence],
+        name: "text",
+        spec: OpSpec::Sym(SymKind::MathText {
+            latex: false,
+            number: true,
+            rounded: false,
+            plain: false,
+        }),
+        args: NUMBER_SHOWN_NEVER_BLANK,
+        echo: None,
+        up: None,
+    },
+    Derived {
+        of: &[ComponentType::SelectFromSequence],
+        name: "latex",
+        spec: OpSpec::Sym(SymKind::MathText {
+            latex: true,
+            number: true,
+            rounded: false,
+            plain: false,
+        }),
+        args: NUMBER_SHOWN_NEVER_BLANK,
+        echo: None,
+        up: None,
+    },
+    Derived {
+        of: &[ComponentType::SelectFromSequence],
+        name: "math",
+        spec: OpSpec::Sym(SymKind::NumberAsMath {
+            writes: false,
+            symbolic: false,
+        }),
+        args: &["value"],
+        echo: None,
+        up: None,
+    },
     // An operator's value shown as a `<math>`'s (or a `<number>`'s) is,
     // and a math one's number, whether it is one, and its entries' count.
     Derived {

@@ -7645,6 +7645,43 @@ impl<'a> SourceReader<'a> {
                                 // A selection that picks one is no collection
                                 // and has no count (CHOICES-1.8).
                                 let uncounted = own == "numItems" && self.selects_one(cur_t, e);
+                                // The text, LaTeX and math of a selection's
+                                // number are that one number's: none where it
+                                // picks several, or picks no number (#5224).
+                                let shown = || {
+                                    let el = &self.outlined(cur_t).elems[e.index()];
+                                    let node = el.node;
+                                    // An extend not yet resolved is judged once
+                                    // it is.
+                                    let unresolved = el.extend.is_none()
+                                        && node != NodeId::NONE
+                                        && ["extend", "copy", "copyWithState"]
+                                            .iter()
+                                            .any(|a| self.dast.attr_peek(node, a).is_some());
+                                    // Its kind is its source's, through
+                                    // extends.
+                                    let source = || {
+                                        let (mut st, mut se) = (cur_t, e);
+                                        for _ in 0..8 {
+                                            let Some(p) =
+                                                self.outlined(st).elems[se.index()].extend
+                                            else {
+                                                break;
+                                            };
+                                            (st, se) = self.static_target(ar, st, p)?;
+                                        }
+                                        Some(self.outlined(st).elems[se.index()].node)
+                                            .filter(|&n| n != NodeId::NONE)
+                                    };
+                                    matches!(own, "text" | "latex" | "math")
+                                        && component_type.shows_its_one_number()
+                                        && !unresolved
+                                        && (!self.makes_one_value(ar, cur_t, e, 0)
+                                            || source().is_none_or(|n| {
+                                                self.own_entry_kind(component_type, n)
+                                                    != Some(crate::components::EntryKind::Number)
+                                            }))
+                                };
                                 // An attribute the core reads is no property
                                 // (LISTS-2.3).
                                 let unnamed = || {
@@ -7661,7 +7698,11 @@ impl<'a> SourceReader<'a> {
                                 // (LISTS-2.3, #3850).
                                 let for_entries =
                                     || own == "styleNumber" && component_type.gathers_components();
-                                !(uncounted || unnamed() || of_no_list() || for_entries())
+                                !(uncounted
+                                    || unnamed()
+                                    || of_no_list()
+                                    || for_entries()
+                                    || shown())
                             });
                             let Some(sel) = sel else {
                                 // What some branch lacks names nothing

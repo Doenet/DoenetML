@@ -3512,6 +3512,11 @@ impl<'a> PlanCtx<'_, 'a> {
         };
         let tag = giver.row.component_type.tag();
         let node = giver.case.unwrap_or(giver.row.node);
+        // What is inside a constraint is only where to go, never drawn: no
+        // dragging applies to it (point.constraints, #5222).
+        if in_constraint(rd.dast, node, self.node()) {
+            return Ok(own);
+        }
         match rd.attr_text(giver.attr) {
             Some(_) => Ok(Source::constant(if rd.attr_flag(node, "draggable") {
                 1.0
@@ -10324,3 +10329,33 @@ const EXTEND_SHAPE_ATTRS: [&str; 6] = [
     "parMin",
     "parMax",
 ];
+
+/// Whether `target` is inside a constraint (an `<attractTo>`, a
+/// `<constrainTo>`, ...) written within `from`.
+fn in_constraint(d: &crate::dast::Dast, from: NodeId, target: NodeId) -> bool {
+    fn holds(d: &crate::dast::Dast, n: NodeId, target: NodeId) -> bool {
+        n == target || d.children(n).iter().any(|&c| holds(d, c, target))
+    }
+    if from == NodeId::NONE || target == NodeId::NONE {
+        return false;
+    }
+    let mut at = from;
+    'down: loop {
+        for &c in d.children(at) {
+            if c == target {
+                return false;
+            }
+            if holds(d, c, target) {
+                let constraint = d.kind(c) == crate::dast::NodeKind::Element
+                    && ComponentType::from_tag(d.str(c))
+                        .is_some_and(|ty| ty.named_in_owner() || ty.only_in_owner());
+                if constraint {
+                    return true;
+                }
+                at = c;
+                continue 'down;
+            }
+        }
+        return false;
+    }
+}
