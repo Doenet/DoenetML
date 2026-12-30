@@ -2250,16 +2250,24 @@ describe("regressions found by the second review pass", () => {
     it("converts a copy inside the component it copies", async () => {
         // The inner `<copy>` made `p` load as an error, so it could never be typed.
         source = `<point name="p" x="1" y="2"><label>$p.x{displayDecimals="2"}</label></point>`;
-        const res = await updateSyntaxFromV06toV07(source);
+        let res = await updateSyntaxFromV06toV07(source);
         expect(res.xml).toEqual(
             `<point name="p" x="1" y="2"><label><math displayDecimals="2" extend="$p.x" /></label></point>`,
+        );
+        expect(res.vfile.messages).toEqual([]);
+
+        // In `<controlVectors>`, a composite whose `<copy>` makes the curve an error.
+        source = `<graph><curve name="c" through="(1,2) (3,4)"><bezierControls><controlVectors>(-1,4)</controlVectors><controlVectors><copy source="c" prop="controlVector1_1" /></controlVectors></bezierControls></curve></graph>`;
+        res = await updateSyntaxFromV06toV07(source);
+        expect(res.xml).toContain(
+            `<controlVectors><vector extend="$c.controlVector1_1" /></controlVectors>`,
         );
         expect(res.vfile.messages).toEqual([]);
     });
 
     it("counts a copy of a composite as one when an index is typed", async () => {
-        // The copy of `s` becomes one element, so `g[2]` is the `<text>`. While the types
-        // are looked up, `$s` in its place would count once for each of its values.
+        // The copy of `s` becomes one element, so `g[2]` is the `<text>`. If `$s` stood in
+        // for it while the types are looked up, it would count once for each value.
         source = `<sequence name="s" to="3" /><group name="g"><copy source="s" /><text>t</text></group><copy source="g" componentIndex="2" />`;
         let res = await updateSyntaxFromV06toV07(source);
         expect(res.xml).toEqual(
@@ -2303,6 +2311,50 @@ describe("regressions found by the second review pass", () => {
         source = `<section name="a" newNamespace><sequence name="s" to="3" /></section><section name="b" newNamespace><math name="s">x</math><math name="q"><copy source="s" /></math></section><copy source="b/q" /><copy source="b" componentIndex="1" />`;
         res = await updateSyntaxFromV06toV07(source);
         expect(res.xml).toContain(`<math extend="$b.q" />`);
+    });
+
+    it("counts a copy as one whatever it copies when an index is typed", async () => {
+        // A named copy, not converted yet when the copy of it is first looked at.
+        source = `<sequence name="s" to="3" /><copy source="s" name="c" /><group name="g"><copy source="c" /><text>t</text></group><copy source="g" componentIndex="2" />`;
+        let res = await updateSyntaxFromV06toV07(source);
+        expect(res.xml).toContain(
+            `<sequence extend="$c" /><text>t</text></group><text extend="$g[2]" />`,
+        );
+        expect(res.vfile.messages).toEqual([]);
+
+        // Copies that are never converted: a prop of a composite, and one of nothing.
+        for (const copy of [
+            `<copy source="s" prop="value" />`,
+            `<copy source="nothing" />`,
+        ]) {
+            source = `<sequence name="s" to="3" /><group name="g">${copy}<text>t</text></group><copy source="g" componentIndex="2" />`;
+            res = await updateSyntaxFromV06toV07(source);
+            expect(res.xml).toContain(
+                `${copy}<text>t</text></group><text extend="$g[2]" />`,
+            );
+            expect(res.vfile.messages.map((m) => m.ruleId)).toEqual([
+                "copy/unresolved-referent",
+            ]);
+        }
+
+        // In an `<option>`, a `<case>` and an `<else>`, whose children nested names
+        // become indices of.
+        for (const [open, close] of [
+            [`<select assignNames="(a b)"><option>`, `</option></select>`],
+            [
+                `<conditionalContent assignNames="(a b)"><case condition="true">`,
+                `</case></conditionalContent>`,
+            ],
+            [
+                `<conditionalContent assignNames="(a b)"><case condition="false">z</case><else>`,
+                `</else></conditionalContent>`,
+            ],
+        ]) {
+            source = `<sequence name="s" to="3" />${open}<copy source="s" /><text>t</text>${close}<copy source="b" />`;
+            res = await updateSyntaxFromV06toV07(source);
+            expect(res.xml).toContain(`<text extend="$a[1][2]" />`);
+            expect(res.vfile.messages).toEqual([]);
+        }
     });
 
     it("types a copy of what holds a copy of a composite", async () => {

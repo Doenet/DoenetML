@@ -165,17 +165,8 @@ async function loadForLookup(
     fetchExternalDoenetML: FetchExternalDoenetML | undefined,
 ) {
     try {
-        const core = await createCoreForLookup({
-            dast: lookupTree(tree),
-            fetchExternalDoenetML,
-        });
-        const miscounted = await miscountedCopies(core, tree, context);
-        if (miscounted.size === 0) {
-            return core;
-        }
-        await core.dispose();
         return await createCoreForLookup({
-            dast: lookupTree(tree, miscounted),
+            dast: lookupTree(tree),
             fetchExternalDoenetML,
         });
     } catch (e) {
@@ -507,16 +498,20 @@ function copyReference(
  * the type of what holds it matters. A named one is left, as anything copying it has to
  * see the type it will really have, and only converting it says that.
  *
- * The copies in `leave`, nodes of `tree`, are left too: see {@link miscountedCopies}.
+ * One written directly in what an index counts the children of is left too. There
+ * `<copy source="s" />` counts as one, as the `<sequence extend="$s" />` it becomes will,
+ * but `$s` counts once for each value, and not at all if it is of nothing. With `$s` in
+ * the group `g`, `$g[2]` would be typed as the second value rather than as what follows
+ * the copy. A `<group>`, unlike a `<math>`, loads although it holds a `<copy>`.
  */
-function lookupTree(
-    tree: DastRoot,
-    leave: Set<DastElement> = new Set(),
-): DastRoot {
-    // Cloned together, so that the nodes to leave are still nodes of the tree.
-    const { clone, left } = structuredClone({ clone: tree, left: leave });
-    replaceNode(clone, (node) => {
-        if (!isDastElement(node) || !isUnnamedCopy(node) || left.has(node)) {
+function lookupTree(tree: DastRoot): DastRoot {
+    const clone = structuredClone(tree);
+    replaceNode(clone, (node, info) => {
+        if (!isDastElement(node) || !isUnnamedCopy(node)) {
+            return;
+        }
+        const parent = info.parents[0];
+        if (isDastElement(parent) && isCountedByIndex(parent.name)) {
             return;
         }
         const reference = copyReference(node);
@@ -537,6 +532,21 @@ function lookupTree(
     return clone;
 }
 
+/**
+ * Whether an index may count the children of `<elementName>`: `$g[2]` is the second child
+ * of the group `g`, and `$s[1][2]` that of the first `<option>` the select `s` chose.
+ *
+ * A curve's `<controlVectors>` is a composite too, but a copy in it can be of the curve
+ * itself, which loads as an error until that copy has a stand-in.
+ */
+function isCountedByIndex(elementName: string) {
+    return (
+        ["option", "case", "else"].includes(elementName) ||
+        (isCompositeComponentType(elementName) &&
+            elementName !== "controlVectors")
+    );
+}
+
 function isUnnamedCopy(node: DastElement) {
     return (
         node.name === "copy" &&
@@ -544,63 +554,6 @@ function isUnnamedCopy(node: DastElement) {
             (key) => key.toLowerCase() === "name",
         )
     );
-}
-
-/**
- * The copies of a composite, or of a composite piece of one, that {@link lookupTree}
- * replaced with a plain reference in what `core` loaded. Such a copy becomes one element,
- * `<sequence extend="$s" />`, which counts as one when a reference indexes the group or
- * option that holds it, while the plain `$s` counts once for each value. With `$s`
- * standing in, `$g[2]` would be typed as the second value rather than as what follows the
- * copy. If no reference has an index, nothing is counted, and none is returned.
- */
-async function miscountedCopies(
-    core: Awaited<ReturnType<typeof createCoreForLookup>>,
-    tree: DastRoot,
-    context: AssignNamesContext,
-): Promise<Set<DastElement>> {
-    const miscounted = new Set<DastElement>();
-    const standIns: {
-        node: DastElement;
-        parents: DastElement[];
-        referentName: string;
-    }[] = [];
-    // A reference with an index, such as the `$g[2]` a `<map>` iterates over, may say the
-    // type of a copy that has none.
-    let anyIndexed = /\$[^\s[]*\[/.test(toXml(tree));
-    visit(tree, (node, info) => {
-        if (!isDastElement(node) || node.name !== "copy") {
-            return;
-        }
-        const referentName = copyReference(node)?.referentName;
-        if (!referentName) {
-            return;
-        }
-        anyIndexed ||= referentName.includes("[");
-        if (isUnnamedCopy(node)) {
-            const parents = info.parents as DastElement[];
-            standIns.push({ node, parents, referentName });
-        }
-    });
-    if (!anyIndexed) {
-        return miscounted;
-    }
-    for (const { node, parents, referentName } of standIns) {
-        try {
-            const { componentType } = await findReferentType(
-                core,
-                referentName,
-                parents,
-                context,
-            );
-            if (isCompositeComponentType(componentType)) {
-                miscounted.add(node);
-            }
-        } catch (e) {
-            // What cannot be typed is not known to be a composite, so its stand-in stays.
-        }
-    }
-    return miscounted;
 }
 
 /**
