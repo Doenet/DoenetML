@@ -19,8 +19,8 @@ tags don't follow its category here.
 These tests are about SAVING-2.4: an edit typed and not entered is entered once its input can't be
 the one being edited (withheld and shown again, disabled, or at a reload), and not before. The
 tests make a change without leaving the input by a drag, which in a browser may not take focus
-from it; a case's steps never take focus, and the cases use a drag where the input must stay the
-one being edited. Several tests read the `answered` event a host receives, reload into an edited
+from it; no step of a case takes focus from an input, the `focus` step (of an object in a graph)
+included, and the cases use a drag where the input must stay the one being edited. Several tests read the `answered` event a host receives, reload into an edited
 document, or reload with other flags, which no step does.
 
 ## [`unenteredEdits.test.ts`](../../../packages/doenetml-worker-javascript/src/test/tagSpecific/unenteredEdits.test.ts)
