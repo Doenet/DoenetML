@@ -502,6 +502,26 @@ pub enum SymKind {
     /// How many entries the value input 0 holds, read as a list's: a
     /// list's items, else 1; 0 for the missing value.
     ListCount,
+    /// What a chart's drawing chooses from its data (#2960), as the
+    /// current core's: input 0 its values, as a list (a number alone one
+    /// value); for a histogram's bins input 1 what `bins` lists, the
+    /// missing value for none. A list of numbers.
+    ChartData {
+        /// Which list it is.
+        datum: ChartDatum,
+    },
+    /// One bound of a chart's axes as its drawing chooses them (#2960),
+    /// as the current core's `xMin`, `yMin`, `xMax` or `yMax`: inputs the
+    /// four bounds written (NaN for none), what `bins` lists (the missing
+    /// value for none), then each series' values and its `x`, as lists:
+    /// a series gives `x` where that has entries. The missing value
+    /// where it has none ([`crate::program::chart_scale::bounds`]).
+    ChartBound {
+        /// How it is drawn.
+        kind: crate::program::chart_scale::ChartKind,
+        /// Which bound: 0 `xMin`, 1 `yMin`, 2 `xMax`, 3 `yMax`.
+        which: u8,
+    },
     /// The value input 0 holds, read as a list's, its first `max` items
     /// where it has more: a list with `maxNumber` over a value (ACTIONS-1.4).
     /// Its inverse writes a value of at most `max` entries to input 0,
@@ -2259,6 +2279,7 @@ impl SymKind {
                 | SymKind::MergeExtrema
                 | SymKind::Grid
                 | SymKind::ListOfMath
+                | SymKind::ChartData { .. }
                 | SymKind::ListOfProducts { .. }
                 | SymKind::ListAmong { .. }
                 | SymKind::EmptyIfMissing { text: false }
@@ -2411,6 +2432,25 @@ const _: () = assert!(std::mem::size_of::<SymKind>() == 32);
 // needs more goes in a program table (`Operands`), as `Vec` and `Sym` do.
 const _: () = assert!(std::mem::size_of::<Instr>() == 16);
 
+/// A list a chart's drawing chooses ([`SymKind::ChartData`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ChartDatum {
+    /// A histogram's cut points, each bin `[a, b)`, or with `right`
+    /// `(a, b]`.
+    BinEdges {
+        /// Whether a bin holds its upper cut point.
+        right: bool,
+    },
+    /// How many of its values fall in each of those bins.
+    BinCounts {
+        /// Whether a bin holds its upper cut point.
+        right: bool,
+    },
+    /// The values a box plot draws beyond its whiskers: more than one and
+    /// a half interquartile ranges past the nearer quartile, in order.
+    Outliers,
+}
+
 impl OpSpec {
     /// How many inputs the operator reads; `usize::MAX` for one that takes
     /// any number (`accepts`).
@@ -2491,6 +2531,11 @@ impl OpSpec {
             OpSpec::Sym(SymKind::Extrema { .. } | SymKind::BezierPoints { .. }) => usize::MAX,
             OpSpec::Sym(SymKind::PiecewiseCases | SymKind::PiecewisePieces) => usize::MAX,
             OpSpec::Sym(SymKind::MergeExtrema) => 2,
+            OpSpec::Sym(SymKind::ChartData {
+                datum: ChartDatum::Outliers,
+            }) => 1,
+            OpSpec::Sym(SymKind::ChartData { .. }) => 2,
+            OpSpec::Sym(SymKind::ChartBound { .. }) => usize::MAX,
             OpSpec::Sym(SymKind::Interpolate { n, .. }) => {
                 3 + INTERPOLATE_POINT_CELLS * *n as usize
             }
@@ -2646,6 +2691,8 @@ impl OpSpec {
             OpSpec::Sym(SymKind::Applied) => n == 3 + DOMAIN_CELLS + PIECE_CELLS,
             // Its size, then any number of entries.
             OpSpec::Sym(SymKind::Grid) => n >= 2,
+            // The four bounds and the bins, then two per series.
+            OpSpec::Sym(SymKind::ChartBound { .. }) => n >= 5 && (n - 5).is_multiple_of(2),
             // Any number of entries, none included.
             OpSpec::Sym(SymKind::ListOfMath | SymKind::ListOfProducts { .. }) => true,
             // The variable and any number of pieces.
@@ -2919,6 +2966,16 @@ mod arity {
             OpSpec::Sym(SymKind::ListItem),
             OpSpec::Sym(SymKind::PointInSpace),
             OpSpec::Sym(SymKind::ListCount),
+            OpSpec::Sym(SymKind::ChartData {
+                datum: ChartDatum::BinEdges { right: false },
+            }),
+            OpSpec::Sym(SymKind::ChartData {
+                datum: ChartDatum::Outliers,
+            }),
+            OpSpec::Sym(SymKind::ChartBound {
+                kind: crate::program::chart_scale::ChartKind::Point,
+                which: 0,
+            }),
             OpSpec::Sym(SymKind::TextEquals {
                 case_insensitive: false,
                 matching: crate::program::TextMatch::Answer,
@@ -3320,13 +3377,15 @@ mod arity {
                     SymKind::NearestOnSpline { .. } => 168,
                     SymKind::PackLists { .. } => 151,
                     SymKind::TextListJoin { .. } => 153,
+                    SymKind::ChartData { .. } => 170,
+                    SymKind::ChartBound { .. } => 171,
                 }
             }
             _ => return None,
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 198;
+    const N_TAGS: usize = 200;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.
@@ -3410,6 +3469,8 @@ mod arity {
                 OpSpec::Sym(SymKind::Extrema { .. }) => 1 + DOMAIN_CELLS + PIECE_CELLS,
                 OpSpec::Sym(SymKind::PiecewiseCases | SymKind::PiecewisePieces) => 1 + PIECE_CELLS,
                 OpSpec::Sym(SymKind::MathText { .. }) => 9,
+                // The bounds and the bins, and one series.
+                OpSpec::Sym(SymKind::ChartBound { .. }) => 7,
                 OpSpec::Sym(
                     SymKind::EntriesList
                     | SymKind::EntriesVector

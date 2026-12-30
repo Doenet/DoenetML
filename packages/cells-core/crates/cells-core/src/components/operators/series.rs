@@ -40,6 +40,10 @@ component! {
         median: by_planner,
         quartile3: by_planner,
         maximum: by_planner,
+        // Its finite values more than one and a half interquartile ranges
+        // past the nearer quartile, in order: those a box plot draws
+        // beyond its whiskers (#2960).
+        outliers: by_planner { expr_when: outliers },
         // Attributes read back as the current core shows them (ADR 0124).
         // Its label as text (INHERITANCE-1.9; `plan_label`).
         label: display { text },
@@ -87,6 +91,29 @@ fn style_in_chart(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring) -> Wire {
         }
         _ => Wire::constant(1.0 + before),
     }
+}
+
+/// The outliers among `args`, its values ([`ChartDatum::Outliers`]).
+fn outliers_of(wiring: &mut ElemWiring, args: &[Port]) -> Wire {
+    use crate::program::{ChartDatum, OpSpec, SymKind};
+    let n = crate::limits::two_bytes(args.len());
+    let mut list = vec![wiring.hidden(Source::constant(args.len() as f64))];
+    list.extend_from_slice(args);
+    let values = wiring.hidden(Source::computed(
+        OpSpec::Sym(SymKind::LiveList {
+            n,
+            width: 1,
+            bracket: crate::sym::Bracketed::None,
+            kinds: 0,
+        }),
+        list,
+    ));
+    Wire::computed(
+        OpSpec::Sym(SymKind::ChartData {
+            datum: ChartDatum::Outliers,
+        }),
+        vec![values],
+    )
 }
 
 /// Its values, one hidden port per operand ([`operands`]), each entry
@@ -146,6 +173,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         median: stat(Statistic::Median),
         quartile3: stat(Statistic::Quartile3),
         maximum: stat(Statistic::Maximum),
+        outliers: outliers_of(&mut wiring, &args),
         numX: num_x,
     };
     let mut entries: Vec<Wire> = args.iter().map(|&p| Wire::own(p)).collect();

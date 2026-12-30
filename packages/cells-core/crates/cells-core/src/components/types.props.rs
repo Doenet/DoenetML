@@ -943,6 +943,8 @@ impl ComponentType {
                 ("median", Is(Number)),
                 ("quartile3", Is(Number)),
                 ("maximum", Is(Number)),
+                // Held as one math, a list of its outliers (#2960).
+                ("outliers", Is(Math)),
             ],
             Evaluate => &[
                 ("applied", Code),
@@ -1491,7 +1493,10 @@ impl ComponentType {
             | CumulativeSum | CumulativeProduct | CumulativeMin | CumulativeMax | Differences
             | SelectPrimeNumbers | SamplePrimeNumbers | IntervalList | MatrixRow | MatrixColumn
             | UntypedList => &[],
-            SortIndices | BinCounts => &[],
+            SortIndices => &[],
+            // The cut points `bins` lists, held as one math, a list
+            // (#2960).
+            BinCounts => &[("binEdges", Is(Math))],
             // Its number among the document's equations, as text (ADR
             // 0044, amended), and whether a row is numbered.
             NumberedEquation => &[("equationNumber", Is(Integer)), ("equationTag", Is(Text))],
@@ -1768,6 +1773,15 @@ impl ComponentType {
                 // Its `closed` attribute read back (ADR 0124): which end
                 // of its bins is closed, not COMMON's boolean.
                 ("closed", Is(Text)),
+                // What its drawing chooses (#2960): the extents of its
+                // axes, and a histogram's cut points and counts, each
+                // held as one math, a list.
+                ("xMin", Is(Number)),
+                ("yMin", Is(Number)),
+                ("xMax", Is(Number)),
+                ("yMax", Is(Number)),
+                ("binEdges", Is(Math)),
+                ("binCounts", Is(Math)),
             ],
             CobwebPolyline => &[
                 ("vertices", ListOf(Point)),

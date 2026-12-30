@@ -87,4 +87,16 @@ spec! {
         expect { "b.numbers" = [0, 0] }
         diagnostics["doenet-w0140"]
     }
+
+    // Its cut points read back, as the current core's, whether or not
+    // they describe bins (#2960).
+    case "its cut points" {
+        doenet r#"<list type="number" name="edges">-3 -1 1 3</list>
+                  <binCounts name="h" bins="$edges">-2 0 0.5 2 2.5</binCounts>
+                  <binCounts name="d" bins="3 1">1</binCounts>
+                  <binCounts name="e">1</binCounts>
+                  <text name="t">$h.binEdges|$h.binEdges[2]|[$d.binEdges]|[$e.binEdges]</text>"#;
+        expect { "t.value" = "-3, -1, 1, 3|-1|[3, 1]|[]" }
+        diagnostics["doenet-w0141", "doenet-w0138"]
+    }
 }

@@ -1545,7 +1545,7 @@ impl Statistic {
 
 /// The `p` quantile of sorted `xs`, interpolated linearly between the two
 /// values around position `p (n - 1)`, as math.js's `quantileSeq` does.
-fn quantile(xs: &[f64], p: f64) -> f64 {
+pub(crate) fn quantile(xs: &[f64], p: f64) -> f64 {
     let index = p * (xs.len() - 1) as f64;
     let frac = index.fract();
     let k = index.floor() as usize;
