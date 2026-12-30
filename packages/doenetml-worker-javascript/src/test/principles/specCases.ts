@@ -173,6 +173,9 @@ export type Step = (
      * slider of texts, the text. */
     | { do: "slide"; name: string; to: number | string }
     | { do: "click"; name: string }
+    /** A reader focusing an object drawn in a graph, by pressing on it or
+     * with the keyboard: the focus alone, not the click a press let go is. */
+    | { do: "focus"; name: string }
     /** A reader opening, or closing, a solution, a hint or a collapsible
      * division: the action its renderer sends for a click on its
      * heading. */
@@ -481,6 +484,12 @@ export function caseProblems(c: any): string[] {
         }
         if (step?.do === "navigate") {
             problems.push(...navigateProblems(step, i));
+        }
+        if (
+            step?.do === "focus" &&
+            (typeof step.name !== "string" || step.name === "")
+        ) {
+            problems.push(`step ${i + 1} (focus) names no object`);
         }
         if (
             step?.do === "turnPage" &&

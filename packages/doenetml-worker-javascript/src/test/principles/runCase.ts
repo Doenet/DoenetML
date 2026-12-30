@@ -93,6 +93,7 @@ import { TABLE_KINDS, describeTableLike, tableDifferences } from "./tables";
 import {
     CLICK_TARGETS,
     drawnFieldsFailures,
+    isDrawnInGraph,
     splitDrawnFields,
 } from "./drawnFields";
 import {
@@ -249,6 +250,51 @@ const CLICKED_OBJECTS = new Set([
     "circle",
     ...CLICK_TARGETS,
 ]);
+
+/** The action the JavaScript renderer of each object a click step clicks
+ * sends when a reader focuses it: presses on it, or reaches it with the
+ * keyboard (`dispatchFocus` of `lineFamilyDragHandlers.ts` for a point and a
+ * shape, `useAnchoredGraphDragHandler.ts` for a text, a number, a label and
+ * an image, `curve.tsx`). An equilibrium object's is its renderer's, and
+ * switches nothing. Two press handlers of the cells prototype
+ * (`graph-polygon.tsx`, `_click-target.tsx`) send these names too, and its
+ * other shapes send none yet (#5903): the step sends the JavaScript
+ * renderer's there too, as a click step does. */
+const FOCUS_ACTIONS: Record<string, string> = {
+    point: "pointFocused",
+    polygon: "polygonFocused",
+    triangle: "polygonFocused",
+    rectangle: "polygonFocused",
+    regularPolygon: "polygonFocused",
+    lineSegment: "lineSegmentFocused",
+    polyline: "polylineFocused",
+    line: "lineFocused",
+    circle: "circleFocused",
+    text: "textFocused",
+    number: "numberFocused",
+    label: "labelFocused",
+    image: "imageFocused",
+    equilibriumPoint: "pointFocused",
+    equilibriumLine: "lineFocused",
+    equilibriumCurve: "curveFocused",
+};
+
+/** A focus step's action, the same on both cores, which names the object
+ * focused as a click does. A button has none: its focus sends the core
+ * nothing. An error box takes none, as it takes no click. */
+function focusActions(
+    componentIdx: number,
+    componentType: string,
+): HeadlessAction[] {
+    if (componentType === "_error") {
+        return [];
+    }
+    const actionName = FOCUS_ACTIONS[componentType];
+    if (actionName === undefined) {
+        throw Error(`no focus for a <${componentType}>`);
+    }
+    return [{ componentIdx, actionName, args: { componentIdx } }];
+}
 
 /** What `coreName`'s renderer sends when a reader opens (`open`) or closes
  * a solution, a hint or a collapsible division by its heading: on the
@@ -1041,6 +1087,8 @@ export function stepActions(
             );
         case "click":
             return driver.click(componentIdx, componentType);
+        case "focus":
+            return focusActions(componentIdx, componentType);
         case "navigate":
             return driver.navigate(componentIdx, componentType, step.to);
         case "open":
@@ -1989,6 +2037,17 @@ export async function takeStep(
         if (problem) {
             throw Error(`no click on the ${componentType}: ${problem}`);
         }
+    }
+    if (
+        checkDrag &&
+        step.do === "focus" &&
+        CLICK_TARGETS.has(componentType) &&
+        !isDrawnInGraph(await core.getFlatDast(), idx)
+    ) {
+        // The JavaScript renderer sends the focus of one only in a graph.
+        throw Error(
+            `no focus on the ${componentType}: it isn't drawn in a graph`,
+        );
     }
     if (checkDrag && step.do === "typeCell") {
         await checkTypeable(core, idx, componentType, step.name, step.cell);

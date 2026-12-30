@@ -393,6 +393,23 @@ describe("Spec-file cases", () => {
         ]);
     });
 
+    it("a focus names an object, and takes nothing of another step's", () => {
+        const problems = (step: any) =>
+            caseProblems({
+                name: "x",
+                doenetML: "",
+                expect: {},
+                steps: [{ do: "focus", ...step, expect: {} }],
+            });
+        expect(problems({ name: "P" })).eqls([]);
+        for (const name of [undefined, "", 3]) {
+            expect(problems({ name })).eqls(["step 1 (focus) names no object"]);
+        }
+        expect(problems({ name: "P", part: 2 })).eqls([
+            "step 1: only a drag has a part",
+        ]);
+    });
+
     it("a slide gives where to, a number or a text", () => {
         const slide = (to: unknown) =>
             caseProblems({
