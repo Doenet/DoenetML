@@ -3,8 +3,8 @@
  * `doenet-headless`: check a DoenetML document, or grade a saved state of one,
  * from the command line.
  *
- *     doenet-headless check <file> [--variant <n>] [--core cells|javascript] [--json]
- *     doenet-headless grade <file> --variant <n> --state <state.json> [--attempt <n>] [--core cells|javascript] [--json]
+ *     doenet-headless check <file> [--variant <n>] [--json]
+ *     doenet-headless grade <file> --variant <n> --state <state.json> [--attempt <n>] [--json]
  *
  * Exit codes: 0 when the document has no errors; 1 when it has an error among
  * its diagnostics (the report is still printed); 2 for a usage or file
@@ -14,9 +14,8 @@ import { realpathSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { format, parseArgs } from "node:util";
-import type { DiagnosticRecord, HeadlessCoreFactory } from "@doenet/utils";
+import type { DiagnosticRecord } from "@doenet/utils";
 import { check, type CheckResult } from "./check";
-import { javascriptCoreFactory } from "./defaultCore";
 import { HeadlessError } from "./errors";
 import { gradeState, type GradeStateResult } from "./gradeState";
 
@@ -28,15 +27,13 @@ export const EXIT = {
 } as const;
 
 const USAGE = `Usage:
-  doenet-headless check <file> [--variant <n>] [--core cells|javascript] [--json]
-  doenet-headless grade <file> --variant <n> --state <state.json> [--attempt <n>] [--core cells|javascript] [--json]
+  doenet-headless check <file> [--variant <n>] [--json]
+  doenet-headless grade <file> --variant <n> --state <state.json> [--attempt <n>] [--json]
 
 check  reports every diagnostic, the answers with their stable keys (and
        which have none), and the number of variants.
 grade  loads a saved state (the viewer's reportScoreAndState payload, as
        stored) and reports the credit the document assigns to it.
-
---core  the core to run: cells (the default) or javascript.
 
 Exit codes: 0 no errors; 1 the document has errors; 2 usage, file or other
 failure; 3 the saved state was refused.`;
@@ -45,11 +42,10 @@ type Output = { out: (text: string) => void; err: (text: string) => void };
 
 /**
  * The console methods the CLI redirects while it runs. `log`, `info` and
- * `debug` write to standard output, and the core logs through them
- * (`console.log` on a text-format `<math>` whose content does not parse, for
- * one), so a line of that would come before the report and break `--json`.
- * `warn` already writes to standard error; it is redirected too, so that a
- * caller's `output.err` receives the core's warnings as well.
+ * `debug` write to standard output, so a line the core logged through one of
+ * them would come before the report and break `--json`. `warn` already
+ * writes to standard error; it is redirected too, so that a caller's
+ * `output.err` receives the core's warnings as well.
  */
 const STDOUT_CONSOLE_METHODS = ["log", "info", "debug", "warn"] as const;
 
@@ -93,7 +89,6 @@ async function run(argv: string[], output: Output): Promise<number> {
                 variant: { type: "string" },
                 state: { type: "string" },
                 attempt: { type: "string" },
-                core: { type: "string" },
                 json: { type: "boolean", default: false },
                 help: { type: "boolean", short: "h", default: false },
             },
@@ -123,16 +118,6 @@ async function run(argv: string[], output: Output): Promise<number> {
         return EXIT.usage;
     }
 
-    let coreFactory: HeadlessCoreFactory | undefined;
-    if (values.core === "javascript") {
-        coreFactory = javascriptCoreFactory;
-    } else if (values.core !== undefined && values.core !== "cells") {
-        output.err(
-            `--core must be cells or javascript, not ${JSON.stringify(values.core)}.\n\n${USAGE}`,
-        );
-        return EXIT.usage;
-    }
-
     const doenetML = await readText(file, output);
     if (doenetML === null) {
         return EXIT.usage;
@@ -141,7 +126,6 @@ async function run(argv: string[], output: Output): Promise<number> {
     if (command === "check") {
         const result = await check(doenetML, {
             variantIndex: variant,
-            coreFactory,
         });
         output.out(
             values.json
@@ -163,7 +147,6 @@ async function run(argv: string[], output: Output): Promise<number> {
     try {
         result = await gradeState(doenetML, variant, stateText, {
             attemptNumber: attempt,
-            coreFactory,
         });
     } catch (e) {
         if (e instanceof HeadlessError) {
@@ -257,7 +240,7 @@ function formatGrade(file: string, result: GradeStateResult): string {
         `Document credit: ${result.document.credit} (stored: ${result.document.stored.creditAchieved})`,
         ...(result.answers.length > 0
             ? [
-                  "Answers (credit recomputed; stored values are the browser's claim):",
+                  "Answers (credit if submitted now; stored values are the browser's claim):",
               ]
             : []),
         ...result.answers.map(

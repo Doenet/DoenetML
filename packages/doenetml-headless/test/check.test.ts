@@ -1,12 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { check } from "../src";
-import { failsOnCells } from "./knownFailures";
 
 describe("check", () => {
-    failsOnCells(
-        "#3075",
-        "the cells core reports no accessibility or info diagnostics for this document, only errors and warnings",
-    )("returns diagnostics of every type", async () => {
+    // #3075: the cells core reports no info diagnostic for this document: the
+    // sequence's `from` is an error there.
+    it.fails("returns diagnostics of every type", async () => {
         const result = await check(`
     <answer>x</answer>
     <ray endpoint="(0,0)" direction="(1,1)" through="(2,3)" />

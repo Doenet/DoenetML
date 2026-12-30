@@ -7,7 +7,8 @@ cells core. `packages/doenetml-prototype` becomes `@doenet/doenetml`.
 and the legacy viewer ship in nothing, and still run locally.
 
 **Status.** The five [decisions](#decisions) were made on 2026-12-29. PR 1
-(#5641), PR 2 (#5642), PR 3 (#5702) and PR 4 (#5880) are merged. PR 6 is under way.
+(#5641), PR 2 (#5642), PR 3 (#5702), PR 4 (#5880) and PR 6 (#5889) are merged.
+PR 5 is under way.
 
 **Starting points.** Issues #2862, #2875, #2868, #2953 and #1962;
 [ADR 0147](../packages/cells-core/docs/adr/0147-the-prototype-viewer-is-the-product-viewer.md);
@@ -118,7 +119,7 @@ them gives false alarms:
 - A Vite plugin in each published package's build that fails when the module
   graph reaches `doenetml-worker-javascript`, `doenetml-worker-rust`, the
   legacy viewer, or the JS core's built worker in `doenetml-worker/dist/`
-  (`index.js`, `index.esm.js` and `lib_doenetml_worker_bg.wasm`). Routes 3 and 6
+  (`index.js` and `lib_doenetml_worker_bg.wasm`). Routes 3 and 6
   inline those built files, so the graph never reaches the first two packages.
 - A check of each package's file list (`npm pack --dry-run --json`): the cells
   worker and WASM are where the table of artifacts above puts them,
@@ -246,12 +247,23 @@ Needs PR 3.
 - Headless: remove the four JS options in row 5 above and the resolver WASM.
   Pass `coreFactory` for a custom core, as now.
 - PreTeXt export: remove `core: "javascript"` and `index-inline-worker.ts`.
-  `switch-plan.md`'s precondition is met: no test uses `failsOnCells` now.
+  Its `javascript` test project goes with them, and so does the worker's
+  ES-module build (`index.esm.js`), which only the export used.
 - VS Code: remove the worker blob, and the JS worker from
   `build-doenetml-worker.mjs`. Keep that script's copy of `cells_wasm_bg.wasm`,
   which the extension gives its language server.
+  The extension's preview still draws the legacy viewer, so its bundle holds the
+  JS core until PR 9.
 - Tests that compare the two cores import the JS factory from
   `doenetml-worker-javascript` directly.
+- Headless's declarations imported `@doenet/i18n` and `@doenet/parser`, which
+  aren't published. They are written into `index.d.ts` now, and the build fails
+  if it imports a private package (`scripts/check-declarations.ts`, shared with
+  the prototype).
+- Not done, and to settle before the release: `gradeState` takes the state's word
+  for the credit of an answer that is submitted and unchanged, out of attempts or
+  disabled. The JavaScript core worked it out again from the inputs. Headless's
+  README says so, and a test expects the failure.
 
 ### PR 6. Make the prototype publishable
 
@@ -316,6 +328,10 @@ A docs page and the changeset text. Include:
 - Saved work from 0.7 doesn't load in 0.8 (#2940).
 - A variant number shows different values than in 0.7 (see
   [Decisions](#decisions)).
+- Headless's `gradeState` reads only states that its own release's cells core
+  saved. For some answers it returns the credit the state holds, unless that has
+  changed by then
+  ([PR 5](#pr-5-take-the-js-core-out-of-headless-the-pretext-export-and-vs-code)).
 - What was removed: headless's JS options, `doenetWorkerUrl`, the tags and
   attributes in
   [`removed-in-0.8.md`](../packages/cells-core/docs/removed-in-0.8.md), and

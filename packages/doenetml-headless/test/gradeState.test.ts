@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { gradeState, HeadlessError, loadDefaultCoreFactory } from "../src";
 import { answerIdx, stateAfter, submitAnswerAt, typeMath } from "./helpers";
-import { failsOnCells } from "./knownFailures";
 
 /** The `data_format_version` the default core writes and reads. */
 const data_format_version = (await loadDefaultCoreFactory()).dataFormatVersion;
@@ -86,6 +85,44 @@ describe("gradeState", () => {
         });
         // Not the report of the submission, so a host should not grade it
         expect(result.savedState.onSubmission).toBe(false);
+    });
+
+    describe("with a submitted answer's credit changed in the state", () => {
+        const doenetML = `<answer name="a">x</answer>`;
+
+        /** Submit a wrong answer, and grade its state with the credit made 1. */
+        async function gradeChangedState() {
+            const state = await stateAfter(doenetML, async (core) => {
+                const a = await answerIdx(core, "a");
+                await typeMath(core, a.inputs[0].componentIdx, "y");
+                await submitAnswerAt(core, a.componentIdx);
+            });
+            const snapshot = JSON.parse(state.coreState as string);
+            const saved = JSON.parse(snapshot.state);
+            saved.state.push([[], "a", "credit", "n", 1]);
+            snapshot.state = JSON.stringify(saved);
+
+            const result = await gradeState(doenetML, 1, {
+                ...state,
+                coreState: JSON.stringify(snapshot),
+            });
+            return result.answers[0];
+        }
+
+        // Without this, the test below could fail for another reason.
+        it("reads the changed credit as the stored one", async () => {
+            expect((await gradeChangedState()).stored).toEqual({
+                creditAchieved: 1,
+                numSubmissions: 1,
+            });
+        });
+
+        // The cells core takes no second submission of an answer that hasn't
+        // changed since its last, so its credit is what the state says (see the
+        // README).
+        it.fails("works out the credit from the inputs", async () => {
+            expect((await gradeChangedState()).credit).toBe(0);
+        });
     });
 
     it("grades an answer whose attempts are used up", async () => {
@@ -303,15 +340,7 @@ describe("gradeState", () => {
             // variant there is.
             const state = await stateAfter(twoAnswers, async () => {});
             const coreInfo = JSON.parse(state.coreInfo as string);
-            // Where each core records the variant (`gradeState` reads both).
-            if (typeof coreInfo.variantIndex === "number") {
-                coreInfo.variantIndex = 2;
-            } else {
-                coreInfo.generatedVariantString = JSON.stringify({
-                    ...JSON.parse(coreInfo.generatedVariantString),
-                    index: 2,
-                });
-            }
+            coreInfo.variantIndex = 2;
             const error = await refusal(
                 gradeState(twoAnswers, 2, {
                     ...state,

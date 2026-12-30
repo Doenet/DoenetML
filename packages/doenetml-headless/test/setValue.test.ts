@@ -8,7 +8,6 @@ import {
     submit,
     type ValueToSet,
 } from "../src";
-import { CORE } from "./knownFailures";
 
 async function withCore(
     doenetML: string,
@@ -409,8 +408,7 @@ describe("setValue and submit", () => {
                         "fi",
                         { numerator: "1", denominator: "2" },
                         "value",
-                        // A math as each core's API encodes it
-                        CORE === "cells" ? "1/3" : ["/", 1, 3],
+                        "1/3",
                     ],
                 ] as const) {
                     const error = await refusal(
@@ -419,10 +417,9 @@ describe("setValue and submit", () => {
                     expect(error.code, name).toBe("targetDisabled");
                     // A reference to a point whose location is fixed
                     // reports its location fixed, whatever it writes
-                    // (INHERITANCE-1.6); the current core reads what it
-                    // writes, and refuses the change at the source.
+                    // (INHERITANCE-1.6).
                     expect(error.message, name).toContain(
-                        name === "G" && CORE === "cells"
+                        name === "G"
                             ? "cannot be moved"
                             : "did not take the value",
                     );
@@ -508,11 +505,7 @@ describe("setValue and submit", () => {
                 };
                 // A bound <math simplify> simplifies what is typed
                 await setValue(core, "mi", "x+x");
-                // (a math read as the cells core's API encodes it, its
-                // text; the JavaScript core's, its syntax tree)
-                expect(await read("m")).toEqual(
-                    CORE === "cells" ? "2 x" : ["*", 2, "x"],
-                );
+                expect(await read("m")).toBe("2 x");
                 // A bound <number> writes the text its own way
                 await setValue(core, "ti", "2.50");
                 expect(await read("n")).toBe(2.5);

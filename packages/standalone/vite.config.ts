@@ -41,8 +41,7 @@ export default defineConfig({
                     // shares one compilation across workers, iframes, and
                     // page views; see the loading ladder in the worker's
                     // src/wasmLoading.ts). The rest of the worker `dist/` (the
-                    // `.esm.js` build variant and the `.d.ts` declarations)
-                    // is runtime-dead and would only bloat the published
+                    // `.d.ts` declarations) is runtime-dead and would only bloat the published
                     // bundle, working against the very memory/size reduction
                     // this externalization is for.
                     src: path.join(
