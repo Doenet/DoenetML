@@ -503,6 +503,13 @@ fn renamed_attributes(dast: &Dast, n: NodeId, tag: &str, out: &mut Vec<Diagnosti
         if !name.eq_ignore_ascii_case(old) {
             continue;
         }
+        // A section's `asList` is its own attribute, laying its sections
+        // out as a list, no old name of another (#4092).
+        if ComponentType::from_tag(tag)
+            .is_some_and(|ty| ty.def().list_item == Some(crate::components::ListItemRole::Section))
+        {
+            continue;
+        }
         let (code, message) = if old_beside_new(dast, n, name) {
             (
                 "doenet-w0109",

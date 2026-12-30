@@ -1516,6 +1516,11 @@ impl Reader<'_> {
             if self.is_not_content(n) {
                 continue;
             }
+            // A `<setup>` adds nothing to what it is written in: no
+            // content, no member (PLACEMENT-1.4, #3278).
+            if d.kind(n) == NodeKind::Element && d.str(n) == "setup" {
+                continue;
+            }
             if d.kind(n) != NodeKind::Element || decl.groups.is_empty() {
                 if !self.adds_no_choice(ar, t, scope, n, decl, tag) {
                     content.push(n);
@@ -2155,6 +2160,9 @@ impl Reader<'_> {
                     macro_node = n;
                 }
                 NodeKind::Text => texts.push(n),
+                // A `<setup>` adds nothing to the value it is written in
+                // (PLACEMENT-1.4, #3278).
+                NodeKind::Element if d.str(n) == "setup" => {}
                 NodeKind::Element if element.is_none() && !self.is_presentation_child(n) => {
                     element = Some(d.str(n).to_string())
                 }

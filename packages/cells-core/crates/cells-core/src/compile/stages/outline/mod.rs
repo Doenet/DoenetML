@@ -2091,6 +2091,35 @@ impl<'a> Outlining<'a> {
                         mark_read(d, n);
                         continue;
                     }
+                    // In typeset math only what LaTeX can write is drawn:
+                    // a block tag there isn't, with a warning at it
+                    // (DIAGNOSTICS-2.1, #4304).
+                    if let Some(o) = owner
+                        && let math = self.outlined(t).elems[o.index()].component_type.tag()
+                        && matches!(math, "m" | "md" | "me" | "men" | "mrow")
+                        && ComponentType::from_tag(tag).is_some_and(ComponentType::is_block)
+                    {
+                        let at = self.outlined(t).elems[o.index()].node;
+                        let math = if at != NodeId::NONE && d.kind(at) == NodeKind::Element {
+                            d.str(at)
+                        } else {
+                            math
+                        };
+                        self.ar.warn_with(
+                            n,
+                            "doenet-w0107",
+                            &format!(
+                                "Invalid children for `<{math}>`: Found invalid children: `<{tag}>`"
+                            ),
+                            vec![
+                                ("componentType", math.to_string()),
+                                ("children", format!("`<{tag}>`")),
+                                ("rowOfTabular", "false".to_string()),
+                            ],
+                        );
+                        mark_read(d, n);
+                        continue;
+                    }
                     // A case or an else is a branch its conditional reads
                     // from its own children, never made by what holds it:
                     // anywhere else it does nothing, as the current core's

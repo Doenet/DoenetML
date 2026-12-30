@@ -64,8 +64,11 @@ spec! {
         expect { "a.latex" = "x = 5", "a.text" = "x = 5", "b.latex" = "y = abc" }
     }
 
-    case "with a block in it, its LaTeX is not made, with a warning" {
-        doenet r#"<m name="a">x <p>y</p></m><p>$a.latex</p>"#;
-        diagnostics["cells-unsupported"]
+    // Only what LaTeX writes is drawn in it: a block isn't, with a
+    // warning at it (DIAGNOSTICS-2.1, #4304).
+    case "with a block in it, the block is no part of it, with a warning" {
+        doenet r#"<m name="a">x <p>y</p></m><text name="t">$a.latex</text>"#;
+        expect { "t.value" = "x" }
+        diagnostics["doenet-w0107"]
     }
 }

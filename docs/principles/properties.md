@@ -1280,12 +1280,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "2 2|2 3" }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "2 2|3 4" }] } }
-expectedFailures:
-    cells:
-        ref: "#4092"
-        reason: "asList on a section is warned about as the deprecated attribute"
-        fails:
-            - 'unexpected warning doenet-w0108 at "asList"'
 ```
 
 ### PROPERTIES-2.2: sections are numbered among themselves, and titled blocks share a counter within their section

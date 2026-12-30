@@ -359,12 +359,6 @@ doenetML: |
 expect:
     showsOf: [{ name: a, shows: i a b c }, { name: b, shows: p d }, { name: p, shows: "Exercises 1, Exercises 2, true false" }]
     renders: { x: { heading: "1." }, y: { heading: "2." } }
-expectedFailures:
-    cells:
-        ref: "#4091, #4092"
-        reason: "an item has no number, and asList is a warning"
-        fails:
-            - 'after the load: unexpected warning doenet-w0108 at "asList=\"false\""'
 ```
 
 ```yaml case
@@ -625,12 +619,6 @@ expect:
     renders:
         a: { heading: 1. A }
         b: { heading: 2. B }
-expectedFailures:
-    cells:
-        ref: "#4092"
-        reason: "a deprecation warning meant for displayWithCommas; and its sections are drawn as divisions headed Section 1. A, not as numbered items (#4091)"
-        fails:
-            - "after the load: unexpected warning doenet-w0108"
 ```
 
 ```yaml case
