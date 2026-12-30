@@ -321,11 +321,13 @@ impl Document {
         rendered: &[bool],
     ) -> (CompIdx, BoxPlace) {
         // An item of a list of values, which draws its entries and not its
-        // children: after the list (LISTS-2.11).
+        // children: after the list (LISTS-2.11). So too a list written in
+        // a `<boolean>`'s comparison, which draws its value (LISTS-1.7).
         if !rendered[c.index()]
             && let Some(p) = self.parent(c)
             && rendered[p.index()]
-            && self.component_type(p).list_entry().is_some()
+            && (self.component_type(p).list_entry().is_some()
+                || self.component_type(p).plays(Role::BooleanValue))
         {
             c = p;
             place = BoxPlace::After;

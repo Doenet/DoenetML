@@ -8147,16 +8147,6 @@ expectedFailures:
             - 'no error at "<list>5 6</list>"'
             - 'after step 1 (typeMath): p shows'
             - 'after step 2 (typeMath): p shows'
-    cells:
-        ref: "#3311"
-        reason: "no error, and no error box"
-        fails:
-            - 'after the load: shows'
-            - 'no error at "<list type=\"math\">-1 2</list>"'
-            - 'no error at "$s"'
-            - 'no error at "<list>5 6</list>"'
-            - 'after step 1 (typeMath): p shows'
-            - 'after step 2 (typeMath): p shows'
 ```
 
 ```yaml case
@@ -8299,17 +8289,6 @@ expectedFailures:
             - 'no error at "<list/>"'
             - 'no error at "<list>7 8</list>"'
             - 'after step 1 (typeMath): p shows'
-    cells:
-        ref: "#3311"
-        reason: "no error, and no error box"
-        fails:
-            - 'after the load: p shows'
-            - 'no error at "<list>1 2</list>"'
-            - 'no error at "<list>3 4</list>"'
-            - 'no error at "<list>5 6</list>"'
-            - 'no error at "<list/>"'
-            - 'no error at "<list>7 8</list>"'
-            - 'after step 1 (typeMath): p shows'
 ```
 
 ```yaml case
@@ -8333,13 +8312,6 @@ expectedFailures:
             - 'after the load: p shows'
             - 'no error at "<list>1 2 <sequence length=\"$n\"/></list>"'
             - 'no info at "length=\"$n\""'
-            - 'after step 1 (typeMath): p shows'
-    cells:
-        ref: "#3311, #3949"
-        reason: "no error, and no error box; no info at a length a reader can make unusable"
-        fails:
-            - 'after the load: p shows'
-            - 'no error at "<list>1 2 <sequence length=\"$n\"/></list>"'
             - 'after step 1 (typeMath): p shows'
 ```
 
@@ -8372,17 +8344,6 @@ expectedFailures:
             - 'no error at "<list/>"'
             - 'no error at "<list>1 2 <sequence length=\"$n\"/></list>"'
             - 'no info at "length=\"$n\""'
-            - 'no error at "<list>9 10</list>"'
-            - 'after step 1 (typeMath): p shows'
-    cells:
-        ref: "#3311, #3949"
-        reason: "no error, and no error box; and no info that a reader can make `$n` no count"
-        fails:
-            - 'after the load: p shows'
-            - 'no error at "<list>5 6</list>"'
-            - 'no error at "<list>7 8</list>"'
-            - 'no error at "<list/>"'
-            - 'no error at "<list>1 2 <sequence length=\"$n\"/></list>"'
             - 'no error at "<list>9 10</list>"'
             - 'after step 1 (typeMath): p shows'
 ```
@@ -8931,11 +8892,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0203 at "<boolean><list type=\"number\"/></boolean>"'
             - 'unexpected warning doenet-w0203 at "<boolean><list/></boolean>"'
             - 'unexpected warning doenet-w0203 at "<boolean>$e</boolean>"'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

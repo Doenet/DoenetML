@@ -10,6 +10,7 @@ use super::Planning;
 use crate::compile::*;
 use crate::program::TextMatch;
 
+mod against_list;
 mod constant;
 mod counted;
 pub(crate) use constant::constant_condition;
@@ -313,6 +314,7 @@ impl<'a> Planning<'a> {
         compare: Compare,
         wiring: &mut ElemWiring,
     ) -> Result<Option<Port>> {
+        self.say_one_value_against_a_list(t, scope, nodes, compare);
         let (spelled, refs) = self.spelled(nodes);
         let clauses = Clauses {
             t,

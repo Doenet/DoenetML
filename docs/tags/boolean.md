@@ -128,19 +128,6 @@ expectedFailures:
             - 'no error at "<boolean>false</boolean>"'
             - 'no error at "$a"'
             - 'no error at "$b"'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'after the load: shows'
-            - 'no error at "<boolean>true</boolean>"'
-            - 'no error at "<boolean>false</boolean>"'
-            - 'no error at "$a"'
-            - 'no error at "$b"'
-            - 'unexpected warning doenet-w0203 at "<boolean>true</boolean>"'
-            - 'unexpected warning doenet-w0203 at "<boolean>false</boolean>"'
-            - 'unexpected warning doenet-w0203 at "$a"'
-            - 'unexpected warning doenet-w0203 at "$b"'
 ```
 
 ```yaml case
@@ -1353,12 +1340,6 @@ expectedFailures:
     js:
         ref: "#3311, #3556"
         reason: "no error, and no error box; two empty lists aren't equal, and membership in a list of texts matches part of an entry"
-        fails:
-            - 'after the load: shows'
-            - 'no error at "<list>1 2</list>"'
-    cells:
-        ref: "#3311"
-        reason: "no error, and no error box"
         fails:
             - 'after the load: shows'
             - 'no error at "<list>1 2</list>"'
