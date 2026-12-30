@@ -1817,8 +1817,15 @@ impl<'a> Planning<'a> {
         // the source's (REFERENCES-1.9); one made from its attributes (a
         // `<sequence>`) does not.
         let kind = ty.def().children.kind;
+        // A value made from a list of its children (a `<max>`, an `<and>`)
+        // is a value, made from its content, as a `<math>` is (#5737).
+        let is_value = |w: crate::components::ComponentType| {
+            w.typing()
+                .is_some_and(|t| t.kind == crate::components::types::TypeKind::Value)
+        };
+        let value_of_list = kind == ChildrenKind::List && is_value(ty);
         let written_list = crate::components::ComponentType::from_tag(d.str(row.node))
-            .is_some_and(|w| w.def().children.kind == ChildrenKind::List);
+            .is_some_and(|w| w.def().children.kind == ChildrenKind::List && !is_value(w));
         // A sort or a shuffle makes its items itself: an extend is the same
         // items, and takes no more; a piecewise function is made of the
         // functions in it, as they are.
@@ -1846,6 +1853,7 @@ impl<'a> Planning<'a> {
             });
         }
         let makes_value = orders
+            || value_of_list
             || !written_list
                 && (matches!(kind, ChildrenKind::Math | ChildrenKind::Value)
                     || ty.is_notation()
@@ -1853,8 +1861,8 @@ impl<'a> Planning<'a> {
         if !ty.reads_no_text() && !makes_value {
             return Ok(());
         }
-        let value_content =
-            !written_list && matches!(kind, ChildrenKind::Math | ChildrenKind::Value);
+        let value_content = value_of_list
+            || !written_list && matches!(kind, ChildrenKind::Math | ChildrenKind::Value);
         // One a group of its children takes (a point's `<constrainToGrid>`)
         // is no content: an element no group takes is (ADR 0113).
         let group_takes = |tag: &str| {
