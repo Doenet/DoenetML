@@ -100,6 +100,20 @@ impl Constants<'_, '_> {
         }
     }
 
+    /// Whether node `v`, read by an entry of a list, is a value the author
+    /// wrote, through what passes it on; a list's entries all are, or a
+    /// sequence fills them.
+    fn given_entry(&self, mut v: GraphNode) -> bool {
+        for _ in 0..16 {
+            match &self.g.defs[v.index()] {
+                Def::Alias(x) => v = *x,
+                Def::Given(_) => return true,
+                _ => return false,
+            }
+        }
+        false
+    }
+
     /// The random leaf node `u` is, if it is one.
     fn leaf(&self, u: GraphNode) -> Option<Leaf> {
         match self.g.scope_leaves.get(&u) {
@@ -221,6 +235,13 @@ impl Constants<'_, '_> {
             Def::Alias(v) => read(*v, memo),
             Def::Op(op) => match **op {
                 GraphOp::Spec(spec) if !analysable(spec) => None,
+                // An entry of a list the author wrote, not one a sequence
+                // fills (CHOICES-2.6): past the index, every entry given.
+                GraphOp::Spec(OpSpec::Vec(VecOp::Choose { .. }))
+                    if !(op.inputs()[1..].iter()).all(|&v| self.given_entry(v)) =>
+                {
+                    None
+                }
                 GraphOp::Spec(OpSpec::Sym(_)) | GraphOp::Template(_) => None,
                 GraphOp::Spec(spec) => {
                     let mut rs = Vec::with_capacity(op.inputs().len());

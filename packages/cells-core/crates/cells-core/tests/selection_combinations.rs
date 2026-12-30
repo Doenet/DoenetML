@@ -64,6 +64,8 @@ fn one_combination_that_fails_is_still_an_error() {
     for src in [
         r#"<selectFromSequence name="a" to="5"/><p name="p"><selectFromSequence from="$a" to="$a+1" numToSelect="3"/></p>"#,
         r#"<selectPrimeNumbers name="d" to="20"/><p name="p"><selectPrimeNumbers to="$d" numToSelect="3"/></p>"#,
+        // An entry of a list a sequence fills is none (CHOICES-2.6).
+        r#"<list name="l" type="number"><sequence from="5" to="7"/></list><selectFromSequence name="k" to="2"/><p name="p"><selectFromSequence to="$l[$k]"/></p>"#,
         // A power is no form the load analyses (CHOICES-2.6).
         r#"<selectFromSequence name="a" from="1" to="5"/><p name="p"><selectFromSequence from="1" to="$a^2+5"/></p>"#,
         r#"<selectFromSequence name="e" to="2" numToSelect="2" withReplacement/><number name="f">abs($e[1]-$e[2])</number><p name="p"><selectFromSequence to="$f"/></p>"#,
