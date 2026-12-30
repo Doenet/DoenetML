@@ -2242,14 +2242,6 @@ expectedFailures:
             - 'no info at "$P.xs[3]"'
             - 'no info at "<number extend=\"$P.z\"/>"'
             - 'no info at "coords=\"$mi\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$P.z"'
-            - 'no info at "$P[3]"'
-            - 'no info at "$P.xs[3]"'
-            - 'no info at "<number extend=\"$P.z\"/>"'
 ```
 
 ### VALUES-2.4: an empty text is the empty string, not a blank

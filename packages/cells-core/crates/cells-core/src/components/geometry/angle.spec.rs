@@ -146,6 +146,9 @@ spec! {
     case "one made from an input is missing while its value is a tuple" {
         doenet r#"<mathInput name="mi" prefill="pi"><label>m</label></mathInput><angle name="a" extend="$mi"/>
                   <mathInput name="ma" bindValueTo="$a"><label>a</label></mathInput>"#;
+        // What a reader types may be no angle: an info at load
+        // (REFERENCES-1.4, DIAGNOSTICS-2.9, #5180).
+        diagnostics["doenet-i0053"]
         expect { "a.radiansExpr" = "π" }
         request { "mi.expr" = "(1,2)" }
         expect { "a.radiansExpr" = "＿", "a.degreesExpr" = "＿" }
