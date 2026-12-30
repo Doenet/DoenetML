@@ -581,6 +581,7 @@ export const CELLS_DIAGNOSTIC_CODES = {
     "cells-input-may-be-held": "input-may-be-held",
     "cells-intersection-objects-vary": "intersection-objects-vary",
     "cells-renamed-prop": "reference-renamed-property",
+    "cells-replaced-by-a-later-one": "replaced-by-a-later-one",
     "cells-radius-follows-drag": "radius-follows-drag",
     "cells-repeat-count-reads-iterations": "repeat-count-reads-iterations",
     "cells-request-lands-nowhere": "change-can-never-land",

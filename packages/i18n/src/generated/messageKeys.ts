@@ -959,6 +959,7 @@ export type MessageKey =
     | "anchor-may-be-no-point"
     | "constraint-may-have-no-object"
     | "parameter-empty-while-unusable"
+    | "replaced-by-a-later-one"
     | "attribute-default-while-unusable"
     | "pattern-parameter-may-be-lacking"
     | "choice-input-preselect-names-none"
@@ -2039,6 +2040,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "anchor-may-be-no-point",
     "constraint-may-have-no-object",
     "parameter-empty-while-unusable",
+    "replaced-by-a-later-one",
     "attribute-default-while-unusable",
     "pattern-parameter-may-be-lacking",
     "choice-input-preselect-names-none",

@@ -4301,6 +4301,11 @@ constraint-may-have-no-object =
 parameter-empty-while-unusable =
     `{ $attribute }` is read from what a reader enters. While that is no value it takes, this `<{ $componentType }>` has no values.
 
+# A child a component reads once (a <title>, a <label>), $componentType, that
+# a later one written beside it replaces (REFERENCES-1.7).
+replaced-by-a-later-one =
+    This `<{ $componentType }>` isn't used: a later one written beside it replaces it.
+
 # $attribute is read from an input, which can hold anything. $default is the
 # value used when $hasDefault is `true`; `blank` when the result is a blank;
 # `unwritten` when it is read as not written; otherwise a style gives it.
