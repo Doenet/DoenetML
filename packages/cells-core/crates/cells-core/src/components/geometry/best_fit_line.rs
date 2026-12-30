@@ -121,7 +121,15 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     }
     // A point there whose coordinate a reader enters, which they can make
     // no number: left out of the fit meanwhile (DIAGNOSTICS-2.9, #5180).
-    if ctx.position_reads_an_input(Some("data")) {
+    // A collect of points reaches an input only by how many it gathers,
+    // which the fit follows: no info for it, beside points written as
+    // numbers.
+    let collects_only = attrs.data.iter().all(|p| match p {
+        GivenPoint::Ref(r) => ctx.names_points_collect(*r),
+        GivenPoint::Tuple(xy) => xy.iter().all(|c| matches!(c, Source::Leaf(_))),
+        _ => false,
+    });
+    if !collects_only && ctx.position_reads_an_input(Some("data")) {
         ctx.info_at_attribute(
             Some("data"),
             "cells-fit-data-from-input",

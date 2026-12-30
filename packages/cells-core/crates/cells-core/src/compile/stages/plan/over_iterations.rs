@@ -56,7 +56,12 @@ impl Planning<'_> {
         };
         let item_ty = item.ty;
         let source = self.over_iterations_source(t, e)?;
-        self.info_vertices_from_input(t, e);
+        // Only a list input's entries can be no coordinates: a repeat's or
+        // a collect's points reach an input by their count alone, which
+        // the shape follows.
+        if self.rd.names_list_input(&self.ar, t, source) {
+            self.info_vertices_from_input(t, e);
+        }
         // Entries of its own beside those it extends have no iteration.
         let row = self.rd.own_row(t, e);
         if row.extend.is_some() && row.node != NodeId::NONE && self.writes_content(row.node) {
