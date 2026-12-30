@@ -1428,7 +1428,8 @@ expectedFailures:
 
 **Rule.**
 
-- **Error:** the DoenetML is invalid, or can't be honored as written. The author must change it.
+- **Error:** the DoenetML is invalid, can't be honored as written, or asks for what can never work,
+  whatever the values (VALUES-1.4). The author must change it.
 - **Warning:** the DoenetML is valid, but almost certainly not what was meant, or part of it does
   nothing. The author should change it.
 - **Info:** the DoenetML is valid, and with values it has now, or that a reader could give it, part
@@ -1445,7 +1446,7 @@ What the author wrote decides the level:
 | ----------------------------------------------------------------------------------------------- | ---------------------------------- |
 | A tag, a name or an attribute that doesn't exist, or an attribute value the attribute can't use | error                              |
 | A tag without an attribute it can't work without                                                | error, at the tag                  |
-| A value of one type where another is read, such as a `<boolean>` in a `<math>` (VALUES-1.4)     | error, with a blank there          |
+| What can never work, whatever the values, as VALUES-1.4 lists: a value of one type where another is read, a component with no value read as one, a word read as a boolean, a text ordered against a number, one value compared with a list of several, award content of another type than its input | error |
 | Content inside a tag that can't be read, such as `<math>@</math>`                               | warning, with a blank there        |
 | A tag without content it needs                                                                  | warning, at the tag                |
 | Something valid that is ignored or does nothing, such as a fourth vertex of a triangle          | warning, at what is ignored        |
@@ -1455,8 +1456,16 @@ What the author wrote decides the level:
 An attribute value and content that can't be read differ because of what the author sees. Content
 that can't be read leaves a blank where it is, which shows. A bad attribute leaves a tag that looks
 as if it worked, so without an error box it is easy to miss. So `<point>[5,6]</point>` is a warning,
-and `vertices="(1,2) [5,6] (7,8)"` on a `<polygon>` an error. A value of the wrong type is an error in
-both (VALUES-1.4): it is a value that can be read, of a type the place can't take.
+and `vertices="(1,2) [5,6] (7,8)"` on a `<polygon>` an error. What can never work is an error in
+both (VALUES-1.4), and so is a word in a `<boolean>`: it shows `false`, as if it worked.
+
+What can never work is judged by what the DoenetML fixes whatever the values are: types, and what is
+written as text. Where another value in the same place would work, it is a warning, or an info when the
+value can change (DIAGNOSTICS-2.2): an index that a `<number>` puts past the end, two points at one
+place. What a tag ignores, working as it would without it, is a warning too, and so is a binding that
+can never write (INTERACTION-1.1): the input still shows the value. Open: some conditions that no
+value changes are still warnings, as a function given too many arguments written out (LISTS-1.7) is
+(#3250).
 
 A value of the right type that is out of the attribute's range is one it can't use, an error too:
 `width="150%"`, `numVariants="2000"`. So is a value that the DoenetML shows to be missing, such as
@@ -1533,7 +1542,8 @@ drawn either, with a warning that suggests an input in the math answered with `f
 
 **Related.** DIAGNOSTICS-2.2, DIAGNOSTICS-2.7, DIAGNOSTICS-2.8, DIAGNOSTICS-1.3.
 
-**Status.** Known violations: #3872 (the JavaScript core: a `<collect>` with no `componentType` is a
+**Status.** Known violations: #3311 (both cores: what can never work is a
+warning, or gets no diagnostic), #3872 (the JavaScript core: a `<collect>` with no `componentType` is a
 warning, `w0252`, with no error box), #4035 (the JavaScript core: no warning for a `<cell>` outside
 a table, nor for a `<row>` at the top level), #4061 (the cells core: no warning for a `<point>` in a
 shape other than a `<polygon>` or a `<polyline>`, such as a `<lineSegment>` or a `<circle>`, nor for
@@ -2101,7 +2111,7 @@ display or rounding attribute, `hide` or `fixed` written with a changing value
   what is written there is still the author's.
   One exception: a value of a chart left out of view by a bound or by a histogram's cut points the
   author wrote (`chart.axes`, `chart.bins`). Showing only the main part of the data can be what the
-  author means, and a warning is for what can never be right (decided on #3250).
+  author means, and neither a warning nor an error is for what may be meant (decided on #3250).
 - **When it isn't clear whether a value can change, the level leans to info.** A false info costs
   less than a false warning on a document that is fine. So a whole write target's subtree counts
   as writable, `fixed="$b"` counts as not fixed, and a reference from inside a graph that isn't
