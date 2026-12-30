@@ -5221,9 +5221,7 @@ graph: one that would run past an edge is on another side of its point, where it
 whose marker is one as a diamond, with a warning at the point. A closed shape that is `filled` has its
 fill's color, opacity and pattern (`fillStyle`), a pattern as opaque as its `fillPatternOpacity` says.
 
-Which objects PreFigure doesn't draw, and which parts of an object's style or label, is #877. Which of
-two objects that overlap is painted over the other isn't stated: today a function's curve is over
-everything else.
+Which objects PreFigure doesn't draw, and which parts of an object's style or label, is #877.
 
 ```yaml case
 name: a point is drawn in its marker's shape, size, color and opacity
@@ -5377,6 +5375,103 @@ expect:
                 - { kind: circle, fillStyle: backdiagonal }
                 - { kind: circle, fillStyle: dots }
                 - { kind: circle, fillStyle: diamonds }
+```
+
+### graph.prefigure-order: PreFigure paints objects over each other as an interactive graph does
+
+**Statement.** Where objects overlap, one with a larger `layer` is painted over one with a smaller. Of
+those in one layer (0 unless written), points are painted over lines, curves and shapes, whose fills are
+painted with them, and text over points; and of those of one kind, a later one over an earlier, in the
+order written, wherever a function or a repeat makes it. An interactive graph paints them so, and
+PreFigure's picture of the graph is the same (decided on #3250).
+
+```yaml case
+name: in a layer, points are painted over lines and text over points, whatever the order written
+doenetML: <graph name="g" renderer="prefigure"><text>t</text><point>(0,0)</point><line/></graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ kind: line }, { kind: point }, { kind: text }] }
+expectedFailures:
+    js:
+        ref: "#5680"
+        reason: "they are painted in the order written"
+        fails:
+            - 'after the load: renders g: draws[1].kind is "text", expected "line"'
+            - 'after the load: renders g: draws[3].kind is "line", expected "text"'
+    cells:
+        ref: "#5680"
+        reason: "they are painted in the order written"
+        fails:
+            - 'after the load: renders g: draws[1].kind is "text", expected "line"'
+            - 'after the load: renders g: draws[3].kind is "line", expected "text"'
+```
+
+```yaml case
+name: lines, curves and shapes are painted in the order written, a function's curve too
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <function>x^2</function><polygon filled vertices="(-1,-1) (2,0) (1,3)"/><circle/>
+    </graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ kind: curve }, { kind: polygon }, { kind: circle }] }
+expectedFailures:
+    js:
+        ref: "#5680"
+        reason: "a function's curve is painted over the shapes"
+        fails:
+            - 'after the load: renders g: draws[1].kind is "polygon", expected "curve"'
+            - 'after the load: renders g: draws[2].kind is "circle", expected "polygon"'
+            - 'after the load: renders g: draws[3].kind is "curve", expected "circle"'
+    cells:
+        ref: "#5680"
+        reason: "a function's curve is painted over the shapes"
+        fails:
+            - 'after the load: renders g: draws[1].kind is "polygon", expected "curve"'
+            - 'after the load: renders g: draws[2].kind is "circle", expected "polygon"'
+            - 'after the load: renders g: draws[3].kind is "curve", expected "circle"'
+```
+
+```yaml case
+name: an object in a larger layer is painted over one in a smaller, whatever each is
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <circle layer="1"/><point>(1,0)</point><line/>
+    </graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ kind: line }, { kind: point }, { kind: circle }] }
+expectedFailures:
+    js:
+        ref: "#5680"
+        reason: "layer isn't read"
+        fails:
+            - 'after the load: renders g: draws[1].kind is "circle", expected "line"'
+            - 'after the load: renders g: draws[3].kind is "line", expected "circle"'
+    cells:
+        ref: "#5680"
+        reason: "layer isn't read"
+        fails:
+            - 'after the load: renders g: draws[1].kind is "circle", expected "line"'
+            - 'after the load: renders g: draws[3].kind is "line", expected "circle"'
+```
+
+```yaml case
+name: what a repeat makes is painted in its place
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <repeat for="1" valueName="v"><circle filled/></repeat><line/>
+    </graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ kind: circle }, { kind: line }] }
+expectedFailures:
+    js:
+        ref: "#5680"
+        reason: "what a repeat makes is painted last"
+        fails:
+            - 'after the load: renders g: draws[1].kind is "line", expected "circle"'
+            - 'after the load: renders g: draws[2].kind is "circle", expected "line"'
 ```
 
 ### graph.prefigure-shapes: PreFigure draws a line, a ray, a vector, a circle, a polygon or an angle where it is
@@ -5887,13 +5982,13 @@ doenetML: |
         <regionBetweenCurves boundaryValues="-1 1"><function>sqrt(1-x^2)</function><function>0</function></regionBetweenCurves><point>(1,2)</point>
     </graph>
     <graph name="g3" renderer="prefigure">
-        <curve><function>sqrt(x)</function><function>x</function></curve><point>(1,2)</point>
+        <curve><function>sqrt(x)</function><function>x</function></curve><function>x^2</function>
     </graph>
 expect:
     renders:
         g1: { kind: prefigure, draws: [{ kind: regionBetweenCurves, covers: [[0.25, 0.25, 0.5]] }, { kind: point }] }
         g2: { kind: prefigure, draws: [{ kind: regionBetweenCurves, covers: [[0, 0, 1]] }, { kind: point }] }
-        g3: { kind: prefigure, draws: [{ kind: point }, { kind: curve, passesThrough: [[2, 4]] }] }
+        g3: { kind: prefigure, draws: [{ kind: curve, passesThrough: [[2, 4]] }, { kind: curve }] }
 expectedFailures:
     js:
         ref: "#5673"

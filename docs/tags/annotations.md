@@ -246,30 +246,32 @@ graph, or one object that PreFigure draws in it, of any kind (a text, a function
 repeat). An annotation with no `ref` is about nothing in particular, such as a group. A `ref` that names
 anything else (what is outside the graph or isn't drawn by PreFigure, such as an input), or more than
 one thing, or that is no reference, is an error at `ref`, and the annotation is read as one with no
-`ref` (DIAGNOSTICS-2.8). A reference that names nothing is an error at it, once (DIAGNOSTICS-2.7).
+`ref` (DIAGNOSTICS-2.8, and as decided on #3250). A reference that names nothing is an error at it, once (DIAGNOSTICS-2.7).
 
-While the object is hidden, the annotation isn't read. When the DoenetML hides it for good, there is a
-warning at the annotation (DIAGNOSTICS-2.1).
+While the object is hidden, the annotation isn't read. Where a value hides it (`hide="$b"`), that has no
+diagnostic, as it is hidden with its object on purpose (decided on #3250). When the DoenetML hides it for
+good, there is a warning at the annotation (DIAGNOSTICS-2.1).
 
 ```yaml case
 name: a ref names the graph, a point, a text or a function's curve, one drawn in pieces too
 doenetML: |
     <graph name="g" renderer="prefigure">
-        <point name="P">(1,2)</point>
-        <text name="t">hi</text>
-        <function name="f" through="(1,2) (-5,7) (4,3) (6,1)"/>
+        <point name="P">(1,2)</point><text name="t">hi</text>
         <annotations>
-            <annotation ref="$g" text="all">
-                <annotation ref="$P" text="a"/><annotation ref="$t" text="b"/><annotation ref="$f" text="c"/>
-            </annotation>
+            <annotation ref="$g" text="all"><annotation ref="$P" text="a"/><annotation ref="$t" text="b"/></annotation>
         </annotations>
+    </graph>
+    <graph name="h" renderer="prefigure">
+        <function name="f" through="(1,2) (-5,7) (4,3) (6,1)"/>
+        <annotations><annotation ref="$f" text="c"/></annotations>
     </graph>
 expect:
     renders:
         g:
             kind: prefigure
-            draws: [{ kind: point }, { kind: text }, { kind: curve }]
-            spoken: { about: graph, parts: [{ about: 1 }, { about: 2 }, { about: 3 }] }
+            draws: [{ kind: point }, { kind: text }]
+            spoken: { about: graph, parts: [{ about: 1 }, { about: 2 }] }
+        h: { kind: prefigure, draws: [{ kind: curve }], spoken: { about: 1, text: c } }
 ```
 
 ```yaml case
@@ -439,7 +441,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: an annotation of what a value hides is read only while it is shown
+name: an annotation of what a value hides is read only while it is shown, with no diagnostic
 doenetML: |
     <booleanInput name="b"/>
     <graph name="g" renderer="prefigure">
@@ -490,9 +492,6 @@ expectedFailures:
 
 ## Open items
 
-- **An annotation of an object a value hides** (`hide="$b"`): whether it has an info at load isn't stated.
-  The case has none. A warning that comes only once the object is hidden is wrong either way
-  (DIAGNOSTICS-2.9).
 - **An annotation in error** for having no `text`, or a `ref` that names nothing: whether it is still a step
   isn't stated, as the error must be fixed (DIAGNOSTICS-2.5).
 - **Math in what is read**: whether it warns, as math in a `<shortDescription>` does, is #1898.

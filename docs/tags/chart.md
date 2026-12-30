@@ -839,9 +839,10 @@ though a bar is still measured from 0; a point past it is left out whole, and on
 whole, however near the edge. A value of a bar, a scatter or a line chart whose bar or point lies wholly past a bound the DoenetML
 fixes isn't seen: an info at it, or at the tag it is in for text, as for a value outside a histogram's
 cut points (chart.bins). For a value a reader can take past the bound, it is there at load, whatever
-the value is then (DIAGNOSTICS-2.9). An outlier, a box with
-its whiskers (chart.boxes) and a histogram's bar that holds values (chart.bins) have one too when they lie
-wholly past a bound: at the outlier, or at the tag the values are in for text. What is only cut off has none. Where a reader could set a bound so that a value
+the value is then (DIAGNOSTICS-2.9). An outlier (chart.boxes) wholly past a bound has one too, at it, or at the tag it is in for text. So have a box with
+its whiskers and a histogram's bar that holds values (chart.bins): as each is of several values, one info at the
+tag that holds the chart's data, the series or, with none, the chart, whether they are written as text or as
+tags (decided on #3250). What is only cut off has none. Where a reader could set a bound so that a value
 is left out, there is one info at the bound's attribute, at load, and none at the values.
 
 A bound that isn't a number, or is infinite, is an error at it, read as not written (DIAGNOSTICS-2.8).
@@ -1593,6 +1594,39 @@ expectedFailures:
             - 'after the load: no info at "<number>96</number>"'
             - 'after the load: no info at "<series>61 62 63 64</series>"'
             - 'after the load: no info at "<chart name=\"e\" type=\"histogram\" bins=\"0 5 10 15\" xMax=\"9\">1 2 7 12</chart>"'
+```
+
+```yaml case
+name: a box and a bar of values written as tags, wholly past a bound, are one info each, at the series, or at the chart with no series
+principle: [chart.axes, chart.bins, DIAGNOSTICS-2.4]
+doenetML: |
+    <chart name="a" type="box" yMax="50"><series>1 2 3 4</series><series><number>61</number><number>62</number><number>63</number></series></chart>
+    <chart name="b" type="box" yMin="0" yMax="10"><number>61</number><number>62</number><number>63</number></chart>
+    <chart name="d" type="histogram" bins="0 5 10 15" xMax="9"><number>1</number><number>7</number><number>12</number><number>13</number></chart>
+expect:
+    renders:
+        a: { kind: chart, boxes: [{ over: 1 }] }
+        b: { kind: chart, boxes: [] }
+        d: { kind: chart, bars: [{ y: [0, 1] }, { y: [0, 1] }] }
+    diagnostics:
+        - { level: info, marks: "<series><number>61</number><number>62</number><number>63</number></series>" }
+        - { level: info, marks: '<chart name="b" type="box" yMin="0" yMax="10"><number>61</number><number>62</number><number>63</number></chart>' }
+        - { level: info, marks: '<chart name="d" type="histogram" bins="0 5 10 15" xMax="9"><number>1</number><number>7</number><number>12</number><number>13</number></chart>' }
+expectedFailures:
+    js:
+        ref: "#5585"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "<series><number>61</number><number>62</number><number>63</number></series>"'
+            - 'after the load: no info at "<chart name=\"b\" type=\"box\" yMin=\"0\" yMax=\"10\"><number>61</number><number>62</number><number>63</number></chart>"'
+            - 'after the load: no info at "<chart name=\"d\" type=\"histogram\" bins=\"0 5 10 15\" xMax=\"9\"><number>1</number><number>7</number><number>12</number><number>13</number></chart>"'
+    cells:
+        ref: "#5585"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "<series><number>61</number><number>62</number><number>63</number></series>"'
+            - 'after the load: no info at "<chart name=\"b\" type=\"box\" yMin=\"0\" yMax=\"10\"><number>61</number><number>62</number><number>63</number></chart>"'
+            - 'after the load: no info at "<chart name=\"d\" type=\"histogram\" bins=\"0 5 10 15\" xMax=\"9\"><number>1</number><number>7</number><number>12</number><number>13</number></chart>"'
 ```
 
 ```yaml case
@@ -3045,8 +3079,6 @@ expectedFailures:
 - **An axis whose ends aren't among its numbers**: not stated. The ends of a bar chart of -4 and 4 are
   -5 and 5, and its numbers are -4, -2, 0, 2 and 4, on both cores: the round step its ends are
   multiples of is 5, and the one it is numbered with 2.
-- **A box, or a histogram's bar, wholly past a bound whose values are tags**: it is of several values, so
-  where its one info goes isn't stated. For text it is at the tag the values are in.
 - **A pie's shares**: whether a slice prints or says its percentage is #1892.
 - **A label's math in what a screen reader says**: it is said as its LaTeX (#1899).
 - **Whether a drawing fits its picture**: the room left for the numbers, the names, the title and a
