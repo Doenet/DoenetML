@@ -59,6 +59,7 @@ import { failsProblem, type NamedFailure } from "./namedFailures";
 import { chartFieldsProblems, isChartCheck } from "./charts";
 import { isPrefigureCheck, prefigureFieldsProblems } from "./prefigureGraphs";
 import { isSpreadsheetCheck, spreadsheetFieldsProblems } from "./spreadsheets";
+import { boxProblem, type InputBox, type Resize } from "./inputBoxes";
 import { splitTextStyle, textStyleProblems } from "./textStyles";
 
 type Level = "error" | "warning" | "info";
@@ -133,82 +134,87 @@ export type Expectation = {
     variant?: number | string;
 };
 
-export type Step = (
-    | { do: "typeMath"; name: string; value: string }
-    | { do: "editMath"; name: string; value: string }
-    | {
-          do: "typeText";
-          name: string;
-          value: string;
-          /** In a `<pretzel>`, whose boxes have no names: what the statement
-           * beside the box typed into shows. */
-          beside?: string;
-      }
-    | { do: "editText"; name: string; value: string }
-    | { do: "setBoolean"; name: string; value: boolean }
-    /** A reader typing `value` into the cell at `cell` (`B3`) of the
-     * spreadsheet `name`, and leaving it; an empty `value` clears it. The
-     * cell may be one a `<cell>` is written at or a place none fills. */
-    | { do: "typeCell"; name: string; cell: string; value: string }
-    | {
-          do: "choose";
-          name: string;
-          /** The choices chosen by their text as shown: one, or a list. */
-          text?: string | string[];
-          /** The choices chosen by their place as shown, from 1: one, or a
-           * list. */
-          index?: number | number[];
-      }
-    /** A slider's handle moved to `to` and let go: a number, or, for a
-     * slider of texts, the text. */
-    | { do: "slide"; name: string; to: number | string }
-    | { do: "click"; name: string }
-    /** A reader opening, or closing, a solution, a hint or a collapsible
-     * division: the action its renderer sends for a click on its
-     * heading. */
-    | { do: "open"; name: string }
-    | { do: "close"; name: string }
-    /** A press of the button, among a `<paginator>`'s controls, that leads
-     * to page `to`, from 1. */
-    | { do: "turnPage"; name: string; to: number }
-    | { do: "submit"; name: string }
-    | {
-          do: "drag";
-          name: string;
-          to: number[] | number[][];
-          /** For a vector, the part dragged: its `head` (the default) or
-           * its `tail` alone, to `to`, `[x, y]`, or the `whole` vector,
-           * until its tail and head are `to`, `[[x1, y1], [x2, y2]]`. For
-           * a polygon (a triangle, a rectangle, a regular polygon), a
-           * polyline or a line segment, a number, from 1: that vertex or
-           * endpoint alone, to `to`, `[x, y]`; without one, the whole
-           * shape. For a curve through points, always needed: a number is
-           * the point of that number it goes through, dragged to `to`, and
-           * a pair, `[2, 1]`, is a control of that point, on the side toward
-           * the previous point (1) or the next (2), whose handle is dragged
-           * until its control vector is `to`. For a cobweb, always the
-           * number of its last vertex, the one drawn with a handle. */
-          part?: DragPart | number | [number, number];
-          /** For a point, the places one drag passes through, in order,
-           * before it is let go at `to`: `[[x1, y1], [x2, y2], …]`. */
-          path?: number[][];
-      }
-    | {
-          do: "navigate";
-          name: string;
-          /** The graph's bounds once a reader has panned or zoomed it,
-           * `[xMin, xMax, yMin, yMax]`. */
-          to: [number, number, number, number];
-      }
-    /** Time passing, `ms` milliseconds by the core's own clock: each
-     * running animation takes the steps due in it. */
-    | { do: "wait"; ms: number }
-    /** A reader's style overrides changed by the host, as a viewer is
-     * given new ones: `null` clears them. */
-    | { do: "setStyleOverrides"; styleOverrides: CaseStyleOverrides | null }
-    | { do: "reload" }
-    | { do: "load"; doenetML?: string; variant?: number }
-) & { expect: Expectation };
+export type Step =
+    /** `box`: the box typed into, of a matrix input or a fraction input
+     * (`./inputBoxes.ts`). */
+    (
+        | { do: "typeMath"; name: string; value: string; box?: InputBox }
+        | { do: "editMath"; name: string; value: string; box?: InputBox }
+        /** A press of one of a matrix input's size controls. */
+        | { do: Resize; name: string }
+        | {
+              do: "typeText";
+              name: string;
+              value: string;
+              /** In a `<pretzel>`, whose boxes have no names: what the statement
+               * beside the box typed into shows. */
+              beside?: string;
+          }
+        | { do: "editText"; name: string; value: string }
+        | { do: "setBoolean"; name: string; value: boolean }
+        /** A reader typing `value` into the cell at `cell` (`B3`) of the
+         * spreadsheet `name`, and leaving it; an empty `value` clears it. The
+         * cell may be one a `<cell>` is written at or a place none fills. */
+        | { do: "typeCell"; name: string; cell: string; value: string }
+        | {
+              do: "choose";
+              name: string;
+              /** The choices chosen by their text as shown: one, or a list. */
+              text?: string | string[];
+              /** The choices chosen by their place as shown, from 1: one, or a
+               * list. */
+              index?: number | number[];
+          }
+        /** A slider's handle moved to `to` and let go: a number, or, for a
+         * slider of texts, the text. */
+        | { do: "slide"; name: string; to: number | string }
+        | { do: "click"; name: string }
+        /** A reader opening, or closing, a solution, a hint or a collapsible
+         * division: the action its renderer sends for a click on its
+         * heading. */
+        | { do: "open"; name: string }
+        | { do: "close"; name: string }
+        /** A press of the button, among a `<paginator>`'s controls, that leads
+         * to page `to`, from 1. */
+        | { do: "turnPage"; name: string; to: number }
+        | { do: "submit"; name: string }
+        | {
+              do: "drag";
+              name: string;
+              to: number[] | number[][];
+              /** For a vector, the part dragged: its `head` (the default) or
+               * its `tail` alone, to `to`, `[x, y]`, or the `whole` vector,
+               * until its tail and head are `to`, `[[x1, y1], [x2, y2]]`. For
+               * a polygon (a triangle, a rectangle, a regular polygon), a
+               * polyline or a line segment, a number, from 1: that vertex or
+               * endpoint alone, to `to`, `[x, y]`; without one, the whole
+               * shape. For a curve through points, always needed: a number is
+               * the point of that number it goes through, dragged to `to`, and
+               * a pair, `[2, 1]`, is a control of that point, on the side toward
+               * the previous point (1) or the next (2), whose handle is dragged
+               * until its control vector is `to`. For a cobweb, always the
+               * number of its last vertex, the one drawn with a handle. */
+              part?: DragPart | number | [number, number];
+              /** For a point, the places one drag passes through, in order,
+               * before it is let go at `to`: `[[x1, y1], [x2, y2], …]`. */
+              path?: number[][];
+          }
+        | {
+              do: "navigate";
+              name: string;
+              /** The graph's bounds once a reader has panned or zoomed it,
+               * `[xMin, xMax, yMin, yMax]`. */
+              to: [number, number, number, number];
+          }
+        /** Time passing, `ms` milliseconds by the core's own clock: each
+         * running animation takes the steps due in it. */
+        | { do: "wait"; ms: number }
+        /** A reader's style overrides changed by the host, as a viewer is
+         * given new ones: `null` clears them. */
+        | { do: "setStyleOverrides"; styleOverrides: CaseStyleOverrides | null }
+        | { do: "reload" }
+        | { do: "load"; doenetML?: string; variant?: number }
+    ) & { expect: Expectation };
 
 /** The parts of a vector a reader drags: a handle at its head or its tail,
  * or the arrow, which drags the whole vector. */
@@ -484,6 +490,14 @@ export function caseProblems(c: any): string[] {
             problems.push(...typeCellProblems(step, i));
         } else if (step?.cell !== undefined) {
             problems.push(`step ${i + 1}: only a typeCell step has a cell`);
+        }
+        if (step?.box !== undefined) {
+            const problem =
+                step.do === "typeMath" || step.do === "editMath"
+                    ? boxProblem(step.box)
+                    : "only a typeMath or an editMath step has a box";
+            if (problem)
+                problems.push(`step ${i + 1} (${step.do}): ${problem}`);
         }
         if (step?.beside !== undefined) {
             if (step.do !== "typeText") {

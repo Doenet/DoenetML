@@ -540,7 +540,6 @@ The features of the case format a row may name, as `open: needs a format feature
   read-only document still allows.
 - `how a value is typeset`: whether a value is drawn as text or typeset as a math, which `shows`
   reads alike.
-- `a step for <matrixInput>`: entering a matrix input's entries.
 - `a step that drags a point a circle goes through`: a reader's drag of one of a circle's `through` points
   by itself, which turns or resizes the circle.
 - `a step that switches an endpoint`: a reader's click that opens or closes an `<endpoint>` written
@@ -568,8 +567,6 @@ The features of the case format a row may name, as `open: needs a format feature
   (ready with a duration, started, a segment watched, paused, ended, a new source), which no step
   makes, so a case can't read a video's `time`, `duration`, `secondsWatched` or `fractionWatched`
   after it.
-- `a step for <fractionInput>`: typing into a fraction input's numerator or denominator, entered
-  or not.
 - `a step for <matching>`: matching a premise of a `<matching>` to a response, or unmatching it,
   by dragging it or with its controls, and its **Reset**.
 - `a step for <cardSort>`: moving a card of a `<cardSort>` onto a pile, onto another card, into a

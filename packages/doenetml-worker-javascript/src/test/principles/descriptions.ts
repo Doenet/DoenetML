@@ -135,6 +135,21 @@ const BOXES = new Set([
     "mathInput",
 ]);
 
+/** The boxes of the `<matrixInput>` or `<fractionInput>` `element`, in the
+ * order drawn: row by row, or the numerator and the denominator. */
+export function boxElements(
+    flatDast: HeadlessFlatDast,
+    element: HeadlessFlatDastElement,
+): HeadlessFlatDastElement[] {
+    return (element.children ?? []).flatMap((child) => {
+        if (typeof child === "string") return [];
+        const inner = (flatDast.elements as any)[child.id] as
+            HeadlessFlatDastElement | undefined;
+        if (inner?.type !== "element") return [];
+        return BOXES.has(inner.name) ? [inner] : boxElements(flatDast, inner);
+    });
+}
+
 /** Whether each box of the `<matrixInput>` or `<fractionInput>` `element`
  * is sent a name of its own: a short description that isn't blank, and no
  * two boxes the same. Its wording is the core's, not checked. `false` with
@@ -143,25 +158,13 @@ export function boxesNamed(
     flatDast: HeadlessFlatDast,
     element: HeadlessFlatDastElement,
 ): boolean {
-    const names: string[] = [];
-    const visit = (el: HeadlessFlatDastElement) => {
-        for (const child of el.children ?? []) {
-            if (typeof child === "string") continue;
-            const inner = (flatDast.elements as any)[child.id] as
-                HeadlessFlatDastElement | undefined;
-            if (inner?.type !== "element") continue;
-            if (BOXES.has(inner.name)) {
-                const props = (inner.data?.props ?? {}) as Record<
-                    string,
-                    unknown
-                >;
-                names.push((shortDescriptionOf(props) ?? "").trim());
-            } else {
-                visit(inner);
-            }
-        }
-    };
-    visit(element);
+    const names = boxElements(flatDast, element).map((box) =>
+        (
+            shortDescriptionOf(
+                (box.data?.props ?? {}) as Record<string, unknown>,
+            ) ?? ""
+        ).trim(),
+    );
     return (
         names.length > 0 &&
         names.every((n) => n !== "") &&

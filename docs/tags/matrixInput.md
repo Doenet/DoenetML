@@ -24,11 +24,10 @@ is stated by the principles; a statement here names the principle:
 - a reload keeps what was entered (SAVING-2.1);
 - in an answer, it makes a math answer (ANSWERS-1.3).
 
-No step of a case types into a matrix input's box yet (the format feature
-`a step for <matrixInput>`), so the cases fill its boxes by `prefill`, by what it is bound to, and
-by `numRows`, `numColumns` and `defaultEntry`. The size controls, the buttons that add or remove a
-row or a column, set `numRows` or `numColumns`, as an `<updateValue>` of `$mi.numRows` does, and also
-mark `valueChanged` (matrixInput.properties), and the cases resize the input that way.
+A step types into a box by its row and column (`box: [1, 2]`), and presses a size control (`addRow`, `removeRow`,
+`addColumn`, `removeColumn`). Many cases fill the boxes by `prefill`, by what the input is bound to, or by
+`numRows`, `numColumns` and `defaultEntry`, and resize it by an `<updateValue>` of `$mi.numRows`, which changes the
+size as a size control does and, unlike it, doesn't mark `valueChanged` (matrixInput.properties).
 A result reads as the principle cases do: `shows` is what the document shows, where a matrix input
 is `[]`, since it draws nothing `shows` reads, and its value is shown as a matrix,
 `\begin{bmatrix} a & b \end{bmatrix}`, a blank as `＿`.
@@ -72,6 +71,52 @@ steps:
                       ],
               },
       }
+```
+
+```yaml case
+name: a reader types into a box, which is an entry of the value once entered, in an extend too
+doenetML: <matrixInput name="mi" numColumns="2"/><matrixInput name="e" extend="$mi"/><p name="p">$mi.text|$mi.immediateValue|$e.text</p>
+expect: { showsOf: [{ name: p, shows: "[[＿, ＿]]|\\begin{bmatrix} ＿ & ＿ \\end{bmatrix}|[[＿, ＿]]" }] }
+steps:
+    - { do: editMath, name: mi, box: [1, 2], value: "x", expect: { showsOf: [{ name: p, shows: "[[＿, ＿]]|\\begin{bmatrix} ＿ & x \\end{bmatrix}|[[＿, ＿]]" }] } }
+    - { do: typeMath, name: mi, box: [1, 2], value: "x", expect: { showsOf: [{ name: p, shows: "[[＿, x]]|\\begin{bmatrix} ＿ & x \\end{bmatrix}|[[＿, x]]" }] } }
+    - { do: typeMath, name: e, box: [1, 1], value: "y+1", expect: { showsOf: [{ name: p, shows: "[[y + 1, x]]|\\begin{bmatrix} y + 1 & x \\end{bmatrix}|[[y + 1, x]]" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "[[y + 1, x]]|\\begin{bmatrix} y + 1 & x \\end{bmatrix}|[[y + 1, x]]" }] } }
+expectedFailures:
+    cells:
+        ref: "#5820"
+        reason: "what is typed isn't in the immediate value until it is entered"
+        fails:
+            - 'after step 1 (editMath): p shows'
+```
+
+```yaml case
+name: an edit in a box whose value changes to it from elsewhere is gone, and doesn't come back when its case, withheld, is shown again
+principle: SAVING-2.4
+doenetML: |
+    <booleanInput name="b" prefill="true"/><matrixInput name="x" prefill="1"/><conditionalContent condition="$b"><matrixInput name="w" bindValueTo="$x"/></conditionalContent><p name="p">$x.text</p>
+expect: { showsOf: [{ name: p, shows: "[[1]]" }] }
+steps:
+    - { do: typeMath, name: w, box: [1, 1], value: "4", expect: { showsOf: [{ name: p, shows: "[[4]]" }] } }
+    - { do: editMath, name: w, box: [1, 1], value: "6", expect: { showsOf: [{ name: p, shows: "[[4]]" }] } }
+    - { do: typeMath, name: x, box: [1, 1], value: "6", expect: { showsOf: [{ name: p, shows: "[[6]]" }] } }
+    - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: p, shows: "[[6]]" }] } }
+    - { do: typeMath, name: x, box: [1, 1], value: "4", expect: { showsOf: [{ name: p, shows: "[[4]]" }] } }
+    - { do: setBoolean, name: b, value: true, expect: { references: [{ ref: $w.text, value: "[[4]]" }], showsOf: [{ name: p, shows: "[[4]]" }] } }
+    - { do: reload, expect: { references: [{ ref: $w.text, value: "[[4]]" }], showsOf: [{ name: p, shows: "[[4]]" }] } }
+expectedFailures:
+    cells:
+        ref: "#4938"
+        reason: "a warning at the input bound to another"
+        fails:
+            - 'after the load: unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"w\" bindValueTo=\"$x\"/>"'
+            - 'after step 1 (typeMath): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"w\" bindValueTo=\"$x\"/>"'
+            - 'after step 2 (editMath): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"w\" bindValueTo=\"$x\"/>"'
+            - 'after step 3 (typeMath): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"w\" bindValueTo=\"$x\"/>"'
+            - 'after step 4 (setBoolean): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"w\" bindValueTo=\"$x\"/>"'
+            - 'after step 5 (typeMath): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"w\" bindValueTo=\"$x\"/>"'
+            - 'after step 6 (setBoolean): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"w\" bindValueTo=\"$x\"/>"'
+            - 'after step 7 (reload): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"w\" bindValueTo=\"$x\"/>"'
 ```
 
 ### matrixInput.prefill: bound to nothing, the boxes start from `prefill`, cut or filled out to `numRows` and `numColumns`
@@ -309,6 +354,27 @@ steps:
                       ],
               },
       }
+```
+
+```yaml case
+name: what a reader types in a box is kept as the reader adds and removes rows and columns
+doenetML: <matrixInput name="mi" prefill="(a,b)"/><matrixInput name="d" defaultEntry="0"/><p name="p">$mi.text $d.text</p>
+expect: { showsOf: [{ name: p, shows: "[[a], [b]] [[0]]" }] }
+steps:
+    - { do: addColumn, name: mi, expect: { showsOf: [{ name: p, shows: "[[a, ＿], [b, ＿]] [[0]]" }] } }
+    - { do: typeMath, name: mi, box: [2, 2], value: "d", expect: { showsOf: [{ name: p, shows: "[[a, ＿], [b, d]] [[0]]" }] } }
+    - { do: removeRow, name: mi, expect: { showsOf: [{ name: p, shows: "[[a, ＿]] [[0]]" }] } }
+    - { do: typeMath, name: mi, box: [1, 1], value: "e", expect: { showsOf: [{ name: p, shows: "[[e, ＿]] [[0]]" }] } }
+    - { do: addRow, name: mi, expect: { showsOf: [{ name: p, shows: "[[e, ＿], [b, d]] [[0]]" }] } }
+    - { do: addRow, name: d, expect: { showsOf: [{ name: p, shows: "[[e, ＿], [b, d]] [[0], [0]]" }] } }
+    - { do: typeMath, name: d, box: [1, 1], value: "7", expect: { showsOf: [{ name: p, shows: "[[e, ＿], [b, d]] [[7], [0]]" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "[[e, ＿], [b, d]] [[7], [0]]" }] } }
+expectedFailures:
+    js:
+        ref: "#5819"
+        reason: "a prefilled entry whose row was removed is lost at the reload"
+        fails:
+            - 'after step 8 (reload): p shows'
 ```
 
 ### matrixInput.size-reference: a size written as a reference follows it, and a resize writes it back
@@ -690,13 +756,58 @@ expectedFailures:
             - "after step 1 (click): p shows"
 ```
 
+```yaml case
+name: what a reader types in a box of an input bound to a math goes back to the math
+doenetML: |
+    <math name="m" format="latex">\begin{matrix}a & b\\c & d\end{matrix}</math><math name="t">(a,b)</math><math name="v">(a,b)^T</math>
+    <matrixInput name="mm" bindValueTo="$m" numRows="7"/><matrixInput name="mt" bindValueTo="$t"/><matrixInput name="mv" bindValueTo="$v"/><p name="p">$m.text $t.text $v.text</p>
+expect: { showsOf: [{ name: p, shows: "[[a, b], [c, d]] ( a, b ) ( a, b )^T" }] }
+steps:
+    - { do: typeMath, name: mm, box: [2, 1], value: "x", expect: { showsOf: [{ name: p, shows: "[[a, b], [x, d]] ( a, b ) ( a, b )^T" }] } }
+    - { do: typeMath, name: mt, box: [1, 1], value: "x", expect: { showsOf: [{ name: p, shows: "[[a, b], [x, d]] ( x, b ) ( a, b )^T" }] } }
+    - { do: typeMath, name: mv, box: [1, 2], value: "x", expect: { showsOf: [{ name: p, shows: "[[a, b], [x, d]] ( x, b ) ( a, x )^T" }] } }
+    - { do: addRow, name: mt, expect: { showsOf: [{ name: p, shows: "[[a, b], [x, d]] ( x, b, ＿ ) ( a, x )^T" }] } }
+    - { do: typeMath, name: mt, box: [3, 1], value: "c", expect: { showsOf: [{ name: p, shows: "[[a, b], [x, d]] ( x, b, c ) ( a, x )^T" }] } }
+    - { do: addColumn, name: mt, expect: { showsOf: [{ name: p, shows: "[[a, b], [x, d]] [[x, ＿], [b, ＿], [c, ＿]] ( a, x )^T" }] } }
+```
+
+```yaml case
+name: what a reader types in a box of an input bound to a matrix goes to the matrix, to the last of several maths in it, and what is bound to an entry follows
+principle: [INTERACTION-1.2, NAMES-1.3, REFERENCES-1.7]
+doenetML: |
+    <matrix name="M"><row>a b</row><row>c d</row></matrix><matrixInput name="mi" bindValueTo="$M"/><matrix name="N"><math name="x">1</math><math name="y">2</math></matrix><matrixInput name="ni" bindValueTo="$N"/>
+    <matrixInput name="f" numRows="2"/><mathInput name="e" bindValueTo="$f[2][1]"/><p name="p">$M|$x $y|$e</p>
+expect: { showsOf: [{ name: p, shows: "\\begin{bmatrix} a & b \\ c & d \\end{bmatrix}|1 2|＿" }], diagnostics: [{ level: warning, marks: '<matrix name="N"><math name="x">1</math><math name="y">2</math></matrix>' }] }
+steps:
+    - { do: typeMath, name: mi, box: [1, 1], value: "1", expect: { showsOf: [{ name: p, shows: "\\begin{bmatrix} 1 & b \\ c & d \\end{bmatrix}|1 2|＿" }] } }
+    - { do: typeMath, name: mi, box: [2, 2], value: "5", expect: { showsOf: [{ name: p, shows: "\\begin{bmatrix} 1 & b \\ c & 5 \\end{bmatrix}|1 2|＿" }] } }
+    - { do: typeMath, name: ni, box: [1, 1], value: "7", expect: { showsOf: [{ name: p, shows: "\\begin{bmatrix} 1 & b \\ c & 5 \\end{bmatrix}|1 7|＿" }] } }
+    - { do: typeMath, name: f, box: [2, 1], value: "9", expect: { showsOf: [{ name: p, shows: "\\begin{bmatrix} 1 & b \\ c & 5 \\end{bmatrix}|1 7|9" }] } }
+```
+
+```yaml case
+name: a reference to a matrix written in the input binds it too
+principle: INTERACTION-1.1
+doenetML: <matrix name="M"><row>a b</row></matrix><matrixInput name="mi">$M</matrixInput><matrixInput name="mj">$M.matrix</matrixInput><p name="p">$mi.text $mj.text</p>
+expect: { showsOf: [{ name: p, shows: "[[a, b]] [[a, b]]" }] }
+steps:
+    - { do: typeMath, name: mj, box: [1, 1], value: "1", expect: { showsOf: [{ name: p, shows: "[[1, b]] [[1, b]]" }] } }
+expectedFailures:
+    cells:
+        ref: "#5824"
+        reason: "it has one blank box"
+        fails:
+            - 'after the load: p shows'
+            - 'after step 1 (typeMath): p shows'
+```
+
 ### matrixInput.bound-fixed-size: bound to a vector or a matrix, it has no size controls
 
 **Statement.** A `<vector>` keeps its dimension (INTERACTION-1.6) and a `<matrix>` its size, and
 nothing bound to one can change it, so a matrix input bound to one shows its entries and doesn't
 draw its size controls. Unless `showSizeControls="false"` is written, an info at the input, at load,
 says why. An action that sets its size can never work: an error at load, at the action
-(ACTIONS-1.4). No case checks that the controls aren't drawn, which no `renders` field describes.
+(ACTIONS-1.4).
 
 ```yaml case
 name: bound to a vector or a matrix, there is an info that its size controls aren't drawn, unless showSizeControls is written false, and an action that sets its size is an error at load
@@ -731,6 +842,34 @@ expectedFailures:
             - 'no error at "<updateValue name=\"u\" target=\"$mv.numRows\" newValue=\"3\"/>"'
 ```
 
+```yaml case
+name: bound to a vector or a matrix, its size controls aren't drawn, and bound to a math they are
+doenetML: |
+    <vector name="v">(1,2)</vector><matrix name="M"><row>1 2</row></matrix><math name="m">(1,2)</math><matrixInput name="a">$v</matrixInput><matrixInput name="b" bindValueTo="$M"/><matrixInput name="c">$m</matrixInput><matrixInput name="d" bindValueTo="$m" showSizeControls="false"/>
+expect:
+    renders: { a: { sizeControls: false }, b: { sizeControls: false }, c: { sizeControls: true }, d: { sizeControls: false } }
+    diagnostics:
+        - { level: info, marks: '<matrixInput name="a">$v</matrixInput>' }
+        - { level: info, marks: '<matrixInput name="b" bindValueTo="$M"/>' }
+expectedFailures:
+    js:
+        ref: "#5249"
+        reason: "they are drawn, and there is no info at load"
+        fails:
+            - 'after the load: renders a: sizeControls'
+            - 'after the load: renders b: sizeControls'
+            - 'after the load: no info at "<matrixInput name=\"a\">$v</matrixInput>"'
+            - 'after the load: no info at "<matrixInput name=\"b\" bindValueTo=\"$M\"/>"'
+    cells:
+        ref: "#5249"
+        reason: "they are drawn, and there is no info at load"
+        fails:
+            - 'after the load: renders a: sizeControls'
+            - 'after the load: renders b: sizeControls'
+            - 'after the load: no info at "<matrixInput name=\"a\">$v</matrixInput>"'
+            - 'after the load: no info at "<matrixInput name=\"b\" bindValueTo=\"$M\"/>"'
+```
+
 ## Reading what is typed
 
 ### matrixInput.reading-settings: `splitSymbols`, `functionSymbols` and `parseScientificNotation` read each box
@@ -760,6 +899,18 @@ expect:
           }
 ```
 
+```yaml case
+name: the reading settings read what is typed in a box
+doenetML: |
+    <matrixInput name="a"/><matrixInput name="b" splitSymbols="false"/><matrixInput name="c"/><matrixInput name="d" parseScientificNotation/><p name="p">$a.text $b.text $c.text $d.text</p>
+expect: { showsOf: [{ name: p, shows: "[[＿]] [[＿]] [[＿]] [[＿]]" }] }
+steps:
+    - { do: typeMath, name: a, box: [1, 1], value: "xy", expect: { showsOf: [{ name: p, shows: "[[x y]] [[＿]] [[＿]] [[＿]]" }] } }
+    - { do: typeMath, name: b, box: [1, 1], value: "xy", expect: { showsOf: [{ name: p, shows: "[[x y]] [[xy]] [[＿]] [[＿]]" }] } }
+    - { do: typeMath, name: c, box: [1, 1], value: "2x-3E+2", expect: { showsOf: [{ name: p, shows: "[[x y]] [[xy]] [[2 x - 3 E + 2]] [[＿]]" }] } }
+    - { do: typeMath, name: d, box: [1, 1], value: "2x-3E+2", expect: { showsOf: [{ name: p, shows: "[[x y]] [[xy]] [[2 x - 3 E + 2]] [[2 x - 300]]" }] } }
+```
+
 ## Properties
 
 ### matrixInput.properties: its size, its value as a matrix and as text, and its attributes as written
@@ -772,8 +923,7 @@ its value (matrixInput.value). `$mi.immediateValue` is the value while nothing i
 (PROPERTIES-2.1), and `$mi.label` its label. `valueChanged` and `immediateValueChanged` are `false`
 before the reader changes anything, and a change from elsewhere, an `<updateValue>` of its
 size or what it is bound to, marks neither (INTERACTION-1.8). A resize by the reader, with the size
-controls, counts as an entry, and marks both; no step of a case uses the controls yet (`a step for
-<matrixInput>`).
+controls, counts as an entry, and marks both.
 
 ```yaml case
 name: the properties of a matrix input
@@ -824,6 +974,31 @@ expectedFailures:
             - "after step 1 (click): p shows"
             - "after step 2 (typeMath): p shows"
             - "after step 3 (click): p shows"
+```
+
+```yaml case
+name: what a reader types in a box marks the immediate value changed, and an entry or a resize by the reader the value too, of that input alone
+principle: INTERACTION-1.8
+doenetML: |
+    <matrixInput name="a"/><matrixInput name="b" bindValueTo="$a"/><matrixInput name="c" prefill="(x,y)"/>
+    <p name="p">$a.valueChanged $a.immediateValueChanged|$b.valueChanged $b.immediateValueChanged|$c.valueChanged $c.immediateValueChanged</p>
+expect: { showsOf: [{ name: p, shows: "false false|false false|false false" }] }
+steps:
+    - { do: editMath, name: a, box: [1, 1], value: "z", expect: { showsOf: [{ name: p, shows: "false true|false false|false false" }] } }
+    - { do: typeMath, name: a, box: [1, 1], value: "z", expect: { showsOf: [{ name: p, shows: "true true|false false|false false" }] } }
+    - { do: addRow, name: c, expect: { showsOf: [{ name: p, shows: "true true|false false|true true" }] } }
+    - { do: typeMath, name: b, box: [1, 1], value: "w", expect: { showsOf: [{ name: p, shows: "true true|true true|true true" }] } }
+expectedFailures:
+    cells:
+        ref: "#5820, #4938"
+        reason: "immediateValueChanged stays false while typing, and there is a warning at the input bound to another"
+        fails:
+            - 'after the load: unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"b\" bindValueTo=\"$a\"/>"'
+            - 'after step 1 (editMath): p shows'
+            - 'after step 1 (editMath): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"b\" bindValueTo=\"$a\"/>"'
+            - 'after step 2 (typeMath): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"b\" bindValueTo=\"$a\"/>"'
+            - 'after step 3 (addRow): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"b\" bindValueTo=\"$a\"/>"'
+            - 'after step 4 (typeMath): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"b\" bindValueTo=\"$a\"/>"'
 ```
 
 ## In an answer
@@ -942,6 +1117,36 @@ steps:
                       ],
               },
       }
+```
+
+```yaml case
+name: the matrix a reader types is the response, and counts when it is submitted
+doenetML: <answer name="a"><matrixInput name="mi" numRows="2"/><award><matrix><row>a</row><row>b</row></matrix></award></answer><p name="p">$a.creditAchieved $a.currentResponse $a.submittedResponse</p>
+expect: { showsOf: [{ name: p, shows: "0 \\begin{bmatrix} ＿ \\ ＿ \\end{bmatrix} ＿" }] }
+steps:
+    - { do: typeMath, name: mi, box: [1, 1], value: "a", expect: { showsOf: [{ name: p, shows: "0 \\begin{bmatrix} a \\ ＿ \\end{bmatrix} ＿" }] } }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "0 \\begin{bmatrix} a \\ ＿ \\end{bmatrix} \\begin{bmatrix} a \\ ＿ \\end{bmatrix}" }] } }
+    - { do: typeMath, name: a, box: [2, 1], value: "b", expect: { showsOf: [{ name: p, shows: "0 \\begin{bmatrix} a \\ b \\end{bmatrix} \\begin{bmatrix} a \\ ＿ \\end{bmatrix}" }] } }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "1 \\begin{bmatrix} a \\ b \\end{bmatrix} \\begin{bmatrix} a \\ b \\end{bmatrix}" }] } }
+```
+
+```yaml case
+name: a hand-graded matrix is a response once one box is filled, so a cascade moves on
+principle: [answer.hand-graded, cascade.steps]
+doenetML: |
+    <cascade><section><p><answer handGraded name="a"><matrixInput name="mi" numRows="2" numColumns="2"/></answer></p></section><section><p name="q">next</p></section></cascade>
+expect: { shows: "[answer]" }
+steps:
+    - { do: submit, name: a, expect: { shows: "[answer]" } }
+    - { do: typeMath, name: mi, box: [2, 1], value: "5", expect: { shows: "[answer]" } }
+    - { do: submit, name: a, expect: { shows: "[answer] next" } }
+expectedFailures:
+    cells:
+        ref: "#5825"
+        reason: "a blank matrix completes the answer"
+        fails:
+            - 'after step 1 (submit): shows'
+            - 'after step 2 (typeMath): shows'
 ```
 
 ## References to it
@@ -1263,6 +1468,26 @@ that can't be read, or is negative, is an error at the attribute, and the input 
 weren't written. `$mi.minComponentWidth` shows the size in its normal form (`120px`).
 
 ```yaml case
+name: each box is drawn at least as wide as minComponentWidth, 20px unless written, a box added too
+doenetML: <mathInput name="w" prefill="30"/><matrixInput name="a" minComponentWidth="$w"/><matrixInput name="b" minComponentWidth="120"/><matrixInput name="c"/>
+expect: { renders: { a: { boxWidths: [30px] }, b: { boxWidths: [120px] }, c: { boxWidths: [20px] } } }
+steps:
+    - { do: typeMath, name: w, value: "100", expect: { renders: { a: { boxWidths: [100px] } } } }
+    - { do: addColumn, name: a, expect: { renders: { a: { boxWidths: [100px, 100px] } } } }
+expectedFailures:
+    js:
+        ref: "#5192"
+        reason: "the least width is 0 unless written"
+        fails:
+            - 'after the load: renders c: boxWidths'
+    cells:
+        ref: "#5192"
+        reason: "the least width is 0 unless written"
+        fails:
+            - 'after the load: renders c: boxWidths'
+```
+
+```yaml case
 name: minComponentWidth is a size, shown in pixels, and 20px unless written
 doenetML: |
     <matrixInput name="a" minComponentWidth="120"/><matrixInput name="b" minComponentWidth="80px"/><matrixInput name="c"/><p name="p">$a.minComponentWidth $b.minComponentWidth $c.minComponentWidth</p>
@@ -1308,8 +1533,6 @@ expectedFailures:
 
 ## Open items
 
-- **Typing into a box**, its `immediateValue` before the entry and `valueChanged` after it: not
-  checked; no step types into a matrix input's box (`a step for <matrixInput>`).
 - **A prefill that follows a reference after a resize**: not stated. With
   `<matrixInput prefill="$x"/>` of a math input `x`, the JavaScript core follows `x` after a resize
   as before it; the cells core refuses a prefill written as a reference (#4936).
@@ -1318,5 +1541,3 @@ expectedFailures:
 - **`padZeros` and `avoidScientificNotation`** on its value: not stated. With
   `prefill="0.0000000007"`, the JavaScript core shows `0.0000000007000000000`, the cells core
   `0.000000000700`.
-- **How wide a box is drawn with `minComponentWidth`**: not checked; `renders` doesn't describe a box
-  (`a renders field`).

@@ -1,0 +1,249 @@
+/**
+ * Steps into the boxes of a matrix input and a fraction input, and presses of
+ * a matrix input's size controls (`./inputBoxes.ts`), on both cores: each
+ * reaches the box named, and one a reader can't take fails, saying why.
+ */
+import { describe, expect, it } from "vitest";
+import type { HeadlessCore } from "@doenet/utils";
+import { CORES, headlessFactory, type CoreName } from "../utils/headless-cores";
+import { boxProblem } from "./inputBoxes";
+import { enterEdits, runCase, takeStep } from "./runCase";
+import { caseProblems } from "./specCases";
+
+async function load(core: CoreName, doenetML: string): Promise<HeadlessCore> {
+    return (await headlessFactory(core)).create({ doenetML } as any);
+}
+/** The failure of `step`, `""` when it is taken. */
+async function failure(made: HeadlessCore, core: CoreName, step: any) {
+    try {
+        await takeStep(made, core, { ...step, expect: {} });
+        return "";
+    } catch (e) {
+        return (e as Error).message;
+    }
+}
+
+describe("Steps into the boxes of an input @group5", () => {
+    for (const core of CORES) {
+        describe(core, () => {
+            it("types into the box named, enters it or not, and resizes", async () => {
+                const type = (box: unknown, value: string, text: string) => ({
+                    do: "typeMath",
+                    name: "mi",
+                    box,
+                    value,
+                    expect: { references: [{ ref: "$mi.text", value: text }] },
+                });
+                expect(
+                    await runCase(
+                        {
+                            doenetML: `<matrixInput name="mi" numRows="2" numColumns="2"><label>L</label></matrixInput><fractionInput name="fi"/>`,
+                            expect: {},
+                            steps: [
+                                type([1, 2], "b", "[[＿, b], [＿, ＿]]"),
+                                type([2, 1], "c", "[[＿, b], [c, ＿]]"),
+                                {
+                                    do: "addColumn",
+                                    name: "mi",
+                                    expect: {
+                                        references: [
+                                            { ref: "$mi.numColumns", value: 3 },
+                                        ],
+                                    },
+                                },
+                                type([2, 3], "f", "[[＿, b, ＿], [c, ＿, f]]"),
+                                {
+                                    do: "removeRow",
+                                    name: "mi",
+                                    expect: {
+                                        references: [
+                                            {
+                                                ref: "$mi.text",
+                                                value: "[[＿, b, ＿]]",
+                                            },
+                                        ],
+                                    },
+                                },
+                                {
+                                    do: "typeMath",
+                                    name: "fi",
+                                    box: "denominator",
+                                    value: "3",
+                                    expect: {
+                                        references: [
+                                            {
+                                                ref: "$fi.denominator",
+                                                value: 3,
+                                            },
+                                        ],
+                                    },
+                                },
+                            ],
+                        } as any,
+                        core,
+                    ),
+                ).toEqual([]);
+            }, 60000);
+
+            it("types into a box without entering it, and leaves it", async () => {
+                const made = await load(core, `<fractionInput name="fi"/>`);
+                const read = async (properties: string[]) => {
+                    const fi = (await made.resolvePath("fi")) as any;
+                    return made.readProperties(
+                        fi.component.componentIdx,
+                        properties,
+                    );
+                };
+                const [name, box] = ["fi", "numerator"] as const;
+                expect(
+                    await failure(made, core, {
+                        do: "editMath",
+                        name,
+                        box,
+                        value: "2",
+                    }),
+                ).toBe("");
+                expect(await read(["valueChanged"])).toEqual({
+                    valueChanged: false,
+                });
+                expect(await enterEdits(made, [{ name, box }])).toEqual([]);
+                expect(await read(["valueChanged"])).toEqual({
+                    valueChanged: true,
+                });
+                await made.terminate();
+            });
+
+            it("types into the box of an answer's own input", async () => {
+                const made = await load(
+                    core,
+                    `<answer name="a"><fractionInput/><award><math>1/2</math></award></answer>`,
+                );
+                for (const [box, value] of [
+                    ["numerator", "1"],
+                    ["denominator", "2"],
+                ]) {
+                    expect(
+                        await failure(made, core, {
+                            do: "typeMath",
+                            name: "a",
+                            box,
+                            value,
+                        }),
+                    ).toBe("");
+                }
+                await made.terminate();
+            });
+
+            it("fails where a reader finds no such box, or can't press the control", async () => {
+                const made = await load(
+                    core,
+                    `<matrixInput name="mi" numRows="2"/><fractionInput name="fi"/><mathInput name="x"/><matrixInput name="none" showSizeControls="false"/><matrixInput name="off" disabled/><matrixInput name="hid" hide/>`,
+                );
+                const messages: [any, string][] = [
+                    [
+                        { do: "typeMath", name: "mi", box: [3, 1] },
+                        `"mi" has no box [3,1]: it is 2 by 1`,
+                    ],
+                    [
+                        { do: "typeMath", name: "mi", box: "numerator" },
+                        `"mi" is a <matrixInput>, which has no box "numerator": a <fractionInput> has`,
+                    ],
+                    [
+                        { do: "editMath", name: "x", box: [1, 1] },
+                        `"x" is a <mathInput>, which has no box [1,1]: a <matrixInput> has`,
+                    ],
+                    [
+                        { do: "typeMath", name: "hid", box: [1, 1] },
+                        `can't type into "hid": it isn't drawn`,
+                    ],
+                    [
+                        { do: "removeColumn", name: "mi" },
+                        `"mi" has 1 column: a reader can't remove one`,
+                    ],
+                    [
+                        { do: "addRow", name: "none" },
+                        `"none" is drawn with no size controls`,
+                    ],
+                    [
+                        { do: "addRow", name: "off" },
+                        `the size controls of "off" are disabled`,
+                    ],
+                    [
+                        { do: "addRow", name: "fi" },
+                        `can't resize "fi": a <fractionInput> has no size controls`,
+                    ],
+                ];
+                for (const [step, message] of messages) {
+                    expect(
+                        await failure(made, core, { value: "1", ...step }),
+                    ).toBe(message);
+                }
+                await made.terminate();
+            });
+
+            it("reads what each box shows, and its least width", async () => {
+                expect(
+                    await runCase(
+                        {
+                            doenetML: `<matrixInput name="mi" numColumns="2" minComponentWidth="30"/><matrixInput name="none" showSizeControls="false"/><answer name="a"><fractionInput name="fi" prefillNumerator="1" prefillDenominator="2"/><award><math>1/2</math></award></answer>`,
+                            expect: {
+                                renders: {
+                                    mi: {
+                                        boxWidths: ["30px", "30px"],
+                                        sizeControls: true,
+                                        boxCorrectness: ["none", "none"],
+                                    },
+                                    fi: { boxCorrectness: ["none", "none"] },
+                                    none: { sizeControls: false },
+                                },
+                            },
+                            steps: [
+                                {
+                                    do: "submit",
+                                    name: "a",
+                                    expect: {
+                                        renders: {
+                                            fi: {
+                                                boxCorrectness: [
+                                                    "correct",
+                                                    "correct",
+                                                ],
+                                            },
+                                        },
+                                    },
+                                },
+                            ],
+                        } as any,
+                        core,
+                    ),
+                ).toEqual([]);
+            });
+        });
+    }
+
+    it("refuses a box of the wrong form, or on another step", () => {
+        for (const box of [[1, 2], "numerator", "denominator"]) {
+            expect(boxProblem(box)).toBeNull();
+        }
+        for (const box of [[0, 1], [1], [1.5, 1], "top", 3, null]) {
+            expect(boxProblem(box)).toMatch(/^box is not/);
+        }
+        expect(
+            caseProblems({
+                name: "n",
+                doenetML: "<p/>",
+                expect: { shows: "" },
+                steps: [
+                    {
+                        do: "click",
+                        name: "a",
+                        box: [1, 1],
+                        expect: { shows: "" },
+                    },
+                ],
+            }),
+        ).toEqual([
+            "step 1 (click): only a typeMath or an editMath step has a box",
+        ]);
+    });
+});
