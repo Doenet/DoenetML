@@ -4579,7 +4579,7 @@ whole copy, they would make it act as `<list copy="$r"><text>x</text></list>`.
 
 **Related.** REFERENCES-1.6, REFERENCES-1.7, COPIES-1.11, COPIES-1.1, LISTS-1.8.
 
-**Status.** Known violations: #2804 (a name inside the content the copy replaced, `$P2.h`, is a
+**Status.** Known violations: #5857 (the cells core: an input added to a copy of an answer has its response first), #2804 (a name inside the content the copy replaced, `$P2.h`, is a
 blank with no message), #4519 (the JavaScript core: a constraint in a copy of a list of points is an
 error), #5232 (both cores: the warning for a misplaced tag is at what holds it, not at the tag), #5636
 (the cells core: content on a copy of an angle written with `radians` or `degrees`).

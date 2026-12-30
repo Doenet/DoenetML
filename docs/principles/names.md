@@ -3530,7 +3530,8 @@ keeps one mistake from stopping the document.
 
 **Related.** DIAGNOSTICS-2.5, NAMES-1.5, CHOICES-2.7, LISTS-1.2.
 
-**Status.** Known violations: #3311 (the cells core: a circle read in its own label is a warning),
+**Status.** Known violations: #5850 (the JavaScript core: an index from an input that can reach what holds it is an
+error only once it does), #3311 (the cells core: a circle read in its own label is a warning),
 #3071 (a cycle that appears only after an update, or a sixth
 independent one at load, stops the document), #2854 (`disabled` and `styleNumber` cycles report one
 of two; an index into an extend of a `<module>`, and a copy of a `<callAction>` with its label, run

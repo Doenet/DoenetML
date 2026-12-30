@@ -5238,7 +5238,8 @@ shown.
 
 **Related.** DIAGNOSTICS-1.1, DIAGNOSTICS-2.1, VALUES-1.2, NAMES-1.2, NAMES-1.3, CHOICES-1.5, LISTS-1.3.
 
-**Status.** Known violations: #4113 (the JavaScript core: `target="$P.xs[3]"` of a point written in
+**Status.** Known violations: #5867 (the cells core: a property a math doesn't have is no error when its content is
+on a cycle), #4113 (the JavaScript core: `target="$P.xs[3]"` of a point written in
 two dimensions is an info when clicked), #3886 (it marks the error of a property a component doesn't
 have, on a tag made from it, at the tag). #2674. `$P.z` of a point written in two dimensions is a
 silent `＿`. An index into a group of several (`<group
@@ -6525,6 +6526,22 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "$h[1]"'
+```
+
+```yaml case
+name: a property a math doesn't have is a second error where only its content is on a cycle, and none where the math itself is
+principle: [DIAGNOSTICS-2.7, DIAGNOSTICS-2.5]
+doenetML: |
+    <math name="a">$b</math><math name="b">$a</math><p>$a.bogus</p>
+    <math name="c" extend="$d"/><math name="d" extend="$c"/><p>$c.bogus</p>
+expect:
+    diagnostics: [{ level: error, marks: $b }, { level: error, marks: $a }, { level: error, marks: $a.bogus }, { level: error, marks: '<math name="c" extend="$d"/>' }, { level: error, marks: '<math name="d" extend="$c"/>' }]
+expectedFailures:
+    cells:
+        ref: "#5867"
+        reason: "no error at the property"
+        fails:
+            - 'after the load: no error at "$a.bogus"'
 ```
 
 ### DIAGNOSTICS-2.8: an attribute that can't be honored is an error; one that is ignored is a warning

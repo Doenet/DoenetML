@@ -5568,6 +5568,23 @@ expectedFailures:
             - 'unexpected error cells-unsupported at "<answer name=\"a\"><award referencesAreResponses=\"$pl $vl\"><when>$pl = (1,2), (3,4) and $vl = (5,6)</when></award></answer>"'
 ```
 
+```yaml case
+name: isResponse on a math in a group outside the answer designates nothing where an award references the group, with a warning at it
+doenetML: |
+    <mathInput name="mi" prefill="x"/><textInput name="ti" prefill="t"/><group name="g" hide><math isResponse>$mi</math></group>
+    <answer name="a"><award><when>$g = x</when></award><award><when><text isResponse>$ti</text> = t</when></award></answer>
+    <p name="p">$a.numResponses|$a.currentResponses</p>
+expect: { showsOf: [{ name: p, shows: "1|t" }], diagnostics: [{ level: warning, marks: isResponse }] }
+expectedFailures:
+    js:
+        ref: "#3748"
+        reason: "the math is a response, with no warning"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no warning at "isResponse"'
+            - 'after the load: unexpected error doenet-e0091 at "$a.currentResponses"'
+```
+
 ### answer.is-response-not-passed: a designation isn't passed on by a reference to what is designated
 
 **Statement.** `isResponse`, and the mark `referencesAreResponses` puts on what it names, are on the

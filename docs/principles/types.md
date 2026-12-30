@@ -131,7 +131,8 @@ inside a choice follows CHOICES-1.5's every-branch rule. Never from a value.
 
 **Related.** TYPES-1.1, TYPES-2.2, TYPES-2.6, REFERENCES-2.2, CHOICES-1.5, LISTS-2.5.
 
-**Status.** Known violations: #2646 (`<text extend="$pl.vertices"/>` of all a polyline's vertices is
+**Status.** Known violations: #5866 (both cores: a bare reference to a choice among a choice input's choices
+changes the type of its values), #2646 (`<text extend="$pl.vertices"/>` of all a polyline's vertices is
 an empty text with no error; the values of a choice input whose math choices a `<repeat>` makes are
 `e0091`), #5162 (the JavaScript core: a list of a choice input whose choice is a reference to a text
 is an error).
@@ -470,6 +471,29 @@ expect:
     diagnostics: [{ level: error, marks: '<text extend="$s.cells"/>' }, { level: error, marks: '<text extend="$s.cells[1]"/>' }]
 ```
 
+```yaml case
+name: a bare reference to a choice among a choice input's choices adds none, so it doesn't change the type of the values
+principle: [TYPES-2.1, choiceInput.choice-reference]
+doenetML: |
+    <setup><choice name="c">dog</choice></setup><choiceInput name="a" preselectChoice="1"><choice><math>(1,2)</math></choice>$c</choiceInput>
+    <p name="p"><point extend="$a"/> <point extend="$a.selectedValue"/></p>
+expect: { showsOf: [{ name: p, shows: "(1,2) (1,2)" }], diagnostics: [{ level: warning, marks: $c }] }
+expectedFailures:
+    js:
+        ref: "#5866"
+        reason: "the type of the selected value isn't decided"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error doenet-e0091 at "<point extend=\"$a.selectedValue\"/>"'
+    cells:
+        ref: "#5866"
+        reason: "the values are texts"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$a\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$a.selectedValue\"/>"'
+```
+
 ### TYPES-2.2: an answer's responses may differ in type, each decided at load
 
 **Rule.** An answer's responses are reached by name, and each has its own type, decided at load:
@@ -495,7 +519,7 @@ its error box in place of it.
 
 **Related.** TYPES-2.1, TYPES-2.3, TYPES-2.4, ANSWERS-1.2, ANSWERS-2.1, CHOICES-1.5, VALUES-1.2.
 
-**Status.** Known violations: #2646 (`forAnswer` inputs of different types, a response reached
+**Status.** Known violations: #5847 (the cells core: a math made from a response that is a list is no error), #2646 (`forAnswer` inputs of different types, a response reached
 through an index, and a response from a `<conditionalContent>` whose cases are all maths are `e0091`
 though written; a missing list response isn't given its entry type), #4565 (the JavaScript core: a
 number computed from a blank is recorded as `NaN`), #4481 (a line response is typed as a text),
@@ -982,7 +1006,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a vector's displacement, a polygon's and a polyline's vertices, a line's points, a spreadsheet's cells and a matrix input's matrix are responses of their own type, so a text made from one is an error, a point or a math where its type is that
+name: a vector's displacement, a polygon's vertex, a line's point, a coordinate of a vertex and a matrix input's matrix are responses of their own type, and a text made from one of the first three is an error
 principle: [TYPES-2.2, TYPES-2.1]
 doenetML: |
     <setup><vector name="v" displacement="(1,2)"/><polygon name="pg" vertices="(0,0) (1,1) (1,0)"/><polyline name="pl" vertices="(1,2) (3,4)"/><line name="l" through="(5,6) (7,9)"/></setup>
@@ -990,10 +1014,11 @@ doenetML: |
     <answer name="b"><considerAsResponses>$pg.vertices[2]</considerAsResponses><award><when>true</when></award></answer>
     <answer name="c"><considerAsResponses>$l.points[1]</considerAsResponses><award><when>true</when></award></answer>
     <answer name="d"><considerAsResponses>$pl.vertices[2][1]</considerAsResponses><award><when>true</when></award></answer>
-    <p name="p"><point extend="$b.currentResponse"/> <point extend="$c.currentResponse"/> <math extend="$d.currentResponse"/></p>
+    <matrixInput name="mi" numRows="1" numColumns="2" defaultEntry="1"><shortDescription>m</shortDescription></matrixInput><answer name="e"><considerAsResponses>$mi.matrix</considerAsResponses><award><when>true</when></award></answer>
+    <p name="p"><point extend="$b.currentResponse"/> <point extend="$c.currentResponse"/> <math extend="$d.currentResponse"/> <matrix extend="$e.currentResponse"/></p>
     <p><text extend="$a.currentResponse"/><text extend="$b.currentResponse"/><text extend="$c.currentResponse"/></p>
 expect:
-    showsOf: [{ name: p, shows: "(1,1) (5,6) 3" }]
+    showsOf: [{ name: p, shows: "(1,1) (5,6) 3 \\begin{bmatrix} 1 & 1 \\end{bmatrix}" }]
     diagnostics: [{ level: error, marks: '<text extend="$a.currentResponse"/>' }, { level: error, marks: '<text extend="$b.currentResponse"/>' }, { level: error, marks: '<text extend="$c.currentResponse"/>' }]
 ```
 
@@ -1017,7 +1042,8 @@ in an expression; the answer still grades, and its inputs can still be read.
 
 **Related.** TYPES-1.1, TYPES-2.2, REFERENCES-2.2, DIAGNOSTICS-1.1, DIAGNOSTICS-2.7.
 
-**Status.** Known violations: #2646 (some of these errors are for types the DoenetML decides; a
+**Status.** Known violations: #5848 (the cells core: a choice input is an error when a choice holds such a
+reference), #2646 (some of these errors are for types the DoenetML decides; a
 reference to an undecided type that only the run time finds makes nothing, with no diagnostic).
 
 **Cases.**

@@ -220,7 +220,8 @@ expectedFailures:
 
 - a card sort with no card, at the card sort;
 - a card sort no pile of which has more than one shown card, at the card sort: the only correct
-  sorting puts every card alone;
+  sorting puts every card alone, or shows none. It is an info where a value a reader can set hides a
+  card (DIAGNOSTICS-2.9);
 - two cards with the same text, read with white space collapsed, in different piles, at the card
   sort: a reader can't tell them apart. Two such cards in one pile are no warning;
 - a pile with no card, at the pile: it adds nothing to the key;
@@ -326,9 +327,6 @@ expectedFailures:
 
 ## Open items
 
-- **Every card hidden**: not stated. The JavaScript core warns that every card is hidden (`w0241`),
-  the cells core that no pile has two cards (`w0244`). A diagnostic that depends on a value (`hide`
-  may be one) would be an info at load (DIAGNOSTICS-2.9).
 - **What `shows` reads of the card sort itself**: not stated. The JavaScript core reads its label
   and its cards, the cells core its cards without the label.
 - **The record a host receives at a submission**, each card's pile and text: not checked;

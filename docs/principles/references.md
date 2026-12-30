@@ -3930,7 +3930,8 @@ thing again: that is a `copy`.
 **Related.** REFERENCES-1.2, REFERENCES-1.6, REFERENCES-1.7, COPIES-1.12, COPIES-2.4, PLACEMENT-1.2,
 PLACEMENT-1.3, ANSWERS-2.2, DIAGNOSTICS-2.5.
 
-**Status.** Known violations: #2764 (`list="false"` on an extend), #2686 (an extend of a tag that
+**Status.** Known violations: #5849 (the cells core: an extend of a conditional or a select that holds
+an answer takes no attribute), #2764 (`list="false"` on an extend), #2686 (an extend of a tag that
 makes its content, through a copy or an index into what a case shows), #3075 (the cells core:
 `type="math"` on the extend of a `<list>` of numbers is no error), #2701 (the JavaScript core: rows
 written inside a `<spreadsheet>`'s extend are error `e0057`, and a copy's rows replace its
@@ -5948,7 +5949,8 @@ as the reader works.
 **Related.** REFERENCES-1.1, REFERENCES-1.4, REFERENCES-1.9, COPIES-2.2, COPIES-2.4, TYPES-1.1,
 TYPES-2.1, VALUES-1.4, LISTS-1.3, CHOICES-1.5.
 
-**Status.** Known violations: #2727 (a wrapper of one input is typed at load as the input, not its
+**Status.** Known violations: #5847 (the cells core: a math made from an answer's list response is no error),
+#5851 (the JavaScript core: nor from a list that holds an unknown tag), #2727 (a wrapper of one input is typed at load as the input, not its
 value), #2646 (a composite holding a reference whose type the DoenetML doesn't decide still gets
 `e0067`, not the error at the reference), #2854 (a composite written in place in a value tag isn't
 judged), #4480 (the cells core refuses a point or a vector from a math input), #4522 (the JavaScript
