@@ -141,8 +141,8 @@ expect:
 
 **Statement.** An item with no numerical value, an infinite one and a blank are left out, as
 in a box plot (chart.boxes): `count` is how many are left. With no numbers left, `count` is `0` and the mean, the minimum and the like have no value: a
-blank where one is read (VALUES-2.3), and an empty cell in the table. No items at all is a warning
-at the summaryStatistics when the DoenetML shows it has none (DIAGNOSTICS-2.2), as for a `<mean>` (mean.value).
+blank where one is read (VALUES-2.3), and an empty cell in the table. No items at all is a warning at the summaryStatistics when the DoenetML shows it has none, and an info,
+at load, when a value that can change could leave it none (DIAGNOSTICS-2.2, DIAGNOSTICS-2.9), as for a `<mean>` (mean.value).
 
 ```yaml case
 # Pinning: that nothing is said of them: both cores have no diagnostic. A chart has a warning at such a value
@@ -188,6 +188,42 @@ expectedFailures:
         reason: "no diagnostic"
         fails:
             - 'after the load: no warning at "<summaryStatistics name=\"s\"/>"'
+```
+
+```yaml case
+name: items a reader can take away are an info at load, and with none the cells are empty
+principle: DIAGNOSTICS-2.9
+doenetML: <mathInput name="n" prefill="2"/><summaryStatistics name="s" statisticsToDisplay="count mean"><sequence length="$n"/></summaryStatistics><p name="p">$s.count $s.mean</p>
+expect:
+    showsOf: [{ name: p, shows: "2 1.5" }]
+    diagnostics:
+        - { level: info, marks: 'length="$n"' }
+        - { level: info, marks: '<summaryStatistics name="s" statisticsToDisplay="count mean"><sequence length="$n"/></summaryStatistics>' }
+steps:
+    - do: typeMath
+      name: n
+      value: "0"
+      expect:
+          showsOf: [{ name: p, shows: "0 ＿" }]
+          renders: { s: { kind: summaryStatistics, statistics: [[mean, ""], [count, "0"]] } }
+expectedFailures:
+    js:
+        ref: "#4235, #3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'after the load: no info at "length=\"$n\""'
+            - 'after the load: no info at "<summaryStatistics name=\"s\" statisticsToDisplay=\"count mean\"><sequence length=\"$n\"/></summaryStatistics>"'
+            - 'after step 1 (typeMath): no info at "length=\"$n\""'
+            - 'after step 1 (typeMath): no info at "<summaryStatistics name=\"s\" statisticsToDisplay=\"count mean\"><sequence length=\"$n\"/></summaryStatistics>"'
+    cells:
+        ref: "#4235, #3798, #5706"
+        reason: "no info at load where a reader could cause it, and the cell is ＿"
+        fails:
+            - 'after the load: no info at "length=\"$n\""'
+            - 'after the load: no info at "<summaryStatistics name=\"s\" statisticsToDisplay=\"count mean\"><sequence length=\"$n\"/></summaryStatistics>"'
+            - 'after step 1 (typeMath): renders s: statistics: "mean ＿, count 0", expected "mean (empty), count 0"'
+            - 'after step 1 (typeMath): no info at "length=\"$n\""'
+            - 'after step 1 (typeMath): no info at "<summaryStatistics name=\"s\" statisticsToDisplay=\"count mean\"><sequence length=\"$n\"/></summaryStatistics>"'
 ```
 
 ## The table
