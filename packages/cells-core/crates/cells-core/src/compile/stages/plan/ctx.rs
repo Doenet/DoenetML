@@ -931,6 +931,13 @@ impl<'a> PlanCtx<'_, 'a> {
         {
             return Ok(None);
         }
+        // A graph shows no text where it is written: what it draws is no
+        // part of a paragraph's text, as in the current core (#4870).
+        if ty.graph_bounds().is_some() {
+            return Ok(Some(Source::Leaf(Leaf::GivenText(Some(
+                self.p.ar.intern_literal(self.p.rd.dast, ""),
+            )))));
+        }
         // A reactive choice: the text of the case it shows (CHOICES-1.3,
         // #3837).
         if let Body::Choice(cid) = row.body {
