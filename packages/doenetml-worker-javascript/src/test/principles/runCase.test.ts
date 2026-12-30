@@ -1247,6 +1247,9 @@ for (const core of ["js", "cells"] as CoreName[]) {
                     '<number name="s">5</number>',
                     '<label name="s">a</label>',
                     '<image name="s" source="a.png" decorative/>',
+                    '<equilibriumPoint name="s">(1,1)</equilibriumPoint>',
+                    '<equilibriumLine name="s" through="(0,0) (1,1)"/>',
+                    '<equilibriumCurve name="s">x^2</equilibriumCurve>',
                 ];
                 // `s` focused, which counts in `n`, and its count claimed.
                 const run = (object: string, claim: string) =>

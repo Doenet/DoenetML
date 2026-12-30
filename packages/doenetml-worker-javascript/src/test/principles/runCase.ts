@@ -256,9 +256,10 @@ const CLICKED_OBJECTS = new Set([
  * keyboard (`dispatchFocus` of `lineFamilyDragHandlers.ts` for a point and a
  * shape, `useAnchoredGraphDragHandler.ts` for a text, a number, a label and
  * an image, `curve.tsx`). An equilibrium object's is its renderer's, and
- * switches nothing. Two press handlers of the cells prototype
- * (`graph-polygon.tsx`, `_click-target.tsx`) send these names too, and its
- * other shapes send none yet (#5903): the step sends the JavaScript
+ * switches nothing. The cells prototype sends these names for a
+ * press on a polygon's or a polyline's vertex (`graph-polygon.tsx`) and for a
+ * focus of what it draws as a button outside a graph (`_click-target.tsx`),
+ * and for nothing else yet (#5903): the step sends the JavaScript
  * renderer's there too, as a click step does. */
 const FOCUS_ACTIONS: Record<string, string> = {
     point: "pointFocused",
