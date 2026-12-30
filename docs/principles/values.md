@@ -1541,17 +1541,16 @@ name: an answer that compares two functions' minimums where neither has one reco
 principle: [VALUES-1.3, function.global-extrema]
 doenetML: |
     <setup><function name="f">x</function><function name="g">-x^2</function></setup>
-    <answer name="a"><award><when>$f.globalMinimumLocation = $g.globalMinimumLocation</when></award></answer><p name="p">$a.numResponses $a.creditAchieved</p>
+    <answer name="a"><award><when>$f.globalMinimumLocation = $g.globalMinimumLocation</when></award></answer><p name="p">$a.numResponses $a.creditAchieved</p><p name="q">[$a.submittedResponses]</p>
 expect: { showsOf: [{ name: p, shows: "2 0" }] }
 steps:
-    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "2 0" }], references: [{ ref: "$a.submittedResponses[1]", value: ＿ }, { ref: "$a.submittedResponses[2]", value: ＿ }] } }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "2 0" }, { name: q, shows: "[＿, ＿]" }] } }
 expectedFailures:
     js:
         ref: "#3210"
         reason: "the responses are NaN"
         fails:
-            - "after step 1 (submit): $a.submittedResponses[1] is"
-            - "after step 1 (submit): $a.submittedResponses[2] is"
+            - "after step 1 (submit): q shows"
     cells:
         ref: "#5269"
         reason: "a function has no globalMinimumLocation"
@@ -1560,8 +1559,7 @@ expectedFailures:
             - 'unexpected error doenet-e0106 at "$f.globalMinimumLocation"'
             - 'unexpected error doenet-e0106 at "$g.globalMinimumLocation"'
             - "after step 1 (submit): p shows"
-            - "after step 1 (submit): $a.submittedResponses[1] is"
-            - "after step 1 (submit): $a.submittedResponses[2] is"
+            - "after step 1 (submit): q shows"
 ```
 
 ### VALUES-2.3: what is computed from a blank: the result's type decides

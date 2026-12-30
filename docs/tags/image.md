@@ -231,7 +231,7 @@ expect:
     diagnostics: [{ level: warning, marks: licenseVersion="3.0" }, { level: warning, marks: licenseName="Mine" }, { level: warning, marks: licenseUrl="https://example.com/b" }, { level: warning, marks: licenseUrl="https://example.com/c" }]
 expectedFailures:
     js:
-        ref: "#3250"
+        ref: "#5875"
         reason: "no warning"
         fails:
             - 'after the load: no warning at "licenseVersion=\"3.0\""'
@@ -239,7 +239,7 @@ expectedFailures:
             - 'after the load: no warning at "licenseUrl=\"https://example.com/b\""'
             - 'after the load: no warning at "licenseUrl=\"https://example.com/c\""'
     cells:
-        ref: "#3250"
+        ref: "#5875"
         reason: "no warning"
         fails:
             - 'after the load: no warning at "licenseVersion=\"3.0\""'
