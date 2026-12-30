@@ -41,6 +41,17 @@ export const SINGLE_INSTANCE_CHUNKS_PREFIX = "packages/standalone/dist/chunks/";
 export const SINGLE_INSTANCE_INLINE_SCRIPT =
     "packages/standalone/dist/doenet-standalone-inline.js";
 
+/**
+ * Development apps that draw the legacy viewer and the prototype on one page.
+ * Each viewer's package holds a copy of this package, so the app holds two. They
+ * install no locale loaders, so there is no registry for a viewer to miss, and
+ * neither is published.
+ */
+export const TWO_VIEWER_APPS: ReadonlySet<string> = new Set([
+    "test-cypress",
+    "test-viewer",
+]);
+
 /** Emitted JavaScript, in any extension a bundler might choose. */
 const SCRIPT_EXTENSION = /\.[cm]?js$/;
 
@@ -148,6 +159,8 @@ export function collectDistScripts(
  * holds a copy in each, correctly: the worker is its own realm and resolves its
  * own catalogs.
  *
+ * The development apps in {@link TWO_VIEWER_APPS} are exempt.
+ *
  * The standalone bundle is held to exactly one rather than at most one — zero
  * would mean the loader machinery had been tree-shaken out of the one bundle
  * whose whole locale story runs through it. It is judged over
@@ -162,7 +175,10 @@ export function collectDistScripts(
  */
 export function instanceProblems(scanned: ScannedScript[]): string[] {
     const problems = scanned
-        .filter(({ instances }) => instances > 1)
+        .filter(
+            ({ file, instances }) =>
+                instances > 1 && !TWO_VIEWER_APPS.has(file.split("/")[1]),
+        )
         .map(
             ({ file, instances }) =>
                 `${file} holds ${instances} copies of @doenet/i18n, so the loaders installed ` +

@@ -13,6 +13,13 @@ if (typeof window === "undefined") {
  */
 type SharedGlobalConfig = {
     doenetCellsWorkerUrl?: string | null;
+    /**
+     * The cells wasm recorded with a cells worker (`recordCellsWasmUrl`).
+     * Here, not in this module, for another copy of the prototype on the
+     * page: it takes the worker the first one chose, and can't tell the wasm
+     * from a `blob:` URL.
+     */
+    doenetCellsWasm?: { workerUrl: string; wasmUrl: string };
     [key: string]: unknown;
 };
 
@@ -65,8 +72,8 @@ export const doenetGlobalConfig = {
     },
     /**
      * The cells core's wasm for the worker in force, which the page compiles
-     * once for all its documents (`../cells-wasm.ts`): what this bundle
-     * recorded with that worker (`setCellsWorkerUrl` records the real URL
+     * once for all its documents (`../cells-wasm.ts`): what this bundle, or
+     * another on the page, recorded with that worker (`setCellsWorkerUrl` records the real URL
      * behind a cross-origin bootstrap, and the single-file entry its inline
      * wasm), else `cells_wasm_bg.wasm` beside a worker URL that has a place
      * (not a `blob:` URL); `null` when neither is known, and the worker
@@ -75,20 +82,18 @@ export const doenetGlobalConfig = {
     get doenetCellsWasmUrl(): string | null {
         const workerUrl = sharedConfig.doenetCellsWorkerUrl ?? null;
         if (!workerUrl) return null;
-        if (recordedWasm?.workerUrl === workerUrl) return recordedWasm.wasmUrl;
+        const recorded = sharedConfig.doenetCellsWasm;
+        if (recorded?.workerUrl === workerUrl) return recorded.wasmUrl;
         return wasmBeside(workerUrl);
     },
 };
-
-/** The cells wasm this bundle chose along with the cells worker it chose. */
-let recordedWasm: { workerUrl: string; wasmUrl: string } | null = null;
 
 /**
  * Record that the cells worker at `workerUrl` is to be given the wasm at
  * `wasmUrl` (`doenetGlobalConfig.doenetCellsWasmUrl`).
  */
 export function recordCellsWasmUrl(workerUrl: string, wasmUrl: string) {
-    recordedWasm = { workerUrl, wasmUrl };
+    sharedConfig.doenetCellsWasm = { workerUrl, wasmUrl };
 }
 
 /** `cells_wasm_bg.wasm` beside `workerUrl`, or `null` for a URL with no

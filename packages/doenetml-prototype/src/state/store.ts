@@ -2,7 +2,6 @@ import { combineReducers, configureStore } from "@reduxjs/toolkit";
 import { dastReducer } from "./redux-slices/dast";
 import { coreReducer } from "./redux-slices/core";
 import { globalReducer } from "./redux-slices/global";
-import { analyticsReducer } from "./redux-slices/analytics";
 import { createDoenetInstance } from "./instance";
 import type { DoenetInstance } from "./instance";
 import type { HostSettings } from "../host";
@@ -11,7 +10,6 @@ const rootReducer = combineReducers({
     dast: dastReducer,
     core: coreReducer,
     global: globalReducer,
-    analytics: analyticsReducer,
 });
 
 /**

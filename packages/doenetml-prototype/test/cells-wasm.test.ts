@@ -7,8 +7,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.hoisted(() => {
-    URL.createObjectURL ??= () => "blob:stub";
-    URL.revokeObjectURL ??= () => {};
+    URL.createObjectURL = () => "blob:stub";
+    URL.revokeObjectURL = () => {};
 });
 
 const { compileCellsWasm, compilePageCellsWasm, shareCompiledWasm } =
@@ -148,6 +148,20 @@ describe("where the page finds the cells wasm", () => {
         expect(doenetGlobalConfig.doenetCellsWasmUrl).toBe(
             "https://cdn.example/npm/@doenet/standalone@0.8.0/doenetml-worker/cells_wasm_bg.wasm",
         );
+    });
+
+    it("is known to another copy of the package on the page", async () => {
+        const wasmUrl =
+            "https://cdn.example/npm/@doenet/doenetml@0.8.0/doenetml-worker/cells_wasm_bg.wasm";
+        setCellsWorkerUrl(new URL("cells-worker.js", wasmUrl).href);
+        vi.resetModules();
+        const second = await import("../src/global-config");
+        expect(second.recordCellsWasmUrl).not.toBe(recordCellsWasmUrl);
+        expect(second.hostProvidedCellsWorkerUrl).toBe(true);
+        expect(second.doenetGlobalConfig.doenetCellsWorkerUrl).toMatch(
+            /^blob:/,
+        );
+        expect(second.doenetGlobalConfig.doenetCellsWasmUrl).toBe(wasmUrl);
     });
 
     it("is none at all without a cells worker", () => {

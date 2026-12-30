@@ -70,7 +70,7 @@ async function main() {
             "Usage: npm run create-renderer-stub -- <tagName> <rendererName> [children|nochildren]",
         );
         console.error(
-            "Example: npm run create-renderer-stub -- asList AsList children",
+            "Example: npm run create-renderer-stub -- blockQuote BlockQuote children",
         );
         process.exit(1);
     }

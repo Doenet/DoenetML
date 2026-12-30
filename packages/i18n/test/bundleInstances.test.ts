@@ -176,6 +176,18 @@ describe("instanceProblems", () => {
         expect(problems).toHaveLength(2);
     });
 
+    it("accepts a copy for each viewer in the apps that draw both", () => {
+        expect(
+            instanceProblems(
+                scanned({
+                    [SINGLE_INSTANCE_SCRIPT]: 1,
+                    "packages/test-viewer/dist/assets/index-DEADBEEF.js": 2,
+                    "packages/test-cypress/dist/assets/index-DEADBEEF.js": 2,
+                }),
+            ),
+        ).toEqual([]);
+    });
+
     it("reports a standalone bundle that carries none at all", () => {
         // Zero in the bundle that installs the loaders means either they were
         // tree-shaken out or the marker stopped surviving minification, and a

@@ -4,9 +4,9 @@
  * a renderer calls `useT()` and then `t(…)` with a
  * literal key, which `npm run lint:i18n` checks against the catalogs.
  *
- * `@doenet/i18n` is external to this package's build and to the editor's
- * (`@doenet/doenetml-editor`), so the bundle that takes both in holds one copy
- * of it, as `npm run check:i18n-instances` requires.
+ * `@doenet/i18n` is external to the editor's build (`@doenet/doenetml-editor`)
+ * and this package's bundles both, so it holds one copy, as
+ * `npm run check:i18n-instances` requires.
  */
 import {
     type DiagnosticPolicy,

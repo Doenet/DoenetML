@@ -16,17 +16,6 @@ export const IdPrefixContext = React.createContext("");
  */
 export type AncestorChain = string;
 
-declare module "@doenet/doenetml-worker" {
-    interface ElementData {
-        /**
-         * The element's html id as `DoenetViewer` builds it, from the
-         * author's name (#3352). A core that sends none gets
-         * `doenet-id-<id>`.
-         */
-        htmlId?: string;
-    }
-}
-
 /**
  * Generate a unique html id for a given node if `annotation` is `"original"` and the ancestor chain
  * only includes `"original"` elements, otherwise return `undefined`: the
@@ -44,10 +33,9 @@ export function generateHtmlId(
         annotation === "duplicate" ||
         (ancestorChain != null && ancestorChainHasDuplicate(ancestorChain));
     if (!shouldSkip) {
-        // Read through the augmentation's own type: the test project sees
-        // `ElementData` by another path, where the augmentation does not
-        // merge.
-        const { htmlId } = node.data as { htmlId?: string };
+        // `htmlId`: the element's html id as `DoenetViewer` builds it, from
+        // the author's name (#3352).
+        const { htmlId } = node.data;
         return htmlId ?? defaultHtmlId(node.data.id);
     }
     return undefined;

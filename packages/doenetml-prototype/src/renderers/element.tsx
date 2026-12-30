@@ -1,3 +1,4 @@
+import type { DastError } from "@doenet/parser";
 import { SourceNodesContext, recordSourceNode } from "../source-navigation";
 import React from "react";
 import { useAppStore } from "../state/hooks";
@@ -22,33 +23,8 @@ import {
     extendAncestorChain,
     generateHtmlId,
 } from "./utils";
-import { renderModeSelector } from "../state/redux-slices/global";
-import type { RendererObject } from "./renderers";
 
 const NO_ELEMENTS = Symbol("NO_ELEMENTS");
-
-/**
- * The PreTeXt renderers, for the `pretext` render mode. They come from
- * `@doenet/doenetml-to-pretext`, whose chunk is several megabytes, so they
- * are loaded only when a page first renders in that mode, never for a page
- * that only views a document.
- */
-let pretextRenderers: {
-    textMode: RendererObject;
-    graphMode: RendererObject;
-} | null = null;
-let pretextLoad: Promise<unknown> | null = null;
-function loadPretextRenderers() {
-    pretextLoad ??= import("@doenet/doenetml-to-pretext/pretext-xml").then(
-        (m) => {
-            pretextRenderers = {
-                textMode: m.PRETEXT_TEXT_MODE_COMPONENTS,
-                graphMode: m.PRETEXT_GRAPH_MODE_COMPONENTS,
-            };
-        },
-    );
-    return pretextLoad;
-}
 
 /**
  * Render a DoenetML element by id. This assumes that the element exists in the Redux store.
@@ -102,7 +78,6 @@ export const Element = React.memo(
             );
             return found.length === 1 ? (found[0] as any).position : undefined;
         })();
-        const renderMode = renderModeSelector(state);
         const idPrefix = React.useContext(IdPrefixContext);
         const sourceNodes = React.useContext(SourceNodesContext);
         const graphErrors = React.useContext(GraphErrorsContext);
@@ -113,12 +88,6 @@ export const Element = React.memo(
         React.useEffect(() => {
             if (isError && registerGraphError) return registerGraphError();
         }, [isError, registerGraphError]);
-        // Rendered again once the PreTeXt renderers have loaded.
-        const [, pretextLoaded] = React.useReducer((n: number) => n + 1, 0);
-        const waitsForPretext = renderMode !== "doenet" && !pretextRenderers;
-        React.useEffect(() => {
-            if (waitsForPretext) loadPretextRenderers().then(pretextLoaded);
-        }, [waitsForPretext]);
 
         if (value === NO_ELEMENTS) {
             // If there are no elements at all, we silently do nothing (we're probably waiting for
@@ -151,10 +120,11 @@ export const Element = React.memo(
                             ? undefined
                             : idPrefix + unprefixed;
                     })()}
+                    // The flat DAST types a diagnostic's code as any string.
                     errorNode={
-                        errorPosition
+                        (errorPosition
                             ? { ...value, position: errorPosition }
-                            : value
+                            : value) as DastError
                     }
                 >
                     {kept && kept.length > 0
@@ -178,13 +148,7 @@ export const Element = React.memo(
             ancestors = "";
         }
 
-        if (waitsForPretext) {
-            return null;
-        }
-        const Component =
-            renderMode === "doenet" || !pretextRenderers
-                ? getComponent(value, constraint)
-                : getComponent(value, constraint, pretextRenderers);
+        const Component = getComponent(value, constraint);
 
         // We should render the children and pass them into the component
         const children = Component.passthroughChildren

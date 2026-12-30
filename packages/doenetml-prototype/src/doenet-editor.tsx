@@ -38,8 +38,8 @@ const getLanguageServerCore = () => ({
  * when the prototype becomes `@doenet/doenetml` (0.8), this is the name
  * hosts (`@doenet/standalone`'s `renderDoenetEditorToContainer`) call.
  *
- * The editor's stylesheet is not imported here: the host loads
- * `@doenet/doenetml-editor/style.css` beside this library's `style.css`.
+ * The editor's stylesheet is not imported here, but in `index.ts`, which says
+ * why.
  */
 export const DoenetEditor = React.forwardRef<
     DoenetEditorHandle,
