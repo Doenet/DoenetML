@@ -3830,15 +3830,6 @@ expect:
     showsOf: [{ name: p1, shows: "[＿]" }, { name: p2, shows: "[＿]" }]
     diagnostics:
         - { level: error, marks: '<repeat name="r2" extend="$r" for="3 4"/>', code: doenet-e0056 }
-expectedFailures:
-    cells:
-        ref: "#5079"
-        reason: "the reference and the extend are each an error of their own, with a box"
-        fails:
-            - 'after the load: p1 shows'
-            - 'after the load: p2 shows'
-            - 'after the load: unexpected error cells-banned at "$r2"'
-            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$r2\"/>"'
 ```
 
 ```yaml case
