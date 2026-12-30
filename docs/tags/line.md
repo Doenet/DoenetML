@@ -329,6 +329,16 @@ steps:
               - { ref: "$c.points[1]", value: "(1,2)" }
               - { ref: "$d.slope", value: 1 }
               - { ref: "$e.slope", value: -1 }
+    - do: typeMath
+      name: s
+      value: "3"
+      expect:
+          references:
+              - { ref: "$a.slope", value: 3 }
+              - { ref: "$c.slope", value: -1 }
+              - { ref: "$e.slope", value: -1 }
+              - { ref: "$f.slope", value: 3 }
+              - { ref: "$f.points[1]", value: "(-5,9)" }
 expectedFailures:
     js:
         ref: "#3949"

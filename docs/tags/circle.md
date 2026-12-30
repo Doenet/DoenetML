@@ -207,9 +207,11 @@ point by the radius. A `center` and one point: the radius is their distance. Two
 smallest circle through them, centered at their midpoint (for two that are the same, radius 0 at
 them). Two points and a `radius`: the circle of that radius through them whose center is to the
 left of the chord going from the first point to the second. Three points: the circle through all
-three. Points at one place count as one: of three, two at one place give the smallest circle through the
-two places, and two beside a `radius` give the circle of that radius straight below them. A point may be a reference to a point (a drag of the circle moves it, INTERACTION-1.2), and a
-list of points written as `through` gives one point per entry (LISTS-2.2).
+three. Of three points, two at one place count as one, so the circle is the smallest one through the two
+places, and three at one place give radius 0 there. Two at one place beside a `radius` count as one too: the
+center is straight below them by the radius. A point may be a reference to a point (a drag of the
+circle moves it, INTERACTION-1.2), and a list of points written as `through` gives one point per entry
+(LISTS-2.2).
 
 ```yaml case
 # Pinning: where the center of a circle through one point, with or without a radius, is placed
@@ -299,7 +301,7 @@ expect:
 ```
 
 ```yaml case
-# Pinning: no principle decides what points at one place give; both cores count them as one.
+# Pinning: no principle decides what points at one place give. Both cores do this.
 name: of three points, two at one place count as one, and so do two beside a radius; three at one place give a radius of 0
 doenetML: |
     <graph>
@@ -3462,9 +3464,9 @@ steps:
 ```
 
 ```yaml case
-# Pinning: no principle decides which of the two writes the other sees. Both cores scale the circle
-# about the center it had when the drag was made, and then put the center where the drag asks.
-principle: INTERACTION-1.2
+# Each coordinate runs backward on its own (INTERACTION-1.3): the radius scales the circle about the
+# center it has when the drag is made (circle.properties), and the center goes where the drag asks.
+principle: [INTERACTION-1.3, INTERACTION-1.2, circle.properties]
 name: a point written from the center's y and the radius, dragged, writes both, the radius from the center the circle had
 doenetML: |
     <graph>
@@ -3479,17 +3481,29 @@ steps:
 ```
 
 ```yaml case
-# Pinning: no translation puts both points on their grids, and no principle decides what a drag does
-# then. Both cores put each where its own grid does, and the third by the drag.
-principle: INTERACTION-1.4
-name: a circle through points on two different grids, dragged whole, deforms, each point landing on its own grid
+principle: [INTERACTION-1.4, circle.degenerate]
+name: a circle through points on two different grids, dragged whole to where both land by one move, moves whole by it
 doenetML: |
     <graph>
       <point name="A">(3,-2)<constrainToGrid dx="3" dy="2"/></point><point name="B">(4,4)<constrainToGrid dx="2" dy="2"/></point>
       <point name="C">(-3,4)</point><circle name="c" through="$A $B $C"/>
     </graph>
 expect:
-    renders: { c: { center: [0.5, 1.5] } }
+    renders: { c: { center: [0.5, 1.5], radius: 4.301162633521313 } }
+    # on their grids, A and B can be put exactly in a line with C
+    diagnostics: [{ level: info, marks: 'through="$A $B $C"' }]
 steps:
-    - { do: drag, name: c, to: [5, 5], expect: { renders: { A: { coords: [9, 2] }, B: { coords: [8, 8] }, C: { coords: [1.5, 7.5] } } } }
+    # A is dropped at (9.4, 1.6) and B at (10.4, 7.6): each lands (6, 4) from where it was
+    - { do: drag, name: c, to: [6.9, 5.1], expect: { renders: { A: { coords: [9, 2] }, B: { coords: [10, 8] }, C: { coords: [3, 8] }, c: { center: [6.5, 5.5], radius: 4.301162633521313 } } } }
+expectedFailures:
+    js:
+        ref: "#3949, #4168"
+        reason: "no info at load where a reader could put the points in a line"
+        fails:
+            - 'no info at "through=\"$A $B $C\""'
+    cells:
+        ref: "#4168, #5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "through=\"$A $B $C\""'
 ```
