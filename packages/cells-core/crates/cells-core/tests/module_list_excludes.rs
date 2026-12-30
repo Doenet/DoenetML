@@ -97,3 +97,16 @@ fn a_copy_with_state_keeps_the_picks_of_its_repeat_with_a_warning() {
         assert_eq!(codes, ["doenet-w0186"]);
     }
 }
+
+/// A copy of a module that gives other content to what a circle's
+/// attributes read (`radius`) keeps the circle's style the copy gives
+/// (`styleNumber="$color"`): only a list attribute's reference plans a
+/// clone from its own record (the balloons of moduleAttributes.mdx).
+#[test]
+fn a_copy_giving_a_radius_keeps_the_style_it_gives() {
+    let src = r#"<setup><module name="b"><moduleAttributes><number name="color">2</number><number name="radius">4</number></moduleAttributes><circle name="c" radius="$radius" styleNumber="$color" filled/></module></setup>
+    <graph><module name="b1" copy="$b" color="3" radius="3"/></graph>"#;
+    let doc = cells_core::testing::test_utils::load(src).unwrap();
+    assert_eq!(common::v(&doc, "b1.c", "radius"), 3.0);
+    assert_eq!(common::v(&doc, "b1.c", "styleNumber"), 3.0);
+}
