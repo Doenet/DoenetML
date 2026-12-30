@@ -378,7 +378,8 @@ length such as `width="50px"`, as a side by side's widths are percentages), or a
 or `vAligns` with one entry that can't be read (`widths="30% abc 40%"`), is read as not written,
 whole, and DIAGNOSTICS-2.8 gives the diagnostic: written in the DoenetML, an error at the attribute
 and a box after the side by side; from a value that can change, such as an input's, an info at load. As its
-widths are never lengths, `$sbs.absoluteMeasurements` is always `false`.
+widths are never lengths, `$sbs.absoluteMeasurements` is always `false`, as it is for an
+`<sbsGroup>`.
 
 ```yaml case
 name: two panels share the width equally, with no margins, at the top
@@ -781,12 +782,13 @@ expectedFailures:
 
 ```yaml case
 # Pinned: both cores agree, and no principle decides it.
-name: absoluteMeasurements is false, with no widths, with widths, and with one written as a length
+name: absoluteMeasurements is false, with no widths, with widths, with one written as a length, and for a group
 doenetML: |
     <sideBySide name="a"><p>x</p></sideBySide><sideBySide name="b" widths="20% 30%"><p>x</p><p>y</p></sideBySide><sideBySide name="c" width="50px"><p>x</p></sideBySide>
-    <p name="p">$a.absoluteMeasurements $b.absoluteMeasurements $c.absoluteMeasurements</p>
+    <sbsGroup name="g" widths="20% 30%"><sideBySide name="d"><p>x</p><p>y</p></sideBySide></sbsGroup>
+    <p name="p">$a.absoluteMeasurements $b.absoluteMeasurements $c.absoluteMeasurements $g.absoluteMeasurements $d.absoluteMeasurements</p>
 expect:
-    showsOf: [{ name: p, shows: false false false }]
+    showsOf: [{ name: p, shows: false false false false false }]
     diagnostics: [{ level: error, marks: width="50px" }]
 expectedFailures:
     js:

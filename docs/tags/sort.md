@@ -59,8 +59,8 @@ expect: { shows: "C, a, b" }
 
 ```yaml case
 name: false comes before true
-doenetML: <p><sort><boolean>true</boolean><boolean>false</boolean><boolean>true</boolean></sort></p>
-expect: { shows: "false, true, true" }
+doenetML: <p><sort><boolean>true</boolean><boolean>false</boolean><boolean>true</boolean></sort>|<sort type="boolean">true false true</sort></p>
+expect: { shows: "false, true, true|false, true, true" }
 ```
 
 ```yaml case

@@ -80,7 +80,8 @@ subsections of a section are numbered after its number, `1.1`, `1.2`, and their 
 `1.1.1`; `$s.sectionNumber` is that number (PROPERTIES-1.4). A hidden section keeps its place
 (INHERITANCE-1.12). A section a `<conditionalContent>` shows takes its place while it is shown, and
 the sections after it are numbered after it. A subsection with `includeParentNumber="false"` is
-numbered without its section's number: `1`, not `2.1`.
+numbered without its section's number: `1`, not `2.1`. A `<problems>` and an `<exercises>` are numbered among the
+sections, and with `includeParentNumber` take their section's number too.
 
 ```yaml case
 name: sections, subsections and subsubsections are numbered within their section
@@ -89,6 +90,14 @@ doenetML: |
     <section name="e"><p>z</p></section>
     <p>$a.sectionNumber $b.sectionNumber $c.sectionNumber $d.sectionNumber $e.sectionNumber</p>
 expect: { shows: x y z 1 1.1 1.2 1.2.1 2 }
+```
+
+```yaml case
+name: a problems and an exercises with includeParentNumber take their section's number
+doenetML: |
+    <section><title>First</title></section><section><title>Second</title><problems name="a" includeParentNumber renameTo="Drill"><problem><p>a</p></problem></problems><exercises name="b" includeParentNumber><exercise><p>b</p></exercise></exercises><subsection name="c"/></section>
+    <p name="p">$a.title, $b.title, $c.sectionNumber</p>
+expect: { showsOf: [{ name: p, shows: "Drill 2.1, Exercises 2.2, 2.3" }] }
 ```
 
 ```yaml case
@@ -198,7 +207,8 @@ its number: "Section 2", "Section 1.1" for a subsection. `$s.title` is the title
 attributes that change the automatic title, `noAutoTitle` leaves an untitled section with none,
 `includeAutoNumberIfNoTitle="false"` leaves out its number ("Section"), and
 `includeAutoNameIfNoTitle="false"` its word ("5"); `includeAutoName` and `includeAutoNumber`
-don't change the title of a section with a `<title>`.
+don't change the title of a section with a `<title>`. `renameTo`, which a `<problems>` and an `<exercises>` take, gives the
+word of their automatic title: "Drill 2".
 
 ```yaml case
 name: the title is the title child, and an untitled section is titled by its kind and number
@@ -237,6 +247,16 @@ doenetML: |
     <section name="s5" includeAutoNameIfNoTitle="false"><p>e</p></section>
     <p>[$s1.title][$s2.title][$s3.title][$s4.title][$s5.title]</p>
 expect: { shows: "T a U b c d e [T][U][][Section][5]" }
+```
+
+```yaml case
+name: renameTo on a problems or an exercises is the word of its automatic title, and doesn't change a title written
+doenetML: |
+    <section><title>Intro</title></section><problems name="a" renameTo="Lección"><problem><p>x</p></problem></problems><exercises name="b" renameTo="Drill"><title>T</title><exercise><p>y</p></exercise></exercises>
+    <p name="p">$a.title|$b.title</p>
+expect:
+    showsOf: [{ name: p, shows: Lección 2|T }]
+    renders: { a: { heading: Lección 2 }, b: { heading: T } }
 ```
 
 ### section.heading: a section's heading is its title, with its name and number only where asked
@@ -314,7 +334,7 @@ expect:
 
 ### section.as-list: `asList` lays a section's sections out as a list
 
-**Statement.** A section with `asList`, which a `<problems>` is, shows the sections and problems in
+**Statement.** A section with `asList`, which a `<problems>` and an `<exercises>` have unless they write `asList="false"`, shows the sections and problems in
 it as the items of a list, with its title, its `<introduction>` and its `<conclusion>`. Another
 titled block, such as an `<aside>`, a `<definition>` or an `<objectives>`, is an item too, numbered
 with the problems (PROPERTIES-2.2), and so is a `<proof>`, which has no number elsewhere
@@ -334,6 +354,24 @@ cascade (cascadeMessage.next). `asList` is the section's own attribute, not the 
 name: a list of problems shows its introduction and its conclusion
 doenetML: <problems><introduction><p>i</p></introduction><problem><p>a</p></problem><conclusion><p>c</p></conclusion></problems>
 expect: { shows: i a c }
+```
+
+```yaml case
+name: an exercises is a list too, unless asList is false
+doenetML: |
+    <exercises name="a"><introduction><p>i</p></introduction><exercise name="x"><p>a</p></exercise><problem name="y"><p>b</p></problem><conclusion><p>c</p></conclusion></exercises>
+    <exercises name="b" asList="false"><p>p</p><exercise><p>d</p></exercise></exercises><p name="p">$a.title, $b.title, $a.asList $b.asList</p>
+expect:
+    showsOf: [{ name: a, shows: i a b c }, { name: b, shows: p d }, { name: p, shows: "Exercises 1, Exercises 2, true false" }]
+    renders: { x: { heading: "1." }, y: { heading: "2." } }
+expectedFailures:
+    cells:
+        ref: "#4091, #4092"
+        reason: "an item has no number, and asList is a warning"
+        fails:
+            - 'after the load: renders x: heading is "", expected "1."'
+            - 'after the load: renders y: heading is "", expected "2."'
+            - 'after the load: unexpected warning doenet-w0108 at "asList=\"false\""'
 ```
 
 ```yaml case
