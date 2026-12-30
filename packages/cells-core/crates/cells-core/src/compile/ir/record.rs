@@ -1003,6 +1003,20 @@ impl Reader<'_> {
                 }
             };
         }
+        // A list holding the copy of a repeat its `copy` names: that copy,
+        // its one piece (#5896).
+        if let Some(&x) = self.settled().pasted_lists.get(&(t, e)) {
+            let p = ar.push_ref(RefPlan::made(
+                0,
+                vec![Step::Elem(x)],
+                None,
+                RefDisplay::Spelled("<repeat>".into()),
+            ));
+            record.children = Children {
+                content: Content::List(vec![ListPiece::Element(p)]),
+                groups: vec![Vec::new(); planned_as.def().children.groups.len()],
+            };
+        }
         if let Some(a) = given {
             record.children = self.given_children(ar, t, given_scope, a, planned_as)?;
         }

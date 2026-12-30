@@ -2485,6 +2485,179 @@ impl Outlining<'_> {
         Ok(())
     }
 
+    /// Each `<list>` written as nothing but a `copy` or a `copyWithState`
+    /// of a repeat, or of a list made from one ([`Self::list_copy_of_a_repeat`]),
+    /// before the copies of repeats are rebuilt.
+    ///
+    /// Whether element `e` of template `t` is a `<list>` written with no
+    /// content whose `copy` or `copyWithState` reference `p` names a repeat,
+    /// or a list made from one, through lists: made the list holding a
+    /// copy of that repeat of its own kind, rebuilt from its DoenetML as a
+    /// copy of a repeat is, so neither writes to the other (COPIES-1.9,
+    /// #3015).
+    pub(super) fn list_copies_of_repeats(&mut self) {
+        let d = self.dast;
+        for t in TemplateId::below(self.settled.templates.len()) {
+            for e in ElemId::below(self.outlined(t).elems.len()) {
+                let el = &self.outlined(t).elems[e.index()];
+                let (node, scope) = (el.node, el.name_scope);
+                if !el.copy.unlinked()
+                    || el.extend.is_some()
+                    || node == NodeId::NONE
+                    || d.kind(node) != NodeKind::Element
+                    || d.str(node) != "list"
+                    || d.extend_attr_count(node) != 1
+                {
+                    continue;
+                }
+                let Some(m) = d
+                    .attr(node, "extend")
+                    .and_then(|a| self.rd().single_macro(a))
+                else {
+                    continue;
+                };
+                let planned = self.ar.refs.len();
+                let made = Reader::new(d, &self.settled)
+                    .plan_ref_naming(&mut self.ar, t, scope, m)
+                    .is_ok_and(|p| self.list_copy_of_a_repeat(t, e, p));
+                if !made {
+                    self.ar.truncate_refs(planned);
+                }
+            }
+        }
+    }
+
+    fn list_copy_of_a_repeat(&mut self, t: TemplateId, e: ElemId, p: RefId) -> bool {
+        let d = self.dast;
+        let el = &self.outlined(t).elems[e.index()];
+        let (node, copy) = (el.node, el.copy);
+        if !copy.unlinked()
+            || el.cloned
+            || node == NodeId::NONE
+            || d.kind(node) != NodeKind::Element
+            || d.str(node) != "list"
+            || !d.children(node).iter().all(|&k| match d.kind(k) {
+                NodeKind::Text => d.str(k).trim().is_empty(),
+                NodeKind::Other => true,
+                _ => false,
+            })
+        {
+            return false;
+        }
+        let plain = |plan: &RefPlan| plan.prop.is_none() && plan.entries.is_empty();
+        if !plain(&self.ar.refs[p.index()]) {
+            return false;
+        }
+        let Some((mut rt, mut re)) = self.rd().static_target(&self.ar, t, p) else {
+            return false;
+        };
+        let mut found = false;
+        for _ in 0..16 {
+            let row = &self.outlined(rt).elems[re.index()];
+            if matches!(
+                row.component_type.structure_kind(),
+                Some(StructureKind::Repeat { .. })
+            ) {
+                found = !row.cloned;
+                break;
+            }
+            // A list, typed or still to be (`<list extend="$r"/>`).
+            let a_list = row.component_type.lists_entries()
+                || row.node != NodeId::NONE
+                    && d.kind(row.node) == NodeKind::Element
+                    && d.str(row.node) == "list";
+            if !a_list {
+                return false;
+            }
+            let (node, scope) = (row.node, row.name_scope);
+            let q = match row.extend {
+                Some(q) => q,
+                None => match self.settled.content_extends.get(&(rt, re)) {
+                    Some(&q) => q,
+                    // Not planned yet: its reference as written.
+                    None => {
+                        let Some(m) = (node != NodeId::NONE && d.extend_attr_count(node) == 1)
+                            .then(|| d.attr(node, "extend"))
+                            .flatten()
+                            .and_then(|a| self.rd().single_macro(a))
+                        else {
+                            return false;
+                        };
+                        match Reader::new(d, &self.settled).plan_ref_naming(
+                            &mut self.ar,
+                            rt,
+                            scope,
+                            m,
+                        ) {
+                            Ok(q) => q,
+                            Err(_) => return false,
+                        }
+                    }
+                },
+            };
+            if !plain(&self.ar.refs[q.index()]) {
+                return false;
+            }
+            let Some(next) = self.rd().static_target(&self.ar, rt, q) else {
+                return false;
+            };
+            (rt, re) = next;
+        }
+        if !found {
+            return false;
+        }
+        // Iterations each of components that are no lists: one holding a
+        // list, or a reference, is a list of their entries (#3853), read
+        // as before.
+        let Body::Repeat { template: body } = self.outlined(rt).elems[re.index()].body else {
+            return false;
+        };
+        let lists = |ty: ComponentType| ty.lists_entries() || ty.plays(Role::ItemList);
+        let of_values = self.outlined(body).children.iter().all(|c| match *c {
+            Child::Text(id) => d.strings.get(id).trim().is_empty(),
+            Child::Elem(x) => !lists(self.outlined(body).elems[x.index()].component_type),
+            Child::Macro(_) => false,
+        });
+        if !of_values {
+            return false;
+        }
+        // Read from `t`: the repeat's template is `t` or around it.
+        let mut hops = 0;
+        let mut at = t;
+        while at != rt {
+            let Some((up, _)) = self.outlined(at).parent else {
+                return false;
+            };
+            (at, hops) = (up, hops + 1);
+        }
+        let display = RefDisplay::Spelled(self.ar.ref_display(d, p).to_string().into());
+        let q = self
+            .ar
+            .push_ref(RefPlan::made(hops, vec![Step::Elem(re)], None, display));
+        let ty = self.outlined(rt).elems[re.index()].component_type;
+        let x = self.add_synthetic(t, ty, StrId::NONE);
+        {
+            let row = &mut self.outlined_mut(t).elems[x.index()];
+            row.extend = Some(q);
+            row.copy = copy;
+        }
+        {
+            // The list holds the copy, as its tag written so would: it
+            // is no copy itself, nor of its referent's type.
+            let own = ComponentType::from_tag(d.str(node));
+            let row = &mut self.outlined_mut(t).elems[e.index()];
+            row.children = vec![Child::Elem(x)];
+            row.copy = CopyKind::Extend;
+            if let Some(own) = own {
+                (row.component_type, row.planned_as) = (own, own);
+            }
+        }
+        self.settled.pasted_lists.insert((t, e), x);
+        self.repeat_copies.push((t, x));
+        self.work.to_plan.push((t, x));
+        true
+    }
+
     /// Whether element `e` of template `t` is a list written with no
     /// content, its `extend` or `copy` attribute `a` naming a repeat by
     /// `p` alone: read as a list holding that reference.
@@ -2739,6 +2912,7 @@ impl Outlining<'_> {
         }
         if self.settled.extend_as_content.contains(&(t, e))
             || self.settled.collect_copies.contains_key(&(t, e))
+            || self.settled.pasted_lists.contains_key(&(t, e))
         {
             return Ok(None);
         }

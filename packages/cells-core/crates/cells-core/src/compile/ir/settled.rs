@@ -390,6 +390,10 @@ pub(in crate::compile) struct Settled {
     /// `<list>$r</list>` reads it (names.md, #3015), not a copy of the
     /// repeat.
     pub(in crate::compile) extend_as_content: crate::fx::HashSet<(TemplateId, ElemId)>,
+    /// Each `<list>` written as nothing but a `copy` or a `copyWithState`
+    /// of a repeat, or of a list made from one: the copy of the repeat it
+    /// holds, its one piece, so it shares nothing with the repeat (#5896).
+    pub(in crate::compile) pasted_lists: HashMap<(TemplateId, ElemId), ElemId>,
     /// The reference each list of [`Self::extend_as_content`] that a plain
     /// extend or copy makes reads, whose own `hide` it takes where it
     /// writes none (INHERITANCE-2.4).

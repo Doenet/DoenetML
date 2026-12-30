@@ -352,6 +352,8 @@ impl<'a> Outlining<'a> {
         self.mark_superseded();
         // Before a bare `$s` is made what the sequence it names is.
         self.type_copies_of_sequences();
+        // A list copying a repeat holds a copy of it (#3015).
+        self.list_copies_of_repeats();
         crate::trace::span("repeat copies").run(|| self.rebuild_repeat_copies());
         self.rebuild_choice_extends();
         self.make_case_lists(0);
