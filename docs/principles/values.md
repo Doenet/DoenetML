@@ -2860,11 +2860,6 @@ expectedFailures:
             - 'no info at "displacement=\"$l[1]\""'
             - "after the load: q shows"
             - "after the load: r shows"
-    cells:
-        ref: "#5180, #4071"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "displacement=\"$l[1]\""'
 ```
 
 ```yaml case

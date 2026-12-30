@@ -1086,11 +1086,6 @@ expectedFailures:
         reason: "ignored with no diagnostic"
         fails:
             - 'after the load: no warning at "chooseReflexAngle=\"always\""'
-    cells:
-        ref: "#4071"
-        reason: "ignored with no diagnostic"
-        fails:
-            - 'after the load: no warning at "chooseReflexAngle=\"always\""'
 ```
 
 ### angle.between-lines: two lines give an angle, where they meet
@@ -1488,11 +1483,6 @@ expectedFailures:
         reason: "ignored with no diagnostic"
         fails:
             - 'after the load: no warning at "through=\"(1,0) (0,0) (0,1) (3,3)\""'
-    cells:
-        ref: "#4071"
-        reason: "ignored with no diagnostic"
-        fails:
-            - 'after the load: no warning at "through=\"(1,0) (0,0) (0,1) (3,3)\""'
 ```
 
 ```yaml case
@@ -1559,14 +1549,6 @@ expectedFailures:
         fails:
             - "after the load: renders b: arc"
             - "after the load: renders d: arc"
-            - 'after the load: no warning at "degrees=\"45\""'
-            - 'after the load: no warning at "through=\"(0,1) (0,0) (-1,0)\""'
-            - 'after the load: no warning at "through=\"(1,1) (5,5) (0,1)\""'
-            - 'after the load: no warning at "betweenLines=\"$l1 $l2\""'
-    cells:
-        ref: "#4071"
-        reason: "ignored with no diagnostic"
-        fails:
             - 'after the load: no warning at "degrees=\"45\""'
             - 'after the load: no warning at "through=\"(0,1) (0,0) (-1,0)\""'
             - 'after the load: no warning at "through=\"(1,1) (5,5) (0,1)\""'
