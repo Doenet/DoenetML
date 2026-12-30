@@ -3247,7 +3247,8 @@ Content that can't be read stays a warning where it leaves a blank, as `<math>@<
 blank shows that something is missing. A `<boolean>` has no blank. It shows `false`, as if it worked.
 A blank in a side of a comparison (`2+ = 3`), or in the math an award holds (`x^`), is a math's, and
 follows the `<math>` rule: a warning (boolean.written-blanks, answer.compare). Unbalanced brackets
-among the operands of a logic tag are ignored, a warning (LISTS-1.6).
+among the operands of a logic tag, or the entries of a list of booleans, are ignored, a warning
+(LISTS-1.6).
 
 `<number convertBoolean>` counts every boolean in its expression as `1` or `0`, and a comparison
 (`$n != 0`, `$t = true`) decides a boolean. `true` and `false` written in a boolean or a boolean
@@ -3296,7 +3297,9 @@ warning, with no error box);
 not the reference, and shows `NaN` for `<number>$b</number>`); #2854 (some mixes aren't reported:
 `$b $c`, a group reached by reference); #3540 (the JavaScript core: a word or a symbol written in a `<boolean>` has no diagnostic); #3553 (the JavaScript core reads a number written as an expression in a `<boolean>`, such
 as `abs(-2)`, as `true` when it isn't zero, with no warning), #4513 (the cells core: some components
-a value tag can't read have no diagnostic, or give `NaN`, not a blank), #5234 (both cores: a warning, or nothing, where
+a value tag can't read are an error at the whole tag, not at the reference, have no diagnostic, or
+give `NaN`, not a blank), #5734 (the cells core refuses an `<and>` or an `<or>` holding a word beside
+a boolean, and says nothing of a word in a list of booleans), #5234 (both cores: a warning, or nothing, where
 the diagnostic is an error at the attribute), #5596 (the cells core reads a number written in an
 `<and>`, a `<not>` or another logical tag as `true`, with no warning). Open: which orderings of other
 types (two texts, a point, two lists of several) can never work (#3250).
@@ -3804,7 +3807,7 @@ expectedFailures:
             - 'no error at "<or>hello $b</or>"'
             - 'no error at "<list type=\"boolean\">hello true</list>"'
     cells:
-        ref: "#3311"
+        ref: "#3311, #5734"
         reason: "a warning, or nothing in a list, with no error box; an `<and>` or an `<or>` holding a word beside a boolean is refused, so it shows no value"
         fails:
             - 'after the load: shows'
@@ -3821,6 +3824,7 @@ expect:
     shows: "false ⟦⟧ [false]"
     diagnostics:
         - { level: error, marks: <boolean name="b1">can't <text>update</text> <text>me</text></boolean> }
+        - { level: warning, marks: '<booleanInput name="bi" bindValueTo="$b1"/>' }
 steps:
     - do: setBoolean
       name: bi
@@ -3829,22 +3833,23 @@ steps:
           shows: "false ⟦⟧ [false]"
           diagnostics:
               - { level: error, marks: <boolean name="b1">can't <text>update</text> <text>me</text></boolean> }
+              - { level: warning, marks: '<booleanInput name="bi" bindValueTo="$b1"/>' }
 expectedFailures:
     js:
-        ref: "#3311, #3540"
-        reason: "no error, and no error box: the content is read as a math, with no diagnostic"
+        ref: "#3311, #3540, #3178"
+        reason: "no error, and no error box: the content is read as a math, with no diagnostic; nor a warning at the binding"
         fails:
             - 'after the load: shows'
             - 'no error at "<boolean name=\"b1\">can''t <text>update</text> <text>me</text></boolean>"'
+            - 'no warning at "<booleanInput name=\"bi\" bindValueTo=\"$b1\"/>"'
             - 'after step 1 (setBoolean): shows'
     cells:
         ref: "#3311"
-        reason: "a warning, with no error box, and a warning at the input bound to it"
+        reason: "a warning, with no error box"
         fails:
             - 'after the load: shows'
             - 'no error at "<boolean name=\"b1\">can''t <text>update</text> <text>me</text></boolean>"'
             - 'unexpected warning doenet-w0203 at "<boolean name=\"b1\">can''t <text>update</text> <text>me</text></boolean>"'
-            - 'unexpected warning cells-request-lands-nowhere at "<booleanInput name=\"bi\" bindValueTo=\"$b1\"/>"'
             - 'after step 1 (setBoolean): shows'
 ```
 
@@ -4021,7 +4026,7 @@ expectedFailures:
             - 'unexpected warning doenet-w0106 at "hide=\"$c\""'
             - 'unexpected warning doenet-w0106 at "displayDigits=\"$c\""'
     cells:
-        ref: "#3311"
+        ref: "#3311, #4513"
         reason: "for `hide` and a `<when>`, an error at the whole tag, not at the reference; for a number attribute, a warning with no error box"
         fails:
             - 'after the load: shows'
