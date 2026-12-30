@@ -1503,8 +1503,9 @@ pub(crate) mod evaluate {
                     // current core says nothing of.
                     ListEntry::Ref(_) if coordinates => count.fixed = false,
                     // What a reader enters in an input (`$t` of a math
-                    // input): one input, its value deciding whether that
-                    // is the count.
+                    // input) is one math, so one input whatever it is, a
+                    // tuple too (LISTS-1.7, #5234); a list input's entries
+                    // are inputs each, its value deciding how many.
                     ListEntry::Ref(p)
                         if ctx.ref_prop_name(*p).is_none()
                             && ctx
@@ -1513,11 +1514,12 @@ pub(crate) mod evaluate {
                                 .flatten()
                                 .is_some_and(|ty| ty.is_input()) =>
                     {
-                        count.by_value = true
+                        if !ctx.is_one_argument(*p) {
+                            count.by_value = true;
+                        }
                     }
-                    // A math written with references is one input as a
-                    // tuple.
-                    ListEntry::Math(_) if count.tuple => count.by_value = true,
+                    // A tuple written with references is one input.
+                    ListEntry::Math(_) if count.tuple => {}
                     // An entry, a value and a point are each one input
                     // (LISTS-1.7).
                     ListEntry::Ref(p) if ctx.is_one_argument(*p) => {}
@@ -1594,11 +1596,11 @@ pub(crate) mod evaluate {
     }
 
     /// How the count of an `<evaluate>`'s inputs is decided: `fixed` where
-    /// no list among them may give any count, `by_value` where a value
-    /// (a reference) decides one, and `tuple` where it is one written
-    /// tuple.
+    /// no list among them may give any count, and `tuple` where it is one
+    /// written tuple.
     struct Count {
         fixed: bool,
+        /// A list input's value decides the count.
         by_value: bool,
         tuple: bool,
         /// One is no value a function takes, a blank already warned of
@@ -1616,9 +1618,11 @@ pub(crate) mod evaluate {
     }
 
     /// `doenet-w0249` (LISTS-1.7, #4759): an `<evaluate>` given `given`
-    /// inputs where its function takes `takes`, a blank: a warning where
-    /// the DoenetML decides both counts, an info where a value decides one
-    /// (DIAGNOSTICS-2.2), at compile.
+    /// inputs where its function takes `takes`, a blank: an info where a
+    /// list input's value decides the count (DIAGNOSTICS-2.2); else the
+    /// DoenetML decides both, another input's value being one input
+    /// whatever it is (LISTS-1.7), so an error at a written `input`, else
+    /// a warning, at compile.
     fn argument_count(ctx: &mut PlanCtx<'_, '_>, given: usize, takes: usize, count: &Count) {
         let plural =
             |n: usize, one: &str, many: &str| format!("{n} {}", if n == 1 { one } else { many });
@@ -1652,10 +1656,12 @@ pub(crate) mod evaluate {
         ];
         if count.by_value {
             ctx.info_at_attribute(None, "doenet-w0249", &message, &[]);
-        } else if !ctx.written_as_call() && ctx.written_attr_text("input").is_some() {
-            // Inputs written as text in an `<evaluate>`'s `input`: an error
-            // at it (DIAGNOSTICS-2.8, #5234); in a call (`$$f(…)`), or
-            // where a reference gives the count, a warning.
+        } else if !ctx.written_as_call()
+            && (count.tuple || ctx.written_attr_text("input").is_some())
+        {
+            // Inputs written in an `<evaluate>`'s `input`, as text or a
+            // tuple: an error at it (DIAGNOSTICS-2.8, #5234); in a call
+            // (`$$f(…)`), or where a reference gives the count, a warning.
             ctx.error_at_attribute("input", "doenet-w0249", &message, &args);
         } else {
             ctx.warn_decided("doenet-w0249", &message, &args);

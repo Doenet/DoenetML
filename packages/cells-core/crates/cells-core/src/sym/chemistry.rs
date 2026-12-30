@@ -557,6 +557,22 @@ pub(crate) fn sugar_box(entry: &str) -> Option<String> {
     }
 }
 
+/// The first entry of rows written as sugar ([`diagram_of_sugar`]) that
+/// is no box ([`sugar_box`]), as written.
+pub(crate) fn sugar_entry_no_box(pieces: &[String]) -> Option<String> {
+    pieces.iter().find_map(|piece| {
+        let piece = piece.trim();
+        let inner = piece
+            .strip_prefix('(')
+            .and_then(|p| p.strip_suffix(')'))
+            .unwrap_or(piece);
+        inner
+            .split(',')
+            .find(|entry| sugar_box(entry).is_none())
+            .map(|entry| entry.trim().to_string())
+    })
+}
+
 /// Whether a row written as sugar holds an entry that is no box
 /// ([`sugar_box`]).
 pub(crate) fn sugar_has_no_box(pieces: &[String]) -> bool {

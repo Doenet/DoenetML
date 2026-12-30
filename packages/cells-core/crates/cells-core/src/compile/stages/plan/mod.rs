@@ -2676,6 +2676,9 @@ impl<'a> Planning<'a> {
                 // Past an end the DoenetML fixes, it names nothing to act on
                 // or wait for: an error at it (DIAGNOSTICS-2.7, #4696).
                 self.error_past_fixed_end(t, p);
+                if decl.kind == crate::components::AttrKind::After(crate::components::Event::Act) {
+                    self.check_waits_on_an_act(t, node, decl.name, p);
+                }
                 links.push((i as u16, p));
                 if decl.kind == crate::components::AttrKind::Component {
                     break;
@@ -2684,6 +2687,37 @@ impl<'a> Planning<'a> {
         }
         self.tables[t.index()].plans[e.index()].links = links;
         Ok(())
+    }
+
+    /// An error at attribute `attr` of `node` (`triggerWith`) where `p`
+    /// names a value that is no action or input, so nothing it does is
+    /// an act to wait on (DIAGNOSTICS-2.8, #5234).
+    fn check_waits_on_an_act(&mut self, t: TemplateId, node: NodeId, attr: &str, p: RefId) {
+        if self.ar.refs[p.index()].names_nothing() || self.ar.refs[p.index()].prop.is_some() {
+            return;
+        }
+        let Some((rt, re)) = self.rd.static_target(&self.ar, t, p) else {
+            return;
+        };
+        let ty = self.rd.referent_row(rt, re).component_type;
+        let acts = ty
+            .def()
+            .actions
+            .iter()
+            .any(|a| a.event == crate::components::Event::Act);
+        if crate::components::PropType::Is(ty).value_kind().is_none() || ty.is_input() || acts {
+            return;
+        }
+        crate::compile::diagnostics::error_at_attr(
+            &mut self.ar,
+            node,
+            attr,
+            "cells-bad-attribute-value",
+            &format!(
+                "`{attr}` names a `<{}>`, which is no action or input: nothing it does triggers this.",
+                ty.tag()
+            ),
+        );
     }
 
     /// A diagnostic at `<label>` `node` whose `for` is `p` when what it

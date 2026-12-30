@@ -73,4 +73,12 @@ spec! {
         act("u", "updateValue")
         expect { "a.dy" = 3, "n.value" = 3 }
     }
+
+    // Variables that are no symbols are an error at `variables`, which the
+    // parser moves to the field's function, and they are x and y (#5234).
+    case "variables that are no symbols are an error at variables" {
+        doenet r#"<graph><slopeField name="a" variables="2 3">x - y</slopeField></graph>"#;
+        diagnostics["doenet-w0017"]
+        expect { "a.variablesExpr" = "(x, y)" }
+    }
 }

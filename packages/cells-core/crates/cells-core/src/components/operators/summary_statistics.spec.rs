@@ -74,4 +74,15 @@ spec! {
         expect { "t.value" = "minimum, quartile1, median, quartile3, maximum, sum|mean, stdev, count, minimum, quartile1, median, quartile3, maximum" }
         diagnostics []
     }
+
+    // A name that is no statistic is an error at the attribute, the others
+    // shown, or the default ones; none written, the default ones (#5234).
+    case "a name that is no statistic is an error at the attribute" {
+        doenet r#"<summaryStatistics name="a" statisticsToDisplay="mean mode">1 2</summaryStatistics>
+                  <summaryStatistics name="b" statisticsToDisplay="mode">1 2</summaryStatistics>
+                  <summaryStatistics name="c" statisticsToDisplay="">1 2</summaryStatistics>
+                  <text name="t">$a.statisticsToDisplay|$b.statisticsToDisplay|$c.statisticsToDisplay</text>"#;
+        diagnostics["cells-bad-attribute-value", "cells-bad-attribute-value", "cells-bad-attribute-value"]
+        expect { "t.value" = "mean|mean, stdev, count, minimum, quartile1, median, quartile3, maximum|mean, stdev, count, minimum, quartile1, median, quartile3, maximum" }
+    }
 }

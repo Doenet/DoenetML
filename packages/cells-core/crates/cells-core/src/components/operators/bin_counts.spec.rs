@@ -99,4 +99,14 @@ spec! {
         expect { "t.value" = "-3, -1, 1, 3|-1|[3, 1]|[]" }
         diagnostics["doenet-w0141", "doenet-w0138"]
     }
+
+    // Bins written that describe none are an error at `bins`, with no
+    // counts; none written, a warning (DIAGNOSTICS-2.8, #5234).
+    case "bins that aren't cut points are an error at them" {
+        doenet r#"<binCounts name="a" bins="5">1 2</binCounts><binCounts name="b" bins="0 5 2">1 3 4</binCounts>
+                  <binCounts name="c" bins="1 x 5">0 0</binCounts><binCounts name="d">1</binCounts>
+                  <text name="t">$a|$b|$c|$d</text>"#;
+        diagnostics["doenet-w0139", "doenet-w0141", "doenet-w0141", "doenet-w0138"]
+        expect { "t.value" = "|||" }
+    }
 }

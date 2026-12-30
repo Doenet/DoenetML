@@ -972,12 +972,6 @@ expectedFailures:
             - 'after the load: p shows'
             - 'after the load: no error at "selectForVariants=\"$t\""'
             - 'after the load: unexpected warning doenet-w0106 at "selectForVariants=\"$t\""'
-    cells:
-        ref: "#5234"
-        reason: "no diagnostic"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "selectForVariants=\"$t\""'
 ```
 
 ```yaml case

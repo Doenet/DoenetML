@@ -429,10 +429,7 @@ pub(crate) fn written_variables_at(
             .written_attr_text("variables")
             .is_some_and(|text| text.trim().is_empty())
     {
-        ctx.error_not_boxing(&Error::BadVariable {
-            attr: "variables".to_string(),
-            text: String::new(),
-        });
+        bad_variable(ctx, node, "variables", String::new());
     }
     let (name, pieces) = if attrs.variables.is_empty() {
         ("variable", attrs.variable.clone())
@@ -440,7 +437,7 @@ pub(crate) fn written_variables_at(
         ("variables", attrs.variables.clone())
     };
     let mut input = None;
-    let out = variables_reading(ctx, name, pieces, &mut input)?;
+    let out = variables_reading(ctx, name, pieces, &mut input, node)?;
     // Variables a reader enters may be other than the formula's, or
     // another number of them: an info at load, whatever they are then
     // (DIAGNOSTICS-2.9, #5180).
@@ -467,7 +464,7 @@ pub(crate) fn variables_of(
     name: &str,
     pieces: Vec<ListPiece>,
 ) -> Result<Vec<Option<Variable>>> {
-    variables_reading(ctx, name, pieces, &mut None)
+    variables_reading(ctx, name, pieces, &mut None, None)
 }
 
 /// [`variables_of`], with `input` set to the first input a variable is a
@@ -477,6 +474,7 @@ fn variables_reading(
     name: &str,
     pieces: Vec<ListPiece>,
     input: &mut Option<String>,
+    at: Option<crate::dast::NodeId>,
 ) -> Result<Vec<Option<Variable>>> {
     let mut out = Vec::new();
     // The entries that are no variable, named in one error (#5253).
@@ -517,12 +515,34 @@ fn variables_reading(
         }
     }
     if !bad.is_empty() {
-        ctx.error_not_boxing(&Error::BadVariable {
-            attr: name.to_string(),
-            text: bad.join("`, `"),
-        });
+        bad_variable(ctx, at, name, bad.join("`, `"));
     }
     Ok(out)
+}
+
+/// Variables `text` written in attribute `attr` that are no symbols: an
+/// error at the attribute, of the element or of its member at `at`, where
+/// the parser moved it (a field's function, #5234).
+fn bad_variable(
+    ctx: &mut PlanCtx<'_, '_>,
+    at: Option<crate::dast::NodeId>,
+    attr: &str,
+    text: String,
+) {
+    let error = Error::BadVariable {
+        attr: attr.to_string(),
+        text: text.clone(),
+    };
+    match at {
+        Some(node) => ctx.error_at_attribute_of(
+            node,
+            attr,
+            error.code(),
+            &error.to_string(),
+            &[("value", text)],
+        ),
+        None => ctx.error_not_boxing(&error),
+    }
 }
 
 /// The first variable a function's record writes (ADR 0081), none when

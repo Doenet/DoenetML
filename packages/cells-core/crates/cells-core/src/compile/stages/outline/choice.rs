@@ -173,6 +173,8 @@ impl Outlining<'_> {
         let mut written_in: Vec<Option<NodeId>> = Vec::new();
         // The children of a select that do nothing.
         let mut no_options: Vec<NodeId> = Vec::new();
+        // Options whose `selectForVariants` is written with a reference.
+        let mut variants_by_reference: Vec<NodeId> = Vec::new();
         // A case's or option's key (ADR 0017): its name, else its tag and
         // its position among the branches with that tag.
         let mut tag_counts: HashMap<&str, u32> = HashMap::default();
@@ -269,7 +271,17 @@ impl Outlining<'_> {
                         branches.push((None, body, weight));
                         branch_keys.push(branch_key(n));
                         keeps_blank.push(self.blank_receiver);
-                        let names = written("selectForVariants").map(|a| {
+                        // Variants are chosen at load, before references:
+                        // one written with a reference is an error at it,
+                        // read as not written (DIAGNOSTICS-2.8, #5234).
+                        let for_attr = written("selectForVariants");
+                        if let Some(a) = for_attr
+                            && self.rd().attr_text(a).is_none()
+                            && d.attr(n, "selectForVariants").is_some()
+                        {
+                            variants_by_reference.push(n);
+                        }
+                        let names = for_attr.map(|a| {
                             self.rd()
                                 .attr_text(a)
                                 .unwrap_or_default()
@@ -314,6 +326,15 @@ impl Outlining<'_> {
             branch_keys.pop();
             keeps_blank.pop();
             written_in.pop();
+        }
+        for n in variants_by_reference {
+            crate::compile::diagnostics::error_at_attr(
+                &mut self.ar,
+                n,
+                "selectForVariants",
+                "doenet-w0106",
+                "`selectForVariants` can't be written with a reference: variants are chosen when the document loads, before references are read. Write the variants' names as text.",
+            );
         }
         for n in no_options {
             self.warn_no_option(n);

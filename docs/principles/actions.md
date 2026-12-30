@@ -293,11 +293,6 @@ expectedFailures:
         reason: "nothing says that the triggerWith can't be used"
         fails:
             - 'after the load: no error at "triggerWith=\"$v\""'
-    cells:
-        ref: "#5234"
-        reason: "nothing says that the triggerWith can't be used"
-        fails:
-            - 'after the load: no error at "triggerWith=\"$v\""'
 ```
 
 ```yaml case

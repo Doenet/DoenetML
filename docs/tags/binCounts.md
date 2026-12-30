@@ -230,19 +230,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0139 at "<binCounts bins=\"\">1</binCounts>"'
             - 'after the load: unexpected warning doenet-w0141 at "<binCounts bins=\"0 5 2\">1 3 4</binCounts>"'
             - 'after the load: unexpected warning doenet-w0141 at "<binCounts bins=\"1 x 5\">0 0</binCounts>"'
-    cells:
-        ref: "#5234"
-        reason: "a warning at the tag"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "bins=\"5\""'
-            - 'after the load: no error at "bins=\"\""'
-            - 'after the load: no error at "bins=\"0 5 2\""'
-            - 'after the load: no error at "bins=\"1 x 5\""'
-            - 'after the load: unexpected warning doenet-w0139 at "<binCounts bins=\"5\">1 2</binCounts>"'
-            - 'after the load: unexpected warning doenet-w0138 at "<binCounts bins=\"\">1</binCounts>"'
-            - 'after the load: unexpected warning doenet-w0141 at "<binCounts bins=\"0 5 2\">1 3 4</binCounts>"'
-            - 'after the load: unexpected warning doenet-w0141 at "<binCounts bins=\"1 x 5\">0 0</binCounts>"'
 ```
 
 ```yaml case

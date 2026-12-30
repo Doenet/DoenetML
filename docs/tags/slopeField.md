@@ -182,12 +182,6 @@ expectedFailures:
             - "after the load: renders a: marks: at (3, 5) it draws none, expected -2"
             - 'after the load: no error at "variables=\"2 3\""'
             - 'after the load: unexpected warning doenet-w0017 at "variables=\"2 3\""'
-    cells:
-        ref: "#5234"
-        reason: "the errors are at the whole field, one for each"
-        fails:
-            - 'after the load: no error at "variables=\"2 3\""'
-            - 'after the load: unexpected error doenet-w0017 at "<slopeField name=\"a\" variables=\"2 3\">x - y</slopeField>"'
 ```
 
 ```yaml case

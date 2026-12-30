@@ -117,12 +117,6 @@ expectedFailures:
         fails:
             - 'after the load: renders do: orbitals'
             - 'after the load: no error at "prefill=\"(x, u) (d)\""'
-    cells:
-        ref: "#5234"
-        reason: "the entry is an empty box, with no error"
-        fails:
-            - 'after the load: renders do: orbitals'
-            - 'after the load: no error at "prefill=\"(x, u) (d)\""'
 ```
 
 ```yaml case

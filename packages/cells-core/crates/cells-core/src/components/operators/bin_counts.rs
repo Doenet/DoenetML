@@ -131,8 +131,14 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             false
         }
     };
+    // Bins written that describe none are an error at `bins`, with no
+    // counts; none written, a warning (DIAGNOSTICS-2.8, #5234).
     let none = |ctx: &mut PlanCtx<'_, '_>, code: &'static str, message: &str| {
-        ctx.warn(code, message);
+        if ctx.written_attr_nodes("bins").is_some() {
+            ctx.error_at_attribute("bins", code, message, &[]);
+        } else {
+            ctx.warn(code, message);
+        }
         let mut wiring = ElemWiring::with_list(ty, 0);
         let bin_edges = edges_listed(ctx, &mut wiring, written_bins.clone())?;
         wiring.set_planned(Planned {

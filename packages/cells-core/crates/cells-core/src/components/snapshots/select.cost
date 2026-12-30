@@ -25,3 +25,4 @@ a whole pick holding a select, reached through a pick, is refused: cells 11 · e
 a copy of a pick of several options is that pick: cells 22 · essential 0 · constant 22 · instrs 0 · components 19
 a select's type that names no type is an error at it: cells 17 · essential 0 · constant 17 · instrs 0 · components 7
 a styleNumber that isn't a number is an error, read as not written: cells 10 · essential 0 · constant 10 · instrs 0 · components 3
+an option's selectForVariants from a reference is an error at it: cells 21 · essential 6 · constant 12 · instrs 3 · components 7

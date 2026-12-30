@@ -280,17 +280,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0006 at "<ray name=\"a\" through=\"(1,2)\" endpoint=\"(3,4,5)\"/>"'
             - 'after the load: unexpected warning doenet-w0006 at "<ray name=\"b\" through=\"(1,2)\" direction=\"(3,4,5)\"/>"'
             - 'after the load: unexpected warning doenet-w0006 at "<ray name=\"c\" endpoint=\"(1,2)\" direction=\"(3,4,5)\"/>"'
-    cells:
-        ref: "#5234"
-        reason: "a warning at the ray, with no error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<ray name=\"a\" through=\"(1,2)\" endpoint=\"(3,4,5)\"/>"'
-            - 'after the load: no error at "<ray name=\"b\" through=\"(1,2)\" direction=\"(3,4,5)\"/>"'
-            - 'after the load: no error at "<ray name=\"c\" endpoint=\"(1,2)\" direction=\"(3,4,5)\"/>"'
-            - 'after the load: unexpected warning doenet-w0006 at "<ray name=\"a\" through=\"(1,2)\" endpoint=\"(3,4,5)\"/>"'
-            - 'after the load: unexpected warning doenet-w0006 at "<ray name=\"b\" through=\"(1,2)\" direction=\"(3,4,5)\"/>"'
-            - 'after the load: unexpected warning doenet-w0006 at "<ray name=\"c\" endpoint=\"(1,2)\" direction=\"(3,4,5)\"/>"'
 ```
 
 ```yaml case

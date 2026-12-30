@@ -569,4 +569,14 @@ spec! {
         act("y", "updateValue")
         expect { "s.value" = "4, 5 | 4, 5, 6", "a.value" = 4.0 }
     }
+
+    // A triggerWith naming a value that is no action or input waits on
+    // nothing: an error at it (DIAGNOSTICS-2.8, #5234).
+    case "a triggerWith naming a text is an error at it" {
+        doenet r#"<text name="v">c</text><number name="n">0</number>
+                  <updateValue target="$n" newValue="$n+1" triggerWith="$v"/>
+                  <updateValue name="u" target="$n" newValue="$n+1"/><updateValue target="$n" newValue="$n+2" triggerWith="$u"/>"#;
+        diagnostics["cells-bad-attribute-value"]
+        expect { "n.value" = 0 }
+    }
 }
