@@ -4209,10 +4209,16 @@ position-from-input =
 
 # $componentType is `line` or `circle`: a reader can drag the points it
 # goes through to where they make none (two at one place, three in a line).
+# $why is `apart` for a circle's two points beside a radius it writes,
+# which a reader can drag farther apart than twice the radius.
 shape-reader-can-unmake =
-    { $componentType ->
-        [circle] A reader can drag the three points this `<circle>` goes through into one line, where no circle goes through them: while they are in one line, the circle is blank.
-       *[other] A reader can drag the two points this `<line>` goes through to one place, where they make no line: while they are there, the line is blank.
+    { $why ->
+        [apart] A reader can drag the two points this `<circle>` goes through farther apart than twice its radius, where no circle of that radius goes through them: while they are, the circle is blank.
+       *[other]
+            { $componentType ->
+                [circle] A reader can drag the three points this `<circle>` goes through into one line, where no circle goes through them: while they are in one line, the circle is blank.
+               *[other] A reader can drag the two points this `<line>` goes through to one place, where they make no line: while they are there, the line is blank.
+            }
     }
 
 # A circle's radius reads its own center or through points, which a reader
@@ -4222,6 +4228,11 @@ radius-follows-drag =
         [true] `radius` is read from where a reader can drag this circle. While that makes it negative, it is read as not written, and while it is too small for the points the circle goes through, there is no circle.
        *[other] `radius` is read from where a reader can drag this circle. While that makes it negative, it is read as not written.
     }
+
+# $attribute is a shape's attribute of points, such as `vertices`, and
+# $point the point written in it with a blank coordinate, such as `(,1)`;
+# both stay as written.
+point-blank-coordinate = `{ $attribute }` writes the point `{ $point }`, which has a blank coordinate, so that point is blank.
 
 # $componentType is the tag, such as `point`.
 coords-overridden-now = `x` and `y` give every coordinate of this `<{ $componentType }>` now, so `coords`, which is read from what a reader enters, isn't used unless it gives more coordinates.

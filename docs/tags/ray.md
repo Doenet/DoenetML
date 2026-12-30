@@ -352,12 +352,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "through=\"(,3)\""'
             - 'after the load: no warning at "endpoint=\"(1,)\""'
-    cells:
-        ref: "#5482"
-        reason: "no warning at a point written with a blank coordinate"
-        fails:
-            - 'after the load: no warning at "through=\"(,3)\""'
-            - 'after the load: no warning at "endpoint=\"(1,)\""'
 ```
 
 ```yaml case

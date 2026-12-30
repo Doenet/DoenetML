@@ -604,11 +604,6 @@ expectedFailures:
         fails:
             - "after the load: renders l: points"
             - 'after the load: no warning at "through=\"( , ) (1,2)\""'
-    cells:
-        ref: "#5482"
-        reason: "no warning at a point written with a blank coordinate"
-        fails:
-            - 'after the load: no warning at "through=\"( , ) (1,2)\""'
 ```
 
 ```yaml case
@@ -1750,11 +1745,6 @@ steps:
               free: { points: [[1, 0], [2, 1]] }
 expectedFailures:
     js:
-        ref: "#5482"
-        reason: "no warning at a point written with a blank coordinate"
-        fails:
-            - 'no warning at "through=\"(1,2) ( , )\""'
-    cells:
         ref: "#5482"
         reason: "no warning at a point written with a blank coordinate"
         fails:

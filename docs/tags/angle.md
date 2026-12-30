@@ -1732,12 +1732,6 @@ expect:
     showsOf: [{ name: p, shows: ＿ }]
     renders: { a: { arc: null } }
     diagnostics: [{ level: warning, marks: 'through="(0,1) (0,0) (,5)"' }]
-expectedFailures:
-    cells:
-        ref: "#5482"
-        reason: "no warning at a point written with a blank coordinate"
-        fails:
-            - 'after the load: no warning at "through=\"(0,1) (0,0) (,5)\""'
 ```
 
 ```yaml case

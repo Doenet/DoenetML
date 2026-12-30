@@ -185,11 +185,6 @@ expectedFailures:
         reason: "no warning at a point written with a blank coordinate"
         fails:
             - 'after the load: no warning at "vertices=\"(1,2) (3,4) ( , ) (5,0)\""'
-    cells:
-        ref: "#5482"
-        reason: "no warning at a point written with a blank coordinate"
-        fails:
-            - 'after the load: no warning at "vertices=\"(1,2) (3,4) ( , ) (5,0)\""'
 ```
 
 ```yaml case
@@ -214,12 +209,6 @@ expectedFailures:
         fails:
             - "after the load: renders t: vertices"
             - "after the load: renders r: vertices"
-            - 'after the load: no warning at "vertices=\"(,1)\""'
-            - 'after the load: no warning at "vertices=\"(,1) (2,3)\""'
-    cells:
-        ref: "#5482"
-        reason: "no warning at a point written with a blank coordinate"
-        fails:
             - 'after the load: no warning at "vertices=\"(,1)\""'
             - 'after the load: no warning at "vertices=\"(,1) (2,3)\""'
 ```
@@ -489,11 +478,6 @@ expectedFailures:
         reason: "the area and the perimeter are NaN, and no warning at a point written with a blank coordinate"
         fails:
             - "after the load: shows"
-            - 'after the load: no warning at "vertices=\"(0,0) ( , ) (4,3)\""'
-    cells:
-        ref: "#5482"
-        reason: "no warning at a point written with a blank coordinate"
-        fails:
             - 'after the load: no warning at "vertices=\"(0,0) ( , ) (4,3)\""'
 ```
 

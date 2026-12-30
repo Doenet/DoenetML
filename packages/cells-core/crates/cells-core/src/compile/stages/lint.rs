@@ -85,6 +85,7 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
     list.extend(comma_text_entries(dast, &shown));
     list.extend(graph_settings(dast, &shown));
     list.extend(shapes_a_reader_unmakes(dast, &shown, &names));
+    list.extend(blank_coordinates(dast, &shown));
     list.extend(positions_from_anchor(dast, &shown));
     list.extend(annotation_refs_of_text(dast, &shown));
     list.extend(unpaired_legend_labels(dast, &shown, &names));
@@ -226,10 +227,101 @@ fn shapes_a_reader_unmakes(
             }
             _ => continue,
         };
+        let why = if radius.is_some() { "apart" } else { "other" };
         let mut info = Diagnostic::info("cells-reader-unmakes-shape", Some(n), message.to_string());
-        info.args = texts(vec![("componentType", tag.to_string())]);
+        info.args = texts(vec![
+            ("componentType", tag.to_string()),
+            ("why", why.to_string()),
+        ]);
         info.attribute = Some("through".to_string());
         out.push(info);
+    }
+    out
+}
+
+/// A warning at each attribute of a shape that writes a point with a
+/// blank coordinate, `(,1)` or `( , )` (#5482, VALUES-1.2): that point is
+/// blank, as are the measures it gives. One per attribute, naming the
+/// first such point. A tuple holding a reference or a tag in an entry is
+/// not blank there.
+fn blank_coordinates(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
+    const POINTS: &[(&str, &[&str])] = &[
+        ("angle", &["through"]),
+        ("circle", &["center", "through"]),
+        ("line", &["through"]),
+        ("lineSegment", &["endpoints"]),
+        ("ray", &["endpoint", "through"]),
+        ("polygon", &["vertices"]),
+        ("polyline", &["vertices"]),
+        ("triangle", &["vertices"]),
+        ("rectangle", &["vertices", "center"]),
+        ("regularPolygon", &["vertices", "center"]),
+    ];
+    let mut out = Vec::new();
+    for n in NodeId::below(d.len()) {
+        if d.kind(n) != NodeKind::Element || shown.contains(&n) || d.copy_kind(n).is_some() {
+            continue;
+        }
+        let Some(&(_, attrs)) = POINTS.iter().find(|(tag, _)| *tag == d.str(n)) else {
+            continue;
+        };
+        for &name in attrs {
+            let Some(a) = d.attr_peek(n, name) else {
+                continue;
+            };
+            // The attribute as characters, a reference or a tag one that
+            // is no blank.
+            let mut chars: Vec<char> = Vec::new();
+            for &c in d.attr_children(a) {
+                match d.kind(c) {
+                    NodeKind::Text => chars.extend(d.str(c).chars()),
+                    _ => chars.push('$'),
+                }
+            }
+            let (mut depth, mut start, mut blank) = (0i32, 0usize, None);
+            let mut entry_empty = true;
+            let mut tuple_blank = false;
+            for (i, &ch) in chars.iter().enumerate() {
+                match ch {
+                    '(' | '[' | '{' => {
+                        depth += 1;
+                        if depth == 1 && ch == '(' {
+                            (start, entry_empty, tuple_blank) = (i, true, false);
+                        } else {
+                            entry_empty = false;
+                        }
+                    }
+                    ')' | ']' | '}' => {
+                        if depth == 1 && ch == ')' {
+                            let commas = chars[start..i].contains(&',');
+                            if commas && (tuple_blank || entry_empty) && blank.is_none() {
+                                blank = Some(chars[start..=i].iter().collect::<String>());
+                            }
+                        } else {
+                            entry_empty = false;
+                        }
+                        depth -= 1;
+                    }
+                    ',' if depth == 1 => {
+                        tuple_blank |= entry_empty;
+                        entry_empty = true;
+                    }
+                    c if c.is_whitespace() => {}
+                    _ => entry_empty = false,
+                }
+            }
+            let Some(point) = blank else { continue };
+            let mut w = Diagnostic::warning(
+                "cells-blank-coordinate",
+                Some(n),
+                format!(
+                    "`{name}` writes the point `{point}`, which has a blank coordinate, so that point is blank"
+                ),
+            );
+            w.args = texts(vec![("attribute", name.to_string()), ("point", point)]);
+            w.attribute = Some(name.to_string());
+            out.push(w);
+        }
     }
     out
 }
