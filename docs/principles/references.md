@@ -8041,13 +8041,6 @@ expectedFailures:
             - 'after step 2 (reload): p1 shows'
             - 'after step 2 (reload): p3 shows'
             - 'after step 2 (reload): p5 shows'
-    cells:
-        ref: "#4957"
-        reason: "a point from a conditional has no info: which case is shown is decided as the document runs"
-        fails:
-            - 'after the load: no info at "<point extend=\"$cc\"/>"'
-            - 'after step 1 (typeMath): no info at "<point extend=\"$cc\"/>"'
-            - 'after step 2 (reload): no info at "<point extend=\"$cc\"/>"'
 ```
 
 ```yaml case
@@ -8073,18 +8066,15 @@ expectedFailures:
             - 'after step 2 (reload): p2 shows'
     cells:
         ref: "#4896"
-        reason: "a point from a conditional whose cases hold references is refused (parked: a point extending a group that holds the conditional reads the group whole, not the case shown)"
+        reason: "a point extending a group that holds a conditional reads the group whole, not the case shown, and is refused"
         fails:
             - 'after the load: p2 shows'
-            - 'after the load: no info at "<point extend=\"$cc\"/>"'
             - 'after the load: no info at "<point extend=\"$g\"/>"'
             - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$g\"/>"'
             - 'after step 1 (typeMath): p2 shows'
-            - 'after step 1 (typeMath): no info at "<point extend=\"$cc\"/>"'
             - 'after step 1 (typeMath): no info at "<point extend=\"$g\"/>"'
             - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<point extend=\"$g\"/>"'
             - 'after step 2 (reload): p2 shows'
-            - 'after step 2 (reload): no info at "<point extend=\"$cc\"/>"'
             - 'after step 2 (reload): no info at "<point extend=\"$g\"/>"'
             - 'after step 2 (reload): unexpected error doenet-e0065 at "<point extend=\"$g\"/>"'
 ```

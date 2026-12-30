@@ -3803,7 +3803,9 @@ mod tests {
         // module's attribute gives is the instance's (#4944).
         // `warn_held_module_attrs`: a select in an iteration in a
         // `copyWithState` that a module attribute reaches (#4944).
-        const PLAN_CTX_METHODS: usize = 367;
+        // `extended_case_starts`: a point made from a conditional none of
+        // whose cases may be a tuple is an info at load (#4957).
+        const PLAN_CTX_METHODS: usize = 368;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

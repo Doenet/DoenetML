@@ -853,6 +853,23 @@ pub(super) fn referent_not_coordinates(
 pub(super) fn info_no_tuple(ctx: &mut PlanCtx<'_, '_>, component_type: ComponentType) {
     let tag = component_type.tag();
     let Some((p, source, source_type)) = ctx.extended_value() else {
+        // A conditional, whichever case is shown: missing where no case
+        // may be a tuple (#4957).
+        if let Some((source, starts)) = ctx.extended_case_starts()
+            && !starts.iter().any(|text| may_be_tuple(text))
+        {
+            let mut values: Vec<&str> = Vec::new();
+            for text in &starts {
+                let value = match text.trim() {
+                    "" => "\u{ff3f}",
+                    written => written,
+                };
+                if !values.contains(&value) {
+                    values.push(value);
+                }
+            }
+            say_no_tuple(ctx, tag, source, ComponentType::Math, &values.join(" or "));
+        }
         return;
     };
     if crate::components::is_choice_input(source_type) && ctx.nothing_chosen(p) {
@@ -887,6 +904,13 @@ pub(crate) fn info_no_tuple_entry(ctx: &mut PlanCtx<'_, '_>, component_type: Com
     }
 }
 
+/// Whether a value that starts as `text` may be a tuple once read: one in
+/// brackets of any kind, or LaTeX.
+fn may_be_tuple(text: &str) -> bool {
+    let brackets = |c| matches!(c, '(' | '[' | '{' | '⟨' | '\\' | ',');
+    text.contains(brackets) && crate::compile::tuple_dims(text) != Some(1)
+}
+
 /// `doenet-i0053` at a point or a vector made from `source`, which starts
 /// as `text`, unless that may be a tuple once read: one in brackets of
 /// any kind, or LaTeX.
@@ -897,8 +921,7 @@ fn say_no_tuple(
     source_type: ComponentType,
     text: &str,
 ) {
-    let brackets = |c| matches!(c, '(' | '[' | '{' | '⟨' | '\\' | ',');
-    if text.contains(brackets) && crate::compile::tuple_dims(text) != Some(1) {
+    if may_be_tuple(text) {
         return;
     }
     let value = match text.trim() {
