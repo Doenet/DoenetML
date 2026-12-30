@@ -553,6 +553,8 @@ const TYPESETTING = new Set<unknown>([
     Embed,
     MathInput,
     ChoiceInput,
+    // With `renderAsMath`, typeset (#5812).
+    Number,
 ]);
 
 /**

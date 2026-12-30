@@ -506,4 +506,31 @@ describe("Prototype Math Tag Tests", { tags: ["@group3"] }, function () {
             });
         },
     );
+    it("a number with renderAsMath is typeset, one without is text (#5812)", () => {
+        cy.window().then((win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
+    <p><number name="n1" renderAsMath>1/3</number></p>
+    <p><number name="n2">1/3</number></p>
+    <p><number name="n3" renderAsMath>10^(-8)</number></p>
+    `,
+                },
+                "*",
+            );
+        });
+        cy.get("#n1 mjx-container").should("exist");
+        cy.get("#n1 .mjx-mrow, #n1 mjx-container")
+            .eq(0)
+            .invoke("text")
+            .then((text) => {
+                expect(toMathJaxString(text)).eq("0.333");
+            });
+        cy.get("#n2").should("have.text", "0.333");
+        cy.get("#n2 mjx-container").should("not.exist");
+        // Typeset from the core's LaTeX, not its text: its exponent is
+        // drawn raised.
+        cy.get("#n3 mjx-container mjx-msup").should("exist");
+    });
 });
