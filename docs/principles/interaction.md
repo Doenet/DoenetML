@@ -8754,15 +8754,6 @@ steps:
       expect:
           renders:
               rpg: { vertices: [[0.4, 1.3], [0.5, 3.3], [5.4, 5.3]] }
-expectedFailures:
-    cells:
-        ref: "#4844"
-        reason: "a shape reading a tuple written in LaTeX, beside a constrained vertex, doesn't move"
-        fails:
-            - 'after step 1 (drag): renders pl: vertices is'
-            - 'after step 2 (drag): renders pg: vertices is'
-            - 'after step 3 (drag): renders rl: vertices is'
-            - 'after step 4 (drag): renders rpg: vertices is'
 ```
 
 ```yaml case
@@ -11000,7 +10991,6 @@ expectedFailures:
         ref: "#5605, #5180"
         reason: "no info at load, and a negative threshold isn't read as not written"
         fails:
-            - 'no info at "xThreshold=\"$n\""'
             - "after step 1 (typeMath): p shows"
 ```
 
@@ -11186,12 +11176,6 @@ expectedFailures:
         fails:
             - 'no info at "xThreshold=\"$n\""'
             - 'no info at "yThreshold=\"$m\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load"
-        fails:
-            - 'no info at "xThreshold=\"$n\""'
-            - 'no info at "yThreshold=\"$m\""'
 ```
 
 ```yaml case
@@ -11224,7 +11208,6 @@ expectedFailures:
         ref: "#5180"
         reason: "no info at load"
         fails:
-            - 'no info at "xThreshold=\"$n\""'
             - 'no info at "zThreshold=\"$n\""'
 ```
 
