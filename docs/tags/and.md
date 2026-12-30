@@ -12,8 +12,9 @@ a tag.
 ### and.value: `true` when each operand is true
 
 **Statement.** An and is `true` when each boolean it holds is `true`, and `false` when any is
-`false`. Its operands are the booleans written in it, `true` or `false`, references to booleans, and
-`<boolean>`s, separated by spaces, and it follows them as they change.
+`false`. Its operands are the booleans written in it, `true` or `false`, references to booleans,
+`<boolean>`s and comparisons, split as a `<list>`'s entries are (LISTS-1.6). It follows them as
+they change.
 
 ```yaml case
 principle: boolean.logic
