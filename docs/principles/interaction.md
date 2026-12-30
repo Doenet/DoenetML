@@ -11077,8 +11077,7 @@ expectedFailures:
         ref: "#5605, #5180"
         reason: "no info at load, and a negative threshold isn't read as not written"
         fails:
-            - 'no info at "attractThreshold=\"$n\""'
-            - "after step 2 (typeMath): p shows"
+            - 'after step 2 (typeMath): p shows'
 ```
 
 ```yaml case

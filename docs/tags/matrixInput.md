@@ -105,20 +105,6 @@ steps:
     - { do: reload, expect: { showsOf: [{ name: p, shows: "[[4]]" }] } }
     - { do: setBoolean, name: b, value: true, expect: { references: [{ ref: $w.text, value: "[[4]]" }], showsOf: [{ name: p, shows: "[[4]]" }] } }
     - { do: reload, expect: { references: [{ ref: $w.text, value: "[[4]]" }], showsOf: [{ name: p, shows: "[[4]]" }] } }
-expectedFailures:
-    cells:
-        ref: "#4938"
-        reason: "a warning at the input bound to another"
-        fails:
-            - 'after the load: unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"w\" bindValueTo=\"$x\"/>"'
-            - 'after step 1 (typeMath): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"w\" bindValueTo=\"$x\"/>"'
-            - 'after step 2 (editMath): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"w\" bindValueTo=\"$x\"/>"'
-            - 'after step 3 (typeMath): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"w\" bindValueTo=\"$x\"/>"'
-            - 'after step 4 (setBoolean): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"w\" bindValueTo=\"$x\"/>"'
-            - 'after step 5 (typeMath): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"w\" bindValueTo=\"$x\"/>"'
-            - 'after step 6 (reload): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"w\" bindValueTo=\"$x\"/>"'
-            - 'after step 7 (setBoolean): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"w\" bindValueTo=\"$x\"/>"'
-            - 'after step 8 (reload): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"w\" bindValueTo=\"$x\"/>"'
 ```
 
 ### matrixInput.prefill: bound to nothing, the boxes start from `prefill`, cut or filled out to `numRows` and `numColumns`
@@ -763,6 +749,12 @@ steps:
     - { do: typeMath, name: mi, box: [2, 2], value: "5", expect: { showsOf: [{ name: p, shows: "\\begin{bmatrix} 1 & b \\ c & 5 \\end{bmatrix}|1 2|＿" }] } }
     - { do: typeMath, name: ni, box: [1, 1], value: "7", expect: { showsOf: [{ name: p, shows: "\\begin{bmatrix} 1 & b \\ c & 5 \\end{bmatrix}|1 7|＿" }] } }
     - { do: typeMath, name: f, box: [2, 1], value: "9", expect: { showsOf: [{ name: p, shows: "\\begin{bmatrix} 1 & b \\ c & 5 \\end{bmatrix}|1 7|9" }] } }
+expectedFailures:
+    cells:
+        ref: "#5622 (decided 2026-12-29)"
+        reason: "the case omits DIAGNOSTICS-2.9's info at an index past what a reader has entered"
+        fails:
+            - 'unexpected info doenet-i0054 at "$f[2][1]"'
 ```
 
 ```yaml case
@@ -804,13 +796,6 @@ doenetML: <matrix name="M"><row>a b</row></matrix><matrixInput name="mi">$M</mat
 expect: { showsOf: [{ name: p, shows: "[[a, b]] [[a, b]]" }] }
 steps:
     - { do: typeMath, name: mj, box: [1, 1], value: "1", expect: { showsOf: [{ name: p, shows: "[[1, b]] [[1, b]]" }] } }
-expectedFailures:
-    cells:
-        ref: "#4937"
-        reason: "it has one blank box"
-        fails:
-            - 'after the load: p shows'
-            - 'after step 1 (typeMath): p shows'
 ```
 
 ### matrixInput.bound-fixed-size: bound to a vector or a matrix, it has no size controls
@@ -1005,12 +990,7 @@ expectedFailures:
         ref: "#5820, #4938"
         reason: "immediateValueChanged stays false while typing, and there is a warning at the input bound to another"
         fails:
-            - 'after the load: unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"b\" bindValueTo=\"$a\"/>"'
             - 'after step 1 (editMath): p shows'
-            - 'after step 1 (editMath): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"b\" bindValueTo=\"$a\"/>"'
-            - 'after step 2 (typeMath): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"b\" bindValueTo=\"$a\"/>"'
-            - 'after step 3 (addRow): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"b\" bindValueTo=\"$a\"/>"'
-            - 'after step 4 (typeMath): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"b\" bindValueTo=\"$a\"/>"'
 ```
 
 ```yaml case
@@ -1030,16 +1010,6 @@ expectedFailures:
         fails:
             - "after step 1 (typeMath): p shows"
             - "after step 2 (typeMath): p shows"
-    cells:
-        ref: "#4938"
-        reason: "a warning at each input bound to another"
-        fails:
-            - 'after the load: unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"b\" bindValueTo=\"$a\"/>"'
-            - 'after the load: unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"d\" bindValueTo=\"$c.immediateValue\"/>"'
-            - 'after step 1 (typeMath): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"b\" bindValueTo=\"$a\"/>"'
-            - 'after step 1 (typeMath): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"d\" bindValueTo=\"$c.immediateValue\"/>"'
-            - 'after step 2 (typeMath): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"b\" bindValueTo=\"$a\"/>"'
-            - 'after step 2 (typeMath): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"d\" bindValueTo=\"$c.immediateValue\"/>"'
 ```
 
 ## In an answer
@@ -1492,11 +1462,6 @@ steps:
     - { do: addColumn, name: a, expect: { renders: { a: { boxWidths: [100px, 100px] } } } }
 expectedFailures:
     js:
-        ref: "#5192"
-        reason: "the least width is 0 unless written"
-        fails:
-            - 'after the load: renders c: boxWidths'
-    cells:
         ref: "#5192"
         reason: "the least width is 0 unless written"
         fails:

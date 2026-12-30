@@ -476,7 +476,6 @@ expectedFailures:
         ref: "#5180"
         reason: "no info at the attributes"
         fails:
-            - 'no info at "to=\"$k\""'
             - 'no info at "grid=\"$a $n\""'
 ```
 
@@ -1420,6 +1419,12 @@ steps:
       expect:
           showsOf: [{ name: p, shows: 5.43 x + 1 hi true 3 false 5.43 }]
           renders: { p: { values: [text, inline, text, text, inline, text, text] } }
+expectedFailures:
+    cells:
+        ref: "#5622 (decided 2026-12-29)"
+        reason: "the case omits DIAGNOSTICS-2.9's info at a setting a reader types"
+        fails:
+            - 'unexpected info cells-setting-default at "displayDigits=\"$dd\""'
 ```
 
 ### REFERENCES-1.11: an input you write is shown where you write it

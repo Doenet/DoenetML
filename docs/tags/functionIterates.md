@@ -113,8 +113,7 @@ expectedFailures:
         ref: "#5841, #5180"
         reason: "blanks, not NaN; no info at load where a reader could cause it"
         fails:
-            - "after the load: q shows"
-            - 'no info at "function=\"$f\""'
+            - 'after the load: q shows'
 ```
 
 ```yaml case

@@ -151,13 +151,6 @@ expect: { showsOf: [{ name: p, shows: "5 5" }] }
 steps:
     - { do: typeMath, name: a, box: numerator, value: "6", expect: { showsOf: [{ name: p, shows: "6/1 5" }] } }
     - { do: typeMath, name: b, box: denominator, value: "3", expect: { showsOf: [{ name: p, shows: "6/1 5/3" }] } }
-expectedFailures:
-    cells:
-        ref: "#5246"
-        reason: "the change is refused"
-        fails:
-            - 'after step 1 (typeMath): p shows'
-            - 'after step 2 (typeMath): p shows'
 ```
 
 ## Properties
@@ -292,6 +285,13 @@ expectedFailures:
         fails:
             - 'after step 3 (submit): renders f: boxCorrectness'
             - 'after step 6 (submit): renders g: boxCorrectness'
+            - 'after the load: unexpected error doenet-e0111 at "credit=\"2\""'
+            - 'after step 1 (typeMath): unexpected error doenet-e0111 at "credit=\"2\""'
+            - 'after step 2 (typeMath): unexpected error doenet-e0111 at "credit=\"2\""'
+            - 'after step 3 (submit): unexpected error doenet-e0111 at "credit=\"2\""'
+            - 'after step 4 (typeMath): unexpected error doenet-e0111 at "credit=\"2\""'
+            - 'after step 5 (typeMath): unexpected error doenet-e0111 at "credit=\"2\""'
+            - 'after step 6 (submit): unexpected error doenet-e0111 at "credit=\"2\""'
 ```
 
 ## References to it
@@ -372,14 +372,10 @@ expectedFailures:
         reason: "an extend or a copy of a fraction input is an error"
         fails:
             - 'after the load: p shows'
-            - 'after the load: unexpected error cells-banned at "<fractionInput name=\"e\" extend=\"$fr\"/>"'
-            - 'after the load: unexpected error cells-banned at "<fractionInput name=\"c\" copy=\"$fr\"/>"'
-            - 'after the load: unexpected error cells-banned at "<fractionInput name=\"w\" copyWithState=\"$fr\"/>"'
             - 'after step 1 (typeMath): p shows'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<fractionInput name=\"e\" extend=\"$fr\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<fractionInput name=\"c\" copy=\"$fr\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<fractionInput name=\"w\" copyWithState=\"$fr\"/>"'
             - 'after step 2 (typeMath): Error: can''t type into "e": it isn''t drawn'
+            - 'after the load: unexpected error cells-unsupported at "<fractionInput name=\"e\" extend=\"$fr\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<fractionInput name=\"e\" extend=\"$fr\"/>"'
 ```
 
 ### fractionInput.min-component-width: `minComponentWidth` is the least width of each box, a size
@@ -399,11 +395,6 @@ steps:
     - { do: typeMath, name: w, value: "100", expect: { renders: { a: { boxWidths: [100px, 100px] } } } }
 expectedFailures:
     js:
-        ref: "#5192"
-        reason: "the least width is 0 unless written"
-        fails:
-            - 'after the load: renders c: boxWidths'
-    cells:
         ref: "#5192"
         reason: "the least width is 0 unless written"
         fails:

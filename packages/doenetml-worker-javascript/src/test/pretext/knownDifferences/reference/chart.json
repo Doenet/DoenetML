@@ -1,7 +1,4 @@
 {
-    "reference/chart.mdx#1959da3f40": {
-        "first": "<p>"
-    },
     "reference/chart.mdx#1b068ecf76": {
         "first": "<p>"
     },
@@ -11,17 +8,11 @@
     "reference/chart.mdx#a3a2709833": {
         "first": "<p>"
     },
-    "reference/chart.mdx#ca93312ce2": {
-        "first": "<p>"
-    },
     "reference/chart.mdx#d5a2d81f13": {
         "first": "<_error>",
         "cause": "tags/chart.md, DIAGNOSTICS-2.1 (#3250, #5235): a chart with no type is an error at the tag, an error box in its place (cells-missing-attribute); the JS core draws nothing for it (cells is right)"
     },
     "reference/chart.mdx#f66d5f7b6f": {
-        "first": "<p>"
-    },
-    "reference/chart.mdx#fb1295a0ad": {
         "first": "<p>"
     }
 }

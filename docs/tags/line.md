@@ -2029,4 +2029,10 @@ steps:
     - { do: typeMath, name: s, value: "3/4", expect: { renders: { pa: { coords: [-4, -3] } } } }
     - { do: typeMath, name: d, value: "(4,3)", expect: { renders: { pb: { coords: [4, 3] } } } }
     - { do: typeMath, name: e, value: "(-3,4)", expect: { renders: { pc: { coords: [4, 3] } } } }
+expectedFailures:
+    cells:
+        ref: "#5622 (decided 2026-12-29)"
+        reason: "the case omits DIAGNOSTICS-2.9's info at a setting a reader types"
+        fails:
+            - 'unexpected info cells-setting-default at "slope=\"$s\""'
 ```

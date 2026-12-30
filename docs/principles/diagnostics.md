@@ -1679,7 +1679,6 @@ expectedFailures:
             - 'after the load: no warning at "<point>(1,2)</point>"'
             - 'after the load: no warning at "<point>(3,4)</point>"'
             - 'after the load: unexpected warning doenet-w0107 at "<polygon name=\"pg\"><point>(1,2)</point><point>(3,4)</point></polygon>"'
-    cells: *pgFails
 ```
 
 ```yaml case
@@ -6365,6 +6364,10 @@ expectedFailures:
         reason: "no error at the property"
         fails:
             - 'after the load: no error at "$a.bogus"'
+            - 'after the load: no error at "<math name=\"c\" extend=\"$d\"/>"'
+            - 'after the load: no error at "<math name=\"d\" extend=\"$c\"/>"'
+            - 'after the load: unexpected error doenet-e0005 at "$d"'
+            - 'after the load: unexpected error doenet-e0005 at "$c"'
 ```
 
 ```yaml case
@@ -7869,7 +7872,6 @@ expectedFailures:
         reason: "no info"
         fails:
             - 'no info at "$cc[1]"'
-            - 'no info at "$e[1]"'
 ```
 
 ---

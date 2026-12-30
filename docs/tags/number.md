@@ -338,12 +338,6 @@ expectedFailures:
         fails:
             - 'no info at "displayDigits=\"$d\""'
             - 'no info at "displayDecimals=\"$e\""'
-    cells:
-        ref: "#3494"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "displayDigits=\"$d\""'
-            - 'no info at "displayDecimals=\"$e\""'
 ```
 
 ```yaml case

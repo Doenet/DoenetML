@@ -2212,9 +2212,4 @@ expectedFailures:
         reason: "no info at load, where a reader could leave something missing or unusable"
         fails:
             - 'no info at "midpointOffset=\"$off\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load, where a reader could leave something missing or unusable"
-        fails:
-            - 'no info at "midpointOffset=\"$off\""'
 ```

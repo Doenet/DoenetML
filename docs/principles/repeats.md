@@ -1099,12 +1099,6 @@ expectedFailures:
         fails:
             - 'no info at "from=\"$a\""'
             - 'no info at "step=\"$s\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load, where a reader could leave something missing or unusable"
-        fails:
-            - 'no info at "from=\"$a\""'
-            - 'no info at "step=\"$s\""'
 ```
 
 ### REPEATS-2.1: a repeat's `for` holds one type, decided at load

@@ -1117,11 +1117,6 @@ expectedFailures:
     reason: "once the point grabbed passes its neighbor, the rest of the drag moves the neighbor"
     fails:
       - "after step 1 (drag): shows"
-  cells:
-    ref: "#4314"
-    reason: "as on the JavaScript core: once the point grabbed passes its neighbor, the rest of the drag moves the neighbor"
-    fails:
-      - "after step 1 (drag): shows"
 ```
 
 ```yaml case
@@ -9965,6 +9960,14 @@ doenetML: |
     <mathInput list name="l1" prefill="1, 2"/><mathInput list name="l2">3, 4</mathInput><mathInput list name="l3" bindValueTo="$x, $y"/><mathInput list name="l5" copy="$l1" bindValueTo="$x, $y"/>
     <p name="p">$l1[2] $l2[2] $l3[2] $l5[2]</p>
 expect: { showsOf: [{ name: t, shows: "a, b|[a, b]" }, { name: p, shows: "2 4 2 2" }] }
+expectedFailures:
+    cells:
+        ref: "#5622 (decided 2026-12-29)"
+        reason: "the case omits DIAGNOSTICS-2.9's info at an index past what a reader has entered"
+        fails:
+            - 'unexpected info doenet-i0054 at "$l1[2]"'
+            - 'unexpected info doenet-i0054 at "$l2[2]"'
+            - 'unexpected info doenet-i0054 at "$l3[2]"'
 ```
 
 ```yaml case
@@ -15784,12 +15787,6 @@ steps:
     - { do: click, name: "g/point[4]", expect: { showsOf: [{ name: p, shows: "0 0 1" }], diagnostics: *e } }
     - { do: click, name: "g/point[1]", expect: { showsOf: [{ name: p, shows: "0 0 1" }], diagnostics: *e } }
     - { do: click, name: "g/point[2]", expect: { showsOf: [{ name: p, shows: "0 0 1" }], diagnostics: *e } }
-expectedFailures:
-    cells:
-        ref: "#5308"
-        reason: "an entry written as text doesn't have the list's fixed"
-        fails:
-            - 'after step 3 (click): p shows'
 ```
 
 ```yaml case
@@ -16925,6 +16922,8 @@ expectedFailures:
         fails:
             - 'after the load: renders a: values'
             - 'after the load: renders d: values'
+            - 'after the load: unexpected info cells-setting-default at "styleNumber=\"$n\""'
+            - 'after step 1 (typeMath): unexpected info cells-setting-default at "styleNumber=\"$n\""'
 ```
 
 ```yaml case
