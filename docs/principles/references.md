@@ -836,7 +836,9 @@ shows the input), #5342 (the cells core: a number made from a group of one text 
 wrong number), #5350 (the cells core: a group holding a conditional gives no value in a text, one
 with a `<setup>` gives none or shows the setup's content too, and an extend of a group of one input
 is the input in a list), #5377 (the JavaScript core: a text reading a group of several leaves out an
-input in it), #5547 (the cells core: an index into a collect of paragraphs or divs is refused).
+input in it), #5547 (the cells core: an index into a collect of paragraphs or divs is refused),
+#5217 (the cells core: an input with a conditional written in it doesn't follow it),
+#5646 (the cells core: a number made from a reference to a group of a written number is a blank).
 
 **Cases.**
 
@@ -1277,6 +1279,62 @@ expectedFailures:
             - 'after the load: q shows'
             - 'after step 1 (setBoolean): q shows'
             - 'unexpected warning doenet-w0203 at "$h"'
+```
+
+```yaml case
+name: an input with a conditional written in it is bound to what the conditional shows
+principle: CHOICES-1.8
+doenetML: |
+    <number name="r">6</number><text name="w">hey</text><boolean name="y">true</boolean>
+    <booleanInput name="b"/>
+    <p name="p"><mathInput name="m" disabled><conditionalContent condition="$b">$r</conditionalContent></mathInput> $m</p>
+    <p name="q"><textInput name="t" disabled><conditionalContent condition="$b">$w</conditionalContent></textInput> $t</p>
+    <p name="s"><mathInput name="k" disabled><conditionalContent condition="$b">7</conditionalContent></mathInput> $k</p>
+    <p name="u"><booleanInput name="z" disabled><conditionalContent condition="$b">$y</conditionalContent></booleanInput> $z</p>
+expect:
+    showsOf: [{ name: p, shows: "[] ＿" }, { name: q, shows: "[]" }, { name: s, shows: "[] ＿" }, { name: u, shows: "[false] false" }]
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          showsOf: [{ name: p, shows: "[6] 6" }, { name: q, shows: "[hey] hey" }, { name: s, shows: "[7] 7" }, { name: u, shows: "[true] true" }]
+    - do: setBoolean
+      name: b
+      value: false
+      expect:
+          showsOf: [{ name: p, shows: "[] ＿" }, { name: q, shows: "[]" }, { name: s, shows: "[] ＿" }, { name: u, shows: "[false] false" }]
+expectedFailures:
+    cells:
+        ref: "#5217"
+        reason: "the input doesn't follow the condition, and bare text in the conditional is refused"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - "after the load: s shows"
+            - "after the load: u shows"
+            - 'unexpected error cells-no-default-prop at "<mathInput name=\"k\" disabled>'
+            - "after step 1 (setBoolean): s shows"
+            - "after step 2 (setBoolean): p shows"
+            - "after step 2 (setBoolean): q shows"
+            - "after step 2 (setBoolean): s shows"
+            - "after step 2 (setBoolean): u shows"
+```
+
+```yaml case
+name: a reference to a group of a written number is the number in a number
+doenetML: |
+    <group name="h">20</group>
+    <p name="p"><number>$h</number> <math>$h + 1</math></p>
+expect:
+    showsOf: [{ name: p, shows: "20 20 + 1" }]
+expectedFailures:
+    cells:
+        ref: "#5646"
+        reason: "the number is a blank, with a warning"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected warning doenet-w0203 at "$h"'
 ```
 
 ### REFERENCES-1.11: an input you write is shown where you write it
@@ -3776,7 +3834,8 @@ change its measure), #5544 and #4071 (both cores: no warning at what such an ext
 #5425 (the JavaScript core: a `sortByProp` written with a reference on a `<sort>`'s extend has its
 error at the attribute), #4827 (the JavaScript core takes a slider's and a choice input's starting
 value written on an extend, and gives no warning at one on any input), #2825 (the JavaScript core:
-no error box in a case that isn't shown).
+no error box in a case that isn't shown), #5602 (the cells core refuses an extend of a module in
+which a button adds a copy of a list an action writes).
 
 **Cases.**
 
@@ -5121,6 +5180,30 @@ expect:
     showsOf: [{ name: p, shows: "⟦⟧" }]
     diagnostics:
         - { level: error, marks: '<selectFromSequence extend="$a" to="$n"/>' }
+```
+
+```yaml case
+name: a button in an extend of a module adds a copy of a list to the section both show
+doenetML: |
+    <module name="m">
+      <section name="g"><p>a</p></section>
+      <list name="l" type="number">1 2</list>
+      <updateValue name="u" target="$l" newValue="3 4"/>
+      <callAction name="add" target="$g" actionName="addChildren"><label>add</label><list type="number" copyWithState="$l"/></callAction>
+    </module>
+    <module name="m2" extend="$m"/>
+expect:
+    showsOf: [{ name: m.g, shows: "a" }, { name: m2.g, shows: "a" }]
+steps:
+    - { do: click, name: m2.add, expect: { showsOf: [{ name: m.g, shows: "a 1, 2" }, { name: m2.g, shows: "a 1, 2" }] } }
+expectedFailures:
+    cells:
+        ref: "#5602"
+        reason: "the extend is refused"
+        fails:
+            - "after the load: showsOf m2.g: it does not resolve (notFound)"
+            - 'after the load: unexpected error cells-uncopyable-type at "<module name=\"m2\" extend=\"$m\"/>'
+            - 'after step 1 (click): Error: "m2.add" does not resolve: notFound'
 ```
 
 ### REFERENCES-1.10: what an extend holds is reached through the extend's own name; a reference with no name makes no names

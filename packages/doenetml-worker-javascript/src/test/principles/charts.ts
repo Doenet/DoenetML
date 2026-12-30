@@ -130,7 +130,7 @@ export function isChartCheck(want: unknown): boolean {
 
 // ---- The diagram ------------------------------------------------------------
 
-type Tag = {
+export type Tag = {
     name: string;
     attributes: Record<string, string>;
     children: (Tag | string)[];
@@ -181,13 +181,14 @@ export function parseDiagram(xml: string): Tag {
     return root;
 }
 
-const isTag = (child: Tag | string): child is Tag => typeof child !== "string";
-const tagsOf = (tag: Tag) => tag.children.filter(isTag);
-const childNamed = (tag: Tag | undefined, name: string) =>
+export const isTag = (child: Tag | string): child is Tag =>
+    typeof child !== "string";
+export const tagsOf = (tag: Tag) => tag.children.filter(isTag);
+export const childNamed = (tag: Tag | undefined, name: string) =>
     tag && tagsOf(tag).find((child) => child.name === name);
 
 /** The text of a label: its math in `\(…\)`, as a graph's labels are. */
-function textOf(tag: Tag | undefined): string {
+export function textOf(tag: Tag | undefined): string {
     return (tag?.children ?? [])
         .map((child) =>
             isTag(child)
@@ -201,7 +202,7 @@ function textOf(tag: Tag | undefined): string {
 
 /** The numbers of `(1,2)` or `[(1,2),(3,4)]`, in order. One that isn't a
  * number is an error: PreFigure can't draw it. */
-function numbersIn(value: string | undefined): number[] {
+export function numbersIn(value: string | undefined): number[] {
     const numbers = (value ?? "").split(/[[\](),\s]+/).filter((s) => s !== "");
     return numbers.map((s) => {
         const n = Number(s);
@@ -211,7 +212,7 @@ function numbersIn(value: string | undefined): number[] {
         return n;
     });
 }
-const pairIn = (value: string | undefined) =>
+export const pairIn = (value: string | undefined) =>
     numbersIn(value).slice(0, 2) as Pair;
 
 /** The numbers along an axis that runs between `ends`, from the run
@@ -235,7 +236,7 @@ function runOf(value: string | undefined, ends: Pair): number[] | null {
 
 /** The side of its place a label is written on, in the words of
  * `positionFromAnchor`. */
-const SIDES: Record<string, string> = {
+export const SIDES: Record<string, string> = {
     north: "top",
     northeast: "upperright",
     east: "right",
@@ -598,9 +599,10 @@ function spokenOf(diagram: Tag): ChartSpoken[] {
 
 // ---- A chart ----------------------------------------------------------------
 
-/** The diagram a chart is drawn from, `null` for one that draws nothing, and
+/** The diagram a chart, or a graph PreFigure draws (`./prefigureGraphs.ts`),
+ * is drawn from, `null` for one that draws nothing, and
  * whether a screen reader can step through its marks. */
-function diagramOf(
+export function diagramOf(
     flatDast: HeadlessFlatDast,
     element: HeadlessFlatDastElement,
 ): { xml: string | null; hasAuthorAnnotations: boolean } {
@@ -651,7 +653,7 @@ export function describeChart(
 
 /** Whether `got` is `want`: numbers to within 1e-9 (1e-9 of their size, for
  * one larger than 1), a color in any letter case, lists entry by entry. */
-function same(field: string, want: unknown, got: unknown): boolean {
+export function same(field: string, want: unknown, got: unknown): boolean {
     if (typeof want === "number" && typeof got === "number") {
         return Math.abs(want - got) <= 1e-9 * Math.max(1, Math.abs(want));
     }
@@ -670,7 +672,7 @@ function same(field: string, want: unknown, got: unknown): boolean {
     return want === got;
 }
 
-const written = (value: unknown) => JSON.stringify(value) ?? "not sent";
+export const written = (value: unknown) => JSON.stringify(value) ?? "not sent";
 
 /** How the list `got` differs from `want`: first how many there are, then
  * each entry, in the fields `want` writes for it. */
@@ -759,11 +761,11 @@ export function chartFailures(
 
 // ---- The form of a check ----------------------------------------------------
 
-const isNumber = (v: unknown) => typeof v === "number";
-const isText = (v: unknown) => typeof v === "string";
-const isPair = (v: unknown) =>
+export const isNumber = (v: unknown) => typeof v === "number";
+export const isText = (v: unknown) => typeof v === "string";
+export const isPair = (v: unknown) =>
     Array.isArray(v) && v.length === 2 && v.every(isNumber);
-const isMapping = (v: unknown): v is Record<string, unknown> =>
+export const isMapping = (v: unknown): v is Record<string, unknown> =>
     typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** Whether `value` is the form a mark's field `field` is written in. */

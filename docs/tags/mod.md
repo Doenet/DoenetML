@@ -29,3 +29,26 @@ expect:
         - { ref: $o.isNumber, value: true }
         - { ref: $em.isNumber, value: true }
 ```
+
+```yaml case
+name: the remainder of a number just below a multiple of the divisor is just below the divisor
+principle: math.functions
+doenetML: |
+    <p name="p"><mod displayDigits="14"><number>3 - 10^(-12)</number><number>1</number></mod></p>
+    <p name="q"><number displayDigits="14">mod(3 - 10^(-12), 1)</number></p>
+    <p name="r"><boolean>mod(3 - 10^(-12), 1) > 0.5</boolean></p>
+expect:
+    showsOf: [{ name: p, shows: "0.999999999999" }, { name: q, shows: "0.999999999999" }, { name: r, shows: "true" }]
+expectedFailures:
+    js:
+        ref: "#4889"
+        reason: "`<mod>` is negative"
+        fails:
+            - "after the load: p shows"
+    cells:
+        ref: "#4889"
+        reason: "both are negative"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+```

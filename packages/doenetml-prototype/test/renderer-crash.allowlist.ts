@@ -35,4 +35,9 @@ export const CRASH_KNOWN: Record<string, Known> = {
         environment(
             "jsdom has no blob URLs: the code editor's language worker is made from one",
         ),
+    "core: Error: The cells core stopped: panicked at crates/cells-core/src/compile/stages/plan/copies.rs:N:N:":
+        {
+            seen: "always",
+            reason: "#5178: a list copied in what a button adds to a section that is extended",
+        },
 };
