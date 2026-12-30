@@ -472,21 +472,12 @@ fn tell_at_originals(dast: &Dast, list: &mut Vec<Diagnostic>) {
 /// a `<vector>` or an `<angle>` of a math input. One a diagnostic is at
 /// already is told there.
 fn made_from_what_is_typed(dast: &Dast, list: &mut Vec<Diagnostic>) {
-    let mut named: HashMap<&str, Vec<NodeId>> = HashMap::default();
     let mut extends: Vec<(NodeId, NodeId)> = Vec::new();
     for n in NodeId::below(dast.len()) {
-        if dast.kind(n) != NodeKind::Element {
-            continue;
-        }
-        if let Some(a) = dast.attr_peek(n, "name")
-            && let [k] = dast.attr_children(a)
-            && dast.kind(*k) == NodeKind::Text
-        {
-            named.entry(dast.str(*k).trim()).or_default().push(n);
-        }
         // A copy holds the value it was made with: no reader makes it
         // missing (COPIES-2.2).
-        if matches!(dast.str(n), "number" | "point" | "vector" | "angle")
+        if dast.kind(n) == NodeKind::Element
+            && matches!(dast.str(n), "number" | "point" | "vector" | "angle")
             && dast.copy_kind(n) == Some(CopyKind::Extend)
             && let Some(a) = dast.attr_peek(n, "extend")
             && let [m] = dast.attr_children(a)
@@ -497,8 +488,20 @@ fn made_from_what_is_typed(dast: &Dast, list: &mut Vec<Diagnostic>) {
             extends.push((n, *m));
         }
     }
+    // Most documents have no such extend: they pay nothing more here, not
+    // even the map of names below.
     if extends.is_empty() {
         return;
+    }
+    let mut named: HashMap<&str, Vec<NodeId>> = HashMap::default();
+    for n in NodeId::below(dast.len()) {
+        if dast.kind(n) == NodeKind::Element
+            && let Some(a) = dast.attr_peek(n, "name")
+            && let [k] = dast.attr_children(a)
+            && dast.kind(*k) == NodeKind::Text
+        {
+            named.entry(dast.str(*k).trim()).or_default().push(n);
+        }
     }
     // Whether what `nodes` write reaches a text input, `depth` read
     // through: by its content, or a reference's.
@@ -592,6 +595,11 @@ fn made_from_what_is_typed(dast: &Dast, list: &mut Vec<Diagnostic>) {
 /// CHOICES-1.5, DIAGNOSTICS-2.9, `doenet-i0055`). One a tag is made from
 /// has its own already, at the tag.
 fn missing_without_case(dast: &Dast, plans: &Plans, list: &mut Vec<Diagnostic>) {
+    // Only a reactive conditional can leave a reference blank: a document
+    // with none (most) pays nothing here, not even the map of names below.
+    if !plans.choices.iter().any(|d| d.reactive) {
+        return;
+    }
     let written_true = |a: AttrId| {
         let kids = dast.attr_children(a);
         !kids.is_empty()
