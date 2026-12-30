@@ -505,8 +505,7 @@ function marksOf({ name, attributes }: Tag, drawing: Drawing): FieldMarks {
     if (isSlope) {
         return (x, y) => {
             const slope = valueAt(x, y) as number | null;
-            if (slope === null || Number.isNaN(slope)) return null;
-            return Number.isFinite(slope) ? slope : "it draws an upright mark";
+            return Number.isNaN(slope) ? null : slope;
         };
     }
     const scale = numbersIn(attributes.scale)[0];

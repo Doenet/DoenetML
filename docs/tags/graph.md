@@ -1285,18 +1285,18 @@ steps:
 **Statement.** `displayXAxis` and `displayYAxis` also take a word: `positiveOnly` draws only the
 half of the axis from the origin toward the positive numbers, and `negativeOnly` only the half
 toward the negative numbers. `full` is the same as `true` and `none` the same as `false`. The word
-is read in any case, and may come from a reference, which it follows (ATTRIBUTES-1.2). The
+is read in any case. A reference is read by its type and followed, as in every attribute that takes
+words, and `true` or `false` (ATTRIBUTES-1.2, ATTRIBUTES-1.4). The
 property is still a boolean, whether any of the axis is drawn, so half of an axis is `true`. A
 change that turns off an axis drawn in half replaces the word, so turned on again it is drawn in
 full; one that turns on an axis already drawn in half leaves it so.
 
-A word or a text the attribute can't use is read as if the attribute weren't written, so the whole
-axis is drawn. Another word written there (`foo`) is an error at the attribute, and an empty
-attribute a warning at it (ATTRIBUTES-1.1, DIAGNOSTICS-2.8). A reference to a text that is none of
-the four words is a warning at the attribute, or, when the text can change, an info there, at load
-(DIAGNOSTICS-2.2, DIAGNOSTICS-2.9). A choice input that always holds one of the words gives no
-info. A text that says `true` or `false` is none of the four words, as a text isn't read as a
-boolean (VALUES-1.4); `displayXAxis="$t = true"` tests it.
+What the attribute can't use is read as if the attribute weren't written, so the whole axis is drawn:
+another word written there (`foo`), an error at the attribute; an empty attribute, a warning at it
+(ATTRIBUTES-1.1, DIAGNOSTICS-2.8); and a reference to a text that is none of the four words, to a
+number or a point, or to an empty `<group>`, with the diagnostic ATTRIBUTES-1.4 gives. A choice input
+that always holds one of the words gives no info (DIAGNOSTICS-2.9). `displayXAxis="$t = true"` tests a
+text that says `true`.
 
 ```yaml case
 name: half of an axis, and the words for all of it and none of it
@@ -1489,7 +1489,7 @@ expectedFailures:
 
 ```yaml case
 name: a reference to a text that is none of the words, true and false among them, is a warning, and the axis is drawn
-principle: [VALUES-1.4, DIAGNOSTICS-2.2, DIAGNOSTICS-2.8]
+principle: [ATTRIBUTES-1.4, DIAGNOSTICS-2.2]
 doenetML: |
     <text name="w">foo</text><text name="t">true</text><text name="f">false</text><text name="e"></text>
     <graph name="g1" displayXAxis="$w"/>
@@ -1547,7 +1547,7 @@ expectedFailures:
 
 ```yaml case
 name: while a text input holds none of the words, the whole axis is drawn, with an info at load, through a reload
-principle: [VALUES-1.4, DIAGNOSTICS-2.8, DIAGNOSTICS-2.9]
+principle: [ATTRIBUTES-1.4, DIAGNOSTICS-2.9]
 doenetML: |
     <textInput name="t"/>
     <graph name="g" displayXAxis="$t"/>
@@ -1759,13 +1759,14 @@ expectedFailures:
 `medium`; `dense` is denser; `none` or `false` draws none. The keyword is read without case
 (ATTRIBUTES-1.1). Two numbers, `grid="1 2"`, draw grid lines that far apart across and up; a
 number may be any math (`pi/2`), and the two may be separated by a comma, as any list of two
-(LISTS-1.6). It may come from a reference to a boolean, or to a text that is one of the keywords or two numbers, and
-follows it (ATTRIBUTES-1.2). A copy of a graph has its grid (INHERITANCE-1.7). A value that is
+(LISTS-1.6). A reference is read by its type, and followed: a boolean stands for `medium` or `none`, and
+a text is one of the three words, so not `true`, `false` or two numbers (ATTRIBUTES-1.2,
+ATTRIBUTES-1.4). A copy of a graph has its grid (INHERITANCE-1.7). A value written there that is
 none of these (`foo`, one number, a spacing that isn't positive) is an error at the attribute, and
-the graph is drawn with no grid, as if it weren't written (ATTRIBUTES-1.1, DIAGNOSTICS-2.8). From a
-reference, it is a warning at the attribute when the value can't change (DIAGNOSTICS-2.2), and
-otherwise an info there, at load, and no grid is drawn while the value can't be used
-(DIAGNOSTICS-2.9). An empty `grid=""` is read as not written, with a warning at it
+the graph is drawn with no grid, as if it weren't written (ATTRIBUTES-1.1, DIAGNOSTICS-2.8). A text
+that is none of the words, or a spacing from a value that can't be used, is a warning at the attribute
+when the value can't change (DIAGNOSTICS-2.2), and otherwise an info there, at load, and no grid is
+drawn while the value can't be used (DIAGNOSTICS-2.9). An empty `grid=""` is read as not written, with a warning at it
 (DIAGNOSTICS-2.8).
 
 PreFigure (`renderer="prefigure"`) leaves out a grid whose spacing is too fine for the graph's
@@ -2026,20 +2027,30 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a grid follows a boolean, or a text that is true, false or none, and spaces stay inside a spacing beside a comma
-principle: [ATTRIBUTES-1.2, LISTS-1.6]
+name: a grid follows a boolean, or a text that is one of its words, not true, false or two numbers, and spaces stay inside a spacing beside a comma
+principle: [ATTRIBUTES-1.4, LISTS-1.6]
 doenetML: <booleanInput name="b"/><graph name="g" grid="$b"/><textInput name="t" prefill="true"/><graph name="h" grid="$t"/><graph name="k" grid="pi / 2, 1"/>
-expect: { renders: { g: { grid: none }, h: { grid: medium }, k: { grid: [1.5707963267948966, 1] } }, diagnostics: [{ level: info, marks: 'grid="$t"' }] }
+expect: { renders: { g: { grid: none }, h: { grid: none }, k: { grid: [1.5707963267948966, 1] } }, diagnostics: [{ level: info, marks: 'grid="$t"' }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { renders: { g: { grid: medium } } } }
+    - { do: typeText, name: t, value: "medium", expect: { renders: { h: { grid: medium } } } }
     - { do: typeText, name: t, value: "false", expect: { renders: { h: { grid: none } } } }
+    - { do: typeText, name: t, value: "1 2", expect: { renders: { h: { grid: none } } } }
+    - { do: typeText, name: t, value: "dense", expect: { renders: { h: { grid: dense } } } }
     - { do: typeText, name: t, value: "none", expect: { renders: { h: { grid: none } } } }
 expectedFailures:
     js:
-        ref: "#3949"
-        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        ref: "#5711, #3949"
+        reason: "a text of true is read as true, and there is no info at load"
         fails:
+            - "after the load: renders h: grid"
             - 'no info at "grid=\"$t\""'
+            - 'after step 4 (typeText): unexpected info doenet-w0119 at "<graph name=\"h\" grid=\"$t\"/>"'
+    cells:
+        ref: "#5711"
+        reason: "a text of true is read as true"
+        fails:
+            - "after the load: renders h: grid"
 ```
 
 ```yaml case
@@ -5217,6 +5228,27 @@ expectedFailures:
             - 'no info at "positionFromAnchor=\"$w\""'
 ```
 
+### graph.painting-order: objects that overlap are painted by kind and `layer`, with text over everything
+
+**Statement.** Objects in a graph that overlap are painted over each other in one order, whichever renderer
+draws the graph (decided on #3250):
+- Text is painted over everything else, whatever the `layer` of either: a text, a math, a number, a label, and
+  the label of an object.
+- Among texts placed at an anchor, and among the rest, a larger `layer` (0 unless written) is painted over a
+  smaller.
+- In one layer, points are painted over lines, curves and shapes, whose fills are painted with them.
+- Otherwise a later one is painted over an earlier, in the order written. A function's curve, and what a repeat
+  makes, come where the function or the repeat is written.
+
+Not stated yet:
+- where an object's label comes among other text;
+- where an image, a pegboard, a legend and the axes come among what isn't text;
+- where a button, an input, and the handles a reader drags a shape by come;
+- what a `layer` below 0 does.
+
+The cases are under graph.prefigure-order, as a check reads the order of a picture only. None covers an
+object's label: a check doesn't say what that is painted over.
+
 ### graph.placement: a graph may be written in a figure, a table, a cell or a list item
 
 **Statement.** A graph is drawn where it is written (PLACEMENT-1.1), and may be written in a
@@ -5714,15 +5746,8 @@ expect:
 
 ### graph.prefigure-order: PreFigure paints objects over each other as an interactive graph does
 
-**Statement.** PreFigure's picture has the objects that overlap painted over each other as an
-interactive graph has them (decided on #3250). A point, a line, a curve or a shape with a larger `layer` is
-painted over one with a smaller. Of those in one layer (0 unless written), points are painted over lines,
-curves and shapes, whose fills are painted with them. Text (a text, a math, a number or a label placed in the
-graph) is painted over all of these in its layer. Of those of one kind, a later one is over an earlier, in the
-order written, wherever a function or a repeat makes it.
-
-Whether an object in a larger layer than a text is painted over it is open: by `layer` it would be, and an
-interactive graph paints text over everything.
+**Statement.** PreFigure's picture has the objects that overlap painted over each other in the order of
+graph.painting-order.
 
 ```yaml case
 name: in a layer, points are painted over lines and text over points, whatever the order written
@@ -5793,6 +5818,95 @@ expectedFailures:
         fails:
             - 'after the load: renders g: draws[1].kind is "circle", expected "line"'
             - 'after the load: renders g: draws[3].kind is "line", expected "circle"'
+```
+
+```yaml case
+name: a text, a math, a number and a label are painted over a shape and a point in a larger layer
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <text>t</text><math>x</math><number>3</number><label>L</label><circle layer="2" filled/><point layer="1">(1,0)</point>
+    </graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ kind: point }, { kind: circle }, { kind: text }, { kind: text }, { kind: text }, { kind: text }] }
+expectedFailures:
+    js:
+        ref: "#5680"
+        reason: "they are painted in the order written"
+        fails:
+            - "after the load: renders g: draws[1].kind"
+            - "after the load: renders g: draws[2].kind"
+            - "after the load: renders g: draws[5].kind"
+            - "after the load: renders g: draws[6].kind"
+    cells:
+        ref: "#5680"
+        reason: "they are painted in the order written"
+        fails:
+            - "after the load: renders g: draws[1].kind"
+            - "after the load: renders g: draws[2].kind"
+            - "after the load: renders g: draws[5].kind"
+            - "after the load: renders g: draws[6].kind"
+```
+
+```yaml case
+name: a text in a larger layer is painted over a math in a smaller
+doenetML: <graph name="g" renderer="prefigure"><text layer="1">t</text><math>x</math></graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ kind: text, text: '\(x\)' }, { kind: text, text: t }] }
+expectedFailures:
+    js:
+        ref: "#5680"
+        reason: "layer isn't read"
+        fails:
+            - 'after the load: renders g: draws[1].text'
+            - 'after the load: renders g: draws[2].text'
+    cells:
+        ref: "#5680"
+        reason: "layer isn't read"
+        fails:
+            - 'after the load: renders g: draws[1].text'
+            - 'after the load: renders g: draws[2].text'
+```
+
+```yaml case
+name: in a layer, points are painted over a curve and a filled shape, and points, and texts, in the order written
+doenetML: |
+    <graph name="g" renderer="prefigure">
+        <text>t</text><math>x</math><point>(1,1)</point><point>(2,2)</point><function>x^2</function><circle filled/>
+    </graph>
+expect:
+    renders:
+        g:
+            kind: prefigure
+            draws:
+                - { kind: curve }
+                - { kind: circle }
+                - { kind: point, at: [1, 1] }
+                - { kind: point, at: [2, 2] }
+                - { kind: text, text: t }
+                - { kind: text, text: '\(x\)' }
+expectedFailures:
+    js:
+        ref: "#5680"
+        reason: "they are painted in the order written, but a function's curve after the shapes"
+        fails:
+            - "after the load: renders g: draws[1].kind"
+            - "after the load: renders g: draws[2].kind"
+            - "after the load: renders g: draws[5].kind"
+            - "after the load: renders g: draws[5].text"
+            - "after the load: renders g: draws[6].kind"
+            - "after the load: renders g: draws[6].text"
+    cells:
+        ref: "#5680"
+        reason: "they are painted in the order written, but a function's curve after the shapes"
+        fails:
+            - "after the load: renders g: draws[1].kind"
+            - "after the load: renders g: draws[2].kind"
+            - "after the load: renders g: draws[5].kind"
+            - "after the load: renders g: draws[5].text"
+            - "after the load: renders g: draws[6].kind"
+            - "after the load: renders g: draws[6].text"
 ```
 
 ```yaml case
@@ -6802,23 +6916,33 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a slope field has no mark where its function divides by 0
+name: a slope field has an upright mark where its slope is infinite, of either sign, and none at 0/0
 principle: slopeField.marks
 doenetML: <graph name="g" renderer="prefigure"><slopeField>y/x</slopeField></graph>
 expect:
     renders:
-        g: { kind: prefigure, draws: [{ kind: slopeField, marks: [[1, 4, 4], [0, 0, null], [0, 4, null]] }] }
+        g: { kind: prefigure, draws: [{ kind: slopeField, marks: [[1, 4, 4], [0, 4, upright], [0, -4, upright], [0, 0, null]] }] }
+```
+
+```yaml case
+name: a slope field has an upright mark where a logarithm is infinite, and what is after it is drawn
+principle: slopeField.marks
+doenetML: <graph name="g" renderer="prefigure"><slopeField>ln(|x|)</slopeField><point>(1,2)</point></graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ kind: slopeField, marks: [[1, 4, 0], [0, 4, upright]] }, { kind: point }] }
 expectedFailures:
     js:
-        ref: "#5698"
-        reason: "an upright mark there"
+        ref: "#5673"
+        reason: "PreFigure stops at the field, and there is a warning at it"
         fails:
-            - 'after the load: renders g: draws[1].marks: at (0, 4): it draws an upright mark'
+            - 'after the load: renders g: its drawing can''t be read: PreFigure draws nothing from a field on: no value at [0,-10]'
+            - 'after the load: unexpected warning doenet-w0172 at "<slopeField>ln(|x|)</slopeField>"'
     cells:
-        ref: "#5698"
-        reason: "an upright mark there"
+        ref: "#5673"
+        reason: "PreFigure stops at the field"
         fails:
-            - 'after the load: renders g: draws[1].marks: at (0, 4): it draws an upright mark'
+            - 'after the load: renders g: its drawing can''t be read: PreFigure draws nothing from a field on: no value at [0,-10]'
 ```
 
 ```yaml case

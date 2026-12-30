@@ -512,9 +512,9 @@ count:** `numInputs`, `numOutputs`, `numRows`, `numColumns`, `numIterates`, `num
 `numVertices` and `maxNumber` are values like any other, and `numRows="$n"` gives the matrix more or
 fewer rows as `n` changes. The attributes read when the document loads instead, before any
 reference, are those of TYPES-2.5 and of a `<variantControl>`, the `styleNumber` of a
-`<styleDefinition>` (styleDefinition.style-number) and a `<choiceInput>`'s `inline`
-(REFERENCES-1.11), all written literally, and a selection's parameters, which take only a reference
-the load can read (CHOICES-2.6).
+`<styleDefinition>` (styleDefinition.style-number), a `<choiceInput>`'s `inline`
+(REFERENCES-1.11) and `shuffleOrder` (CHOICES-2.1), all written literally, and a selection's
+parameters, which take only a reference the load can read (CHOICES-2.6).
 
 **Examples.**
 | Written | Result |
@@ -527,9 +527,12 @@ the load can read (CHOICES-2.6).
 - An attribute that names a type, a tag or a property, or decides whether a value is one value or
   a list, is written as plain text: a reference there is an error, TYPES-2.5.
 - A value of a type the attribute can't be made from (a text in `hide`) is an error,
-  and the attribute is read as not written: VALUES-1.4.
+  and the attribute is read as not written: VALUES-1.4. What an attribute of true or false, or of a
+  few words, can be made from is ATTRIBUTES-1.4.
+- A reference to what holds nothing (an empty `<group>`) reads as the attribute written empty:
+  VALUES-1.7.
 
-**Related.** ATTRIBUTES-2.2, ATTRIBUTES-1.3, REFERENCES-2.2, TYPES-2.5.
+**Related.** ATTRIBUTES-1.4, ATTRIBUTES-2.2, ATTRIBUTES-1.3, REFERENCES-2.2, TYPES-2.5.
 
 **Status.** Known violations, all of the cells core: #5383 (a function's `numInputs` or `numOutputs`
 read from an input is refused, and a `numInputs` read from a number a reader changes keeps its first
@@ -548,6 +551,13 @@ steps:
       name: b
       value: true
       expect: { shows: "[true]" }
+```
+
+```yaml case
+name: a shuffleOrder written with a reference is an error at it
+principle: CHOICES-2.1
+doenetML: <boolean name="b">true</boolean><choiceInput shuffleOrder="$b"><choice>a</choice><choice>b</choice></choiceInput>
+expect: { diagnostics: [{ level: error, marks: 'shuffleOrder="$b"' }] }
 ```
 
 ```yaml case
@@ -647,6 +657,877 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "displayDigits=\"$n\""'
+```
+
+### ATTRIBUTES-1.4: an attribute of true or false, or of words, reads a reference by its type
+
+**Rule.** The type of what a reference names decides what such an attribute makes of it. An attribute
+that takes `true` or `false`, or one of a few words, is of one of three kinds, and every attribute of
+a kind reads a reference the same way:
+
+| The attribute takes | a boolean | a text | a number, a point or another type |
+| --- | --- | --- | --- |
+| `true` or `false` only (`hide`, `draggable`) | is its value | an error: a type mismatch (VALUES-1.4) | an error |
+| words, and `true` or `false` (`simplify`, `grid`) | stands for the word that `true` or `false` stands for there | is compared with the words | an error |
+| words only (`size`, `labelPosition`) | an error | is compared with the words | an error |
+
+- **A text is one of the words, or it isn't.** Its case and the spaces at its ends don't count. A text
+  that says `true` or `false` is none of the words, in any of these attributes. To use one as a
+  boolean, compare it in a boolean: `<boolean name="b">$t = true</boolean>` and `grid="$b"`.
+- **A text that is none of the words** is read as not written, with a warning at the attribute, or,
+  when the text can change, an info there, at load (DIAGNOSTICS-2.2, DIAGNOSTICS-2.9). An empty text is
+  such a text, as from a text input a reader hasn't filled in.
+- **A value of a type the attribute doesn't take, or a component with no value** (a circle), can never
+  work: VALUES-1.4 says that it is an error, where, and that the attribute is read as not written.
+- **A reference to what holds nothing**, such as an empty `<group>`, is as if the attribute were written
+  empty (VALUES-1.7).
+
+`true` and `false` written in the attribute itself are plain text, read as ATTRIBUTES-1.1 says.
+
+**Which attributes take both.** An attribute takes words, and `true` or `false`, when it is a yes-or-no
+choice whose yes comes in several forms, one of them the usual one: `true` is that form, and `false` is
+no. Any other takes words only: a size, a position, a line style, or a border in a table, which may be
+`none` but has no usual weight. These take both:
+
+| Attribute | of | `true` | `false` |
+| --- | --- | --- | --- |
+| `simplify`, `simplifyOnCompare` | every tag that has it | `full` | `none` |
+| `sort` | `<selectFromSequence>`, `<selectPrimeNumbers>` | `increasing` | `unsorted` |
+| `grid` | `<graph>` | `medium` | `none` |
+| `displayXAxis`, `displayYAxis` | `<graph>` | `full` | `none` |
+| `addControls` | `<graph>` | `all` | `none` |
+| | `<point>`, `<endpoint>`, `<equilibriumPoint>` | `both` | `none` |
+| | `<vector>` | `displacement` | `none` |
+| | `<lineSegment>` | `endpoints` | `none` |
+| | `<polygon>`, `<triangle>` | `center` | `none` |
+| | `<circle>`, `<regularPolygon>` | `centerAndRadius` | `none` |
+| | `<rectangle>` | `centerWidthAndHeight` | `none` |
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<boolean name="b">true</boolean><math simplify="$b">x+x</math>` | shows `true 2 x` |
+| `<text name="t">true</text><math simplify="$t">x+x</math>` | shows `true x + x`; a warning at `simplify="$t"` |
+| `<text name="t">Full</text><math simplify="$t">x+x</math>` | shows `Full 2 x` |
+| `<textInput name="t"/><math simplify="$t">x+x</math>` | shows `[] x + x`, an info at `simplify="$t"`. Type `full`: `[full] 2 x` |
+| `<number name="n">1</number><math simplify="$n">x+x</math>` | shows `1 x + x`, then an error box; an error at `$n` |
+| `<group name="E"/><math simplify="$E">x+x</math>` | shows `x + x`; a warning at `simplify="$E"` |
+
+**Exceptions.**
+- `grid` also takes two numbers, each of which may be a reference (`grid="$a $b"`, graph.grid). A text
+  that holds two numbers is none of its words.
+- `displaySmallAsZero` and `credit` take a number, or `true` or `false`, which stand for `1e-14` and `0`
+  in the first and for `1` and `0` in the second (VALUES-1.4). A boolean stands for the same, and any
+  other reference is read as a number attribute reads it.
+- A `condition` that can't be used isn't read as not written, which would show the case: the case isn't
+  shown (DIAGNOSTICS-2.8).
+- A selection's `sort`, `withReplacement` and `coprime` take only a reference the load can read
+  (CHOICES-2.6).
+- The attributes that take no reference at all, such as `selectMultiple`, are listed in ATTRIBUTES-1.2.
+
+**Why.** An author who knows how one attribute reads a reference knows how all of them do. What a text
+says is what somebody typed, so it is never taken for a boolean by chance.
+
+**Related.** ATTRIBUTES-1.1, ATTRIBUTES-1.2, VALUES-1.4, VALUES-1.7, DIAGNOSTICS-2.2, DIAGNOSTICS-2.8,
+TYPES-2.5.
+
+**Status.** Known violations: #5711 (both cores: a text that says `true` or `false` is read as one,
+but for an axis of a graph), #5712 (the JavaScript core: a text that is none of the words, or a
+value of another type, is an info at the whole tag, or nothing), #5713, #5656, #5677 (the cells
+core: it has no diagnostic, or an error box in place of the tag), #3311 (both cores: a value of
+another type in an attribute of true or false is a warning), #5714 (the cells core: an attribute's
+property reads `true`, not the word it stands for, and an empty text simplifies in full), #5710,
+#3010 (the cells core: some take no reference, as a selection's `sort`, a function's `simplify` and
+a math's `expand`), #5715 (both cores: `displaySmallAsZero` takes no boolean), #5716 (both cores: an
+empty `<group>`), #5630 (the cells core: `displayXAxis` and `displayYAxis` take no words), #5655
+(the JavaScript core: a boolean stands for no word in a document in another language).
+
+**Cases.**
+
+```yaml case
+name: a boolean is the value of an attribute of true or false, and stands for a word in one that takes words too, and follows its input
+doenetML: |
+    <booleanInput name="b" prefill="true"/>
+    <graph name="g" grid="$b" addControls="$b" displayXAxis="$b" displayYAxis="$b" showBorder="$b"><point name="P" draggable="$b" addControls="$b">(1,2)</point></graph>
+    <p name="p"><math name="m" simplify="$b">x+x</math> <boolean symbolicEquality simplifyOnCompare="$b"><math>x+x</math> = <math>2x</math></boolean></p>
+    <p name="q">[<text hide="$b">a</text>]</p>
+expect:
+    showsOf: [{ name: p, shows: "2 x true" }, { name: q, shows: "[]" }]
+    renders: { g: { grid: medium, xAxis: true, yAxis: true, border: true } }
+    references:
+        - { ref: $g.addControls, value: all }
+        - { ref: $P.addControls, value: both }
+        - { ref: $P.draggable, value: true }
+        - { ref: $m.simplify, value: full }
+steps:
+    - do: setBoolean
+      name: b
+      value: false
+      expect:
+          showsOf: [{ name: p, shows: "x + x false" }, { name: q, shows: "[a]" }]
+          renders: { g: { grid: none, xAxis: false, yAxis: false, border: false } }
+          references:
+              - { ref: $g.addControls, value: none }
+              - { ref: $P.addControls, value: none }
+              - { ref: $P.draggable, value: false }
+              - { ref: $m.simplify, value: none }
+expectedFailures:
+    cells:
+        ref: "#5714"
+        reason: "the property reads `true` or `false`, not the word it stands for, and a `simplifyOnCompare` of false simplifies"
+        fails:
+            - "after the load: $g.addControls is"
+            - "after the load: $P.addControls is"
+            - "after the load: $m.simplify is"
+            - "after step 1 (setBoolean): p shows"
+            - "after step 1 (setBoolean): $g.addControls is"
+            - "after step 1 (setBoolean): $P.addControls is"
+            - "after step 1 (setBoolean): $m.simplify is"
+```
+
+```yaml case
+name: in the addControls of each kind of object, a boolean stands for the word its tag names, and follows its input
+doenetML: |
+    <booleanInput name="b" prefill="true"/>
+    <graph><endpoint name="e" addControls="$b">(1,1)</endpoint><equilibriumPoint name="q" addControls="$b">(2,1)</equilibriumPoint><vector name="v" addControls="$b">(1,2)</vector><lineSegment name="s" addControls="$b"/><polygon name="p" addControls="$b" vertices="(1,2) (3,4) (5,1)"/><triangle name="t" addControls="$b"/><circle name="c" addControls="$b"/><regularPolygon name="r" addControls="$b"/><rectangle name="w" addControls="$b"/></graph>
+expect:
+    references:
+        - { ref: $e.addControls, value: both }
+        - { ref: $q.addControls, value: both }
+        - { ref: $v.addControls, value: displacement }
+        - { ref: $s.addControls, value: endpoints }
+        - { ref: $p.addControls, value: center }
+        - { ref: $t.addControls, value: center }
+        - { ref: $c.addControls, value: centerandradius }
+        - { ref: $r.addControls, value: centerandradius }
+        - { ref: $w.addControls, value: centerwidthandheight }
+steps:
+    - do: setBoolean
+      name: b
+      value: false
+      expect:
+          references:
+              - { ref: $e.addControls, value: none }
+              - { ref: $q.addControls, value: none }
+              - { ref: $v.addControls, value: none }
+              - { ref: $s.addControls, value: none }
+              - { ref: $p.addControls, value: none }
+              - { ref: $t.addControls, value: none }
+              - { ref: $c.addControls, value: none }
+              - { ref: $r.addControls, value: none }
+              - { ref: $w.addControls, value: none }
+expectedFailures:
+    cells:
+        ref: "#5714"
+        reason: "the property reads `true` or `false`, not the word it stands for"
+        fails:
+            - "$e.addControls is"
+            - "$q.addControls is"
+            - "$v.addControls is"
+            - "$s.addControls is"
+            - "$p.addControls is"
+            - "$t.addControls is"
+            - "$c.addControls is"
+            - "$r.addControls is"
+            - "$w.addControls is"
+```
+
+```yaml case
+name: a boolean stands for full and none in a function's simplify, and a text of true or false for neither
+doenetML: |
+    <boolean name="b">false</boolean><text name="t">false</text><setup><function name="f" simplify="$b">x+x</function><function name="g" simplify="$t">x+x</function></setup>
+    <p name="p">$f.simplify $g.simplify</p>
+expect:
+    showsOf: [{ name: p, shows: "none full" }]
+    diagnostics: [{ level: warning, marks: 'simplify="$t"' }]
+expectedFailures:
+    js:
+        ref: "#5711"
+        reason: "a text that says false is read as false"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no warning at "simplify=\"$t\""'
+    cells:
+        ref: "#5710"
+        reason: "a function's simplify takes no reference"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no warning at "simplify=\"$t\""'
+            - 'after the load: unexpected error doenet-e0090 at "simplify=\"$b\""'
+            - 'after the load: unexpected error doenet-e0090 at "simplify=\"$t\""'
+```
+
+```yaml case
+principle: CHOICES-2.6
+name: a constant boolean stands for increasing in a selection's sort, and a constant text is one of its words
+doenetML: |
+    <variantControl uniqueVariants="false"/><setup><boolean name="b">true</boolean><text name="d">decreasing</text></setup>
+    <p name="p">[<selectFromSequence to="4" numToSelect="4" sort="$b"/>|<selectPrimeNumbers to="8" numToSelect="4" sort="$b"/>|<selectFromSequence to="4" numToSelect="4" sort="$d"/>]</p>
+variants: [1, 2, 3]
+expect:
+    showsOf: [{ name: p, shows: "[1, 2, 3, 4|2, 3, 5, 7|4, 3, 2, 1]" }]
+expectedFailures:
+    cells:
+        ref: "#5710"
+        reason: "a selection's sort takes no reference"
+        fails:
+            - "after the load (variant 1): p shows"
+            - 'after the load (variant 1): unexpected error doenet-e0090 at "sort=\"$b\""'
+            - 'after the load (variant 1): unexpected error doenet-e0090 at "sort=\"$d\""'
+            - "after the load (variant 2): p shows"
+            - 'after the load (variant 2): unexpected error doenet-e0090 at "sort=\"$b\""'
+            - 'after the load (variant 2): unexpected error doenet-e0090 at "sort=\"$d\""'
+            - "after the load (variant 3): p shows"
+            - 'after the load (variant 3): unexpected error doenet-e0090 at "sort=\"$b\""'
+            - 'after the load (variant 3): unexpected error doenet-e0090 at "sort=\"$d\""'
+```
+
+```yaml case
+principle: CHOICES-2.6
+name: a boolean of false and a text of true both leave a selection in the order drawn, the text with a warning at it
+doenetML: |
+    <variantControl uniqueVariants="false"/><setup><boolean name="b">false</boolean><text name="t">true</text></setup>
+    <p name="s">[<selectFromSequence to="8" numToSelect="8" sort/>]</p><p name="p">[<selectFromSequence to="8" numToSelect="8" sort="$b"/>]</p><p name="q">[<selectFromSequence to="8" numToSelect="8" sort="$t"/>]</p>
+expect:
+    showsOf: [{ name: s, shows: "[«a»]" }, { name: p, shows: "[«≠a»]" }, { name: q, shows: "[«≠a»]" }]
+    diagnostics: [{ level: warning, marks: 'sort="$t"' }]
+expectedFailures:
+    js:
+        ref: "#5711"
+        reason: "a text that says true is read as true"
+        fails:
+            - "after the load: q shows"
+            - 'after the load: no warning at "sort=\"$t\""'
+    cells:
+        ref: "#5710"
+        reason: "a selection's sort takes no reference"
+        fails:
+            - 'after the load: no warning at "sort=\"$t\""'
+            - 'after the load: unexpected error doenet-e0090 at "sort=\"$b\""'
+            - 'after the load: unexpected error doenet-e0090 at "sort=\"$t\""'
+```
+
+```yaml case
+name: a boolean stands for 1e-14 and 0 in displaySmallAsZero, and follows its input
+doenetML: |
+    <booleanInput name="b" prefill="true"/>
+    <p name="p"><number name="n" displaySmallAsZero="$b">0.0000000000000001</number></p>
+expect:
+    showsOf: [{ name: p, shows: "0" }]
+steps:
+    - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: p, shows: "1 * 10^(-16)" }] } }
+expectedFailures:
+    js:
+        ref: "#5715"
+        reason: "a boolean isn't a number, a warning at it"
+        fails:
+            - "after the load: p shows"
+            - 'unexpected warning doenet-w0203 at "$b"'
+    cells:
+        ref: "#5715"
+        reason: "a boolean isn't a number, a warning at it"
+        fails:
+            - "after the load: p shows"
+            - 'unexpected warning doenet-w0203 at "$b"'
+```
+
+```yaml case
+principle: VALUES-1.4
+name: a boolean in an attribute of words only is an error at it, read as not written
+doenetML: |
+    <boolean name="b">true</boolean>
+    <graph name="g" size="$b"/><graph><point name="P" labelPosition="$b">(1,2)<label>A</label></point><line name="l" lineStyle="$b"/></graph>
+expect:
+    renders:
+        g: { width: 425px }
+        P: { labelPosition: upperright }
+        l: { style: { lineStyle: solid } }
+    diagnostics:
+        - { level: error, marks: $b }
+        - { level: error, marks: $b }
+        - { level: error, marks: $b }
+expectedFailures:
+    js:
+        ref: "#5712"
+        reason: "an info at the whole tag, or nothing"
+        fails:
+            - 'after the load: no error at "$b"'
+            - 'after the load: unexpected info doenet-i0048 at "<graph name=\"g\" size=\"$b\"/>"'
+            - 'after the load: unexpected info doenet-i0048 at "<point name=\"P\" labelPosition=\"$b\">(1,2)<label>A</label></point>"'
+    cells:
+        ref: "#5713"
+        reason: "no diagnostic, or an error box in place of the tag"
+        fails:
+            - "after the load: renders g: it is not drawn"
+            - 'after the load: no error at "$b"'
+            - 'after the load: unexpected error cells-unsupported at "<graph name=\"g\" size=\"$b\"/>"'
+```
+
+```yaml case
+name: a text of true or false is none of the words of an attribute that takes both, so it is read as not written, with a warning at it
+doenetML: |
+    <text name="t">true</text><text name="f">false</text>
+    <graph name="g" grid="$t" addControls="$t" fixed><point name="P" addControls="$f">(1,2)</point></graph>
+    <graph name="h" displayXAxis="$f"/>
+    <p name="p"><math simplify="$t">x+x</math> <boolean symbolicEquality simplifyOnCompare="$t"><math>x+x</math> = <math>2x</math></boolean></p>
+expect:
+    showsOf: [{ name: p, shows: "x + x false" }]
+    renders: { g: { grid: none }, h: { xAxis: true } }
+    references:
+        - { ref: $g.addControls, value: none }
+        - { ref: $P.addControls, value: both }
+    diagnostics:
+        - { level: warning, marks: 'grid="$t"' }
+        - { level: warning, marks: 'addControls="$t"' }
+        - { level: warning, marks: 'addControls="$f"' }
+        - { level: warning, marks: 'displayXAxis="$f"' }
+        - { level: warning, marks: 'simplify="$t"' }
+        - { level: warning, marks: 'simplifyOnCompare="$t"' }
+expectedFailures:
+    js:
+        ref: "#5711"
+        reason: "each text but the axis's is read as the boolean it says, and the axis's info should be a warning"
+        fails:
+            - "after the load: p shows"
+            - "after the load: renders g: grid"
+            - "after the load: $g.addControls is"
+            - "after the load: $P.addControls is"
+            - 'after the load: no warning at "grid=\"$t\""'
+            - 'after the load: no warning at "addControls=\"$t\""'
+            - 'after the load: no warning at "addControls=\"$f\""'
+            - 'after the load: no warning at "simplify=\"$t\""'
+            - 'after the load: no warning at "simplifyOnCompare=\"$t\""'
+    cells:
+        ref: "#5711, #5714, #5630"
+        reason: "each text is read as the boolean it says, and a graph's axis takes no text"
+        fails:
+            - "after the load: p shows"
+            - "after the load: renders g: grid"
+            - "after the load: renders h: xAxis"
+            - "after the load: $g.addControls is"
+            - "after the load: $P.addControls is"
+            - 'after the load: no warning at "grid=\"$t\""'
+            - 'after the load: no warning at "addControls=\"$t\""'
+            - 'after the load: no warning at "addControls=\"$f\""'
+            - 'after the load: no warning at "displayXAxis=\"$f\""'
+            - 'after the load: no warning at "simplify=\"$t\""'
+            - 'after the load: no warning at "simplifyOnCompare=\"$t\""'
+            - 'after the load: unexpected warning doenet-w0203 at "$f"'
+```
+
+```yaml case
+name: a boolean that compares a text with true decides an attribute that takes words, and follows the text
+doenetML: |
+    <textInput name="t" prefill="true"/><boolean name="b" hide>$t = true</boolean>
+    <graph name="g" grid="$b"/><p name="p"><math simplify="$b">x+x</math></p>
+expect:
+    showsOf: [{ name: p, shows: "2 x" }]
+    renders: { g: { grid: medium } }
+steps:
+    - { do: typeText, name: t, value: "false", expect: { showsOf: [{ name: p, shows: "x + x" }], renders: { g: { grid: none } } } }
+```
+
+```yaml case
+principle: VALUES-1.4
+name: a text of true or false is an error at it in an attribute of true or false, read as not written
+doenetML: |
+    <text name="t">true</text><text name="f">false</text>
+    <graph name="g" showBorder="$f"><point name="P" draggable="$f">(1,2)</point></graph>
+    <p name="p">[<text hide="$t">a</text>]</p>
+expect:
+    renders: { g: { border: true } }
+    references:
+        - { ref: $P.draggable, value: true }
+        - { ref: $g.showBorder, value: true }
+    showsOf: [{ name: p, shows: "[a⟦⟧]" }]
+    diagnostics:
+        - { level: error, marks: $f }
+        - { level: error, marks: $f }
+        - { level: error, marks: $t }
+expectedFailures:
+    js:
+        ref: "#3311, #3210"
+        reason: "a warning, with no error box, and the attribute is false; the warning marks the whole attribute"
+        fails:
+            - "after the load: p shows"
+            - "after the load: renders g: border"
+            - "after the load: $P.draggable is"
+            - "after the load: $g.showBorder is"
+            - 'after the load: no error at "$f"'
+            - 'after the load: no error at "$t"'
+            - 'after the load: unexpected warning doenet-w0203 at "draggable=\"$f\""'
+            - 'after the load: unexpected warning doenet-w0203 at "showBorder=\"$f\""'
+            - 'after the load: unexpected warning doenet-w0203 at "hide=\"$t\""'
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box, and the attribute has no value"
+        fails:
+            - "after the load: p shows"
+            - "after the load: renders g: border"
+            - "after the load: $P.draggable is"
+            - "after the load: $g.showBorder is"
+            - 'after the load: no error at "$f"'
+            - 'after the load: no error at "$t"'
+            - 'after the load: unexpected warning doenet-w0203 at "$f"'
+            - 'after the load: unexpected warning doenet-w0203 at "$t"'
+```
+
+```yaml case
+principle: [VALUES-1.4, DIAGNOSTICS-2.8]
+name: a text of true, or a number, in a condition is an error at it, and the case isn't shown
+doenetML: |
+    <text name="t">true</text><number name="n">1</number>
+    <conditionalContent><case condition="$t"><p>case</p></case><else><p name="p">else</p></else></conditionalContent>
+    <conditionalContent><case condition="$n"><p>case</p></case><else><p name="q">else</p></else></conditionalContent>
+expect:
+    showsOf: [{ name: p, shows: else }, { name: q, shows: else }]
+    diagnostics: [{ level: error, marks: $t }, { level: error, marks: $n }]
+expectedFailures:
+    js:
+        ref: "#3311, #3210"
+        reason: "a warning, at the whole attribute"
+        fails:
+            - 'after the load: no error at "$t"'
+            - 'after the load: no error at "$n"'
+            - 'after the load: unexpected warning doenet-w0203 at "condition=\"$t\""'
+            - 'after the load: unexpected warning doenet-w0203 at "condition=\"$n\""'
+    cells:
+        ref: "#3311"
+        reason: "a warning"
+        fails:
+            - 'after the load: no error at "$t"'
+            - 'after the load: no error at "$n"'
+            - 'after the load: unexpected warning doenet-w0203 at "$t"'
+            - 'after the load: unexpected warning doenet-w0203 at "$n"'
+```
+
+```yaml case
+name: a text is compared with the words without its case or the spaces at its ends, and follows its input
+doenetML: |
+    <textInput name="s" prefill=" FULL "/><textInput name="d" prefill=" Dense "/><textInput name="z" prefill=" Small "/><textInput name="q" prefill=" UpperLeft "/>
+    <graph name="g" grid="$d" size="$z"><point name="P" labelPosition="$q">(1,2)<label>A</label></point></graph>
+    <p name="p"><math simplify="$s">x+x</math></p>
+expect:
+    showsOf: [{ name: p, shows: "2 x" }]
+    renders: { g: { grid: dense, width: 255px }, P: { labelPosition: upperleft } }
+    diagnostics:
+        - { level: info, marks: 'grid="$d"' }
+        - { level: info, marks: 'size="$z"' }
+        - { level: info, marks: 'labelPosition="$q"' }
+        - { level: info, marks: 'simplify="$s"' }
+steps:
+    - { do: typeText, name: s, value: None, expect: { showsOf: [{ name: p, shows: "x + x" }] } }
+    - { do: typeText, name: d, value: NONE, expect: { renders: { g: { grid: none } } } }
+    - { do: typeText, name: z, value: "medium ", expect: { renders: { g: { width: 425px } } } }
+    - { do: typeText, name: q, value: LEFT, expect: { renders: { P: { labelPosition: left } } } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave the setting unusable, and nothing says so at load"
+        fails:
+            - 'no info at "grid=\"$d\""'
+            - 'no info at "size=\"$z\""'
+            - 'no info at "labelPosition=\"$q\""'
+            - 'no info at "simplify=\"$s\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "size=\"$z\""'
+            - 'no info at "labelPosition=\"$q\""'
+            - 'no info at "simplify=\"$s\""'
+```
+
+```yaml case
+name: a text that can't change and is none of the words is read as not written, with a warning at it, in an attribute that takes both and in one of words only
+doenetML: |
+    <text name="t">foo</text>
+    <graph name="g" grid="$t" size="$t" addControls="$t" fixed><point name="P" labelPosition="$t" addControls="$t">(1,2)<label>A</label></point><line name="l" lineStyle="$t"/></graph>
+    <p name="p"><math simplify="$t">x+x</math> <boolean symbolicEquality simplifyOnCompare="$t"><math>x+x</math> = <math>2x</math></boolean></p>
+expect:
+    showsOf: [{ name: p, shows: "x + x false" }]
+    renders:
+        g: { grid: none, width: 425px }
+        P: { labelPosition: upperright }
+        l: { style: { lineStyle: solid } }
+    references:
+        - { ref: $g.addControls, value: none }
+        - { ref: $P.addControls, value: both }
+    diagnostics:
+        - { level: warning, marks: 'grid="$t"' }
+        - { level: warning, marks: 'size="$t"' }
+        - { level: warning, marks: 'addControls="$t"' }
+        - { level: warning, marks: 'labelPosition="$t"' }
+        - { level: warning, marks: 'addControls="$t"' }
+        - { level: warning, marks: 'lineStyle="$t"' }
+        - { level: warning, marks: 'simplify="$t"' }
+        - { level: warning, marks: 'simplifyOnCompare="$t"' }
+expectedFailures:
+    js:
+        ref: "#5712"
+        reason: "an info at the whole tag, or nothing"
+        fails:
+            - 'after the load: no warning at "grid=\"$t\""'
+            - 'after the load: no warning at "size=\"$t\""'
+            - 'after the load: no warning at "addControls=\"$t\""'
+            - 'after the load: no warning at "labelPosition=\"$t\""'
+            - 'after the load: no warning at "lineStyle=\"$t\""'
+            - 'after the load: no warning at "simplify=\"$t\""'
+            - 'after the load: no warning at "simplifyOnCompare=\"$t\""'
+            - 'after the load: unexpected info doenet-i0048 at "<graph name=\"g\" grid=\"$t\" size=\"$t\" addControls=\"$t\" fixed><point name=\"P\" labelPosition=\"$t\" addControls=\"$t\">(1,2)<label>A</label></point><line name=\"l\" lineStyle=\"$t\"/></graph>"'
+            - 'after the load: unexpected info doenet-i0048 at "<point name=\"P\" labelPosition=\"$t\" addControls=\"$t\">(1,2)<label>A</label></point>"'
+            - 'after the load: unexpected warning doenet-w0119 at "<graph name=\"g\" grid=\"$t\" size=\"$t\" addControls=\"$t\" fixed><point name=\"P\" labelPosition=\"$t\" addControls=\"$t\">(1,2)<label>A</label></point><line name=\"l\" lineStyle=\"$t\"/></graph>"'
+            - 'after the load: unexpected info doenet-i0048 at "<math simplify=\"$t\">x+x</math>"'
+            - 'after the load: unexpected info doenet-i0048 at "<boolean symbolicEquality simplifyOnCompare=\"$t\"><math>x+x</math> = <math>2x</math></boolean>"'
+    cells:
+        ref: "#5713, #5656, #5714"
+        reason: "no diagnostic, and the property reads the text"
+        fails:
+            - "after the load: p shows"
+            - "after the load: $g.addControls is"
+            - "after the load: $P.addControls is"
+            - 'after the load: no warning at "grid=\"$t\""'
+            - 'after the load: no warning at "size=\"$t\""'
+            - 'after the load: no warning at "addControls=\"$t\""'
+            - 'after the load: no warning at "labelPosition=\"$t\""'
+            - 'after the load: no warning at "lineStyle=\"$t\""'
+            - 'after the load: no warning at "simplify=\"$t\""'
+            - 'after the load: no warning at "simplifyOnCompare=\"$t\""'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.9
+name: while a text input is empty or holds none of the words, the attribute is read as not written, with an info at load, through a reload
+doenetML: |
+    <textInput name="t"/><textInput name="z"/>
+    <graph name="g" grid="$t" size="$z"><point name="P" addControls="$t">(1,2)</point></graph>
+    <p name="p"><math simplify="$t">x+x</math></p>
+expect:
+    showsOf: [{ name: p, shows: "x + x" }]
+    renders: { g: { grid: none, width: 425px } }
+    references: [{ ref: $P.addControls, value: both }]
+    diagnostics:
+        - { level: info, marks: 'grid="$t"' }
+        - { level: info, marks: 'size="$z"' }
+        - { level: info, marks: 'addControls="$t"' }
+        - { level: info, marks: 'simplify="$t"' }
+steps:
+    - { do: typeText, name: z, value: large, expect: { renders: { g: { width: 595px } } } }
+    - { do: typeText, name: t, value: "true", expect: { showsOf: [{ name: p, shows: "x + x" }], renders: { g: { grid: none } }, references: [{ ref: $P.addControls, value: both }] } }
+    - { do: typeText, name: t, value: none, expect: { showsOf: [{ name: p, shows: "x + x" }], renders: { g: { grid: none } }, references: [{ ref: $P.addControls, value: none }] } }
+    - { do: typeText, name: z, value: "true", expect: { renders: { g: { width: 425px } } } }
+    - { do: reload, expect: { renders: { g: { grid: none, width: 425px } }, references: [{ ref: $P.addControls, value: none }] } }
+expectedFailures:
+    js:
+        ref: "#3949, #5711"
+        reason: "the info is at the whole tag and comes and goes, and a text of true is read as true"
+        fails:
+            - 'no info at "grid=\"$t\""'
+            - 'no info at "size=\"$z\""'
+            - 'no info at "addControls=\"$t\""'
+            - 'no info at "simplify=\"$t\""'
+            - 'after the load: unexpected info doenet-i0048 at "<point name=\"P\" addControls=\"$t\">(1,2)</point>"'
+            - 'unexpected info doenet-i0048 at "<graph name=\"g\" grid=\"$t\" size=\"$z\"><point name=\"P\" addControls=\"$t\">(1,2)</point></graph>"'
+            - 'after the load: unexpected info doenet-w0119 at "<graph name=\"g\" grid=\"$t\" size=\"$z\"><point name=\"P\" addControls=\"$t\">(1,2)</point></graph>"'
+            - 'after the load: unexpected info doenet-i0048 at "<math simplify=\"$t\">x+x</math>"'
+            - 'after step 1 (typeText): unexpected info doenet-i0048 at "<point name=\"P\" addControls=\"$t\">(1,2)</point>"'
+            - 'after step 1 (typeText): unexpected info doenet-w0119 at "<graph name=\"g\" grid=\"$t\" size=\"$z\"><point name=\"P\" addControls=\"$t\">(1,2)</point></graph>"'
+            - 'after step 1 (typeText): unexpected info doenet-i0048 at "<math simplify=\"$t\">x+x</math>"'
+            - "after step 2 (typeText): p shows"
+            - "after step 2 (typeText): renders g: grid"
+            - 'after step 2 (typeText): unexpected info doenet-i0048 at "<point name=\"P\" addControls=\"$t\">(1,2)</point>"'
+            - 'after step 2 (typeText): unexpected info doenet-i0048 at "<math simplify=\"$t\">x+x</math>"'
+            - 'after step 3 (typeText): unexpected info doenet-i0048 at "<point name=\"P\" addControls=\"$t\">(1,2)</point>"'
+            - 'after step 3 (typeText): unexpected info doenet-i0048 at "<math simplify=\"$t\">x+x</math>"'
+            - 'after step 4 (typeText): unexpected info doenet-i0048 at "<point name=\"P\" addControls=\"$t\">(1,2)</point>"'
+            - 'after step 4 (typeText): unexpected info doenet-i0048 at "<math simplify=\"$t\">x+x</math>"'
+    cells:
+        ref: "#5180, #5711, #5714"
+        reason: "no info at load where a reader could cause it, a text of true is read as true, and an empty one simplifies in full"
+        fails:
+            - "after the load: p shows"
+            - "after the load: $P.addControls is"
+            - 'no info at "size=\"$z\""'
+            - 'no info at "addControls=\"$t\""'
+            - 'no info at "simplify=\"$t\""'
+            - "after step 2 (typeText): p shows"
+            - "after step 2 (typeText): renders g: grid"
+            - "after step 2 (typeText): $P.addControls is"
+```
+
+```yaml case
+principle: VALUES-1.4
+name: a number or a point is an error at the reference in an attribute of true or false, read as not written, whatever its value
+doenetML: |
+    <mathInput name="n" prefill="0"/><graph><point name="Q" fixed>(1,2)</point></graph>
+    <graph name="g" showBorder="$n"><point name="P" draggable="$Q">(1,2)</point></graph>
+    <p name="p">[<text hide="$n">a</text>]</p>
+expect:
+    showsOf: [{ name: p, shows: "[a⟦⟧]" }]
+    renders: { g: { border: true } }
+    references: [{ ref: $P.draggable, value: true }]
+    diagnostics:
+        - { level: error, marks: $n }
+        - { level: error, marks: $Q }
+        - { level: error, marks: $n }
+steps:
+    - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: p, shows: "[a⟦⟧]" }], renders: { g: { border: true } } } }
+expectedFailures:
+    js:
+        ref: "#3311, #3210"
+        reason: "a warning, with no error box, and the attribute is false; it marks the whole attribute"
+        fails:
+            - "after the load: p shows"
+            - "after the load: renders g: border"
+            - "after the load: $P.draggable is"
+            - 'no error at "$n"'
+            - 'no error at "$Q"'
+            - 'unexpected warning doenet-w0203 at "$Q"'
+            - 'unexpected warning doenet-w0203 at "showBorder=\"$n\""'
+            - 'unexpected warning doenet-w0203 at "hide=\"$n\""'
+            - "after step 1 (typeMath): p shows"
+            - "after step 1 (typeMath): renders g: border"
+    cells:
+        ref: "#3311"
+        reason: "a warning, with no error box, and the attribute has no value"
+        fails:
+            - "after the load: p shows"
+            - "after the load: renders g: border"
+            - "after the load: $P.draggable is"
+            - 'no error at "$n"'
+            - 'no error at "$Q"'
+            - 'unexpected warning doenet-w0203 at "$n"'
+            - 'unexpected warning doenet-w0203 at "$Q"'
+            - "after step 1 (typeMath): p shows"
+            - "after step 1 (typeMath): renders g: border"
+```
+
+```yaml case
+principle: VALUES-1.4
+name: a number or a point is an error at the reference in an attribute that takes words and true or false, read as not written
+doenetML: |
+    <number name="n">1</number><graph><point name="Q" fixed>(1,2)</point></graph>
+    <graph name="g" grid="$n" displayXAxis="$n" displayYAxis="$Q"/>
+    <graph name="h" addControls="$Q"/>
+    <graph><point name="P" addControls="$n">(1,2)</point></graph>
+    <p name="p"><math simplify="$n">x+x</math></p>
+expect:
+    showsOf: [{ name: p, shows: "x + x⟦⟧" }]
+    renders: { g: { grid: none, xAxis: true, yAxis: true } }
+    references:
+        - { ref: $h.addControls, value: none }
+        - { ref: $P.addControls, value: both }
+    diagnostics:
+        - { level: error, marks: $n }
+        - { level: error, marks: $n }
+        - { level: error, marks: $Q }
+        - { level: error, marks: $Q }
+        - { level: error, marks: $n }
+        - { level: error, marks: $n }
+expectedFailures:
+    js:
+        ref: "#5712, #3311"
+        reason: "an info at the whole tag, or a warning; the axis isn't drawn"
+        fails:
+            - "after the load: p shows"
+            - "after the load: renders g: xAxis"
+            - "after the load: renders g: yAxis"
+            - 'after the load: no error at "$n"'
+            - 'after the load: no error at "$Q"'
+            - 'after the load: unexpected warning doenet-w0203 at "displayXAxis=\"$n\""'
+            - 'after the load: unexpected warning doenet-w0203 at "$Q"'
+            - 'after the load: unexpected info doenet-w0119 at "<graph name=\"g\" grid=\"$n\" displayXAxis=\"$n\" displayYAxis=\"$Q\"/>"'
+            - 'after the load: unexpected info doenet-i0048 at "<graph name=\"h\" addControls=\"$Q\"/>"'
+            - 'after the load: unexpected info doenet-i0048 at "<point name=\"P\" addControls=\"$n\">(1,2)</point>"'
+            - 'after the load: unexpected info doenet-i0048 at "<math simplify=\"$n\">x+x</math>"'
+            - 'after the load: unexpected warning doenet-w0106 at "addControls=\"$Q\""'
+    cells:
+        ref: "#5713, #5677, #5630"
+        reason: "an error box in place of the tag, or no diagnostic; the axis isn't drawn"
+        fails:
+            - "after the load: p shows"
+            - "after the load: renders g: it is not drawn"
+            - "after the load: $h.addControls is"
+            - "after the load: $P.addControls is"
+            - 'after the load: no error at "$n"'
+            - 'after the load: no error at "$Q"'
+            - 'after the load: unexpected error cells-unsupported at "<graph name=\"g\" grid=\"$n\" displayXAxis=\"$n\" displayYAxis=\"$Q\"/>"'
+            - 'after the load: unexpected warning doenet-w0203 at "$n"'
+            - 'after the load: unexpected warning doenet-w0203 at "$Q"'
+            - 'after the load: unexpected error cells-unsupported at "<graph name=\"h\" addControls=\"$Q\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<point name=\"P\" addControls=\"$n\">(1,2)</point>"'
+```
+
+```yaml case
+principle: VALUES-1.4
+name: a number or a point is an error at the reference in an attribute of words only, read as not written
+doenetML: |
+    <number name="n">1</number><graph><point name="Q" fixed>(1,2)</point></graph>
+    <graph name="g" size="$n"/><graph name="h" size="$Q"/>
+    <graph><point name="P" labelPosition="$n">(1,2)<label>A</label></point><line name="l" lineStyle="$n"/></graph>
+expect:
+    renders:
+        g: { width: 425px }
+        h: { width: 425px }
+        P: { labelPosition: upperright }
+        l: { style: { lineStyle: solid } }
+    diagnostics:
+        - { level: error, marks: $n }
+        - { level: error, marks: $Q }
+        - { level: error, marks: $n }
+        - { level: error, marks: $n }
+expectedFailures:
+    js:
+        ref: "#5712"
+        reason: "an info at the whole tag, or nothing"
+        fails:
+            - 'after the load: no error at "$n"'
+            - 'after the load: no error at "$Q"'
+            - 'after the load: unexpected info doenet-i0048 at "<graph name=\"g\" size=\"$n\"/>"'
+            - 'after the load: unexpected info doenet-i0048 at "<graph name=\"h\" size=\"$Q\"/>"'
+            - 'after the load: unexpected info doenet-i0048 at "<point name=\"P\" labelPosition=\"$n\">(1,2)<label>A</label></point>"'
+            - 'after the load: unexpected warning doenet-w0106 at "size=\"$Q\""'
+    cells:
+        ref: "#5713"
+        reason: "an error box in place of the tag"
+        fails:
+            - "after the load: renders g: it is not drawn"
+            - "after the load: renders h: it is not drawn"
+            - "after the load: renders P: it is not drawn"
+            - "after the load: renders l: it is not drawn"
+            - 'after the load: no error at "$n"'
+            - 'after the load: no error at "$Q"'
+            - 'after the load: unexpected error cells-unsupported at "<graph name=\"g\" size=\"$n\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<graph name=\"h\" size=\"$Q\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<point name=\"P\" labelPosition=\"$n\">(1,2)<label>A</label></point>"'
+            - 'after the load: unexpected error cells-unsupported at "<line name=\"l\" lineStyle=\"$n\"/>"'
+```
+
+```yaml case
+principle: [VALUES-1.7, DIAGNOSTICS-2.8]
+name: an empty group in an attribute of any kind is as if it were written empty, read as not written, with a warning at it
+doenetML: |
+    <group name="E"/>
+    <graph name="g" showBorder="$E" displayXAxis="$E" grid="$E" size="$E" xMin="$E"/>
+    <graph><point name="P" draggable="$E" addControls="$E" labelPosition="$E">(1,2)<label>A</label></point></graph>
+    <p name="p">[<text hide="$E">a</text>] <math simplify="$E">x+x</math> <number displayDigits="$E">1.23456</number></p>
+expect:
+    showsOf: [{ name: p, shows: "[a] x + x 1.23" }]
+    renders:
+        g: { border: true, xAxis: true, grid: none, width: 425px, xMin: -10 }
+        P: { labelPosition: upperright }
+    references:
+        - { ref: $P.draggable, value: true }
+        - { ref: $P.addControls, value: both }
+    diagnostics:
+        - { level: warning, marks: 'showBorder="$E"' }
+        - { level: warning, marks: 'displayXAxis="$E"' }
+        - { level: warning, marks: 'grid="$E"' }
+        - { level: warning, marks: 'size="$E"' }
+        - { level: warning, marks: 'xMin="$E"' }
+        - { level: warning, marks: 'draggable="$E"' }
+        - { level: warning, marks: 'addControls="$E"' }
+        - { level: warning, marks: 'labelPosition="$E"' }
+        - { level: warning, marks: 'hide="$E"' }
+        - { level: warning, marks: 'simplify="$E"' }
+        - { level: warning, marks: 'displayDigits="$E"' }
+expectedFailures:
+    js:
+        ref: "#5716"
+        reason: "it is a blank or a value that isn't a number, with an info at the whole tag, or nothing"
+        fails:
+            - "after the load: p shows"
+            - "after the load: renders g: border"
+            - "after the load: renders g: xAxis"
+            - "after the load: renders g: xMin"
+            - "after the load: $P.draggable is"
+            - 'after the load: no warning at "showBorder=\"$E\""'
+            - 'after the load: no warning at "displayXAxis=\"$E\""'
+            - 'after the load: no warning at "grid=\"$E\""'
+            - 'after the load: no warning at "size=\"$E\""'
+            - 'after the load: no warning at "xMin=\"$E\""'
+            - 'after the load: no warning at "draggable=\"$E\""'
+            - 'after the load: no warning at "addControls=\"$E\""'
+            - 'after the load: no warning at "labelPosition=\"$E\""'
+            - 'after the load: no warning at "hide=\"$E\""'
+            - 'after the load: no warning at "simplify=\"$E\""'
+            - 'after the load: no warning at "displayDigits=\"$E\""'
+            - 'after the load: unexpected info doenet-i0048 at "<graph name=\"g\" showBorder=\"$E\" displayXAxis=\"$E\" grid=\"$E\" size=\"$E\" xMin=\"$E\"/>"'
+            - 'after the load: unexpected info doenet-w0119 at "<graph name=\"g\" showBorder=\"$E\" displayXAxis=\"$E\" grid=\"$E\" size=\"$E\" xMin=\"$E\"/>"'
+            - 'after the load: unexpected info doenet-i0048 at "<point name=\"P\" draggable=\"$E\" addControls=\"$E\" labelPosition=\"$E\">(1,2)<label>A</label></point>"'
+            - 'after the load: unexpected info doenet-i0048 at "<math simplify=\"$E\">x+x</math>"'
+    cells:
+        ref: "#5716, #5713"
+        reason: "an error box in place of the tag, or a warning at the reference"
+        fails:
+            - "after the load: renders g: it is not drawn"
+            - "after the load: renders P: it is not drawn"
+            - "after the load: $P.draggable is"
+            - "after the load: $P.addControls is"
+            - 'after the load: no warning at "showBorder=\"$E\""'
+            - 'after the load: no warning at "displayXAxis=\"$E\""'
+            - 'after the load: no warning at "grid=\"$E\""'
+            - 'after the load: no warning at "size=\"$E\""'
+            - 'after the load: no warning at "xMin=\"$E\""'
+            - 'after the load: no warning at "draggable=\"$E\""'
+            - 'after the load: no warning at "addControls=\"$E\""'
+            - 'after the load: no warning at "labelPosition=\"$E\""'
+            - 'after the load: no warning at "hide=\"$E\""'
+            - 'after the load: no warning at "simplify=\"$E\""'
+            - 'after the load: no warning at "displayDigits=\"$E\""'
+            - 'after the load: unexpected error cells-unsupported at "<graph name=\"g\" showBorder=\"$E\" displayXAxis=\"$E\" grid=\"$E\" size=\"$E\" xMin=\"$E\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<point name=\"P\" draggable=\"$E\" addControls=\"$E\" labelPosition=\"$E\">(1,2)<label>A</label></point>"'
+            - 'after the load: unexpected warning doenet-w0203 at "$E"'
+```
+
+```yaml case
+principle: [VALUES-1.7, DIAGNOSTICS-2.2]
+name: while a conditional shows nothing, an attribute it gives is read as not written, with an info at load
+doenetML: |
+    <booleanInput name="b"/><conditionalContent name="c" hide><case condition="$b"><boolean>false</boolean></case></conditionalContent><conditionalContent name="w" hide><case condition="$b"><text>none</text></case></conditionalContent>
+    <graph name="g" showBorder="$c" displayXAxis="$w"><point name="P" draggable="$c" addControls="$w">(1,2)</point></graph>
+expect:
+    renders: { g: { border: true, xAxis: true } }
+    references: [{ ref: $P.draggable, value: true }, { ref: $P.addControls, value: both }]
+    diagnostics:
+        - { level: info, marks: 'showBorder="$c"' }
+        - { level: info, marks: 'displayXAxis="$w"' }
+        - { level: info, marks: 'draggable="$c"' }
+        - { level: info, marks: 'addControls="$w"' }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          renders: { g: { border: false, xAxis: false } }
+          references: [{ ref: $P.draggable, value: false }, { ref: $P.addControls, value: none }]
+expectedFailures:
+    js:
+        ref: "#5716, #3949"
+        reason: "it is false, with no info"
+        fails:
+            - "after the load: renders g: border"
+            - "after the load: $P.draggable is"
+            - 'no info at "showBorder=\"$c\""'
+            - 'no info at "draggable=\"$c\""'
+            - 'no info at "addControls=\"$w\""'
+            - 'unexpected info doenet-i0048 at "<point name=\"P\" draggable=\"$c\" addControls=\"$w\">(1,2)</point>"'
+    cells:
+        ref: "#5716, #5713, #5630"
+        reason: "it is false or has no value, with no info, and an error box is in place of the point"
+        fails:
+            - "after the load: renders g: border"
+            - "after the load: renders g: xAxis"
+            - "after the load: $P.draggable is"
+            - "after the load: $P.addControls is"
+            - 'no info at "showBorder=\"$c\""'
+            - 'no info at "displayXAxis=\"$w\""'
+            - 'no info at "draggable=\"$c\""'
+            - 'no info at "addControls=\"$w\""'
+            - 'unexpected warning doenet-w0203 at "$w"'
+            - 'unexpected error cells-unsupported at "<point name=\"P\" draggable=\"$c\" addControls=\"$w\">(1,2)</point>"'
+            - "after step 1 (setBoolean): $P.draggable is"
+            - "after step 1 (setBoolean): $P.addControls is"
 ```
 
 ### ATTRIBUTES-2.2: a change to an attribute that is one reference goes to what it references
