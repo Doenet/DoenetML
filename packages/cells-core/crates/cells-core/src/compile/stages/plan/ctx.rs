@@ -7855,6 +7855,23 @@ impl<'a> PlanCtx<'_, 'a> {
         (node != NodeId::NONE && nodes == [node]).then_some(p)
     }
 
+    /// What an `extend` (not a `copy`) names: the reference, and its
+    /// referent's type where it names a whole element (`<angle
+    /// extend="$a"/>`), not a prop or an entry. None for any other element.
+    pub(crate) fn extended_whole(&self) -> Option<(RefId, Option<ComponentType>)> {
+        let p = self.elem().extend?;
+        if self.elem().copy != crate::dast::CopyKind::Extend {
+            return None;
+        }
+        let (rd, plan) = (&self.p.rd, &self.p.ar.refs[p.index()]);
+        let whole = plan.prop.is_none() && plan.entries.is_empty();
+        let ty = rd
+            .static_target(&self.p.ar, self.t, p)
+            .filter(|_| whole)
+            .map(|(t, e)| rd.referent_row(t, e).component_type);
+        Some((p, ty))
+    }
+
     /// The component whose value the element is made from, by its name
     /// (`extend="$mi"`): the reference, as it is written, and the type.
     pub(crate) fn extended_value(&self) -> Option<(RefId, String, ComponentType)> {

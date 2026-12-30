@@ -3819,7 +3819,9 @@ mod tests {
         // `extend_input_in` is gone, as `source_input_in` covers it.
         // `choice_input_always_holds`: a graph's axis read from a choice
         // input that always holds one of its words has no info (#5630).
-        const PLAN_CTX_METHODS: usize = 374;
+        // `extended_whole`: an extend of an angle made by points or lines has
+        // its source's measure (#5659).
+        const PLAN_CTX_METHODS: usize = 375;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

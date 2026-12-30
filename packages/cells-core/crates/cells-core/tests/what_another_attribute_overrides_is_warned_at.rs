@@ -90,3 +90,27 @@ fn a_regular_polygon_warns_at_what_it_does_not_use() {
         ]
     );
 }
+
+#[test]
+fn coords_that_x_and_y_override_entirely() {
+    let doc = load(
+        r#"<point coords="(1,2)" x="3" y="4"/> <point xs="1 2" x="3" y="4"/> <point coords="(1,2,5)" x="3" y="4"/> <point coords="(1,2)" x="3"/>"#,
+    )
+    .unwrap();
+    let mut at: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "cells-attribute-ignored")
+        .map(|d| d.attribute.clone().unwrap_or_default())
+        .collect();
+    at.sort();
+    assert_eq!(at, ["coords", "xs"]);
+}
+
+#[test]
+fn an_empty_measure_is_not_written() {
+    assert!(
+        ignored_at(r#"<graph><regularPolygon numVertices="4" radius="" area="8"/></graph>"#)
+            .is_empty()
+    );
+}

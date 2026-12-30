@@ -255,22 +255,30 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 /// takes its place whichever is written first; or `x`, `y` and `z` written
 /// for every coordinate it lists (point.attribute-order).
 pub(super) fn warn_xs_unused(ctx: &mut PlanCtx<'_, '_>, whole: &str) {
-    if ctx.written_attr_nodes("xs").is_none() {
-        return;
-    }
-    if ctx.written_attr_nodes(whole).is_some() {
+    let has_xs = ctx.written_attr_nodes("xs").is_some();
+    let has_whole = ctx.written_attr_nodes(whole).is_some();
+    if has_xs && has_whole {
         ctx.warn_at_attribute(
             "xs",
             crate::diagnostics::IGNORED,
             &format!("The `xs` attribute is ignored, because `{whole}` takes its place."),
             &crate::diagnostics::ignored_beside("xs", whole),
         );
-        return;
     }
-    let Some(count) = ctx
-        .written_attr_text("xs")
-        .map(|t| t.split_whitespace().count())
-    else {
+    // The one of the two used, written as text: how many coordinates it
+    // lists, `xs` by spaces, `coords` as a tuple.
+    let (name, count) = if has_whole {
+        let count = ctx.written_attr_text(whole).and_then(|t| tuple_count(&t));
+        (whole, count)
+    } else if has_xs {
+        let count = ctx
+            .written_attr_text("xs")
+            .map(|t| t.split_whitespace().count());
+        ("xs", count)
+    } else {
+        return;
+    };
+    let Some(count) = count else {
         return;
     };
     let written = ["x", "y", "z"].map(|a| ctx.written_attr_nodes(a).map(|_| ()));
@@ -284,17 +292,41 @@ pub(super) fn warn_xs_unused(ctx: &mut PlanCtx<'_, '_>, whole: &str) {
         [] => String::new(),
     };
     ctx.warn_listing_at_attribute(
-        "xs",
+        name,
         crate::diagnostics::IGNORED,
         &format!(
-            "The `xs` attribute is ignored, because {attributes} give every coordinate it lists."
+            "The `{name}` attribute is ignored, because {attributes} give every coordinate it lists."
         ),
-        &crate::diagnostics::ignored("xs", "coordinates"),
+        &crate::diagnostics::ignored(name, "coordinates"),
         vec![(
             "attributes",
             names.into_iter().map(str::to_string).collect(),
         )],
     );
+}
+
+/// How many entries a tuple written as text has (`(1,2)` two, `⟨1,2,3⟩`
+/// three), by its commas outside inner brackets; None for text that is no
+/// tuple in brackets.
+fn tuple_count(text: &str) -> Option<usize> {
+    let inner = text
+        .trim()
+        .strip_prefix(['(', '⟨'])?
+        .strip_suffix([')', '⟩'])?;
+    let mut depth = 0i32;
+    let mut count = 1;
+    for c in inner.chars() {
+        match c {
+            '(' | '[' | '{' | '⟨' => depth += 1,
+            ')' | ']' | '}' | '⟩' => depth -= 1,
+            ',' if depth == 0 => count += 1,
+            _ => {}
+        }
+        if depth < 0 {
+            return None;
+        }
+    }
+    (depth == 0 && !inner.trim().is_empty()).then_some(count)
 }
 
 /// Plans an element of `component_type`, whose table starts as a point's

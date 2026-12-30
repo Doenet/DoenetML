@@ -4101,7 +4101,11 @@ constraint-has-no-object =
 # 3); `coordinates`, the attributes $attributes (an "and" list such as
 # "`x` and `y`", each in backticks) give every coordinate $attribute lists;
 # `sized`, a regular polygon's measure, which the points written (`vertices`
-# and `center`) already size it by; and the others, each its own situation.
+# and `center`) already size it by; `extendedAngle`, an angle's
+# `chooseReflexAngle` on an extend, which is its source's angle; `extendPlaces`,
+# the points (`through`) or lines (`betweenLines`) on an extend of an angle
+# past the first $used, which only place it; and the others, each its own
+# situation.
 attribute-does-nothing =
     { $reason ->
         [beside] The `{ $attribute }` attribute is ignored, because `{ $because }` takes its place.
@@ -4117,6 +4121,11 @@ attribute-does-nothing =
         [overspecified] The `{ $attribute }` attribute is ignored, because the `from`, `to` and `step` written already say which values the sequence has.
         [coordinates] The `{ $attribute }` attribute is ignored, because { $attributes } give every coordinate it lists.
         [sized] The `{ $attribute }` attribute is ignored, because the points written already place and size the polygon.
+        [extendedAngle] The `{ $attribute }` attribute is ignored: an extend is its source's angle, as its source has chosen it. Write a `copy` for an angle of its own.
+        [extendPlaces] { $attribute ->
+            [through] Only the first { $used } points written in `{ $attribute }` are used: an extend is its source's angle, which they only place.
+           *[other] Only the first line written in `{ $attribute }` is used: an extend is its source's angle, which it only places.
+        } The rest are ignored.
        *[tabular] The `{ $attribute }` attribute is ignored: a `<tabular>` is built row by row, in the order written.
     }
 

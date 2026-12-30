@@ -1,0 +1,77 @@
+//! An extend of an angle has its source's measure, however the source is
+//! made, and what it writes itself only places it: one or two points, or
+//! one line, with a warning at a third point, a second line or
+//! `chooseReflexAngle` (angle.extend, #5659).
+
+use cells_core::testing::test_utils::load;
+
+const SOURCES: &str = r#"<setup><math name="d">pi/2</math></setup><graph>
+    <line name="l" through="(0,0) (1,1)"/><line name="m" through="(0,0) (1,-2)"/>
+    <line name="h" through="(0,0) (1,0)"/><line name="k" through="(0,0) (0,1)"/>
+    <angle name="a" through="(1,0) (0,0) (0,1)"/><angle name="b" betweenLines="$h $k"/>
+    <angle name="c" degrees="90"/><angle name="r" through="(1,0) (0,0) (0,1)" chooseReflexAngle="always"/>"#;
+
+fn load_with(extends: &str) -> cells_core::Document {
+    load(&format!("{SOURCES}{extends}</graph>")).unwrap()
+}
+
+fn ignored(doc: &cells_core::Document) -> Vec<String> {
+    let mut at: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "cells-attribute-ignored")
+        .map(|d| d.attribute.clone().unwrap_or_default())
+        .collect();
+    at.sort();
+    at
+}
+
+#[test]
+fn placed_by_its_own_points_or_line_with_its_sources_measure() {
+    for place in [
+        r#"through="(2,2) (1,1)""#,
+        r#"through="(1,1)""#,
+        r#"betweenLines="$l""#,
+        r#"through="""#,
+        r#"betweenLines="""#,
+        "",
+    ] {
+        let doc = load_with(&format!(
+            r#"<angle name="ae" extend="$a" {place}/><angle name="be" extend="$b" {place}/><angle name="ce" extend="$c" {place}/><angle name="de" extend="$d" {place}/>"#
+        ));
+        for e in ["ae", "be", "ce", "de"] {
+            assert_eq!(doc.value(e, "degrees"), Some(90.0), "{e} {place}");
+        }
+        assert!(ignored(&doc).is_empty(), "{place}: {:?}", ignored(&doc));
+    }
+}
+
+#[test]
+fn what_it_does_not_use_is_a_warning() {
+    let doc = load_with(
+        r#"<angle name="ae" extend="$a" through="(1,1) (0,0) (1,0)"/><angle name="be" extend="$b" betweenLines="$l $m"/>
+        <angle name="de" extend="$d" through="(1,1) (0,0) (4,0)"/><angle name="re" extend="$r" chooseReflexAngle="never"/>
+        <angle name="ce" extend="$c" chooseReflexAngle="always"/>"#,
+    );
+    assert_eq!(
+        ignored(&doc),
+        [
+            "betweenLines",
+            "chooseReflexAngle",
+            "chooseReflexAngle",
+            "through",
+            "through"
+        ]
+    );
+    assert_eq!(doc.value("ae", "degrees"), Some(90.0));
+    assert_eq!(doc.value("be", "degrees"), Some(90.0));
+    assert_eq!(doc.value("re", "degrees"), Some(270.0));
+    assert_eq!(doc.value("ce", "degrees"), Some(90.0));
+}
+
+#[test]
+fn a_copy_chooses_its_own() {
+    let doc = load_with(r#"<angle name="rc" copy="$r" chooseReflexAngle="never"/>"#);
+    assert_eq!(doc.value("rc", "degrees"), Some(90.0));
+    assert!(ignored(&doc).is_empty());
+}

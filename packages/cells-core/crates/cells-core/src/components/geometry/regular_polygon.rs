@@ -139,7 +139,13 @@ const SIZES: [(Attr, u8); 5] = [
 /// first of them in [`MEASURES`]' order.
 fn warn_unused(ctx: &mut PlanCtx<'_, '_>, vertices: usize, center: bool) {
     use crate::diagnostics::{IGNORED, ignored, ignored_beside};
-    let written = |ctx: &PlanCtx<'_, '_>, name: &str| ctx.written_attr_nodes(name).is_some();
+    // Written empty is as if not written (regularPolygon.overspecified).
+    let written = |ctx: &PlanCtx<'_, '_>, name: &str| {
+        ctx.written_attr_nodes(name).is_some_and(|n| !n.is_empty())
+            && ctx
+                .written_attr_text(name)
+                .is_none_or(|t| !t.trim().is_empty())
+    };
     if written(ctx, "numVertices") && written(ctx, "numSides") {
         ctx.warn_at_attribute(
             "numSides",

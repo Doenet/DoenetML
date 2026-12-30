@@ -165,10 +165,50 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         _ => Reflex::Never,
     };
     let mut wiring = ElemWiring::of(ComponentType::Angle);
+    // An extend is its source's angle, placed by what it writes itself
+    // (angle.extend, #5659): see [`Extending`].
+    let extending = ctx.extended_whole().map(|(p, ty)| extending(ctx, p, ty));
+    let mut attrs = attrs;
+    let mut source_place = None;
+    let mut source_radians = None;
+    if let Some(e) = extending.as_ref() {
+        // A third point or a second line written on it only places it:
+        // the rest are ignored, with a warning at the attribute.
+        let mut extra = |name: &str, count: usize, most: usize, what: &str| {
+            if count > most {
+                let mut args = crate::diagnostics::ignored(name, "extendPlaces");
+                args.push(("used", most.to_string()));
+                ctx.warn_at_attribute(
+                    name,
+                    crate::diagnostics::IGNORED,
+                    &format!("Only the first {what} written in `{name}` {used}: an extend is its source's angle, which {they} only place{s}. The rest are ignored.",
+                        used = if most == 1 { "is used" } else { "are used" },
+                        they = if most == 1 { "it" } else { "they" },
+                        s = if most == 1 { "s" } else { "" }),
+                    &args,
+                );
+            }
+        };
+        if e.own_through {
+            extra("through", attrs.through.len(), 2, "2 points");
+            attrs.through.truncate(2);
+            attrs.betweenLines.clear();
+        } else if e.own_lines {
+            extra("betweenLines", attrs.betweenLines.len(), 1, "line");
+            attrs.through.clear();
+            attrs.betweenLines.truncate(1);
+        } else {
+            attrs.through.clear();
+            attrs.betweenLines.clear();
+            source_place = e.place.clone().map(|place| place.map(|s| wiring.hidden(s)));
+        }
+        source_radians = e.radians.clone().map(|s| wiring.hidden(s));
+    }
     let lines = between_lines(ctx, &mut wiring, &attrs.betweenLines)?;
     // The first point and the vertex, when `through` gives them; the
     // vertex is the origin when it gives one point, as in the current core.
     let [x1, y1, x2, y2] = match attrs.through.as_slice() {
+        _ if let Some(place) = source_place => place.map(Wire::own),
         _ if lines.is_some() => {
             let [x1, y1, x2, y2] = lines.as_ref().unwrap().points;
             [x1, y1, x2, y2].map(Wire::own)
@@ -186,6 +226,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     // The third point, when `through` gives it, whatever gives the measure.
     let third = match attrs.through.as_slice() {
+        _ if extending.is_some() => None,
         _ if lines.is_some() => lines.as_ref().unwrap().third,
         [_, _, p3, ..] => Some(wiring.hidden_point_of(p3, attr::through, 2)),
         _ => None,
@@ -201,6 +242,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     } else if let Some(nodes) = &attrs.children {
         let (n, e) = measure(ctx, nodes, GivenId::Children(0), false)?;
         (false, n, e)
+    } else if let Some(radians) = source_radians {
+        (false, Wire::own(radians), None)
     } else if let Some(p3) = third {
         let mut args = vec![at.x1, at.y1, at.x2, at.y2];
         args.extend(p3);
@@ -353,6 +396,62 @@ fn has_entries(text: &str) -> bool {
         }
     }
     commas > 0 || text.starts_with('{')
+}
+
+/// What an `extend` of an angle uses (angle.extend, #5659): its measure is
+/// its source's, the source's own `radians` where that is an angle (one a
+/// measure gives has it in the attributes the extend takes); and its place
+/// is what it writes itself, one or two points of `through` or one line of
+/// `betweenLines`, or, with neither, where its source is.
+struct Extending {
+    radians: Option<Source>,
+    place: Option<[Source; 4]>,
+    own_through: bool,
+    own_lines: bool,
+}
+
+/// [`Extending`] for an extend of `p`, of type `ty`, with a warning at what
+/// it writes that it doesn't use (DIAGNOSTICS-2.8): a third point, a second
+/// line, and `chooseReflexAngle`, as its source has chosen.
+fn extending(ctx: &mut PlanCtx<'_, '_>, p: RefId, ty: Option<ComponentType>) -> Extending {
+    use crate::diagnostics::{IGNORED, ignored};
+    let written = |ctx: &PlanCtx<'_, '_>, name: &str| {
+        ctx.written_attr_nodes(name)
+            .is_some_and(|nodes| !nodes.is_empty())
+            && ctx
+                .written_attr_text(name)
+                .is_none_or(|t| !t.trim().is_empty())
+    };
+    if ctx.written_attr_nodes("chooseReflexAngle").is_some() {
+        ctx.warn_at_attribute(
+            "chooseReflexAngle",
+            IGNORED,
+            "The `chooseReflexAngle` attribute is ignored: an extend is its source's angle, as its source has chosen it. Write a `copy` for an angle of its own.",
+            &ignored("chooseReflexAngle", "extendedAngle"),
+        );
+    }
+    let own_through = written(ctx, "through");
+    let own_lines = !own_through && written(ctx, "betweenLines");
+    let mut out = Extending {
+        radians: None,
+        place: None,
+        own_through,
+        own_lines,
+    };
+    if ty == Some(ComponentType::Angle) {
+        let mut prop = |name: &'static str| ctx.with_prop(p, name).ok().map(Source::reference);
+        if let (Some(r), Some(x1), Some(y1), Some(x2), Some(y2)) = (
+            prop("radians"),
+            prop("x1"),
+            prop("y1"),
+            prop("x2"),
+            prop("y2"),
+        ) {
+            out.radians = Some(r);
+            out.place = Some([x1, y1, x2, y2]);
+        }
+    }
+    out
 }
 
 /// What `betweenLines` makes of an angle's points, as the current core
