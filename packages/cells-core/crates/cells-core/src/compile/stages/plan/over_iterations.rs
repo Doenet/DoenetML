@@ -57,7 +57,7 @@ impl Planning<'_> {
                 || live_list
                 || matches!(self.rd.referent_row(st, se).body, Body::Collect { .. }))
         {
-            return Err(crate::compile::read::repeat_beside_points());
+            return Err(crate::compile::read::repeat_beside_points("vertices"));
         }
         let (count, to_point) = if as_math {
             (0, Vec::new())
