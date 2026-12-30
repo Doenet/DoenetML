@@ -766,11 +766,18 @@ expect:
     accessibility: []
 ```
 
+```yaml case
+name: a text color just above 4.5 to 1 and a line color just above 3 to 1 aren't reported, and a text color just below is
+doenetML: |
+    <styleDefinition styleNumber="16" textColor="#767676"/><styleDefinition styleNumber="17" textColor="#777777"/>
+    <styleDefinition styleNumber="18" lineColor="#949494" lineOpacity="1"/>
+expect:
+    accessibility: [{ level: 1, marks: 'textColor="#777777"' }]
+```
+
 ## Open items
 
 - What a style's text color draws outside a graph, and a style's descriptions and the words they
   use (the `…Word` attributes, such as `lineColorWord` and `markerStyleWord`), are for a later spec.
-- `highContrastColor`, `fillStyle` and `fillPatternOpacity`, and the `…DarkMode` partners of
-  `highContrastColor` and `backgroundColor`, are in styleDefinition.changes with no case: what a
-  graph draws doesn't give them, and no property reads them (a style's descriptions name its fill
-  style, and are for the later spec).
+- `highContrastColorDarkMode` is in styleDefinition.changes with no case: no viewer draws anything in it (a
+  button is filled with `highContrastColor` in both themes), and no property reads it.

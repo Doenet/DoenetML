@@ -9,6 +9,33 @@ A result reads as the principle cases do: `shows` is what the document shows, a 
 where it is written. `shows` leaves out the heading a section draws for itself ("Section 1"), so a
 case reads a section's title where it has one.
 
+## Where it leads
+
+### ref.link: a ref leads to what its `to` names, a component, a web address or another activity
+
+**Statement.** A `<ref>` whose `to` is a reference leads to what the reference names, in the document:
+following it scrolls there. That may be an entry of a list. One whose `to` is a web address leads to that
+address, and one whose `to` is `doenet:` and an activity's id leads to that activity, with what is written
+after the id, a hash or parameters. What it leads to doesn't depend on its content.
+
+```yaml case
+name: a ref leads to the component named, a list's entry too
+doenetML: <p name="p">x</p><p><list type="point" name="pl">(1,2) (3,4)</list></p><p><ref name="r" to="$p">here</ref> <ref name="s" to="$pl[2]">there</ref></p>
+expect: { renders: { r: { link: "#p" }, s: { link: "#pl:2" } } }
+```
+
+```yaml case
+name: a ref leads to the web address written, with content or none
+doenetML: <p><ref name="r" to="https://doenet.org">Doenet</ref> <ref name="s" to="https://doenet.org"/></p>
+expect: { shows: Doenet https://doenet.org, renders: { r: { link: "https://doenet.org" }, s: { link: "https://doenet.org" } } }
+```
+
+```yaml case
+name: a ref leads to another activity, with the hash or the parameters written
+doenetML: <p><ref name="r" to="doenet:abc">a</ref> <ref name="s" to="doenet:abc#p">b</ref> <ref name="t" to="doenet:abc?cid=def">c</ref></p>
+expect: { shows: a b c, renders: { r: { link: "doenet:abc" }, s: { link: "doenet:abc#p" }, t: { link: "doenet:abc?cid=def" } } }
+```
+
 ## Link text
 
 ### ref.text: a ref with no content shows what the reader sees on its target
@@ -111,6 +138,28 @@ steps:
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "Section 1.3, Problem 3|Section 1.3, Problem 3|1.3 1 1.4 3 4|3" }] } }
     - { do: typeMath, name: b, value: "1", expect: {} }
     - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "Section 1.3, Problem 3|Section 1.3, Problem 3|1.3 1 1.4 3 4|3" }, { name: q, shows: q }] } }
+```
+
+### ref.url: `url` is where a ref leads, and `linkText` what it shows
+
+**Statement.** `$r.url` is the address a `<ref>` leads to: as written, for a web address or another
+document (`doenet:abc`), and `#` and the name, for a component of this document reached by its name alone.
+`$r.linkText` is the text it shows. An extend of a ref has both.
+
+Not stated: the `url` for a name inside another (`$s.q`, `$r[2].z`). The JavaScript core has `#q` and `#r:2.z`,
+the cells core `#s.q` and `#r.z`, which is the same for each iteration.
+
+```yaml case
+name: url and linkText of refs to a web address, a component and another document, and of an extend of each
+doenetML: |
+    <p name="a"><ref name="r" to="https://doenet.org"/> <ref name="s" to="$a">here</ref> <ref name="t" to="doenet:abc">there</ref></p>
+    <p name="b"><ref name="r2" extend="$r"/> <ref name="s2" extend="$s"/> <ref name="t2" extend="$t"/></p>
+    <p name="p">$r.url|$s.url|$t.url|$r.linkText|$s.linkText|$t.linkText</p><p name="q">$r2.url|$s2.url|$t2.url|$r2.linkText|$s2.linkText|$t2.linkText</p>
+expect:
+    showsOf:
+        - { name: b, shows: "https://doenet.org here there" }
+        - { name: p, shows: "https://doenet.org|#a|doenet:abc|https://doenet.org|here|there" }
+        - { name: q, shows: "https://doenet.org|#a|doenet:abc|https://doenet.org|here|there" }
 ```
 
 ## Open

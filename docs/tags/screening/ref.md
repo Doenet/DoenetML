@@ -15,21 +15,19 @@ whatever it is sorted as, and `internal` for a test that reads private state
 ([AGENTS.md](../../../AGENTS.md), "Tagging tests by principle"). The suite is frozen, so a test's
 tags don't follow its category here.
 
-`ref.md` states a ref's link text: its content, else what the reader sees on its target. The tests
-also read its `url` and `linkText`, which the schema lists and a case can read as `$ref.url` and
-`$ref.linkText`, though no statement says what `url` is, and `activityId` and
-`activityUrlPostfix`, which the schema doesn't list but the core sends to the renderer
-(`forRenderer`), which builds the link from them. Those are what a reader gets, not internals, and
-`renders` has no field for them yet, so the tests that read them need one (`a renders field`).
+`ref.md` states a ref's link text (its content, else what the reader sees on its target) and where it
+leads. The tests read `url` and `linkText`, and `activityId` and `activityUrlPostfix`, which the schema
+doesn't list but the core sends to the renderer (`forRenderer`), which builds the link from them: the
+cases read the link through `renders`' `link`.
 
 ## [`ref.test.ts`](../../../packages/doenetml-worker-javascript/src/test/tagSpecific/ref.test.ts)
 
 | Line | Test | Sorted as | Where | Why | Tagged with |
 | ---- | ---- | --------- | ----- | --- | ----------- |
-| 9 | reference to internal component | open: needs a format feature | `a renders field` | A ref to a paragraph of the document: its `url` is `#p` and its `linkText` its content; it names no activity (`activityId` and `activityUrlPostfix` empty). `renders` has no field for `activityId` and `activityUrlPostfix`; `url` is unstated. | internal |
-| 40 | reference to external doenetml | open: needs a format feature | `a renders field` | A ref to `doenet:abc`: its `url` is as written and its `linkText` its content; `activityId` is `abc`. `renders` has no field for `activityId` and `activityUrlPostfix`; `url` is unstated. | internal |
-| 70 | reference to external doenetml with hash | open: needs a format feature | `a renders field` | The test at line 40 with `#p` after the activity: the `url` keeps it, and `activityUrlPostfix` is `#p`. `renders` has no field for `activityId` and `activityUrlPostfix`; `url` is unstated. | internal |
-| 103 | reference to external doenetml with parameters | open: needs a format feature | `a renders field` | The test at line 40 with `?cid=def` after the activity: the `url` keeps it, and `activityUrlPostfix` is `?cid=def`. `renders` has no field for `activityId` and `activityUrlPostfix`; `url` is unstated. | internal |
-| 136 | reference to url | open: needs a format feature | `a renders field` | A ref to `https://doenet.org` with content: its `url` is as written, its `linkText` its content, and it names no activity. `renders` has no field for `activityId` and `activityUrlPostfix`; `url` is unstated. | internal |
-| 166 | reference to url with no link text | open: needs a format feature | `a renders field`, `ref.text: a ref to a web address shows the address` | A ref to a URL with no content shows the URL, which the case checks; the test reads it as `linkText`. It also reads its `url`, `https://doenet.org`, and its empty `activityId` and `activityUrlPostfix`, which no case checks. `renders` has no field for `activityId` and `activityUrlPostfix`; `url` is unstated. | internal |
-| 204 | referencing refs | open: unstated, checkable now | `ref.text: a ref to a web address shows the address`, `REFERENCES-1.5` | Refs to a URL, a paragraph and an activity, each shown again by an extend (REFERENCES-1.5) and read as `$ref.url` and `$ref.linkText` in a paragraph. The ref to the URL has no content and shows the URL, as `ref.text` says; what `url` is no statement says. | |
+| 9 | reference to internal component | tag spec case | `ref.link: a ref leads to the component named, a list's entry too` | A ref to a paragraph leads to it, and shows its content. | internal |
+| 40 | reference to external doenetml | tag spec case | `ref.link: a ref leads to another activity, with the hash or the parameters written` | A ref to `doenet:abc` leads to that activity, and shows its content. | internal |
+| 70 | reference to external doenetml with hash | tag spec case | `ref.link: a ref leads to another activity, with the hash or the parameters written` | The same with `#p` after the activity. | internal |
+| 103 | reference to external doenetml with parameters | tag spec case | `ref.link: a ref leads to another activity, with the hash or the parameters written` | The same with `?cid=def` after the activity. | internal |
+| 136 | reference to url | tag spec case | `ref.link: a ref leads to the web address written, with content or none` | A ref to a web address leads to it, and shows its content. | internal |
+| 166 | reference to url with no link text | tag spec case | `ref.link: a ref leads to the web address written, with content or none`, `ref.text: a ref to a web address shows the address` | A ref to a web address with no content leads to it, and shows it. | internal |
+| 204 | referencing refs | tag spec case | `ref.url: url and linkText of refs to a web address, a component and another document, and of an extend of each`, `ref.text: a ref to a web address shows the address` | Refs to a URL, a paragraph and an activity, each shown again by an extend, with the `url` and `linkText` of each. |  |

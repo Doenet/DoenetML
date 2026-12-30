@@ -87,7 +87,8 @@ expect:
 ### problem.credit: a problem holds the weighted credit of the answers in it, and counts as one part of the score around it
 
 **Statement.** A problem's `creditAchieved` is the weighted mean of the credit of the answers in it,
-each weighted by its `weight` (1 by default), as last submitted (ANSWERS-1.1, ANSWERS-1.5). A
+each weighted by its `weight` (1 by default), as last submitted (ANSWERS-1.1, ANSWERS-1.5), and its
+`percentCreditAchieved` that credit times 100, as a section's and a document's is. A
 problem aggregates its scores: it counts as one part of the score around it, with a `weight` of its
 own. So do an `<exercise>`, an `<activity>` and a `<question>`. A `<section>`, an `<example>` or a `<note>` counts as a part
 only when it aggregates (`aggregateScores` or `sectionWideCheckWork`); otherwise its answers count individually
@@ -175,6 +176,26 @@ doenetML: |
     <example name="f" aggregateScores><answer>a</answer></example><note name="o" sectionWideCheckWork><answer>a</answer></note>
     <p name="p">$x.weight $e.weight $n.weight $f.weight $o.weight</p>
 expect: { showsOf: [{ name: p, shows: "1 0 0 1 1" }] }
+```
+
+```yaml case
+name: problems nested in problems each weigh in the one around it, and percentCreditAchieved is the credit as a percent
+doenetML: |
+    <document name="d"><answer name="a">1</answer>
+    <problem name="p1" weight="0.5"><answer name="b">1</answer><answer name="c" weight="2">1</answer></problem>
+    <problem name="p2" weight="2"><answer name="e">1</answer>
+    <problem name="p21"><answer name="f" weight="0.5">1</answer><answer name="g">1</answer></problem>
+    <problem name="p22" weight="3"><answer name="h">1</answer><problem name="p221" weight="4"><answer name="i" weight="3">1</answer></problem></problem></problem>
+    <p name="p">$d.creditAchieved $p1.creditAchieved $p2.creditAchieved $p21.creditAchieved $p22.creditAchieved $p221.creditAchieved</p>
+    <p name="q">$d.percentCreditAchieved $p1.percentCreditAchieved $p2.percentCreditAchieved $p21.percentCreditAchieved $p22.percentCreditAchieved $p221.percentCreditAchieved</p></document>
+expect: { showsOf: [{ name: p, shows: "0 0 0 0 0 0" }, { name: q, shows: "0 0 0 0 0 0" }] }
+steps:
+    - { do: typeMath, name: c, value: "1", expect: {} }
+    - { do: submit, name: c, expect: { showsOf: [{ name: p, shows: "0.0952 0.667 0 0 0 0" }, { name: q, shows: "9.52 66.7 0 0 0 0" }] } }
+    - { do: typeMath, name: g, value: "1", expect: {} }
+    - { do: submit, name: g, expect: { showsOf: [{ name: p, shows: "0.171 0.667 0.133 0.667 0 0" }, { name: q, shows: "17.1 66.7 13.3 66.7 0 0" }] } }
+    - { do: typeMath, name: i, value: "1", expect: {} }
+    - { do: submit, name: i, expect: { showsOf: [{ name: p, shows: "0.446 0.667 0.613 0.667 0.8 1" }, { name: q, shows: "44.6 66.7 61.3 66.7 80 100" }] } }
 ```
 
 ## Parts

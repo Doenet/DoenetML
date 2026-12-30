@@ -120,8 +120,8 @@ expectedFailures:
 ### pluralize.plural-form: `pluralForm` is the plural, put in place of the noun
 
 **Statement.** With `pluralForm`, a noun that is to be plural is replaced by it, as written; one
-that is to stay singular is kept. Its properties `pluralForm`, `basedOnNumber` and `value` are as
-written and as shown.
+that is to stay singular is kept. A word alone that isn't a noun, such as `only`, is replaced too. Its
+properties `pluralForm`, `basedOnNumber` and `value` are as written and as shown.
 
 ```yaml case
 name: pluralForm replaces a noun that is to be plural
@@ -129,6 +129,13 @@ doenetML: |
     <p><pluralize pluralForm="cheetahs">dog</pluralize>|<pluralize pluralForm="cheetahs">goose</pluralize>|<pluralize pluralForm="cheetahs">one dog</pluralize>|<pluralize pluralForm="cheetahs">two dog</pluralize>|<pluralize pluralForm="cheetahs">0.5 bus</pluralize>|<pluralize pluralForm="cheetahs">1 bus</pluralize></p>
     <p><pluralize basedOnNumber="1" pluralForm="x">dog</pluralize>|<pluralize basedOnNumber="1" pluralForm="cheetahs">two dog</pluralize>|<pluralize name="pz" basedOnNumber="2" pluralForm="rodents">mouse</pluralize> $pz.basedOnNumber $pz.pluralForm $pz.value</p>
 expect: { shows: "cheetahs|cheetahs|one dog|two cheetahs|0.5 cheetahs|1 bus dog|two dog|rodents 2 rodents rodents" }
+```
+
+```yaml case
+# Pinned: both cores agree, and no principle decides it.
+name: pluralForm replaces a word that isn't a noun too
+doenetML: <p><pluralize pluralForm="ones">only</pluralize></p>
+expect: { shows: ones }
 ```
 
 ## Languages

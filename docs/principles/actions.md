@@ -272,6 +272,97 @@ steps:
 ```
 
 ```yaml case
+name: a text an action names is drawn as one to click, and a click on it acts; one no action names isn't
+doenetML: |
+    <number name="n">0</number><number name="m">0</number><p><text name="t">a</text> <text name="u">b</text></p>
+    <updateValue target="$n" newValue="$n+1" triggerWhenObjectsClicked="$t"/><triggerSet triggerWhenObjectsClicked="$t"><updateValue target="$m" newValue="$m+2"/></triggerSet>
+expect: { shows: 00 a b, renders: { t: { clickable: true }, u: { clickable: false } } }
+steps:
+    - { do: click, name: t, expect: { shows: 12 a b } }
+    - { do: click, name: t, expect: { shows: 24 a b } }
+```
+
+```yaml case
+name: a text that only a triggerWith names isn't drawn as one to click, and naming it there is an error, as it is no action or input
+principle: DIAGNOSTICS-2.8
+doenetML: <p><text name="v">c</text> <text name="t">a</text></p><number name="n">0</number><updateValue target="$n" newValue="$n+1" triggerWith="$v"/><updateValue target="$n" newValue="$n+1" triggerWhenObjectsClicked="$t"/>
+expect: { renders: { v: { clickable: false }, t: { clickable: true } }, diagnostics: [{ level: error, marks: triggerWith="$v" }] }
+expectedFailures:
+    js:
+        ref: "#5234"
+        reason: "nothing says that the triggerWith can't be used"
+        fails:
+            - 'after the load: no error at "triggerWith=\"$v\""'
+    cells:
+        ref: "#5234"
+        reason: "nothing says that the triggerWith can't be used"
+        fails:
+            - 'after the load: no error at "triggerWith=\"$v\""'
+```
+
+```yaml case
+name: a number and an image are drawn as ones to click too, the image when it has a short description
+doenetML: |
+    <p><number name="num">5</number></p><image name="img" source="a.png"><shortDescription>an anteater</shortDescription></image><image name="bare" source="b.png" decorative/>
+    <number name="n">0</number><updateValue target="$n" newValue="$n+1" triggerWhenObjectsClicked="$num $img $bare"/>
+expect: { shows: 5 0, renders: { num: { clickable: true }, img: { clickable: true }, bare: { clickable: false } } }
+steps:
+    - { do: click, name: num, expect: { shows: 5 1 } }
+    - { do: click, name: img, expect: { shows: 5 2 } }
+```
+
+```yaml case
+name: a label an action names is drawn as one to click, with the warning that it labels nothing
+doenetML: <p><label name="lab">a label</label></p><number name="n">0</number><updateValue target="$n" newValue="$n+1" triggerWhenObjectsClicked="$lab"/>
+expect: { shows: a label 0, renders: { lab: { clickable: true } }, diagnostics: [{ level: warning, marks: <label name="lab">a label</label> }] }
+steps:
+    - { do: click, name: lab, expect: { shows: a label 1 } }
+expectedFailures:
+    js:
+        ref: "#4127"
+        reason: "no warning"
+        fails:
+            - 'no warning at "<label name=\"lab\">a label</label>"'
+```
+
+```yaml case
+name: a text named only by a trigger that is ignored isn't drawn as one to click
+doenetML: |
+    <p><text name="a">a</text> <text name="b">b</text> <text name="c">c</text></p><number name="n">0</number><boolean name="on" hide>false</boolean>
+    <triggerSet triggerWhenObjectsClicked="$c"><updateValue target="$n" newValue="$n+1" triggerWhenObjectsClicked="$a"/></triggerSet><updateValue target="$n" newValue="$n+10" triggerWhen="$on" triggerWhenObjectsClicked="$b"/>
+expect:
+    shows: a b c 0
+    renders: { a: { clickable: false }, b: { clickable: false }, c: { clickable: true } }
+    diagnostics: [{ level: warning, marks: triggerWhenObjectsClicked="$b" }]
+steps:
+    - { do: click, name: c, expect: { shows: a b c 1 } }
+expectedFailures:
+    js:
+        ref: "#4114"
+        reason: "the ignored trigger is silent: no warning"
+        fails:
+            - 'no warning at "triggerWhenObjectsClicked=\"$b\""'
+```
+
+```yaml case
+name: a text is drawn as one to click only while the action that names it is shown
+doenetML: |
+    <booleanInput name="on"/><p><text name="t">a</text></p><number name="n">0</number><conditionalContent condition="$on"><updateValue target="$n" newValue="$n+1" triggerWhenObjectsClicked="$t"/></conditionalContent>
+expect: { renders: { t: { clickable: false } } }
+steps:
+    - { do: setBoolean, name: on, value: true, expect: { renders: { t: { clickable: true } } } }
+    - { do: click, name: t, expect: { references: [{ ref: $n, value: 1 }] } }
+    - { do: setBoolean, name: on, value: false, expect: { renders: { t: { clickable: false } }, references: [{ ref: $n, value: 1 }] } }
+expectedFailures:
+    cells:
+        ref: "#5809"
+        reason: "it is drawn as one to click throughout"
+        fails:
+            - 'after the load: renders t: clickable'
+            - 'after step 3 (setBoolean): renders t: clickable'
+```
+
+```yaml case
 name: an action in a case not shown doesn't act, and acts again once shown
 doenetML: <booleanInput name="show" prefill="true"/><number name="n">1</number><updateValue name="a" target="$n" newValue="$n+1"/><conditionalContent><case condition="$show"><updateValue triggerWith="$a" target="$n" newValue="$n+10"/></case></conditionalContent>
 expect: { shows: "[true] 1" }
@@ -1297,7 +1388,9 @@ reader's entry is (INTERACTION-1.1).
 **Related.** TYPES-1.1, TYPES-2.3, REFERENCES-1.3, REFERENCES-2.2, ACTIONS-1.4, INTERACTION-1.1,
 DIAGNOSTICS-1.2.
 
-**Status.** Known violations: #2706 (a `<choiceInput>` target is ignored, and the targets the load
+**Status.** Known violations: #5830 (the cells core: a value with a comma for a list a conditional shows is
+refused), #5831 (both cores: a value with a comma for a math),
+#2706 (a `<choiceInput>` target is ignored, and the targets the load
 doesn't read yet: a `<collect>`, a `<sequence>`, a wrapper made by `extend` or `copy`), #2825 (the
 errors show no error box), #4120 (the JavaScript core: a literal `newValue` the target can't hold is
 a warning at load, `w0203`, not an error, and the `<updateValue>` a button; one reference of a type
@@ -1977,6 +2070,83 @@ expect: { showsOf: [{ name: p, shows: abc }], diagnostics: &d [{ level: error, m
 steps:
     - { do: click, name: u1, expect: { showsOf: [{ name: p, shows: "5" }], diagnostics: *d } }
     - { do: click, name: u2, expect: { showsOf: [{ name: p, shows: zz }], diagnostics: *d } }
+```
+
+```yaml case
+name: a newValue with a comma is two items for a list input, also through a group, a conditional, a select, a repeat or its value, kept through a reload
+principle: [ACTIONS-1.3, ACTIONS-1.6, LISTS-2.4]
+doenetML: |
+    <group name="g"><mathInput list name="gi"/></group><updateValue name="ug" target="$g" newValue="4, 5"/>
+    <conditionalContent name="cc"><case condition="true"><mathInput list name="ci"/></case></conditionalContent><updateValue name="uc" target="$cc" newValue="4, 5"/>
+    <select name="s"><option><mathInput list name="si"/></option></select><updateValue name="us" target="$s" newValue="4, 5"/>
+    <repeatForSequence name="r" length="1"><mathInput list name="t"/></repeatForSequence><updateValue name="ur" target="$r[1].t" newValue="4, 5"/>
+    <mathInput list name="mi"/><updateValue name="uv" target="$mi.value" newValue="4, 5"/><mathInput list name="mj"/><updateValue name="uj" target="$mj" newValue="4, 5"/>
+    <p name="p">$gi|$cc.ci|$s.si|$r[1].t|$mi|$mj</p>
+expect: { showsOf: [{ name: p, shows: "|||||" }] }
+steps:
+    - { do: click, name: ug, expect: { showsOf: [{ name: p, shows: "4, 5|||||" }] } }
+    - { do: click, name: uc, expect: { showsOf: [{ name: p, shows: "4, 5|4, 5||||" }] } }
+    - { do: click, name: us, expect: { showsOf: [{ name: p, shows: "4, 5|4, 5|4, 5|||" }] } }
+    - { do: click, name: ur, expect: { showsOf: [{ name: p, shows: "4, 5|4, 5|4, 5|4, 5||" }] } }
+    - { do: click, name: uv, expect: { showsOf: [{ name: p, shows: "4, 5|4, 5|4, 5|4, 5|4, 5|" }] } }
+    - { do: click, name: uj, expect: { showsOf: [{ name: p, shows: "4, 5|4, 5|4, 5|4, 5|4, 5|4, 5" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "4, 5|4, 5|4, 5|4, 5|4, 5|4, 5" }] } }
+expectedFailures:
+    cells:
+        ref: "#5830"
+        reason: "through a conditional, a value with a comma isn't taken"
+        fails:
+            - "after step 2 (click): p shows"
+            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"uc\" target=\"$cc\" newValue=\"4, 5\"/>"'
+            - "after step 3 (click): p shows"
+            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"uc\" target=\"$cc\" newValue=\"4, 5\"/>"'
+            - "after step 4 (click): p shows"
+            - 'after step 4 (click): unexpected info doenet-w0223 at "<updateValue name=\"uc\" target=\"$cc\" newValue=\"4, 5\"/>"'
+            - "after step 5 (click): p shows"
+            - 'after step 5 (click): unexpected info doenet-w0223 at "<updateValue name=\"uc\" target=\"$cc\" newValue=\"4, 5\"/>"'
+            - "after step 6 (click): p shows"
+            - 'after step 6 (click): unexpected info doenet-w0223 at "<updateValue name=\"uc\" target=\"$cc\" newValue=\"4, 5\"/>"'
+            - "after step 7 (reload): p shows"
+```
+
+```yaml case
+name: a newValue with a comma for a math, a plain math input or a wrapper of one is an error at newValue, and the click changes nothing
+principle: [ACTIONS-1.3, LISTS-1.7]
+doenetML: |
+    <math name="m">3</math><updateValue name="um" target="$m" newValue="1, 2"/><mathInput name="mi" prefill="7"/><updateValue name="uv" target="$mi.value" newValue="4, 5"/>
+    <group name="g"><mathInput name="gi" prefill="8"/></group><updateValue name="ug" target="$g" newValue="4, 5"/><p name="p">$m $mi $gi</p>
+expect:
+    showsOf: [{ name: p, shows: "3 7 8" }]
+    diagnostics:
+        - { level: error, marks: 'newValue="1, 2"' }
+        - { level: error, marks: 'newValue="4, 5"' }
+        - { level: error, marks: 'newValue="4, 5"' }
+steps:
+    - { do: click, name: um, expect: { showsOf: [{ name: p, shows: "3 7 8" }] } }
+    - { do: click, name: uv, expect: { showsOf: [{ name: p, shows: "3 7 8" }] } }
+    - { do: click, name: ug, expect: { showsOf: [{ name: p, shows: "3 7 8" }] } }
+expectedFailures:
+    js:
+        ref: "#5831"
+        reason: "the error is at the tag, and a click writes a blank"
+        fails:
+            - 'no error at "newValue=\"1, 2\""'
+            - 'no error at "newValue=\"4, 5\""'
+            - 'unexpected error doenet-e0098 at "<updateValue name=\"um\" target=\"$m\" newValue=\"1, 2\"/>"'
+            - 'unexpected error doenet-e0098 at "<updateValue name=\"uv\" target=\"$mi.value\" newValue=\"4, 5\"/>"'
+            - 'unexpected error doenet-e0098 at "<updateValue name=\"ug\" target=\"$g\" newValue=\"4, 5\"/>"'
+            - "after step 1 (click): p shows"
+            - "after step 2 (click): p shows"
+            - "after step 3 (click): p shows"
+    cells:
+        ref: "#5831"
+        reason: "no error, and a click writes both values"
+        fails:
+            - 'no error at "newValue=\"1, 2\""'
+            - 'no error at "newValue=\"4, 5\""'
+            - "after step 1 (click): p shows"
+            - "after step 2 (click): p shows"
+            - "after step 3 (click): p shows"
 ```
 
 ### ACTIONS-1.4: a list target is set as a whole

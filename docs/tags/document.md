@@ -87,6 +87,56 @@ expectedFailures:
             - 'unexpected error doenet-e0104 at "$b.submitLabel"'
 ```
 
+### document.marked-language: a document in another language than what is around it is marked as in that language
+
+**Statement.** What a document draws is marked as in the document's language, so that a screen reader reads it in that
+language (no case reads the mark of the outermost document). A document in a document
+whose language isn't the one around it is marked with its own; one in the same language, whether it writes it, in any case of letters, or not, isn't marked again.
+
+```yaml case
+name: a document in a document is marked when its language isn't the one around it
+locale: es-MX
+doenetML: |
+    <document name="d" lang="fr"><document name="a"/><document name="b" lang="de"/><document name="c" lang="FR"/><document name="e" lang="de"><document name="f"/><document name="g" lang="fr"/></document></document>
+expect: { renders: { d: { markedLang: null }, a: { markedLang: null }, b: { markedLang: de }, c: { markedLang: null }, e: { markedLang: de }, f: { markedLang: null }, g: { markedLang: fr } } }
+steps:
+    - do: load
+      doenetML: '<document name="d"><document name="a" lang="es-MX"/><document name="b" lang="fr"/></document>'
+      expect: { renders: { d: { markedLang: null }, a: { markedLang: null }, b: { markedLang: fr } } }
+expectedFailures:
+    cells:
+        ref: "#5574"
+        reason: "a document in a document with a lang is refused, and one with none is drawn as a span"
+        fails:
+            - 'after the load: renders d: markedLang'
+            - 'after the load: renders a: a <span> has no markedLang'
+            - 'after the load: renders b: an error has no markedLang'
+            - 'after the load: renders c: a <span> has no markedLang'
+            - 'after the load: renders e: an error has no markedLang'
+            - 'after the load: renders f: it does not resolve (notFound)'
+            - 'after the load: renders g: it does not resolve (notFound)'
+            - 'after the load: unexpected error cells-unsupported at "<document name=\"b\" lang=\"de\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<document name=\"e\" lang=\"de\"><document name=\"f\"/><document name=\"g\" lang=\"fr\"/></document>"'
+            - 'after step 1 (load): renders d: markedLang'
+            - 'after step 1 (load): renders a: an error has no markedLang'
+            - 'after step 1 (load): renders b: an error has no markedLang'
+            - 'after step 1 (load): unexpected error cells-unsupported at "<document name=\"a\" lang=\"es-MX\"/>"'
+            - 'after step 1 (load): unexpected error cells-unsupported at "<document name=\"b\" lang=\"fr\"/>"'
+```
+
+```yaml case
+name: a document in a document that writes English, in one with no language, isn't marked
+doenetML: <document name="d"><document name="a" lang="en"/></document>
+expect: { renders: { a: { markedLang: null } } }
+expectedFailures:
+    cells:
+        ref: "#5574"
+        reason: "it is refused"
+        fails:
+            - 'after the load: renders a: an error has no markedLang'
+            - 'after the load: unexpected error cells-unsupported at "<document name=\"a\" lang=\"en\"/>"'
+```
+
 ## Credit
 
 ### document.credit: a document holds the weighted credit of what is in it
@@ -107,6 +157,31 @@ steps:
 name: a document with nothing to weigh has credit 1
 doenetML: <document name="d"><p>[$d.creditAchieved]</p></document>
 expect: { shows: "[1]" }
+```
+
+```yaml case
+name: a problem of weight 0 counts for nothing in the document, beside answers and problems that weigh
+doenetML: |
+    <document name="d"><answer name="x">1</answer><answer weight="0">1</answer><problem><answer name="y">1</answer></problem><problem name="p0" weight="0"><answer name="b">1</answer></problem><problem><answer>1</answer></problem>
+    <p name="p">$d.creditAchieved $p0.creditAchieved</p></document>
+expect: { showsOf: [{ name: p, shows: "0 0" }] }
+steps:
+    - { do: typeMath, name: b, value: "1", expect: {} }
+    - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "0 1" }] } }
+    - { do: typeMath, name: x, value: "1", expect: {} }
+    - { do: submit, name: x, expect: { showsOf: [{ name: p, shows: "0.333 1" }] } }
+    - { do: typeMath, name: y, value: "1", expect: {} }
+    - { do: submit, name: y, expect: { showsOf: [{ name: p, shows: "0.667 1" }] } }
+```
+
+```yaml case
+name: the document's credit follows an answer beside a group and a setup its award reads from
+doenetML: |
+    <document name="d"><setup><math name="m1">x</math></setup><group><math name="m2">$m1</math></group><answer name="a"><award>$m2</award></answer><p name="p">$d.creditAchieved</p></document>
+expect: { showsOf: [{ name: p, shows: "0" }] }
+steps:
+    - { do: typeMath, name: a, value: x, expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "1" }] } }
 ```
 
 ## Content

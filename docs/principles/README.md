@@ -467,20 +467,48 @@ Write `fails` from the report:
 it, as a diagnostic's marks have, is written in single quotes, where a backslash is only itself. The
 runner refuses an expected failure with no `fails`, or one that isn't a list of non-empty text.
 
+### A name for what a graph draws
+
+A step's or a check's `name` is a path from the document's root: `P`, `sec.g`, `r[2].m`. What has no name is
+reached through the graph that draws it, by the kind it is drawn as and its place among those: `g/point[2]` is the
+second point drawn in the graph `g` (`drawnPaths.ts`). It serves an entry of a list, a `<collect>` or a `<sort>`, a point a
+button adds, and what a bare reference draws. In `renders`, write it in quotes: `"g/point[2]": { coords: [3, 4] }`.
+
+- **What is counted** is each element the graph is sent to draw, with a name or not, in document order, as `shows`
+  lists them (a `layer` changes nothing). What is in a `<group>`, a repeat, a chosen case, a list or a `<stickyGroup>` is
+  counted one by one, the group itself not. What is hidden isn't
+  counted, nor is an error box, nor what a drawn component has of its own: a polygon's vertices and their
+  handles, a point's label, the graph's axes and its description. A blank entry of a list of points is counted, on both
+  cores, though no mark is drawn; a reference in a graph that names nothing now (`$cc.P`, its case not chosen) is counted by the
+  cells core only, so name nothing after one in the same graph.
+- **A kind** is as `shows` lists it, not always the tag written: an `<endpoint>` and an `<equilibriumPoint>` are each a
+  `point`, a `<function>` a `curve`, a `<triangle>` a `triangle` ([`shows`](#shows)). Use only a kind both cores agree on: a
+  `<boolean>` written in a graph, for one, is a `text` on the JavaScript core and a `boolean` on the cells core.
+- **The graph** is named by a path of its own (`r[2].g/point[1]`), and must be drawn. What a graph in a graph draws is
+  counted by the inner graph's name.
+- **A place past the last** fails the check or the step, and says how many there are: `"g" draws 2 of kind point (it draws
+  point, polygon, point, text)`.
+- **An entry of a list** (a `<list>`, a `<pointList>`, a `<collect>` or a `<sort>`) is read and acted on so on both cores. By a
+  path (`l[2]`), only the cells core finds one (#3316).
+
+Use it only for what can't be named: a point that extends one of an object's points or
+vertices, with a name, is dragged as the object's own is.
+
 ### Steps
 
 | `do` | With | What a reader does |
 |---|---|---|
-| `typeMath` | `name`, `value` (text) | types `value` into the math input `name` and enters it |
-| `editMath` | `name`, `value` (text) | types `value` into the math input `name` and doesn't enter it: no Enter, and the input keeps focus |
+| `typeMath` | `name`, `value` (text), `box` (optional) | types `value` into the math input `name` and enters it; with `box`, into that box of the matrix input or the fraction input `name`, whose boxes have no names: `[row, column]`, from 1, or `numerator` or `denominator` (the step fails for a box that isn't drawn, and on such an input without `box`) |
+| `editMath` | `name`, `value` (text), `box` (optional) | types `value` into the math input `name`, or its `box`, as `typeMath` does, and doesn't enter it: no Enter, and the input keeps focus |
 | `typeText` | `name`, `value` (text), `beside` (optional) | types `value` into the text input `name` and enters it; with `beside`, into the box of the pretzel `name` beside the statement that shows `beside` (`beside: What is 1+1?`), read as a `shows` is, as the boxes have no names and the order of the problems is drawn at random (the step fails where no box, or more than one, is beside such a statement) |
 | `editText` | `name`, `value` (text) | types `value` into the text input `name` and doesn't enter it: no Enter, and the input keeps focus |
 | `setBoolean` | `name`, `value` (`true`, `false`) | checks or unchecks the boolean input `name` |
 | `slide` | `name`, `to` | moves the handle of the slider `name` to `to`, a number (or the text, in a slider of texts), and lets go; the slider goes to the nearest value it takes, and takes no text it doesn't hold |
 | `choose` | `name`, and `text` or `index` | chooses in the choice input `name`: the choice drawn with the text `text`, or drawn at the place `index`, from 1, in the order shown; with `selectMultiple`, a list of them, which is then every choice selected (`text: [cat, dog]`; `text: []` unchecks them all) |
-| `click` | `name` | clicks the button `name` (an `<updateValue>`, `<callAction>` or `<triggerSet>`), or the point, polygon (a `<triangle>`, a `<rectangle>`, a `<regularPolygon>`), line segment, polyline, line or circle `name`; or an `<equilibriumPoint>`, an `<equilibriumLine>` or an `<equilibriumCurve>`, which it switches between stable and not while it is `switchable`, the core refusing the switch otherwise (a click on a curve sets nothing else off: the step sends the switch alone) |
+| `click` | `name` | clicks the button `name` (an `<updateValue>`, `<callAction>` or `<triggerSet>`), or the point, polygon (a `<triangle>`, a `<rectangle>`, a `<regularPolygon>`), line segment, polyline, line or circle `name`; a text, number, label or image drawn as one to click (`clickable`: the step fails for one drawn plain, unless a check has failed before it); or an `<equilibriumPoint>`, an `<equilibriumLine>` or an `<equilibriumCurve>`, which it switches between stable and not while it is `switchable`, the core refusing the switch otherwise (a click on a curve sets nothing else off: the step sends the switch alone) |
 | `submit` | `name` | clicks the check-work button of the answer `name` (or of a `<pretzel>`, `<matching>` or `<cardSort>`, graded as one), or of the container `name` with section-wide check work, which submits every answer in it |
 | `drag` | `name`, `to`, `part` (optional), `path` (optional) | drags the object `name` and lets go: a point to `to`, `[x, y]`, and with `path`, `[[x1, y1], [x2, y2], …]`, in one drag that passes through those places on the way, from press to release (the moves each core's renderer sends while the pointer moves, transient on the JavaScript core; the step fails for a `path` on anything but a point; without `path`, each drag step is a drag of its own, sending only its end); a vector by its `part`, `head` (the default) or `tail` to `to`, `[x, y]`, or `whole`, by the arrow, until its tail and head are `to`, `[[x1, y1], [x2, y2]]` (the arrow moves rigidly: `to` must keep the displacement the vector is drawn with, or the step fails, unless a check has failed before it); a circle by its center to `to`, `[x, y]` (the points it passes through move with it, the whole circle as its center); a whole line or segment until its two points are `to`, `[[x1, y1], [x2, y2]]`; a whole ray until its endpoint and the point it goes through are `to`, the same way (no renderer drags either alone); a whole polygon (a `<triangle>`, a `<rectangle>`, a `<regularPolygon>`) or `<polyline>` until its vertices are `to`, every one (a whole line, segment, ray, polygon or polyline moves rigidly too: `to` must move each point drawn as it moves the first, or the step fails, unless a check has failed before it); with `part` a number, from 1, one vertex of a polygon or a polyline, or one endpoint of a segment, alone, to `to`, `[x, y]` (`part: 2`, the second; the step fails for a vertex past the last one drawn, unless a check has failed before it); a curve through points, which has no drag of the whole, by a `part`: a number, from 1, a point it goes through, to `to`, `[x, y]`, or a pair, `[2, 1]`, a control of that point, on the side of the previous point (1) or of the next (2), as `$c.controlVectors[2][1]`, until its control vector, from its point to its handle, is `to`, `[x, y]` (the step fails for a curve that isn't through points, a point past the last one, or a control drawn with no handle, unless a check has failed before it: see `handles` below); a cobweb by its last vertex, the one drawn with a handle, `part` its number, to `to`, `[x, y]` (the step fails for another vertex, unless a check has failed before it); an `<equilibriumPoint>` as a point and an `<equilibriumLine>` as a line (an `<equilibriumCurve>` isn't dragged by a step yet: the cells core's headless adapter passes no drag of one); what a graph places at an anchor (a text, a math, an `<m>` or another display math, a number, a label, an input, a button, an image) by its anchor to `to` |
+| `addRow`, `removeRow`, `addColumn`, `removeColumn` | `name` | presses that one of the matrix input `name`'s size controls, `r+`, `r-`, `c+` or `c-` (the step fails where a reader can't press it: an input hidden or in a graph, drawn with none, disabled, or with no more than one row, or column, to remove) |
 | `typeCell` | `name`, `cell`, `value` (text) | types `value` into the cell at `cell`, an address (`B3`, column letters then a row from 1), of the spreadsheet `name`, and leaves the cell: a cell a `<cell>` is written at or a place none fills; `value: ""` clears it. It edits one cell, as a reader typing does (not a paste over a range). The step fails, unless a check has failed before it, on what isn't a spreadsheet's grid drawn now, and on a cell outside the grid or in a hidden row or column, which no reader can reach. An edit the core refuses (a fixed cell or spreadsheet) leaves the cell as it was; the step itself doesn't fail, so the case checks what is drawn after it |
 | `navigate` | `name`, `to` | pans or zooms the graph `name` until its bounds are `to`, `[xMin, xMax, yMin, yMax]`, four finite numbers |
 | `open`, `close` | `name` | clicks the heading of the solution, hint or collapsible division `name` to open it, or to close it |
@@ -877,6 +905,11 @@ An `expect` has any of:
       `false` when not sent. A `<matrixInput>`'s and a `<fractionInput>`'s `boxesNamed`, whether
       each of its boxes is sent a name of its own (none blank, no two the same; the words aren't
       compared).
+    - The boxes of a `<matrixInput>` and a `<fractionInput>`, in the order drawn, row by row or the
+      numerator and the denominator: `boxCorrectness`, what each shows of a submission, read as an
+      input's `correctness` is (neither core colors a matrix input's: each is `none`); and
+      `boxWidths`, the least width of each, as a math input's `minWidth`. A matrix input's
+      `sizeControls`, whether the buttons that add and remove rows and columns are drawn.
     - A `<slider>` drawn outside a graph (`kind: slider`): only its `shortDescription`, read as an
       input's is.
     - A list item's (`kind: li`) `marker`, the text before it: `1.`, `b.`, `ii.` in an `<ol>`, by
@@ -985,6 +1018,26 @@ An `expect` has any of:
   inside a `<ref>`, nor a graph or a graphical object in one (its colors are its `style`'s): a
   check of one fails saying so. Which renderers read a style is one list in `textStyles.ts`,
   checked against the renderers' sources by `textStyles.test.ts`.
+
+  A few fields are read on their own (`drawnFields.ts`), and may be named beside a component's others, in a
+  graph or not:
+
+  | Field | Of | What it is |
+  |---|---|---|
+  | `clickable` | a text, a number, a label, an image | whether a click on it acts: an action names it, it isn't `fixed`, and there is something there to click. In a graph that is all. Elsewhere it is drawn as a button, unless the button would have no name (it is blank, or an image that is `decorative` or has no short description), or it is in a control or holds one (a link, a choice, an input's or a button's label, a title that a click opens), where it is drawn plain. A `click` step on one drawn plain fails, as a reader's click does nothing |
+  | `values` | anything drawn, a container or a value | each value drawn in it, in order, with a name or not (an entry of a list, what a reference draws): how it is set, `text`, or typeset `inline`, `display` (on a line of its own), `numbered` or `aligned` (rows). An entry written as a mapping checks the fields it names, `as`, `textColor`, `textColorDarkMode` and `clickable`: `p: { values: [text, { as: inline, textColor: red }] }`. A division's title is in it. What is in a graph, an input, an answer or a picture isn't listed, nor a figure's caption |
+  | `link` | a `<ref>` | where it leads: a web address; `#` and the name of a component (`#pl:2` for the second entry of the list `pl`); `doenet:`, another activity's id and what follows it |
+  | `markerAt` | an `<li>`, a section or a problem drawn as a list's item | where its number or bullet is: `firstLine`, on its first line of text, or `top`, at the top of the block it starts with |
+  | `inputsDrawn` | an `<m>`, `<me>`, `<men>`, `<md>`, `<mdn>` | how many inputs are drawn as boxes in the math |
+  | `columnWidths` | a spreadsheet (with `kind: spreadsheet` or not) | the width written for each column, `200px` or `30%`, `null` for none, to the last that has one |
+  | `controls` | a graph | the controls beside it that `addControls` asks for, in the order drawn, each its object's kind and the parts it moves, in lowercase: `point both`, `circle centerandradius` |
+  | `page` | a `<paginatorControls>` | the page it says it is on and of how many: `[1, 3]` |
+  | `canBeClosed` | a solution | whether a click on its open heading closes it |
+  | `markedLang` | a `<document>` | the language it is marked as being in, where that isn't the language around it; else `null` |
+  | `imageId` | an image | the id of the uploaded file it draws, `null` for an image from elsewhere |
+  | `foundOn` | an error's box, by the name of the tag in error | the lines it says its error is on, the first and the last: `[2, 2]` |
+  | `fillPattern`, `fillPatternOpacity` | a filled shape, an angle, a region | `solid`, or the pattern drawn over its fill (`none` for a shape not filled), and how opaque the pattern is; only in a graph |
+  | `buttonColor` | an `<updateValue>`, a `<callAction>`, a `<triggerSet>` | the color its button is filled with, the same in the light and the dark theme |
 
   A check that says `kind: spreadsheet` reads what a `<spreadsheet>` draws, its grid as a reader
   sees it (`spreadsheets.ts`, beside `graphics.ts`): on both cores a grid (Handsontable) with
@@ -1192,7 +1245,7 @@ The rendered document as one line of text, in document order:
 - A `<graph>` shows as `[graph: ` the kinds of what it draws, in document order, `]`:
   `[graph: point, point, circle]`, with no coordinates, labels or styles (those are `renders`'
   part), and `[graph:]` when it draws nothing. What is hidden is left out; a list the JavaScript
-  core sends as one element lists its items. A kind is the name of the element a core draws,
+  core sends as one element lists its items, and a `<stickyGroup>` what is in it. A kind is the name of the element a core draws,
   but for what the point's renderer draws: a `<point>`, an `<endpoint>` and an
   `<equilibriumPoint>` are each a `point` on both cores, and an `<equilibriumLine>` a `line` and an
   `<equilibriumCurve>` a `curve`, for the same reason. A `<curve>` and a `<function>` are each

@@ -12,8 +12,8 @@ particular to a parabola.
 
 A result reads as the principle cases do: `shows` is what the document shows, `showsOf` what one
 paragraph of it shows; a reference check is a reference's exact `value`, written at the end of the
-document without changing it. A parabola has no `renders` description yet, and the cores list it
-differently among a graph's kinds (Open items), so the cases read its values, not how it is drawn.
+document without changing it. A graph draws a parabola as a curve (`kind: curve` in `renders`); most cases
+read its values, not how it is drawn.
 
 ## Defining a parabola
 
@@ -111,7 +111,8 @@ expectedFailures:
 
 **Statement.** `vertex` is the parabola's vertex. With no `through`, `a` is 1; with one point of
 `through`, `a` is what takes the parabola through it. A point of `through` at the vertex counts as
-no point, as two points at one place count as one (parabola.through).
+no point, as two points at one place count as one (parabola.through). Where `a` is 0, as
+through three points on a line, there is no vertex, so it is a blank (VALUES-2.3).
 
 ```yaml case
 name: a vertex, and a vertex with a point
@@ -132,6 +133,19 @@ expect:
         - { ref: $v.vertex, value: "(1,2)" }
         - { ref: $vt.vertex, value: "(1,2)" }
         - { ref: $vt.a, value: 0.5 }
+```
+
+```yaml case
+name: three points on a line make a parabola with no vertex, so its vertex is a blank
+principle: [parabola.vertex, VALUES-2.3]
+doenetML: <setup><parabola name="p" through="(1,1) (2,2) (3,3)"/></setup><p>$p.a|$p.vertex</p>
+expect: { shows: "0|(＿, ＿)" }
+expectedFailures:
+    cells:
+        ref: "#5871"
+        reason: "NaN, not a blank"
+        fails:
+            - "after the load: shows"
 ```
 
 ### parabola.blank: a parabola made from a blank point is a blank
@@ -823,9 +837,5 @@ expectedFailures:
 
 ## Open items
 
-- **The vertex and the equation where `a` is 0, or from a blank point**: not stated. Where `a` is 0
-  (three points on a line), the JavaScript core gives the vertex `(＿, ＿)`, the cells core
-  `(NaN, NaN)`; from a blank point the cells core gives the equation `y = ＿ x^{2} + ＿ x + ＿`. Points
-  no parabola passes through are decided (parabola.no-parabola).
-- **What a graph lists it as**: not stated. In `shows`, the JavaScript core lists a parabola among
-  a graph's kinds as `parabola`, the cells core as `curve`.
+- **The equation where `a` is 0, or from a blank point**: not stated. From a blank point the cells core
+  gives `y = ＿ x^{2} + ＿ x + ＿`. Points no parabola passes through are decided (parabola.no-parabola).

@@ -321,6 +321,38 @@ expectedFailures:
 ```
 
 ```yaml case
+name: displayDigits of 0, and a displayDecimals of -infinity or below 0, beside each other
+# Pinning: no principle says what 0 or fewer significant digits are. Both cores round by the other setting, and
+# show every digit where it isn't a number.
+doenetML: |
+    <mathInput name="d" prefill="3"/><mathInput name="e" prefill="3"/>
+    <p name="p"><number displayDigits="$d" displayDecimals="$e">35203423.02352343201</number></p>
+expect:
+    showsOf: [{ name: p, shows: "35203423.024" }]
+    diagnostics: [{ level: info, marks: 'displayDigits="$d"' }, { level: info, marks: 'displayDecimals="$e"' }]
+steps:
+    - { do: typeMath, name: e, value: "-infinity", expect: { showsOf: [{ name: p, shows: "35200000" }] } }
+    - { do: typeMath, name: d, value: "0", expect: { showsOf: [{ name: p, shows: "35203423.023523435" }] } }
+    - { do: typeMath, name: e, value: "-10", expect: { showsOf: [{ name: p, shows: "0" }] } }
+    - { do: typeMath, name: d, value: "1", expect: { showsOf: [{ name: p, shows: "40000000" }] } }
+    - { do: typeMath, name: d, value: "-3", expect: { showsOf: [{ name: p, shows: "0" }] } }
+    - { do: typeMath, name: e, value: "-3", expect: { showsOf: [{ name: p, shows: "35203000" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "displayDigits=\"$d\""'
+            - 'no info at "displayDecimals=\"$e\""'
+    cells:
+        ref: "#3494"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "displayDigits=\"$d\""'
+            - 'no info at "displayDecimals=\"$e\""'
+```
+
+```yaml case
 name: a setting from an input that isn't a number, with no other, rounds by default, with an info
 doenetML: |
     <number name="n">35203423.02352343201</number>
@@ -374,17 +406,23 @@ expect: { shows: "0.000000000007|0.000000000007|7 * 10^(-12)" }
 
 **Statement.** A number is shown as text unless `renderAsMath` is written: then it is typeset as a
 math is, with the same digits. `$n.renderAsMath` is whether it is (PROPERTIES-2.1), `false` by
-default. How the number is typeset isn't checked yet (a format feature, `how a value is typeset`):
-`shows` reads the same digits either way.
+default.
 
 ```yaml case
-name: renderAsMath is a property
-doenetML: <p><number name="a" renderAsMath>pi</number>|<number name="b">pi</number></p>
+name: renderAsMath is a property, and typesets the number
+doenetML: <p name="p"><number name="a" renderAsMath>pi</number>|<number name="b">pi</number></p>
 expect:
     shows: "3.14|3.14"
+    renders: { p: { values: [inline, text] } }
     references:
         - { ref: $a.renderAsMath, value: true }
         - { ref: $b.renderAsMath, value: false }
+expectedFailures:
+    cells:
+        ref: "#5812"
+        reason: "it is drawn as text"
+        fails:
+            - 'after the load: renders p: values'
 ```
 
 ## Properties

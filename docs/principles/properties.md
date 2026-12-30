@@ -207,6 +207,27 @@ expectedFailures:
             - "after the load: shows"
 ```
 
+```yaml case
+name: a reference is drawn in its source's color and typeset as it is, and one to its value isn't
+doenetML: |
+    <number name="n" renderAsMath styleNumber="2">5</number><math name="m" renderMode="display" styleNumber="2">x</math>
+    <p name="p">$n $n.value $m $m.value</p>
+expect:
+    renders:
+        p:
+            values:
+                - { as: inline, textColor: "#D4042D" }
+                - { as: text, textColor: black }
+                - { as: display, textColor: "#D4042D" }
+                - { as: inline, textColor: black }
+expectedFailures:
+    cells:
+        ref: "#5812"
+        reason: "a number with renderAsMath is drawn as text"
+        fails:
+            - 'after the load: renders p: values'
+```
+
 ### PROPERTIES-1.2: a change to `$x.prop` changes x
 
 **Rule.** A value written to `$x.prop`, from an input bound to it or by a drag, changes x so that
@@ -1078,6 +1099,34 @@ steps:
     - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: q, shows: "(3, 4) | (7, 8) | (3, 4)" }, { name: r, shows: "4 | 8 | 4" }] } }
     - { do: typeMath, name: n, value: "3", expect: { showsOf: [{ name: q, shows: "(-3, 4) | ＿ | (5, 6)" }, { name: r, shows: "＿ | ＿ | ＿" }] } }
     - { do: typeMath, name: n, value: "4", expect: { showsOf: [{ name: q, shows: "＿ | ＿ | ＿" }, { name: r, shows: "＿ | ＿ | ＿" }] } }
+```
+
+```yaml case
+name: a value typed for a point's entry name changes that coordinate, through an extend too, and one past the point's dimension is an error
+doenetML: |
+    <point name="P">(1,2)</point><point name="Q" extend="$P"/><mathInput name="a" bindValueTo="$Q.x1"/><mathInput name="b" bindValueTo="$P.x2"/><p name="p">$P [$P.x3]</p>
+expect:
+    showsOf: [{ name: p, shows: "(1, 2) [⟦⟧]" }]
+    diagnostics: [{ level: warning, marks: $Q.x1 }, { level: warning, marks: $P.x2 }, { level: error, marks: $P.x3 }]
+steps:
+    - { do: typeMath, name: a, value: "5", expect: { showsOf: [{ name: p, shows: "(5, 2) [⟦⟧]" }] } }
+    - { do: typeMath, name: b, value: "7", expect: { showsOf: [{ name: p, shows: "(5, 7) [⟦⟧]" }] } }
+expectedFailures:
+    js:
+        ref: "#3446, #2674"
+        reason: "an entry name is read with no warning, and one that names nothing with no error"
+        fails:
+            - "p shows"
+            - 'no warning at "$Q.x1"'
+            - 'no warning at "$P.x2"'
+            - 'no error at "$P.x3"'
+    cells:
+        ref: "#2674"
+        reason: "an entry name that names nothing is no error, only the warning that it is an old name"
+        fails:
+            - "p shows"
+            - 'no error at "$P.x3"'
+            - 'unexpected warning cells-entry-name at "$P.x3"'
 ```
 
 ### PROPERTIES-2.1: a property with an attribute's name is the attribute's value
