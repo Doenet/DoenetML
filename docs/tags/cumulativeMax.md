@@ -83,6 +83,24 @@ expect: { shows: "3.14, 3.14|4, 5" }
 ```
 
 ```yaml case
+principle: VALUES-2.3
+name: a blank among numbers makes the entries it is in blank
+doenetML: <mathInput name="mi"/><setup><list name="l" type="number">2 $mi 3</list></setup><p><cumulativeMax>$l</cumulativeMax></p>
+expect: { shows: "[] 2, ＿, ＿" }
+expectedFailures:
+    js:
+        ref: "#3210"
+        reason: "NaN, not a blank"
+        fails:
+            - 'after the load: shows'
+    cells:
+        ref: "#5709"
+        reason: "NaN, not a blank"
+        fails:
+            - 'after the load: shows'
+```
+
+```yaml case
 name: no items gives no entries
 doenetML: <p>a<cumulativeMax/>b</p>
 expect: { shows: "ab" }
