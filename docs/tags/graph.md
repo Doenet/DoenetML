@@ -1285,18 +1285,18 @@ steps:
 **Statement.** `displayXAxis` and `displayYAxis` also take a word: `positiveOnly` draws only the
 half of the axis from the origin toward the positive numbers, and `negativeOnly` only the half
 toward the negative numbers. `full` is the same as `true` and `none` the same as `false`. The word
-is read in any case, and may come from a reference, which it follows (ATTRIBUTES-1.2). The
+is read in any case. A reference is read by its type and followed, as in every attribute that takes
+words, and `true` or `false` (ATTRIBUTES-1.2, ATTRIBUTES-1.4). The
 property is still a boolean, whether any of the axis is drawn, so half of an axis is `true`. A
 change that turns off an axis drawn in half replaces the word, so turned on again it is drawn in
 full; one that turns on an axis already drawn in half leaves it so.
 
-A word or a text the attribute can't use is read as if the attribute weren't written, so the whole
-axis is drawn. Another word written there (`foo`) is an error at the attribute, and an empty
-attribute a warning at it (ATTRIBUTES-1.1, DIAGNOSTICS-2.8). A reference to a text that is none of
-the four words is a warning at the attribute, or, when the text can change, an info there, at load
-(DIAGNOSTICS-2.2, DIAGNOSTICS-2.9). A choice input that always holds one of the words gives no
-info. A text that says `true` or `false` is none of the four words, as a text isn't read as a
-boolean (VALUES-1.4); `displayXAxis="$t = true"` tests it.
+What the attribute can't use is read as if the attribute weren't written, so the whole axis is drawn:
+another word written there (`foo`), an error at the attribute; an empty attribute, a warning at it
+(ATTRIBUTES-1.1, DIAGNOSTICS-2.8); and a reference to a text that is none of the four words, to a
+number or a point, or to an empty `<group>`, with the diagnostic ATTRIBUTES-1.4 gives. A choice input
+that always holds one of the words gives no info (DIAGNOSTICS-2.9). `displayXAxis="$t = true"` tests a
+text that says `true`.
 
 ```yaml case
 name: half of an axis, and the words for all of it and none of it
@@ -1759,13 +1759,14 @@ expectedFailures:
 `medium`; `dense` is denser; `none` or `false` draws none. The keyword is read without case
 (ATTRIBUTES-1.1). Two numbers, `grid="1 2"`, draw grid lines that far apart across and up; a
 number may be any math (`pi/2`), and the two may be separated by a comma, as any list of two
-(LISTS-1.6). It may come from a reference to a boolean, or to a text that is one of the keywords or two numbers, and
-follows it (ATTRIBUTES-1.2). A copy of a graph has its grid (INHERITANCE-1.7). A value that is
+(LISTS-1.6). A reference is read by its type, and followed: a boolean stands for `medium` or `none`, and
+a text is one of the three words, so not `true`, `false` or two numbers (ATTRIBUTES-1.2,
+ATTRIBUTES-1.4). A copy of a graph has its grid (INHERITANCE-1.7). A value written there that is
 none of these (`foo`, one number, a spacing that isn't positive) is an error at the attribute, and
-the graph is drawn with no grid, as if it weren't written (ATTRIBUTES-1.1, DIAGNOSTICS-2.8). From a
-reference, it is a warning at the attribute when the value can't change (DIAGNOSTICS-2.2), and
-otherwise an info there, at load, and no grid is drawn while the value can't be used
-(DIAGNOSTICS-2.9). An empty `grid=""` is read as not written, with a warning at it
+the graph is drawn with no grid, as if it weren't written (ATTRIBUTES-1.1, DIAGNOSTICS-2.8). A text
+that is none of the words, or a spacing from a value that can't be used, is a warning at the attribute
+when the value can't change (DIAGNOSTICS-2.2), and otherwise an info there, at load, and no grid is
+drawn while the value can't be used (DIAGNOSTICS-2.9). An empty `grid=""` is read as not written, with a warning at it
 (DIAGNOSTICS-2.8).
 
 PreFigure (`renderer="prefigure"`) leaves out a grid whose spacing is too fine for the graph's
@@ -2026,20 +2027,30 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a grid follows a boolean, or a text that is true, false or none, and spaces stay inside a spacing beside a comma
-principle: [ATTRIBUTES-1.2, LISTS-1.6]
+name: a grid follows a boolean, or a text that is one of its words, not true, false or two numbers, and spaces stay inside a spacing beside a comma
+principle: [ATTRIBUTES-1.4, LISTS-1.6]
 doenetML: <booleanInput name="b"/><graph name="g" grid="$b"/><textInput name="t" prefill="true"/><graph name="h" grid="$t"/><graph name="k" grid="pi / 2, 1"/>
-expect: { renders: { g: { grid: none }, h: { grid: medium }, k: { grid: [1.5707963267948966, 1] } }, diagnostics: [{ level: info, marks: 'grid="$t"' }] }
+expect: { renders: { g: { grid: none }, h: { grid: none }, k: { grid: [1.5707963267948966, 1] } }, diagnostics: [{ level: info, marks: 'grid="$t"' }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { renders: { g: { grid: medium } } } }
+    - { do: typeText, name: t, value: "medium", expect: { renders: { h: { grid: medium } } } }
     - { do: typeText, name: t, value: "false", expect: { renders: { h: { grid: none } } } }
+    - { do: typeText, name: t, value: "1 2", expect: { renders: { h: { grid: none } } } }
+    - { do: typeText, name: t, value: "dense", expect: { renders: { h: { grid: dense } } } }
     - { do: typeText, name: t, value: "none", expect: { renders: { h: { grid: none } } } }
 expectedFailures:
     js:
-        ref: "#3949"
-        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        ref: "#5711, #3949"
+        reason: "a text of true is read as true, and there is no info at load"
         fails:
+            - "after the load: renders h: grid"
             - 'no info at "grid=\"$t\""'
+            - 'after step 4 (typeText): unexpected info doenet-w0119 at "<graph name=\"h\" grid=\"$t\"/>"'
+    cells:
+        ref: "#5711"
+        reason: "a text of true is read as true"
+        fails:
+            - "after the load: renders h: grid"
 ```
 
 ```yaml case

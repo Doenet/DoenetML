@@ -3791,19 +3791,19 @@ doenetML: <select name="cc"><option><text name="x">a</text></option><option><mat
 expect:
     diagnostics:
         - { level: error, marks: $cc.x, code: doenet-e0094 }
-        - { level: error, marks: grid="$P", code: doenet-w0106 }
+        - { level: error, marks: $P }
 expectedFailures:
     js:
         ref: "#3072"
-        reason: "a grid from a reference to a point is a warning (w0106), not an error"
+        reason: "a grid from a reference to a point is a warning at the attribute (w0106), not an error at the reference"
         fails:
-            - 'after the load: no error at "grid=\"$P\""'
+            - 'after the load: no error at "$P"'
             - 'after the load: unexpected warning doenet-w0106 at "grid=\"$P\""'
     cells:
         ref: "#3072"
         reason: "the reference in error boxes the graph (CHOICES-1.5) before its settings are read, so the grid isn't reported"
         fails:
-            - 'after the load: no error at "grid=\"$P\""'
+            - 'after the load: no error at "$P"'
 ```
 
 ```yaml case
@@ -6470,7 +6470,8 @@ expectedFailures:
 - **An attribute that takes one value, written empty**, is read as not written, with a warning at
   it (#3250). One that reads a number is written empty when it holds only spaces, as spaces around a
   number don't count (ATTRIBUTES-1.1); so is a boolean one, such as `isResponse=" "` (decided on
-  #3250). One written with no value isn't empty: it is the boolean `true`, an error where the attribute
+  #3250). So is one whose whole value is a reference to what holds nothing, such as an empty `<group>`
+  (VALUES-1.7). One written with no value isn't empty: it is the boolean `true`, an error where the attribute
   gives `true` no meaning (ATTRIBUTES-1.1). An empty `name`, and an empty `for` on a repeat, are
   errors: a component's name and a repeat's items can't be nothing.
 - **An attribute ignored in deference to another** is a warning at the ignored one: one that

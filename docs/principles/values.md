@@ -1062,6 +1062,11 @@ its place, as an entry of a list, an item of a `for`, and a component of a group
 A tag made from a `<group>` or a `<conditionalContent>` that holds nothing is a blank, with an info,
 since a tag needs one component.
 
+An attribute that takes one value, given a reference to a `<group>` or a `<conditionalContent>` that
+holds nothing as the whole of it (`xMin="$e"`), is as if it were written empty: read as not written,
+with a warning at the attribute (DIAGNOSTICS-2.8), or, where it may hold something later, an info
+there, at load (DIAGNOSTICS-2.2). It is so for every such attribute.
+
 Whether a `<group>` or a case holds one component is decided at load, so a `<conditionalContent>`
 that could show something counts there also while it shows nothing.
 
@@ -1072,6 +1077,7 @@ that could show something counts there also while it shows nothing.
 | `<group name="e"/><p><repeat for="1 $e 2" valueName="v">[$v]</repeat></p>` | shows `[1], [2]` |
 | `<setup><group name="g"><group/><math>7</math></group></setup><math extend="$g"/>` | shows `7` |
 | `<setup><group name="h"><group/><group/></group></setup><math extend="$h"/>` | shows `＿`, with an info at the `<math>` |
+| `<group name="e"/><number displayDigits="$e">1.23456</number>` | shows `1.23`, a warning at `displayDigits="$e"` |
 | `<booleanInput name="b"/><setup><group name="g"><conditionalContent><case condition="$b"><math>5</math></case></conditionalContent><math>7</math></group></setup><math extend="$g"/>` | an error at the `<math>`, whatever `b` is: the group holds two components |
 
 **Exceptions.** A tag of one component made from a list or a repeat is an error at load, however
@@ -1083,12 +1089,13 @@ as a list with entries is, so the count of responses doesn't change as the list 
 **Why.** Nothing has no place to keep. A blank stands for a value the author or a reader still has
 to give, so what comes after it must not move when it is given.
 
-**Related.** VALUES-1.2, LISTS-2.4, LISTS-2.5, REPEATS-2.1, PLACEMENT-1.2.
+**Related.** VALUES-1.2, LISTS-2.4, LISTS-2.5, REPEATS-2.1, PLACEMENT-1.2, ATTRIBUTES-1.4,
+DIAGNOSTICS-2.8.
 
 **Status.** Known violations: #5009 (both cores: what holds nothing, or is in error, is counted among
 what a group holds), #5253 (the cells core: a `<conditionalContent>` with no case shown is a blank
 item of a `for`), #5663 (the JavaScript core: an empty list in a `<considerAsResponses>` is no
-response).
+response), #5716 (both cores: an attribute that refers to an empty `<group>`).
 
 **Cases.**
 
