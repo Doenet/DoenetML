@@ -332,9 +332,10 @@ export async function createJavascriptHeadlessCore({
      * the list what is sent to that index
      * (`RendererInstructionBuilder.rendererIdxForListEntry`).
      *
-     * The core ignores an action on an index that is neither or on an entry
-     * it no longer draws, and one that an entry doesn't have, so each is an
-     * error here.
+     * An index that is neither, or of an entry that isn't drawn, whose
+     * renderer could send nothing, is an error, and so is an action the
+     * entry doesn't have, which the core would ignore: one no component of
+     * its type has, or one its list doesn't take (a `<sequence>` takes none).
      */
     function actionTarget(componentIdx: number, actionName: string): string {
         const builder = core.rendererInstructionBuilder;
@@ -351,7 +352,10 @@ export async function createJavascriptHeadlessCore({
             );
         }
         const entryType = entry.list.constructor.listEntryComponentType;
-        if (!listEntryActionNames(entryType).includes(actionName)) {
+        if (
+            !listEntryActionNames(entryType).includes(actionName) ||
+            !entry.list.actions?.[actionName]
+        ) {
             throw noAction(entryType, actionName);
         }
         return entryType;

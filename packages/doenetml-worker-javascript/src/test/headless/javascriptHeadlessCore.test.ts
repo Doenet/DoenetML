@@ -486,13 +486,13 @@ describe("JavaScript headless core @group4", () => {
     describe("an action on an entry of a list", () => {
         type Core = Awaited<ReturnType<typeof create>>;
 
-        /** The index the renderer of each point drawn has, in order. */
-        async function drawnPoints(core: Core) {
+        /** The index the renderer of each point (or `name`) drawn has, in order. */
+        async function drawnEntries(core: Core, name = "point") {
             const { children, elements } = await core.getFlatDast();
             const points: number[] = [];
             const visit = (child: any) => {
                 const element: any = elements[child?.id ?? child];
-                if (element?.name === "point") points.push(element.data.id);
+                if (element?.name === name) points.push(element.data.id);
                 element?.children?.forEach(visit);
             };
             children.forEach(visit);
@@ -517,7 +517,7 @@ describe("JavaScript headless core @group4", () => {
     <graph><list type="point" name="l"><point>(1,2)</point> <point>(3,4)</point></list></graph>
     <number name="x">$l[2].x</number><number name="n">0</number>
     <updateValue triggerWhenObjectsClicked="$l[2]" target="$n" newValue="$n+1" />`);
-                const points = await drawnPoints(core);
+                const points = await drawnEntries(core);
                 expect(points).toHaveLength(2);
                 const { refusedChanges } = await core.dispatchAction({
                     componentIdx: points[1],
@@ -539,6 +539,24 @@ describe("JavaScript headless core @group4", () => {
         );
 
         it(
+            "is refused where the entry's list doesn't take it",
+            { tags: ["internal"] },
+            async () => {
+                const core = await create(
+                    `<graph><sequence length="2" /></graph>`,
+                );
+                const [componentIdx] = await drawnEntries(core, "number");
+                await expect(
+                    core.dispatchAction({
+                        componentIdx,
+                        actionName: "numberClicked",
+                    }),
+                ).rejects.toThrow('has no action "numberClicked"');
+                await core.terminate();
+            },
+        );
+
+        it(
             "is refused where the entry has no such action or isn't drawn",
             { tags: ["internal"] },
             async () => {
@@ -550,7 +568,7 @@ describe("JavaScript headless core @group4", () => {
     </list></graph>
     <number name="x">$l[4].x</number>
     <updateValue name="b" target="$k" newValue="1" />`);
-                const points = await drawnPoints(core);
+                const points = await drawnEntries(core);
                 expect(points).toHaveLength(4);
                 const act = (componentIdx: number, actionName: string) =>
                     core.dispatchAction({
@@ -581,7 +599,7 @@ describe("JavaScript headless core @group4", () => {
                     componentIdx: b.component.componentIdx,
                     actionName: "updateValue",
                 });
-                expect(await drawnPoints(core)).toEqual(points.slice(0, 2));
+                expect(await drawnEntries(core)).toEqual(points.slice(0, 2));
                 await expect(act(points[2], "movePoint")).rejects.toThrow(
                     "entry 3 of a list, which isn't drawn",
                 );
