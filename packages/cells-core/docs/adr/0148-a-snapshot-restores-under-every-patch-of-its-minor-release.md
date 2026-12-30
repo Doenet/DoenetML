@@ -2,7 +2,9 @@
 
 Status: accepted 2026-12-30. Every decision is the maintainer's, made in
 the core-API discussion of 2026-12-29 and 2026-12-30. Migration steps 1
-and 3 are done; step 2 is not yet; see Migration. It supersedes ADR 0017's step 6 ("State
+and 3 are done; step 2's checks are `tests/release_contract.rs`, against
+`tests/release-baseline.json`, run with every test, and how release
+versions are set is open; see Migration. It supersedes ADR 0017's step 6 ("State
 never crosses core releases") and corrects ADR 0017's statement that an
 answer's credit is derived. It leaves the rest of ADR 0017 as it is:
 what a *document edit* may change, starting values included, is not
@@ -212,7 +214,14 @@ None.
    `build.rs` keeps the full id in the snapshot.
 2. **The checks.** The cross-release signature test and the session
    restore test of step 5, against a pinned previous release, in CI for
-   release branches.
+   release branches. Done as `tests/release_contract.rs`: the pinned
+   release is `tests/release-baseline.json` (each corpus document's
+   source, input signature, and the snapshots of three generated sessions
+   with what each lets a student change), recorded anew with
+   `RELEASE_BASELINE=1` when a release is cut. It runs with every test.
+   A session's own state can rule an input out (an iteration it removed, a
+   graph it collapsed), so "every input stays usable" is checked as: what
+   took a change restored under the recorded release takes one now.
 3. **The documents.** ADR 0017's status names this ADR for step 6 and for
    credit. `api.md`'s Snapshots section, and the `save_state` comment in
    `cells-wasm/src/lib.rs` (which still says "differs from its default"),
