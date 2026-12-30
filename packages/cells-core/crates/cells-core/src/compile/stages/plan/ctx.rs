@@ -8625,6 +8625,23 @@ impl<'a> PlanCtx<'_, 'a> {
         self.info_at_attribute_of(node, attr, code, message, args);
     }
 
+    /// [`Self::error_at_attribute`] about node `node`'s attribute: a member
+    /// the element plans, as a point plans its constraints (ADR 0080).
+    pub(crate) fn error_at_attribute_of(
+        &mut self,
+        node: NodeId,
+        attr: &str,
+        code: &'static str,
+        message: &str,
+        args: &[(&'static str, String)],
+    ) {
+        let mut d = Diagnostic::warning(code, Some(node), message.into());
+        d.kind = crate::diagnostics::Kind::Error;
+        d.args = crate::diagnostics::texts(args.to_vec());
+        d.attribute = Some(attr.to_string());
+        self.p.ar.report(d);
+    }
+
     /// A warning about node `node`, at its attribute `attr` or the whole
     /// of it with none: a member the element plans, as a curve plans its
     /// functions (#5193).
@@ -8704,6 +8721,21 @@ impl<'a> PlanCtx<'_, 'a> {
         let scope = rd.own_row(self.t, self.e).name_scope;
         let a = rd.dast.attr(node, name)?;
         rd.fixed_text(self.t, scope, rd.dast.attr_children(a))
+    }
+
+    /// [`Self::attr_fixed_text`] of node `node`'s attribute `name`, a
+    /// member the element plans (a point's constraint), with whether it is
+    /// written as literal text there.
+    pub(crate) fn attr_fixed_text_of(&self, node: NodeId, name: &str) -> Option<(String, bool)> {
+        let rd = &self.p.rd;
+        if node == NodeId::NONE {
+            return None;
+        }
+        let scope = rd.own_row(self.t, self.e).name_scope;
+        let a = rd.dast.attr(node, name)?;
+        let kids = rd.dast.attr_children(a);
+        let literal = kids.iter().all(|&n| rd.dast.kind(n) == NodeKind::Text);
+        Some((rd.fixed_text(self.t, scope, kids)?, literal))
     }
 
     /// Whether the element's attribute `name`, as written, reads an input

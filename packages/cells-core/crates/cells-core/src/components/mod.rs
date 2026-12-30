@@ -3809,7 +3809,9 @@ mod tests {
         // mode, in a copy too (#5501).
         // `inner_quotient` removed: a fraction input's value is
         // `SymKind::FractionOf` of its boxes, which writes each (#4905).
-        const PLAN_CTX_METHODS: usize = 368;
+        // `attr_fixed_text_of`, `error_at_attribute_of`: a point's
+        // constraint's negative threshold (#5605).
+        const PLAN_CTX_METHODS: usize = 370;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

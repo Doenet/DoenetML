@@ -10690,13 +10690,6 @@ expectedFailures:
             - "after the load: p shows"
             - 'after the load: no error at "threshold=\"-0.25\""'
             - 'after the load: no error at "threshold=\"-0.125\""'
-    cells:
-        ref: "#5605"
-        reason: "no error, and the threshold isn't read as not written"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "threshold=\"-0.25\""'
-            - 'after the load: no error at "threshold=\"-0.125\""'
 ```
 
 ```yaml case
@@ -10714,12 +10707,6 @@ expect:
         - { level: error, marks: 'threshold="-0.25"' }
 expectedFailures:
     js:
-        ref: "#5605"
-        reason: "no error, and the threshold isn't read as not written"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "threshold=\"-0.25\""'
-    cells:
         ref: "#5605"
         reason: "no error, and the threshold isn't read as not written"
         fails:
@@ -10753,14 +10740,6 @@ expectedFailures:
             - 'after the load: no error at "xThreshold=\"-0.25\""'
             - 'after the load: no error at "yThreshold=\"-0.0625\""'
             - 'after the load: no error at "zThreshold=\"-0.0625\""'
-    cells:
-        ref: "#5605"
-        reason: "no error, and the threshold isn't read as not written"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "xThreshold=\"-0.25\""'
-            - 'after the load: no error at "yThreshold=\"-0.0625\""'
-            - 'after the load: no error at "zThreshold=\"-0.0625\""'
 ```
 
 ```yaml case
@@ -10778,13 +10757,6 @@ expect:
         - { level: error, marks: 'threshold="-0.25"' }
 expectedFailures:
     js:
-        ref: "#5605"
-        reason: "no error, and the threshold isn't read as not written"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "threshold=\"-0.0625\""'
-            - 'after the load: no error at "threshold=\"-0.25\""'
-    cells:
         ref: "#5605"
         reason: "no error, and the threshold isn't read as not written"
         fails:
@@ -10812,12 +10784,6 @@ expectedFailures:
         fails:
             - 'no error at "threshold=\"-0.25\""'
             - "after step 1 (drag): p shows"
-    cells:
-        ref: "#5605"
-        reason: "no error, and the threshold isn't read as not written"
-        fails:
-            - 'no error at "threshold=\"-0.25\""'
-            - "after step 1 (drag): p shows"
 ```
 
 ```yaml case
@@ -10834,12 +10800,6 @@ steps:
     - { do: drag, name: R, part: 2, to: [5.02, -4.98], expect: { showsOf: [{ name: p, shows: "(-5,-5), (5,-5), (5,5), (-5,5)" }] } }
 expectedFailures:
     js:
-        ref: "#5605"
-        reason: "no error, and the threshold isn't read as not written"
-        fails:
-            - 'no error at "angleThreshold=\"-0.7\""'
-            - "after step 2 (drag): p shows"
-    cells:
         ref: "#5605"
         reason: "no error, and the threshold isn't read as not written"
         fails:
@@ -10862,12 +10822,6 @@ steps:
     - { do: drag, name: a, part: 2, to: [4, 2.625], expect: { showsOf: [{ name: p, shows: "(4,0), (4,2.63) false" }] } }
 expectedFailures:
     js:
-        ref: "#5605"
-        reason: "no error, and the threshold isn't read as not written"
-        fails:
-            - 'no error at "attractThreshold=\"-0.25\""'
-            - "after step 1 (drag): p shows"
-    cells:
         ref: "#5605"
         reason: "no error, and the threshold isn't read as not written"
         fails:
@@ -10897,12 +10851,6 @@ expectedFailures:
         fails:
             - 'no info at "threshold=\"$n\""'
             - "after step 1 (typeMath): p shows"
-    cells:
-        ref: "#5605, #5180"
-        reason: "no info at load, and a negative threshold isn't read as not written"
-        fails:
-            - 'no info at "threshold=\"$n\""'
-            - "after step 1 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -10923,12 +10871,6 @@ steps:
 expectedFailures:
     js:
         ref: "#5605, #3949"
-        reason: "no info at load, and a negative threshold isn't read as not written"
-        fails:
-            - 'no info at "threshold=\"$n\""'
-            - "after step 1 (typeMath): p shows"
-    cells:
-        ref: "#5605, #5180"
         reason: "no info at load, and a negative threshold isn't read as not written"
         fails:
             - 'no info at "threshold=\"$n\""'
@@ -10957,11 +10899,6 @@ expectedFailures:
         fails:
             - 'no info at "xThreshold=\"$n\""'
             - "after step 1 (typeMath): p shows"
-    cells:
-        ref: "#5605, #5180"
-        reason: "no info at load, and a negative threshold isn't read as not written"
-        fails:
-            - "after step 1 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -10982,12 +10919,6 @@ steps:
 expectedFailures:
     js:
         ref: "#5605, #3949"
-        reason: "no info at load, and a negative threshold isn't read as not written"
-        fails:
-            - 'no info at "threshold=\"$n\""'
-            - "after step 1 (typeMath): p shows"
-    cells:
-        ref: "#5605, #5180"
         reason: "no info at load, and a negative threshold isn't read as not written"
         fails:
             - 'no info at "threshold=\"$n\""'
@@ -11015,12 +10946,6 @@ expectedFailures:
         fails:
             - 'no info at "threshold=\"$n\""'
             - "after step 3 (drag): p shows"
-    cells:
-        ref: "#5605, #5180"
-        reason: "no info at load, and a negative threshold isn't read as not written"
-        fails:
-            - 'no info at "threshold=\"$n\""'
-            - "after step 3 (drag): p shows"
 ```
 
 ```yaml case
@@ -11043,11 +10968,6 @@ expectedFailures:
         reason: "no info at load, and a negative threshold isn't read as not written"
         fails:
             - 'no info at "attractThreshold=\"$n\""'
-            - "after step 2 (typeMath): p shows"
-    cells:
-        ref: "#5605"
-        reason: "a negative threshold isn't read as not written"
-        fails:
             - "after step 2 (typeMath): p shows"
 ```
 
@@ -11081,7 +11001,6 @@ expectedFailures:
         ref: "#5620, #5180"
         reason: "a blank threshold attracts from any distance, and there is no info at load"
         fails:
-            - 'no info at "threshold=\"$n\""'
             - "after step 1 (typeMath): p shows"
             - "after step 2 (reload): p shows"
 ```
@@ -11110,11 +11029,6 @@ expectedFailures:
         fails:
             - 'no info at "threshold=\"$n\""'
             - "after step 1 (typeMath): p shows"
-    cells:
-        ref: "#5180"
-        reason: "no info at load"
-        fails:
-            - 'no info at "threshold=\"$n\""'
 ```
 
 ```yaml case
@@ -11173,11 +11087,6 @@ expectedFailures:
         fails:
             - 'no info at "xThreshold=\"$n\""'
             - 'no info at "zThreshold=\"$n\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load"
-        fails:
-            - 'no info at "zThreshold=\"$n\""'
 ```
 
 ```yaml case
@@ -11204,11 +11113,6 @@ expectedFailures:
         fails:
             - 'no info at "threshold=\"$n\""'
             - "after step 1 (typeMath): p shows"
-    cells:
-        ref: "#5180"
-        reason: "no info at load"
-        fails:
-            - 'no info at "threshold=\"$n\""'
 ```
 
 ```yaml case
@@ -11236,7 +11140,6 @@ expectedFailures:
         ref: "#5694, #5180"
         reason: "a blank threshold attracts from any distance, and there is no info at load"
         fails:
-            - 'no info at "threshold=\"$n\""'
             - "after step 1 (drag): p shows"
             - "after step 2 (drag): p shows"
             - "after step 3 (typeMath): p shows"
@@ -11259,11 +11162,6 @@ steps:
 expectedFailures:
     js:
         ref: "#3949"
-        reason: "no info at load"
-        fails:
-            - 'no info at "angleThreshold=\"$n\""'
-    cells:
-        ref: "#5180"
         reason: "no info at load"
         fails:
             - 'no info at "angleThreshold=\"$n\""'
@@ -11323,7 +11221,6 @@ expectedFailures:
         reason: "a blank threshold attracts from any distance, and there is no info at load"
         fails:
             - "after the load: p shows"
-            - 'no info at "threshold=\"$n\""'
             - "after step 1 (drag): p shows"
 ```
 
@@ -11494,13 +11391,6 @@ expectedFailures:
             - "after the load: p shows"
             - 'after the load: no warning at "threshold=\"$n\""'
             - 'after the load: no warning at "xThreshold=\"$n\""'
-    cells:
-        ref: "#5605"
-        reason: "no warning, and the threshold isn't read as not written"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no warning at "threshold=\"$n\""'
-            - 'after the load: no warning at "xThreshold=\"$n\""'
 ```
 
 ```yaml case
@@ -11527,15 +11417,6 @@ expect:
         - { level: error, marks: 'attractThreshold="-0.25"' }
 expectedFailures:
     js:
-        ref: "#5605"
-        reason: "no error, and the property is the negative value"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "threshold=\"-0.25\""'
-            - 'after the load: no error at "xThreshold=\"-0.25\""'
-            - 'after the load: no error at "angleThreshold=\"-0.7\""'
-            - 'after the load: no error at "attractThreshold=\"-0.25\""'
-    cells:
         ref: "#5605"
         reason: "no error, and the property is the negative value"
         fails:
@@ -11581,18 +11462,6 @@ expectedFailures:
             - "after step 4 (typeMath): mw shows"
             - "after step 5 (typeMath): p shows"
             - "after step 5 (typeMath): mg shows"
-    cells:
-        ref: "#5605"
-        reason: "the negative value is taken"
-        fails:
-            - "after step 2 (typeMath): p shows"
-            - "after step 2 (typeMath): mc shows"
-            - "after step 3 (typeMath): p shows"
-            - "after step 3 (typeMath): md shows"
-            - "after step 4 (typeMath): p shows"
-            - "after step 4 (typeMath): mw shows"
-            - "after step 5 (typeMath): p shows"
-            - "after step 5 (typeMath): mg shows"
 ```
 
 ```yaml case
@@ -11617,14 +11486,6 @@ expectedFailures:
         reason: "the entry is an internal error"
         fails:
             - 'after step 1 (typeMath): Error: The core refused the action "updateValue": Invalid inverse definition of threshold'
-    cells:
-        ref: "#5605"
-        reason: "the negative value is taken"
-        fails:
-            - "after step 1 (typeMath): p shows"
-            - "after step 1 (typeMath): ma shows"
-            - "after step 2 (typeMath): p shows"
-            - "after step 2 (typeMath): ms shows"
 ```
 
 ```yaml case
