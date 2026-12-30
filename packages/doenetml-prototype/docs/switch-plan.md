@@ -109,7 +109,7 @@ with its hold on state reports until the reader gives that work up
 ### `DoenetEditor`'s props
 
 The prototype's `DoenetEditor` (`src/doenet-editor.tsx`) is
-`@doenet/doenetml`'s editor with the prototype's `DoenetML` as its
+`@doenet/doenetml-editor`'s editor with the prototype's `DoenetML` as its
 viewer, so it takes every prop and the ref of the current one but
 `viewerComponent`; `test/exports.test.ts` checks the names, and
 `test/viewer-props.test.ts` that `DoenetML` takes everything the editor
@@ -153,12 +153,12 @@ yet, all of it `@doenet/standalone`'s own machinery rather than the
 viewer's:
 
 - (Done.) `renderDoenetEditorToContainer` draws `DoenetEditor`, the
-  legacy editor around the prototype's viewer, and returns its handle,
+  shared editor around the prototype's viewer, and returns its handle,
   whose calls wait for the editor as `@doenet/standalone`'s do. The editor
   is a chunk of its own (`standalone/editor.tsx`), with its stylesheet
   (`editor-styles.css`) beside the bundle, both loaded when an editor is
   first drawn, so a page that only shows documents loads neither
-  `@doenet/doenetml` nor its CSS. The bundle is now an ES module with
+  the editor nor its CSS. The bundle is now an ES module with
   chunks (an IIFE can't split), which hosts load as
   `<script type="module">`, as they load `@doenet/standalone`.
 - Coordinated mode (`coordinator.js`, the parent-page boot queue and the

@@ -49,9 +49,13 @@ const editorDist = path.dirname(require.resolve("@doenet/doenetml-editor"));
 
 /** Point a declaration file's `@doenet/doenetml-editor` imports at the copy. */
 function useCopiedEditorTypes(filePath: string, content: string) {
+    // `dist`, or `build:dev`'s `dist-dev`.
+    const [outDir] = path
+        .relative(import.meta.dirname, filePath)
+        .split(path.sep);
     const fromFile = path.relative(
         path.dirname(filePath),
-        path.join(import.meta.dirname, "dist", EDITOR_TYPES_DIR),
+        path.join(import.meta.dirname, outDir, EDITOR_TYPES_DIR),
     );
     const dir = fromFile.split(path.sep).join("/");
     const prefix = dir.startsWith(".") ? dir : `./${dir}`;
@@ -149,8 +153,8 @@ export default defineConfig(({ mode }) => {
                     // same page to share (src/i18n.ts).
                     i18n: "./src/i18n.ts",
                     // Click-to-navigate between the source and the
-                    // rendering, for another viewer in the editor (the
-                    // prototype's) to do as `DocViewer` does
+                    // rendering, for another viewer in the editor to
+                    // do as `DocViewer` does
                     // (src/source-navigation.ts).
                     "source-navigation": "./src/source-navigation.ts",
                     // MathJax's output kept out of the tab order, for

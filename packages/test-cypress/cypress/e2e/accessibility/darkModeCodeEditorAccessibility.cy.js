@@ -137,7 +137,7 @@ describe("codeEditor dark-mode accessibility", { tags: ["@group5"] }, () => {
         // check the canvas color the dark theme actually paints. That is
         // `canvasBackground()` in the codemirror package, `var(--canvas,
         // #121212)`, and `--canvas` is `#121212` under `[data-theme="dark"]`
-        // in `packages/doenetml-editor/src/styles/DoenetML.css`.
+        // in `packages/doenetml-editor/src/styles/viewer.css`.
         cy.get(".doenet-viewer .cm-editor").should(
             "have.css",
             "background-color",

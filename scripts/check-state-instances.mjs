@@ -102,7 +102,7 @@ for (const { name: bundle, dir, only = () => true, prototype } of BUNDLES) {
               (file) =>
                   /\.[cm]?js$/.test(file) &&
                   // A worker is a realm of its own.
-                  !file.startsWith("doenetml-worker") &&
+                  !file.startsWith("doenetml-worker/") &&
                   only(file),
           )
         : [];

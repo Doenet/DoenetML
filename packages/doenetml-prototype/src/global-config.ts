@@ -6,8 +6,7 @@ if (typeof window === "undefined") {
 /**
  * The keys of the page-wide `window.doenetGlobalConfig` that the prototype
  * reads. The object is shared: `@doenet/doenetml` keeps its own keys on it
- * (`packages/doenetml/src/global-config.ts`), and the editor the prototype
- * runs inside comes from that package, so both modules evaluate on one page.
+ * (`packages/doenetml/src/global-config.ts`), and a page may load both.
  */
 type SharedGlobalConfig = {
     doenetWorkerUrl?: string;
