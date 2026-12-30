@@ -218,6 +218,14 @@ export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
             renderer: "svg",
         });
         board.options.text.display = "internal";
+        // An object's label is drawn in the board's SVG, on JSXGraph's
+        // layer for texts: painted last, it is over an image or a filled
+        // shape of any `layer` (graph.painting-order).
+        const { svgRoot, layer } = board.renderer as unknown as {
+            svgRoot: SVGElement;
+            layer: SVGElement[];
+        };
+        svgRoot.appendChild(layer[LAYER_OFFSETS.overText]);
 
         board.on("boundingbox", () => {
             // A resize of the canvas is not the reader's pan or zoom.

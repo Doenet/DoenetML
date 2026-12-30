@@ -200,6 +200,24 @@ test("an image of a larger layer is drawn over what is on a smaller", async () =
     expect(await layerOf(`layer="1"`)).toBe(11);
 });
 
+test.each([
+    `<image layer="1" anchor="(1,2)" source="https://doenet.org/a.png" decorative />`,
+    `<polygon layer="3" filled vertices="(0,0) (4,0) (0,4)" />`,
+])("an object's label is painted over %s", async (over) => {
+    const [text] = (
+        await drawn(`<point>(1,2)<label>name</label></point>${over}`, "text")
+    ).filter((t) => t.plaintext === "name");
+    const svg = text.rendNode.ownerSVGElement as SVGElement;
+    const covering = [...svg.querySelectorAll("image, polygon")];
+    expect(covering.length).toBeGreaterThan(0);
+    for (const shape of covering) {
+        expect(
+            shape.compareDocumentPosition(text.rendNode) &
+                Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+    }
+});
+
 // A text written after it would otherwise cover it and take its presses.
 test.each([
     `<textInput anchor="(1,2)"/>`,
