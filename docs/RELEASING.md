@@ -123,11 +123,13 @@ Guards that run before anything is published, and what they mean if they fail:
 An alpha, beta or release candidate of the next version, such as `0.8.0-alpha.1`.
 The steps are those of a stable release, with these differences:
 
-1. **Put Changesets in prerelease mode first**, in a PR: run
-   `npx changeset pre enter alpha`, and set every package of the fixed group to
-   `X.Y.0-alpha.0` in the same commit. Changesets numbers prereleases from 0, so
-   the version PR then makes `alpha.1`, and `alpha.2` after that release.
-   `npx changeset pre exit` leads to the stable `X.Y.0`.
+1. **Put Changesets in prerelease mode first**, in a PR. In one commit:
+   - run `npx changeset pre enter alpha`;
+   - set every package of the fixed group to `X.Y.0-alpha.0`;
+   - run `npm install --package-lock-only`.
+
+   Changesets numbers prereleases from 0, so the version PR then makes
+   `alpha.1`, and `alpha.2` after that release.
 2. **Mark the GitHub Release as a pre-release.**
 3. **The dist-tag comes from the version.** `release-channel.mjs` turns
    `0.8.0-alpha.1` into `alpha`, and accepts only `alpha`, `beta` and `rc`.
@@ -139,6 +141,26 @@ The steps are those of a stable release, with these differences:
 
 Tell testers to pin the exact version. `@0.8` matches no prerelease, and
 `^0.8.0-alpha.1` also matches dev builds.
+
+In prerelease mode `changeset version` reads the version of every workspace
+package, private ones included, and crashes on one that isn't a version, such as
+`*` ("Cannot read properties of null (reading 'prerelease')"). A package that
+needs no version of its own takes `0.0.0`.
+
+### Leaving prerelease mode
+
+1. In one PR, run `npx changeset pre exit` and empty the `ignore` list in
+   `.changeset/config.json`.
+2. Check that the version PR makes the stable `X.Y.0` and doesn't touch
+   `packages/prefigure`, and merge it.
+3. Put `@doenet/prefigure` back in `ignore`.
+
+The `ignore` step works around a bug in Changesets 2: on leaving prerelease mode
+it gives a patch release to every package it otherwise skips. An ignored
+`@doenet/prefigure` would go up a version, and `publish-prefigure.yml` publishes
+any new version that reaches `main`. A package with no version at all would get
+`null`, so give each one a version. Changesets 3 has the fix
+(`@changesets/assemble-release-plan` 7.1.0).
 
 ## Backporting to the maintenance line
 
