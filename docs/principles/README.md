@@ -467,6 +467,24 @@ Write `fails` from the report:
 it, as a diagnostic's marks have, is written in single quotes, where a backslash is only itself. The
 runner refuses an expected failure with no `fails`, or one that isn't a list of non-empty text.
 
+### A name for what a graph draws
+
+A step's or a check's `name` is a path from the document's root: `P`, `sec.g`, `r[2].m`. What has no name is
+reached through the graph that draws it, by the kind it is drawn as and its place among those: `g/point[2]` is the
+second point drawn in the graph `g` (`drawnPaths.ts`). It serves an entry of a list, a `<collect>` or a `<sort>`, a point a
+button adds, and what a bare reference draws. In `renders`, write it in quotes: `"g/point[2]": { coords: [3, 4] }`.
+
+- **What is counted** is each element the graph is sent to draw, in the order drawn, with a name or not. What is hidden isn't
+  counted, nor is an error box, nor what a drawn component has of its own: a polygon's vertices and their
+  handles, a point's label, the graph's axes.
+- **A place past the last** fails the check or the step, and says how many there are: `"g" draws 2 of kind point (it draws
+  point, polygon, point, text)`.
+- **An action on an entry of a list** (a `<list>`, a `<pointList>`, a `<collect>` or a `<sort>`) isn't taken by the JavaScript core's
+  headless adapter (#3316), so a step on one is an expected failure there. What the entry renders is read on both cores.
+
+Use it only for what can't be named: a point that extends one of an object's points or
+vertices, with a name, is dragged as the object's own is.
+
 ### Steps
 
 | `do` | With | What a reader does |

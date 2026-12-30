@@ -91,6 +91,7 @@ import {
 } from "./statisticsTables";
 import { TABLE_KINDS, describeTableLike, tableDifferences } from "./tables";
 import { splitTextStyle, textStyleFailures } from "./textStyles";
+import { resolveName } from "./drawnPaths";
 import {
     expectedDiagnostics,
     type Case,
@@ -1065,12 +1066,9 @@ async function check(
     if (expectation.showsOf !== undefined) {
         const flatDast = await core.getFlatDast();
         for (const s of expectation.showsOf) {
-            const path = s.name.startsWith("$") ? s.name.slice(1) : s.name;
-            const resolved = await core.resolvePath(path);
-            if (resolved.status !== "resolved") {
-                failures.push(
-                    `${when}: showsOf ${s.name}: it does not resolve (${resolved.status})`,
-                );
+            const resolved = await resolveName(core, s.name);
+            if (resolved.status === "failed") {
+                failures.push(`${when}: showsOf ${s.name}: ${resolved.why}`);
                 continue;
             }
             const got = showsOf(flatDast, resolved.component.componentIdx);
@@ -1092,12 +1090,9 @@ async function check(
     if (expectation.renders !== undefined) {
         const flatDast = await core.getFlatDast();
         for (const [name, checked] of Object.entries(expectation.renders)) {
-            const path = name.startsWith("$") ? name.slice(1) : name;
-            const resolved = await core.resolvePath(path);
-            if (resolved.status !== "resolved") {
-                failures.push(
-                    `${when}: renders ${name}: it does not resolve (${resolved.status})`,
-                );
+            const resolved = await resolveName(core, name);
+            if (resolved.status === "failed") {
+                failures.push(`${when}: renders ${name}: ${resolved.why}`);
                 continue;
             }
             const idx = resolved.component.componentIdx;
@@ -1421,16 +1416,32 @@ function firstDifference(
     return null;
 }
 
-/** The component a step names, from the document's root. */
+/** The component a step names, from the document's root, or among what a
+ * graph draws (`g/point[2]`, `./drawnPaths.ts`). */
 async function resolve(
     core: HeadlessCore,
     name: string,
 ): Promise<{ componentIdx: number; componentType: string }> {
-    const resolved = await core.resolvePath(name);
-    if (resolved.status !== "resolved") {
-        throw Error(`"${name}" does not resolve: ${resolved.status}`);
+    if (!name.includes("/")) {
+        const resolved = await core.resolvePath(name);
+        if (resolved.status !== "resolved") {
+            throw Error(`"${name}" does not resolve: ${resolved.status}`);
+        }
+        return resolved.component;
     }
-    return resolved.component;
+    const drawn = await resolveName(core, name);
+    if (drawn.status === "failed") throw Error(`"${name}": ${drawn.why}`);
+    const { component, graphIdx } = drawn;
+    // The cells core takes an action on a component it has given out, by a
+    // path or as a child, as this one is given out by the graph. An entry of a
+    // list is no component on the JavaScript core (#3316), and is no child
+    // there: the action itself then says so.
+    if (graphIdx !== undefined) {
+        await reachByChildren(core, graphIdx, component.componentIdx).catch(
+            () => undefined,
+        );
+    }
+    return component;
 }
 
 /** Throws unless `to` is where a reader's drag of the whole vector
