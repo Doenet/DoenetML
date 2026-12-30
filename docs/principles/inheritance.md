@@ -4336,10 +4336,21 @@ name: a label's colors and its description follow its styleNumber, from an input
 doenetML: |
     <setup><styleDefinition styleNumber="2" textColor="green"/><styleDefinition styleNumber="3" textColor="red" backgroundColor="blue"/></setup><mathInput name="sn" prefill="1"/>
     <setup><label name="a">one</label><label name="b" styleNumber="2">two: <m>x^3</m></label><label name="c" styleNumber="$sn">three</label></setup>
-    <p name="p">$b.textColor|$b.textStyleDescription|$c.backgroundColor</p><p name="q">$c.textColor|$c.textStyleDescription</p><graph><label name="gb" extend="$b"/><label name="gc" extend="$c"/></graph>
-expect: { showsOf: [{ name: p, shows: "green|green|none" }], renders: { gb: { textColor: green } } }
+    <p name="p">$a.textColor $a.backgroundColor $a.textStyleDescription|$b.textColor|$b.textStyleDescription|$c.backgroundColor</p><p name="q">$c.textColor|$c.textStyleDescription</p><graph><label name="gb" extend="$b"/><label name="gc" extend="$c"/></graph>
+expect: { showsOf: [{ name: p, shows: "black none black|green|green|none" }], renders: { gb: { textColor: green } }, diagnostics: [{ level: info, marks: styleNumber="$sn" }] }
 steps:
-    - { do: typeMath, name: sn, value: "3", expect: { showsOf: [{ name: p, shows: "green|green|blue" }, { name: q, shows: "red|red with a blue background" }], renders: { gc: { textColor: red } } } }
+    - { do: typeMath, name: sn, value: "3", expect: { showsOf: [{ name: p, shows: "black none black|green|green|blue" }, { name: q, shows: "red|red with a blue background" }], renders: { gc: { textColor: red } } } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave the style number unusable, and nothing says so at load"
+        fails:
+            - 'no info at "styleNumber=\"$sn\""'
+    cells:
+        ref: "#2983"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "styleNumber=\"$sn\""'
 ```
 
 ### INHERITANCE-2.3: generated values are fixed by default
@@ -7733,26 +7744,30 @@ expectedFailures:
 
 ```yaml case
 principle: [INHERITANCE-1.9, INTERACTION-1.2]
-name: a change to a label that holds its text in markup lands in the markup
+name: a change to a label that holds its text in markup lands in the markup, inside the quotes of a q
 doenetML: |
     <textInput name="a"><label><em>Hello</em></label></textInput><textInput name="b"><label><q><em>Hi</em></q></label></textInput>
-    <p name="p">$a.label|$b.label</p><updateValue name="ua" target="$a.label" newValue="Bye" type="text"/><textInput name="tb" bindValueTo="$a.label"/>
+    <p name="p">$a.label|$b.label</p><updateValue name="ua" target="$a.label" newValue="Bye" type="text"/><updateValue name="ub" target="$b.label" newValue='"Ho"' type="text"/><textInput name="tb" bindValueTo="$a.label"/>
 expect: { showsOf: [{ name: p, shows: "Hello|“Hi”" }] }
 steps:
     - { do: click, name: ua, expect: { showsOf: [{ name: p, shows: "Bye|“Hi”" }], renders: { a: { label: Bye } } } }
     - { do: typeText, name: tb, value: Yes, expect: { showsOf: [{ name: p, shows: "Yes|“Hi”" }] } }
-    - { do: reload, expect: { showsOf: [{ name: p, shows: "Yes|“Hi”" }] } }
+    - { do: click, name: ub, expect: { showsOf: [{ name: p, shows: "Yes|“Ho”" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "Yes|“Ho”" }] } }
 expectedFailures:
     cells:
         ref: "#5791"
         reason: "the change is refused"
         fails:
+            - 'unexpected warning doenet-w0223 at "<updateValue name=\"ub\" target=\"$b.label\" newValue=''\"Ho\"'' type=\"text\"/>"'
             - "after step 1 (click): p shows"
             - "after step 1 (click): renders a: label"
             - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"ua\" target=\"$a.label\" newValue=\"Bye\" type=\"text\"/>"'
             - "after step 2 (typeText): p shows"
             - 'after step 2 (typeText): unexpected info doenet-w0223 at "<updateValue name=\"ua\" target=\"$a.label\" newValue=\"Bye\" type=\"text\"/>"'
-            - "after step 3 (reload): p shows"
+            - "after step 3 (click): p shows"
+            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"ua\" target=\"$a.label\" newValue=\"Bye\" type=\"text\"/>"'
+            - "after step 4 (reload): p shows"
 ```
 
 ```yaml case

@@ -525,7 +525,8 @@ parameter may take: CHOICES-2.6. What "can change by a reader" means is DIAGNOST
 **Status.** Known violations: #2578, #5339 (the JavaScript core: a selection that reads the value of a
 repeat over a `<selectFromSequence>` of one value is an error), #5345 (the cells core: no error for
 some parameters that read what a reader can change), #5346 (the cells core: an error where a
-parameter reads the value of a repeat over a written list, or a number a point outside a graph reads).
+parameter reads the value of a repeat over a written list, or a number a point outside a graph reads),
+#5805 (the cells core: an option's `selectWeight` written as a reference is an error).
 
 **Cases.**
 

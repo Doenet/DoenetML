@@ -969,15 +969,23 @@ principle: [list.max-number, REFERENCES-1.5]
 name: a maxNumber from an input, written on an extend, is followed over its source's from another input
 doenetML: |
     <mathInput name="m" prefill="2"/><mathInput name="k" prefill="4"/><p name="p"><list name="l" maxNumber="$m">1 2 3 4 5</list>|<list extend="$l" maxNumber="$k"/></p>
-expect: { showsOf: [{ name: p, shows: "1, 2|1, 2, 3, 4" }] }
+expect: { showsOf: [{ name: p, shows: "1, 2|1, 2, 3, 4" }], diagnostics: [{ level: info, marks: 'maxNumber="$m"' }, { level: info, marks: 'maxNumber="$k"' }] }
 steps:
     - { do: typeMath, name: k, value: "1", expect: { showsOf: [{ name: p, shows: "1, 2|1" }] } }
     - { do: typeMath, name: m, value: "5", expect: { showsOf: [{ name: p, shows: "1, 2, 3, 4, 5|1" }] } }
     - { do: typeMath, name: k, value: "3", expect: { showsOf: [{ name: p, shows: "1, 2, 3, 4, 5|1, 2, 3" }] } }
 expectedFailures:
     js:
-        ref: "#4282"
-        reason: "the extend's larger maxNumber is ignored"
+        ref: "#4282, #4306"
+        reason: "the extend's larger maxNumber is ignored, and no info where a reader could leave a maxNumber blank"
         fails:
             - "after the load: p shows"
+            - 'no info at "maxNumber=\"$m\""'
+            - 'no info at "maxNumber=\"$k\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "maxNumber=\"$m\""'
+            - 'no info at "maxNumber=\"$k\""'
 ```

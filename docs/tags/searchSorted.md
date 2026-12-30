@@ -190,11 +190,22 @@ expect: { shows: "C|1, 2, 4|4|B|7" }
 name: there are as many places as there are targets, as their number changes, none too
 doenetML: |
     <mathInput name="n" prefill="2"/><setup><sequence name="t" length="$n"/></setup><p name="p">[<searchSorted name="s" target="$t">1 2 3</searchSorted>] $s.numItems</p>
-expect: { showsOf: [{ name: p, shows: "[1, 2] 2" }] }
+expect: { showsOf: [{ name: p, shows: "[1, 2] 2" }], diagnostics: [{ level: info, marks: 'length="$n"' }] }
 steps:
     - { do: typeMath, name: n, value: "4", expect: { showsOf: [{ name: p, shows: "[1, 2, 3, 4] 4" }] } }
     - { do: typeMath, name: n, value: "0", expect: { showsOf: [{ name: p, shows: "[] 0" }] } }
     - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: p, shows: "[1] 1" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```
 
 ### searchSorted.unsorted: items not in ascending order give 0, unless `allowUnsorted`

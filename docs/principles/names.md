@@ -4158,6 +4158,37 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "1, 2|2|3|1, 2|3|1, 2" }] }
 ```
 
+```yaml case
+name: an option's selectWeight reads a number, the number of a section before the select, and, for a select's one option, the number of a section after it
+principle: [CHOICES-2.1, CHOICES-2.10, PROPERTIES-2.2]
+variants: [1, 2, 3]
+doenetML: |
+    <setup><number name="z">0</number></setup><section/><section name="s"/>
+    <p name="p"><select><option selectWeight="$z"><text>a</text></option><option selectWeight="$s.ownNumber"><text>b</text></option></select></p>
+    <group><select><option selectWeight="$t.ownNumber"><section/></option></select></group><section name="t"/><p name="q">$t.ownNumber</p>
+expect:
+    showsOf: [{ name: p, shows: b }, { name: q, shows: "4" }]
+    diagnostics:
+        - { level: info, marks: <select><option selectWeight="$z"><text>a</text></option><option selectWeight="$s.ownNumber"><text>b</text></option></select> }
+        - { level: info, marks: <select><option selectWeight="$t.ownNumber"><section/></option></select> }
+expectedFailures:
+    js:
+        ref: "#3929"
+        reason: "the info is given once per document: the second select has none"
+        fails:
+            - 'no info at "<select><option selectWeight=\"$t.ownNumber\"><section/></option></select>"'
+    cells:
+        ref: "#5805"
+        reason: "a selectWeight by reference is an error at the select, which selects nothing"
+        fails:
+            - "p shows"
+            - "q shows"
+            - 'no info at "<select><option selectWeight=\"$z\"><text>a</text></option><option selectWeight=\"$s.ownNumber\"><text>b</text></option></select>"'
+            - 'no info at "<select><option selectWeight=\"$t.ownNumber\"><section/></option></select>"'
+            - 'unexpected error cells-banned at "<select><option selectWeight=\"$z\"><text>a</text></option><option selectWeight=\"$s.ownNumber\"><text>b</text></option></select>"'
+            - 'unexpected error cells-banned at "<select><option selectWeight=\"$t.ownNumber\"><section/></option></select>"'
+```
+
 ---
 
 ```yaml case

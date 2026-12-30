@@ -7008,15 +7008,6 @@ expectedFailures:
             - 'after step 4 (typeText): p shows'
 ```
 
-```yaml case
-# Pinning: no principle says what an entry typed over a formula holding a blank does; both cores keep the formula.
-name: a formula holding a blank takes no entry, and the input snaps back
-doenetML: <setup><list name="e"/></setup><mathInput name="mi"><math name="m">($e) + x</math></mathInput><p name="p">$m</p>
-expect: { showsOf: [{ name: p, shows: "＿ + x" }], diagnostics: [{ level: info, marks: $e }] }
-steps:
-    - { do: typeMath, name: mi, value: y, expect: { showsOf: [{ name: p, shows: "＿ + x" }] } }
-```
-
 ### INTERACTION-2.2: what doesn't run backward snaps back
 
 **Rule.** A formula that isn't one changeable value through `+ − × ÷` by constants (`$n^2`,
@@ -7429,6 +7420,32 @@ expectedFailures:
             - 'after step 6 (typeMath): no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
             - 'after step 6 (typeMath): no warning at "<mathInput name=\"mu\" bindValueTo=\"$u\"/>"'
             - 'after step 6 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
+```
+
+```yaml case
+principle: [INTERACTION-1.1, LISTS-2.9]
+name: a formula with nothing in it that can change, one of a list with no items, takes no entry, with a warning at the binding
+doenetML: |
+    <setup><list name="e"/><math name="k">1</math><math name="n">$k + x</math></setup><mathInput name="mi"><math name="m">($e) + x</math></mathInput><mathInput name="free">$n</mathInput><p name="p">$m $k</p>
+expect:
+    showsOf: [{ name: p, shows: "＿ + x 1" }]
+    diagnostics:
+        - { level: info, marks: $e }
+        - { level: warning, marks: <mathInput name="mi"><math name="m">($e) + x</math></mathInput> }
+steps:
+    - { do: typeMath, name: mi, value: y, expect: { showsOf: [{ name: p, shows: "＿ + x 1" }] } }
+    - { do: typeMath, name: free, value: 3 + x, expect: { showsOf: [{ name: p, shows: "＿ + x 3" }] } }
+expectedFailures:
+    js:
+        ref: "#3178"
+        reason: "no warning at a binding that can never write"
+        fails:
+            - 'no warning at "<mathInput name=\"mi\"><math name=\"m\">($e) + x</math></mathInput>"'
+    cells:
+        ref: "#3178"
+        reason: "no warning at a binding that can never write, where a list has no items"
+        fails:
+            - 'no warning at "<mathInput name=\"mi\"><math name=\"m\">($e) + x</math></mathInput>"'
 ```
 
 ```yaml case

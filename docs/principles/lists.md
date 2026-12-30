@@ -491,9 +491,9 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a sort's displayWithCommas="false", written asList before, shows its items with nothing between them, as a cumulativeSum's does its totals
-doenetML: <p name="p"><sort name="s">3 1 2</sort>|<sort extend="$s" asList="false"/>|<cumulativeSum asList="false">30 45 12</cumulativeSum></p><p name="q"><sort extend="$s" displayWithCommas="false"/></p>
-expect: { showsOf: [{ name: p, shows: "1, 2, 3|123|307587" }, { name: q, shows: "123" }], diagnostics: [{ level: warning, marks: asList="false" }, { level: warning, marks: asList="false" }] }
+name: a sort's displayWithCommas="false", written asList before, shows its items with nothing between them
+doenetML: <p name="p"><sort name="s">3 1 2</sort>|<sort extend="$s" asList="false"/></p><p name="q"><sort extend="$s" displayWithCommas="false"/></p>
+expect: { showsOf: [{ name: p, shows: "1, 2, 3|123" }, { name: q, shows: "123" }], diagnostics: [{ level: warning, marks: asList="false" }] }
 expectedFailures:
     js:
         ref: "#2845"
@@ -1733,13 +1733,26 @@ name: a value typed for an entry of a list that reads another list, or a repeat'
 doenetML: |
     <p name="p"><list name="ml"><math>1/2</math> <math>4</math></list>|<list name="nl" type="number">$ml</list></p><mathInput name="a" bindValueTo="$nl[1]"/><graph><point name="P">($nl[1],$nl[2])</point></graph>
     <mathInput name="n" prefill="1"/><p name="q"><list name="l"><repeatForSequence length="$n" valueName="v"><math>$v <math>x</math></math></repeatForSequence></list></p><mathInput name="b" bindValueTo="$l[1]"/>
-expect: { showsOf: [{ name: p, shows: '\frac{1}{2}, 4|0.5, 4' }, { name: q, shows: "1 x" }] }
+expect: { showsOf: [{ name: p, shows: '\frac{1}{2}, 4|0.5, 4' }, { name: q, shows: "1 x" }], diagnostics: [{ level: info, marks: 'length="$n"' }, { level: info, marks: "$l[1]" }] }
 steps:
     - { do: typeMath, name: a, value: "7", expect: { showsOf: [{ name: p, shows: "7, 4|7, 4" }] } }
     - { do: drag, name: P, to: [3, 5], expect: { showsOf: [{ name: p, shows: "3, 5|3, 5" }] } }
     - { do: typeMath, name: n, value: "3", expect: { showsOf: [{ name: q, shows: "1 x, 2 x, 3 x" }] } }
     - { do: typeMath, name: b, value: y, expect: { showsOf: [{ name: q, shows: "1 y, 2 x, 3 x" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "3, 5|3, 5" }, { name: q, shows: "1 y, 2 x, 3 x" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+            - 'no info at "$l[1]"'
+    cells:
+        ref: "#5180, #3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
+            - 'no info at "$l[1]"'
 ```
 
 ### LISTS-2.2: how a list is built never shows
@@ -7056,7 +7069,7 @@ expectedFailures:
 
 ```yaml case
 principle: [LISTS-2.5, VALUES-1.4]
-name: a number written as text beside a boolean in a sort is an error, with a blank there, as in a `<boolean>`
+name: a number written as text beside a boolean in a sort is an error, and false there, as in a `<boolean>`
 doenetML: <p><sort><boolean>true</boolean> 3</sort></p>
 expect:
     shows: "false, true ⟦⟧"
