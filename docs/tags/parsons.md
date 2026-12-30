@@ -470,10 +470,18 @@ expectedFailures:
 name: rendered and asList on an anyOrder are unknown attributes, and its blocks stay in the problem
 doenetML: |
     <parsons name="p"><shortDescription>d</shortDescription><block>a</block><anyOrder rendered="false"><block>b</block><block>c</block></anyOrder><anyOrder asList="false"><block>d</block><block>e</block></anyOrder></parsons>
-    <p name="n">$p.numBlocksInSolution</p>
+    <p name="n">$p.numBlocks</p>
 expect:
     showsOf: [{ name: n, shows: "5" }]
     diagnostics: [{ level: error, marks: 'rendered="false"' }, { level: error, marks: 'asList="false"' }]
+expectedFailures:
+    js:
+        ref: "#5886"
+        reason: "an <anyOrder> is made as a <group>, so rendered takes its blocks out and asList is accepted"
+        fails:
+            - "after the load: n shows"
+            - 'after the load: no error at "rendered=\"false\""'
+            - 'after the load: no error at "asList=\"false\""'
 ```
 
 ```yaml case

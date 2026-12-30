@@ -10220,6 +10220,14 @@ expectedFailures:
             - 'no info at "$l2[2]"'
             - 'no info at "$l3[2]"'
             - 'no info at "$l5[2]"'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$l1[2]"'
+            - 'no info at "$l2[2]"'
+            - 'no info at "$l3[2]"'
+            - 'no info at "$l5[2]"'
 ```
 
 ```yaml case

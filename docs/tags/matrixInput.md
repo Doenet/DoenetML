@@ -791,6 +791,11 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "$f[2][1]"'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$f[2][1]"'
 ```
 
 ```yaml case

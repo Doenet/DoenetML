@@ -399,6 +399,11 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "displayDigits=\"$d\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "displayDigits=\"$d\""'
 ```
 
 ```yaml case
@@ -491,6 +496,11 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "y=\"$ic\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "y=\"$ic\""'
 ```
 
 ```yaml case
@@ -512,6 +522,12 @@ steps:
 expectedFailures:
     js:
         ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "x=\"$a\""'
+            - 'no info at "y=\"$b\""'
+    cells:
+        ref: "#3798"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "x=\"$a\""'
