@@ -730,10 +730,9 @@ doenetML: |
 expect: { renders: { "g/math[2]": { anchor: [5, 5] }, "h/text[1]": { anchor: [1, 3] }, "i/math[2]": { anchor: [5, 5] } } }
 expectedFailures:
     cells:
-        ref: "#5799, #5828"
-        reason: "a value read by a reference has no anchor"
+        ref: "#5799"
+        reason: "a sort's entry given by reference has no anchor of its source"
         fails:
-            - 'after the load: renders h/text[1]: anchor is [null,null], expected [1,3]'
             - 'after the load: renders g/math[2]: anchor is [0,0], expected [5,5]'
             - 'after the load: renders i/math[2]: anchor is [0,0], expected [5,5]'
 ```

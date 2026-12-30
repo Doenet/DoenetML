@@ -64,3 +64,17 @@ fn a_text_in_a_container_copied_into_a_graph_is_at_its_anchor() {
         ]
     );
 }
+
+/// What a collect in a graph finds is drawn at its anchor. (A sort's
+/// entries are its own, at the origin: #5799.)
+#[test]
+fn values_a_collect_draws_in_a_graph_are_at_their_anchors() {
+    let x = r#"<setup><section name="x"><math anchor="(4,4)">2</math><math name="k" anchor="(5,5)">1</math><text anchor="(1,3)">a</text></section></setup>"#;
+    assert_eq!(
+        anchors(
+            &format!(r#"{x}<graph><collect componentType="text" from="$x"/></graph>"#),
+            "text"
+        ),
+        [json!([1.0, 3.0])]
+    );
+}

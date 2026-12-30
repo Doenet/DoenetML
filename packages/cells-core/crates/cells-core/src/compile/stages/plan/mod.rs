@@ -122,6 +122,9 @@ struct Planning<'a> {
     /// planned (graph.anchor, INHERITANCE-2.4, #5828); found on the first
     /// anchor planned outside a graph.
     drawn_by_reference: Option<HashSet<(TemplateId, ElemId)>>,
+    /// What each collect in a graph collects from: what is under it is
+    /// drawn there, its anchor planned (#5828).
+    collected_for_graphs: Vec<(TemplateId, ElemId)>,
     /// Whether the source has an input: where it has none, nothing reads
     /// what a reader enters, and no chain of references is followed to
     /// find one (DIAGNOSTICS-2.9).
@@ -302,6 +305,7 @@ impl<'a> Planning<'a> {
             settings_said,
             anchor_named,
             drawn_by_reference: None,
+            collected_for_graphs: Vec::new(),
             entry_flag_depth: 0,
             rd: Rows::new(rd),
             parsed,

@@ -12,18 +12,50 @@ use crate::compile::*;
 /// never another element's plan (ADR 0029).
 impl Planning<'_> {
     /// Whether a graph draws element `e` of template `t`, outside any
-    /// graph, by a reference: an extend of it in a graph that is drawn at
-    /// an anchor, or a bare `$name` of it directly in a graph, which shares
-    /// its anchor (graph.anchor,
-    /// INHERITANCE-2.4, #5828).
+    /// graph, by a reference, which shares its anchor (graph.anchor,
+    /// INHERITANCE-2.4, #5828): an extend of it in a graph that is drawn at
+    /// an anchor, a clone of it so drawn in a copied container or a row of
+    /// a repeat rebuilt for an extend, a bare `$name` of it directly in a
+    /// graph, or a collect in a graph from what holds it.
     fn drawn_by_reference(&mut self, t: TemplateId, e: ElemId) -> bool {
         if self.drawn_by_reference.is_none() {
             let mut drawn = HashSet::default();
+            let mut collected = Vec::new();
+            let d = self.rd.dast;
             for t in TemplateId::below(self.tables.len()) {
                 for e in ElemId::below(self.rd.elem_count(t)) {
-                    // One drawn at an anchor of its own, the source's.
                     let row = self.rd.own_row(t, e);
-                    if row.component_type.anchor_props().is_none() || !self.rd.under_graph(t, e) {
+                    if !self.rd.under_graph(t, e) {
+                        continue;
+                    }
+                    // A collect in a graph draws what it finds under its
+                    // `from`.
+                    if row.component_type.def().machinery == Some(Machinery::Collect) {
+                        let from = (row.node != NodeId::NONE)
+                            .then(|| d.attr_peek(row.node, "from"))
+                            .flatten();
+                        let found = from.and_then(|a| {
+                            let &[m] = d.attr_children(a) else {
+                                return None;
+                            };
+                            if d.kind(m) != NodeKind::Macro || d.macro_has_index(m) {
+                                return None;
+                            }
+                            let &[name] = d.macro_path(m) else {
+                                return None;
+                            };
+                            let (hops, target) = self
+                                .rd
+                                .lookup_in_doc(t, row.name_scope, name, 0, m)
+                                .ok()
+                                .flatten()?;
+                            Some((self.rd.template_up(t, hops), target))
+                        });
+                        collected.extend(found);
+                        continue;
+                    }
+                    // One drawn at an anchor of its own, the source's.
+                    if row.component_type.anchor_props().is_none() {
                         continue;
                     }
                     if let Some(p) = row.extend
@@ -31,8 +63,6 @@ impl Planning<'_> {
                     {
                         drawn.insert(target);
                     }
-                    // A clone in a copied container, or a row of a repeat
-                    // rebuilt for an extend, shares its original's.
                     if let Some((origin, _)) = self.clones.origin(t, e) {
                         drawn.insert(origin);
                     }
@@ -40,7 +70,6 @@ impl Planning<'_> {
                         drawn.insert(linked);
                     }
                 }
-                let d = self.rd.dast;
                 for child in self.rd.ref_children(t) {
                     let Some(owner) = child.owner else { continue };
                     let m = child.node;
@@ -59,10 +88,24 @@ impl Planning<'_> {
                 }
             }
             self.drawn_by_reference = Some(drawn);
+            self.collected_for_graphs = collected;
         }
-        self.drawn_by_reference
+        if self
+            .drawn_by_reference
             .as_ref()
             .is_some_and(|drawn| drawn.contains(&(t, e)))
+        {
+            return true;
+        }
+        // Under what a collect in a graph collects from.
+        let mut at = (t, e);
+        while let Some((pt, pe, _)) = self.rd.enclosing_row(at.0, at.1) {
+            if self.collected_for_graphs.contains(&(pt, pe)) {
+                return true;
+            }
+            at = (pt, pe);
+        }
+        false
     }
 
     /// Plan the anchor props of element `e`, which its planner left absent.
