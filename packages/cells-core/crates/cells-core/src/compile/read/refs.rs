@@ -2595,6 +2595,22 @@ impl<'a> SourceReader<'a> {
                             let (fixed, length) = self.list_counted_by_input(rt, *x)?;
                             (at > fixed as i64).then_some(length)
                         }),
+                    // A property after an entry of a list operator's results
+                    // (`$c[2].fixed`), whose count a reader sets through its
+                    // operands (#5180).
+                    ([Step::Elem(x), Step::Item(Collection::Items, ip)], true)
+                        if ip.constant_value().is_some() && plan.prop.is_some() =>
+                    {
+                        self.results_counted_by_input(rt, *x, 0)
+                    }
+                    // One the plan reads off the operator itself (`$c[2].hidden`).
+                    ([Step::Elem(x)], true)
+                        if plan.prop.is_some()
+                            && self.dast.macro_has_index(m)
+                            && self.elem(rt, *x).component_type.live_len().is_some() =>
+                    {
+                        self.results_counted_by_input(rt, *x, 0)
+                    }
                     // Past what a collect's group always holds (#3798).
                     ([Step::Elem(x), Step::Item(Collection::Gathered, ip)], true) => (|| {
                         let at = ip.constant_value()?;
@@ -2955,6 +2971,43 @@ impl<'a> SourceReader<'a> {
             self.reads_input(self.template_up(t, hops), e, 0)
                 .then(|| d.strings.get(d.macro_path(m)[0]).to_string())
         })
+    }
+
+    /// The input whose value sets how many results element `x` of template
+    /// `t` gives: a count attribute it reads from one (`length="$n"`), or,
+    /// for a list operator whose content is one reference, that of what
+    /// the reference names, `depth` read through.
+    fn results_counted_by_input(&self, t: TemplateId, x: ElemId, depth: u32) -> Option<String> {
+        let el = self.elem(t, x);
+        if let Some(count) = self.count_attrs(el.component_type)
+            && let Some(length) = self.length_from_input(t, x, count)
+        {
+            return Some(length);
+        }
+        let d = self.dast;
+        if depth >= 8
+            || el.node == NodeId::NONE
+            || el.extend.is_some()
+            || d.kind(el.node) != NodeKind::Element
+            || el.component_type.live_len().is_none()
+        {
+            return None;
+        }
+        let mut content = d
+            .children(el.node)
+            .iter()
+            .copied()
+            .filter(|&k| !(d.kind(k) == NodeKind::Text && d.str(k).trim().is_empty()));
+        let (Some(k), None) = (content.next(), content.next()) else {
+            return None;
+        };
+        if d.kind(k) != NodeKind::Macro || d.macro_path(k).len() != 1 || d.macro_has_index(k) {
+            return None;
+        }
+        let (hops, e) = self
+            .lookup_in_doc(t, el.name_scope, d.macro_path(k)[0], 0, k)
+            .ok()??;
+        self.results_counted_by_input(self.template_up(t, hops), e, depth + 1)
     }
 
     /// How many entries text written in a list makes.
