@@ -6,7 +6,9 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { CORES, headlessFactory, type CoreName } from "../utils/headless-cores";
-import { takeStep } from "./runCase";
+import * as viewer from "../../../../doenetml/src/Viewer/renderers/graphControls/model";
+import { runCase, takeStep } from "./runCase";
+import { caseProblems } from "./specCases";
 import {
     FILL_PATTERNS,
     controlsDrawn,
@@ -116,6 +118,33 @@ describe("The fields read on their own", () => {
                 ).toEqual({});
             });
 
+            it("reads as plain what a heading that opens its content holds, and what has nothing to click", async () => {
+                expect(
+                    await failuresOf(
+                        core,
+                        `
+<setup><number name="n">1</number></setup>
+<updateValue target="$n" newValue="$n+1" triggerWhenObjectsClicked="$inHint $inOpens $inPlain $noValue $noId $uploaded"/>
+<hint><title><text name="inHint">a</text></title><p>b</p></hint>
+<section collapsible><title><text name="inOpens">a</text></title><p>b</p></section>
+<section><title><text name="inPlain">a</text></title><p>b</p></section>
+<p><mathInput name="mi"/><number name="noValue">$mi</number></p>
+<image name="noId" source="doenet:"><shortDescription>x</shortDescription></image>
+<image name="uploaded" source="doenet:abc"><shortDescription>x</shortDescription></image>`,
+                        {
+                            inHint: { clickable: false },
+                            inOpens: { clickable: false },
+                            inPlain: { clickable: true },
+                            // The JavaScript core draws `NaN`, a button;
+                            // the cells core a blank alone.
+                            noValue: { clickable: core === "js" },
+                            noId: { clickable: false },
+                            uploaded: { clickable: true },
+                        },
+                    ),
+                ).toEqual({});
+            });
+
             it("clicks only what is drawn as a button", async () => {
                 const factory = await headlessFactory(core);
                 const made = await factory.create({
@@ -156,7 +185,11 @@ describe("The fields read on their own", () => {
                             values: [
                                 { as: "text", clickable: false },
                                 "text",
-                                { as: "inline", textColor: "#d4042d" },
+                                {
+                                    as: "inline",
+                                    textColor: "#d4042d",
+                                    textColorDarkMode: "#ff7a7a",
+                                },
                                 { as: "text", clickable: true },
                                 "text",
                             ],
@@ -184,6 +217,25 @@ describe("The fields read on their own", () => {
                         })
                     ).r[0],
                 ).toContain(`expected ["text","inline","inline"]`);
+                // One left out, or one too many, fails; so does a color of the
+                // dark theme.
+                for (const values of [
+                    ["text", "text"],
+                    ["text", "text", "inline", "text"],
+                    [{ textColorDarkMode: "#123456" }, "text", "inline"],
+                ]) {
+                    const found = await failuresOf(core, doenetML, {
+                        r: { values },
+                    });
+                    expect(found.r, JSON.stringify(values)).toHaveLength(1);
+                }
+                expect(
+                    await failuresOf(
+                        core,
+                        `<setup><number name="n">1</number></setup><updateValue target="$n" newValue="2" triggerWhenObjectsClicked="$t"/><p name="p"><ref to="https://doenet.org"><text name="t">a</text></ref></p>`,
+                        { p: { values: [{ as: "text", clickable: false }] } },
+                    ),
+                ).toEqual({});
             });
 
             it("reads the lines an error's box names, and an uploaded image's id", async () => {
@@ -290,6 +342,24 @@ describe("The fields read on their own", () => {
                 ).toEqual({});
             });
 
+            it("checks in a case the fields written beside the component's others, and those too", async () => {
+                const failures = await runCase(
+                    {
+                        doenetML: `<graph name="g"/>`,
+                        expect: {
+                            renders: {
+                                g: { controls: ["point both"], xMin: 5 },
+                            },
+                        },
+                    },
+                    core,
+                );
+                expect(failures).toEqual([
+                    `after the load: renders g: controls is [], expected ["point both"]`,
+                    expect.stringContaining("renders g: xMin is -10"),
+                ]);
+            });
+
             it("reads whether a solution can be closed", async () => {
                 const doenetML = `<solution name="s"><p>a</p></solution>`;
                 expect(
@@ -311,11 +381,12 @@ describe("The fields read on their own", () => {
                 expect(
                     await failuresOf(
                         core,
-                        `<setup><styleDefinition styleNumber="4" fillStyle="dots" fillPatternOpacity="0.5"/></setup><number name="n">1</number><updateValue name="b" styleNumber="2" target="$n" newValue="2"/><graph><circle name="c" filled styleNumber="4"/><circle name="d"/><circle name="e" filled/></graph><p><circle name="out" filled/></p>`,
+                        `<setup><styleDefinition styleNumber="4" fillStyle="dots" fillPatternOpacity="0.5"/></setup><number name="n">1</number><updateValue name="b" styleNumber="2" target="$n" newValue="2"/><graph><circle name="c" filled styleNumber="4"/><circle name="d"/><circle name="e" filled/><circle name="f" filled fillStyle="zigzag"/></graph><p><circle name="out" filled/></p>`,
                         {
                             c: { fillPattern: "dots", fillPatternOpacity: 0.5 },
                             d: { fillPattern: "none" },
                             e: { fillPattern: "solid" },
+                            f: { fillPattern: "solid" },
                             out: { fillPattern: "solid" },
                             b: { buttonColor: "#d4042d" },
                         },
@@ -370,6 +441,36 @@ describe("The fields read on their own", () => {
             ]),
         ).toEqual(["a", "b", "e", "c", "d"].map((k) => `${k} both`));
         expect(controlsDrawn(undefined)).toBeUndefined();
+        for (const orders of [
+            [3, 0, 1, 1, 7, 0],
+            [0, 0, 2, 5, 1, 0, 9],
+            [4, 4, 2],
+        ]) {
+            const sent = orders.map((order, i) => control(`k${i}`, order));
+            expect(controlsDrawn(sent), String(orders)).toEqual(
+                viewer
+                    .sortGraphControlsForDisplay(sent as any)
+                    .map((c: any) => `${c.controlType} both`),
+            );
+        }
+    });
+
+    it("takes the parts the viewer does for a control sent with none", () => {
+        const parts = {
+            point: viewer.normalizePointControlsMode,
+            vector: viewer.normalizeVectorControlsMode,
+            lineSegment: viewer.normalizeLineSegmentControlsMode,
+            circle: viewer.normalizeCircleControlsMode,
+            regularPolygon: viewer.normalizeRegularPolygonControlsMode,
+            polygon: viewer.normalizePolygonControlsMode,
+            triangle: viewer.normalizeTriangleControlsMode,
+            rectangle: viewer.normalizeRectangleControlsMode,
+        };
+        for (const [controlType, mode] of Object.entries(parts)) {
+            expect(controlsDrawn([{ controlType }])).toEqual([
+                `${controlType} ${mode(undefined)}`,
+            ]);
+        }
     });
 
     it("splits its fields from the rest, and checks their form", () => {
@@ -397,6 +498,13 @@ describe("The fields read on their own", () => {
                 buttonColor: 3,
             }).length,
         ).toBe(15);
+        expect(
+            caseProblems({
+                name: "n",
+                doenetML: "<p/>",
+                expect: { renders: { t: { clickable: "yes" } } },
+            }),
+        ).toEqual([expect.stringContaining("clickable is not true or false")]);
         expect(
             drawnFieldsProblems({
                 markedLang: null,
