@@ -3662,6 +3662,15 @@ impl<'a> PlanCtx<'_, 'a> {
         Ok((p, Some(first)))
     }
 
+    /// The type every case or option of the choice reference `p`'s path
+    /// ends at holds there, where they share one (`$cc.n`, a line in each
+    /// case): None where they differ, or `p` names through no choice.
+    pub(crate) fn chosen_type(&self, p: RefId) -> Option<ComponentType> {
+        let types = self.p.rd.chosen_types(&self.p.ar, self.t, p);
+        let &first = types.first()?;
+        types.iter().all(|&ty| ty == first).then_some(first)
+    }
+
     /// The conditional with no else whose shown case reference `p`'s path
     /// ends in: while it shows none, `p` names nothing. None for any other.
     pub(crate) fn may_show_none(&mut self, p: RefId) -> Option<RefId> {

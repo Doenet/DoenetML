@@ -453,14 +453,6 @@ expectedFailures:
             - 'after the load: no info at "<intersection name=\"i\">$l $m $cc.n</intersection>"'
             - 'no info at "$cc.n"'
             - 'after step 2 (setBoolean): no info at "<intersection name=\"i\">$l $m $cc.n</intersection>"'
-    cells:
-        ref: "#5460, #5180"
-        reason: "the third line counts while it isn't there, with a warning, and no info at load where a reader could cause it"
-        fails:
-            - 'after the load: p shows'
-            - 'no info at "<intersection name=\"i\">$l $m $cc.n</intersection>"'
-            - 'unexpected warning doenet-w0055 at "<intersection name=\"i\">$l $m $cc.n</intersection>"'
-            - 'after step 2 (setBoolean): p shows'
 ```
 
 ```yaml case

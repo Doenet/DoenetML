@@ -146,8 +146,10 @@ fn figure_of(
 }
 
 /// An object an intersection holds: one it names, or one of a group or a
-/// repeat it names (`within`), of type `ty` where only that says it; or
-/// the first of a collection whose count a value decides.
+/// repeat it names (`within`), of type `ty` where only that says it; the
+/// first of a collection whose count a value decides; or one a
+/// conditional shows at times, of type `ty`, with its `choice`, 0 while
+/// it shows none.
 enum Object {
     One {
         r: RefId,
@@ -158,6 +160,11 @@ enum Object {
         count: RefId,
         items: Vec<RefId>,
         ty: Option<ComponentType>,
+    },
+    AtTimes {
+        r: RefId,
+        ty: ComponentType,
+        choice: RefId,
     },
 }
 
@@ -172,6 +179,17 @@ fn objects_of(ctx: &mut PlanCtx<'_, '_>, r: RefId) -> Result<Vec<Object>> {
     let one = |r, within, ty| Object::One { r, within, ty };
     if ctx.reference_type(r)?.is_some_and(is_figure) {
         return Ok(vec![one(r, None, None)]);
+    }
+    // One a conditional with no else shows, the type its cases share.
+    if let Some(ty) = ctx.chosen_type(r).filter(|&t| is_figure(t)) {
+        let choice = match ctx.may_show_none(r) {
+            Some(c) => Some(ctx.with_prop(c, "choice")?),
+            None => None,
+        };
+        return Ok(vec![match choice {
+            Some(choice) => Object::AtTimes { r, ty, choice },
+            None => one(r, None, Some(ty)),
+        }]);
     }
     if let Some((n, _)) = ctx.held_by_group(r) {
         return Ok((1..=n)
@@ -290,9 +308,14 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut found = 0;
     let mut live = None;
     let mut unread = None;
+    let mut at_times = Vec::new();
     for object in objects {
         let (r, within, ty) = match object {
             Object::One { r, within, ty } => (r, within, ty),
+            Object::AtTimes { r, ty, choice } => {
+                at_times.push((r, ty, choice));
+                continue;
+            }
             Object::Live { count, items, ty } => {
                 if live.is_some() || found > 0 {
                     return Ok(varying(ctx, author_hide));
@@ -344,10 +367,27 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             }
         }
     }
-    // Two objects as a collection's count a reader's values decide is
-    // (intersection.items): an info at load (DIAGNOSTICS-2.9).
-    if live.is_some() && !ctx.content_refs_reading_an_input().is_empty() {
+    if live.is_some() && !at_times.is_empty() {
+        return Ok(varying(ctx, author_hide));
+    }
+    // Two objects as a collection's count a reader's values decide, or
+    // while no conditional shows one, is (intersection.items): an info at
+    // load at it, and at each such object (DIAGNOSTICS-2.9).
+    if live.is_some() && !ctx.content_refs_reading_an_input().is_empty() || !at_times.is_empty() {
         ctx.info_at_attribute(None, VARIES, VARIES_MESSAGE, &[]);
+    }
+    for &(r, _, _) in &at_times {
+        if let Some((node, _)) = ctx.piece_written(r) {
+            ctx.info_at_attribute_of(node, None, VARIES, VARIES_MESSAGE, &[]);
+        }
+    }
+    // With two others, it has points while none of these shows; with
+    // fewer, these are read as figures too, in the order written.
+    let mut shown_choices = Vec::new();
+    if found >= 2 {
+        shown_choices = at_times.iter().map(|&(_, _, c)| c).collect();
+    } else if !at_times.is_empty() {
+        return Ok(varying(ctx, author_hide));
     }
     if found > 2 {
         ctx.warn(TOO_MANY.0, TOO_MANY.1);
@@ -387,11 +427,17 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let args = ca.into_iter().chain(cb).map(|s| wiring.hidden(s)).collect();
     let out = wiring.hidden_vector(op, args);
     let mut count = out[2 * cap];
-    // While a collection holds other than two objects there are no points.
+    // While a collection holds other than two objects, or a conditional
+    // shows a third, there are no points.
     if let Some(n) = live {
         let n = wiring.hidden(Source::reference(n));
         let two = wiring.hidden(Source::computed_k(OpSpec::Eq, n, 2.0));
         count = wiring.hidden(Source::computed(OpSpec::Mul, vec![count, two]));
+    }
+    for choice in shown_choices {
+        let c = wiring.hidden(Source::reference(choice));
+        let none = wiring.hidden(Source::computed_k(OpSpec::Eq, c, 0.0));
+        count = wiring.hidden(Source::computed(OpSpec::Mul, vec![count, none]));
     }
     wiring.set_list(
         (0..cap)

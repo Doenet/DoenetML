@@ -3836,7 +3836,9 @@ mod tests {
         // input that always holds one of its words has no info (#5630).
         // `extended_whole`: an extend of an angle made by points or lines has
         // its source's measure (#5659).
-        const PLAN_CTX_METHODS: usize = 375;
+        // `chosen_type`: an intersection reads a line a conditional shows
+        // at times (`$cc.n`) by the type its cases share (#5460).
+        const PLAN_CTX_METHODS: usize = 376;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
