@@ -67,12 +67,13 @@ export function drawnAt(
     if (typeof componentIdx !== "number") {
         return `the ${kind} drawn there is sent with no id`;
     }
-    // The type an action is chosen by: the element's own (an `endpoint`, not
-    // the `point` it is drawn as), but for a curve the cells core sends as a
-    // `polyline`.
+    // The type an action is chosen by: the component's own (an `endpoint` or
+    // an `equilibriumPoint`, not the `point` it is drawn as), which the cells
+    // core sends beside the name of the element where the two differ.
+    const sent = found.data?.props?.componentType;
     return {
         componentIdx,
-        componentType: kind === "curve" ? "curve" : found.name,
+        componentType: typeof sent === "string" ? sent : found.name,
     };
 }
 

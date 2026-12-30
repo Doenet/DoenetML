@@ -15419,7 +15419,7 @@ expectedFailures:
 name: a trigger naming an entry by an index that changes fires for the entry it names now, with a name or not
 principle: NAMES-1.3
 doenetML: |
-    <graph name="g"><list name="l" type="point">(1,2) (3,4)</list></graph><number name="i">2</number><number name="n">0</number>
+    <graph name="g"><list name="l" type="point">(1,2) <point name="B">(3,4)</point></list></graph><number name="i">2</number><number name="n">0</number>
     <updateValue triggerWhenObjectsClicked="$l[$i]" target="$n" newValue="$n+1"/><updateValue name="u" target="$i" newValue="1"/><p name="p">$n</p>
 expect: { showsOf: [{ name: p, shows: "0" }] }
 steps:
@@ -15436,7 +15436,7 @@ expectedFailures:
             - 'after step 1 (click): Error: No component with index'
     cells:
         ref: "#5801"
-        reason: "the trigger never fires for an entry with no name"
+        reason: "the trigger never fires"
         fails:
             - 'after step 2 (click): p shows'
             - 'after step 4 (click): p shows'

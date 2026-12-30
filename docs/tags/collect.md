@@ -733,6 +733,28 @@ expectedFailures:
 ```
 
 ```yaml case
+name: an extend of an entry gathered may write its own label, fixed and draggable
+principle: [REFERENCES-1.5, INHERITANCE-1.1, INHERITANCE-1.3]
+doenetML: |
+    <graph name="g"><point name="A" labelIsName fixed>(1,2)</point><point name="B" draggable="false">(3,4)</point></graph><collect name="c" componentType="point" from="$g"/>
+    <graph><point name="Q" extend="$c[1]" fixed="false"><label>Q</label></point><point name="D" extend="$c[2]" draggable="true"/></graph>
+expect: { renders: { Q: { coords: [1, 2], label: Q, movable: true }, D: { coords: [3, 4], movable: true } } }
+steps:
+    - { do: drag, name: Q, to: [5, 5], expect: { renders: { A: { coords: [1, 2] } } } }
+    - { do: drag, name: D, to: [0, 7], expect: { renders: { B: { coords: [0, 7] } } } }
+expectedFailures:
+    cells:
+        ref: "#5311"
+        reason: "an attribute on an extend of an entry is refused"
+        fails:
+            - 'after the load: renders Q: it'
+            - 'after the load: renders D: it'
+            - 'unexpected error cells-unsupported at "<point name=\"Q\" extend=\"$c[1]\" fixed=\"false\"><label>Q</label></point>"'
+            - 'unexpected error cells-unsupported at "<point name=\"D\" extend=\"$c[2]\" draggable=\"true\"/>"'
+            - 'after step 1 (drag): Error: no drag for a <_error>'
+```
+
+```yaml case
 name: an entry of a shuffle, and an extend of it, have its source's LaTeX label and fixed
 principle: [LISTS-1.4, INHERITANCE-1.9, INHERITANCE-1.1]
 doenetML: |

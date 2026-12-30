@@ -195,6 +195,44 @@ describe.each(CORES)("what a graph draws, by its place (%s)", (core) => {
         );
     });
 
+    it("takes a step as the component's own type does, with a $ before the name or not", async () => {
+        const c: RunnableCase = {
+            doenetML: `<graph name="g"><curve through="(0,0) (1,1) (2,0)"/><equilibriumPoint switchable>(5,5)</equilibriumPoint><endpoint>(4,4)</endpoint></graph>`,
+            expect: {
+                renders: { "$g/point[1]": { style: { filled: true } } },
+            },
+            steps: [
+                {
+                    do: "drag",
+                    name: "g/curve[1]",
+                    part: 2,
+                    to: [1, 3],
+                    expect: {
+                        renders: { "g/curve[1]": { passesThrough: [[1, 3]] } },
+                    },
+                },
+                {
+                    do: "click",
+                    name: "g/point[1]",
+                    expect: {
+                        renders: { "g/point[1]": { style: { filled: false } } },
+                    },
+                },
+            ],
+        };
+        expect(await failures(c, core)).toBe("");
+        // No step drags an `<endpoint>`, by its place no more than by name.
+        const drag = {
+            do: "drag" as const,
+            name: "g/point[2]",
+            to: [1, 1] as [number, number],
+            expect: {},
+        };
+        expect(
+            await failures({ ...c, expect: {}, steps: [drag] }, core),
+        ).toContain("no drag for a <endpoint>");
+    });
+
     it("clicks one, and fails a step on one that isn't there", async () => {
         const click = (name: string): RunnableCase => ({
             doenetML: `<graph name="g">$P</graph><setup><point name="P">(1,2)</point><number name="n">1</number></setup><updateValue triggerWhenObjectsClicked="$P" target="$n" newValue="2" name="u"/><p name="p">$n</p>`,
