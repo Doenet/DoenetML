@@ -616,9 +616,42 @@ impl Outlining<'_> {
                     .attr(node, "extend")
                     .and_then(|a| self.rd().single_macro(a))
                     .ok_or_else(not_a_repeat)?;
+                // A name in a choice made from another (an extend of a
+                // conditional, whose names are its cases'): no repeat
+                // written in the source, as through the choice itself
+                // (`doenet-e0071`), rather than a name it lacks.
+                let past_choice = {
+                    let path = d.macro_path(m);
+                    path.len() == 2
+                        && matches!(
+                            self.rd().lookup(t, name_scope, path[0]),
+                            Ok(Some((hops, x))) if {
+                                let row = &self.outlined(self.rd().template_up(t, hops)).elems[x.index()];
+                                matches!(
+                                    row.component_type.structure_kind(),
+                                    Some(StructureKind::Transparent { choice: Some(_) })
+                                ) && row.node != NodeId::NONE
+                                    && d.kind(row.node) == NodeKind::Element
+                                    && d.extend_attr_count(row.node) > 0
+                            }
+                        )
+                };
                 Reader::new(d, &self.settled)
                     .plan_ref_naming(&mut self.ar, t, name_scope, m)
                     .map_err(|e| {
+                        if past_choice
+                            && crate::compile::read::is_names_nothing(&e)
+                            && !matches!(
+                                e,
+                                Error::NameMissingInBranch { .. }
+                                    | Error::NameTypeChangesWithBranch { .. }
+                            )
+                        {
+                            return Error::OnlyFromItsTag {
+                                tag: "repeat".into(),
+                                written: format!("${}", d.macro_written(m)),
+                            };
+                        }
                         // One that names nothing is an error at it
                         // (DIAGNOSTICS-2.7).
                         if crate::compile::read::is_names_nothing(&e) {

@@ -684,11 +684,6 @@ expectedFailures:
         fails:
             - 'after the load: no info at "<vector name=\"v\" x=\"3\">$ml[$i]</vector>"'
             - 'no info at "$ml[$i]"'
-    cells:
-        ref: "#4608"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<vector name=\"v\" x=\"3\">$ml[$i]</vector>"'
 ```
 
 ```yaml case

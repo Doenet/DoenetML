@@ -10,10 +10,11 @@ spec! {
 
     // The least width of each box, a whole number of pixels from 0
     // (#2996).
-    case "minComponentWidth is a whole number of pixels, 0 by default" {
+    case "minComponentWidth is a size, 20px by default, and a negative one an error read as not written" {
         doenet r#"<fractionInput name="f"/><fractionInput name="g" minComponentWidth="40.4"/>
                   <fractionInput name="h" minComponentWidth="-3"/>"#;
-        expect { "f.minComponentWidth" = 0, "g.minComponentWidth" = 40, "h.minComponentWidth" = 0 }
+        diagnostics ["cells-bad-size"]
+        expect { "f.minComponentWidth" = "20px", "g.minComponentWidth" = "40.4px", "h.minComponentWidth" = "20px" }
     }
 
     case "the prefills make the fraction" {

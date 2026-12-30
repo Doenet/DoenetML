@@ -136,6 +136,10 @@ pub struct CompareOpts {
     /// How many items a list must show to match a periodic set
     /// (`numPeriodicSetMatchesRequired`): 0 for the default, 3.
     pub periodic_matches: u8,
+    /// The allowed error is not `allowed_error_bits` but a third operand
+    /// of the comparison (`allowedErrorInNumbers="$tol"`, #5580): a value
+    /// a reader can change.
+    pub error_from_arg: bool,
 }
 
 impl CompareOpts {

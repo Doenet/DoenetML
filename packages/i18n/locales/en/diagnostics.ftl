@@ -4396,6 +4396,9 @@ change-reaches-source-twice =
 
 # $reason is `slope` for a segment placed by a slope and a length, `list` for a
 # list of points in the plane, and otherwise `attribute`.
+matrix-default-entry-from-input =
+    A reader can set this `<matrix>`'s `defaultEntry`: the entries filled in with it show what they enter, a blank while it is blank.
+
 coordinate-third-dropped =
     { $reason ->
         [slope] The third coordinate of a point in `{ $attribute }` is dropped: a slope and a length place the segment in the plane.

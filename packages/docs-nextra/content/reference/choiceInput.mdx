@@ -473,7 +473,10 @@ The `choiceMaths` property renders the maths contained in the `<choiceInput>{:dn
 ```
 
 ```yaml expect
-expect: { shows: "[] selectedIndices = selectedIndices[2] = ＿" }
+expect:
+    shows: "[] selectedIndices = selectedIndices[2] = ＿"
+    diagnostics:
+        - { level: info, marks: '$question1.selectedIndices[2]' }
 steps:
     - do: choose
       name: question1
@@ -510,7 +513,10 @@ The `selectedIndices` property renders an array of the indices of all choices se
 ```
 
 ```yaml expect
-expect: { shows: "[] selectedValues = selectedValues[2] = ＿" }
+expect:
+    shows: "[] selectedValues = selectedValues[2] = ＿"
+    diagnostics:
+        - { level: info, marks: '$question1.selectedValues[2]' }
 steps:
     - do: choose
       name: question1

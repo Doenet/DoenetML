@@ -827,6 +827,8 @@ impl<'a> Planning<'a> {
             self.plan_iteration_responses(t, e);
             self.plan_considered(t, e, &considered, &responses)?;
             let mut compare = self.compare_attrs(&[el])?;
+            let scope = self.rd.own_row(t, e).name_scope;
+            compare = self.with_error_operand(t, scope, compare, &mut wiring)?;
             compare.unordered |= !compare.ordered && self.content_unordered(t, e, &text_nodes);
             let sets = self.content_is_set(&text_nodes);
             self.warn_exact_unneeded(&compare, sets);
@@ -844,7 +846,10 @@ impl<'a> Planning<'a> {
                     credit: if nothing {
                         Source::constant(0.0)
                     } else {
-                        Source::computed(OpSpec::Sym(eq), vec![ports.submitted, ports.correct])
+                        Source::computed(
+                            OpSpec::Sym(eq),
+                            compare.operands(ports.submitted, ports.correct),
+                        )
                     },
                     weight,
                     kind: Kind::Math { list: own_list },
@@ -3752,6 +3757,8 @@ impl<'a> Planning<'a> {
         els.extend(form.attr_els());
         els.push(answer_el);
         let compare = self.compare_attrs(&els)?;
+        let scope = self.rd.own_row(t, form.e).name_scope;
+        let compare = self.with_error_operand(t, scope, compare, &mut wiring)?;
         let holds = match form.when {
             Some((w, w_el)) => {
                 self.rd.refuse_when_elements(t, w_el)?;
@@ -3937,13 +3944,18 @@ impl<'a> Planning<'a> {
                     let mut compare = compare;
                     compare.unordered |=
                         !compare.ordered && self.content_unordered(t, form.e, nodes);
-                    args.push(wiring.hidden(Source::op(
-                        OpSpec::Sym(compare.content_equals()),
-                        vec![
-                            Arg::Elem(answer_e, answer::Props::PORTS.submitted),
-                            Arg::Own(correct),
-                        ],
-                    )));
+                    args.push(
+                        wiring.hidden(Source::op(
+                            OpSpec::Sym(compare.content_equals()),
+                            vec![
+                                Arg::Elem(answer_e, answer::Props::PORTS.submitted),
+                                Arg::Own(correct),
+                            ]
+                            .into_iter()
+                            .chain(compare.error_port.map(Arg::Own))
+                            .collect(),
+                        )),
+                    );
                 }
                 let n = crate::limits::byte(args.len() - 1);
                 wiring.hidden(Source::vector(VecOp::Choose { n }, args))
@@ -3968,7 +3980,10 @@ impl<'a> Planning<'a> {
                     vec![
                         Arg::Elem(answer_e, answer::Props::PORTS.submitted),
                         Arg::Own(correct),
-                    ],
+                    ]
+                    .into_iter()
+                    .chain(compare.error_port.map(Arg::Own))
+                    .collect(),
                 ))
             }
         };

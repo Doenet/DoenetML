@@ -1858,12 +1858,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0107 at "<p name=\"p1\">a<graph name=\"g\"/></p>"'
             - 'after the load: unexpected warning doenet-w0107 at "<p name=\"p3\" extend=\"$p2\"><graph name=\"h\"/><p>c</p></p>"'
             - 'after the load: unexpected warning doenet-w0107 at "<p name=\"p4\" extend=\"$p1\"><figure name=\"f\"/></p>"'
-    cells:
-        ref: "#5232, #5290"
-        reason: "the warning for a graph is at the tag that holds it, and there is none for a paragraph or a figure"
-        fails:
-            - 'after the load: no warning at "<p>c</p>"'
-            - 'after the load: no warning at "<figure name=\"f\"/>"'
 ```
 
 ```yaml case
@@ -1874,12 +1868,6 @@ expect:
     shows: "2"
     diagnostics:
         - { level: warning, marks: '<selectFromSequence from="2" to="2">string!</selectFromSequence>' }
-expectedFailures:
-    cells:
-        ref: "#5290"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<selectFromSequence from=\"2\" to=\"2\">string!</selectFromSequence>"'
 ```
 
 ```yaml case

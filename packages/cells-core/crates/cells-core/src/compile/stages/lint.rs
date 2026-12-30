@@ -2563,8 +2563,20 @@ fn misplaced_graphics(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
         "regionBetweenCurveXAxis",
     ];
     let el = |n: NodeId| (d.kind(n) == NodeKind::Element && !shown.contains(&n)).then(|| d.str(n));
+    // Tags that take no text (#5290).
+    const NO_TEXT: [&str; 4] = [
+        "selectFromSequence",
+        "sequence",
+        "selectPrimeNumbers",
+        "sampleRandomNumbers",
+    ];
     let watched = |t: &str| {
-        SHAPES.contains(&t) || matches!(t, "graph" | "legend" | "xLabel" | "yLabel" | "slider")
+        SHAPES.contains(&t)
+            || NO_TEXT.contains(&t)
+            || matches!(
+                t,
+                "graph" | "legend" | "xLabel" | "yLabel" | "slider" | "p" | "figure"
+            )
     };
     if !NodeId::below(d.len()).any(|n| el(n).is_some_and(watched)) {
         return Vec::new();
@@ -2667,6 +2679,30 @@ fn misplaced_graphics(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
                 ),
                 "p",
                 format!("`<{t}>`"),
+            );
+        }
+        // A paragraph or a figure is a block of its own, which a paragraph
+        // doesn't hold (DIAGNOSTICS-2.1, #5290).
+        // One made by a reference is that reference's to judge.
+        let referenced = d.attr_peek(n, "extend").is_some() || d.attr_peek(n, "copy").is_some();
+        if matches!(t, "p" | "figure") && !referenced && o.and_then(el) == Some("p") {
+            warn(
+                n,
+                format!(
+                    "`<{t}>` is a block of its own, not part of a paragraph: write it outside `<p>`"
+                ),
+                "p",
+                format!("`<{t}>`"),
+            );
+        }
+        // Loose text where no text is taken: a warning at the tag that
+        // holds it (DIAGNOSTICS-2.1, #5290).
+        if NO_TEXT.contains(&t) && !referenced && d.children(n).iter().any(|&c| text(c)) {
+            warn(
+                n,
+                format!("text inside `<{t}>` does nothing: it takes none"),
+                t,
+                "string".to_string(),
             );
         }
         match t {

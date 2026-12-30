@@ -528,6 +528,7 @@ export const CELLS_DIAGNOSTIC_CODES = {
     "cells-collect-gathers-nothing": "collect-gathers-nothing",
     "cells-constraint-may-have-no-object": "constraint-may-have-no-object",
     "cells-coprime-one": "select-from-sequence-coprime-ignored-for-one",
+    "cells-default-entry-from-a-reader": "matrix-default-entry-from-input",
     "cells-dropped-coordinate": "coordinate-third-dropped",
     "cells-dynamic-index": "reference-index-form-unsupported",
     "cells-entry-name": "reference-entry-by-made-name",

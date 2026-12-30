@@ -392,7 +392,7 @@ polygon as a whole can still be repositioned on the `<graph>{:dn}`.
 ### Attribute Example: fixed / fixLocation
 
 
-```doenet-editor-horiz
+```doenet-editor-horiz expect-error
 <p>Triangle A has <attr>fixLocation</attr></p>
 <p>Triangle B has <attr>fixed</attr></p>
 
@@ -436,7 +436,7 @@ polygon as a whole can still be repositioned on the `<graph>{:dn}`.
 This example illustrates the difference between the `fixed` and the `fixLocation` attributes. If 
 an object is `fixed` it cannot be moved or changed in any way. The `styleNumber`, `hide`, and `filled` 
 attributes, for example, cannot be changed or updated. This is why the `<updateValue>{:dn}` button 
-for polygon B is ineffective. 
+for polygon B can never act: it is an error when the document loads, with an error box in its place. 
 
 
 With `fixLocation`, by contrast, the object cannot be moved or resized (i.e. it automatically 

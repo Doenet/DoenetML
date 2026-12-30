@@ -668,46 +668,6 @@ steps:
     - { do: setBoolean, name: b2, value: true, expect: { shows: "[5][true][5][true][false]" } }
     - { do: setBoolean, name: show, value: true, expect: { shows: "[5][true][5][true][true] [5], [1]2|[1]1|[1]1, [1]2 [5], [1]2|[1]1|[1]1, [1]2" } }
     - { do: reload, expect: { shows: "[5][true][5][true][true] [5], [1]2|[1]1|[1]1, [1]2 [5], [1]2|[1]1|[1]1, [1]2" } }
-expectedFailures:
-    cells:
-        ref: "ADR 0128"
-        reason: "accepted divergence: a copyWithState of a repeat is refused, as its iterations would have to start from the source's state, which a linked rebuild links instead of seeding (ADR 0128, Consequences); so is a copy of one, and what is copied from it is missing"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-banned at "<repeatForSequence name=\"rw\" copyWithState=\"$r\"/>"'
-            - 'after the load: unexpected error cells-banned at "<repeatForSequence copy=\"$rw\"/>"'
-            - 'after the load: unexpected error cells-banned at "<repeat name=\"qw\" copyWithState=\"$q\"/>"'
-            - 'after the load: unexpected error cells-banned at "<repeat copy=\"$qw\"/>"'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeatForSequence name=\"rw\" copyWithState=\"$r\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeatForSequence copy=\"$rw\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeat name=\"qw\" copyWithState=\"$q\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeat copy=\"$qw\"/>"'
-            - 'after step 2 (typeMath): shows'
-            - 'after step 2 (typeMath): unexpected error cells-banned at "<repeatForSequence name=\"rw\" copyWithState=\"$r\"/>"'
-            - 'after step 2 (typeMath): unexpected error cells-banned at "<repeatForSequence copy=\"$rw\"/>"'
-            - 'after step 2 (typeMath): unexpected error cells-banned at "<repeat name=\"qw\" copyWithState=\"$q\"/>"'
-            - 'after step 2 (typeMath): unexpected error cells-banned at "<repeat copy=\"$qw\"/>"'
-            - 'after step 3 (setBoolean): shows'
-            - 'after step 3 (setBoolean): unexpected error cells-banned at "<repeatForSequence name=\"rw\" copyWithState=\"$r\"/>"'
-            - 'after step 3 (setBoolean): unexpected error cells-banned at "<repeatForSequence copy=\"$rw\"/>"'
-            - 'after step 3 (setBoolean): unexpected error cells-banned at "<repeat name=\"qw\" copyWithState=\"$q\"/>"'
-            - 'after step 3 (setBoolean): unexpected error cells-banned at "<repeat copy=\"$qw\"/>"'
-            - 'after step 4 (setBoolean): shows'
-            - 'after step 4 (setBoolean): unexpected error cells-banned at "<repeatForSequence name=\"rw\" copyWithState=\"$r\"/>"'
-            - 'after step 4 (setBoolean): unexpected error cells-banned at "<repeatForSequence copy=\"$rw\"/>"'
-            - 'after step 4 (setBoolean): unexpected error cells-banned at "<repeat name=\"qw\" copyWithState=\"$q\"/>"'
-            - 'after step 4 (setBoolean): unexpected error cells-banned at "<repeat copy=\"$qw\"/>"'
-            - 'after step 5 (setBoolean): shows'
-            - 'after step 5 (setBoolean): unexpected error cells-banned at "<repeatForSequence name=\"rw\" copyWithState=\"$r\"/>"'
-            - 'after step 5 (setBoolean): unexpected error cells-banned at "<repeatForSequence copy=\"$rw\"/>"'
-            - 'after step 5 (setBoolean): unexpected error cells-banned at "<repeat name=\"qw\" copyWithState=\"$q\"/>"'
-            - 'after step 5 (setBoolean): unexpected error cells-banned at "<repeat copy=\"$qw\"/>"'
-            - 'after step 6 (reload): shows'
-            - 'after step 6 (reload): unexpected error cells-banned at "<repeatForSequence name=\"rw\" copyWithState=\"$r\"/>"'
-            - 'after step 6 (reload): unexpected error cells-banned at "<repeatForSequence copy=\"$rw\"/>"'
-            - 'after step 6 (reload): unexpected error cells-banned at "<repeat name=\"qw\" copyWithState=\"$q\"/>"'
-            - 'after step 6 (reload): unexpected error cells-banned at "<repeat copy=\"$qw\"/>"'
 ```
 
 ```yaml case
@@ -739,26 +699,6 @@ steps:
     - { do: typeMath, name: "t[1].mi", value: "6", expect: { shows: "[5] «a» (1,0) [1] «b» (2,0) [6] «c» (1,0) [1] «d» (2,0) [false]" } }
     - { do: setBoolean, name: show, value: true, expect: { shows: "[5] «a» (1,0) [1] «b» (2,0) [6] «c» (1,0) [1] «d» (2,0) [true] [1] «≠a» (1,0) [1] «≠b» (2,0) [1] «≠c» (1,0) [1] «≠d» (2,0) [5] «a» (1,0) [1] «b» (2,0) [6] «c» (1,0) [1] «d» (2,0)" } }
     - { do: reload, expect: { shows: "[5] «a» (1,0) [1] «b» (2,0) [6] «c» (1,0) [1] «d» (2,0) [true] [1] «≠a» (1,0) [1] «≠b» (2,0) [1] «≠c» (1,0) [1] «≠d» (2,0) [5] «a» (1,0) [1] «b» (2,0) [6] «c» (1,0) [1] «d» (2,0)" } }
-expectedFailures:
-    cells:
-        ref: "ADR 0128"
-        reason: "accepted divergence: a copyWithState of a repeat is refused, as its iterations would have to start from the source's state, which a linked rebuild links instead of seeding (ADR 0128, Consequences)"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-banned at "<repeatForSequence name=\"rw\" copyWithState=\"$r\"/>"'
-            - 'after the load: unexpected error cells-banned at "<repeat name=\"tw\" copyWithState=\"$t\"/>"'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeatForSequence name=\"rw\" copyWithState=\"$r\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeat name=\"tw\" copyWithState=\"$t\"/>"'
-            - 'after step 2 (typeMath): shows'
-            - 'after step 2 (typeMath): unexpected error cells-banned at "<repeatForSequence name=\"rw\" copyWithState=\"$r\"/>"'
-            - 'after step 2 (typeMath): unexpected error cells-banned at "<repeat name=\"tw\" copyWithState=\"$t\"/>"'
-            - 'after step 3 (setBoolean): shows'
-            - 'after step 3 (setBoolean): unexpected error cells-banned at "<repeatForSequence name=\"rw\" copyWithState=\"$r\"/>"'
-            - 'after step 3 (setBoolean): unexpected error cells-banned at "<repeat name=\"tw\" copyWithState=\"$t\"/>"'
-            - 'after step 4 (reload): shows'
-            - 'after step 4 (reload): unexpected error cells-banned at "<repeatForSequence name=\"rw\" copyWithState=\"$r\"/>"'
-            - 'after step 4 (reload): unexpected error cells-banned at "<repeat name=\"tw\" copyWithState=\"$t\"/>"'
 ```
 
 ```yaml case
@@ -1337,19 +1277,6 @@ steps:
     - { do: typeMath, name: "r[2].mi", value: "7", expect: { shows: "[false] [], [7]" } }
     - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [], [7] [], [7]" } }
     - { do: typeMath, name: "r[2].mi", value: "8", expect: { shows: "[true] [], [8] [], [7]" } }
-expectedFailures:
-    cells:
-        ref: "ADR 0128"
-        reason: "accepted divergence: a copyWithState of a repeat is refused, as its iterations would have to start from the source's state, which a linked rebuild links instead of seeding (ADR 0128, Consequences)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<repeat copyWithState=\"$r\" name=\"c\"/>"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeat copyWithState=\"$r\" name=\"c\"/>"'
-            - "after step 2 (setBoolean): shows"
-            - 'after step 2 (setBoolean): unexpected error cells-banned at "<repeat copyWithState=\"$r\" name=\"c\"/>"'
-            - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-banned at "<repeat copyWithState=\"$r\" name=\"c\"/>"'
 ```
 
 ```yaml case
@@ -1379,17 +1306,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "length=\"$n\""'
-    cells:
-        ref: "ADR 0128, #3798"
-        reason: "accepted divergence: a copyWithState of a repeat is refused, as its iterations would have to start from the source's state, which a linked rebuild links instead of seeding (ADR 0128, Consequences); no info at load where a reader could cause it"
-        fails:
-            - 'after the load: shows'
-            - 'after step 1 (drag): shows'
-            - 'after step 2 (typeMath): shows'
-            - 'after step 2 (typeMath): $outer[1].r2[1].P is'
-            - 'after step 2 (typeMath): $outer[1].r2[2].P is'
-            - 'after step 2 (typeMath): $outer[1].r2[1].Q is'
-            - 'unexpected error cells-banned at "<repeatForSequence copyWithState=\"$r\" name=\"r2\"><point name=\"Q\">(5,5)</point></repeatForSequence>"'
 ```
 
 ```yaml case
@@ -1605,19 +1521,11 @@ expectedFailures:
         fails:
             - "after step 4 (setBoolean): renders $cc.rc[1].g: xMin"
     cells:
-        ref: "ADR 0128"
-        reason: "accepted divergence: a copyWithState of a repeat is refused, as its iterations would have to start from the source's state, which a linked rebuild links instead of seeding (ADR 0128, Consequences)"
+        ref: "#5616"
+        reason: "an index into a repeat named in a conditional is refused when its iterations hold several components: the reference reads an error"
         fails:
-            - 'after step 4 (setBoolean): renders $cc.rc[1].g: it does not resolve (notFound)'
-            - 'after step 4 (setBoolean): renders $cc.rc[1].n: it does not resolve (notFound)'
-            - 'after step 4 (setBoolean): renders $cc.rc[2].n: it does not resolve (notFound)'
             - 'after step 4 (setBoolean): $cc.rc[1].t.hide is'
             - 'after step 4 (setBoolean): $cc.rc[2].t.hide is'
-            - 'after the load: unexpected error cells-banned at "<repeat copyWithState=\"$r\" name=\"rc\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-banned at "<repeat copyWithState=\"$r\" name=\"rc\"/>"'
-            - 'after step 2 (click): unexpected error cells-banned at "<repeat copyWithState=\"$r\" name=\"rc\"/>"'
-            - 'after step 3 (drag): unexpected error cells-banned at "<repeat copyWithState=\"$r\" name=\"rc\"/>"'
-            - 'after step 4 (setBoolean): unexpected error cells-banned at "<repeat copyWithState=\"$r\" name=\"rc\"/>"'
 ```
 
 ```yaml case
@@ -1660,27 +1568,15 @@ steps:
               - { ref: "$cc.r2[2].w.through", value: "(3,5)" }
 expectedFailures:
     cells:
-        ref: "ADR 0128"
-        reason: "accepted divergence: a copyWithState of a repeat is refused, as its iterations would have to start from the source's state, which a linked rebuild links instead of seeding (ADR 0128, Consequences)"
+        ref: "#5616"
+        reason: "an index into a repeat named in a conditional is refused when its iterations hold several components: the reference reads an error"
         fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-banned at "<repeat name=\"r2\" copyWithState=\"$r\"/>"'
-            - 'after step 1 (drag): shows'
-            - 'after step 1 (drag): unexpected error cells-banned at "<repeat name=\"r2\" copyWithState=\"$r\"/>"'
-            - 'after step 2 (drag): shows'
-            - 'after step 2 (drag): unexpected error cells-banned at "<repeat name=\"r2\" copyWithState=\"$r\"/>"'
-            - 'after step 3 (drag): shows'
-            - 'after step 3 (drag): unexpected error cells-banned at "<repeat name=\"r2\" copyWithState=\"$r\"/>"'
-            - 'after step 4 (drag): shows'
-            - 'after step 4 (drag): unexpected error cells-banned at "<repeat name=\"r2\" copyWithState=\"$r\"/>"'
-            - 'after step 5 (setBoolean): shows'
             - 'after step 5 (setBoolean): $cc.r2[1].v.tail is'
             - 'after step 5 (setBoolean): $cc.r2[1].v.head is'
             - 'after step 5 (setBoolean): $cc.r2[1].w.endpoint is'
             - 'after step 5 (setBoolean): $cc.r2[1].w.through is'
             - 'after step 5 (setBoolean): $cc.r2[2].v.head is'
             - 'after step 5 (setBoolean): $cc.r2[2].w.through is'
-            - 'after step 5 (setBoolean): unexpected error cells-banned at "<repeat name=\"r2\" copyWithState=\"$r\"/>"'
 ```
 
 ```yaml case
@@ -1880,61 +1776,6 @@ steps:
     - { do: drag, name: "Q", to: [1, 8], expect: { shows: "[graph: point, point] (2,-9) (1,8) [graph: point, point] [graph: point, point] (-1,7) (5,3) [graph: point, point] [true]", renders: { "cc.c[1].A": { coords: [-1, 7] }, "cc.c[2].A": { coords: [5, 3] }, "cc2.c[1].g.A": { coords: [-1, 7] }, "cc2.c[2].g.A": { coords: [5, 3] } } } }
     - { do: drag, name: "P2", to: [2, -9], expect: { shows: "[graph: point, point] (2,-9) (1,8) [graph: point, point] [graph: point, point] (2,-9) (5,3) [graph: point, point] [true]", renders: { "cc.c[1].A": { coords: [-1, 7] }, "cc.c[2].A": { coords: [5, 3] }, "cc2.c[1].g.A": { coords: [-1, 7] }, "cc2.c[2].g.A": { coords: [5, 3] } } } }
     - { do: drag, name: "Q2", to: [1, 8], expect: { shows: "[graph: point, point] (2,-9) (1,8) [graph: point, point] [graph: point, point] (2,-9) (1,8) [graph: point, point] [true]", renders: { "cc.c[1].A": { coords: [-1, 7] }, "cc.c[2].A": { coords: [5, 3] }, "cc2.c[1].g.A": { coords: [-1, 7] }, "cc2.c[2].g.A": { coords: [5, 3] } } } }
-expectedFailures:
-    cells:
-        ref: "ADR 0128"
-        reason: "accepted divergence: a copyWithState of a repeat is refused, as its iterations would have to start from the source's state, which a linked rebuild links instead of seeding (ADR 0128, Consequences), so the copy isn't shown"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-banned at "<repeat name=\"c\" copyWithState=\"$r\"/>"'
-            - 'after the load: unexpected error cells-banned at "<repeatForSequence name=\"c\" copyWithState=\"$r2\"/>"'
-            - 'after step 1 (drag): shows'
-            - 'after step 1 (drag): unexpected error cells-banned at "<repeat name=\"c\" copyWithState=\"$r\"/>"'
-            - 'after step 1 (drag): unexpected error cells-banned at "<repeatForSequence name=\"c\" copyWithState=\"$r2\"/>"'
-            - 'after step 2 (drag): shows'
-            - 'after step 2 (drag): unexpected error cells-banned at "<repeat name=\"c\" copyWithState=\"$r\"/>"'
-            - 'after step 2 (drag): unexpected error cells-banned at "<repeatForSequence name=\"c\" copyWithState=\"$r2\"/>"'
-            - 'after step 3 (drag): shows'
-            - 'after step 3 (drag): unexpected error cells-banned at "<repeat name=\"c\" copyWithState=\"$r\"/>"'
-            - 'after step 3 (drag): unexpected error cells-banned at "<repeatForSequence name=\"c\" copyWithState=\"$r2\"/>"'
-            - 'after step 4 (drag): shows'
-            - 'after step 4 (drag): unexpected error cells-banned at "<repeat name=\"c\" copyWithState=\"$r\"/>"'
-            - 'after step 4 (drag): unexpected error cells-banned at "<repeatForSequence name=\"c\" copyWithState=\"$r2\"/>"'
-            - 'after step 5 (setBoolean): shows'
-            - 'after step 5 (setBoolean): renders cc.c[1].A: it does not resolve (notFound)'
-            - 'after step 5 (setBoolean): renders cc.c[2].A: it does not resolve (notFound)'
-            - 'after step 5 (setBoolean): renders cc2.c[1].g.A: it does not resolve (notFound)'
-            - 'after step 5 (setBoolean): renders cc2.c[2].g.A: it does not resolve (notFound)'
-            - 'after step 5 (setBoolean): unexpected error cells-banned at "<repeat name=\"c\" copyWithState=\"$r\"/>"'
-            - 'after step 5 (setBoolean): unexpected error cells-banned at "<repeatForSequence name=\"c\" copyWithState=\"$r2\"/>"'
-            - 'after step 6 (drag): shows'
-            - 'after step 6 (drag): renders cc.c[1].A: it does not resolve (notFound)'
-            - 'after step 6 (drag): renders cc.c[2].A: it does not resolve (notFound)'
-            - 'after step 6 (drag): renders cc2.c[1].g.A: it does not resolve (notFound)'
-            - 'after step 6 (drag): renders cc2.c[2].g.A: it does not resolve (notFound)'
-            - 'after step 6 (drag): unexpected error cells-banned at "<repeat name=\"c\" copyWithState=\"$r\"/>"'
-            - 'after step 6 (drag): unexpected error cells-banned at "<repeatForSequence name=\"c\" copyWithState=\"$r2\"/>"'
-            - 'after step 7 (drag): shows'
-            - 'after step 7 (drag): renders cc.c[1].A: it does not resolve (notFound)'
-            - 'after step 7 (drag): renders cc.c[2].A: it does not resolve (notFound)'
-            - 'after step 7 (drag): renders cc2.c[1].g.A: it does not resolve (notFound)'
-            - 'after step 7 (drag): renders cc2.c[2].g.A: it does not resolve (notFound)'
-            - 'after step 7 (drag): unexpected error cells-banned at "<repeat name=\"c\" copyWithState=\"$r\"/>"'
-            - 'after step 7 (drag): unexpected error cells-banned at "<repeatForSequence name=\"c\" copyWithState=\"$r2\"/>"'
-            - 'after step 8 (drag): shows'
-            - 'after step 8 (drag): renders cc.c[1].A: it does not resolve (notFound)'
-            - 'after step 8 (drag): renders cc.c[2].A: it does not resolve (notFound)'
-            - 'after step 8 (drag): renders cc2.c[1].g.A: it does not resolve (notFound)'
-            - 'after step 8 (drag): renders cc2.c[2].g.A: it does not resolve (notFound)'
-            - 'after step 8 (drag): unexpected error cells-banned at "<repeat name=\"c\" copyWithState=\"$r\"/>"'
-            - 'after step 8 (drag): unexpected error cells-banned at "<repeatForSequence name=\"c\" copyWithState=\"$r2\"/>"'
-            - 'after step 9 (drag): shows'
-            - 'after step 9 (drag): renders cc.c[1].A: it does not resolve (notFound)'
-            - 'after step 9 (drag): renders cc.c[2].A: it does not resolve (notFound)'
-            - 'after step 9 (drag): renders cc2.c[1].g.A: it does not resolve (notFound)'
-            - 'after step 9 (drag): renders cc2.c[2].g.A: it does not resolve (notFound)'
-            - 'after step 9 (drag): unexpected error cells-banned at "<repeat name=\"c\" copyWithState=\"$r\"/>"'
-            - 'after step 9 (drag): unexpected error cells-banned at "<repeatForSequence name=\"c\" copyWithState=\"$r2\"/>"'
 ```
 
 ```yaml case
@@ -1968,20 +1809,6 @@ expectedFailures:
         reason: "after the reload the copy is made again from where its source is then"
         fails:
             - 'after step 4 (reload): shows'
-    cells:
-        ref: "ADR 0128"
-        reason: "accepted divergence: a copyWithState of a repeat is refused, as its iterations would have to start from the source's state, which a linked rebuild links instead of seeding (ADR 0128, Consequences), so the copy isn't shown"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-banned at "<repeat copyWithState=\"$r\"/>"'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeat copyWithState=\"$r\"/>"'
-            - 'after step 2 (setBoolean): shows'
-            - 'after step 2 (setBoolean): unexpected error cells-banned at "<repeat copyWithState=\"$r\"/>"'
-            - 'after step 3 (typeMath): shows'
-            - 'after step 3 (typeMath): unexpected error cells-banned at "<repeat copyWithState=\"$r\"/>"'
-            - 'after step 4 (reload): shows'
-            - 'after step 4 (reload): unexpected error cells-banned at "<repeat copyWithState=\"$r\"/>"'
 ```
 
 ```yaml case
@@ -2868,23 +2695,6 @@ expect:
         - { name: e, shows: "«≠c»" }
         - { name: c, shows: "«e»;, «f»;, «g»;" }
         - { name: c2, shows: "«e»;, «f»;, «g»;" }
-expectedFailures:
-    cells:
-        ref: "ADR 0128"
-        reason: "accepted divergence: a copyWithState of a repeat is refused, so a2, b2 and c2 show an error"
-        fails:
-            - "after the load (variant 1): a2 shows"
-            - "after the load (variant 1): b2 shows"
-            - "after the load (variant 1): c2 shows"
-            - 'after the load (variant 1): unexpected error cells-banned at "<repeatForSequence copyWithState=\"$r\"/>"'
-            - 'after the load (variant 1): unexpected error cells-banned at "<repeat copyWithState=\"$s\"/>"'
-            - 'after the load (variant 1): unexpected error cells-banned at "<repeat copyWithState=\"$t\"/>"'
-            - "after the load (variant 2): a2 shows"
-            - "after the load (variant 2): b2 shows"
-            - "after the load (variant 2): c2 shows"
-            - 'after the load (variant 2): unexpected error cells-banned at "<repeatForSequence copyWithState=\"$r\"/>"'
-            - 'after the load (variant 2): unexpected error cells-banned at "<repeat copyWithState=\"$s\"/>"'
-            - 'after the load (variant 2): unexpected error cells-banned at "<repeat copyWithState=\"$t\"/>"'
 ```
 
 ```yaml case
@@ -2936,55 +2746,6 @@ steps:
               - { name: bm, shows: "«≠bm»" }
               - { name: cm, shows: "«≠cm»" }
               - { name: dm, shows: "«≠dm»" }
-expectedFailures:
-    cells:
-        ref: "ADR 0128"
-        reason: "accepted divergence: a copyWithState of a repeat is refused, so a2, b2, c2 and d2 show an error, and am to dn, read from it, show nothing"
-        fails:
-            - "after the load: a2 shows"
-            - "after the load: an shows"
-            - "after the load: b2 shows"
-            - "after the load: bn shows"
-            - "after the load: c2 shows"
-            - "after the load: cn shows"
-            - "after the load: d2 shows"
-            - "after the load: dn shows"
-            - 'after the load: unexpected error cells-banned at "<repeat name=\"r2\" copyWithState=\"$r\">'
-            - 'after the load: unexpected error cells-banned at "<repeat name=\"s2\" copyWithState=\"$s\">'
-            - 'after the load: unexpected error cells-banned at "<repeatForSequence name=\"t2\" copyWithState=\"$t\">'
-            - 'after the load: unexpected error cells-banned at "<repeatForSequence name=\"u2\" copyWithState=\"$u\">'
-            - "after step 1 (reload): a2 shows"
-            - "after step 1 (reload): an shows"
-            - "after step 1 (reload): b2 shows"
-            - "after step 1 (reload): bn shows"
-            - "after step 1 (reload): c2 shows"
-            - "after step 1 (reload): cn shows"
-            - "after step 1 (reload): d2 shows"
-            - "after step 1 (reload): dn shows"
-            - 'after step 1 (reload): unexpected error cells-banned at "<repeat name=\"r2\" copyWithState=\"$r\">'
-            - 'after step 1 (reload): unexpected error cells-banned at "<repeat name=\"s2\" copyWithState=\"$s\">'
-            - 'after step 1 (reload): unexpected error cells-banned at "<repeatForSequence name=\"t2\" copyWithState=\"$t\">'
-            - 'after step 1 (reload): unexpected error cells-banned at "<repeatForSequence name=\"u2\" copyWithState=\"$u\">'
-            - "after step 2 (load): a2 shows"
-            - "after step 2 (load): an shows"
-            - "after step 2 (load): b2 shows"
-            - "after step 2 (load): bn shows"
-            - "after step 2 (load): c2 shows"
-            - "after step 2 (load): cn shows"
-            - "after step 2 (load): d2 shows"
-            - "after step 2 (load): dn shows"
-            - 'after step 2 (load): unexpected error cells-banned at "<repeat name=\"r2\" copyWithState=\"$r\">'
-            - 'after step 2 (load): unexpected error cells-banned at "<repeat name=\"s2\" copyWithState=\"$s\">'
-            - 'after step 2 (load): unexpected error cells-banned at "<repeatForSequence name=\"t2\" copyWithState=\"$t\">'
-            - 'after step 2 (load): unexpected error cells-banned at "<repeatForSequence name=\"u2\" copyWithState=\"$u\">'
-            - "after step 3 (load): am shows"
-            - "after step 3 (load): bm shows"
-            - "after step 3 (load): cm shows"
-            - "after step 3 (load): dm shows"
-            - 'after step 3 (load): unexpected error cells-banned at "<repeat name=\"r2\" copyWithState=\"$r\">'
-            - 'after step 3 (load): unexpected error cells-banned at "<repeat name=\"s2\" copyWithState=\"$s\">'
-            - 'after step 3 (load): unexpected error cells-banned at "<repeatForSequence name=\"t2\" copyWithState=\"$t\">'
-            - 'after step 3 (load): unexpected error cells-banned at "<repeatForSequence name=\"u2\" copyWithState=\"$u\">'
 ```
 
 ```yaml case
@@ -3034,47 +2795,6 @@ steps:
               - { name: f, shows: "«≠f»" }
               - { name: f, shows: "«f3»" }
               - { name: f2, shows: "«f3»" }
-expectedFailures:
-    cells:
-        ref: "ADR 0128"
-        reason: "accepted divergence: a copyWithState of a repeat is refused, so a2 to f2 show an error"
-        fails:
-            - "after the load: a2 shows"
-            - "after the load: b2 shows"
-            - "after the load: c2 shows"
-            - "after the load: d2 shows"
-            - "after the load: e2 shows"
-            - "after the load: f2 shows"
-            - 'after the load: unexpected error cells-banned at "<repeat copyWithState=\"$r\"/>"'
-            - 'after the load: unexpected error cells-banned at "<repeat copyWithState=\"$s\"/>"'
-            - 'after the load: unexpected error cells-banned at "<repeat copyWithState=\"$t\"/>"'
-            - 'after the load: unexpected error cells-banned at "<repeatForSequence copyWithState=\"$u\"/>"'
-            - 'after the load: unexpected error cells-banned at "<repeat copyWithState=\"$v\"/>"'
-            - 'after the load: unexpected error cells-banned at "<repeat copyWithState=\"$w\"/>"'
-            - "after step 1 (reload): a2 shows"
-            - "after step 1 (reload): b2 shows"
-            - "after step 1 (reload): c2 shows"
-            - "after step 1 (reload): d2 shows"
-            - "after step 1 (reload): e2 shows"
-            - "after step 1 (reload): f2 shows"
-            - 'after step 1 (reload): unexpected error cells-banned at "<repeat copyWithState=\"$r\"/>"'
-            - 'after step 1 (reload): unexpected error cells-banned at "<repeat copyWithState=\"$s\"/>"'
-            - 'after step 1 (reload): unexpected error cells-banned at "<repeat copyWithState=\"$t\"/>"'
-            - 'after step 1 (reload): unexpected error cells-banned at "<repeatForSequence copyWithState=\"$u\"/>"'
-            - 'after step 1 (reload): unexpected error cells-banned at "<repeat copyWithState=\"$v\"/>"'
-            - 'after step 1 (reload): unexpected error cells-banned at "<repeat copyWithState=\"$w\"/>"'
-            - "after step 2 (load): a2 shows"
-            - "after step 2 (load): b2 shows"
-            - "after step 2 (load): c2 shows"
-            - "after step 2 (load): d2 shows"
-            - "after step 2 (load): e2 shows"
-            - "after step 2 (load): f2 shows"
-            - 'after step 2 (load): unexpected error cells-banned at "<repeat copyWithState=\"$r\"/>"'
-            - 'after step 2 (load): unexpected error cells-banned at "<repeat copyWithState=\"$s\"/>"'
-            - 'after step 2 (load): unexpected error cells-banned at "<repeat copyWithState=\"$t\"/>"'
-            - 'after step 2 (load): unexpected error cells-banned at "<repeatForSequence copyWithState=\"$u\"/>"'
-            - 'after step 2 (load): unexpected error cells-banned at "<repeat copyWithState=\"$v\"/>"'
-            - 'after step 2 (load): unexpected error cells-banned at "<repeat copyWithState=\"$w\"/>"'
 ```
 
 ```yaml case

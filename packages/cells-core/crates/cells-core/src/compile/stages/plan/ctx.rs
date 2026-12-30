@@ -2593,6 +2593,34 @@ impl<'a> PlanCtx<'_, 'a> {
         live
     }
 
+    /// Whether reference `p` names an entry of a list of maths written as
+    /// text, by an index a value gives (`$ml[$i]`), where an entry may be
+    /// one coordinate (`5` of `5 (4,5)`): what a reader enters decides
+    /// (#4608).
+    pub(crate) fn entry_may_be_one_coordinate(&self, p: RefId) -> bool {
+        let r = &self.p.ar.refs[p.index()];
+        let ([entry], Some(&Step::Elem(last))) = (&r.entries[..], r.steps.last()) else {
+            return false;
+        };
+        if !entry.index.is_dynamic() || !r.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+            return false;
+        }
+        let t = self.p.rd.template_up(self.t, r.hops);
+        let (t, last) = self.written_at(t, last);
+        let row = self.p.rd.referent_row(t, last);
+        if !row
+            .component_type
+            .plays(crate::components::Role::MathValues)
+        {
+            return false;
+        }
+        self.written_content_of(row).is_some_and(|(text, _)| {
+            crate::components::values::list::split_pieces(&text)
+                .iter()
+                .any(|piece| !piece.contains(','))
+        })
+    }
+
     /// Whether reference `p` names a `<math>` written as a tuple with a
     /// list among its entries (`($l, 7)`), whose count the list gives.
     pub(crate) fn names_a_listed_tuple(&self, p: RefId) -> bool {
@@ -3484,6 +3512,11 @@ impl<'a> PlanCtx<'_, 'a> {
         };
         let tag = giver.row.component_type.tag();
         let node = giver.case.unwrap_or(giver.row.node);
+        // What is inside a constraint is only where to go, never drawn: no
+        // dragging applies to it (point.constraints, #5222).
+        if in_constraint(rd.dast, node, self.node()) {
+            return Ok(own);
+        }
         match rd.attr_text(giver.attr) {
             Some(_) => Ok(Source::constant(if rd.attr_flag(node, "draggable") {
                 1.0
@@ -8001,6 +8034,15 @@ impl<'a> PlanCtx<'_, 'a> {
         true
     }
 
+    /// Whether the element writes a child other than blank text and the
+    /// elements tagged `tags` (a `<label>`): content it doesn't take.
+    pub(crate) fn writes_other_than(&self, tags: &[&str]) -> bool {
+        let d = self.p.rd.dast;
+        self.content_nodes()
+            .into_iter()
+            .any(|n| !(d.kind(n) == crate::dast::NodeKind::Element && tags.contains(&d.str(n))))
+    }
+
     pub(crate) fn writes_child(&self, tag: &str) -> bool {
         let d = self.p.rd.dast;
         self.content_nodes()
@@ -10287,3 +10329,33 @@ const EXTEND_SHAPE_ATTRS: [&str; 6] = [
     "parMin",
     "parMax",
 ];
+
+/// Whether `target` is inside a constraint (an `<attractTo>`, a
+/// `<constrainTo>`, ...) written within `from`.
+fn in_constraint(d: &crate::dast::Dast, from: NodeId, target: NodeId) -> bool {
+    fn holds(d: &crate::dast::Dast, n: NodeId, target: NodeId) -> bool {
+        n == target || d.children(n).iter().any(|&c| holds(d, c, target))
+    }
+    if from == NodeId::NONE || target == NodeId::NONE {
+        return false;
+    }
+    let mut at = from;
+    'down: loop {
+        for &c in d.children(at) {
+            if c == target {
+                return false;
+            }
+            if holds(d, c, target) {
+                let constraint = d.kind(c) == crate::dast::NodeKind::Element
+                    && ComponentType::from_tag(d.str(c))
+                        .is_some_and(|ty| ty.named_in_owner() || ty.only_in_owner());
+                if constraint {
+                    return true;
+                }
+                at = c;
+                continue 'down;
+            }
+        }
+        return false;
+    }
+}

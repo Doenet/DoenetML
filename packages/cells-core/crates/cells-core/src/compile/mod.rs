@@ -265,6 +265,7 @@ pub(crate) fn compile(
     }
     dast.write_choice_repeats();
     dast.write_answer_values();
+    dast.write_matrix_input_children();
     dast.write_short_description_refs(
         &stages::outline::description_refs(&dast, "shortDescription"),
         stages::lint::short_description_acts,
@@ -784,11 +785,13 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
         || dast.has_math_cases()
         || dast.has_answer_values()
         || !dast.answer_runs().is_empty()
-        || dast.has_case_lists_to_write())
+        || dast.has_case_lists_to_write()
+        || !dast.matrix_input_children().is_empty())
     .then(|| {
         let mut made = dast.clone();
         made.write_choice_repeats();
         made.write_answer_values();
+        made.write_matrix_input_children();
         made.append_case_lists();
         made
     });

@@ -1333,8 +1333,13 @@ fn lone_blank(
     let Some(p) = lone_cell(ctx, nodes) else {
         return Ok(None);
     };
+    // A math input's value too, beside a coordinate attribute: one
+    // coordinate while it is one (#4608).
     if ctx.ref_kind(p) != Some(ValueKind::Math)
-        || ctx.reference_type(p)?.is_some()
+        || !matches!(
+            ctx.reference_type(p)?,
+            None | Some(ComponentType::MathInput)
+        )
         || ctx.referent_dims(p, ComponentType::Vector).is_some()
     {
         return Ok(None);

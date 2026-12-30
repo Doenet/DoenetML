@@ -5578,6 +5578,10 @@ impl<'a> SourceReader<'a> {
         let mut at = At::Elem(e0);
         // A name after an item that is a record (`$d.P`) names that
         // component of the iteration the item stands for (CHOICES-1.5).
+        // The list of components a literal index last picked an item of,
+        // and that item: what props the item has is the list's type's
+        // (#4719).
+        let mut item_of: Option<(TemplateId, ElemId, ElemId)> = None;
         let mut hops = hops;
         if e0 == ElemId::new(0)
             && let Some(record) = self.settled.records.get(&cur_t)
@@ -5856,7 +5860,14 @@ impl<'a> SourceReader<'a> {
                     && let Some((it, iter_steps)) =
                         self.iteration_extended(ar, cur_t, e, names[i], &steps)?
                 {
-                    steps = iter_steps;
+                    // The extend's steps are read from the group's
+                    // template, `hops` up from where this is written: its
+                    // iteration positions and index cells are as many
+                    // levels further (the nightly input of 12-29).
+                    steps = iter_steps
+                        .iter()
+                        .map(|s| shift_cells(ar, &s.shifted(hops), hops))
+                        .collect();
                     cur_t = it;
                     at = At::Iteration;
                 }
@@ -6970,6 +6981,31 @@ impl<'a> SourceReader<'a> {
                                 component_type.def().list.is_none()
                                     || self.tag_has_prop(cur_t, e, component_type, name)
                             });
+                            // An item of a list of components by an index
+                            // has the props of the list's type only: a
+                            // rectangle's width is none in a list of
+                            // polygons (LISTS-2.8, #4719).
+                            let list = match item_of {
+                                Some((lt, le, x)) if x == e => Some((lt, le)),
+                                _ if matches!(
+                                    steps.last(),
+                                    Some(Step::Item(Collection::Items, _))
+                                ) =>
+                                {
+                                    Some((cur_t, e))
+                                }
+                                _ => None,
+                            };
+                            let sel = match (sel, list) {
+                                (Some(_), Some((lt, le)))
+                                    if self.items_type(ar, lt, le).is_some_and(|ty| {
+                                        ty != component_type && ty.named_prop(name).is_none()
+                                    }) =>
+                                {
+                                    None
+                                }
+                                (sel, _) => sel,
+                            };
                             // A name made for an entry by rule is still read,
                             // with a warning that suggests the index form
                             // (PROPERTIES-1.5, #3448).
@@ -7609,6 +7645,43 @@ impl<'a> SourceReader<'a> {
                                 // A selection that picks one is no collection
                                 // and has no count (CHOICES-1.8).
                                 let uncounted = own == "numItems" && self.selects_one(cur_t, e);
+                                // The text, LaTeX and math of a selection's
+                                // number are that one number's: none where it
+                                // picks several, or picks no number (#5224).
+                                let shown = || {
+                                    let el = &self.outlined(cur_t).elems[e.index()];
+                                    let node = el.node;
+                                    // An extend not yet resolved is judged once
+                                    // it is.
+                                    let unresolved = el.extend.is_none()
+                                        && node != NodeId::NONE
+                                        && ["extend", "copy", "copyWithState"]
+                                            .iter()
+                                            .any(|a| self.dast.attr_peek(node, a).is_some());
+                                    // Its kind is its source's, through
+                                    // extends.
+                                    let source = || {
+                                        let (mut st, mut se) = (cur_t, e);
+                                        for _ in 0..8 {
+                                            let Some(p) =
+                                                self.outlined(st).elems[se.index()].extend
+                                            else {
+                                                break;
+                                            };
+                                            (st, se) = self.static_target(ar, st, p)?;
+                                        }
+                                        Some(self.outlined(st).elems[se.index()].node)
+                                            .filter(|&n| n != NodeId::NONE)
+                                    };
+                                    matches!(own, "text" | "latex" | "math")
+                                        && component_type.shows_its_one_number()
+                                        && !unresolved
+                                        && (!self.makes_one_value(ar, cur_t, e, 0)
+                                            || source().is_none_or(|n| {
+                                                self.own_entry_kind(component_type, n)
+                                                    != Some(crate::components::EntryKind::Number)
+                                            }))
+                                };
                                 // An attribute the core reads is no property
                                 // (LISTS-2.3).
                                 let unnamed = || {
@@ -7625,7 +7698,11 @@ impl<'a> SourceReader<'a> {
                                 // (LISTS-2.3, #3850).
                                 let for_entries =
                                     || own == "styleNumber" && component_type.gathers_components();
-                                !(uncounted || unnamed() || of_no_list() || for_entries())
+                                !(uncounted
+                                    || unnamed()
+                                    || of_no_list()
+                                    || for_entries()
+                                    || shown())
                             });
                             let Some(sel) = sel else {
                                 // What some branch lacks names nothing
@@ -7637,10 +7714,21 @@ impl<'a> SourceReader<'a> {
                                 {
                                     return Err(lacks);
                                 }
+                                // An older count name is named as written,
+                                // not as the count it once was (#5256).
+                                let older = name != "text"
+                                    && crate::components::values::list::names_nothing(name)
+                                    && crate::components::values::list::is_typed_list(
+                                        component_type,
+                                    );
                                 let (name, tag, prop) = (
                                     self.written_or_label(m, first + i, cur_t, e),
                                     self.written_tag(cur_t, e),
-                                    component_type.canonical_prop(name).into(),
+                                    if older {
+                                        name.into()
+                                    } else {
+                                        component_type.canonical_prop(name).into()
+                                    },
                                 );
                                 if component_type.plays(Role::Group)
                                     && !after_iface
@@ -7663,8 +7751,8 @@ impl<'a> SourceReader<'a> {
                                 }
                                 // An input that repeats its cells is one
                                 // component, not a collection of them.
-                                let collection =
-                                    component_type.lists_items() && !component_type.is_input();
+                                let collection = older
+                                    || component_type.lists_items() && !component_type.is_input();
                                 return Err(if collection {
                                     Error::CollectionHasNoProp { name, tag, prop }
                                 } else {
@@ -8511,6 +8599,7 @@ impl<'a> SourceReader<'a> {
                         Some(Child::Elem(x)) => {
                             steps.push(Step::Elem(x));
                             at = At::Elem(x);
+                            item_of = Some((cur_t, e, x));
                         }
                         // An item written as a reference: what it names,
                         // from the list, where that is an element of the
@@ -8530,6 +8619,7 @@ impl<'a> SourceReader<'a> {
                             };
                             steps = plan.steps.clone();
                             at = At::Elem(x);
+                            item_of = Some((cur_t, e, x));
                         }
                         // Past its items (DIAGNOSTICS-2.7).
                         _ => {
@@ -15550,3 +15640,30 @@ pub(in crate::compile) fn same_index(
 /// A choice's label, why a branch of it lacks a name, and the values that
 /// fill the code's message, but the reference.
 type LacksName = (String, String, Vec<(&'static str, String)>);
+
+/// Step `s`, read from `by` template levels further down than it was
+/// planned from: each index cell's reference with `by` more hops.
+fn shift_cells(ar: &mut Arenas, s: &Step, by: u32) -> Step {
+    if by == 0 {
+        return s.clone();
+    }
+    let mut shift = |ix: &IndexPlan| IndexPlan {
+        terms: ix
+            .terms
+            .iter()
+            .map(|t| match *t {
+                IndexTerm::Cell(c, neg) => {
+                    let mut plan = ar.refs[c.index()].clone();
+                    plan.hops += by;
+                    IndexTerm::Cell(ar.push_ref(plan), neg)
+                }
+                ref other => other.clone(),
+            })
+            .collect(),
+    };
+    match s {
+        Step::Iter(ix) => Step::Iter(shift(ix)),
+        Step::Item(c, ix) => Step::Item(*c, shift(ix)),
+        other => other.clone(),
+    }
+}

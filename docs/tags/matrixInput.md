@@ -608,9 +608,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#4937"
-        reason: "a reference child binds nothing: the boxes are empty, sized by numRows"
+        reason: "a reference child binds it, but a <math> child is refused"
         fails:
             - "after the load: p shows"
+            - 'unexpected error cells-unsupported at "<matrixInput name=\"k\"><math>(c,d)^T</math></matrixInput>"'
             - "after step 1 (typeMath): p shows"
 ```
 
@@ -1234,15 +1235,6 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0106 at "$a.minComponentWidth"'
             - 'after the load: unexpected error doenet-e0106 at "$b.minComponentWidth"'
             - 'after the load: unexpected error doenet-e0106 at "$c.minComponentWidth"'
-    cells:
-        ref: "#5192"
-        reason: "it is no property, and isn't read as a size"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error doenet-i0051 at "minComponentWidth=\"80px\""'
-            - 'after the load: unexpected error doenet-e0106 at "$a.minComponentWidth"'
-            - 'after the load: unexpected error doenet-e0106 at "$b.minComponentWidth"'
-            - 'after the load: unexpected error doenet-e0106 at "$c.minComponentWidth"'
 ```
 
 ```yaml case
@@ -1256,11 +1248,6 @@ expectedFailures:
         reason: "no error for a value that is no size"
         fails:
             - 'after the load: no error at "minComponentWidth=\"wide\""'
-            - 'after the load: no error at "minComponentWidth=\"-5\""'
-    cells:
-        ref: "#5192"
-        reason: "no error for a negative size"
-        fails:
             - 'after the load: no error at "minComponentWidth=\"-5\""'
 ```
 

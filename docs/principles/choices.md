@@ -1112,7 +1112,7 @@ expectedFailures:
         fails:
             - 'no info at "to=\"$n\""'
     cells:
-        ref: "#5254"
+        ref: "#5637"
         reason: "the document a load step loads reads an input in `to`, which has an info at load, and the step lists none (spec question)"
         fails:
             - 'after step 5 (load): unexpected info cells-parameter-may-empty at "to=\"$n\""'
@@ -4763,7 +4763,7 @@ expectedFailures:
             - 'after step 6 (typeMath): no error at "$cc.x"'
             - 'after step 6 (typeMath): unexpected warning doenet-w0188 at "$g[3]"'
     cells:
-        ref: "#5254"
+        ref: "#5637"
         reason: "the document a load step loads reads an input in `length`, which has an info at load, and the steps list none (spec question)"
         fails:
             - 'unexpected info cells-parameter-may-empty at "length=\"$n\""'

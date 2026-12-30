@@ -2942,6 +2942,21 @@ impl SourceReader<'_> {
                     }
                     filled = true;
                 }
+                // A function's value (`$$f(1)`) in brackets is a coordinate,
+                // read as math as a reference there is (#5225).
+                NodeKind::Element if d.str(n) == "evaluate" => {
+                    frags.push(PieceFrag::Text(std::mem::take(&mut piece)));
+                    match element(ar, n)? {
+                        ListPiece::Element(p) | ListPiece::Reference(p) => {
+                            frags.push(PieceFrag::Ref(p));
+                        }
+                        _ => {
+                            return Err(Error::Unsupported(format!(
+                                "<evaluate> inside brackets among the children of <{owner}>"
+                            )));
+                        }
+                    }
+                }
                 NodeKind::Element => {
                     return Err(Error::Unsupported(format!(
                         "<{}> inside brackets among the children of <{}>",

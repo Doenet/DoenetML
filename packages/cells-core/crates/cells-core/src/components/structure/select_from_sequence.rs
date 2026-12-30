@@ -78,6 +78,15 @@ component! {
     planner: Plan(plan),
 }
 
+impl crate::components::ComponentType {
+    /// Whether the type has a `text`, `latex` and `math` of the number it
+    /// picks, where it picks one number (CHOICES-1.8, #5224): a
+    /// `<selectFromSequence>`'s.
+    pub(crate) fn shows_its_one_number(self) -> bool {
+        self == crate::components::ComponentType::SelectFromSequence
+    }
+}
+
 /// `coprime` beside one number drawn (#3933).
 pub(crate) const COPRIME_ONE: (&str, &str) = (
     "cells-coprime-one",

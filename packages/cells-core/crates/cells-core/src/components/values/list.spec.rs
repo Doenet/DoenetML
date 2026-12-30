@@ -94,7 +94,8 @@ spec! {
         doenet r#"<mathInput name="n" prefill="2"/>
                   <list type="number" name="k"><repeatForSequence length="$n" valueName="v"><number>2$v</number></repeatForSequence></list>
                   <text name="t">$k.text</text><number name="c">$k.numComponents</number>"#;
-        diagnostics["cells-parameter-may-empty", "doenet-e0106", "doenet-e0106"]
+        // The count name an error that suggests `numItems` (#5256).
+        diagnostics["cells-parameter-may-empty", "doenet-e0106", "doenet-w0200"]
     }
 
     // LISTS-2.3: a name after a list names its own property, and its
@@ -108,7 +109,7 @@ spec! {
     case "a list's older count name names nothing" {
         doenet r#"<list name="l">1 2 3</list><number name="n">$l.numComponents</number>"#;
         expect { "n.value" = M }
-        diagnostics["doenet-e0106"]
+        diagnostics["doenet-w0200"]
     }
 
     case "a type in another letter case is applied, with a warning" {

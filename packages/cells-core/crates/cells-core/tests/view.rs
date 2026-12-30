@@ -7137,13 +7137,14 @@ fn an_inputs_boxes_have_its_least_width() {
         ),
         (
             r#"<matrixInput numColumns="2" minComponentWidth="$m"/>"#,
-            30.0,
+            30.2,
         ),
-        (r#"<fractionInput minComponentWidth="$m"/>"#, 30.0),
-        (r#"<fractionInput minComponentWidth="-$m"/>"#, 0.0),
+        (r#"<fractionInput minComponentWidth="$m"/>"#, 30.2),
+        // No size read: its default (#5192).
+        (r#"<fractionInput minComponentWidth="-$m"/>"#, 20.0),
         (
             r#"<matrixInput bindValueTo="$A" minComponentWidth="$m"/>"#,
-            30.0,
+            30.2,
         ),
     ] {
         let doc = load(&format!(

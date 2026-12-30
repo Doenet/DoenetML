@@ -1553,6 +1553,15 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 None if opts.match_blanks && x.is_nan() => Some(engine.blank()),
                 h => h,
             };
+            // An allowed error read from a value (#5580): one that is no
+            // number, or below 0, is read as not written, exact.
+            let mut opts = opts;
+            if opts.error_from_arg {
+                let e = v(2);
+                let e = if e.is_finite() && e >= 0.0 { e } else { 0.0 };
+                opts.allowed_error_bits = e.to_bits();
+                opts.error_from_arg = false;
+            }
             out[0] = match (side(engine, v(0)), side(engine, v(1))) {
                 (Some(a), Some(b)) => engine.compare(a, b, opts),
                 _ => 0.0,

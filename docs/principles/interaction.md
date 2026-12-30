@@ -9322,11 +9322,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#4852"
-        reason: "a repeat whose count follows a value, beside other vertices, is refused (ADR 0075 doesn't extend to it yet)"
+        reason: "a shape over a repeat's points reads no rigid (ADR 0075), and the refused request is a warning at no tag"
         fails:
-            - 'after the load: renders pg: it is'
-            - 'after the load: unexpected error cells-unsupported at "<polygon name=\"pg\" rigid vertices=\"($n,5) (0,6) $r\"/>": unsupported: a repeat whose count a value gives, read as points beside other points'
-            - 'after step 1 (drag): Error: no drag for a <_error>'
+            - 'after the load: unexpected error cells-unsupported-attribute at "rigid"'
+            - 'after the load: unexpected warning cells-request-reaches-its-source-twice at ""'
 ```
 
 ```yaml case

@@ -768,8 +768,9 @@ fn a_list_of_pairs_warns_of_a_third_coordinate_it_drops() {
 }
 
 /// A `<regularPolygon>`'s vertices are points in a list, by content or by
-/// `extend`, typed or not (CORE-REQUESTS row 230); beside another point,
-/// where the count can't be followed, they are reported.
+/// `extend`, typed or not (CORE-REQUESTS row 230); beside another point
+/// in a polygon's vertices, vertices before it; read whole as a list's one
+/// point, reported.
 #[test]
 fn a_regular_polygons_vertices_are_points_of_a_list() {
     let polygon = r#"<graph decorative><regularPolygon name="s" numSides="4" vertices="(0,0) (3,1)"/></graph>"#;
@@ -797,9 +798,14 @@ fn a_regular_polygons_vertices_are_points_of_a_list() {
             .diagnostics()
             .is_empty()
     };
-    assert!(reported(
-        r#"<graph decorative><polygon vertices="$s.vertices (9,9)"/></graph>"#
-    ));
+    // Beside another point in a polygon's vertices, they are vertices
+    // before it, as many as it has (#4852, ADR 0075).
+    let doc = load(&format!(
+        r#"{polygon}<graph decorative><polygon name="pg" vertices="$s.vertices (9,9)"/></graph><p name="p">$pg.numVertices: $pg.vertices[1] $pg.vertices[4] $pg.vertices[5]</p>"#
+    ))
+    .unwrap();
+    assert_eq!(common::text(&doc, "p"), "5: (0, 0) (-1, 3) (9, 9)");
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
     assert!(reported(r#"<list type="point">$s</list>"#));
 }
 

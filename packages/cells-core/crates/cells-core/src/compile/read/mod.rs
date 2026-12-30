@@ -31,7 +31,7 @@ mod module_attrs;
 mod points;
 pub(in crate::compile) use points::{
     CollectPoints, PointDims, collect_as_points, goes_by_index, live_points, not_coordinates_error,
-    points_in_a_math,
+    points_in_a_math, repeat_beside_points,
 };
 mod reader;
 mod rebase;
