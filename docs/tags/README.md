@@ -274,8 +274,10 @@ A `<slider>` drawn outside a graph is described by what it draws (`value`, `valu
 
 An input's description also says how it is presented, each size as the CSS length its renderer
 draws it at: a `<textInput>`'s `expanded`, its `width` and, when it is expanded, its `height`
-(`300px`, `50%`, `10em`); a `<mathInput>`'s `minWidth` (`120px`). A size a core doesn't send fails the
-check as not sent:
+(`300px`, `50%`, `10em`); a `<mathInput>`'s `minWidth` (`120px`); a `<matrixInput>`'s and a
+`<fractionInput>`'s `boxWidths`, the least width of each box; and a `<matrixInput>`'s `sizeControls`,
+whether they are drawn. Each box's `correctness` is in `boxCorrectness`. A size a core doesn't send
+fails the check as not sent:
 
 ```yaml
 renders:
@@ -536,7 +538,6 @@ The features of the case format a row may name, as `open: needs a format feature
   which no renderer sends (a reader drags a ray whole).
 - `a step that opens a hint`: opening a `<hint>`, as a reader does, which its `open` reports and a
   read-only document still allows.
-- `a step for <matrixInput>`: entering a matrix input's entries.
 - `a step that drags a point a circle goes through`: a reader's drag of one of a circle's `through` points
   by itself, which turns or resizes the circle.
 - `a step that switches an endpoint`: a reader's click that opens or closes an `<endpoint>` written
@@ -569,8 +570,6 @@ The features of the case format a row may name, as `open: needs a format feature
   (ready with a duration, started, a segment watched, paused, ended, a new source), which no step
   makes, so a case can't read a video's `time`, `duration`, `secondsWatched` or `fractionWatched`
   after it.
-- `a step for <fractionInput>`: typing into a fraction input's numerator or denominator, entered
-  or not.
 - `a step for <matching>`: matching a premise of a `<matching>` to a response, or unmatching it,
   by dragging it or with its controls, and its **Reset**.
 - `a step for <cardSort>`: moving a card of a `<cardSort>` onto a pile, onto another card, into a

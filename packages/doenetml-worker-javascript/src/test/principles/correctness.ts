@@ -73,6 +73,7 @@ import {
     DESCRIBED,
     DESCRIPTION_FIELDS,
     SHORT_DESCRIPTION_FIELDS,
+    boxElements,
     boxesNamed,
     describeShortDescription,
     descriptionOf,
@@ -155,6 +156,12 @@ export type InputDescription = LabelDescription & {
     /** A matrix input's and a fraction input's: whether each of its boxes
      * is sent a name of its own (`./descriptions.ts`). */
     boxesNamed?: boolean;
+    /** What each of its boxes shows of a submission, in the order drawn. */
+    boxCorrectness?: InputCorrectness[];
+    /** The least width of each of its boxes, as a math input's `minWidth`. */
+    boxWidths?: (string | undefined)[];
+    /** A matrix input's: whether its size controls are drawn. */
+    sizeControls?: boolean;
     /** A text input's: whether it is a box of several lines. */
     expanded?: boolean;
     /** A text input's width, and an expanded one's height, as CSS lengths
@@ -239,6 +246,9 @@ export const PRESENTATION_FIELDS = new Set([
     "width",
     "height",
     "minWidth",
+    "boxCorrectness",
+    "boxWidths",
+    "sizeControls",
     "label",
     "labelHasLatex",
     "labelPosition",
@@ -523,6 +533,14 @@ export function cssSize(size: unknown): string | undefined {
     return `${n}${isAbsolute ? "px" : "%"}`;
 }
 
+/** The least width of a math input or of a box, as its renderer draws it:
+ * none below 0. */
+function leastWidth(props: Record<string, any>): string | undefined {
+    return typeof props.minWidth === "number"
+        ? `${props.minWidth > 0 ? props.minWidth : 0}px`
+        : undefined;
+}
+
 /** How the input `element` is presented, the fields its kind has: a text
  * input's `expanded`, `width` and, when expanded, `height`; a math input's
  * `minWidth`. A size the core doesn't send is `undefined`. */
@@ -541,11 +559,7 @@ function inputPresentation(
     }
     if (element.name === "mathInput") {
         return {
-            minWidth:
-                // As its renderer draws it: none below 0.
-                typeof props.minWidth === "number"
-                    ? `${props.minWidth > 0 ? props.minWidth : 0}px`
-                    : undefined,
+            minWidth: leastWidth(props),
         };
     }
     return {};
@@ -661,7 +675,18 @@ export function describeCorrectness(
             shortDescription: shortDescriptionOf(props),
             ...(element.name === "matrixInput" ||
             element.name === "fractionInput"
-                ? { boxesNamed: boxesNamed(flatDast, element) }
+                ? {
+                      boxesNamed: boxesNamed(flatDast, element),
+                      boxCorrectness: boxElements(flatDast, element).map(
+                          (box) => inputCorrectness(flatDast, box),
+                      ),
+                      boxWidths: boxElements(flatDast, element).map((box) =>
+                          leastWidth(propsOf(box)),
+                      ),
+                  }
+                : {}),
+            ...(element.name === "matrixInput"
+                ? { sizeControls: Boolean(props.showSizeControls) }
                 : {}),
             ...inputLabel(element),
             // Only when it has one, so the description stays out of the

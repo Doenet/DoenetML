@@ -95,6 +95,14 @@ import {
     drawnFieldsFailures,
     splitDrawnFields,
 } from "./drawnFields";
+import {
+    inputBox,
+    resizeAction,
+    BOXED_INPUTS,
+    RESIZE_STEPS,
+    type InputBox,
+    type Resize,
+} from "./inputBoxes";
 import { splitTextStyle, textStyleFailures } from "./textStyles";
 import { resolveName } from "./drawnPaths";
 import {
@@ -129,6 +137,10 @@ type ComponentStep = Exclude<
     Step,
     { do: "reload" | "load" | "wait" | "setStyleOverrides" }
 >;
+
+/** One whose actions depend on the step alone, not on what is drawn: any
+ * but a press of a size control (`resizeAction`). */
+type SentStep = Exclude<ComponentStep, { do: Resize }>;
 
 // ---- The cores ---------------------------------------------------------------
 
@@ -964,7 +976,7 @@ const DRIVERS: Record<
  * it throws, rather than send a selection of none. */
 export function stepActions(
     coreName: CoreName,
-    step: ComponentStep,
+    step: SentStep,
     componentIdx: number,
     componentType: string,
     places?: number[],
@@ -1634,6 +1646,7 @@ const TYPED_INTO = new Set<string>([
     "editText",
     "setBoolean",
     "choose",
+    ...RESIZE_STEPS,
 ]);
 
 /** The one input inside the answer `answerIdx`: the input the answer adds,
@@ -1701,6 +1714,38 @@ async function isBelow(
         }
     }
     return false;
+}
+
+/** The input `componentIdx` as drawn, for a step into one of its boxes or a
+ * press of its size controls; `null` when it isn't. No viewer draws a
+ * matrix input or a fraction input in a graph, though the cells core sends
+ * one there. */
+function inputDrawn(
+    flatDast: HeadlessFlatDast,
+    componentIdx: number,
+): HeadlessFlatDastElement | null {
+    const input = elementDrawn(flatDast, componentIdx);
+    return input !== null &&
+        BOXED_INPUTS.has(input.name) &&
+        elementInGraph(flatDast, componentIdx) !== null
+        ? null
+        : input;
+}
+
+/** The component of the box `box` of the input `componentIdx`, which the
+ * step calls `name`, given out as the input's child (`reachByChildren`).
+ * Throws where a reader finds no such box. */
+async function reachBox(
+    core: HeadlessCore,
+    componentIdx: number,
+    name: string,
+    box: InputBox,
+): Promise<number> {
+    const flatDast = await core.getFlatDast();
+    const input = inputDrawn(flatDast, componentIdx);
+    const boxIdx = inputBox(flatDast, input, name, box);
+    await reachByChildren(core, componentIdx, boxIdx);
+    return boxIdx;
 }
 
 /** The box of the pretzel `componentIdx` drawn beside the statement that
@@ -1879,6 +1924,23 @@ export async function takeStep(
             step.name,
         ));
     }
+    if (RESIZE_STEPS.has(step.do)) {
+        const input = inputDrawn(await core.getFlatDast(), idx);
+        await core.dispatchAction(
+            resizeAction(input, idx, step.name, step.do as Resize),
+        );
+        return;
+    }
+    if ("box" in step && step.box !== undefined) {
+        idx = await reachBox(core, idx, step.name, step.box);
+    } else if (
+        (step.do === "typeMath" || step.do === "editMath") &&
+        BOXED_INPUTS.has(componentType)
+    ) {
+        throw Error(
+            `"${step.name}" is a <${componentType}>: a step that types into it needs a box`,
+        );
+    }
     if (step.do === "typeText" && step.beside !== undefined) {
         const pretzel = idx;
         ({ componentIdx: idx, componentType } = pretzelBox(
@@ -1935,7 +1997,13 @@ export async function takeStep(
         step.do === "choose"
             ? await chosenPlaces(core, idx, componentType, step)
             : undefined;
-    const actions = stepActions(coreName, step, idx, componentType, places);
+    const actions = stepActions(
+        coreName,
+        step as SentStep,
+        idx,
+        componentType,
+        places,
+    );
     for (const action of actions) {
         await core.dispatchAction(action);
     }
@@ -2012,15 +2080,23 @@ export async function setStyleOverrides(
  * passed over. What fails, as sentences. */
 export async function enterEdits(
     core: HeadlessCore,
-    edited: Set<string>,
+    edited: Iterable<{ name: string; box?: InputBox }>,
 ): Promise<string[]> {
     const failures: string[] = [];
-    for (const name of edited) {
+    for (const { name, box } of edited) {
         let input: { componentIdx: number; componentType: string };
         try {
             input = await resolve(core, name);
             if (input.componentType === "answer") {
                 input = await answersOwnInput(core, input.componentIdx, name);
+            }
+            if (box !== undefined) {
+                input.componentIdx = await reachBox(
+                    core,
+                    input.componentIdx,
+                    name,
+                    box,
+                );
             }
         } catch {
             continue;
@@ -2035,6 +2111,30 @@ export async function enterEdits(
         }
     }
     return failures;
+}
+
+/** The inputs that may hold an edit not entered, by the name a step gave and,
+ * in a matrix input or a fraction input, the box. */
+export class Edits {
+    private readonly inputs = new Map<
+        string,
+        { name: string; box?: InputBox }
+    >();
+    add(name: string, box?: InputBox) {
+        this.inputs.set(JSON.stringify([name, box]), { name, box });
+    }
+    delete(name: string, box?: InputBox) {
+        this.inputs.delete(JSON.stringify([name, box]));
+    }
+    clear() {
+        this.inputs.clear();
+    }
+    get size() {
+        return this.inputs.size;
+    }
+    [Symbol.iterator]() {
+        return this.inputs.values();
+    }
 }
 
 /** The input a click on `name` types in without entering: an
@@ -2140,15 +2240,18 @@ export async function runCase(
             // The inputs that may hold an edit typed and not entered,
             // which a reload enters (SAVING-2.4): the round trip leaves
             // them first. Leaving one with no edit changes nothing.
-            const edited = new Set<string>();
+            const edited = new Edits();
             // A step that writes no diagnostics has the load's.
             const diagnostics = expectedDiagnostics(c);
             for (const [i, step] of (c.steps ?? []).entries()) {
                 const when = `after step ${i + 1} (${step.do})${v}`;
                 if (step.do === "editMath" || step.do === "editText") {
-                    edited.add(step.name);
+                    edited.add(step.name, "box" in step ? step.box : undefined);
                 } else if (step.do === "typeMath" || step.do === "typeText") {
-                    edited.delete(step.name);
+                    edited.delete(
+                        step.name,
+                        "box" in step ? step.box : undefined,
+                    );
                 } else if (step.do === "click") {
                     const typedIn = typedByClick(doenetML, step.name);
                     if (typedIn !== null) edited.add(typedIn);
