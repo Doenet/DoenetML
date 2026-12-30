@@ -1457,6 +1457,14 @@ expectedFailures:
 
 A document with a warning has something to fix. A document waiting for its reader has none.
 
+So a warning always has a fix: something the author can write, or take out, that does what they
+meant. With none, it isn't a warning:
+
+- How the core does its work, or how much work it does, is no diagnostic at all. The document is
+  right.
+- What the core can't do as written is an error, as above.
+- What depends on a value a reader could give is an info (DIAGNOSTICS-2.9).
+
 What the author wrote decides the level:
 
 | What the author wrote                                                                           | Level                              |
@@ -3240,9 +3248,9 @@ expectedFailures:
 ### DIAGNOSTICS-2.3: a diagnostic names what the author wrote
 
 **Rule.** A diagnostic quotes a reference whole, as written, and names the author's tags and
-attributes, never internal ones. An error or a warning says why, and what to write instead. If there
-is nothing better to write, it isn't a warning (DIAGNOSTICS-2.1). Its message is how an author learns
-the rule, so it is part of the rule.
+attributes, never internal ones. An error or a warning says why, and what to write instead or to take
+out: a warning always has such a fix (DIAGNOSTICS-2.1). Its message is how an author learns the rule,
+so it is part of the rule.
 
 **Examples.**
 
@@ -3257,7 +3265,8 @@ the rule, so it is part of the rule.
 **Status.** Known violations: #2854 (`w0203` says a `<mathList>` holds numbers; `w0193`'s, `e0095`'s
 and `w0191`'s advice in some options), #2857 (the article in `e0106`'s and `w0200`'s messages),
 #4101 (the cells core: the info of an action that changes nothing names neither its target nor why),
-#5234 (both cores: a warning, or nothing, where the diagnostic is an error at the attribute).
+#5234 (both cores: a warning, or nothing, where the diagnostic is an error at the attribute),
+#5899 (both cores: warnings that don't say what to write or take out).
 
 **Cases.**
 
