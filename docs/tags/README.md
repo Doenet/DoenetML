@@ -169,8 +169,8 @@ one per label drawn, each with its `swatch` (`line`, `marker` or `rectangle`), `
 `<graph>` drawn outside a graph is described itself: `kind`, its
 bounds `xMin`, `xMax`, `yMin`, `yMax`, `xAxis`, `yAxis`, `xAxisPortion`, `yAxisPortion`, `xTicks`, `yTicks`, `xTickLabels`,
 `yTickLabels`, `xLabel`, `yLabel` (`""` on an axis not drawn) with `xLabelHasLatex`,
-`yLabelHasLatex`, `xLabelPosition`, `yLabelPosition`, `yLabelAlignment`, `grid`, `border`,
-`navigable` (not with `fixAxes`), `navigationBar`, `width` (`425px`), `aspectRatio`,
+`yLabelHasLatex`, `xLabelPosition`, `yLabelPosition`, `yLabelAlignment`, `grid`, `renderer`, `border`,
+`navigable` (not with `fixAxes`, nor when PreFigure draws it), `navigationBar`, `width` (`425px`), `aspectRatio`,
 `displayMode`, `horizontalAlign`, `description`, `shortDescription` and `decorative` (below); a
 graph drawn in a graph, by its `kind` alone. A
 `navigate` step pans or zooms a graph to new bounds, `to: [xMin, xMax, yMin, yMax]`; one the core
@@ -292,6 +292,17 @@ what a screen reader says at each mark (`spoken`), described in the principles' 
 ```yaml
 renders:
     c: { kind: chart, yRange: [0, 80], xNames: [North, South], bars: [{ y: [0, 41] }, { y: [0, 63] }] }
+```
+
+What PreFigure draws for a `<graph renderer="prefigure">` is described where the check says `kind:
+prefigure`: its `width` and `aspectRatio`, its `xRange` and `yRange`, its axes, their labels and its
+`grid`, the objects it `draws`, each with where it is and its style, and what a screen reader says as a
+reader steps through it (`spoken`), described in the principles' README
+([Checks](../principles/README.md#checks)) (`src/test/principles/prefigureGraphs.ts`):
+
+```yaml
+renders:
+    g: { kind: prefigure, draws: [{ kind: point, at: [1, 2] }], spoken: { about: 1, text: A point } }
 ```
 
 A `<sideBySide>` is described by its layout, as percentages of the width: `widths` (one per

@@ -6,10 +6,6 @@
 # screened").
 copying/external_references.test.ts
 prefigure/formula-utils.test.ts
-prefigure/graph-prefigure-core.test.ts
 prefigure/graph-prefigure-field.test.ts
 prefigure/graph-prefigure-geometry.test.ts
 prefigure/graph-prefigure-live-validation.test.ts
-prefigure/graph-prefigure-text.test.ts
-prefigure/grid.test.ts
-prefigure/style.test.ts

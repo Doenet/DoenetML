@@ -240,6 +240,26 @@ doenetML: |
 expect: { shows: "[false] 2 y + 1" }
 ```
 
+```yaml case
+name: a case holding an evaluation is read in the math, and so is a conditional in a case
+principle: CHOICES-1.8
+doenetML: |
+    <number name="n">5</number>
+    <function name="f">x^2</function>
+    <p name="p"><math><conditionalContent><case condition="$n = 3">0</case><else>$$f($n) - 1</else></conditionalContent></math></p>
+    <p name="q"><math><conditionalContent><case condition="$n > 1"><conditionalContent><case condition="$n = 5">20</case><else>10</else></conditionalContent></case><else>30</else></conditionalContent></math></p>
+expect:
+    showsOf: [{ name: p, shows: "25 - 1" }, { name: q, shows: "20" }]
+expectedFailures:
+    cells:
+        ref: "#5626"
+        reason: "the math is refused"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - 'after the load: unexpected error cells-no-default-prop at "<math>'
+```
+
 ## Extends
 
 ### conditionalContent.extend: an extend shows the case its source shows, linked to it

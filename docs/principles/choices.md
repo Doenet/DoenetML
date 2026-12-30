@@ -4126,9 +4126,10 @@ JavaScript core marks the error of a name on a tag, `<math extend="$x"/>`, at th
 JavaScript core takes a group of several and a group made from an iteration holding a repeat as one
 type), #3949 and #5180 (the JavaScript core and the cells core: no info at load at a name in a case
 that may not be shown), #5514 (the cells core: an index after a choice, a branch of which holds
-nothing), #5615 (the JavaScript core takes a `<sum>` and a `<math>` as two types, and the cells core
-a `<latex>` and a `<text>`). Open: whether an input in one branch and a value of its type in another
-are one type.
+nothing), #5627, #5518 and #4506 (the cells core refuses a reference to a graph, a span, a
+paragraph, a div or a table every option names), #5615 (the JavaScript core takes a `<sum>` and a
+`<math>` as two types, and the cells core a `<latex>` and a `<text>`). Open: whether an input in one
+branch and a value of its type in another are one type.
 
 **Cases.**
 
@@ -5891,6 +5892,127 @@ expect:
     shows: "[false] «a», «b»2 ⟦e0093⟧"
     diagnostics:
         - { level: error, marks: $cc.x.displayDigits, quotes: ["$cc.x.displayDigits", "<repeat>"], code: doenet-e0093 }
+```
+
+```yaml case
+name: a graph every option names is drawn by its name
+doenetML: |
+    <select name="s" hide>
+      <option><graph name="g"><shortDescription>one point</shortDescription><point>(1,2)</point></graph></option>
+      <option><graph name="g"><shortDescription>one point</shortDescription><point>(3,4)</point></graph></option>
+    </select>
+    <div name="d">$s.g</div>
+expect:
+    showsOf: [{ name: d, shows: "[graph: point]" }]
+expectedFailures:
+    cells:
+        ref: "#5627"
+        reason: "a graph in an option can't be named"
+        fails:
+            - "after the load: d shows"
+            - 'after the load: unexpected error cells-unsupported at "$s.g"'
+```
+
+```yaml case
+name: a graph every option names is drawn by the pick and its name
+doenetML: |
+    <select name="s" numToSelect="2">
+      <option><graph name="g"><shortDescription>one point</shortDescription><point>(1,2)</point></graph></option>
+      <option><graph name="g"><shortDescription>one point</shortDescription><point>(3,4)</point></graph></option>
+    </select>
+    <div name="d">$s[1].g</div>
+expect:
+    showsOf: [{ name: d, shows: "[graph: point]" }]
+expectedFailures:
+    cells:
+        ref: "#5627"
+        reason: "a graph in an option can't be named"
+        fails:
+            - "after the load: d shows"
+            - 'after the load: unexpected error cells-unsupported at "$s[1].g"'
+```
+
+```yaml case
+name: a span every option names shows its words
+doenetML: |
+    <select name="t" hide><option><span name="o">hello</span></option><option><span name="o">hello</span></option></select>
+    <p name="p">$t.o</p>
+expect:
+    showsOf: [{ name: p, shows: "hello" }]
+expectedFailures:
+    cells:
+        ref: "#5627"
+        reason: "a span in an option can't be named"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error cells-unsupported at "$t.o"'
+```
+
+```yaml case
+name: an extend of a span every option of a hidden select names shows its words
+principle: INHERITANCE-2.4
+doenetML: |
+    <select name="t" hide><option><span name="o">hello</span></option><option><span name="o">hello</span></option></select>
+    <p name="p"><span extend="$t.o"/></p>
+expect:
+    showsOf: [{ name: p, shows: "hello" }]
+expectedFailures:
+    cells:
+        ref: "#5627"
+        reason: "nothing is shown"
+        fails:
+            - "after the load: p shows"
+```
+
+```yaml case
+name: a paragraph every option names shows its words
+doenetML: |
+    <select><option><p name="q">hello</p></option><option><p name="q">hello</p></option></select>
+    <div name="d">$q</div>
+expect:
+    showsOf: [{ name: d, shows: "hello" }]
+expectedFailures:
+    cells:
+        ref: "#5518"
+        reason: "a paragraph or a div in an option can't be named"
+        fails:
+            - "after the load: d shows"
+            - 'after the load: unexpected error cells-unsupported at "$q"'
+```
+
+```yaml case
+name: a div every option names shows its words
+doenetML: |
+    <select><option><div name="q">hello</div></option><option><div name="q">hello</div></option></select>
+    <div name="d">$q</div>
+expect:
+    showsOf: [{ name: d, shows: "hello" }]
+expectedFailures:
+    cells:
+        ref: "#5518"
+        reason: "a paragraph or a div in an option can't be named"
+        fails:
+            - "after the load: d shows"
+            - 'after the load: unexpected error cells-unsupported at "$q"'
+```
+
+```yaml case
+name: a table every option names is drawn by its name
+doenetML: |
+    <select name="s">
+      <option><table name="t"><tabular><row><cell>a</cell></row></tabular></table></option>
+      <option><table name="t"><tabular><row><cell>a</cell></row></tabular></table></option>
+    </select>
+    <div name="d">$s.t</div>
+expect:
+    showsOf: [{ name: d, shows: "a" }]
+expectedFailures:
+    cells:
+        ref: "#4506"
+        reason: "a table in an option can't be named"
+        fails:
+            - "after the load: d shows"
+            - 'after the load: unexpected error cells-unsupported at "$s.t"'
 ```
 
 ```yaml case
@@ -8211,9 +8333,15 @@ only says how bare text becomes options.
 
 **Related.** CHOICES-1.5, LISTS-1.3, LISTS-2.4, REFERENCES-2.2, VALUES-1.2.
 
-**Status.** Known violations: #2674 (`$cc.numItems` is a warning and a blank), #5613
-(the cells core: `numItems` of a one-pick select that shows a list is an error; the JavaScript core:
-where only some options hold one, the warning is only in the variants that pick another).
+**Status.** Known violations: #2674 (`$cc.numItems` is a warning and a blank), #5613 (the cells core:
+`numItems` of a one-pick select that shows a list is an error; the JavaScript core: where only some
+options hold one, the warning is only in the variants that pick another), #5628 (the cells
+core: a reference to a conditional of written text has no value), #5217 (the cells core: an input
+doesn't follow a conditional written in it), #5218 (the cells core refuses a conditional written in
+an answer or an award), #5626 (the cells core refuses a conditional in a math when a case holds an
+evaluation in an expression, or another conditional), #4876 (the cells core refuses a number that is
+a `copy` of a sampler of one value), #5224 (the cells core: a selection from a sequence that picks
+one has no `text`, `latex` or `math`).
 
 **Cases.**
 
@@ -8678,6 +8806,41 @@ expect:
     shows: "1, 2 ⟦e0064⟧ 2"
     diagnostics:
         - { level: error, marks: <math extend="$cc"/>, quotes: ["$cc", "<math>"], code: doenet-e0064 }
+```
+
+```yaml case
+name: a conditional of written numbers is its number in a math, a number, an award and a condition
+principle: REFERENCES-1.3
+doenetML: |
+    <number name="n">2</number>
+    <conditionalContent name="g" hide><case condition="$n > 1">20</case><else>30</else></conditionalContent>
+    <p name="p"><math>$g + 1</math> <number>$g</number></p>
+    <answer name="a1"><mathInput name="i1"/><award>$g</award></answer>
+    <mathInput name="i2"/><answer name="a2"><award><when>$i2 = $g</when></award></answer>
+    <p name="q">$a1.creditAchieved $a2.creditAchieved</p>
+expect:
+    showsOf: [{ name: p, shows: "20 + 1 20" }]
+steps:
+    - { do: typeMath, name: i1, value: "20", expect: {} }
+    - { do: submit, name: a1, expect: { showsOf: [{ name: q, shows: "1 0" }] } }
+    - { do: typeMath, name: i2, value: "20", expect: {} }
+    - { do: submit, name: a2, expect: { showsOf: [{ name: q, shows: "1 1" }] } }
+expectedFailures:
+    cells:
+        ref: "#5628"
+        reason: "a reference to the conditional has no value"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected warning doenet-w0203 at "$g"'
+            - 'after the load: unexpected error cells-no-default-prop at "<when>'
+            - 'after step 1 (typeMath): unexpected warning doenet-w0203 at "$g"'
+            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<when>'
+            - "after step 2 (submit): q shows"
+            - 'after step 2 (submit): unexpected warning doenet-w0203 at "$g"'
+            - 'after step 2 (submit): unexpected error cells-no-default-prop at "<when>'
+            - 'after step 3 (typeMath): unexpected warning doenet-w0203 at "$g"'
+            - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<when>'
+            - "after step 4 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
 ```yaml case

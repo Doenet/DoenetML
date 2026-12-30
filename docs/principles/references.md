@@ -836,7 +836,9 @@ shows the input), #5342 (the cells core: a number made from a group of one text 
 wrong number), #5350 (the cells core: a group holding a conditional gives no value in a text, one
 with a `<setup>` gives none or shows the setup's content too, and an extend of a group of one input
 is the input in a list), #5377 (the JavaScript core: a text reading a group of several leaves out an
-input in it), #5547 (the cells core: an index into a collect of paragraphs or divs is refused).
+input in it), #5547 (the cells core: an index into a collect of paragraphs or divs is refused),
+#5217 (the cells core: an input with a conditional written in it doesn't follow it),
+#5646 (the cells core: a number made from a reference to a group of a written number is a blank).
 
 **Cases.**
 
@@ -1277,6 +1279,62 @@ expectedFailures:
             - 'after the load: q shows'
             - 'after step 1 (setBoolean): q shows'
             - 'unexpected warning doenet-w0203 at "$h"'
+```
+
+```yaml case
+name: an input with a conditional written in it is bound to what the conditional shows
+principle: CHOICES-1.8
+doenetML: |
+    <number name="r">6</number><text name="w">hey</text><boolean name="y">true</boolean>
+    <booleanInput name="b"/>
+    <p name="p"><mathInput name="m" disabled><conditionalContent condition="$b">$r</conditionalContent></mathInput> $m</p>
+    <p name="q"><textInput name="t" disabled><conditionalContent condition="$b">$w</conditionalContent></textInput> $t</p>
+    <p name="s"><mathInput name="k" disabled><conditionalContent condition="$b">7</conditionalContent></mathInput> $k</p>
+    <p name="u"><booleanInput name="z" disabled><conditionalContent condition="$b">$y</conditionalContent></booleanInput> $z</p>
+expect:
+    showsOf: [{ name: p, shows: "[] ＿" }, { name: q, shows: "[]" }, { name: s, shows: "[] ＿" }, { name: u, shows: "[false] false" }]
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          showsOf: [{ name: p, shows: "[6] 6" }, { name: q, shows: "[hey] hey" }, { name: s, shows: "[7] 7" }, { name: u, shows: "[true] true" }]
+    - do: setBoolean
+      name: b
+      value: false
+      expect:
+          showsOf: [{ name: p, shows: "[] ＿" }, { name: q, shows: "[]" }, { name: s, shows: "[] ＿" }, { name: u, shows: "[false] false" }]
+expectedFailures:
+    cells:
+        ref: "#5217"
+        reason: "the input doesn't follow the condition, and bare text in the conditional is refused"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - "after the load: s shows"
+            - "after the load: u shows"
+            - 'unexpected error cells-no-default-prop at "<mathInput name=\"k\" disabled>'
+            - "after step 1 (setBoolean): s shows"
+            - "after step 2 (setBoolean): p shows"
+            - "after step 2 (setBoolean): q shows"
+            - "after step 2 (setBoolean): s shows"
+            - "after step 2 (setBoolean): u shows"
+```
+
+```yaml case
+name: a reference to a group of a written number is the number in a number
+doenetML: |
+    <group name="h">20</group>
+    <p name="p"><number>$h</number> <math>$h + 1</math></p>
+expect:
+    showsOf: [{ name: p, shows: "20 20 + 1" }]
+expectedFailures:
+    cells:
+        ref: "#5646"
+        reason: "the number is a blank, with a warning"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected warning doenet-w0203 at "$h"'
 ```
 
 ### REFERENCES-1.11: an input you write is shown where you write it
@@ -3686,6 +3744,10 @@ makes, why an extend can't change it, and what to write instead.
   a `<point>`, `<line>`, `<matrix>`, `<function>`, `<answer>`, `<m>`, …): children written inside
   its extend are an error, which suggests a new tag holding the reference (`<math>$m+1</math>`) or a
   `copy`.
+- **An `<angle>`'s measure is what it holds:** `radians` or `degrees` on its extend is an error at the
+  attribute, whatever its value, even the source's; the message suggests `inDegrees`, which changes how
+  the measure is shown, or a `copy`, a new angle (`angle.extend`; decided on #3250). This is for angles
+  only: a coordinate on an extend of a `<point>`, and the like, replace the source's (REFERENCES-1.5).
 - **A starting value on an extend of an input is ignored**, with a warning at the attribute: the
   extend holds what its source holds. Starting values are `prefill`, `prefillLatex` and
   `bindValueTo`, a `<slider>`'s `initialValue` and a `<choiceInput>`'s `preselectChoice`. An input
@@ -3743,6 +3805,7 @@ in every branch.
 | `<answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer><answer extend="$a" showCorrectness="false"/>` | shows `[answer] [answer]` |
 | `<conditionalContent><case name="c" condition="true">a</case></conditionalContent><case extend="$c"/>` | shows `a`, then an error box; an error at the extend (today `e0061`) |
 | `<list name="ml" type="math"><math>1</math></list><list name="e" extend="$ml" type="math">3</list><p>$e</p>` | shows `1`, an error box, then `＿`; an error at `type="math"` (today `e0056`) |
+| `<angle name="a" radians="pi/3"/><angle extend="$a" degrees="30"/>` | shows `π/3`, then an error box; an error at `degrees="30"` |
 
 **Exceptions.** What a copy may change instead: COPIES-1.12. An attribute no tag has: DIAGNOSTICS-2.8.
 
@@ -3758,11 +3821,13 @@ PLACEMENT-1.3, ANSWERS-2.2, DIAGNOSTICS-2.5.
 makes its content, through a copy or an index into what a case shows), #3075 (the cells core:
 `type="math"` on the extend of a `<list>` of numbers is no error), #2701 (the JavaScript core: rows
 written inside a `<spreadsheet>`'s extend are error `e0057`, and a copy's rows replace its
-source's), #4132 (the JavaScript core: an extended solution or collapsible section shares its
-source's `open`), #5425 (the JavaScript core: a `sortByProp` written with a reference on a
-`<sort>`'s extend has its error at the attribute), #4827 (the JavaScript core takes a slider's and a
-choice input's starting value written on an extend, and gives no warning at one on any input), #2825
-(the JavaScript core: no error box in a case that isn't shown).
+source's), #5635 (both cores: a measure on an extend of an `<angle>` is no error), #4132 (the
+JavaScript core: an extended solution or collapsible section shares its source's `open`), #5425 (the
+JavaScript core: a `sortByProp` written with a reference on a `<sort>`'s extend has its error at the
+attribute), #4827 (the JavaScript core takes a slider's and a choice input's starting value written
+on an extend, and gives no warning at one on any input), #2825 (the JavaScript core: no error box in
+a case that isn't shown), #5602 (the cells core refuses an extend of a module in which a button adds
+a copy of a list an action writes).
 
 **Cases.**
 
@@ -5107,6 +5172,30 @@ expect:
     showsOf: [{ name: p, shows: "⟦⟧" }]
     diagnostics:
         - { level: error, marks: '<selectFromSequence extend="$a" to="$n"/>' }
+```
+
+```yaml case
+name: a button in an extend of a module adds a copy of a list to the section both show
+doenetML: |
+    <module name="m">
+      <section name="g"><p>a</p></section>
+      <list name="l" type="number">1 2</list>
+      <updateValue name="u" target="$l" newValue="3 4"/>
+      <callAction name="add" target="$g" actionName="addChildren"><label>add</label><list type="number" copyWithState="$l"/></callAction>
+    </module>
+    <module name="m2" extend="$m"/>
+expect:
+    showsOf: [{ name: m.g, shows: "a" }, { name: m2.g, shows: "a" }]
+steps:
+    - { do: click, name: m2.add, expect: { showsOf: [{ name: m.g, shows: "a 1, 2" }, { name: m2.g, shows: "a 1, 2" }] } }
+expectedFailures:
+    cells:
+        ref: "#5602"
+        reason: "the extend is refused"
+        fails:
+            - "after the load: showsOf m2.g: it does not resolve (notFound)"
+            - 'after the load: unexpected error cells-uncopyable-type at "<module name=\"m2\" extend=\"$m\"/>'
+            - 'after step 1 (click): Error: "m2.add" does not resolve: notFound'
 ```
 
 ### REFERENCES-1.10: what an extend holds is reached through the extend's own name; a reference with no name makes no names

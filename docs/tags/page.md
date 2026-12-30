@@ -14,9 +14,10 @@ A `<page>` is no page of a `<paginator>`, whose pages are its children ([paginat
 **Statement.** A page shows its children where it is written, and has no heading, number or score of
 its own. The sections and problems in it are numbered, and headed, with those beside the page
 (PROPERTIES-2.2), and its answers count in the score around it as if they were written there
-(ANSWERS-1.5). In a `<problems>`, the problems on a page are items of the list (section.as-list), also when the page is in a
-`<cascade>`, and what such a list doesn't show, a paragraph beside its problems, isn't shown on a
-page in it either, with a warning at it (DIAGNOSTICS-2.1). `$p.asList` is whether its parent lays its sections out as a list.
+(ANSWERS-1.5). In a `<problems>`, the problems on a page are items of the list (section.as-list),
+also when the page is in a `<cascade>`, and what such a list doesn't show, a paragraph or other
+content beside its problems, isn't shown on a page in it either, with a warning at it
+(DIAGNOSTICS-2.1). `$p.asList` is whether its parent lays its sections out as a list.
 
 ```yaml case
 name: a page shows its children, text included
@@ -77,13 +78,13 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a paragraph beside the problems of a list isn't shown, on a page in the list too, and one on a page elsewhere is
+name: a paragraph or a math beside the problems of a list isn't shown, on a page in the list too, and one on a page elsewhere is
 principle: section.as-list
 doenetML: |
     <problems><p>stray</p><introduction>I</introduction><problem><p>a</p></problem></problems>
-    <problems><page><p>loose</p><introduction>J</introduction><problem><p>b</p></problem></page></problems>
+    <problems><page><p>loose</p><math>x</math><introduction>J</introduction><problem><p>b</p></problem></page></problems>
     <page><p>c</p><problem><p>d</p></problem></page>
-expect: { shows: I a J b c d, diagnostics: [{ level: warning, marks: <p>stray</p> }, { level: warning, marks: <p>loose</p> }] }
+expect: { shows: I a J b c d, diagnostics: [{ level: warning, marks: <p>stray</p> }, { level: warning, marks: <p>loose</p> }, { level: warning, marks: <math>x</math> }] }
 expectedFailures:
     js:
         ref: "#5558"
@@ -91,13 +92,15 @@ expectedFailures:
         fails:
             - 'no warning at "<p>stray</p>"'
             - 'no warning at "<p>loose</p>"'
+            - 'no warning at "<math>x</math>"'
     cells:
         ref: "#5503, #5558"
-        reason: "the paragraph on the page is shown, and there is no warning at what is left out"
+        reason: "the paragraph and the math on the page are shown, and there is no warning at what is left out"
         fails:
             - 'after the load: shows'
             - 'no warning at "<p>stray</p>"'
             - 'no warning at "<p>loose</p>"'
+            - 'no warning at "<math>x</math>"'
 ```
 
 ```yaml case

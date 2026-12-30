@@ -56,6 +56,7 @@ import { orbitalsProblems } from "./orbitalDiagrams";
 import { TABLE_RENDERS_FIELDS, tableFieldProblems } from "./tables";
 import { failsProblem, type NamedFailure } from "./namedFailures";
 import { chartFieldsProblems, isChartCheck } from "./charts";
+import { isPrefigureCheck, prefigureFieldsProblems } from "./prefigureGraphs";
 import { isSpreadsheetCheck, spreadsheetFieldsProblems } from "./spreadsheets";
 import { splitTextStyle, textStyleProblems } from "./textStyles";
 
@@ -1007,6 +1008,15 @@ function rendersProblems(renders: unknown, where: string): string[] {
         if (isChartCheck(fields)) {
             problems.push(
                 ...chartFieldsProblems(fields).map(
+                    (p) => `${where}: renders ${name}: ${p}`,
+                ),
+            );
+            continue;
+        }
+        // The fields of a graph PreFigure draws (`./prefigureGraphs.ts`).
+        if (isPrefigureCheck(fields)) {
+            problems.push(
+                ...prefigureFieldsProblems(fields).map(
                     (p) => `${where}: renders ${name}: ${p}`,
                 ),
             );

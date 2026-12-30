@@ -148,6 +148,16 @@ const KNOWN_CASE_PANICS: &[(&str, &str)] = &[
         "docs/principles/diagnostics.md",
         "a point made from an input's math, in a case that may be hidden and in one not shown yet, has its info at load, which stays as the cases change, through a reload",
     ),
+    // A bare `$a` of a choice answer, in a `<text>` (#5182).
+    (
+        "docs/principles/answers.md",
+        "a bare $a of an answer with a choice input in it is the text of the choice submitted",
+    ),
+    // A list copied in what a button adds to a section that is extended (#5178).
+    (
+        "docs/tags/callAction.md",
+        "a copy of a list added to a section an extend shows keeps its values when an action changes the list",
+    ),
 ];
 
 /// Spec cases whose two views are known to differ, by file and the case's
