@@ -114,13 +114,6 @@ expectedFailures:
             - 'after the load: no info at "length=\"$n\""'
             - 'after step 1 (typeMath): no info at "length=\"$n\""'
             - 'after step 2 (typeMath): no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'after the load: no info at "length=\"$n\""'
-            - 'after step 1 (typeMath): no info at "length=\"$n\""'
-            - 'after step 2 (typeMath): no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -219,10 +212,8 @@ expectedFailures:
         ref: "#4235, #3798, #5706"
         reason: "no info at load where a reader could cause it, and the cell is ＿"
         fails:
-            - 'after the load: no info at "length=\"$n\""'
             - 'after the load: no info at "<summaryStatistics name=\"s\" statisticsToDisplay=\"count mean\"><sequence length=\"$n\"/></summaryStatistics>"'
             - 'after step 1 (typeMath): renders s: statistics: "mean ＿, count 0", expected "mean (empty), count 0"'
-            - 'after step 1 (typeMath): no info at "length=\"$n\""'
             - 'after step 1 (typeMath): no info at "<summaryStatistics name=\"s\" statisticsToDisplay=\"count mean\"><sequence length=\"$n\"/></summaryStatistics>"'
 ```
 

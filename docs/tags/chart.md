@@ -403,11 +403,6 @@ expectedFailures:
             - 'after the load: no error at "type=\"donut\""'
             - 'after the load: unexpected info doenet-i0051 at "<chart name=\"c\" type=\"donut\"><shortDescription>S</shortDescription>4</chart>"'
             - 'after the load: unexpected warning doenet-w0146 at "<chart name=\"c\" type=\"donut\"><shortDescription>S</shortDescription>4</chart>"'
-    cells:
-        ref: "#4980, #5250"
-        reason: "no error at the attribute: a warning at the chart, and the type is NaN"
-        fails:
-            - 'after the load: unexpected warning doenet-w0146 at "<chart name=\"c\" type=\"donut\"><shortDescription>S</shortDescription>4</chart>"'
 ```
 
 ```yaml case
@@ -445,13 +440,6 @@ expectedFailures:
             - 'after the load: no warning at "type=\"\""'
             - 'after the load: unexpected info doenet-i0051 at "<chart name=\"c\" type=\"\"><shortDescription>S</shortDescription>4 9</chart>"'
             - 'after the load: unexpected warning doenet-w0146 at "<chart name=\"c\" type=\"\"><shortDescription>S</shortDescription>4 9</chart>"'
-    cells:
-        ref: "#5250, #4980"
-        reason: "a warning at the chart, not at the attribute, and the type is NaN"
-        fails:
-            - 'after the load: no warning at "type=\"\""'
-            - 'after the load: unexpected warning doenet-w0146 at "<chart name=\"c\" type=\"\"><shortDescription>S</shortDescription>4 9</chart>"'
-            - 'after the load: unexpected error cells-bad-keyword at "type=\"\""'
 ```
 
 ```yaml case
@@ -530,12 +518,6 @@ expectedFailures:
             - 'after the load: no warning at "<math>1/0</math>"'
             - 'after the load: unexpected warning doenet-w0144 at "<chart name=\"c\" type=\"bar\" categories=\"North South East\">4 <math>x</math> 2</chart>"'
             - 'after the load: unexpected warning doenet-w0144 at "<chart name=\"d\" type=\"bar\">4 <math>1/0</math> 2</chart>"'
-    cells:
-        ref: "#5250"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<math>x</math>"'
-            - 'after the load: no warning at "<math>1/0</math>"'
 ```
 
 ```yaml case
@@ -1356,8 +1338,9 @@ expectedFailures:
         reason: "no warning"
         fails:
             - 'after the load: no warning at "<number>-2</number>"'
-            - 'after the load: no warning at "<math>x</math>"'
             - 'after the load: no warning at "<number>-1</number>"'
+            - 'after the load: unexpected warning doenet-w0150 at "<chart name=\"a\" type=\"pie\"><number>4</number><number>-2</number><number>6</number></chart>"'
+            - 'after the load: unexpected warning doenet-w0150 at "<chart name=\"d\" type=\"pie\"><number>-1</number></chart>"'
 ```
 
 ```yaml case
@@ -1667,9 +1650,7 @@ expectedFailures:
         ref: "#5581"
         reason: "no warning"
         fails:
-            - 'after the load: no warning at "<math>x</math>"'
             - 'after the load: no warning at "<series>1 2 3 4 5 6 x</series>"'
-            - 'after the load: no warning at "<math>1/0</math>"'
 ```
 
 ```yaml case
@@ -1991,11 +1972,8 @@ expectedFailures:
         ref: "#5180"
         reason: "no info at load where a reader could cause it"
         fails:
-            - 'after the load: no info at "$last"'
             - 'after the load: no info at "bins=\"$n\""'
-            - 'after step 1 (typeMath): no info at "$last"'
             - 'after step 1 (typeMath): no info at "bins=\"$n\""'
-            - 'after step 2 (typeMath): no info at "$last"'
             - 'after step 2 (typeMath): no info at "bins=\"$n\""'
 ```
 
@@ -2048,8 +2026,6 @@ expectedFailures:
         reason: "one warning, at the chart, and none for the value"
         fails:
             - 'after the load: no warning at "<series><label>B</label>6 7 8 9</series>"'
-            - 'after the load: no warning at "<math>x</math>"'
-            - 'after the load: no warning at "<math>1/0</math>"'
             - 'after the load: unexpected warning doenet-w0157 at "<chart name=\"a\" type=\"histogram\" bins=\"0 5 10\"><series>1 2 3</series><series><label>B</label>6 7 8 9</series></chart>"'
 ```
 
@@ -2507,16 +2483,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0143 at "<chart name=\"a\" type=\"bar\" barWidth=\"5\"><shortDescription>S</shortDescription>4 9</chart>"'
             - 'after the load: unexpected warning doenet-w0143 at "<chart name=\"b\" type=\"bar\" barWidth=\"0\"><shortDescription>S</shortDescription>4 9</chart>"'
             - 'after the load: unexpected warning doenet-w0143 at "<chart name=\"c\" type=\"bar\" barWidth=\"-0.5\"><shortDescription>S</shortDescription>4 9</chart>"'
-    cells:
-        ref: "#5234"
-        reason: "a warning at the chart"
-        fails:
-            - 'after the load: no error at "barWidth=\"5\""'
-            - 'after the load: no error at "barWidth=\"0\""'
-            - 'after the load: no error at "barWidth=\"-0.5\""'
-            - 'after the load: unexpected warning doenet-w0143 at "<chart name=\"a\" type=\"bar\" barWidth=\"5\"><shortDescription>S</shortDescription>4 9</chart>"'
-            - 'after the load: unexpected warning doenet-w0143 at "<chart name=\"b\" type=\"bar\" barWidth=\"0\"><shortDescription>S</shortDescription>4 9</chart>"'
-            - 'after the load: unexpected warning doenet-w0143 at "<chart name=\"c\" type=\"bar\" barWidth=\"-0.5\"><shortDescription>S</shortDescription>4 9</chart>"'
 ```
 
 ```yaml case
@@ -2785,7 +2751,7 @@ expectedFailures:
         reason: "no warning"
         fails:
             - 'after the load: no warning at "<number>-1</number>"'
-            - 'after the load: no warning at "<math>1/0</math>"'
+            - 'after the load: unexpected warning doenet-w0150 at "<chart name=\"n\" type=\"pie\"><number>4</number><number>-1</number><math>1/0</math><number>6</number></chart>"'
 ```
 
 ### chart.axis-labels: an `<xLabel>` and a `<yLabel>` label the chart's axes, and aren't values
@@ -2981,9 +2947,7 @@ expectedFailures:
         ref: "#5250"
         reason: "one warning, at the chart"
         fails:
-            - 'after the load: no warning at "<number>7</number>"'
             - 'after the load: no warning at "<number>8</number>"'
-            - 'after the load: unexpected warning doenet-w0147 at "<chart name=\"c\" type=\"bar\"><series>4 9</series><number>7</number><number>8</number></chart>"'
 ```
 
 ```yaml case

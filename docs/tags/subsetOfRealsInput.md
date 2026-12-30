@@ -257,11 +257,6 @@ expectedFailures:
         reason: "a warning at the label"
         fails:
             - 'after the load: unexpected warning doenet-w0026 at "<label for=\"$T\">Choose</label>"'
-    cells:
-        ref: "#5743"
-        reason: "a warning at the label"
-        fails:
-            - 'after the load: unexpected warning doenet-w0026 at "<label for=\"$T\">Choose</label>"'
 ```
 
 ```yaml case
@@ -288,7 +283,6 @@ expectedFailures:
         fails:
             - 'after the load: p shows'
             - 'after the load: no error at "xMin=\"cat\""'
-            - 'after the load: no error at "format=\"moose\""'
 ```
 
 ```yaml case

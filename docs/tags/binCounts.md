@@ -411,22 +411,17 @@ expectedFailures:
         reason: "cut points whose number a value gives have no counts, and there is no info"
         fails:
             - 'after the load: shows'
-            - 'after the load: no info at "to=\"$n\""'
             - 'after the load: no info at "bins=\"$e\""'
             - 'after the load: unexpected warning doenet-w0139 at "<binCounts bins=\"$e\">0.5 1.5 2.5 3.5 4.5</binCounts>"'
             - 'after step 1 (typeMath): shows'
-            - 'after step 1 (typeMath): no info at "to=\"$n\""'
             - 'after step 1 (typeMath): no info at "bins=\"$e\""'
             - 'after step 1 (typeMath): unexpected warning doenet-w0139 at "<binCounts bins=\"$e\">0.5 1.5 2.5 3.5 4.5</binCounts>"'
-            - 'after step 2 (typeMath): no info at "to=\"$n\""'
             - 'after step 2 (typeMath): no info at "bins=\"$e\""'
             - 'after step 2 (typeMath): unexpected warning doenet-w0139 at "<binCounts bins=\"$e\">0.5 1.5 2.5 3.5 4.5</binCounts>"'
             - 'after step 3 (typeMath): shows'
-            - 'after step 3 (typeMath): no info at "to=\"$n\""'
             - 'after step 3 (typeMath): no info at "bins=\"$e\""'
             - 'after step 3 (typeMath): unexpected warning doenet-w0139 at "<binCounts bins=\"$e\">0.5 1.5 2.5 3.5 4.5</binCounts>"'
             - 'after step 4 (typeMath): shows'
-            - 'after step 4 (typeMath): no info at "to=\"$n\""'
             - 'after step 4 (typeMath): no info at "bins=\"$e\""'
             - 'after step 4 (typeMath): unexpected warning doenet-w0139 at "<binCounts bins=\"$e\">0.5 1.5 2.5 3.5 4.5</binCounts>"'
 ```

@@ -1096,11 +1096,6 @@ expectedFailures:
     reason: "once the point grabbed passes its neighbor, the rest of the drag moves the neighbor"
     fails:
       - "after step 1 (drag): shows"
-  cells:
-    ref: "#4314"
-    reason: "as on the JavaScript core: once the point grabbed passes its neighbor, the rest of the drag moves the neighbor"
-    fails:
-      - "after step 1 (drag): shows"
 ```
 
 ```yaml case
@@ -1314,9 +1309,6 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'no error at "$which"'
-            - 'no info at "$which[2]"'
-            - 'no info at "$which"'
-            - 'no info at "length=\"$n\""'
             - 'unexpected warning doenet-w0203 at "$which"'
             - 'after step 1 (typeMath): shows'
             - 'after step 2 (typeMath): shows'
@@ -1600,13 +1592,6 @@ doenetML: |
     <p name="p">$l.numItems; $l[1]; $l[2]; $l[3]</p>
 expect:
     showsOf: [{ name: p, shows: "3; 1; 2; 3" }]
-expectedFailures:
-    cells:
-        ref: "#4872"
-        reason: "the round's list is one entry"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-no-entry at "$l[3]"'
 ```
 
 ```yaml case
@@ -1646,12 +1631,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "length=\"$n\""'
-            - 'no info at "$l[1]"'
-    cells:
-        ref: "#5180, #3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "length=\"$n\""'
             - 'no info at "$l[1]"'
@@ -3628,19 +3607,6 @@ expectedFailures:
         reason: "the error shows no box"
         fails:
             - "after the load: p shows"
-    cells:
-        ref: "#5256"
-        reason: "each gives the count, but `numComponents`, whose error doesn't suggest `numItems`"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "$n.numValues"'
-            - 'after the load: no error at "$pp.numPoints"'
-            - 'after the load: no error at "$pp.numValues"'
-            - 'after the load: no error at "$v.numVectors"'
-            - 'after the load: no error at "$n.numComponents"'
-            - 'after the load: no error at "$pp.numComponents"'
-            - 'after the load: unexpected error doenet-e0106 at "$n.numComponents"'
-            - 'after the load: unexpected error doenet-e0106 at "$pp.numComponents"'
 ```
 
 ### LISTS-2.4: a tag holding one component stands for it; holding several, it only holds them
@@ -6966,6 +6932,12 @@ doenetML: |
     <setup><list name="a" type="number">7 2 9</list><group name="h"><math>y</math><math>x</math></group><repeat name="r" for="3 1 2" valueName="v"><number>$v</number><text>a$v</text></repeat></setup>
     <p><sort><sort>3 1</sort><sequence from="5" to="6"/> 4</sort>|<sort>$a <collect componentType="number" from="$a"/></sort>|<sort><collect componentType="math" from="$h"/></sort>|<sort><collect componentType="number" from="$r"/></sort>|<sortIndices><collect componentType="number" from="$r"/></sortIndices></p>
 expect: { shows: "1, 3, 4, 5, 6|2, 2, 7, 7, 9, 9|x, y|1, 2, 3|2, 3, 1" }
+expectedFailures:
+  cells:
+    ref: "#5884"
+    reason: "a collect from a list, in a sort beside the list, adds nothing"
+    fails:
+      - "after the load: shows"
 ```
 
 ```yaml case
@@ -7643,7 +7615,6 @@ expectedFailures:
         ref: "#4885, #5686, #5718"
         reason: "each reference is an entry of its own"
         fails:
-            - 'after the load: p shows'
             - 'after the load: q shows'
             - 'after the load: r shows'
 ```
@@ -7769,12 +7740,6 @@ doenetML: |
     <p name="p">$l; $l.numItems</p>
 expect:
     showsOf: [{ name: p, shows: "30, 7; 2" }]
-expectedFailures:
-    cells:
-        ref: "#4885"
-        reason: "each reference is an entry of its own"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -7785,12 +7750,6 @@ doenetML: |
     <p name="p">$l; $l.numItems</p>
 expect:
     showsOf: [{ name: p, shows: "x y, 7; 2" }]
-expectedFailures:
-    cells:
-        ref: "#4885"
-        reason: "each reference is an entry of its own"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -8226,7 +8185,6 @@ expectedFailures:
         fails:
             - 'after the load: p shows'
             - 'no error at "<list>1 2 <sequence length=\"$n\"/></list>"'
-            - 'no info at "length=\"$n\""'
             - 'after step 1 (typeMath): p shows'
 ```
 
@@ -8270,7 +8228,6 @@ expectedFailures:
             - 'no error at "<list>7 8</list>"'
             - 'no error at "<list/>"'
             - 'no error at "<list>1 2 <sequence length=\"$n\"/></list>"'
-            - 'no info at "length=\"$n\""'
             - 'no error at "<list>9 10</list>"'
             - 'after step 1 (typeMath): p shows'
 ```
@@ -8300,7 +8257,6 @@ expectedFailures:
         reason: "no info at the list, and one value isn't ordered against a sequence of one whose length comes from a value; and no info that a reader can make `$n` no count"
         fails:
             - 'no info at "$s"'
-            - 'no info at "length=\"$n\""'
             - 'after step 1 (typeMath): p shows'
 ```
 
@@ -8409,7 +8365,6 @@ expectedFailures:
         fails:
             - 'no info at "$s"'
             - 'no info at "$t"'
-            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -9424,8 +9379,6 @@ expectedFailures:
         fails:
             - 'after the load: p shows'
             - 'no error at "$mi"'
-            - 'no info at "$mi"'
-            - 'no info at "$mi[2]"'
             - 'unexpected warning doenet-w0203 at "$mi"'
             - 'after step 1 (typeMath): p shows'
             - 'after step 2 (typeMath): p shows'
@@ -10472,15 +10425,6 @@ doenetML: |
     <p name="p">$l $l[2].y|$v|$m</p>
 expect:
     showsOf: [{ name: p, shows: "(1, 1), (3, 9) 9|(1, 1)|(9, 1), 2" }]
-expectedFailures:
-    cells:
-        ref: "#5225"
-        reason: "an evaluation in a coordinate is refused"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-unsupported at "<list type=\"point\" name=\"l\">'
-            - 'after the load: unexpected error cells-unsupported at "<list type=\"vector\" name=\"v\">'
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"m\">'
 ```
 
 ```yaml case
@@ -12217,10 +12161,10 @@ expectedFailures:
             - 'no error at "<label>L</label>"'
             - 'no error at "$rFunction"'
             - 'no error at "$rLabel"'
-            - 'unexpected error doenet-e0076 at "<list type=\"boolean\" copy=\"$l\"><function>x</function> <label>L</label></list>"'
-            - 'unexpected error doenet-e0076 at "<list type=\"boolean\">$l <function>x</function> <label>L</label></list>"'
             - 'unexpected warning doenet-w0203 at "$rFunction"'
             - 'unexpected warning doenet-w0203 at "$rLabel"'
+            - 'after the load: unexpected warning doenet-w0203 at "<function>x</function>"'
+            - 'after the load: unexpected warning doenet-w0203 at "<label>L</label>"'
 ```
 
 ```yaml case
@@ -12358,10 +12302,9 @@ expectedFailures:
             - 'no error at "<boolean>true</boolean>"'
             - 'no error at "$rBoolean"'
             - 'no error at "$rBooleanInput"'
-            - 'unexpected error cells-arity-mismatch at "<list type=\"point\" copy=\"$l\"><math>3</math> <number>4</number> <integer>5</integer>'
-            - 'unexpected error cells-arity-mismatch at "<list type=\"point\">$l <math>3</math> <number>4</number> <integer>5</integer> <text'
-            - 'unexpected error cells-arity-mismatch at "<list type=\"point\" copy=\"$l\">$rMath $rNumber $rInteger $rText $rBoolean $rAngle'
-            - 'unexpected error cells-arity-mismatch at "<list type=\"point\">$l $rMath $rNumber $rInteger $rText $rBoolean $rAngle $rGroup'
+            - 'after the load: unexpected warning doenet-w0203 at "<boolean>true</boolean>"'
+            - 'after the load: unexpected warning doenet-w0203 at "$rBoolean"'
+            - 'after the load: unexpected warning doenet-w0203 at "$rBooleanInput"'
 ```
 
 ```yaml case
@@ -12408,6 +12351,10 @@ expectedFailures:
             - 'after the load: wr shows'
             - 'no error at "<interval>(7,8)</interval>"'
             - 'no error at "$rInterval"'
+            - 'after the load: unexpected warning doenet-i0053 at "<list type=\"point\" copy=\"$l\"><interval>(7,8)</interval></list>"'
+            - 'after the load: unexpected warning doenet-i0053 at "<list type=\"point\">$l <interval>(7,8)</interval></list>"'
+            - 'after the load: unexpected warning doenet-i0053 at "<list type=\"point\" copy=\"$l\">$rInterval</list>"'
+            - 'after the load: unexpected warning doenet-i0053 at "<list type=\"point\">$l $rInterval</list>"'
 ```
 
 ```yaml case
@@ -12543,10 +12490,9 @@ expectedFailures:
             - 'no error at "<boolean>true</boolean>"'
             - 'no error at "$rBoolean"'
             - 'no error at "$rBooleanInput"'
-            - 'unexpected error cells-arity-mismatch at "<list type=\"vector\" copy=\"$l\"><math>3</math> <number>4</number> <integer>5</integer>'
-            - 'unexpected error cells-arity-mismatch at "<list type=\"vector\">$l <math>3</math> <number>4</number> <integer>5</integer> <text'
-            - 'unexpected error cells-arity-mismatch at "<list type=\"vector\" copy=\"$l\">$rMath $rNumber $rInteger $rText $rBoolean $rAngle'
-            - 'unexpected error cells-arity-mismatch at "<list type=\"vector\">$l $rMath $rNumber $rInteger $rText $rBoolean $rAngle $rGroup'
+            - 'after the load: unexpected warning doenet-w0203 at "<boolean>true</boolean>"'
+            - 'after the load: unexpected warning doenet-w0203 at "$rBoolean"'
+            - 'after the load: unexpected warning doenet-w0203 at "$rBooleanInput"'
 ```
 
 ```yaml case
@@ -12593,6 +12539,10 @@ expectedFailures:
             - 'after the load: wr shows'
             - 'no error at "<interval>(7,8)</interval>"'
             - 'no error at "$rInterval"'
+            - 'after the load: unexpected warning doenet-i0053 at "<list type=\"vector\" copy=\"$l\"><interval>(7,8)</interval></list>"'
+            - 'after the load: unexpected warning doenet-i0053 at "<list type=\"vector\">$l <interval>(7,8)</interval></list>"'
+            - 'after the load: unexpected warning doenet-i0053 at "<list type=\"vector\" copy=\"$l\">$rInterval</list>"'
+            - 'after the load: unexpected warning doenet-i0053 at "<list type=\"vector\">$l $rInterval</list>"'
 ```
 
 ```yaml case

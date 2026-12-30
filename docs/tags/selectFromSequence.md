@@ -141,10 +141,7 @@ expectedFailures:
         ref: "#5224"
         reason: "the properties name nothing"
         fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error doenet-e0106 at "$s.text"'
-            - 'after the load: unexpected error doenet-e0106 at "$s.latex"'
-            - 'after the load: unexpected error doenet-e0106 at "$s.math"'
+            - 'after the load: p shows'
             - 'after the load: unexpected error doenet-e0106 at "$l.text"'
 ```
 

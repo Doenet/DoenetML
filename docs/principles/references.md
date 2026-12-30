@@ -614,7 +614,6 @@ expectedFailures:
         ref: "#4885, #5718"
         reason: "each reference is an item of its own"
         fails:
-            - 'after the load: p shows'
             - 'after the load: q shows'
             - 'after the load: r shows'
 ```
@@ -1357,16 +1356,8 @@ expectedFailures:
         ref: "#5217"
         reason: "the input doesn't follow the condition, and bare text in the conditional is refused"
         fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - "after the load: s shows"
-            - "after the load: u shows"
-            - 'unexpected error cells-no-default-prop at "<mathInput name=\"k\" disabled>'
-            - "after step 1 (setBoolean): s shows"
-            - "after step 2 (setBoolean): p shows"
-            - "after step 2 (setBoolean): q shows"
-            - "after step 2 (setBoolean): s shows"
-            - "after step 2 (setBoolean): u shows"
+            - 'after the load: u shows'
+            - 'after step 2 (setBoolean): u shows'
 ```
 
 ```yaml case
@@ -1897,6 +1888,8 @@ expectedFailures:
             - 'no error at "<textInput/>"'
             - 'unexpected error cells-unsupported at "<textInput><label>x</label><group><slider/></group></textInput>"'
             - 'unexpected warning doenet-w0203 at "<p><textInput/></p>"'
+            - 'after the load: unexpected error cells-unsupported at "<matrixInput><mathInput/></matrixInput>"'
+            - 'after step 1 (typeText): unexpected error cells-unsupported at "<matrixInput><mathInput/></matrixInput>"'
 ```
 
 ```yaml case

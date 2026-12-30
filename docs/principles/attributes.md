@@ -1121,13 +1121,6 @@ expectedFailures:
             - 'no info at "size=\"$z\""'
             - 'no info at "labelPosition=\"$q\""'
             - 'no info at "simplify=\"$s\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "size=\"$z\""'
-            - 'no info at "labelPosition=\"$q\""'
-            - 'no info at "simplify=\"$s\""'
 ```
 
 ```yaml case
@@ -1237,14 +1230,11 @@ expectedFailures:
         ref: "#5180, #5711, #5714"
         reason: "no info at load where a reader could cause it, a text of true is read as true, and an empty one simplifies in full"
         fails:
-            - "after the load: p shows"
-            - "after the load: $P.addControls is"
-            - 'no info at "size=\"$z\""'
-            - 'no info at "addControls=\"$t\""'
-            - 'no info at "simplify=\"$t\""'
-            - "after step 2 (typeText): p shows"
-            - "after step 2 (typeText): renders g: grid"
-            - "after step 2 (typeText): $P.addControls is"
+            - 'after the load: p shows'
+            - 'after the load: $P.addControls is'
+            - 'after step 2 (typeText): p shows'
+            - 'after step 2 (typeText): renders g: grid'
+            - 'after step 2 (typeText): $P.addControls is'
 ```
 
 ```yaml case

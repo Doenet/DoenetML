@@ -3164,13 +3164,6 @@ expect:
     showsOf: [{ name: p, shows: "1, 2, 3" }]
 steps:
     - { do: click, name: v, expect: { showsOf: [{ name: p, shows: "1, ＿, 3" }] } }
-expectedFailures:
-    cells:
-        ref: "#3988"
-        reason: "the entry becomes `NaN`, with a warning at load"
-        fails:
-            - 'unexpected warning cells-bad-math at "<updateValue name=\"v\" target=\"$l[2]\" newValue=\"()\"/>'
-            - "after step 1 (click): p shows"
 ```
 
 ```yaml case
@@ -3194,9 +3187,8 @@ expectedFailures:
         ref: "#5669"
         reason: "a warning, not an error"
         fails:
-            - "after the load: p shows"
+            - 'after the load: p shows'
             - 'after the load: no error at "<updateValue name=\"v\" target=\"$l[2]\" newValue=\"()\"/>'
-            - 'after the load: unexpected warning cells-bad-math at "<updateValue name=\"v\" target=\"$l[2]\" newValue=\"()\"/>'
 ```
 
 ```yaml case
@@ -3259,7 +3251,6 @@ expectedFailures:
         reason: "the info comes with a click that is refused, not at load"
         fails:
             - 'no info at "<updateValue name=\"u\" target=\"$l\" newValue=\"4 $g 6\"/>"'
-            - 'unexpected info doenet-w0223 at "<updateValue name=\"u\" target=\"$l\" newValue=\"4 $g 6\"/>"'
 ```
 
 ```yaml case

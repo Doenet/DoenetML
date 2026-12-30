@@ -1407,14 +1407,6 @@ doenetML: |
     <p name="q"><boolean>1 = 1 and $l = <list type="text">x y</list></boolean></p>
 expect:
     showsOf: [{ name: p, shows: "true" }, { name: q, shows: "true" }]
-expectedFailures:
-    cells:
-        ref: "#4880"
-        reason: "a list of texts beside another condition is refused"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - 'after the load: unexpected error cells-unsupported at "<boolean>'
 ```
 
 ```yaml case

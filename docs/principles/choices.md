@@ -8657,8 +8657,6 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'no error at "$mix"'
-            - 'no info at "$$f2($cc)"'
-            - 'no info at "<evaluate function=\"$f2\" input=\"$cc\"/>"'
             - 'unexpected warning doenet-w0203 at "$mix"'
             - 'after step 1 (setBoolean): shows'
             - 'after step 2 (setBoolean): shows'

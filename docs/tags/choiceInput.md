@@ -883,14 +883,6 @@ expectedFailures:
         reason: "choosing the disabled choice clears the selection"
         fails:
             - "after step 4 (choose): p shows"
-    cells:
-        ref: "#4874"
-        reason: "a reference or a comparison in a choice's `disabled` is refused"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error doenet-e0090 at "<choiceInput name=\"ci\">'
-            - 'after the load: unexpected error doenet-e0090 at "<choiceInput name=\"cj\">'
-            - 'after step 1 (choose): Error: "ci" is a <_error>: a choose step chooses in a choice input'
 ```
 
 ## Binding and writing

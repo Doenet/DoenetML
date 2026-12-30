@@ -3322,10 +3322,14 @@ expectedFailures:
         ref: "#5761"
         reason: "an expression reads the names the module holds, so what follows it is wrong"
         fails:
-            - "after the load: A.m2.p shows"
-            - "after the load: B.m.p shows"
-            - "after step 1 (typeMath): A.m2.p shows"
-            - "after step 1 (typeMath): B.m.p shows"
+            - 'after the load: A.m2.p shows'
+            - 'after the load: B.m.p shows'
+            - 'after step 1 (typeMath): A.m2.p shows'
+            - 'after step 1 (typeMath): B.m.p shows'
+            - 'after the load: unexpected info cells-setting-default at "xmax=\"$xmax\""'
+            - 'after the load: unexpected info cells-setting-default at "xmin=\"-$xmax\""'
+            - 'after step 1 (typeMath): unexpected info cells-setting-default at "xmax=\"$xmax\""'
+            - 'after step 1 (typeMath): unexpected info cells-setting-default at "xmin=\"-$xmax\""'
 ```
 
 ```yaml case

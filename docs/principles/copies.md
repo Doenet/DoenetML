@@ -4806,12 +4806,6 @@ doenetML: |
     </module>
     <module copy="$m" b="false"/>
 expect: { shows: "door true door x false" }
-expectedFailures:
-    cells:
-        ref: "#4881"
-        reason: "`hide` follows the source's attribute, not the copy's"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -4825,12 +4819,6 @@ doenetML: |
     </module>
     <module copy="$m" b="false" k="2"/>
 expect: { shows: "a [graph:] a c d [graph: point]" }
-expectedFailures:
-    cells:
-        ref: "#4881"
-        reason: "`hide` follows the source's attributes, not the copy's"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -4847,12 +4835,6 @@ doenetML: |
     </module></setup>
     <module copy="$t" s="1"/>
 expect: { shows: "1g 2c" }
-expectedFailures:
-    cells:
-        ref: "#4881"
-        reason: "both texts are shown in both copies"
-        fails:
-            - "after the load: shows"
 ```
 
 ### COPIES-1.13: what a copy holds is reached through the copy's own name
@@ -5348,14 +5330,6 @@ doenetML: |
     <p name="p"><number>$w</number> <number extend="$w"/> <number copy="$w"/> <number copyWithState="$w"/></p>
 expect:
     showsOf: [{ name: p, shows: "4 4 4 4" }]
-expectedFailures:
-    cells:
-        ref: "#4876"
-        reason: "a `copy` and a `copyWithState` are refused"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error doenet-e0065 at "<number copy=\"$w\"/>'
-            - 'after the load: unexpected error doenet-e0065 at "<number copyWithState=\"$w\"/>'
 ```
 
 ### COPIES-2.3: writing either spelling of an attribute that has two replaces both of the source's

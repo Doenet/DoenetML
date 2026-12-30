@@ -1662,7 +1662,6 @@ expectedFailures:
             - 'after the load: no warning at "<point>(1,2)</point>"'
             - 'after the load: no warning at "<point>(3,4)</point>"'
             - 'after the load: unexpected warning doenet-w0107 at "<polygon name=\"pg\"><point>(1,2)</point><point>(3,4)</point></polygon>"'
-    cells: *pgFails
 ```
 
 ```yaml case
@@ -1919,12 +1918,6 @@ doenetML: |
     <p name="p"><repeat for="$t" valueName="c" indexName="i">$t.categories[$i]:$c </repeat></p>
 expect:
     showsOf: [{ name: p, shows: "1:1, 2:1, 3:1" }]
-expectedFailures:
-    cells:
-        ref: "#4875"
-        reason: "a false warning at the repeat"
-        fails:
-            - 'after the load: unexpected warning cells-repeat-count-reads-iterations at "<repeat for=\"$t\" valueName=\"c\" indexName=\"i\">'
 ```
 
 ### DIAGNOSTICS-2.2: the level follows where the condition comes from
@@ -3630,6 +3623,7 @@ expectedFailures:
         reason: "the reference in error boxes the graph (CHOICES-1.5) before its settings are read, so the grid isn't reported"
         fails:
             - 'after the load: no error at "$P"'
+            - 'after the load: unexpected error doenet-w0106 at "grid=\"$P\""'
 ```
 
 ```yaml case

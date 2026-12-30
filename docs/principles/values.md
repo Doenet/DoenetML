@@ -3524,7 +3524,6 @@ expectedFailures:
         reason: "the point is refused for its count of coordinates, with no error at the reference; there is no info at the other"
         fails:
             - 'after the load: renders Q: it'
-            - 'no info at "coords=\"$mi\""'
             - 'no error at "$b"'
             - 'unexpected error cells-arity-mismatch at "<point name=\"Q\" coords=\"$b\"/>"'
 ```
@@ -4419,18 +4418,12 @@ expectedFailures:
             - 'no error at "<boolean>1 or true</boolean>"'
             - 'no error at "<boolean>1 and true</boolean>"'
             - 'no error at "<boolean>2</boolean>"'
-            - 'no error at "hide=\"not 1\""'
-            - 'no error at "hide=\"1\""'
-            - 'no error at "condition=\"1\""'
             - 'no error at "<when>not 1</when>"'
             - 'unexpected warning doenet-w0203 at "<boolean>not 1</boolean>"'
             - 'unexpected warning doenet-w0203 at "<boolean>not 0</boolean>"'
             - 'unexpected warning doenet-w0203 at "<boolean>1 or true</boolean>"'
             - 'unexpected warning doenet-w0203 at "<boolean>1 and true</boolean>"'
             - 'unexpected warning doenet-w0203 at "<boolean>2</boolean>"'
-            - 'unexpected warning doenet-w0203 at "hide=\"not 1\""'
-            - 'unexpected warning doenet-w0203 at "hide=\"1\""'
-            - 'unexpected warning doenet-w0203 at "condition=\"1\""'
             - 'unexpected warning doenet-w0203 at "<when>not 1</when>"'
 ```
 

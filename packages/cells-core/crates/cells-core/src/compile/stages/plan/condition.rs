@@ -44,7 +44,7 @@ pub(super) struct Compare {
     pub(super) allowed_error: f64,
     /// The reference `allowedErrorInNumbers` is written as, alone
     /// (`"$tol"`), in place of `allowed_error` (#5580): the comparison
-    /// takes it as a third operand ([`Planning::error_operand`]).
+    /// takes it as a third operand ([`Planning::with_error_operand`]).
     pub(super) error_ref: Option<NodeId>,
     /// `error_ref` planned in the wiring compared in
     /// ([`Planning::with_error_operand`]): a number.

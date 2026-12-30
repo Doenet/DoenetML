@@ -137,7 +137,7 @@ impl<'a> Planning<'a> {
 
     /// An answer's `currentResponses` and `submittedResponses` where its
     /// responses are one per iteration of repeats whose counts are written
-    /// (`record`, [`iteration_record`](crate::compile::read::Reader::iteration_record)):
+    /// (`record`, [`iteration_record`](crate::compile::read::SourceReader::iteration_record)):
     /// each iteration's values joined, iteration by iteration, the
     /// submitted ones once it was submitted (`ever`), else the empty text
     /// (#3680).

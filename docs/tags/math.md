@@ -169,20 +169,6 @@ expect:
 steps:
     - { do: typeMath, name: i, value: '4\frac{dy}{dx}', expect: {} }
     - { do: submit, name: a, expect: { showsOf: [{ name: r, shows: "1" }] } }
-expectedFailures:
-    cells:
-        ref: "#5215"
-        reason: "a math with a reference and a derivative is refused"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - 'after the load: unexpected error cells-bad-math at "<math>'
-            - 'after the load: unexpected error cells-unsupported at "<math format=\"latex\">'
-            - 'after the load: unexpected error cells-bad-math at "<when>'
-            - 'after step 1 (typeMath): unexpected error cells-bad-math at "<math>'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<math format=\"latex\">'
-            - 'after step 1 (typeMath): unexpected error cells-bad-math at "<when>'
-            - "after step 2 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
 ### math.notation: text notation
@@ -369,13 +355,6 @@ doenetML: |
     <p name="p"><math format="latex">\pm $k</math>|<math format="latex">\overline{x}_{$k}</math>|<math format="latex">\vec{x}_{$k}</math></p>
 expect:
     showsOf: [{ name: p, shows: '\pm 4|\overline{x}_{4}|\vec{x}_{4}' }]
-expectedFailures:
-    cells:
-        ref: "#5216"
-        reason: "LaTeX with a reference there is refused"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-unsupported at "<math format=\"latex\">'
 ```
 
 ### math.split-symbols: a word is the product of its letters, unless `splitSymbols="false"`

@@ -229,12 +229,6 @@ doenetML: |
 expect:
     showsOf: [{ name: p, shows: "a site" }]
     renders: { g: { shortDescription: "The graph of a" } }
-expectedFailures:
-    cells:
-        ref: "#4870"
-        reason: "a false warning at the link"
-        fails:
-            - 'after the load: unexpected warning doenet-w0203 at "<ref to=\"https://example.org\">'
 ```
 
 ### shortDescription.math: math in a short description reads as plain text, with an advisory

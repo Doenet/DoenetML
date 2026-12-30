@@ -922,13 +922,6 @@ steps:
           showsOf:
               - { name: p, shows: "red, red, red" }
               - { name: q, shows: "true true true" }
-expectedFailures:
-    cells:
-        ref: "#5182"
-        reason: "a bare `$a` isn't the response"
-        fails:
-            - "after step 2 (submit): p shows"
-            - "after step 2 (submit): q shows"
 ```
 
 ```yaml case
@@ -946,15 +939,6 @@ steps:
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "red, true true" }] } }
     - { do: choose, name: b, index: 1, expect: {} }
     - { do: submit, name: b, expect: { showsOf: [{ name: q, shows: "x" }] } }
-expectedFailures:
-    cells:
-        ref: "#5182"
-        reason: "a bare `$a` isn't the response"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - "after step 2 (submit): p shows"
-            - "after step 4 (submit): q shows"
 ```
 
 ```yaml case
@@ -1629,11 +1613,10 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'no error at "<math>x</math>"'
-            - 'no warning at "<math>y</math>"'
-            - 'unexpected warning doenet-w0107 at "<answer><textInput/> <award><text>hello</text></award> <math>x</math></answer>"'
-            - 'unexpected warning doenet-w0107 at "<answer><textInput/> <math>x</math> <award><text>hello</text></award> <math>y</math></answer>"'
-            - 'unexpected warning doenet-w0107 at "<answer name=\"c\"><text>hello</text><award><text>hi</text></award><math>y</math></answer>"'
             - 'after step 2 (submit): shows'
+            - 'after the load: unexpected warning doenet-w0205 at "<math>x</math>"'
+            - 'after step 1 (typeText): unexpected warning doenet-w0205 at "<math>x</math>"'
+            - 'after step 2 (submit): unexpected warning doenet-w0205 at "<math>x</math>"'
 ```
 
 ```yaml case
@@ -1874,10 +1857,10 @@ expectedFailures:
         fails:
             - 'no error at "<award><group copy=\"$g\"/></award>"'
             - 'no error at "<award><group><p><when>true</when></p></group></award>"'
-            - 'no warning at "<when>true</when>"'
             - 'unexpected warning doenet-w0206 at "<award><group copy=\"$g\"/></award>"'
             - 'unexpected warning doenet-w0107 at "<award><group><p><when>true</when></p></group></award>"'
             - 'unexpected warning doenet-w0206 at "<award><group><p><when>true</when></p></group></award>"'
+            - 'after the load: no warning at "<p><when>true</when></p>"'
 ```
 
 ```yaml case

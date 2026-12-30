@@ -810,12 +810,6 @@ doenetML: |
     <spreadsheet name="s" minNumRows="1" minNumColumns="1"><row><cell>April 1<ndash/>April 9</cell></row></spreadsheet>
 expect:
     renders: { s: { kind: spreadsheet, rows: [["April 1–April 9"]] } }
-expectedFailures:
-    cells:
-        ref: "#4871"
-        reason: "a false warning at what is written in the cell"
-        fails:
-            - 'after the load: unexpected warning doenet-w0203 at "<ndash/>'
 ```
 
 ### spreadsheet.evaluated-cells: a cell whose text starts with `=` is a formula, and `evaluatedCells` holds its result

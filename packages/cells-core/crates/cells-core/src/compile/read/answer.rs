@@ -1491,6 +1491,6 @@ impl SourceReader<'_> {
 }
 
 /// An answer's responses one per iteration of its repeats
-/// ([`Reader::iteration_record`]): by repeat, its count and its inputs'
+/// ([`SourceReader::iteration_record`]): by repeat, its count and its inputs'
 /// responses, each with whether it is a boolean's.
 pub(in crate::compile) type IterationRecord = Vec<(ElemId, usize, Vec<(ElemId, bool)>)>;

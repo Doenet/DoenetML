@@ -707,13 +707,6 @@ expect:
     showsOf: [{ name: p, shows: "5" }]
 steps:
     - { do: drag, name: q, to: [2, 1], expect: { showsOf: [{ name: p, shows: "1" }] } }
-expectedFailures:
-    cells:
-        ref: "#5221"
-        reason: "the drag is refused, with a warning at the point"
-        fails:
-            - 'unexpected warning cells-request-reaches-its-source-twice at "<point name=\"q\">'
-            - "after step 1 (drag): p shows"
 ```
 
 ```yaml case
@@ -729,13 +722,6 @@ expect:
     showsOf: [{ name: p, shows: "5" }]
 steps:
     - { do: drag, name: q, to: [2, 1], expect: { showsOf: [{ name: p, shows: "1" }] } }
-expectedFailures:
-    cells:
-        ref: "#5221"
-        reason: "the drag is refused, with a warning at the point"
-        fails:
-            - 'unexpected warning cells-request-reaches-its-source-twice at "<point name=\"q\">'
-            - "after step 1 (drag): p shows"
 ```
 
 ### point.fixed: `draggable`, `fixed` and `fixLocation` hold a point as they hold every graphical object
@@ -2149,14 +2135,6 @@ steps:
     - { do: drag, name: P, to: [3, 4], expect: { showsOf: [{ name: p, shows: "(3, 4) (5, 1)" }] } }
     - { do: setBoolean, name: on, value: false, expect: {} }
     - { do: drag, name: P, to: [5, 5], expect: { showsOf: [{ name: p, shows: "(3, 4) (5, 1)" }] } }
-expectedFailures:
-    cells:
-        ref: "#5222"
-        reason: "the point is refused"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-unsupported at "<point>'
-            - "after step 1 (drag): Error: no drag for a <_error>"
 ```
 
 ```yaml case

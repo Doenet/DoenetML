@@ -971,6 +971,7 @@ export type MessageKey =
     | "search-sorted-target-not-a-number"
     | "change-can-never-land"
     | "change-reaches-source-twice"
+    | "matrix-default-entry-from-input"
     | "coordinate-third-dropped"
     | "coordinate-third-zero"
     | "legend-label-not-drawn"
@@ -2039,6 +2040,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "search-sorted-target-not-a-number",
     "change-can-never-land",
     "change-reaches-source-twice",
+    "matrix-default-entry-from-input",
     "coordinate-third-dropped",
     "coordinate-third-zero",
     "legend-label-not-drawn",

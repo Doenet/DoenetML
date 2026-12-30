@@ -5089,18 +5089,6 @@ expect:
         z2: { kind: text, anchor: [0, 0], text: b }
 steps:
     - { do: drag, name: t2, to: [3, 3], expect: { renders: { t2: { anchor: [3, 3] } }, references: [{ ref: $t.anchor, value: "(3,3)" }] } }
-expectedFailures:
-    cells:
-        ref: "#5828"
-        reason: "its anchor isn't sent, so it isn't drawn"
-        fails:
-            - "after the load: renders t2: anchor"
-            - "after the load: renders l2: anchor"
-            - "after the load: renders m2: anchor"
-            - "after the load: renders n2: anchor"
-            - "after the load: renders z2: anchor"
-            - "after step 1 (drag): renders t2: anchor"
-            - "after step 1 (drag): $t.anchor is"
 ```
 
 ```yaml case
@@ -5494,8 +5482,6 @@ expectedFailures:
         reason: "no grid, and a warning, not an info"
         fails:
             - 'after the load: renders g: grid is "none", expected [2,2]'
-            - 'after the load: no info at "<graph name=\"g\" renderer=\"prefigure\" grid=\"2 2\" xMin=\"5\" xMax=\"-5\"/>"'
-            - 'after the load: unexpected warning cells-graph-bounds-cross at "<graph name=\"g\" renderer=\"prefigure\" grid=\"2 2\" xMin=\"5\" xMax=\"-5\"/>"'
 ```
 
 ```yaml case
@@ -6397,12 +6383,6 @@ expect:
         g: { kind: prefigure, draws: [] }
     diagnostics:
         - { level: warning, marks: '<regionBetweenCurves boundaryValues="0 2"><function>x^2</function></regionBetweenCurves>' }
-expectedFailures:
-    cells:
-        ref: "#5235"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<regionBetweenCurves boundaryValues=\"0 2\"><function>x^2</function></regionBetweenCurves>"'
 ```
 
 ```yaml case
@@ -6482,8 +6462,6 @@ expectedFailures:
         reason: "PreFigure draws no curve, and there is a warning, not an info"
         fails:
             - 'after the load: renders g: draws[1].passesThrough: it isn''t drawn at x = 2, expected 4'
-            - 'after the load: no info at "<graph name=\"g\" renderer=\"prefigure\" yMin=\"10\" yMax=\"-10\"><function>x^2</function></graph>"'
-            - 'after the load: unexpected warning cells-graph-bounds-cross at "<graph name=\"g\" renderer=\"prefigure\" yMin=\"10\" yMax=\"-10\"><function>x^2</function></graph>"'
 ```
 
 ```yaml case

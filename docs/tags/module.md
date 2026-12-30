@@ -473,12 +473,6 @@ expectedFailures:
         fails:
             - 'no info at "u=\"$px\""'
             - 'no info at "v=\"$py\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "u=\"$px\""'
-            - 'no info at "v=\"$py\""'
 ```
 
 ## Types

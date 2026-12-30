@@ -107,6 +107,12 @@ expect:
 name: a label for an answer names the choice input the answer makes
 doenetML: <p><label for="$ans">Pick one:</label></p><p><answer name="ans"><choice>A</choice><choice>B</choice></answer></p>
 expect: { shows: "Pick one: [answer]", accessibility: [] }
+expectedFailures:
+  cells:
+    ref: "#5885"
+    reason: "a label for an answer with choices is unsupported"
+    fails:
+      - "after the load: shows"
 ```
 
 ```yaml case

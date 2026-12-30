@@ -3305,11 +3305,6 @@ expectedFailures:
         reason: "no info: a reader could leave something unusable, and nothing says so at load"
         fails:
             - 'no info at "styleNumber=\"$mi\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "styleNumber=\"$mi\""'
 ```
 
 ### INHERITANCE-1.11: a graphical object is drawn in its style; a style attribute written on it overrides the style's
@@ -4258,11 +4253,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave the style number unusable, and nothing says so at load"
-        fails:
-            - 'no info at "styleNumber=\"$sn\""'
-    cells:
-        ref: "#2983"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "styleNumber=\"$sn\""'
 ```
@@ -7629,14 +7619,11 @@ expectedFailures:
         reason: "the change is refused"
         fails:
             - 'unexpected warning doenet-w0223 at "<updateValue name=\"ub\" target=\"$b.label\" newValue=''\"Ho\"'' type=\"text\"/>"'
-            - "after step 1 (click): p shows"
-            - "after step 1 (click): renders a: label"
-            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"ua\" target=\"$a.label\" newValue=\"Bye\" type=\"text\"/>"'
-            - "after step 2 (typeText): p shows"
-            - 'after step 2 (typeText): unexpected info doenet-w0223 at "<updateValue name=\"ua\" target=\"$a.label\" newValue=\"Bye\" type=\"text\"/>"'
-            - "after step 3 (click): p shows"
-            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"ua\" target=\"$a.label\" newValue=\"Bye\" type=\"text\"/>"'
-            - "after step 4 (reload): p shows"
+            - 'after step 1 (click): p shows'
+            - 'after step 1 (click): renders a: label'
+            - 'after step 2 (typeText): p shows'
+            - 'after step 3 (click): p shows'
+            - 'after step 4 (reload): p shows'
 ```
 
 ```yaml case

@@ -569,10 +569,4 @@ steps:
     - do: click
       name: u
       expect: { showsOf: [{ name: g, shows: "a 1, 2" }, { name: h, shows: "a 1, 2" }, { name: l, shows: "3, 4" }] }
-expectedFailures:
-    cells:
-        ref: "#5178"
-        reason: "the core stops at load"
-        fails:
-            - "does not load: RuntimeError: unreachable: The cells core stopped"
 ```

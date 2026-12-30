@@ -153,16 +153,13 @@ expectedFailures:
         ref: "#5777, #3798"
         reason: "an arity error in place of the line, and no info at load where a reader could cause it"
         fails:
-            - "after the load: renders l: it is not drawn"
-            - 'after the load: no info at "length=\"$n\""'
+            - 'after the load: renders l: it is not drawn'
             - 'after the load: unexpected error cells-arity-mismatch at "<line name=\"l\" through=\"$r\"/>"'
-            - "after step 1 (typeMath): renders l: it is not drawn"
-            - 'after step 1 (typeMath): no info at "length=\"$n\""'
+            - 'after step 1 (typeMath): renders l: it is not drawn'
             - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<line name=\"l\" through=\"$r\"/>"'
-            - "after step 2 (typeMath): renders l: it is not drawn"
-            - 'after step 2 (typeMath): no info at "length=\"$n\""'
+            - 'after step 2 (typeMath): renders l: it is not drawn'
             - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<line name=\"l\" through=\"$r\"/>"'
-            - "after step 3 (drag): Error: no drag for a <_error>"
+            - 'after step 3 (drag): Error: no drag for a <_error>'
 ```
 
 ```yaml case
@@ -338,12 +335,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "slope=\"$s\""'
-            - 'no info at "slope=\"$t\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "slope=\"$s\""'
             - 'no info at "slope=\"$t\""'

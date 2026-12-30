@@ -562,13 +562,6 @@ doenetML: |
     <p name="p">$pg.numVertices|$pg.area|$pg.perimeter|$pg.center</p>
 expect:
     showsOf: [{ name: p, shows: "40|76|80|(19, 1)" }]
-expectedFailures:
-    cells:
-        ref: "#3016"
-        reason: "past a limit on the number of vertices"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected warning cells-limit-reached at "<polygon name=\"pg\" vertices=\"$r $s\"/>'
 ```
 
 ### polygon.attribute-properties: `filled`, `rigid`, `preserveSimilarity`, `draggable` and `verticesDraggable` are properties
