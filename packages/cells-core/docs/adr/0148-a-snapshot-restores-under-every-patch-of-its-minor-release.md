@@ -1,0 +1,216 @@
+# A snapshot restores under every patch of its minor release
+
+Status: accepted 2026-12-30. Every decision is the maintainer's, made in
+the core-API discussion of 2026-12-29 and 2026-12-30. Nothing is
+implemented yet; see Migration. It supersedes ADR 0017's step 6 ("State
+never crosses core releases") and corrects ADR 0017's statement that an
+answer's credit is derived. It leaves the rest of ADR 0017 as it is:
+what a *document edit* may change, starting values included, is not
+decided here. An edit may be allowed to disturb a student's work more
+than a patch, and is to be settled on its own. Snapshots are named in
+ADR 0120's amendment A18.
+
+## Context
+
+ADR 0017's step 6 pins a snapshot to the exact build that made it. The
+release id is the crate version and the source revision (`build.rs`,
+`version+rev`). `restore_state` refuses a snapshot whose id is not its
+own, "even a patch release". The worker's `readInitialState` refuses it
+as `otherRelease`. An attempt stays on the build it started on until the
+student starts a new attempt.
+
+That is not how the platform uses releases. Patches come often, mostly
+to fix bugs, sometimes to add a component. doenet.org moves every
+document to a new patch without telling anyone, so for students and
+instructors a patch is silent. A student who comes back after one has
+to find their work where they left it. Pinning every attempt to an exact
+build would keep each bug fix away from every attempt in progress, and
+would make the platform run every build any attempt started on.
+
+The reason step 6 gave still holds: a release can compute differently
+from the one before, so the same snapshot can restore to a different
+document. This ADR settles what a patch may change and what it must
+keep, so that difference is acceptable.
+
+What a snapshot is: a bag of state keys and values. `save_state`
+(`document/state.rs`) writes every essential cell a student *touched*,
+whether or not it equals its default, under its stable key (ADR 0017,
+steps 1 and 2): `[scopePath, element, prop, kind, value]`. It also
+writes the copies a student made (ADR 0056) and what a student changed
+in a scope the document no longer holds (#3795). A value nobody touched
+is not saved, and takes the default of the build that restores it.
+
+## Decision
+
+### 1. A patch keeps every state key
+
+For a written document, take every state key a session under patch N
+could have generated. Patch N+1 recognizes each of them. It never
+disregards one, misinterprets one, or fails to know what to do with one.
+A patch may add new state keys, which old snapshots simply lack. It may
+not remove an old one or change what one names.
+
+So a patch does not change:
+
+- how keys are formed: element keys (ADR 0017), property names, and the
+  scope paths of repeat iterations, branches and select picks
+  (`[repeat, k]`, `[choice, branch]`, `[select, option, m]`), and the
+  entries for made copies and withheld scopes;
+- which values are stored: a value a session could store under N, N+1
+  stores and restores too (ADR 0017's essential classification, and
+  `Document::interactive_cells`);
+- the snapshot format (`"v"`) or the document signature (`"doc"`).
+
+### 2. A patch restores every value into a usable session
+
+A patch need not restore a value exactly. Ideally the document comes
+back exactly as it was, but requiring that would forbid most bug fixes.
+Small differences in what a student sees after a patch are acceptable:
+
+- A default a patch computes differently moves what nobody touched. A
+  point placed at `($a, 2)` with `a` computed wrongly moves to where it
+  should have been for a student who never dragged it. One who dragged
+  it keeps their position.
+- A stored value a fixed constraint now rejects is restored through the
+  same path as a student's request, so the constraint applies to it, as
+  it would to a drag. A patch does not choose its own handling for each
+  fix.
+- Stored text a parser fix reads slightly differently is read as the
+  new parser reads it.
+
+What a patch must never do is leave a session corrupted. A student can
+fix up a small difference before pressing submit again. They can fix
+nothing in a session that does not work. Corrupted means:
+
+- the load, or a rebuild, fails;
+- a value lands in a cell of another kind;
+- an input is stuck: the student cannot change it, or every request to
+  it is refused;
+- a later call fails because of what was restored.
+
+So stored math, number and text values need no frozen form. But a patch
+never makes a value a session could have stored fail to read, or read
+as something the student cannot edit.
+
+### 3. Submission state is state; a grade is an event
+
+What a submit writes into the document is state the document draws
+from. It is in the snapshot like any other key, under the same contract.
+That is each answer's:
+
+- `submitted` (the responses as submitted): the feedback shown;
+- `credit`, recorded at that submission (#3009): the button's color;
+- `justSubmitted`: whether the button shows its result or asks to check
+  work again;
+- `numSubmissions` and `incorrectBeforeLast`: `numAttemptsLeft`,
+  `closed`, and the reduced-credit notice;
+- `awardsCreditedSubmitted`, `enteredBelow` and `submittedIndices`.
+
+Only `creditLive`, what the submitted responses would earn now, is
+derived (`components/values/answer.rs`). ADR 0017's statement that an
+answer's credit is derived predates #3009, and is corrected here.
+
+A grade is not state. It is reported by the call that submits (the
+`answers` of its `Update`, ADR 0120 A17), and the host records it. It is
+never loaded back into a document and never replayed. The host's record
+is the grade. The document's stored `credit` is only its memory of what
+it showed. The two may diverge after a patch: a grading fix can make the
+recomputed feedback disagree with the button's color. That is a small,
+fixable difference under step 2. Credit already recorded cannot change.
+
+### 4. Compatibility is by minor release
+
+A snapshot restores under any patch of the minor release that made it.
+`restore_state` and the worker compare the major and minor versions of
+the release in the snapshot against their own, and refuse only a
+different minor release (`otherRelease` becomes "another minor
+release"). Under 0.x, the minor version is the breaking one. The snapshot
+keeps the full release id, build included, for diagnosis.
+
+An attempt is pinned to its minor release, not its build. A patch
+reaches it at its next load. A new minor release still reaches a student
+only through a new attempt, as ADR 0017's step 6 said of every release.
+
+A change that cannot meet steps 1 and 2 is not a patch. It goes in a
+minor release.
+
+### 5. The contract is checked
+
+- **Keys, statically, for every key a session could generate.** ADR 0017's
+  input signature lists, per template, every input's stable key, value
+  type and domain, which is what a session can store. For every document
+  in the corpus, compile it under N and under N+1. Every key N could
+  store exists under N+1 with the same value type and a domain at least
+  as wide. This is ADR 0017's condition 1, applied across releases to
+  one document instead of across versions under one release.
+- **Values, by running sessions.** Generate sessions under N (the
+  machinery of `tests/safe_edits.rs` and the fuzzer drives inputs), save
+  their snapshots, and restore each under N+1. Every load succeeds, and
+  every input still takes a request and can be changed.
+
+Both run before a patch is released, against the patch it follows.
+
+## Considered options
+
+- **State never crosses releases** (ADR 0017's step 6). Simplest, and
+  exact. Rejected: patches are silent and frequent, so it would keep bug
+  fixes from every attempt in progress, and the platform would run every
+  build any attempt started on.
+- **A patch restores exactly.** What a student sees is exactly as
+  before. Rejected as too restrictive: almost any bug fix changes what
+  some document shows, and recorded grades do not need it.
+- **Store untouched values too**, so a patch that changes a default
+  moves nothing. It would keep fixes from reaching what students never
+  touched, freeze defaults computed from other values, and make
+  snapshots grow with the document. Rejected: the snapshot keeps what the
+  student did.
+- **Drop a value a patch cannot take, and load with the default.**
+  Rejected: a patch never disregards a state key (step 1).
+- **Submissions out of the snapshot**, as events the host records: a
+  reloaded document then starts its answers fresh, or takes back what the
+  host recorded, or keeps a record of what was shown. Rejected: what a
+  submit writes is state the document draws from (the button, the
+  feedback, the attempts left), and leaving it out would reopen answers a
+  student had closed. Only the grade is an event.
+
+## Consequences
+
+- Bug fixes reach every attempt in progress at its next load, silently,
+  as the platform already ships them.
+- A patch has a contract a reviewer can check: no state key removed or
+  renamed, no stored value made unreadable or stuck. A fix that cannot
+  meet it waits for a minor release.
+- Releases need deliberate versions. Today the crate stays at `0.1.0` and
+  the build id is what distinguishes releases. The compatibility check
+  reads the version, so releases are cut with a version that says
+  whether they are patches.
+- ADR 0120's promise that "the same core release, the same load input and
+  the same calls give the same results" holds per build. Replaying a
+  recorded history under a later patch can differ, as any fix does. A
+  history records the exact release (A13).
+- Per-student outcomes can differ after a patch: a student who touched a
+  value keeps it, one who did not sees the new default. For patches that
+  is accepted under step 2. Whether a document edit may do the same is
+  ADR 0017's question, not settled here.
+
+## Open questions
+
+- **Rolling back.** Does a snapshot made under patch N+1 restore under
+  patch N, if a patch is withdrawn? Most do, since N+1 adds keys and
+  removes none. A document that uses a component N+1 added does not load
+  on N at all.
+
+## Migration
+
+1. **The release check.** `restore_state` (`document/state.rs`, its
+   `Error::OtherRelease`) and the worker's `snapshotMismatch` and
+   `readInitialState` (`doenetml-core/src/cells/bridge/stateReport.ts`)
+   compare major and minor, not the whole id. `build.rs` keeps the full
+   id in the snapshot.
+2. **The checks.** The cross-release signature test and the session
+   restore test of step 5, against a pinned previous release, in CI for
+   release branches.
+3. **The documents.** ADR 0017's status names this ADR for step 6 and for
+   credit. `api.md`'s Snapshots section, and the `save_state` comment in
+   `cells-wasm/src/lib.rs` (which still says "differs from its default"),
+   are updated.
