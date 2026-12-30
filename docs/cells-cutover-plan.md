@@ -121,8 +121,9 @@ them gives false alarms:
   (`index.js`, `index.esm.js` and `lib_doenetml_worker_bg.wasm`). Routes 3 and 6
   inline those built files, so the graph never reaches the first two packages.
 - A check of each package's file list (`npm pack --dry-run --json`): the cells
-  worker and WASM are there, `lib_doenetml_worker_bg.wasm` is not, and
-  `doenetml-worker/index.js` is under 1 MB (the JS one is 8.7 MB).
+  worker and WASM are where the table of artifacts above puts them,
+  `lib_doenetml_worker_bg.wasm` is in none, and `doenetml-worker/index.js` is
+  under 1 MB (the JS one is 8.7 MB).
 
 ## The work
 
@@ -228,7 +229,9 @@ Needs PR 3.
   and in `code-editor.tsx`. Read it from the prototype's own
   `doenetGlobalConfig.doenetCellsWasmUrl`. That is a getter in its
   `global-config.ts`, not a key of `window.doenetGlobalConfig`, so the shared
-  editor has to be passed the URL. The existing `cellsWasmUrl()` helper
+  editor has to be passed the URL. The legacy package passes it
+  `doenetWorkerUrl` instead, as its language server still runs on the JS core.
+  The existing `cellsWasmUrl()` helper
   in `editor-viewer.tsx` resolves against the worker's URL, which fails when
   that is a `blob:` (a CDN page or the single-file build).
 - Drop the JS worker from `vite.config.ts`, `index-inline-worker.ts` and
@@ -250,6 +253,8 @@ Needs PR 3.
 
 ### PR 6. Make the prototype publishable
 
+Needs PR 3: until then the built package imports `@doenet/doenetml`.
+
 - `package.json`: use the shared `createPackageJsonTransformer`. The
   prototype's own copy writes externals to `devDependencies`, and would publish
   `math-expressions` as `file:../math`. Publish it as a peer dependency with
@@ -266,8 +271,9 @@ Needs PR 3.
 Directory only; it keeps its npm name until PR 9. Update the path references:
 the root `package.json` (workspaces and scripts), wireit dependencies,
 `publish.yml`, `validate-tag-versions.mjs`, `setup.py` in
-the Python package, and the relative imports in `doenetml-worker-javascript`,
-`benchmark`, `test-cypress`, `docs-nextra` and `doenetml-iframe`.
+the Python package, `standalone`'s `transform-package-json.test.mjs`, and the
+relative imports in `doenetml-worker-javascript`, `benchmark`, `test-cypress`,
+`docs-nextra` and `doenetml-iframe`.
 
 **Do not combine it with PR 9's rename.** In a test repository, moving both
 directories in one merge left other branches with modify/delete conflicts in
@@ -298,7 +304,8 @@ doesn't undo what was published ([Rolling back](#rolling-back)).
    `packages/doenetml` and becomes `@doenet/doenetml`, with its version changed
    from `0.9.0-alpha1` to the group's. Point the paths PR 7 changed in the root
    `package.json`, `publish.yml`, `validate-tag-versions.mjs` and `setup.py` back
-   at `packages/doenetml`; otherwise the release builds the legacy package. The
+   at `packages/doenetml`; otherwise the release builds the legacy package. Leave
+   `test:doenetml-cypress` on the legacy package, which has those specs. The
    version must change before Changesets sees it: with 0.9 in the fixed group,
    the whole group became `0.9.0-alpha.0` in my test.
 2. **Prerelease mode.** In one commit, run `npx changeset pre enter alpha`, set
@@ -320,13 +327,18 @@ doesn't undo what was published ([Rolling back](#rolling-back)).
    the iframe's `iframe-viewer-index.ts`. Any left out gets a 404. Keep
    `packages/standalone` as the shipped bundle, since it has the version pinning,
    shared pool and locale handling. Delete the prototype's own `standalone/`
-   build afterwards. Update the size budgets.
+   build afterwards, and update what uses its `dist-standalone/`: `ci.yml`, `benchmark`,
+   `docs-nextra`, `test-cypress` and the iframe's tests. Update the size budgets.
 4. **`doenetml-iframe`.** In the test server, serve the cells worker as
    `index.js`, where the JS worker is now. Keep the pool's `index.js`
    default, which 0.7 bundles need.
 5. **`docs-nextra`, `vscode-extension`, `test-viewer`, `test-cypress`,
    `demos`.** Remove the opt-ins. The old viewer's Cypress specs move to the
-   legacy package.
+   legacy package. `test-viewer`, `test-cypress` and `benchmark` serve the JS
+   worker as `/doenetml-worker/index.js`, which the new viewer would now load:
+   serve the cells worker and its WASM there instead. `test-viewer` also shows
+   the legacy viewer, so serve the JS worker from another directory, and set
+   `doenetWorkerUrl` to it before either viewer loads.
 6. **CI guard**, as described under [Bundling](#where-the-js-core-would-still-get-in).
 7. **ADRs.** Mark ADR 0020's split as ended and record the `index.js` name.
 
