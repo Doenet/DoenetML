@@ -9666,6 +9666,7 @@ expectedFailures:
             - 'unexpected info doenet-i0054 at "$l1[2]"'
             - 'unexpected info doenet-i0054 at "$l2[2]"'
             - 'unexpected info doenet-i0054 at "$l3[2]"'
+            - 'unexpected info doenet-i0054 at "$l5[2]"'
 ```
 
 ```yaml case
