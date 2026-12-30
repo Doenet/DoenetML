@@ -10207,7 +10207,9 @@ to the written `threshold` of an `<attractTo>` or a `<stickyGroup>` is an intern
 cores: an `<attractTo>` with a blank threshold attracts from any distance), #5694 (so do an
 `<attractToConstraint>` and an `<attractToAngles>` on the JavaScript core, and a `<stickyGroup>` on
 the cells core), #5695 (both cores: with `relativeToGraphScales`, a `<stickyGroup>` measures a
-side or a segment beside a point or a shorter segment in the graph's units).
+side or a segment beside a point or a shorter segment in the graph's units), #5697 (a threshold written
+empty isn't read as not written: on the JavaScript core for every tag, on the cells core for an
+`<attractToAngles>`).
 
 **Cases.**
 
@@ -11577,6 +11579,60 @@ expectedFailures:
             - "after the load: p shows"
             - 'no info at "threshold=\"$n\""'
             - "after step 1 (drag): p shows"
+```
+
+```yaml case
+name: a threshold written empty is read as not written, not as a blank, with a warning at it
+doenetML: |
+    <setup><function name="f">x/2</function></setup>
+    <graph><line name="l" through="(0,0) (1,0)"/>
+      <point name="A">(1,5)<attractTo threshold="">$l</attractTo></point>
+      <point name="B">(1,0.375)<attractTo threshold="">$l</attractTo></point>
+      <point name="C">(1,5)<attractToConstraint threshold=""><constrainTo>$l</constrainTo></attractToConstraint></point>
+      <point name="D">(1,0.375)<attractToConstraint threshold=""><constrainTo>$l</constrainTo></attractToConstraint></point>
+      <point name="E">(3,5)<attractToAngles threshold="">0</attractToAngles></point>
+      <point name="F">(3,0.125)<attractToAngles threshold="">0</attractToAngles></point>
+      <point name="G">(1.125,2.125)<attractToGrid xThreshold="" yThreshold=""/></point>
+    </graph>
+    <graph><stickyGroup threshold=""><point>(3,0)</point><point name="S">(-5,-5)</point></stickyGroup><cobwebPolyline name="a" function="$f" initialPoint="(4,0)" numPoints="2" attractThreshold=""/></graph>
+    <p name="p">$A $B $C $D $E $F $G</p>
+    <p name="q">$S $a.vertices</p>
+expect:
+    showsOf:
+        - { name: p, shows: "(1,5) (1,0) (1,5) (1,0) (3,5) (3,0) (1,2)" }
+        - { name: q, shows: "(-5,-5) (4,0), (0,0)" }
+    diagnostics:
+        - { level: warning, marks: 'threshold=""' }
+        - { level: warning, marks: 'threshold=""' }
+        - { level: warning, marks: 'threshold=""' }
+        - { level: warning, marks: 'threshold=""' }
+        - { level: warning, marks: 'threshold=""' }
+        - { level: warning, marks: 'threshold=""' }
+        - { level: warning, marks: 'xThreshold=""' }
+        - { level: warning, marks: 'yThreshold=""' }
+        - { level: warning, marks: 'threshold=""' }
+        - { level: warning, marks: 'attractThreshold=""' }
+steps:
+    - { do: drag, name: S, to: [3.375, 0], expect: { showsOf: [{ name: q, shows: "(3,0) (4,0), (0,0)" }] } }
+    - { do: drag, name: a, part: 2, to: [4, 2.375], expect: { showsOf: [{ name: q, shows: "(3,0) (4,0), (4,2)" }] } }
+expectedFailures:
+    js:
+        ref: "#5697"
+        reason: "it is a blank, with no warning, and attracts from any distance or nothing"
+        fails:
+            - "after the load: p shows"
+            - 'no warning at "threshold=\"\""'
+            - 'no warning at "xThreshold=\"\""'
+            - 'no warning at "yThreshold=\"\""'
+            - 'no warning at "attractThreshold=\"\""'
+            - "after step 1 (drag): q shows"
+            - "after step 2 (drag): q shows"
+    cells:
+        ref: "#5697"
+        reason: "an empty threshold of an attractToAngles attracts nothing, with no warning"
+        fails:
+            - "after the load: p shows"
+            - 'no warning at "threshold=\"\""'
 ```
 
 ```yaml case
