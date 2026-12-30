@@ -76,15 +76,30 @@ expect:
         - { ref: $a.degrees, value: 360/pi }
 ```
 
-### angle.extend: an extend can't write its measure; a copy can
+### angle.extend: an extend has its source's measure, and what is written on it only places it; a copy can have its own
 
-**Statement.** An extend of an angle is the same angle again, so `radians` or `degrees` on it is an
-error at the attribute, whatever its value, even the source's, with the error box in place of the
-angle (REFERENCES-1.9); an empty one is an open item, below. The message names the source, and suggests `inDegrees`, which says how the
-measure is shown, or a `copy`, for an angle with a measure of its own. `inDegrees`, the display
-settings, a style and a label may be written on an extend. A measure written on a copy, in
-`radians`, in `degrees` or as content, replaces one its source is written with, in whichever way,
-with no warning (COPIES-1.10, COPIES-2.3).
+**Statement.** An extend of an angle is the same angle again: its measure is its source's, however
+the source is made, by a measure, by points or by lines, and so is the measure of an `<angle>` that
+extends anything else an angle can be made from, such as a `<math>` or a number (REFERENCES-1.9,
+REFERENCES-2.2). What is written on the extend only places it, and the measure is turned from the
+first side, as on an angle written with a measure (angle.partly-placed): two points in `through`, or
+one line in `betweenLines`, in place of the points or the lines of its source. With neither, it is
+where its source is. What it doesn't use is ignored, with a warning at the attribute
+(DIAGNOSTICS-2.8): a third point, a second line, and `chooseReflexAngle`, as the source has chosen.
+The extend follows its source's measure as that changes, and keeps its own place.
+
+`radians` or `degrees` on an extend is an error at the attribute, whatever its value, even the
+source's, with the error box in place of the angle. An empty one is read as not written, with a
+warning, as on any angle (angle.empty-attribute). The message names the source, and suggests
+`inDegrees`, which says how the measure is shown, or a `copy`, for an angle with a measure of its
+own. `inDegrees`, the display settings, a style and a label may be written on an extend.
+
+A copy may have a measure, points or lines of its own. A measure written on it, in `radians`, in
+`degrees` or as content, replaces one its source is written with, in whichever way, with no warning
+(COPIES-1.10, COPIES-2.3). On a copy of an angle made by points or lines it is used too, turned from
+the first side they give (angle.partly-placed), with no warning at a point or a line of its source's
+that it then doesn't use. Points on a copy of an angle made by points replace them, and lines on a
+copy of an angle made by points or by lines replace those, with no warning (COPIES-1.9).
 
 ```yaml case
 name: a measure written on an extend is an error at it, in either unit, over a source written in radians, in degrees, as content or by points
@@ -256,12 +271,326 @@ expectedFailures:
             - '$b3.degrees is'
 ```
 
+```yaml case
+name: a measure on an angle that extends a math, a number or a coordinate is the same error
+principle: REFERENCES-1.9
+doenetML: |
+    <setup><math name="m">pi/3</math><number name="n">2</number><point name="P">(3,4)</point></setup>
+    <p name="p"><angle extend="$m" degrees="11"/>|<angle extend="$n" radians="1"/>|<angle extend="$P.x" degrees="12"/></p>
+expect:
+    showsOf: [{ name: p, shows: "⟦⟧|⟦⟧|⟦⟧" }]
+    diagnostics:
+        - { level: error, marks: 'degrees="11"', quotes: ["$m", inDegrees, copy] }
+        - { level: error, marks: 'radians="1"', quotes: ["$n", inDegrees, copy] }
+        - { level: error, marks: 'degrees="12"', quotes: ["$P.x", inDegrees, copy] }
+expectedFailures:
+    js:
+        ref: "#5635"
+        reason: "no error, and the measure is ignored"
+        fails:
+            - 'p shows'
+            - 'no error at "degrees=\"11\""'
+            - 'no error at "radians=\"1\""'
+            - 'no error at "degrees=\"12\""'
+    cells:
+        ref: "#5635"
+        reason: "no error, and the measure is used"
+        fails:
+            - 'p shows'
+            - 'no error at "degrees=\"11\""'
+            - 'no error at "radians=\"1\""'
+            - 'no error at "degrees=\"12\""'
+```
+
+```yaml case
+name: an empty radians or degrees on an extend is read as not written, with a warning
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <setup><angle name="a" radians="pi/3"/><angle name="b" degrees="60"/></setup>
+    <p name="p"><angle extend="$a" degrees=""/>|<angle extend="$b" radians=""/></p>
+expect:
+    showsOf: [{ name: p, shows: '\frac{\pi}{3}|\frac{\pi}{3}' }]
+    diagnostics: [{ level: warning, marks: 'degrees=""' }, { level: warning, marks: 'radians=""' }]
+expectedFailures:
+    js:
+        ref: "#4169"
+        reason: "read as a blank, with no warning"
+        fails:
+            - 'p shows'
+            - 'no warning at "degrees=\"\""'
+            - 'no warning at "radians=\"\""'
+```
+
+```yaml case
+name: a measure on a copy of an angle made by points or lines is used, turned from its first side, with no warning
+principle: COPIES-1.9
+doenetML: |
+    <graph>
+      <angle name="a" through="(1,1) (0,0) (-1,1)"/><line name="k" through="(0,0) (1,1)"/><line name="l" through="(0,0) (-1,1)"/><angle name="b" betweenLines="$k $l"/>
+      <angle name="ac" copy="$a" degrees="30"/><angle name="bc" copy="$b" radians="pi/6"/>
+    </graph>
+expect:
+    references: [{ ref: $a.degrees, value: 90 }, { ref: $b.degrees, value: 90 }, { ref: $ac.degrees, value: 30 }, { ref: $bc.degrees, value: 30 }]
+    renders: { a: { arc: [45, 135] }, b: { arc: [45, 135] }, ac: { arc: [45, 75] }, bc: { arc: [45, 75] } }
+    diagnostics: []
+expectedFailures:
+    js:
+        ref: "#5544"
+        reason: "drawn as the points or the lines give it, though its measure is right"
+        fails:
+            - 'renders ac: arc'
+            - 'renders bc: arc'
+```
+
+```yaml case
+name: two points on an extend place it, with its source's measure, whether the source is made by points, by lines, by a measure or a math
+principle: REFERENCES-1.9
+doenetML: |
+    <setup><math name="d">pi/2</math></setup>
+    <graph>
+      <line name="h" through="(0,0) (1,0)"/><line name="k" through="(0,0) (0,1)"/><angle name="a" through="(1,0) (0,0) (0,1)"/><angle name="b" betweenLines="$h $k"/><angle name="c" degrees="90"/>
+      <angle name="ae" extend="$a" through="(2,2) (1,1)"/><angle name="be" extend="$b" through="(2,2) (1,1)"/><angle name="ce" extend="$c" through="(2,2) (1,1)"/><angle name="de" extend="$d" through="(2,2) (1,1)"/>
+    </graph>
+expect:
+    renders: { ae: { vertex: [1, 1], arc: [45, 135] }, be: { vertex: [1, 1], arc: [45, 135] }, ce: { vertex: [1, 1], arc: [45, 135] }, de: { vertex: [1, 1], arc: [45, 135] } }
+    references: [{ ref: $ae.degrees, value: 90 }, { ref: $be.degrees, value: 90 }, { ref: $ce.degrees, value: 90 }, { ref: $de.degrees, value: 90 }]
+    diagnostics: []
+expectedFailures:
+    js:
+        ref: "#5659"
+        reason: "over a source made by points or lines, blank, or the points are ignored"
+        fails:
+            - 'renders ae: arc'
+            - 'renders be: vertex'
+            - 'renders be: arc'
+            - '$ae.degrees is'
+    cells:
+        ref: "#5659"
+        reason: "over a source made by points or lines, blank, or the points are ignored"
+        fails:
+            - 'renders ae: arc'
+            - 'renders be: vertex'
+            - 'renders be: arc'
+            - '$ae.degrees is'
+```
+
+```yaml case
+name: three points on an extend place it by the first two, with a warning, and leave its source's measure
+principle: REFERENCES-1.9
+doenetML: |
+    <setup><math name="d">pi/2</math></setup>
+    <graph>
+      <line name="h" through="(0,0) (1,0)"/><line name="k" through="(0,0) (0,1)"/><angle name="a" through="(1,0) (0,0) (0,1)"/><angle name="b" betweenLines="$h $k"/><angle name="c" degrees="90"/>
+      <angle name="ae" extend="$a" through="(1,1) (0,0) (1,0)"/><angle name="be" extend="$b" through="(1,1) (0,0) (2,0)"/><angle name="ce" extend="$c" through="(1,1) (0,0) (3,0)"/><angle name="de" extend="$d" through="(1,1) (0,0) (4,0)"/>
+    </graph>
+expect:
+    renders: { ae: { vertex: [0, 0], arc: [45, 135] }, be: { vertex: [0, 0], arc: [45, 135] }, ce: { vertex: [0, 0], arc: [45, 135] }, de: { vertex: [0, 0], arc: [45, 135] } }
+    references: [{ ref: $ae.degrees, value: 90 }, { ref: $be.degrees, value: 90 }, { ref: $ce.degrees, value: 90 }, { ref: $de.degrees, value: 90 }]
+    diagnostics:
+        - { level: warning, marks: 'through="(1,1) (0,0) (1,0)"' }
+        - { level: warning, marks: 'through="(1,1) (0,0) (2,0)"' }
+        - { level: warning, marks: 'through="(1,1) (0,0) (3,0)"' }
+        - { level: warning, marks: 'through="(1,1) (0,0) (4,0)"' }
+expectedFailures:
+    js:
+        ref: "#5659, #5544"
+        reason: "over a source made by points or lines, the extend's own give its measure, or its points are ignored; over a measure, it is drawn as they give it; no warning"
+        fails:
+            - 'renders ae: arc'
+            - 'renders be: arc'
+            - 'renders ce: arc'
+            - 'renders de: arc'
+            - '$ae.degrees is'
+            - 'no warning at "through=\"(1,1) (0,0) (1,0)\""'
+            - 'no warning at "through=\"(1,1) (0,0) (2,0)\""'
+            - 'no warning at "through=\"(1,1) (0,0) (3,0)\""'
+            - 'no warning at "through=\"(1,1) (0,0) (4,0)\""'
+    cells:
+        ref: "#5659, #5544"
+        reason: "over a source made by points or lines, the extend's own give its measure, or its points are ignored; no warning"
+        fails:
+            - 'renders ae: arc'
+            - 'renders be: arc'
+            - '$ae.degrees is'
+            - 'no warning at "through=\"(1,1) (0,0) (1,0)\""'
+            - 'no warning at "through=\"(1,1) (0,0) (2,0)\""'
+            - 'no warning at "through=\"(1,1) (0,0) (3,0)\""'
+            - 'no warning at "through=\"(1,1) (0,0) (4,0)\""'
+```
+
+```yaml case
+name: one line on an extend places it, with its source's measure
+principle: REFERENCES-1.9
+doenetML: |
+    <setup><math name="d">pi/2</math></setup>
+    <graph>
+      <line name="l" through="(0,0) (1,1)"/><line name="h" through="(0,0) (1,0)"/><line name="k" through="(0,0) (0,1)"/><angle name="a" through="(1,0) (0,0) (0,1)"/><angle name="b" betweenLines="$h $k"/><angle name="c" degrees="90"/>
+      <angle name="ae" extend="$a" betweenLines="$l"/><angle name="be" extend="$b" betweenLines="$l"/><angle name="ce" extend="$c" betweenLines="$l"/><angle name="de" extend="$d" betweenLines="$l"/>
+    </graph>
+expect:
+    renders: { ae: { vertex: [0, 0], arc: [45, 135] }, be: { vertex: [0, 0], arc: [45, 135] }, ce: { vertex: [0, 0], arc: [45, 135] }, de: { vertex: [0, 0], arc: [45, 135] } }
+    references: [{ ref: $ae.degrees, value: 90 }, { ref: $be.degrees, value: 90 }, { ref: $ce.degrees, value: 90 }, { ref: $de.degrees, value: 90 }]
+    diagnostics: []
+expectedFailures:
+    js:
+        ref: "#5659"
+        reason: "blank over a source made by points or lines"
+        fails:
+            - 'renders ae: arc'
+            - 'renders be: arc'
+            - '$ae.degrees is'
+            - '$be.degrees is'
+    cells:
+        ref: "#5659"
+        reason: "blank over a source made by points or lines"
+        fails:
+            - 'renders ae: arc'
+            - 'renders be: arc'
+            - '$ae.degrees is'
+            - '$be.degrees is'
+```
+
+```yaml case
+name: two lines on an extend place it by the first, with a warning, and leave its source's measure
+principle: REFERENCES-1.9
+doenetML: |
+    <setup><math name="d">pi/2</math></setup>
+    <graph>
+      <line name="l" through="(0,0) (1,1)"/><line name="m1" through="(0,0) (1,-2)"/><line name="m2" through="(0,0) (1,-3)"/><line name="m3" through="(0,0) (1,-4)"/><line name="m4" through="(0,0) (1,-5)"/><line name="h" through="(0,0) (1,0)"/><line name="k" through="(0,0) (0,1)"/><angle name="a" through="(1,0) (0,0) (0,1)"/><angle name="b" betweenLines="$h $k"/><angle name="c" degrees="90"/>
+      <angle name="ae" extend="$a" betweenLines="$l $m1"/><angle name="be" extend="$b" betweenLines="$l $m2"/><angle name="ce" extend="$c" betweenLines="$l $m3"/><angle name="de" extend="$d" betweenLines="$l $m4"/>
+    </graph>
+expect:
+    renders: { ae: { vertex: [0, 0], arc: [45, 135] }, be: { vertex: [0, 0], arc: [45, 135] }, ce: { vertex: [0, 0], arc: [45, 135] }, de: { vertex: [0, 0], arc: [45, 135] } }
+    references: [{ ref: $ae.degrees, value: 90 }, { ref: $be.degrees, value: 90 }, { ref: $ce.degrees, value: 90 }, { ref: $de.degrees, value: 90 }]
+    diagnostics:
+        - { level: warning, marks: 'betweenLines="$l $m1"' }
+        - { level: warning, marks: 'betweenLines="$l $m2"' }
+        - { level: warning, marks: 'betweenLines="$l $m3"' }
+        - { level: warning, marks: 'betweenLines="$l $m4"' }
+expectedFailures:
+    js:
+        ref: "#5659, #5544"
+        reason: "over a source made by points or lines, the extend's own give its measure; over a measure, it is drawn as they give it; no warning"
+        fails:
+            - 'renders ae: arc'
+            - 'renders be: arc'
+            - 'renders ce: arc'
+            - 'renders de: arc'
+            - '$ae.degrees is'
+            - '$be.degrees is'
+            - 'no warning at "betweenLines=\"$l $m1\""'
+            - 'no warning at "betweenLines=\"$l $m2\""'
+            - 'no warning at "betweenLines=\"$l $m3\""'
+            - 'no warning at "betweenLines=\"$l $m4\""'
+    cells:
+        ref: "#5659, #5544"
+        reason: "over a source made by points or lines, the extend's own give its measure; no warning"
+        fails:
+            - 'renders ae: arc'
+            - 'renders be: arc'
+            - '$ae.degrees is'
+            - '$be.degrees is'
+            - 'no warning at "betweenLines=\"$l $m1\""'
+            - 'no warning at "betweenLines=\"$l $m2\""'
+            - 'no warning at "betweenLines=\"$l $m3\""'
+            - 'no warning at "betweenLines=\"$l $m4\""'
+```
+
+```yaml case
+name: chooseReflexAngle on an extend is ignored, with a warning, and leaves its source's choice
+principle: REFERENCES-1.9
+doenetML: |
+    <setup><math name="d">pi/2</math></setup>
+    <graph>
+      <line name="h" through="(0,0) (1,0)"/><line name="k" through="(0,0) (0,1)"/><angle name="a" through="(1,0) (0,0) (0,1)"/><angle name="b" betweenLines="$h $k"/><angle name="c" degrees="90"/><angle name="r" through="(1,0) (0,0) (0,1)" chooseReflexAngle="always"/>
+      <angle name="ae" extend="$a" chooseReflexAngle="always"/><angle name="be" extend="$b" chooseReflexAngle="Always"/><angle name="ce" extend="$c" chooseReflexAngle="ALWAYS"/><angle name="de" extend="$d" chooseReflexAngle="allowed"/><angle name="re" extend="$r" chooseReflexAngle="never"/>
+    </graph>
+expect:
+    references: [{ ref: $ae.degrees, value: 90 }, { ref: $be.degrees, value: 90 }, { ref: $ce.degrees, value: 90 }, { ref: $de.degrees, value: 90 }, { ref: $re.degrees, value: 270 }]
+    diagnostics:
+        - { level: warning, marks: 'chooseReflexAngle="always"' }
+        - { level: warning, marks: 'chooseReflexAngle="Always"' }
+        - { level: warning, marks: 'chooseReflexAngle="ALWAYS"' }
+        - { level: warning, marks: 'chooseReflexAngle="allowed"' }
+        - { level: warning, marks: 'chooseReflexAngle="never"' }
+expectedFailures:
+    js:
+        ref: "#5659, #4071"
+        reason: "over a source made by points or lines, the extend's choice is used, and nowhere is there a warning"
+        fails:
+            - '$ae.degrees is'
+            - '$be.degrees is'
+            - '$re.degrees is'
+            - 'no warning at "chooseReflexAngle=\"always\""'
+            - 'no warning at "chooseReflexAngle=\"Always\""'
+            - 'no warning at "chooseReflexAngle=\"ALWAYS\""'
+            - 'no warning at "chooseReflexAngle=\"allowed\""'
+            - 'no warning at "chooseReflexAngle=\"never\""'
+    cells:
+        ref: "#5659, #4071"
+        reason: "over a source made by points or lines, the extend's choice is used, and nowhere is there a warning"
+        fails:
+            - '$ae.degrees is'
+            - '$be.degrees is'
+            - '$re.degrees is'
+            - 'no warning at "chooseReflexAngle=\"always\""'
+            - 'no warning at "chooseReflexAngle=\"Always\""'
+            - 'no warning at "chooseReflexAngle=\"ALWAYS\""'
+            - 'no warning at "chooseReflexAngle=\"allowed\""'
+            - 'no warning at "chooseReflexAngle=\"never\""'
+```
+
+```yaml case
+name: an extend placed by its own points follows its source's measure as a point is dragged, and keeps its place, through a reload
+principle: REFERENCES-1.9
+doenetML: |
+    <graph>
+      <point name="P">(0,3)</point><point name="Q">(2,2)</point><angle name="a" through="(1,0) (0,0) $P"/>
+      <angle name="e" extend="$a" through="$Q (1,1)"/>
+    </graph>
+    <p name="p">$e.degrees</p>
+expect: { showsOf: [{ name: p, shows: "90" }], renders: { a: { vertex: [0, 0], arc: [0, 90] }, e: { vertex: [1, 1], arc: [45, 135] } } }
+steps:
+    - { do: drag, name: P, to: [3, 3], expect: { showsOf: [{ name: p, shows: "45" }], renders: { a: { arc: [0, 45] }, e: { vertex: [1, 1], arc: [45, 90] } } } }
+    - { do: drag, name: Q, to: [1, 4], expect: { showsOf: [{ name: p, shows: "45" }], renders: { a: { arc: [0, 45] }, e: { vertex: [1, 1], arc: [90, 135] } } } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "45" }], renders: { a: { arc: [0, 45] }, e: { vertex: [1, 1], arc: [90, 135] } } } }
+expectedFailures:
+    js:
+        ref: "#5659"
+        reason: "the extend is blank"
+        fails:
+            - 'p shows'
+            - 'renders e: arc'
+    cells:
+        ref: "#5659"
+        reason: "the extend is blank"
+        fails:
+            - 'p shows'
+            - 'renders e: arc'
+```
+
+```yaml case
+name: points or lines written on a copy replace its source's, and give it a measure of its own, with no warning
+principle: COPIES-1.9
+doenetML: |
+    <graph>
+      <line name="h" through="(0,0) (1,0)"/><line name="k" through="(0,0) (0,1)"/><line name="l" through="(0,0) (1,1)"/>
+      <angle name="a" through="(1,0) (0,0) (0,1)"/><angle name="b" betweenLines="$h $k"/>
+      <angle name="ap" copy="$a" through="(1,0) (0,0) (1,1)"/><angle name="al" copy="$a" betweenLines="$h $l"/><angle name="bl" copy="$b" betweenLines="$h $l"/>
+    </graph>
+expect:
+    renders: { ap: { arc: [0, 45] }, al: { arc: [0, 45] }, bl: { arc: [0, 45] } }
+    references: [{ ref: $a.degrees, value: 90 }, { ref: $b.degrees, value: 90 }, { ref: $ap.degrees, value: 45 }, { ref: $al.degrees, value: 45 }, { ref: $bl.degrees, value: 45 }]
+    diagnostics: []
+```
+
 ### angle.no-measure: an angle whose measure nothing gives is blank
 
-**Statement.** With no measure written, and fewer than three points or two lines to work it out
-from, an angle's measure is a blank (VALUES-2.3), and in a graph it isn't drawn. So `<angle/>` is
-blank, not a right angle, and so are `<angle through="$A $B"/>` and an angle along one line. An angle
-whose points come from values blank for now is blank until they are there (VALUES-1.2).
+**Statement.** With no measure written, no source to take one from (angle.extend), and fewer than
+three points or two lines to work it out from, an angle's measure is a blank (VALUES-2.3), and in a
+graph it isn't drawn. So `<angle/>` is blank, not a right angle, and so are
+`<angle through="$A $B"/>` and an angle along one line. An angle whose points come from values blank
+for now is blank until they are there (VALUES-1.2).
 
 ```yaml case
 name: no measure, with nothing written, one or two points, or one line
@@ -484,12 +813,12 @@ reflex angle. An angle worked out from points or lines is the first by default
 (`chooseReflexAngle="never"`), whichever side is written first, and the reflex angle with `always`.
 With `allowed`, it is the one that goes counterclockwise from its first side to its second, so its
 measure may be anything up to a full turn. The angle drawn is the one measured; with `never` or
-`always`, which of the two is drawn when each is half a turn isn't stated. `chooseReflexAngle`
-is a keyword, in any case (ATTRIBUTES-1.1), and may come from a reference, which the angle follows
+`always`, which of the two is drawn when each is half a turn isn't stated. `chooseReflexAngle` is a
+keyword, in any case (ATTRIBUTES-1.1), and may come from a reference, which the angle follows
 (ATTRIBUTES-1.2). A measure written, in `radians`, `degrees` or content, is kept as it is, and
 `chooseReflexAngle` does nothing, with a warning at it (DIAGNOSTICS-2.8): `radians="3pi/2"` is three
-quarters of a turn, and a negative measure stays negative. How the arc of a negative measure is drawn
-isn't stated.
+quarters of a turn, and a negative measure stays negative. It is the same on an extend, which has
+its source's measure (angle.extend). How the arc of a negative measure is drawn isn't stated.
 
 ```yaml case
 name: the angle that is at most half a turn by default, the reflex one with always, and the one counterclockwise with allowed
@@ -837,6 +1166,9 @@ counterclockwise from it by the measure:
   goes along the line, toward its second point, or, for a line written as an equation, to the right
   (which way it goes along a vertical one isn't stated).
 
+An extend with two points or one line of its own is placed in the same way, by its source's measure
+(angle.extend).
+
 ```yaml case
 name: a measure alone, with one point, and with two, as the points move
 doenetML: |
@@ -923,7 +1255,7 @@ expectedFailures:
 
 ```yaml case
 name: an angle extending a submitted angle takes its measure, turned from its own points or line, through a reload
-principle: REFERENCES-1.5
+principle: REFERENCES-1.9
 doenetML: |
     <mathInput name="mi"/><setup><angle name="A" radians="$mi"/></setup>
     <answer name="ans"><considerAsResponses>$A</considerAsResponses><award><when>true</when></award></answer>
@@ -994,9 +1326,9 @@ measure written comes before what the points or the lines give, and places the s
 first side is the one they give (angle.partly-placed). `betweenLines` comes before `through`. What
 isn't used is ignored, with a warning at it (DIAGNOSTICS-2.8). A measure in `radians` or `degrees`
 comes before one that is the angle's content, which is ignored, with a warning at the angle, as a
-point's content is (point.attribute-order). An extend keeps the measure its source is written with
-(angle.extend), beside three points or two lines of its own too: they place its first side, with a
-warning at them, as on one tag.
+point's content is (point.attribute-order). An extend has its source's measure, beside three points
+or two lines of its own too: they place its first side, with a warning at them, as on one tag
+(angle.extend).
 
 ```yaml case
 name: a measure in radians or degrees is used before the content, with a warning at the angle
@@ -1122,7 +1454,7 @@ expectedFailures:
 
 ```yaml case
 name: three points or two lines on an extend of an angle written with a measure leave the measure, and place its first side, with a warning at what isn't used
-principle: REFERENCES-1.5
+principle: REFERENCES-1.9
 doenetML: |
     <graph>
       <line name="l1" through="(0,0) (1,1)"/><line name="l2" through="(0,0) (1,0)"/><angle name="a" radians="pi/3"/><angle name="b">pi/3</angle>
@@ -1157,7 +1489,7 @@ expectedFailures:
 
 ```yaml case
 name: three points on an extend of a submitted angle leave its measure, in a copy of the extend that a condition shows too
-principle: REFERENCES-1.5
+principle: REFERENCES-1.9
 doenetML: |
     <setup><angle name="A">pi/3</angle></setup>
     <answer name="ans"><considerAsResponses>$A</considerAsResponses><award><when>true</when></award></answer>
@@ -1822,13 +2154,9 @@ expectedFailures:
 
 ## Open items
 
-- **Points or lines on an extend of an angle made by points or lines**: they replace its source's
-  (REFERENCES-1.5) on both cores, and so change its measure, which `radians` and `degrees` can't
-  (angle.extend). Whether they may isn't stated.
-- **A measure on an angle that extends something else** (`<angle extend="$m" degrees="30"/>` of a
-  `<math>`): whether it is an error too isn't stated. The JavaScript core ignores it, and the cells core
-  uses it, with no diagnostic on either.
-- **A measure on a copy of an angle made by points or lines**: both cores use the measure. Whether what the
-  copy then leaves unused (a third point, a second line) has a warning (angle.overspecified) isn't stated.
-- **An empty `radians` or `degrees` on an extend**: whether it is the error too isn't stated. Elsewhere, an
-  empty one is read as not written, with a warning (angle.empty-attribute).
+- **Points on a copy of an angle made by lines, or points or lines on a copy of one written with a measure**:
+  on both cores the source's lines, or its measure, stay (angle.overspecified), with no warning. Whether
+  what is written on the copy replaces them isn't stated.
+- **One point, or an empty `through` or `betweenLines`, on an extend**: whether it places the extend, as it
+  does an angle written with a measure (angle.partly-placed), isn't stated. Over a source made by points,
+  one point gives a blank on both cores.
