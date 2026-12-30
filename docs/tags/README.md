@@ -556,7 +556,8 @@ The features of the case format a row may name, as `open: needs a format feature
 - `a path to an unnamed list entry`: a step's or a check's `name` that reaches an entry a list
   made without a name (an entry of a `<collect>` or `<sort>` holding a point), to drag it or read
   what it renders. A name can now go on from a graph to what it draws, `g/point[2]` (the principles'
-  README, "A name for what a graph draws"); outside a graph nothing reaches one.
+  README, "A name for what a graph draws"); the rows that still name this
+  have an entry drawn outside a graph, by its list, which nothing reaches.
 - `the style of a value outside a graph`: the text color a value drawn outside a graph takes
   from its `styleNumber`, and how it is drawn (its `renderMode`), which `shows` doesn't read.
 - `a check of a value's type`: which type a value has where nothing shown or read tells it

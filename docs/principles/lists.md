@@ -15368,6 +15368,82 @@ error at the attribute).
 **Cases.**
 
 ```yaml case
+name: a click on an entry as drawn fires what names the entry, the list, or the component it came from, once each
+doenetML: |
+    <graph name="g"><list name="l" type="point"><point name="A">(1,2)</point> (3,4) (5,6)</list></graph>
+    <number name="a">0</number><number name="b">0</number><number name="c">0</number><number name="z">0</number>
+    <updateValue triggerWhenObjectsClicked="$l[2]" target="$a" newValue="$a+1"/><updateValue triggerWhenObjectsClicked="$l" target="$b" newValue="$b+1"/><updateValue triggerWhenObjectsClicked="$A" target="$c" newValue="$c+1"/><updateValue triggerWhenObjectsClicked="$l $l[2]" target="$z" newValue="$z+1"/>
+    <p name="p">$a $b $c $z</p>
+expect: { showsOf: [{ name: p, shows: "0 0 0 0" }] }
+steps:
+    - { do: click, name: "g/point[2]", expect: { showsOf: [{ name: p, shows: "1 1 0 1" }] } }
+    - { do: click, name: "g/point[1]", expect: { showsOf: [{ name: p, shows: "1 2 1 2" }] } }
+expectedFailures:
+    js:
+        ref: "#3316"
+        reason: "the headless adapter takes no action on a list's entry"
+        fails:
+            - 'after step 1 (click): Error: No component with index'
+```
+
+```yaml case
+name: a click on an entry the list grows to fires what names it, one on another doesn't, and an entry dragged fires nothing
+doenetML: |
+    <number name="k">2</number><graph name="g"><list name="l" type="point"><repeatForSequence length="$k" valueName="v"><point>($v,1)</point></repeatForSequence></list></graph>
+    <number name="n">0</number><updateValue triggerWhenObjectsClicked="$l[3]" target="$n" newValue="$n+1"/><updateValue name="grow" target="$k" newValue="3"/><p name="p">$n</p>
+expect: { showsOf: [{ name: p, shows: "0" }], diagnostics: &i [{ level: info, marks: "$l[3]" }] }
+steps:
+    - { do: click, name: "g/point[2]", expect: { showsOf: [{ name: p, shows: "0" }], diagnostics: *i } }
+    - { do: click, name: grow, expect: { showsOf: [{ name: p, shows: "0" }], diagnostics: *i } }
+    - { do: drag, name: "g/point[3]", to: [4, 2], expect: { showsOf: [{ name: p, shows: "0" }], diagnostics: *i } }
+    - { do: click, name: "g/point[3]", expect: { showsOf: [{ name: p, shows: "1" }], diagnostics: *i } }
+expectedFailures:
+    js:
+        ref: "#3316, #1499"
+        reason: "the headless adapter takes no action on a list's entry, and there is no info at load"
+        fails:
+            - 'after the load: no info at "$l[3]"'
+            - 'after step 1 (click): Error: No component with index'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'after the load: no info at "$l[3]"'
+            - 'after step 1 (click): no info at "$l[3]"'
+            - 'after step 2 (click): no info at "$l[3]"'
+            - 'after step 3 (drag): no info at "$l[3]"'
+            - 'after step 4 (click): no info at "$l[3]"'
+```
+
+```yaml case
+name: a trigger naming an entry by an index that changes fires for the entry it names now, with a name or not
+principle: NAMES-1.3
+doenetML: |
+    <graph name="g"><list name="l" type="point">(1,2) (3,4)</list></graph><number name="i">2</number><number name="n">0</number>
+    <updateValue triggerWhenObjectsClicked="$l[$i]" target="$n" newValue="$n+1"/><updateValue name="u" target="$i" newValue="1"/><p name="p">$n</p>
+expect: { showsOf: [{ name: p, shows: "0" }] }
+steps:
+    - { do: click, name: "g/point[1]", expect: { showsOf: [{ name: p, shows: "0" }] } }
+    - { do: click, name: "g/point[2]", expect: { showsOf: [{ name: p, shows: "1" }] } }
+    - { do: click, name: u, expect: {} }
+    - { do: click, name: "g/point[2]", expect: { showsOf: [{ name: p, shows: "1" }] } }
+    - { do: click, name: "g/point[1]", expect: { showsOf: [{ name: p, shows: "2" }] } }
+expectedFailures:
+    js:
+        ref: "#3316"
+        reason: "the headless adapter takes no action on a list's entry"
+        fails:
+            - 'after step 1 (click): Error: No component with index'
+    cells:
+        ref: "#5801"
+        reason: "the trigger never fires for an entry with no name"
+        fails:
+            - 'after step 2 (click): p shows'
+            - 'after step 4 (click): p shows'
+            - 'after step 5 (click): p shows'
+```
+
+```yaml case
 principle: DIAGNOSTICS-2.7
 name: an action on an entry past the end of a list the DoenetML fixes does nothing, with an error at the index
 doenetML: |

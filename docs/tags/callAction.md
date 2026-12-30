@@ -187,6 +187,53 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a point added is dragged as a point written there is, in each graph that shows it, and one added after it is deleted is where the callAction writes it
+principle: [REFERENCES-1.4, SAVING-2.1]
+doenetML: |
+    <section name="s"><title>S</title><graph name="g"><point>(1,2)</point></graph><graph name="g2" extend="$g"/></section><section name="s2" extend="$s"/>
+    <callAction name="add" target="$s.g" actionName="addChildren"><point>(3,4)</point></callAction><callAction name="del" target="$s.g" actionName="deleteChildren" number="1"/>
+expect: { renders: { "s.g/point[1]": { coords: [1, 2] } } }
+steps:
+    - { do: click, name: add, expect: { renders: { "s.g/point[2]": { coords: [3, 4] }, "s2.g2/point[2]": { coords: [3, 4] } } } }
+    - { do: drag, name: "s.g/point[2]", to: [-2, 5], expect: { renders: { "s.g/point[1]": { coords: [1, 2] }, "s.g/point[2]": { coords: [-2, 5] }, "s.g2/point[2]": { coords: [-2, 5] }, "s2.g/point[2]": { coords: [-2, 5] } } } }
+    - { do: reload, expect: { renders: { "s.g/point[2]": { coords: [-2, 5] }, "s2.g2/point[2]": { coords: [-2, 5] } } } }
+    - { do: drag, name: "s2.g2/point[2]", to: [6, 7], expect: { renders: { "s.g/point[2]": { coords: [6, 7] } } } }
+    - { do: click, name: add, expect: { renders: { "s.g/point[2]": { coords: [6, 7] }, "s.g/point[3]": { coords: [3, 4] } } } }
+    - { do: drag, name: "s.g/point[3]", to: [0, 1], expect: { renders: { "s.g/point[2]": { coords: [6, 7] }, "s.g/point[3]": { coords: [0, 1] } } } }
+    - { do: click, name: del, expect: { renders: { "s.g/point[2]": { coords: [6, 7] } } } }
+    - { do: click, name: add, expect: { renders: { "s.g/point[2]": { coords: [6, 7] }, "s.g/point[3]": { coords: [3, 4] } } } }
+    - { do: click, name: del, expect: { renders: { "s.g/point[2]": { coords: [6, 7] } } } }
+    - { do: reload, expect: { renders: { "s.g/point[2]": { coords: [6, 7] } } } }
+    - { do: click, name: add, expect: { renders: { "s.g/point[3]": { coords: [3, 4] } } } }
+expectedFailures:
+    cells:
+        ref: "#5798"
+        reason: "it comes back where it was dragged"
+        fails:
+            - 'after step 8 (click): renders s.g/point[3]: coords is [0,1], expected [3,4]'
+            - 'after step 11 (click): renders s.g/point[3]: coords is [0,1], expected [3,4]'
+```
+
+```yaml case
+name: a point added by a chained action, in a triggerSet or in an iteration is dragged alone, and the next one added is where the callAction writes it
+doenetML: |
+    <setup><number name="n">1</number></setup><graph name="g"/><graph name="h"/>
+    <updateValue name="u" target="$n" newValue="2"/><callAction target="$g" actionName="addChildren" triggerWith="$u"><point>(3,4)</point></callAction>
+    <triggerSet name="t"><updateValue target="$n" newValue="3"/><callAction target="$h" actionName="addChildren"><point>(5,6)</point></callAction></triggerSet>
+    <repeatForSequence name="r" length="2"><graph name="k"/><updateValue name="v" target="$n" newValue="4"/><callAction target="$k" actionName="addChildren" triggerWith="$v"><point>(7,8)</point></callAction></repeatForSequence>
+expect: {}
+steps:
+    - { do: click, name: u, expect: { renders: { "g/point[1]": { coords: [3, 4] } } } }
+    - { do: drag, name: "g/point[1]", to: [1, 1], expect: { renders: { "g/point[1]": { coords: [1, 1] } } } }
+    - { do: click, name: u, expect: { renders: { "g/point[1]": { coords: [1, 1] }, "g/point[2]": { coords: [3, 4] } } } }
+    - { do: click, name: t, expect: { renders: { "h/point[1]": { coords: [5, 6] } } } }
+    - { do: drag, name: "h/point[1]", to: [2, 2], expect: { renders: { "h/point[1]": { coords: [2, 2] }, "g/point[1]": { coords: [1, 1] } } } }
+    - { do: click, name: "r[1].v", expect: { renders: { "r[1].k/point[1]": { coords: [7, 8] } } } }
+    - { do: click, name: "r[2].v", expect: { renders: { "r[2].k/point[1]": { coords: [7, 8] } } } }
+    - { do: drag, name: "r[2].k/point[1]", to: [0, 3], expect: { renders: { "r[1].k/point[1]": { coords: [7, 8] }, "r[2].k/point[1]": { coords: [0, 3] } } } }
+```
+
+```yaml case
 name: deleteChildren's number counts the times addChildren acted, not the children, also after a reload
 doenetML: |
     <graph name="g"/>
