@@ -23,30 +23,41 @@ pub(crate) fn boxes_reading(
     }
 }
 
-/// The least width of each box of a fraction or a matrix input, in pixels
-/// (`minComponentWidth`): a whole number from 0, as the current core's
-/// integer clamped, 0 where none is written, and what a reference in it
-/// gives now.
+/// The least width of each box of a fraction or a matrix input
+/// (`minComponentWidth`): a size, in its normal form (`120px`), as a math
+/// input's `minWidth` (mathInput.min-width, #5192). Written as text, one
+/// that can't be read, is negative or is a percentage is an error at the
+/// attribute; written with a reference, it is what that reads where the
+/// document runs, as a text input's `width` (textInput.size). `20px` where
+/// none is written, or none is read.
 pub(crate) fn min_component_width(
+    ctx: &mut crate::compile::api::PlanCtx<'_, '_>,
     wiring: &mut crate::compile::api::ElemWiring,
-    written: Option<crate::compile::api::Source>,
-) -> crate::compile::api::Wire {
-    use crate::compile::api::{Leaf, Source, Wire};
+    written: Option<&crate::compile::api::ValueChildren>,
+) -> crate::error::Result<crate::compile::api::Wire> {
+    use crate::compile::api::{ChildValue, Leaf, Source};
     use crate::program::OpSpec;
-    match written {
-        None => Wire::constant(0.0),
-        // `max` of a NaN and 0 is 0.
-        Some(Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v))) => {
-            Wire::constant(v.round().max(0.0))
-        }
-        Some(source) => {
-            let raw = wiring.hidden(source);
-            let rounded = wiring.hidden(Source::computed(OpSpec::Round, vec![raw]));
-            let zero = wiring.hidden(Source::constant(0.0));
-            let number = wiring.hidden(Source::computed(OpSpec::NanTo, vec![rounded, zero]));
-            Source::computed_k(OpSpec::Max, number, 0.0).into()
-        }
+    const DEFAULT: &str = "20px";
+    let literal = match written.map(|w| &w.value) {
+        None => Some(None),
+        Some(ChildValue::Text { text, .. }) => Some(Some(text.clone())),
+        Some(ChildValue::Blank) => Some(Some(String::new())),
+        Some(_) => None,
+    };
+    if let Some(text) = literal {
+        let size = text_input::length(ctx, "minComponentWidth", text.as_deref(), DEFAULT);
+        return Ok(Source::Leaf(Leaf::GivenText(Some(ctx.intern(&size)))).into());
     }
+    let written = written.expect("a reference is written");
+    let text = crate::components::values::text::text_of_children(ctx, wiring, written, None)?;
+    let text = wiring.hidden_wire(text);
+    let default = ctx.intern(DEFAULT);
+    let default = wiring.hidden(Source::constant(default.to_value()));
+    Ok(Source::computed(
+        OpSpec::Sym(crate::program::SymKind::SizeText { percent: false }),
+        vec![text, default],
+    )
+    .into())
 }
 
 /// Literal math `text`, read as `opts` say, at build time.

@@ -52,9 +52,9 @@ component! {
         // `focusChanged`, never saved (`Document::save_state`).
         focused: by_planner { written_by_action, boolean },
         showSizeControls: echo("true"),
-        // The least width of each box, in pixels
+        // The least width of each box, a size
         // (`super::min_component_width`).
-        minComponentWidth: by_planner { rendered, unnamed },
+        minComponentWidth: by_planner { text, rendered },
         format: echo_choice(&["text", "latex"]),
         splitSymbols: echo("true"),
         parseScientificNotation: echo("false"),
@@ -86,7 +86,7 @@ component! {
     attributes {
         numRows: Value,
         numColumns: Value,
-        minComponentWidth: Value,
+        minComponentWidth: Content,
         prefill: Content,
         defaultEntry: Content,
         format: Text,
@@ -147,7 +147,7 @@ pub(crate) mod bound {
             focused: by_planner { written_by_action, boolean },
             showSizeControls: echo("true"),
             // As the matrix input's (`super::min_component_width`).
-            minComponentWidth: by_planner { rendered, unnamed },
+            minComponentWidth: by_planner { text, rendered },
             format: echo_choice(&["text", "latex"]),
             splitSymbols: echo("true"),
             parseScientificNotation: echo("false"),
@@ -177,7 +177,7 @@ pub(crate) mod bound {
         presentation { showSizeControls }
         attributes {
             bindValueTo: Ref,
-            minComponentWidth: Value,
+            minComponentWidth: Content,
             numRows: Written,
             numColumns: Written,
             prefill: Written,
@@ -232,7 +232,7 @@ pub(crate) mod bound {
             )
         };
         let min_width =
-            super::super::min_component_width(&mut wiring, attrs.minComponentWidth.clone());
+            super::super::min_component_width(ctx, &mut wiring, attrs.minComponentWidth.as_ref())?;
         super::super::Defaults::of(ctx).plan(&mut wiring, at.displayDigits, at.displaySmallAsZero);
         wiring.set_planned(Planned {
             minComponentWidth: min_width,
@@ -418,7 +418,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     let num_rows = size(rows, attr::numRows, prefill_size.0, false);
     let num_columns = size(columns, attr::numColumns, prefill_size.1, true);
-    let min_width = super::min_component_width(&mut wiring, attrs.minComponentWidth);
+    let min_width = super::min_component_width(ctx, &mut wiring, attrs.minComponentWidth.as_ref())?;
     super::Defaults::of(ctx).plan(&mut wiring, at.displayDigits, at.displaySmallAsZero);
     wiring.set_planned(Planned {
         minComponentWidth: min_width,

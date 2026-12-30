@@ -41,9 +41,9 @@ component! {
         // Whether a student changed it: the bridge writes 1 with a
         // student's write (ADR 0094).
         valueChanged: by_planner { interactive, boolean },
-        // The least width of each box, in pixels
+        // The least width of each box, a size
         // (`super::min_component_width`).
-        minComponentWidth: by_planner { rendered, unnamed },
+        minComponentWidth: by_planner { text, rendered },
         // Attributes read back as the current core shows them (ADR 0124).
         labelPosition: choice(crate::components::INPUT_LABEL_POSITIONS) { rendered },
         // Its label as text (INHERITANCE-1.9; `plan_label`).
@@ -79,7 +79,7 @@ component! {
         prefillNumerator: Content,
         prefillDenominator: Content,
         bindValueTo: Ref,
-        minComponentWidth: Value,
+        minComponentWidth: Content,
         // A `U` standing apart in what is typed into a box read as a
         // union, as a math input reads it (`Document::parse_math_latex_for`).
         unionFromU: Bool(false),
@@ -189,7 +189,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             ctx.inner_quotient((num, at.expr), (den, at.expr))
         }
     };
-    let min_width = super::min_component_width(&mut wiring, attrs.minComponentWidth);
+    let min_width = super::min_component_width(ctx, &mut wiring, attrs.minComponentWidth.as_ref())?;
     super::Defaults::of(ctx).plan(&mut wiring, ports.displayDigits, ports.displaySmallAsZero);
     wiring.set_planned(Planned {
         valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
