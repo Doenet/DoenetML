@@ -1543,9 +1543,9 @@ attribute it can't work without, are warnings, or silent), #5290 (the cells core
 `<p>` or a `<figure>` in a `<p>`, nor for text in a selection, a sequence or a sampler), #5351 (the
 cells core: a tag a `<point>` doesn't take makes the point the error), #5558 (both cores: no warning
 at a paragraph beside the problems of a `<problems>`), #4870, #4871, #4875, #5220 and #5223 (the
-cells core: false warnings, at a `<ref>` beside a short description that reads a value, at an
-`<ndash/>` or a `<br/>` in a cell, at a repeat over a `<tally>`, at a comparison setting one award
-uses, and at a `<=` or a `>=` in a choice's `credit`).
+cells core: false warnings, at every `<ref>` when a short description reads a value,
+at an `<ndash/>` or a `<br/>` in a cell, at a repeat over a `<tally>`, at a comparison setting one
+award uses, and at a `<=` or a `>=` in a choice's `credit`).
 
 **Cases.**
 

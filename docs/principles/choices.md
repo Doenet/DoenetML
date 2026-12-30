@@ -8200,12 +8200,13 @@ only says how bare text becomes options.
 **Related.** CHOICES-1.5, LISTS-1.3, LISTS-2.4, REFERENCES-2.2, VALUES-1.2.
 
 **Status.** Known violations: #2674 (`$cc.numItems` is a warning and a blank), #5628 (the cells
-core: a reference to a conditional of written text has no value), #5217 and #5218 (the cells core: a
-conditional written in an input isn't followed, and one written in an award is refused), #5626 (and
-in a math, one whose case holds an evaluation or a conditional), #4876 (the cells core refuses a
-number that is a `copy` of a sampler of one value), #5224 (the cells core: a selection from a
-sequence that picks one has no `text`, `latex` or `math`). Open: whether one that shows a list has
-the list's `numItems` (#5613).
+core: a reference to a conditional of written text has no value), #5217 (the cells core: an input
+doesn't follow a conditional written in it), #5218 (the cells core refuses a conditional written in
+an answer or an award), #5626 (the cells core refuses a conditional in a math when a case holds an
+evaluation in an expression, or another conditional), #4876 (the cells core refuses a number that is
+a `copy` of a sampler of one value), #5224 (the cells core: a selection from a sequence that picks
+one has no `text`, `latex` or `math`). Open: whether one that shows a list has the list's `numItems`
+(#5613).
 
 **Cases.**
 

@@ -5126,8 +5126,8 @@ COPIES-1.3.
 
 **Related.** REFERENCES-1.9, PLACEMENT-1.3, COPIES-1.1, COPIES-1.3, NAMES-1.5.
 
-**Status.** Known violation: #4881 (the cells core: `hide` in a module's copy follows the source's
-attribute).
+**Status.** Known violation: #4881 (the cells core: `hide` in a module's copy doesn't follow the
+copy's attributes).
 
 **Cases.**
 
@@ -5316,7 +5316,7 @@ expect: { shows: "1g 2c" }
 expectedFailures:
     cells:
         ref: "#4881"
-        reason: "`hide` follows the source's attribute, not the copy's"
+        reason: "both texts are shown in both copies"
         fails:
             - "after the load: shows"
 ```
