@@ -45,7 +45,7 @@ expect: { shows: "3, 1, 2, 2|2, 2, 2, 2" }
 
 ```yaml case
 # Pinning: that nothing is said of it: both cores have no diagnostic. A histogram has an info at such a value
-# (chart.bins).
+# (chart.bins). And that a cut point may be infinite, which no statement says: both cores take one.
 name: an item outside the cut points isn't counted
 doenetML: <p><binCounts bins="0 10">-5 0 5 10 15</binCounts>|<binCounts bins="-infinity 0 infinity">-3 2 5</binCounts></p>
 expect: { shows: "3|1, 2" }
@@ -281,8 +281,7 @@ expectedFailures:
 
 ### binCounts.bin-edges: `$b.binEdges` is the list of the cut points
 
-**Statement.** `binEdges` is the list of the cut points, in order, so that what shows the counts can say what
-interval each is of.
+**Statement.** `binEdges` is the list of the cut points, in order, so a sentence can say which interval a count is of.
 
 ```yaml case
 name: the cut points read back, one and all

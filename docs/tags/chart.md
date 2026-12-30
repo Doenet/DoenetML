@@ -1917,10 +1917,14 @@ name: a value on a cut point is in the bin that starts there, or with closed rig
 doenetML: |
     <chart name="l" type="histogram" bins="0 5 10">0 5 10</chart>
     <chart name="r" type="histogram" bins="0 5 10" closed="right">0 5 10</chart>
+    <chart name="e" type="histogram" bins="0 5 5">5</chart>
+    <chart name="f" type="histogram" bins="0 0 5" closed="right">0</chart>
 expect:
     renders:
         l: { kind: chart, bars: [{ y: [0, 1] }, { y: [0, 2] }] }
         r: { kind: chart, bars: [{ y: [0, 2] }, { y: [0, 1] }] }
+        e: { kind: chart, bars: [{ y: [0, 0] }, { y: [0, 1] }] }
+        f: { kind: chart, bars: [{ y: [0, 1] }, { y: [0, 0] }] }
 ```
 
 ```yaml case

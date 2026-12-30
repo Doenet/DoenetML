@@ -155,7 +155,7 @@ expect:
 ```
 
 ```yaml case
-name: with no numbers, the count is 0 and the others are blanks, their cells empty
+name: with no numbers, the count is 0 and the mean, the maximum and the like are blanks, their cells empty
 principle: VALUES-2.3
 doenetML: <summaryStatistics name="s" statisticsToDisplay="count mean maximum">x</summaryStatistics><p>$s.count|$s.mean|$s.median|$s.stdev|$s.range</p>
 expect:
