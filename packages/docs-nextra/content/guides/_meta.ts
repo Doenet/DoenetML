@@ -7,6 +7,7 @@ export default {
     "check-accessibility": "Checking Accessibility",
     "accessible-interactive-graphs": "Accessible Interactive Graphs",
     "charting-a-simulation": "Charting a Simulation",
+    "moving-from-0-7": "Moving from 0.7 to 0.8",
     answerValidation: {
         title: "Answer Validation",
         display: "hidden",

@@ -311,15 +311,20 @@ these two directories.
 
 ### PR 8. Notes for people moving from 0.7
 
-A docs page and the changeset text. Include:
+A docs page (`packages/docs-nextra/content/guides/moving-from-0-7.mdx`) and the
+changeset text. The page lists what was checked to differ between the published
+0.7 and the cells core. It covers:
 
 - Saved work from 0.7 doesn't load in 0.8 (#2940).
 - A variant number shows different values than in 0.7 (see
   [Decisions](#decisions)).
-- What was removed: headless's JS options, `doenetWorkerUrl`, the tags and
-  attributes in
-  [`removed-in-0.8.md`](../packages/cells-core/docs/removed-in-0.8.md), and
-  `postponeRendering` (#4057, C57).
+- What was removed: `doenetWorkerUrl` and the tags in
+  [`removed-in-0.8.md`](../packages/cells-core/docs/removed-in-0.8.md).
+  `postponeRendering` is deprecated, not removed (#4057, C57).
+- What authors have to rewrite, and what gives a different result with no
+  error, from the changesets marked breaking.
+
+Headless's JS options are left out: that package only ever had dev builds.
 
 ### PR 9. The switch
 
