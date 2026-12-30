@@ -85,6 +85,14 @@ expect: { shows: x y z 1 1.1 1.2 1.2.1 2 }
 ```
 
 ```yaml case
+name: a problems and an exercises with includeParentNumber take their section's number
+doenetML: |
+    <section><title>First</title></section><section><title>Second</title><problems name="a" includeParentNumber renameTo="Drill"><problem><p>a</p></problem></problems><exercises name="b" includeParentNumber><exercise><p>b</p></exercise></exercises><subsection name="c"/></section>
+    <p name="p">$a.title, $b.title, $c.sectionNumber</p>
+expect: { showsOf: [{ name: p, shows: "Drill 2.1, Exercises 2.2, 2.3" }] }
+```
+
+```yaml case
 name: a subsection with includeParentNumber false is numbered without its section's number
 doenetML: <section><p>a</p></section><section><subsection name="b" includeParentNumber="false"><p>b</p></subsection></section><p>$b.sectionNumber</p>
 expect: { shows: a b 1 }
@@ -255,6 +263,24 @@ cascade (cascadeMessage.next). `asList` is the section's own attribute, not the 
 name: a list of problems shows its introduction and its conclusion
 doenetML: <problems><introduction><p>i</p></introduction><problem><p>a</p></problem><conclusion><p>c</p></conclusion></problems>
 expect: { shows: i a c }
+```
+
+```yaml case
+name: an exercises is a list too, unless asList is false
+doenetML: |
+    <exercises name="a"><introduction><p>i</p></introduction><exercise name="x"><p>a</p></exercise><problem name="y"><p>b</p></problem><conclusion><p>c</p></conclusion></exercises>
+    <exercises name="b" asList="false"><p>p</p><exercise><p>d</p></exercise></exercises><p name="p">$a.title, $b.title, $a.asList $b.asList</p>
+expect:
+    showsOf: [{ name: a, shows: i a b c }, { name: b, shows: p d }, { name: p, shows: "Exercises 1, Exercises 2, true false" }]
+    renders: { x: { heading: "1." }, y: { heading: "2." } }
+expectedFailures:
+    cells:
+        ref: "#4091, #4092"
+        reason: "an item has no number, and asList is a warning"
+        fails:
+            - 'after the load: renders x: heading is "", expected "1."'
+            - 'after the load: renders y: heading is "", expected "2."'
+            - 'after the load: unexpected warning doenet-w0108 at "asList=\"false\""'
 ```
 
 ```yaml case

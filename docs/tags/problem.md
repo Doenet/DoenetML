@@ -67,6 +67,21 @@ doenetML: |
 expect: { shows: "X q e x [X] [Exercise 2] [Example 3]" }
 ```
 
+```yaml case
+name: an activity, a question and a note are numbered with the problems, and titled by their kind and number
+principle: PROPERTIES-2.2
+doenetML: |
+    <activity name="a"><p>a</p></activity><question name="b"><p>b</p></question><problem name="c"><p>c</p></problem><note name="d"><p>d</p></note><question name="e"><title>X</title><p>e</p></question>
+    <p name="p">$a.title, $b.title, $c.title, $d.title, $e.title $e.sectionNumber</p>
+expect:
+    showsOf: [{ name: p, shows: "Activity 1, Question 2, Problem 3, Note 4, X 5" }]
+    renders:
+        a: { heading: Activity 1, depth: 1 }
+        b: { heading: Question 2, depth: 1 }
+        d: { heading: Note 4, depth: 1 }
+        e: { heading: X, depth: 1 }
+```
+
 ## Credit
 
 ### problem.credit: a problem holds the weighted credit of the answers in it, and counts as one part of the score around it
@@ -107,6 +122,26 @@ steps:
     - { do: submit, name: a, expect: { shows: "[answer] [answer] [answer] [0.5] [0.125]" } }
     - { do: typeMath, name: mk, value: z, expect: { shows: "[answer] [answer] [answer] [0.5] [0.125]" } }
     - { do: submit, name: c, expect: { shows: "[answer] [answer] [answer] [0.5] [0.875]" } }
+```
+
+```yaml case
+name: an activity and a question each count as one part of the score, and a note doesn't
+principle: ANSWERS-1.5
+doenetML: |
+    <document name="d">
+    <activity name="a"><answer name="a1"><mathInput name="i1"/><award>x</award></answer><answer><mathInput/><award>y</award></answer></activity>
+    <question name="b"><answer name="b1"><mathInput name="i2"/><award>x</award></answer></question>
+    <note name="n"><answer name="n1"><mathInput name="i3"/><award>x</award></answer><answer><mathInput/><award>y</award></answer></note>
+    <p name="p">$a.creditAchieved $b.creditAchieved $d.creditAchieved</p>
+    </document>
+expect: { showsOf: [{ name: p, shows: "0 0 0" }] }
+steps:
+    - { do: typeMath, name: i1, value: x, expect: {} }
+    - { do: submit, name: a1, expect: { showsOf: [{ name: p, shows: "0.5 0 0.125" }] } }
+    - { do: typeMath, name: i2, value: x, expect: {} }
+    - { do: submit, name: b1, expect: { showsOf: [{ name: p, shows: "0.5 1 0.375" }] } }
+    - { do: typeMath, name: i3, value: x, expect: {} }
+    - { do: submit, name: n1, expect: { showsOf: [{ name: p, shows: "0.5 1 0.625" }] } }
 ```
 
 ## Parts
