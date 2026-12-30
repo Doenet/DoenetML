@@ -81,6 +81,13 @@ pub(crate) const MAX_PERIODIC_LIST: usize = 1000;
 /// (`cells-limit-reached`, at load).
 pub(crate) const MAX_INPUT_NODES: usize = 1 << 15;
 
+/// The deepest such an expression may be: a function that nests what it
+/// is evaluated at in itself (`(0 = x)`, a fraction of a fraction) adds a
+/// level each time, and simplifying it costs more each level than the
+/// last. Past it an iterate is its number, or a blank where it holds a
+/// symbol, as past [`MAX_INPUT_NODES`] (the 12-29 nightly fuzz timeout).
+pub(crate) const MAX_INPUT_DEPTH: usize = 64;
+
 /// The most choices of a `<choiceInput>` an answer chooses among.
 pub(crate) const MAX_CHOICES: usize = MAX_VEC_IN - 1;
 

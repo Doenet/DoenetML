@@ -8,7 +8,7 @@ use crate::components::MAX_TUPLE;
 use crate::components::prop::function_iterates;
 use crate::components::{AggOp, Aggregate, Collection};
 use crate::diagnostics::{LIMIT, limit_args, texts};
-use crate::limits::MAX_INPUT_NODES;
+use crate::limits::{MAX_INPUT_DEPTH, MAX_INPUT_NODES};
 
 /// The name of an iteration's item's prop at position `i`, from its
 /// table.
@@ -458,10 +458,10 @@ impl<'a> Planning<'a> {
             symbolic |= syms.iter().any(|s| expr::named_constant(s).is_none());
             let mut uses = vec![0; vars.len()];
             let size = self.ar.arena.size(id, &vars, &mut uses);
-            sizes.push((size, uses));
+            sizes.push((size, uses, id));
         }
         if symbolic && !linear && sizes.len() == vars.len() {
-            self.say_iterates_grow(el, &sizes);
+            self.say_iterates_grow(el, &sizes, &vars);
         }
         Ok((!plain).then_some((vars.len(), parts.len())))
     }
@@ -533,11 +533,16 @@ impl<'a> Planning<'a> {
 
     /// An info at the `numIterates` of `<functionIterates>` node `el`, the
     /// iterates of which hold a symbol, where the last would be too large
-    /// an expression (`MAX_INPUT_NODES`), which leaves a blank: the
-    /// function's entries have `sizes` nodes, and use each variable so
-    /// many times. Said at load, as every diagnostic is (ADR 0013), so for
-    /// a count written as a number.
-    fn say_iterates_grow(&mut self, el: NodeId, sizes: &[(usize, Vec<usize>)]) {
+    /// an expression (`MAX_INPUT_NODES`, `MAX_INPUT_DEPTH`), which leaves
+    /// a blank: the function's entries, expressions in `vars`, have
+    /// `sizes` nodes, and use each variable so many times. Said at load, as
+    /// every diagnostic is (ADR 0013), so for a count written as a number.
+    fn say_iterates_grow(
+        &mut self,
+        el: NodeId,
+        sizes: &[(usize, Vec<usize>, ExprId)],
+        vars: &[String],
+    ) {
         let d = self.rd.dast;
         let count = d
             .attr_peek(el, "numIterates")
@@ -549,20 +554,26 @@ impl<'a> Planning<'a> {
         // Each entry of the next iterate has the one before in place of
         // each use of a variable.
         let mut at = vec![1usize; sizes.len()];
+        let mut deep = vec![1usize; sizes.len()];
         for k in 1..=(count.min(1e6) as usize) {
             let next: Vec<usize> = sizes
                 .iter()
-                .map(|(size, uses)| {
+                .map(|(size, uses, _)| {
                     let put_in = uses.iter().zip(&at).map(|(&n, &s)| n.saturating_mul(s));
                     put_in.fold(*size, usize::saturating_add)
                 })
                 .collect();
-            // No longer than before: they don't grow.
-            if next == at {
+            let deeper: Vec<usize> = sizes
+                .iter()
+                .map(|&(_, _, id)| self.ar.arena.depth_with(id, vars, &deep))
+                .collect();
+            // No longer nor deeper than before: they don't grow.
+            if next == at && deeper == deep {
                 return;
             }
-            at = next;
-            if at.iter().any(|&s| s > MAX_INPUT_NODES) {
+            (at, deep) = (next, deeper);
+            if at.iter().any(|&s| s > MAX_INPUT_NODES) || deep.iter().any(|&h| h > MAX_INPUT_DEPTH)
+            {
                 let mut said = Diagnostic::info(
                     LIMIT,
                     Some(el),

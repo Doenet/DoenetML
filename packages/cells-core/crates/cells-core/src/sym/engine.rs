@@ -356,10 +356,14 @@ pub(crate) fn too_long() -> Handle {
     Handle::from_index(0)
 }
 
-/// Whether `e` has fewer nodes than `left`.
-fn nodes_under(e: &Expr, left: &mut usize) -> bool {
+/// Whether `e` has fewer nodes than `left` and fewer levels than `depth`.
+fn nodes_under(e: &Expr, depth: usize, left: &mut usize) -> bool {
     *left = left.saturating_sub(1);
-    *left > 0 && e.children().into_iter().all(|k| nodes_under(k, left))
+    *left > 0
+        && depth > 0
+        && e.children()
+            .into_iter()
+            .all(|k| nodes_under(k, depth - 1, left))
 }
 
 /// The operator a list in brackets among other entries is while the math
@@ -2704,11 +2708,14 @@ impl Engine {
         v.is_finite().then(|| self.num(v))
     }
 
-    /// Whether `h` has at most [`crate::limits::MAX_INPUT_NODES`] nodes.
+    /// Whether `h` has at most [`crate::limits::MAX_INPUT_NODES`] nodes
+    /// and is at most [`crate::limits::MAX_INPUT_DEPTH`] deep.
     pub(crate) fn is_bounded(&self, h: Handle) -> bool {
-        nodes_under(&self.exprs[h.index()], &mut {
-            crate::limits::MAX_INPUT_NODES
-        })
+        nodes_under(
+            &self.exprs[h.index()],
+            crate::limits::MAX_INPUT_DEPTH,
+            &mut { crate::limits::MAX_INPUT_NODES },
+        )
     }
 
     /// `h` evaluated with each symbol of `names` bound to the number at
