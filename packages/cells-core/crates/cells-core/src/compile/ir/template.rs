@@ -347,6 +347,9 @@ pub(crate) struct RarePlan {
     /// (`for="$m 2"`), where a reference gives it: whose display settings
     /// it shows by (LISTS-1.5).
     piece_of: Vec<Option<RefId>>,
+    /// What a `<collect>` gathers from after `from`: the container of that
+    /// name in each other case or option (`from="$cc.g"`, #5295).
+    more_from: Vec<RefId>,
 }
 
 /// Whose display settings fill in what an element does not write
@@ -507,6 +510,23 @@ impl ElemPlan {
     pub(crate) fn set_piece_of(&mut self, pieces: Vec<Option<RefId>>) {
         if pieces.iter().any(Option::is_some) || self.rare.is_some() {
             self.rare.get_or_insert_default().piece_of = pieces;
+        }
+    }
+
+    /// What it gathers from after `from` ([`RarePlan::more_from`]).
+    pub(crate) fn more_from(&self) -> &[RefId] {
+        self.rare.as_ref().map_or(&[], |r| &r.more_from)
+    }
+
+    /// [`Self::more_from`], to rewrite.
+    pub(crate) fn more_from_mut(&mut self) -> &mut [RefId] {
+        self.rare.as_mut().map_or(&mut [], |r| &mut r.more_from)
+    }
+
+    /// Sets [`Self::more_from`].
+    pub(crate) fn set_more_from(&mut self, more: Vec<RefId>) {
+        if !more.is_empty() || self.rare.is_some() {
+            self.rare.get_or_insert_default().more_from = more;
         }
     }
 

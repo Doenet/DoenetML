@@ -482,40 +482,45 @@ impl<'c> Builder<'c> {
             .plan(inst.elem)
             .from
             .expect("planning gave a collect its `from`");
-        let (target, _) = self.resolve(from, inst.scope)?;
         let mut found = Vec::new();
-        match target {
-            Resolved::Comp(c) => {
-                self.collect_descendants(c, component_type, &mut found)?;
-                // A container named in a case (`$cc.g`) is gathered from
-                // while the case is shown.
-                let through = self.compiled.plans.refs[from.index()]
-                    .steps
-                    .iter()
-                    .any(|s| matches!(s, Step::InOption(_)));
-                let case = self.components.parent[c.index()];
-                if through && !found.is_empty() && case != CompIdx::NONE {
-                    self.gather_in_case(case, 0, &mut found);
-                }
-            }
-            Resolved::Iter(repeat, s) => {
-                for c in self.iteration_components(repeat, s) {
-                    let ty = self.collected_as(c);
-                    let indexed =
-                        self.indexed.contains_key(&c) || self.indexed_placed.contains_key(&c);
-                    if indexed || ty.gathered_by(component_type) {
-                        self.descend(c, component_type, &mut found)?;
-                    } else {
-                        self.collect_descendants(c, component_type, &mut found)?;
+        // From more than one, the containers of a name each in a case.
+        for from in std::iter::once(from).chain(tpl.plan(inst.elem).more_from().iter().copied()) {
+            let (target, _) = self.resolve(from, inst.scope)?;
+            let mut from_here = Vec::new();
+            match target {
+                Resolved::Comp(c) => {
+                    self.collect_descendants(c, component_type, &mut from_here)?;
+                    // A container named in a case (`$cc.g`) is gathered from
+                    // while the case is shown.
+                    let through = self.compiled.plans.refs[from.index()]
+                        .steps
+                        .iter()
+                        .any(|s| matches!(s, Step::InOption(_)));
+                    let case = self.components.parent[c.index()];
+                    if through && !from_here.is_empty() && case != CompIdx::NONE {
+                        self.gather_in_case(case, 0, &mut from_here);
                     }
                 }
+                Resolved::Iter(repeat, s) => {
+                    for c in self.iteration_components(repeat, s) {
+                        let ty = self.collected_as(c);
+                        let indexed =
+                            self.indexed.contains_key(&c) || self.indexed_placed.contains_key(&c);
+                        if indexed || ty.gathered_by(component_type) {
+                            self.descend(c, component_type, &mut from_here)?;
+                        } else {
+                            self.collect_descendants(c, component_type, &mut from_here)?;
+                        }
+                    }
+                }
+                Resolved::Missing => {}
+                Resolved::Chosen { .. } => {
+                    return Err(Error::Unsupported(
+                        "<collect from> cannot be indexed by a cell".into(),
+                    ));
+                }
             }
-            Resolved::Missing => {}
-            Resolved::Chosen { .. } => {
-                return Err(Error::Unsupported(
-                    "<collect from> cannot be indexed by a cell".into(),
-                ));
-            }
+            found.append(&mut from_here);
         }
         let ty = tpl.row(inst.elem).component_type;
         found.truncate(ty.gathered(&tpl.plan(inst.elem).props, found.len()));

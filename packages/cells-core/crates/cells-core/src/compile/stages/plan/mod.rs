@@ -2432,14 +2432,14 @@ impl<'a> Planning<'a> {
         if let Some(q) = self.rd.collect_copy_of(t, e) {
             self.refuse_collect_copy_content(t, e, q)?;
         }
-        let (p, max_node) = match self.rd.collect_copy_of(t, e) {
+        let (from, max_node) = match self.rd.collect_copy_of(t, e) {
             Some(q) if self.rd.dast.attr_peek(node, attr).is_none() => {
-                let (p, of) = self.gathered_from_by_copy(t, q)?;
+                let (from, of) = self.gathered_from_by_copy(t, q)?;
                 let max = match self.rd.dast.attr_peek(node, "maxNumber") {
                     Some(_) => node,
                     None => of,
                 };
-                (p, max)
+                (from, max)
             }
             _ => {
                 // Written with other than one reference (`from="$v $w"`),
@@ -2452,13 +2452,20 @@ impl<'a> Planning<'a> {
                             Some(a) => Error::BadCollect.at_attr(self.rd.dast.attr_name(a)),
                             None => Error::BadCollect,
                         })?;
-                let p = match self.container_in_one_case(t, scope, m) {
-                    Some(p) => p,
-                    None => self.rd.plan_ref(&mut self.ar, t, scope, m)?,
+                let from = match self.gathered_in_branches(t, scope, m) {
+                    Some((from, in_every)) => {
+                        if !in_every {
+                            self.tell_not_in_every(node, m);
+                        }
+                        from
+                    }
+                    None => vec![self.rd.plan_ref(&mut self.ar, t, scope, m)?],
                 };
-                (p, node)
+                (from, node)
             }
         };
+        // More than one in the cases of a choice alone.
+        let p = from[0];
         if self.ar.refs[p.index()].prop.is_some() {
             return Err(Error::BadCollect);
         }
@@ -2490,6 +2497,7 @@ impl<'a> Planning<'a> {
         }
         let plan = &mut self.tables[t.index()].plans[e.index()];
         plan.from = Some(p);
+        plan.set_more_from(from[1..].to_vec());
         plan.props = props;
         Ok(())
     }
@@ -2541,7 +2549,7 @@ impl<'a> Planning<'a> {
     /// its `from`, planned where it stands and read from `t`, with the
     /// node that collect is written as. Refused when that collect is
     /// inside a repeat or a case the copy is outside of.
-    fn gathered_from_by_copy(&mut self, t: TemplateId, q: RefId) -> Result<(RefId, NodeId)> {
+    fn gathered_from_by_copy(&mut self, t: TemplateId, q: RefId) -> Result<(Vec<RefId>, NodeId)> {
         let refused = || {
             Error::Unsupported(
                 "a copy or an extend of a <collect> inside a repeat or a case it is outside of"
@@ -2567,8 +2575,12 @@ impl<'a> Planning<'a> {
             if inner == q {
                 return Err(Error::BadCollect);
             }
-            let (p, of) = self.gathered_from_by_copy(rt, inner)?;
-            return Ok((self.ref_read_from(p, rt, t).ok_or_else(refused)?, of));
+            let (from, of) = self.gathered_from_by_copy(rt, inner)?;
+            let from = (from.into_iter())
+                .map(|p| self.ref_read_from(p, rt, t))
+                .collect::<Option<Vec<_>>>()
+                .ok_or_else(refused)?;
+            return Ok((from, of));
         }
         let m = self
             .rd
@@ -2576,11 +2588,15 @@ impl<'a> Planning<'a> {
             .attr(of, attr)
             .and_then(|a| self.rd.single_macro(a))
             .ok_or(Error::BadCollect)?;
-        let p = match self.container_in_one_case(rt, scope, m) {
-            Some(p) => p,
-            None => self.rd.plan_ref(&mut self.ar, rt, scope, m)?,
+        let from = match self.gathered_in_branches(rt, scope, m) {
+            Some((from, _)) => from,
+            None => vec![self.rd.plan_ref(&mut self.ar, rt, scope, m)?],
         };
-        Ok((self.ref_read_from(p, rt, t).ok_or_else(refused)?, of))
+        let from = (from.into_iter())
+            .map(|p| self.ref_read_from(p, rt, t))
+            .collect::<Option<Vec<_>>>()
+            .ok_or_else(refused)?;
+        Ok((from, of))
     }
 
     /// Reference `p`, planned in template `from`, as read from template
@@ -2601,45 +2617,129 @@ impl<'a> Planning<'a> {
         Some(self.ar.push_ref(plan))
     }
 
-    /// The container reference `m` names in the only case of a conditional
-    /// (`from="$cc.g"` of a graph), read through that case: nothing while
-    /// it isn't shown. None for any other reference.
-    fn container_in_one_case(&mut self, t: TemplateId, scope: ElemId, m: NodeId) -> Option<RefId> {
+    /// The info at collect `node`, whose `from`, reference `m`, only some cases
+    /// or options hold: it gathers nothing while another is shown
+    /// (DIAGNOSTICS-2.7, collect.gathers-nothing, #5295). None where that
+    /// case is never shown, which has a warning.
+    fn tell_not_in_every(&mut self, node: NodeId, m: NodeId) {
+        let d = self.rd.dast;
+        if node.is_none() || crate::compile::stages::lint::only_in_false_cases(d, m) {
+            return;
+        }
+        let reference = format!("${}", d.macro_written(m));
+        let mut diagnostic = crate::diagnostics::Diagnostic::warning(
+            "cells-collect-gathers-nothing",
+            Some(node),
+            format!(
+                "this `<collect>` gathers nothing while a case or an option with no `{reference}` is shown"
+            ),
+        );
+        diagnostic.kind = crate::diagnostics::Kind::Info;
+        diagnostic.args = crate::diagnostics::texts(vec![
+            ("reason", "notInEvery".to_string()),
+            ("reference", reference),
+            ("componentType", String::new()),
+        ]);
+        self.ar.report(diagnostic);
+    }
+
+    /// The containers of one type a collect's `from`, reference `m`, names in
+    /// the cases of a conditional or the options of a select of one pick
+    /// (`from="$cc.g"`), each read through its own: nothing while that one
+    /// isn't shown. With whether every one of them holds it (DIAGNOSTICS-2.7,
+    /// #5295). None for any other reference.
+    fn gathered_in_branches(
+        &mut self,
+        t: TemplateId,
+        scope: ElemId,
+        m: NodeId,
+    ) -> Option<(Vec<RefId>, bool)> {
         let n = self.ar.refs.len();
         let warned = self.ar.warnings.len();
         self.ar.case_copy = true;
         let planned = self.rd.plan_ref(&mut self.ar, t, scope, m);
         self.ar.case_copy = false;
-        let through = planned.ok().and_then(|p| {
-            let plan = &self.ar.refs[p.index()];
-            let Some(Step::Iface(cid, path)) = plan.steps.last() else {
-                return None;
-            };
-            if plan.prop.is_some() || !plan.entries.is_empty() {
-                return None;
+        let through = match planned {
+            Ok(p) => {
+                let plan = &self.ar.refs[p.index()];
+                match &plan.steps[..] {
+                    [to @ .., Step::Iface(cid, path)]
+                        if plan.prop.is_none() && plan.entries.is_empty() =>
+                    {
+                        Some((plan.hops, to.to_vec(), *cid, path.to_vec()))
+                    }
+                    _ => None,
+                }
             }
-            let def = self.rd.choice(*cid);
-            let [b] = def.branches[..] else { return None };
-            let NameHit::One(x) = self.rd.iface_hit(b, path) else {
-                return None;
-            };
-            let ty = self.rd.own_row(b, x).component_type;
-            if !def.reactive || !ty.container() || ty.structure_kind().is_some() {
-                return None;
+            Err(_) => self.choice_and_path(t, scope, m),
+        };
+        self.ar.warnings.truncate(warned);
+        self.ar.truncate_refs(n);
+        let (hops, to, cid, path) = through?;
+        let def = self.rd.choice(cid);
+        // A pick of a select is named already where its interface is read.
+        let picked = matches!(to.last(), Some(Step::Item(Collection::Picks, _)));
+        if !def.reactive && !picked && def.num_to_select != Some(1) {
+            return None;
+        }
+        let mut held: Vec<(i64, TemplateId, ElemId)> = Vec::new();
+        for (k, &b) in (1..).zip(&def.branches) {
+            match self.rd.iface_hit(b, &path) {
+                NameHit::None => {}
+                NameHit::One(x) => held.push((k, b, x)),
+                _ => return None,
             }
-            Some((p, b, x))
-        });
-        let Some((p, b, x)) = through else {
-            self.ar.warnings.truncate(warned);
-            self.ar.truncate_refs(n);
+        }
+        let mut types = (held.iter()).map(|&(_, b, x)| self.rd.own_row(b, x).component_type);
+        let ty = types.next()?;
+        let gathered = ty.structure_kind().is_none() || ty.plays(Role::Group);
+        if !ty.container() || !gathered || types.any(|x| x != ty) {
+            return None;
+        }
+        let in_every = held.len() == def.branches.len();
+        let refs = (held.into_iter())
+            .map(|(k, b, x)| {
+                let mut steps = to.clone();
+                // A conditional's cases are all built, in order.
+                if !picked {
+                    let k = if def.reactive { k } else { 1 };
+                    steps.push(Step::Item(Collection::Picks, IndexPlan::constant(k)));
+                }
+                steps.push(Step::InOption(b));
+                steps.push(Step::Elem(x));
+                let mut plan = RefPlan::made(hops, steps, None, RefDisplay::Written);
+                plan.node = m;
+                self.ar.push_ref(plan)
+            })
+            .collect();
+        Some((refs, in_every))
+    }
+
+    /// The choice reference `m` names by its first name, with the names after
+    /// it: `$cc.S`, where not every case of `cc` holds an `S`.
+    fn choice_and_path(
+        &self,
+        t: TemplateId,
+        scope: ElemId,
+        m: NodeId,
+    ) -> Option<(u32, Vec<Step>, ChoiceId, Vec<NameId>)> {
+        let d = self.rd.dast;
+        let [first, path @ ..] = d.macro_path(m) else {
             return None;
         };
-        let steps = &mut self.ar.ref_mut(p).steps;
-        steps.pop();
-        steps.push(Step::Item(Collection::Picks, IndexPlan::constant(1)));
-        steps.push(Step::InOption(b));
-        steps.push(Step::Elem(x));
-        Some(p)
+        if path.is_empty() || d.macro_has_index(m) {
+            return None;
+        }
+        let names = self.rd.names();
+        let path = (path.iter())
+            .map(|&n| names.id_of(d, n))
+            .collect::<Option<Vec<_>>>()?;
+        let (hops, c) = self.rd.lookup_in_doc(t, scope, *first, 0, m).ok()??;
+        let ct = self.rd.template_up(t, hops);
+        let Body::Choice(cid) = self.rd.referent_row(ct, c).body else {
+            return None;
+        };
+        Some((hops, vec![Step::Elem(c)], cid, path))
     }
 
     /// A collect's `hide`, which each copy it makes takes as its own when

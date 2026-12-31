@@ -1804,6 +1804,7 @@ impl Compiler {
         )
         .map_err(one)?;
         ar.warnings.extend(root_warnings);
+        boxes.blank_what_lists_in_error_make(&tables);
         boxes.restart_if_needed().map_err(one)?;
         // An element boxed since it was planned has no ports of its plan.
         if !planned.style_overrides.is_empty() {

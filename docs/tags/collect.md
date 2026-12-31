@@ -1136,12 +1136,6 @@ expect:
     showsOf: [{ name: p, shows: "[]" }]
     diagnostics:
         - { level: warning, marks: '<collect componentType="math" from="$cc.S"/>' }
-expectedFailures:
-    cells:
-        ref: "#5295"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<collect componentType=\"math\" from=\"$cc.S\"/>"'
 ```
 
 ```yaml case
@@ -1160,12 +1154,6 @@ expectedFailures:
         reason: "the info is there only in the variant that doesn't pick that option"
         fails:
             - 'after the load (variant 2): no info at "<collect componentType=\"math\" from=\"$s.S\"/>"'
-    cells:
-        ref: "#5295"
-        reason: "an error at the reference"
-        fails:
-            - 'no info at "<collect componentType=\"math\" from=\"$s.S\"/>"'
-            - 'unexpected error doenet-e0093 at "$s.S"'
 ```
 
 ### collect.unknown-type: a `componentType` that names no tag is an error at it

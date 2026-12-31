@@ -1137,46 +1137,50 @@ impl<'c> Stamp<'c> {
         let Some(from) = tpl.plan(e).from else {
             return;
         };
-        let (at, _, _) = self.resolve(from, t);
         let mut found = Vec::new();
         // The cases what it gathers sits in, by whether each is shown.
         let mut gates: Vec<GraphNode> = Vec::new();
         // The counts of what an indexed reference it gathers indexes.
         let mut counts: Vec<GraphNode> = Vec::new();
-        match at {
-            At::Comp(root) => {
-                self.descendants(root, component_type, &mut found, &mut gates, &mut counts);
-                // A container named in a case (`$cc.g`) is gathered from
-                // while the case is shown.
-                if !found.is_empty()
-                    && let Some(case) = self.case_naming(from, root)
-                    && !gates.contains(&case)
-                {
-                    gates.push(case);
-                }
-            }
-            At::Iter(s) => {
-                for root in self.root_children(s) {
-                    let (out, gates) = (&mut found, &mut gates);
-                    let indexed = matches!(root, Comp::Made(m) if self.is_indexed(m));
-                    if indexed || self.collected_as(root).gathered_by(component_type) {
-                        self.descend(root, component_type, out, gates, &mut counts);
-                    } else {
-                        self.descendants(root, component_type, out, gates, &mut counts);
+        // From more than one, the containers of a name each in a case.
+        for from in std::iter::once(from).chain(tpl.plan(e).more_from().iter().copied()) {
+            let first = found.len();
+            let (at, _, _) = self.resolve(from, t);
+            match at {
+                At::Comp(root) => {
+                    self.descendants(root, component_type, &mut found, &mut gates, &mut counts);
+                    // A container named in a case (`$cc.g`) is gathered from
+                    // while the case is shown.
+                    if found.len() > first
+                        && let Some(case) = self.case_naming(from, root)
+                        && !gates.contains(&case)
+                    {
+                        gates.push(case);
                     }
                 }
+                At::Iter(s) => {
+                    for root in self.root_children(s) {
+                        let (out, gates) = (&mut found, &mut gates);
+                        let indexed = matches!(root, Comp::Made(m) if self.is_indexed(m));
+                        if indexed || self.collected_as(root).gathered_by(component_type) {
+                            self.descend(root, component_type, out, gates, &mut counts);
+                        } else {
+                            self.descendants(root, component_type, out, gates, &mut counts);
+                        }
+                    }
+                }
+                At::Missing => {}
+                At::Chosen { .. } => self.fail(Error::Unsupported(
+                    "<collect from> cannot be indexed by a cell".into(),
+                )),
             }
-            At::Missing => {}
-            At::Chosen { .. } => self.fail(Error::Unsupported(
-                "<collect from> cannot be indexed by a cell".into(),
-            )),
-        }
-        if let Some(tag) = self.unlike_layout(at, component_type) {
-            let error = Error::Unsupported(format!(
-                "a <collect> of <{tag}>s where one of them reads a value that gives its entries or how many it has"
-            ));
-            self.need_live_lists(&found, error);
-            return;
+            if let Some(tag) = self.unlike_layout(at, component_type) {
+                let error = Error::Unsupported(format!(
+                    "a <collect> of <{tag}>s where one of them reads a value that gives its entries or how many it has"
+                ));
+                self.need_live_lists(&found, error);
+                return;
+            }
         }
         // At most `maxNumber`, where no iteration or case decides which: a
         // stand-in for every iteration keeps all, so every build's are among

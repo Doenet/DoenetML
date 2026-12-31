@@ -2075,6 +2075,51 @@ fn stray_styles(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic>
     found
 }
 
+/// Whether reference `m` (`$cc.S`) names what only cases whose `condition`
+/// is written `false` of a conditional hold.
+pub(in crate::compile) fn only_in_false_cases(d: &Dast, m: NodeId) -> bool {
+    let &[choice, name] = d.macro_path(m) else {
+        return false;
+    };
+    if d.macro_has_index(m) {
+        return false;
+    }
+    let Some(cc) = Names::default().only(d, d.strings.get(choice)) else {
+        return false;
+    };
+    if d.str(cc) != "conditionalContent" || d.copy_kind(cc).is_some() {
+        return false;
+    }
+    fn holds(d: &Dast, n: NodeId, name: &str) -> bool {
+        d.children(n).iter().any(|&c| {
+            d.kind(c) == NodeKind::Element
+                && (d.attr_peek(c, "name").is_some_and(|a| {
+                    matches!(d.attr_children(a), &[t] if d.kind(t) == NodeKind::Text && d.str(t).trim() == name)
+                }) || holds(d, c, name))
+        })
+    }
+    let name = d.strings.get(name);
+    let mut held = false;
+    for &case in d.children(cc) {
+        if d.kind(case) != NodeKind::Element {
+            continue;
+        }
+        if d.str(case) != "case" || d.copy_kind(case).is_some() {
+            return false;
+        }
+        if holds(d, case, name) {
+            let never = d.attr_peek(case, "condition").is_some_and(|a| {
+                matches!(d.attr_children(a), &[t] if d.kind(t) == NodeKind::Text && d.str(t).trim().eq_ignore_ascii_case("false"))
+            });
+            if !never {
+                return false;
+            }
+            held = true;
+        }
+    }
+    held
+}
+
 /// A `<collect>` that can gather nothing by the DoenetML alone
 /// (`cells-collect-gathers-nothing`, collect.gathers-nothing, #3887): with
 /// `maxNumber` written as 0, an error at the attribute, which is read as
@@ -2144,15 +2189,32 @@ fn collects_of_nothing(
         let Some(tag) = literal(n, "componentType") else {
             continue;
         };
-        let Some(tag) = PLAIN.iter().find(|p| p.eq_ignore_ascii_case(tag)) else {
-            continue;
-        };
         let Some(&[from]) = d.attr_peek(n, "from").map(|a| d.attr_children(a)) else {
             continue;
         };
         if d.kind(from) != NodeKind::Macro || d.macro_has_index(from) {
             continue;
         }
+        // What only a case never shown holds (#5295).
+        if only_in_false_cases(d, from) {
+            let reference = format!("${}", d.macro_written(from));
+            let mut never = nothing(
+                Some(("", tag)),
+                &format!(
+                    "this `<collect>` gathers nothing: `{reference}` is only in a case whose `condition` is `false`"
+                ),
+            );
+            never.args = crate::diagnostics::texts(vec![
+                ("reason", "neverShown".to_string()),
+                ("reference", reference),
+                ("componentType", tag.to_string()),
+            ]);
+            found.push(never);
+            continue;
+        }
+        let Some(tag) = PLAIN.iter().find(|p| p.eq_ignore_ascii_case(tag)) else {
+            continue;
+        };
         let &[name] = d.macro_path(from) else {
             continue;
         };

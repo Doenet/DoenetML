@@ -4046,8 +4046,7 @@ impl Outlining<'_> {
             ) && let Some(kind) = self.several_of(t, p, component_type)
             {
                 if let Ok((_, Some((lt, le)))) = self.rd().ref_target(&self.ar, t, p) {
-                    let node = self.outlined(t).elems[e.index()].node;
-                    self.boxes.made_of_a_list(node, lt, le);
+                    self.boxes.made_of_a_list(m, lt, le);
                 }
                 return Err(Error::ExtendsSeveral {
                     referent,
@@ -4079,6 +4078,30 @@ impl Outlining<'_> {
                         source_is_list: Some(written),
                     }),
                 });
+            }
+            // A copy of a list of another type is a list of its own, its
+            // one item the list copied, whose entries it reads as it reads
+            // any list's (COPIES-1.8, #4767).
+            if matches!(
+                made,
+                ExtendAs::NotBuilt | ExtendAs::NotA(_) | ExtendAs::Prop(_)
+            ) && self.outlined(t).elems[e.index()].copy.unlinked()
+                && crate::components::values::list::is_settled_list(component_type)
+                && let entry = (|ty: ComponentType| {
+                    crate::components::PropType::Is(ty.entry_row()?).value_kind()
+                })
+                && let (Some(from), Some(to)) = (entry(rt), entry(component_type))
+                && from != to
+                && (matches!(from, ValueKind::Number | ValueKind::Math | ValueKind::Text)
+                    && matches!(to, ValueKind::Number | ValueKind::Math | ValueKind::Text)
+                    || from == ValueKind::Boolean && to == ValueKind::Text)
+            {
+                self.expanded.insert((t, e));
+                self.copy_value_named_in_cases(t, e, p, rt, StrId::NONE)?;
+                if let Some(&(_, made)) = self.work.to_plan.last() {
+                    self.settled.pasted_lists.insert((t, e), made);
+                }
+                return Ok(None);
             }
             match made {
                 // A value copied from a conditional or a group that stands for no one

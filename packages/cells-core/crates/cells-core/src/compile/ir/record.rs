@@ -1023,8 +1023,8 @@ impl Reader<'_> {
                 }
             };
         }
-        // A list holding the copy of a repeat its `copy` names: that copy,
-        // its one piece (#5896).
+        // A list holding the copy of a repeat, or of a list of another
+        // type, its `copy` names: that copy, a piece of it (#5896).
         if let Some(&x) = self.settled().pasted_lists.get(&(t, e)) {
             let p = ar.push_ref(RefPlan::made(
                 0,
@@ -1032,10 +1032,16 @@ impl Reader<'_> {
                 None,
                 RefDisplay::Spelled("<repeat>".into()),
             ));
-            record.children = Children {
-                content: Content::List(vec![ListPiece::Element(p)]),
-                groups: vec![Vec::new(); planned_as.def().children.groups.len()],
-            };
+            // Before what is written in it (COPIES-1.9, #4767).
+            match &mut record.children.content {
+                Content::List(pieces) => pieces.insert(0, ListPiece::Element(p)),
+                _ => {
+                    record.children = Children {
+                        content: Content::List(vec![ListPiece::Element(p)]),
+                        groups: vec![Vec::new(); planned_as.def().children.groups.len()],
+                    };
+                }
+            }
         }
         if let Some(a) = given {
             record.children = self.given_children(ar, t, given_scope, a, planned_as)?;

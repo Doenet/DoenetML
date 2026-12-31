@@ -483,6 +483,9 @@ impl<'a> Remap<'a> {
         for p in plan.piece_of_mut().iter_mut().flatten() {
             *p = self.reference(ar, *p);
         }
+        for p in plan.more_from_mut() {
+            *p = self.reference(ar, *p);
+        }
         for (_, p) in &mut plan.links {
             *p = self.reference(ar, *p);
         }

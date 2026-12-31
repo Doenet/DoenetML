@@ -34,9 +34,10 @@ fn a_label_is_made_from_a_text_whole_or_by_a_property() {
 #[test]
 fn one_thing_made_from_a_list_in_error_reports_nothing_more() {
     for tag in ["sort", "shuffle", "list"] {
-        let made = r#"<p><math extend="$s"/>|<text copy="$s"/></p>"#;
+        let made = r#"<p name="p"><math extend="$s"/>|<text copy="$s"/></p>"#;
         let wrong = format!(r#"<{tag} name="s"><number>3</number><text>a</text></{tag}>{made}"#);
         assert_eq!(codes(&wrong), ["doenet-e0076"], "{tag}");
+        assert_eq!(text(&load(&wrong).unwrap(), "p"), "＿|＿", "{tag}");
         let right = format!(r#"<{tag} name="s"><number>3</number></{tag}><math extend="$s"/>"#);
         assert!(
             !codes(&right).contains(&"doenet-e0076".to_string()),
@@ -94,4 +95,22 @@ fn a_list_made_from_itself_is_a_cycle_whatever_it_holds() {
     assert_eq!(codes(two), ["doenet-e0005"; 2]);
     let mix = r#"<list name="b"><math>1</math></list><list extend="$b"><text>q</text></list>"#;
     assert_eq!(codes(mix), ["doenet-e0076"]);
+}
+
+/// A copy of a list of another type is a list of its own type, of what the
+/// source holds (COPIES-1.8, #4767).
+#[test]
+fn a_copy_of_a_list_is_of_the_type_it_writes() {
+    let src = r#"<mathInput name="mi" prefill="3"/><list name="n" type="number" displayDigits="3">1.23456 $mi</list><list name="m" type="math">x+1 2</list><list name="b" type="boolean">true false</list>
+        <p name="p"><list name="a" type="math" copy="$n"/>|<list type="text" copyWithState="$n"/>|<list type="text" copy="$n"><text>c</text></list>|$a.numItems|$a[1]</p>
+        <p name="q"><list type="text" copy="$m"/>|<list type="number" copy="$m"/>|<list type="text" copy="$b"/></p>"#;
+    let mut doc = load(src).unwrap();
+    assert!(codes(src).is_empty());
+    assert_eq!(text(&doc, "p"), "1.23, 3|1.23, 3|1.23, 3, c|2|1.23");
+    assert_eq!(text(&doc, "q"), "x + 1, 2|NaN, 2|true, false");
+    type_into(&mut doc, "mi", "5");
+    assert_eq!(text(&doc, "p"), "1.23, 5|1.23, 5|1.23, 5, c|2|1.23");
+    // A boolean is no number (VALUES-1.4).
+    let no = r#"<list name="b" type="boolean">true</list><list type="number" copy="$b"/>"#;
+    assert_eq!(codes(no), ["doenet-e0065"]);
 }

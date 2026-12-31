@@ -139,13 +139,6 @@ expect:
         - { level: warning, marks: '<textList name="e" extend="$ml"/>', code: doenet-w0267 }
         - { level: warning, marks: '<textList name="e2" extend="$m2"/>', code: doenet-w0267 }
         - { level: warning, marks: '<textList name="c2" copy="$m2"/>', code: doenet-w0267 }
-expectedFailures:
-    cells:
-        ref: "#4766, #4767"
-        reason: "the extend of the list of maths shows 0, 1; a copy by a typed list tag of another type is an error (e0065)"
-        fails:
-            - "after the load: q shows"
-            - 'after the load: unexpected error doenet-e0065 at "<textList name=\"c2\" copy=\"$m2\"/>"'
 ```
 
 ```yaml case

@@ -4125,6 +4125,8 @@ list-of-lists-unsupported =
 collect-gathers-nothing =
     { $reason ->
         [maxNumber] This `<collect>` gathers nothing: its `maxNumber` is 0.
+        [neverShown] This `<collect>` gathers nothing: `{ $reference }` is only in a case whose `condition` is `false`.
+        [notInEvery] This `<collect>` gathers nothing while a case or an option with no `{ $reference }` is shown.
        *[holdsNone] This `<collect>` gathers nothing: `{ $reference }` holds no `<{ $componentType }>`.
     }
 

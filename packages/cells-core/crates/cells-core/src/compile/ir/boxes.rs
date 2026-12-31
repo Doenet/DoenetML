@@ -55,8 +55,8 @@ pub(in crate::compile) struct Boxes<'a> {
     marked: HashSet<NodeId>,
     /// The elements boxed for what they read, which report nothing.
     silent: HashSet<NodeId>,
-    /// The elements boxed for being one thing made from a list, each with
-    /// the list: where that is a box too, its error is the only one.
+    /// The references one thing was refused as made from, each with the
+    /// list it names: where that is a box too, its error is the only one.
     of_lists: Vec<(NodeId, TemplateId, ElemId)>,
 }
 
@@ -119,10 +119,21 @@ impl<'a> Boxes<'a> {
         }
     }
 
-    /// Notes that element `node` is refused as one thing made from list
-    /// `e` of template `t`, which a later stage may find in error.
-    pub(in crate::compile) fn made_of_a_list(&mut self, node: NodeId, t: TemplateId, e: ElemId) {
-        self.of_lists.push((node, t, e));
+    /// Notes that one thing is refused as made from reference `m`, which
+    /// names list `e` of template `t`, one a later stage may box.
+    pub(in crate::compile) fn made_of_a_list(&mut self, m: NodeId, t: TemplateId, e: ElemId) {
+        self.of_lists.push((m, t, e));
+    }
+
+    /// Once every stage that boxes is done: one thing made from a list in
+    /// error is the blank, and reports nothing more (DIAGNOSTICS-2.4,
+    /// DIAGNOSTICS-2.5, #5766), so the compile is made again with that
+    /// reference naming nothing.
+    pub(in crate::compile) fn blank_what_lists_in_error_make(&mut self, tables: &[Tables]) {
+        let of = std::mem::take(&mut self.of_lists);
+        if let Some(&(m, ..)) = of.iter().find(|&&(_, t, e)| tables[t.index()].is_box(e)) {
+            self.fail(Error::BoxedReferent(String::new()), Some(m));
+        }
     }
 
     /// Records `node` as boxed here, with its error.
@@ -365,15 +376,6 @@ impl Boxes<'_> {
             outlined: &templates[t.index()],
             tables: &tables[t.index()],
         };
-        // One thing made from a list in error is a blank, and reports
-        // nothing more (DIAGNOSTICS-2.4, DIAGNOSTICS-2.5, #5766).
-        for (node, t, e) in std::mem::take(&mut self.of_lists) {
-            if view(t).tables.is_box(e) {
-                self.errors
-                    .retain(|d| d.node != Some(node) || d.code != "doenet-e0064");
-                self.silent.insert(node);
-            }
-        }
         let mut boxes = HashSet::default();
         let mut dead = HashSet::default();
         for t in TemplateId::below(templates.len()) {
