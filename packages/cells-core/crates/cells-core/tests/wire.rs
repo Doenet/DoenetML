@@ -18,6 +18,10 @@ const SOURCES: &[&str] = &[
 <p>Value <number>$second</number> and <text>words</text>, $g.r[1].p[1].x</p>\n\
 <function name=\"f\" variables=\"S I\">(S - 2 S I, I + S I)</function>\n\
 <p><conditionalContent name=\"c\"><case condition=\"$n > 0\">yes <m>x^2</m></case><else>no</else></conditionalContent></p>",
+    // A condition of the conditional's own, moved to a `<case>` the parser
+    // makes, whose children it writes before its attributes.
+    "<booleanInput name=\"b\"/><conditionalContent name=\"c\" condition=\"$b\"><p>a $b</p>\
+<conditionalContent condition=\"$b\"><p>b</p></conditionalContent></conditionalContent><p>c</p>",
     "<text>unicode: ü ∑ 日本</text>",
     // Function macros, read as the `<evaluate>` each stands for (ADR
     // 0075): one argument, two, an index in the path, none.
@@ -58,6 +62,24 @@ fn rust_encoder_matches_javascript_encoder_byte_for_byte() {
             "decode of {src:?}"
         );
     }
+}
+
+/// Children written before the attributes are read after them, each by a
+/// deserializer of its own: the depth is still limited.
+#[test]
+fn json_deeper_than_the_limit_is_refused_whatever_its_keys_order() {
+    let nested = |depth: usize| {
+        let open = r#"{"type":"element","name":"p","children":["#;
+        let close = r#"],"attributes":{}}"#;
+        format!(
+            r#"{{"children":[{}{}]}}"#,
+            open.repeat(depth),
+            close.repeat(depth)
+        )
+    };
+    assert!(Dast::from_json(&nested(90)).is_ok());
+    assert!(Dast::from_json(&nested(101)).is_err());
+    assert!(Dast::from_json(&nested(5000)).is_err());
 }
 
 // --- Bytes from outside the core (#3036) ---
