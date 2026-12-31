@@ -4097,7 +4097,9 @@ mod tests {
         // `child_subject` and `warn_at_child_about`: a curve's label that
         // PreFigure leaves out is a warning at the `<label>`, named by the
         // curve (#5666).
-        const PLAN_CTX_METHODS: usize = 409;
+        // `shows_a_property_directly`: a graph keeps where its values are
+        // drawn only when a reference makes one in it (#2934).
+        const PLAN_CTX_METHODS: usize = 410;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

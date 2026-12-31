@@ -84,6 +84,10 @@ component! {
         // as the current core's portion, which the renderer reads.
         xAxisPortion: by_planner { rendered, private },
         yAxisPortion: by_planner { rendered, private },
+        // Where the values a reference's property makes in it (`$m.value`)
+        // are drawn, each at its place among its references (`RowAnchor`):
+        // state where it has one, moved by a drag (graph.anchor, #2934).
+        valueAnchors: by_planner { private, written_by_action, expr_of: valueAnchors },
         // Read by the view, no property (a reference to it is unknown, as
         // on the current core).
         grid: choice(&["none", "medium", "dense", "true=medium", "false=none", "=medium", "#numbers=xGridSpacing,yGridSpacing"]) { rendered, private },
@@ -131,6 +135,8 @@ component! {
         xTickScaleFactor: Math,
         yTickScaleFactor: Math,
     }
+    // Where its values are drawn (`valueAnchors`), saved with the page.
+    params { VALUE_ANCHORS }
     planner: Plan(plan),
 }
 
@@ -247,6 +253,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         })
     };
     let shows = Shows {
+        value_anchors: match ctx.shows_a_property_directly() {
+            true => Wire::given_math(GivenId::Param(param::VALUE_ANCHORS), None),
+            false => Wire::absent(),
+        },
         size: l.size,
         width: l.width,
         x_axis: Wire::absent(),
@@ -416,6 +426,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             yLabel: shows.y_label.clone(),
             // Planned with what holds it (`plan/fix.rs`).
             fixAxes: Wire::absent(),
+            valueAnchors: shows.value_anchors.clone(),
             xGridSpacing: Wire::absent(),
             yGridSpacing: Wire::absent(),
         });
@@ -457,6 +468,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             yLabel: shows.y_label.clone(),
             // Planned with what holds it (`plan/fix.rs`).
             fixAxes: Wire::absent(),
+            valueAnchors: shows.value_anchors.clone(),
             xGridSpacing: Wire::absent(),
             yGridSpacing: Wire::absent(),
         });
@@ -582,6 +594,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         // Planned with what holds it (`plan/fix.rs`).
         fixAxes: Wire::absent(),
         // Planned with its grid setting (`plan/display.rs`).
+        valueAnchors: shows.value_anchors.clone(),
         xGridSpacing: Wire::absent(),
         yGridSpacing: Wire::absent(),
     });
@@ -590,6 +603,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 
 /// What a graph shows and how it is laid out (ADR 0100).
 struct Shows {
+    value_anchors: Wire,
     size: Wire,
     width: Wire,
     x_axis: Wire,

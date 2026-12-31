@@ -822,6 +822,32 @@ impl Template {
     pub(crate) fn plan(&self, e: ElemId) -> &ElemPlan {
         self.view().plan(e)
     }
+
+    /// Where a graph `e` keeps the anchor of the value the `$ref` child
+    /// written at `node` makes: the port of its `valueAnchors` and the
+    /// place (from 1) in it, none where it keeps none. The place is the
+    /// child's among those of every graph of the template, so an extend of
+    /// a graph, which draws the source's children by the source's list
+    /// beside its own, gives no two one place.
+    pub(crate) fn value_anchor(&self, e: ElemId, node: NodeId) -> Option<(usize, usize)> {
+        let list = self.row(e).component_type.prop_index("valueAnchors")?;
+        if matches!(
+            self.plan(e).props.get(list),
+            None | Some(Source::Leaf(Leaf::Const(_)))
+        ) {
+            return None;
+        }
+        let in_graph = |owner: ElemId| {
+            self.row(owner)
+                .component_type
+                .prop_index("valueAnchors")
+                .is_some()
+        };
+        let k = (self.ref_children.iter())
+            .filter(|child| child.owner.is_some_and(in_graph))
+            .position(|child| child.node == node)?;
+        Some((list, k + 1))
+    }
 }
 
 /// What the check makes of a template: what it found of each port, by

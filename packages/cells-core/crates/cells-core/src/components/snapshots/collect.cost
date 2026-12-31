@@ -1,5 +1,5 @@
 an index into a collect sums references and literals: cells 21 · essential 0 · constant 21 · instrs 0 · components 14
-a math's value copied into a graph is gathered with an anchor at the origin: cells 63 · essential 26 · constant 35 · instrs 2 · components 20
+a math's value copied into a graph is gathered with an anchor at the origin: cells 69 · essential 27 · constant 36 · instrs 4 · components 20
 only the components of its type: cells 36 · essential 15 · constant 20 · instrs 1 · components 9
 nothing of its type: none: cells 31 · essential 11 · constant 19 · instrs 1 · components 5
 through a repeat, following its growth: cells 45 · essential 12 · constant 28 · instrs 3 · components 17

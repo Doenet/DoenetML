@@ -2803,6 +2803,28 @@ impl<'c> Builder<'c> {
                         self.set_source(s, BuiltSource::Alias(from));
                     }
                 }
+                // Where it is drawn, a value written directly in a graph:
+                // the graph keeps it (graph.anchor, #2934), as the compile
+                // graph has it.
+                let node = self.compiled.plans.refs[plan.index()].node;
+                let parent = self.components.parent[idx.index()];
+                if let (Some(x), Some(y)) = (
+                    component_type.prop_index("anchorX"),
+                    component_type.prop_index("anchorY"),
+                ) && parent != CompIdx::NONE
+                    && !self.comp_instance[parent.index()].is_none()
+                {
+                    let inst = self.instances[self.comp_instance[parent.index()].index()];
+                    let tpl = &self.compiled.plans.templates[inst.template.index()];
+                    if let Some((list, k)) = tpl.value_anchor(inst.elem, node) {
+                        let (list, k) = (self.slot(parent, list), self.const_slot(k as f64));
+                        let source = self.op_source(OpSpec::Sym(SymKind::RowAnchor), &[list, k]);
+                        let sx = self.slot(idx, x);
+                        self.set_source(sx, source);
+                        let sy = self.slot(idx, y);
+                        self.set_source(sy, BuiltSource::VecOut(sx, 1));
+                    }
+                }
             }
             (target, None) => {
                 // What a select picks, shown by a bare reference to the

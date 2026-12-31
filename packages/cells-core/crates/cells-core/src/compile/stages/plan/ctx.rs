@@ -3793,6 +3793,15 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.anchor_named || self.p.rd.under_graph(self.t, self.e)
     }
 
+    /// Whether a reference to a property or an entry (`$m.value`, `$l[2]`)
+    /// is a child of the element's own: what makes a value there.
+    pub(crate) fn shows_a_property_directly(&self) -> bool {
+        let d = self.p.rd.dast;
+        (self.p.rd.ref_children(self.t).iter())
+            .filter(|child| child.owner == Some(self.e))
+            .any(|child| d.macro_path(child.node).len() > 1 || d.macro_has_index(child.node))
+    }
+
     /// Whether the element's children as written are spaces or line
     /// breaks alone, one at least (`<text>   </text>`, VALUES-2.10).
     pub(crate) fn writes_only_spaces(&self) -> bool {

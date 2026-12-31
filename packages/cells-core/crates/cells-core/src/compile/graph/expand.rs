@@ -678,6 +678,24 @@ impl<'c> Stamp<'c> {
                     // through it, so a copy of it holds them (#4418).
                     self.owner_settings(Comp::Made(m), component_type, owner);
                 }
+                // Where it is drawn, a value written directly in a graph:
+                // the graph keeps it (graph.anchor, #2934).
+                let node = self.c.plans.refs[p.index()].node;
+                if let (Some(x), Some(y)) = (
+                    component_type.prop_index("anchorX"),
+                    component_type.prop_index("anchorY"),
+                ) && let Some(Comp::Elem(gt, ge)) = self.g.made[m as usize].owner
+                    && let Some((list, k)) =
+                        self.c.plans.templates[gt.index()].value_anchor(ge, node)
+                {
+                    let list = self.slot(Comp::Elem(gt, ge), list);
+                    let k = self.constant(k as f64);
+                    let sx = self.slot(Comp::Made(m), x);
+                    let op = GraphOp::Spec(OpSpec::Sym(SymKind::RowAnchor));
+                    self.set(sx, Def::op(op, vec![list, k]));
+                    let sy = self.slot(Comp::Made(m), y);
+                    self.set(sy, Def::VecOut(sx, 1));
+                }
             }
             (at, None) => {
                 let Some(referent) = self.single_component(at) else {
