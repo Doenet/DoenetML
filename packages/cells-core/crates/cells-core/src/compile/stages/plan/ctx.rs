@@ -8288,6 +8288,18 @@ impl<'a> PlanCtx<'_, 'a> {
         p: RefId,
         cap: usize,
     ) -> Option<(RefId, Vec<RefId>, Vec<RefId>)> {
+        self.collect_items_shown(p, cap, false)
+    }
+
+    /// [`Self::collect_value_items`], and with `points` a collect of points
+    /// too, each item its point (`<label>$c</label>`, #5512).
+    #[allow(clippy::type_complexity)]
+    pub(crate) fn collect_items_shown(
+        &mut self,
+        p: RefId,
+        cap: usize,
+        points: bool,
+    ) -> Option<(RefId, Vec<RefId>, Vec<RefId>)> {
         let r = &self.p.ar.refs[p.index()];
         if r.prop.is_some()
             || !r.entries.is_empty()
@@ -8307,7 +8319,8 @@ impl<'a> PlanCtx<'_, 'a> {
         if !matches!(
             crate::components::PropType::Is(component_type).value_kind(),
             Some(ValueKind::Text | ValueKind::Boolean | ValueKind::Number | ValueKind::Math)
-        ) {
+        ) && !(points && self.names_points_collect(p))
+        {
             return None;
         }
         let count = self.items_count(p)?;

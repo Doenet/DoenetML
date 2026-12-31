@@ -592,7 +592,7 @@ fn capped_text(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -> 
 /// or a sequence whole: its items joined, as a capped
 /// list's (#3847). None for anything else.
 fn collect_text(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -> Option<Source> {
-    let (count, items, hides) = ctx.collect_value_items(p, ctx.live_cap().min(MAX_JOINED))?;
+    let (count, items, hides) = ctx.collect_items_shown(p, ctx.live_cap().min(MAX_JOINED), true)?;
     // A hidden item is left out, as the collect shows it (LISTS-1.5).
     Some(live_joined(
         ctx,
@@ -636,9 +636,12 @@ fn live_joined(
         .into_iter()
         .enumerate()
         .map(|(i, q)| {
-            // A number or a math as it shows, not the value it is lowered to.
+            // A number, a math or a point as it shows, not the value it is
+            // lowered to.
             let text = match kind {
-                Some(kind @ (ValueKind::Number | ValueKind::Math)) => shown(ctx, wiring, q, kind),
+                Some(kind @ (ValueKind::Number | ValueKind::Math | ValueKind::Point)) => {
+                    shown(ctx, wiring, q, kind)
+                }
                 _ => None,
             }
             .unwrap_or_else(|| {
