@@ -120,7 +120,8 @@ it again from the Actions tab with the version npm now serves under `dev`
    RELEASE_BASELINE=1 cargo test -p cells-core --test release_contract
    ```
 
-   and commit `crates/cells-core/tests/release-baseline.json`. Its `release`
+   then format and commit `crates/cells-core/tests/release-baseline.json`
+   (`npx prettier --write`). Its `release`
    must be the version just released, with no `.dirty`. A patch release's tests
    fail while the record is of an earlier minor release.
 

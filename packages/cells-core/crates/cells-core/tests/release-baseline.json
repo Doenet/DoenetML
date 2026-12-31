@@ -119,7 +119,7 @@
                         ["ti", "valueChanged"]
                     ],
                     "seed": 0,
-                    "state": "{\"core\":\"0.1.0+f25cfe00be908175bed1d9f69c3a2aae7db386a4.dirty\",\"doc\":\"6250d77db1017f05\",\"state\":[[[],\"mi\",\"expr\",\"m\",\"4\"],[[],\"mi\",\"immediateValueChanged\",\"n\",2.0],[[],\"ti\",\"value\",\"t\",\"t-3.5\"],[[],\"ti\",\"valueChanged\",\"n\",2.0],[[],\"ti\",\"immediateValueChanged\",\"n\",-4.0],[[],\"b\",\"valueChanged\",\"n\",-2.5],[[],\"s\",\"preliminaryValue\",\"n\",4.0]],\"v\":3}"
+                    "state": "{\"core\":\"0.7.27+07eadb03eb4ced29021cf9adb886b9fa61229662\",\"doc\":\"6250d77db1017f05\",\"state\":[[[],\"mi\",\"expr\",\"m\",\"4\"],[[],\"mi\",\"immediateValueChanged\",\"n\",2.0],[[],\"ti\",\"value\",\"t\",\"t-3.5\"],[[],\"ti\",\"valueChanged\",\"n\",2.0],[[],\"ti\",\"immediateValueChanged\",\"n\",-4.0],[[],\"b\",\"valueChanged\",\"n\",-2.5],[[],\"s\",\"preliminaryValue\",\"n\",4.0]],\"v\":3}"
                 },
                 {
                     "changeable": [
@@ -138,7 +138,7 @@
                         ["ti", "valueChanged"]
                     ],
                     "seed": 1,
-                    "state": "{\"core\":\"0.1.0+f25cfe00be908175bed1d9f69c3a2aae7db386a4.dirty\",\"doc\":\"6250d77db1017f05\",\"state\":[[[],\"n\",\"value\",\"n\",3.0],[[],\"mi\",\"expr\",\"m\",\"x - 2\"],[[],\"mi\",\"valueChanged\",\"n\",0.0],[[],\"mi\",\"immediateValueChanged\",\"n\",-1.5],[[],\"ti\",\"valueChanged\",\"n\",4.0],[[],\"c\",\"valueChanged\",\"n\",-2.0]],\"v\":3}"
+                    "state": "{\"core\":\"0.7.27+07eadb03eb4ced29021cf9adb886b9fa61229662\",\"doc\":\"6250d77db1017f05\",\"state\":[[[],\"n\",\"value\",\"n\",3.0],[[],\"mi\",\"expr\",\"m\",\"x - 2\"],[[],\"mi\",\"valueChanged\",\"n\",0.0],[[],\"mi\",\"immediateValueChanged\",\"n\",-1.5],[[],\"ti\",\"valueChanged\",\"n\",4.0],[[],\"c\",\"valueChanged\",\"n\",-2.0]],\"v\":3}"
                 },
                 {
                     "changeable": [
@@ -157,7 +157,7 @@
                         ["ti", "valueChanged"]
                     ],
                     "seed": 2,
-                    "state": "{\"core\":\"0.1.0+f25cfe00be908175bed1d9f69c3a2aae7db386a4.dirty\",\"doc\":\"6250d77db1017f05\",\"state\":[[[],\"n\",\"value\",\"n\",-4.0],[[],\"mi\",\"expr\",\"m\",\"0\"],[[],\"mi\",\"immediateValueChanged\",\"n\",1.0],[[],\"ti\",\"value\",\"t\",\"t-1\"],[[],\"ti\",\"valueChanged\",\"n\",3.0],[[],\"s\",\"preliminaryValue\",\"n\",3.0]],\"v\":3}"
+                    "state": "{\"core\":\"0.7.27+07eadb03eb4ced29021cf9adb886b9fa61229662\",\"doc\":\"6250d77db1017f05\",\"state\":[[[],\"n\",\"value\",\"n\",-4.0],[[],\"mi\",\"expr\",\"m\",\"0\"],[[],\"mi\",\"immediateValueChanged\",\"n\",1.0],[[],\"ti\",\"value\",\"t\",\"t-1\"],[[],\"ti\",\"valueChanged\",\"n\",3.0],[[],\"s\",\"preliminaryValue\",\"n\",3.0]],\"v\":3}"
                 }
             ],
             "source": "<numberInput name=\"n\" value=\"1\"/><mathInput name=\"mi\" prefill=\"x\"/><textInput name=\"ti\"/>\n<booleanInput name=\"b\"/><slider name=\"s\" from=\"0\" to=\"10\"/>\n<choiceInput name=\"c\"><choice>a</choice><choice>b</choice><choice>c</choice></choiceInput>\n<number name=\"k\">2</number><number name=\"twice\">$k $n</number>"
@@ -261,7 +261,7 @@
                         ["n", "value"]
                     ],
                     "seed": 0,
-                    "state": "{\"core\":\"0.1.0+f25cfe00be908175bed1d9f69c3a2aae7db386a4.dirty\",\"doc\":\"bf547e0241f6f57d\",\"state\":[[[],\"g\",\"xmax\",\"n\",-0.5,10.0],[[],\"g\",\"ymax\",\"n\",-4.0,10.0],[[],\"g.p\",\"y\",\"n\",2.0],[[],\"g.poly\",\"x1\",\"n\",0.6666666666666667],[[],\"g.poly\",\"y1\",\"n\",0.5],[[],\"g.poly\",\"x2\",\"n\",1.6666666666666667],[[],\"g.poly\",\"y2\",\"n\",0.0],[[],\"g.poly\",\"x3\",\"n\",1.5],[[],\"g.poly\",\"y3\",\"n\",0.0]],\"v\":3}"
+                    "state": "{\"core\":\"0.7.27+07eadb03eb4ced29021cf9adb886b9fa61229662\",\"doc\":\"bf547e0241f6f57d\",\"state\":[[[],\"g\",\"xmax\",\"n\",-0.5,10.0],[[],\"g\",\"ymax\",\"n\",-4.0,10.0],[[],\"g.p\",\"y\",\"n\",2.0],[[],\"g.poly\",\"x1\",\"n\",0.6666666666666667],[[],\"g.poly\",\"y1\",\"n\",0.5],[[],\"g.poly\",\"x2\",\"n\",1.6666666666666667],[[],\"g.poly\",\"y2\",\"n\",0.0],[[],\"g.poly\",\"x3\",\"n\",1.5],[[],\"g.poly\",\"y3\",\"n\",0.0]],\"v\":3}"
                 },
                 {
                     "changeable": [
@@ -285,7 +285,7 @@
                         ["n", "value"]
                     ],
                     "seed": 1,
-                    "state": "{\"core\":\"0.1.0+f25cfe00be908175bed1d9f69c3a2aae7db386a4.dirty\",\"doc\":\"bf547e0241f6f57d\",\"state\":[[[],\"n\",\"value\",\"n\",-2.5],[[],\"g\",\"ymin\",\"n\",2.5,-10.0],[[],\"g.poly\",\"y1\",\"n\",-0.5],[[],\"g.poly\",\"x2\",\"n\",-0.5],[[],\"g.poly\",\"x3\",\"n\",-2.0],[[],\"g.poly\",\"y3\",\"n\",1.0]],\"v\":3}"
+                    "state": "{\"core\":\"0.7.27+07eadb03eb4ced29021cf9adb886b9fa61229662\",\"doc\":\"bf547e0241f6f57d\",\"state\":[[[],\"n\",\"value\",\"n\",-2.5],[[],\"g\",\"ymin\",\"n\",2.5,-10.0],[[],\"g.poly\",\"y1\",\"n\",-0.5],[[],\"g.poly\",\"x2\",\"n\",-0.5],[[],\"g.poly\",\"x3\",\"n\",-2.0],[[],\"g.poly\",\"y3\",\"n\",1.0]],\"v\":3}"
                 },
                 {
                     "changeable": [
@@ -309,7 +309,7 @@
                         ["n", "value"]
                     ],
                     "seed": 2,
-                    "state": "{\"core\":\"0.1.0+f25cfe00be908175bed1d9f69c3a2aae7db386a4.dirty\",\"doc\":\"bf547e0241f6f57d\",\"state\":[[[],\"g\",\"xmin\",\"n\",2.5,-10.0],[[],\"g\",\"ymin\",\"n\",0.5,-10.0],[[],\"g.p\",\"y\",\"n\",1.0],[[],\"g.poly\",\"y1\",\"n\",-1.5],[[],\"g.poly\",\"x2\",\"n\",1.5],[[],\"g.poly\",\"y3\",\"n\",3.0]],\"v\":3}"
+                    "state": "{\"core\":\"0.7.27+07eadb03eb4ced29021cf9adb886b9fa61229662\",\"doc\":\"bf547e0241f6f57d\",\"state\":[[[],\"g\",\"xmin\",\"n\",2.5,-10.0],[[],\"g\",\"ymin\",\"n\",0.5,-10.0],[[],\"g.p\",\"y\",\"n\",1.0],[[],\"g.poly\",\"y1\",\"n\",-1.5],[[],\"g.poly\",\"x2\",\"n\",1.5],[[],\"g.poly\",\"y3\",\"n\",3.0]],\"v\":3}"
                 }
             ],
             "source": "<numberInput name=\"n\" value=\"1\"/><number name=\"k\">2</number>\n<graph name=\"g\" xMin=\"-10\" xMax=\"10\" yMin=\"-10\" yMax=\"10\">\n  <point name=\"p\" x=\"1\" y=\"2\"/><point name=\"q\" x=\"$k $n\" y=\"3\"/>\n  <point name=\"c\" extend=\"$p\"/><polygon name=\"poly\" vertices=\"(0,0) (1,0) (0,1)\"/>\n</graph>"
@@ -337,7 +337,7 @@
                 {
                     "changeable": [["n", "value"]],
                     "seed": 0,
-                    "state": "{\"core\":\"0.1.0+f25cfe00be908175bed1d9f69c3a2aae7db386a4.dirty\",\"doc\":\"2212465e99ff9b7b\",\"state\":[[[],\"n\",\"value\",\"n\",-4.0],[[[\"r\",1]],\"r[*].x\",\"value\",\"n\",-4.0],[[[\"r\",2]],\"r[*].x\",\"value\",\"n\",3.0],[[[\"r\",4]],\"r[*].x\",\"value\",\"n\",-3.5]],\"v\":3}"
+                    "state": "{\"core\":\"0.7.27+07eadb03eb4ced29021cf9adb886b9fa61229662\",\"doc\":\"2212465e99ff9b7b\",\"state\":[[[],\"n\",\"value\",\"n\",-4.0],[[[\"r\",1]],\"r[*].x\",\"value\",\"n\",-4.0],[[[\"r\",2]],\"r[*].x\",\"value\",\"n\",3.0],[[[\"r\",4]],\"r[*].x\",\"value\",\"n\",-3.5]],\"v\":3}"
                 },
                 {
                     "changeable": [
@@ -347,12 +347,12 @@
                         ["n", "value"]
                     ],
                     "seed": 1,
-                    "state": "{\"core\":\"0.1.0+f25cfe00be908175bed1d9f69c3a2aae7db386a4.dirty\",\"doc\":\"2212465e99ff9b7b\",\"state\":[[[],\"n\",\"value\",\"n\",2.5],[[[\"r\",1]],\"r[*].x\",\"value\",\"n\",4.0],[[[\"r\",2]],\"r[*].x\",\"value\",\"n\",-4.0],[[[\"r\",3]],\"r[*].x\",\"value\",\"n\",3.0]],\"v\":3}"
+                    "state": "{\"core\":\"0.7.27+07eadb03eb4ced29021cf9adb886b9fa61229662\",\"doc\":\"2212465e99ff9b7b\",\"state\":[[[],\"n\",\"value\",\"n\",2.5],[[[\"r\",1]],\"r[*].x\",\"value\",\"n\",4.0],[[[\"r\",2]],\"r[*].x\",\"value\",\"n\",-4.0],[[[\"r\",3]],\"r[*].x\",\"value\",\"n\",3.0]],\"v\":3}"
                 },
                 {
                     "changeable": [["n", "value"]],
                     "seed": 2,
-                    "state": "{\"core\":\"0.1.0+f25cfe00be908175bed1d9f69c3a2aae7db386a4.dirty\",\"doc\":\"2212465e99ff9b7b\",\"state\":[[[],\"n\",\"value\",\"n\",-4.0],[[[\"r\",1]],\"r[*].x\",\"value\",\"n\",-2.0],[[[\"r\",2]],\"r[*].x\",\"value\",\"n\",-0.5]],\"v\":3}"
+                    "state": "{\"core\":\"0.7.27+07eadb03eb4ced29021cf9adb886b9fa61229662\",\"doc\":\"2212465e99ff9b7b\",\"state\":[[[],\"n\",\"value\",\"n\",-4.0],[[[\"r\",1]],\"r[*].x\",\"value\",\"n\",-2.0],[[[\"r\",2]],\"r[*].x\",\"value\",\"n\",-0.5]],\"v\":3}"
                 }
             ],
             "source": "<numberInput name=\"n\" value=\"2\"/>\n<repeatForSequence name=\"r\" length=\"$n\"><numberInput name=\"x\" value=\"0\"/></repeatForSequence>"
@@ -448,7 +448,7 @@
                         ["t.ti", "valueChanged"]
                     ],
                     "seed": 0,
-                    "state": "{\"core\":\"0.1.0+f25cfe00be908175bed1d9f69c3a2aae7db386a4.dirty\",\"doc\":\"ae6261607299594d\",\"state\":[[[],\"a\",\"submitted\",\"m\",\"4\"],[[],\"a\",\"numSubmissions\",\"n\",1.0],[[],\"a\",\"incorrectBeforeLast\",\"n\",0.0],[[],\"a\",\"justSubmitted\",\"n\",1.0],[[],\"a.mi\",\"expr\",\"m\",\"4\"],[[],\"a.mi\",\"valueChanged\",\"n\",-1.5],[[],\"a.mi\",\"immediateValueChanged\",\"n\",1.5],[[],\"t\",\"submitted\",\"t\",\"t3\"],[[],\"t\",\"numSubmissions\",\"n\",1.0],[[],\"t\",\"incorrectBeforeLast\",\"n\",0.0],[[],\"t\",\"justSubmitted\",\"n\",1.0],[[],\"t.ti\",\"value\",\"t\",\"t3\"]],\"v\":3}"
+                    "state": "{\"core\":\"0.7.27+07eadb03eb4ced29021cf9adb886b9fa61229662\",\"doc\":\"ae6261607299594d\",\"state\":[[[],\"a\",\"submitted\",\"m\",\"4\"],[[],\"a\",\"numSubmissions\",\"n\",1.0],[[],\"a\",\"incorrectBeforeLast\",\"n\",0.0],[[],\"a\",\"justSubmitted\",\"n\",1.0],[[],\"a.mi\",\"expr\",\"m\",\"4\"],[[],\"a.mi\",\"valueChanged\",\"n\",-1.5],[[],\"a.mi\",\"immediateValueChanged\",\"n\",1.5],[[],\"t\",\"submitted\",\"t\",\"t3\"],[[],\"t\",\"numSubmissions\",\"n\",1.0],[[],\"t\",\"incorrectBeforeLast\",\"n\",0.0],[[],\"t\",\"justSubmitted\",\"n\",1.0],[[],\"t.ti\",\"value\",\"t\",\"t3\"]],\"v\":3}"
                 },
                 {
                     "changeable": [
@@ -461,7 +461,7 @@
                         ["t.ti", "valueChanged"]
                     ],
                     "seed": 1,
-                    "state": "{\"core\":\"0.1.0+f25cfe00be908175bed1d9f69c3a2aae7db386a4.dirty\",\"doc\":\"ae6261607299594d\",\"state\":[[[],\"a\",\"submitted\",\"m\",\"x + 2\"],[[],\"a\",\"numSubmissions\",\"n\",1.0],[[],\"a\",\"incorrectBeforeLast\",\"n\",0.0],[[],\"a\",\"justSubmitted\",\"n\",1.0],[[],\"a.mi\",\"expr\",\"m\",\"x + 2\"],[[],\"a.mi\",\"immediateValueChanged\",\"n\",0.5],[[],\"t\",\"submitted\",\"t\",\"t-4\"],[[],\"t\",\"numSubmissions\",\"n\",1.0],[[],\"t\",\"incorrectBeforeLast\",\"n\",0.0],[[],\"t\",\"justSubmitted\",\"n\",1.0],[[],\"t.ti\",\"value\",\"t\",\"t-4\"],[[],\"t.ti\",\"valueChanged\",\"n\",4.0]],\"v\":3}"
+                    "state": "{\"core\":\"0.7.27+07eadb03eb4ced29021cf9adb886b9fa61229662\",\"doc\":\"ae6261607299594d\",\"state\":[[[],\"a\",\"submitted\",\"m\",\"x + 2\"],[[],\"a\",\"numSubmissions\",\"n\",1.0],[[],\"a\",\"incorrectBeforeLast\",\"n\",0.0],[[],\"a\",\"justSubmitted\",\"n\",1.0],[[],\"a.mi\",\"expr\",\"m\",\"x + 2\"],[[],\"a.mi\",\"immediateValueChanged\",\"n\",0.5],[[],\"t\",\"submitted\",\"t\",\"t-4\"],[[],\"t\",\"numSubmissions\",\"n\",1.0],[[],\"t\",\"incorrectBeforeLast\",\"n\",0.0],[[],\"t\",\"justSubmitted\",\"n\",1.0],[[],\"t.ti\",\"value\",\"t\",\"t-4\"],[[],\"t.ti\",\"valueChanged\",\"n\",4.0]],\"v\":3}"
                 },
                 {
                     "changeable": [
@@ -474,7 +474,7 @@
                         ["t.ti", "valueChanged"]
                     ],
                     "seed": 2,
-                    "state": "{\"core\":\"0.1.0+f25cfe00be908175bed1d9f69c3a2aae7db386a4.dirty\",\"doc\":\"ae6261607299594d\",\"state\":[[[],\"a\",\"submitted\",\"m\",{\"tree\":2.5}],[[],\"a\",\"numSubmissions\",\"n\",1.0],[[],\"a\",\"incorrectBeforeLast\",\"n\",0.0],[[],\"a\",\"justSubmitted\",\"n\",1.0],[[],\"a.mi\",\"expr\",\"m\",{\"tree\":2.5}],[[],\"a.mi\",\"valueChanged\",\"n\",-1.0],[[],\"a.mi\",\"immediateValueChanged\",\"n\",0.0],[[],\"t\",\"submitted\",\"t\",\"\"],[[],\"t\",\"numSubmissions\",\"n\",1.0],[[],\"t\",\"incorrectBeforeLast\",\"n\",0.0],[[],\"t\",\"justSubmitted\",\"n\",1.0],[[],\"t.ti\",\"valueChanged\",\"n\",-3.0]],\"v\":3}"
+                    "state": "{\"core\":\"0.7.27+07eadb03eb4ced29021cf9adb886b9fa61229662\",\"doc\":\"ae6261607299594d\",\"state\":[[[],\"a\",\"submitted\",\"m\",{\"tree\":2.5}],[[],\"a\",\"numSubmissions\",\"n\",1.0],[[],\"a\",\"incorrectBeforeLast\",\"n\",0.0],[[],\"a\",\"justSubmitted\",\"n\",1.0],[[],\"a.mi\",\"expr\",\"m\",{\"tree\":2.5}],[[],\"a.mi\",\"valueChanged\",\"n\",-1.0],[[],\"a.mi\",\"immediateValueChanged\",\"n\",0.0],[[],\"t\",\"submitted\",\"t\",\"\"],[[],\"t\",\"numSubmissions\",\"n\",1.0],[[],\"t\",\"incorrectBeforeLast\",\"n\",0.0],[[],\"t\",\"justSubmitted\",\"n\",1.0],[[],\"t.ti\",\"valueChanged\",\"n\",-3.0]],\"v\":3}"
                 }
             ],
             "source": "<answer name=\"a\"><mathInput name=\"mi\"/><award><math>x+1</math></award></answer>\n<answer name=\"t\" type=\"text\"><textInput name=\"ti\"/><award>yes</award></answer>"
@@ -539,7 +539,7 @@
                         ["n", "value"]
                     ],
                     "seed": 0,
-                    "state": "{\"core\":\"0.1.0+f25cfe00be908175bed1d9f69c3a2aae7db386a4.dirty\",\"doc\":\"3fd095e22d30b85d\",\"state\":[[[],\"n\",\"value\",\"n\",-3.5],[[[\"cc\",\"case#1\"]],\"cc[case#1].w\",\"value\",\"n\",4.0],[[[\"sel\",\"option#2\",1]],\"sel[option#2].v\",\"value\",\"n\",4.0]],\"v\":3}"
+                    "state": "{\"core\":\"0.7.27+07eadb03eb4ced29021cf9adb886b9fa61229662\",\"doc\":\"3fd095e22d30b85d\",\"state\":[[[],\"n\",\"value\",\"n\",-3.5],[[[\"cc\",\"case#1\"]],\"cc[case#1].w\",\"value\",\"n\",4.0],[[[\"sel\",\"option#2\",1]],\"sel[option#2].v\",\"value\",\"n\",4.0]],\"v\":3}"
                 },
                 {
                     "changeable": [
@@ -549,7 +549,7 @@
                         ["n", "value"]
                     ],
                     "seed": 1,
-                    "state": "{\"core\":\"0.1.0+f25cfe00be908175bed1d9f69c3a2aae7db386a4.dirty\",\"doc\":\"3fd095e22d30b85d\",\"state\":[[[],\"n\",\"value\",\"n\",2.5],[[[\"cc\",\"case#1\"]],\"cc[case#1].w\",\"value\",\"n\",1.0],[[[\"sel\",\"option#1\",1]],\"sel[option#1].v\",\"value\",\"n\",-0.5]],\"v\":3}"
+                    "state": "{\"core\":\"0.7.27+07eadb03eb4ced29021cf9adb886b9fa61229662\",\"doc\":\"3fd095e22d30b85d\",\"state\":[[[],\"n\",\"value\",\"n\",2.5],[[[\"cc\",\"case#1\"]],\"cc[case#1].w\",\"value\",\"n\",1.0],[[[\"sel\",\"option#1\",1]],\"sel[option#1].v\",\"value\",\"n\",-0.5]],\"v\":3}"
                 },
                 {
                     "changeable": [
@@ -559,7 +559,7 @@
                         ["n", "value"]
                     ],
                     "seed": 2,
-                    "state": "{\"core\":\"0.1.0+f25cfe00be908175bed1d9f69c3a2aae7db386a4.dirty\",\"doc\":\"3fd095e22d30b85d\",\"state\":[[[],\"n\",\"value\",\"n\",4.0],[[[\"cc\",\"pos\"]],\"cc[pos].w\",\"value\",\"n\",2.5],[[[\"cc\",\"case#1\"]],\"cc[case#1].w\",\"value\",\"n\",3.5],[[[\"sel\",\"option#2\",1]],\"sel[option#2].v\",\"value\",\"n\",2.0]],\"v\":3}"
+                    "state": "{\"core\":\"0.7.27+07eadb03eb4ced29021cf9adb886b9fa61229662\",\"doc\":\"3fd095e22d30b85d\",\"state\":[[[],\"n\",\"value\",\"n\",4.0],[[[\"cc\",\"pos\"]],\"cc[pos].w\",\"value\",\"n\",2.5],[[[\"cc\",\"case#1\"]],\"cc[case#1].w\",\"value\",\"n\",3.5],[[[\"sel\",\"option#2\",1]],\"sel[option#2].v\",\"value\",\"n\",2.0]],\"v\":3}"
                 }
             ],
             "source": "<numberInput name=\"n\" value=\"5\"/>\n<conditionalContent name=\"cc\">\n  <case name=\"pos\" condition=\"$n > 0\"><numberInput name=\"w\" value=\"1\"/></case>\n  <else><numberInput name=\"w\" value=\"2\"/></else>\n</conditionalContent>\n<select name=\"sel\"><option><numberInput name=\"v\" value=\"1\"/></option><option><numberInput name=\"v\" value=\"2\"/></option></select>"
@@ -660,7 +660,7 @@
                         ["n", "value"]
                     ],
                     "seed": 0,
-                    "state": "{\"core\":\"0.1.0+08dbe34f67464c2c0f55c4b8c869cd84bb56c841.dirty\",\"doc\":\"d33b5b232a2acbc5\",\"state\":[[[],\"b\",\"value\",\"n\",-3.5],[[],\"b\",\"valueChanged\",\"n\",-0.5],[[[\"cc\",\"case#3\"]],\"cc[case#3].w\",\"value\",\"n\",1.0]],\"v\":3}"
+                    "state": "{\"core\":\"0.7.27+07eadb03eb4ced29021cf9adb886b9fa61229662\",\"doc\":\"d33b5b232a2acbc5\",\"state\":[[[],\"b\",\"value\",\"n\",-3.5],[[],\"b\",\"valueChanged\",\"n\",-0.5],[[[\"cc\",\"case#3\"]],\"cc[case#3].w\",\"value\",\"n\",1.0]],\"v\":3}"
                 },
                 {
                     "changeable": [
@@ -672,7 +672,7 @@
                         ["n", "value"]
                     ],
                     "seed": 1,
-                    "state": "{\"core\":\"0.1.0+08dbe34f67464c2c0f55c4b8c869cd84bb56c841.dirty\",\"doc\":\"d33b5b232a2acbc5\",\"state\":[[[],\"n\",\"value\",\"n\",2.5],[[[\"cc\",\"case#2\"]],\"cc[case#2].w\",\"value\",\"n\",-4.0],[[[\"cc\",\"case#3\"]],\"cc[case#3].w\",\"value\",\"n\",-2.5]],\"v\":3}"
+                    "state": "{\"core\":\"0.7.27+07eadb03eb4ced29021cf9adb886b9fa61229662\",\"doc\":\"d33b5b232a2acbc5\",\"state\":[[[],\"n\",\"value\",\"n\",2.5],[[[\"cc\",\"case#2\"]],\"cc[case#2].w\",\"value\",\"n\",-4.0],[[[\"cc\",\"case#3\"]],\"cc[case#3].w\",\"value\",\"n\",-2.5]],\"v\":3}"
                 },
                 {
                     "changeable": [
@@ -684,7 +684,7 @@
                         ["n", "value"]
                     ],
                     "seed": 2,
-                    "state": "{\"core\":\"0.1.0+08dbe34f67464c2c0f55c4b8c869cd84bb56c841.dirty\",\"doc\":\"d33b5b232a2acbc5\",\"state\":[[[],\"n\",\"value\",\"n\",3.0],[[[\"cc\",\"case#1\"]],\"cc[case#1].w\",\"value\",\"n\",1.0],[[[\"cc\",\"case#2\"]],\"cc[case#2].w\",\"value\",\"n\",0.5]],\"v\":3}"
+                    "state": "{\"core\":\"0.7.27+07eadb03eb4ced29021cf9adb886b9fa61229662\",\"doc\":\"d33b5b232a2acbc5\",\"state\":[[[],\"n\",\"value\",\"n\",3.0],[[[\"cc\",\"case#1\"]],\"cc[case#1].w\",\"value\",\"n\",1.0],[[[\"cc\",\"case#2\"]],\"cc[case#2].w\",\"value\",\"n\",0.5]],\"v\":3}"
                 }
             ],
             "source": "<numberInput name=\"n\" value=\"5\"/>\n<conditionalContent name=\"cc\">\n  <case condition=\"$n > 0\"><number name=\"x\">1</number> <numberInput name=\"w\" value=\"10\"/></case>\n  <case condition=\"$n < 0\"><number name=\"x\">-1</number> <numberInput name=\"w\" value=\"20\"/></case>\n  <else><number name=\"x\">0</number> <numberInput name=\"w\" value=\"30\"/></else>\n</conditionalContent>\n<number name=\"sx\">$cc.x</number>\n<number name=\"sw\">$cc.w</number>\n<booleanInput name=\"b\" prefill=\"true\"/>\n<conditionalContent name=\"ct\">\n  <case condition=\"$b\"><text name=\"t\">dog</text></case>\n  <else><text name=\"t\">cat</text></else>\n</conditionalContent>\n<text name=\"copy\">$ct.t</text>\n<conditionalContent name=\"g\" condition=\"$b\"><p>Shown <number>$n</number></p></conditionalContent>\n<select name=\"s\" numToSelect=\"2\">\n  <option><number name=\"v\">1</number></option>\n  <option><number name=\"v\">2</number></option>\n  <option><number name=\"v\">3</number></option>\n  <option><number name=\"v\">4</number></option>\n</select>\n<number name=\"a\">$s[1].v</number>\n<number name=\"bb\">$s[2].v</number>\n<conditionalContent name=\"logic\">\n  <case condition=\"$n > 0 and $b or $n < -3\"><number name=\"k\">1</number></case>\n  <case condition=\"($n < 0 && not $b) || $n = 0\"><number name=\"k\">2</number></case>\n  <case condition=\"$n > 1 & $n < 9 | !$b\"><number name=\"k\">3</number></case>\n  <else><number name=\"k\">4</number></else>\n</conditionalContent>\n"
@@ -1010,7 +1010,7 @@
                         ["u", "throughY1"]
                     ],
                     "seed": 0,
-                    "state": "{\"core\":\"0.1.0+f25cfe00be908175bed1d9f69c3a2aae7db386a4.dirty\",\"doc\":\"7e39f186804acb7f\",\"state\":[[[],\"r\",\"immediateValueChanged\",\"n\",-4.0],[[],\"a\",\"x\",\"n\",-2.75],[[],\"a\",\"y\",\"n\",2.0],[[],\"b\",\"x\",\"n\",-0.25],[[],\"b\",\"y\",\"n\",7.0],[[],\"d\",\"x\",\"n\",-2.0],[[],\"on\",\"_x\",\"n\",-3.3890153896576347],[[],\"on\",\"_y\",\"n\",5.838820640424405],[[],\"rc\",\"centerX\",\"n\",-0.5]],\"v\":3}"
+                    "state": "{\"core\":\"0.7.27+07eadb03eb4ced29021cf9adb886b9fa61229662\",\"doc\":\"7e39f186804acb7f\",\"state\":[[[],\"r\",\"immediateValueChanged\",\"n\",-4.0],[[],\"a\",\"x\",\"n\",-2.75],[[],\"a\",\"y\",\"n\",2.0],[[],\"b\",\"x\",\"n\",-0.25],[[],\"b\",\"y\",\"n\",7.0],[[],\"d\",\"x\",\"n\",-2.0],[[],\"on\",\"_x\",\"n\",-3.3890153896576347],[[],\"on\",\"_y\",\"n\",5.838820640424405],[[],\"rc\",\"centerX\",\"n\",-0.5]],\"v\":3}"
                 },
                 {
                     "changeable": [
@@ -1085,7 +1085,7 @@
                         ["u", "throughY1"]
                     ],
                     "seed": 1,
-                    "state": "{\"core\":\"0.1.0+f25cfe00be908175bed1d9f69c3a2aae7db386a4.dirty\",\"doc\":\"7e39f186804acb7f\",\"state\":[[[],\"r\",\"valueChanged\",\"n\",-2.5],[[],\"p\",\"y\",\"n\",-0.5],[[],\"a\",\"x\",\"n\",-1.0],[[],\"a\",\"y\",\"n\",-4.0],[[],\"b\",\"x\",\"n\",-1.0],[[],\"b\",\"y\",\"n\",-4.0],[[],\"d\",\"x\",\"n\",2.5],[[],\"d\",\"y\",\"n\",4.5],[[],\"t2r\",\"_radius\",\"n\",0.0]],\"v\":3}"
+                    "state": "{\"core\":\"0.7.27+07eadb03eb4ced29021cf9adb886b9fa61229662\",\"doc\":\"7e39f186804acb7f\",\"state\":[[[],\"r\",\"valueChanged\",\"n\",-2.5],[[],\"p\",\"y\",\"n\",-0.5],[[],\"a\",\"x\",\"n\",-1.0],[[],\"a\",\"y\",\"n\",-4.0],[[],\"b\",\"x\",\"n\",-1.0],[[],\"b\",\"y\",\"n\",-4.0],[[],\"d\",\"x\",\"n\",2.5],[[],\"d\",\"y\",\"n\",4.5]],\"v\":3}"
                 },
                 {
                     "changeable": [
@@ -1160,7 +1160,7 @@
                         ["u", "throughY1"]
                     ],
                     "seed": 2,
-                    "state": "{\"core\":\"0.1.0+f25cfe00be908175bed1d9f69c3a2aae7db386a4.dirty\",\"doc\":\"7e39f186804acb7f\",\"state\":[[[],\"graph#1\",\"ymin\",\"n\",-0.5,-10.0],[[],\"graph#1\",\"ymax\",\"n\",-3.5,10.0],[[],\"e\",\"cx\",\"n\",3.0],[[],\"e\",\"cy\",\"n\",1.0],[[],\"a\",\"x\",\"n\",2.5],[[],\"a\",\"y\",\"n\",2.5],[[],\"b\",\"x\",\"n\",2.5],[[],\"b\",\"y\",\"n\",2.5],[[],\"rv\",\"cx\",\"n\",-1.5],[[],\"rc\",\"centerX\",\"n\",4.0]],\"v\":3}"
+                    "state": "{\"core\":\"0.7.27+07eadb03eb4ced29021cf9adb886b9fa61229662\",\"doc\":\"7e39f186804acb7f\",\"state\":[[[],\"graph#1\",\"ymin\",\"n\",-0.5,-10.0],[[],\"graph#1\",\"ymax\",\"n\",-3.5,10.0],[[],\"e\",\"cx\",\"n\",3.0],[[],\"e\",\"cy\",\"n\",1.0],[[],\"a\",\"x\",\"n\",2.5],[[],\"a\",\"y\",\"n\",2.5],[[],\"b\",\"x\",\"n\",2.5],[[],\"b\",\"y\",\"n\",2.5],[[],\"rv\",\"cx\",\"n\",-1.5],[[],\"rc\",\"centerX\",\"n\",4.0]],\"v\":3}"
                 }
             ],
             "source": "<mathInput name=\"r\" prefill=\"3\"/>\n<graph><point name=\"p\">(-3,5)</point><circle name=\"c\" center=\"$p\" radius=\"$r\"/>\n<circle name=\"e\"/>\n<point name=\"a\">(1,2)</point><point name=\"b\">(4,7)</point><point name=\"d\">(0,6)</point>\n<circle name=\"t\" through=\"$a $b $d\"/>\n<circle name=\"u\" center=\"$a\" through=\"$b\"/>\n<point name=\"on\" x=\"5\" y=\"5\"><constrainTo>$u</constrainTo></point>\n<circle name=\"rv\" radius=\"2\"/>\n<circle name=\"rc\" center=\"(1,1)\" radius=\"-3\"/>\n<circle name=\"t1\" through=\"$a\"/>\n<circle name=\"t1r\" through=\"$a\" radius=\"$r\"/>\n<circle name=\"t2\" through=\"$a $b\"/>\n<circle name=\"t2r\" through=\"$a $b\" radius=\"4\"/>\n<circle name=\"over\" center=\"$p\" radius=\"1\" through=\"$a\"/>\n</graph>\n<point name=\"cc\" extend=\"$c.center\"/>\n"
@@ -1291,7 +1291,7 @@
                         ["graph#1", "ymin"]
                     ],
                     "seed": 0,
-                    "state": "{\"core\":\"0.1.0+f25cfe00be908175bed1d9f69c3a2aae7db386a4.dirty\",\"doc\":\"b2eb987f46e58736\",\"state\":[[[],\"graph#1\",\"xmin\",\"n\",1.0,-10.0],[[],\"graph#1\",\"xmax\",\"n\",-2.5,10.0],[[],\"c\",\"cx\",\"n\",-1.0]],\"v\":3}"
+                    "state": "{\"core\":\"0.7.27+07eadb03eb4ced29021cf9adb886b9fa61229662\",\"doc\":\"b2eb987f46e58736\",\"state\":[[[],\"graph#1\",\"xmin\",\"n\",1.0,-10.0],[[],\"graph#1\",\"xmax\",\"n\",-2.5,10.0],[[],\"c\",\"cx\",\"n\",-1.0]],\"v\":3}"
                 },
                 {
                     "changeable": [
@@ -1308,7 +1308,7 @@
                         ["graph#1", "ymin"]
                     ],
                     "seed": 1,
-                    "state": "{\"core\":\"0.1.0+f25cfe00be908175bed1d9f69c3a2aae7db386a4.dirty\",\"doc\":\"b2eb987f46e58736\",\"state\":[[[],\"A\",\"x\",\"n\",4.0],[[],\"graph#1\",\"xmax\",\"n\",-2.5,10.0],[[],\"graph#1\",\"ymin\",\"n\",-3.0,-10.0]],\"v\":3}"
+                    "state": "{\"core\":\"0.7.27+07eadb03eb4ced29021cf9adb886b9fa61229662\",\"doc\":\"b2eb987f46e58736\",\"state\":[[[],\"A\",\"x\",\"n\",4.0],[[],\"graph#1\",\"xmax\",\"n\",-2.5,10.0],[[],\"graph#1\",\"ymin\",\"n\",-3.0,-10.0]],\"v\":3}"
                 },
                 {
                     "changeable": [
@@ -1325,7 +1325,7 @@
                         ["graph#1", "ymin"]
                     ],
                     "seed": 2,
-                    "state": "{\"core\":\"0.1.0+f25cfe00be908175bed1d9f69c3a2aae7db386a4.dirty\",\"doc\":\"b2eb987f46e58736\",\"state\":[[[],\"A\",\"x\",\"n\",0.0],[[],\"graph#1\",\"ymax\",\"n\",1.0,10.0],[[],\"c\",\"cx\",\"n\",-4.0]],\"v\":3}"
+                    "state": "{\"core\":\"0.7.27+07eadb03eb4ced29021cf9adb886b9fa61229662\",\"doc\":\"b2eb987f46e58736\",\"state\":[[[],\"A\",\"x\",\"n\",0.0],[[],\"graph#1\",\"ymax\",\"n\",1.0,10.0],[[],\"c\",\"cx\",\"n\",-4.0]],\"v\":3}"
                 }
             ],
             "source": "<booleanInput name=\"b\" prefill=\"true\"/>\n<point name=\"A\" x=\"1\" y=\"2\"/>\n<point name=\"P\" x=\"$A.x\" y=\"3\" fixed=\"$b\"/>\n<numberInput name=\"n\" value=\"3\" fixed=\"$b\"/>\n<number name=\"twice\">2 * $n</number>\n<point name=\"Q\" x=\"4\" y=\"5\" fixed/>\n<point name=\"R\" extend=\"$A\" fixed/>\n<point name=\"S\" x=\"$A.x\" y=\"6\" fixed/>\n<numberInput name=\"m\" extend=\"$n\" fixed=\"true\"/>\n<graph><circle name=\"c\" radius=\"2\"/><circle name=\"d\" extend=\"$c\" fixed=\"true\"/></graph>\n"
@@ -1485,7 +1485,7 @@
                         ["m", "valueChanged"]
                     ],
                     "seed": 0,
-                    "state": "{\"core\":\"0.1.0+f25cfe00be908175bed1d9f69c3a2aae7db386a4.dirty\",\"doc\":\"ba760875f224f9e6\",\"state\":[[[],\"m\",\"expr\",\"m\",{\"tree\":0.35355339059327373}],[[],\"g\",\"xmin\",\"n\",-3.5,-10.0],[[],\"g\",\"ymin\",\"n\",1.5,-10.0],[[],\"g.l2\",\"_DIST\",\"n\",2.1213203435596424],[[],\"g.c\",\"_x\",\"n\",1.3222640114462232],[[],\"g.c\",\"_y\",\"n\",2.5371066857437055]],\"v\":3}"
+                    "state": "{\"core\":\"0.7.27+07eadb03eb4ced29021cf9adb886b9fa61229662\",\"doc\":\"ba760875f224f9e6\",\"state\":[[[],\"m\",\"expr\",\"m\",{\"tree\":0.35355339059327373}],[[],\"g\",\"xmin\",\"n\",-3.5,-10.0],[[],\"g\",\"ymin\",\"n\",1.5,-10.0],[[],\"g.l2\",\"_DIST\",\"n\",2.1213203435596424],[[],\"g.c\",\"_x\",\"n\",1.3222640114462232],[[],\"g.c\",\"_y\",\"n\",2.5371066857437055]],\"v\":3}"
                 },
                 {
                     "changeable": [
@@ -1520,7 +1520,7 @@
                         ["m", "valueChanged"]
                     ],
                     "seed": 1,
-                    "state": "{\"core\":\"0.1.0+f25cfe00be908175bed1d9f69c3a2aae7db386a4.dirty\",\"doc\":\"ba760875f224f9e6\",\"state\":[[[],\"m\",\"expr\",\"m\",{\"tree\":1.5}],[[],\"m\",\"immediateValueChanged\",\"n\",-3.5],[[],\"g.a\",\"x\",\"n\",3.5]],\"v\":3}"
+                    "state": "{\"core\":\"0.7.27+07eadb03eb4ced29021cf9adb886b9fa61229662\",\"doc\":\"ba760875f224f9e6\",\"state\":[[[],\"m\",\"expr\",\"m\",{\"tree\":1.5}],[[],\"m\",\"immediateValueChanged\",\"n\",-3.5],[[],\"g.a\",\"x\",\"n\",3.5]],\"v\":3}"
                 },
                 {
                     "changeable": [
@@ -1555,7 +1555,7 @@
                         ["m", "valueChanged"]
                     ],
                     "seed": 2,
-                    "state": "{\"core\":\"0.1.0+f25cfe00be908175bed1d9f69c3a2aae7db386a4.dirty\",\"doc\":\"ba760875f224f9e6\",\"state\":[[[],\"m\",\"expr\",\"m\",{\"tree\":-2.692582403567252}],[[],\"g\",\"xmin\",\"n\",2.0,-10.0],[[],\"g\",\"ymax\",\"n\",-3.5,10.0],[[],\"g.a\",\"x\",\"n\",-2.0],[[],\"g.b\",\"x\",\"n\",1.0],[[],\"g.l2\",\"_DIST\",\"n\",1.0667385033281394],[[],\"g.ls\",\"y2\",\"n\",0.5]],\"v\":3}"
+                    "state": "{\"core\":\"0.7.27+07eadb03eb4ced29021cf9adb886b9fa61229662\",\"doc\":\"ba760875f224f9e6\",\"state\":[[[],\"m\",\"expr\",\"m\",{\"tree\":-2.692582403567252}],[[],\"g\",\"xmin\",\"n\",2.0,-10.0],[[],\"g\",\"ymax\",\"n\",-3.5,10.0],[[],\"g.a\",\"x\",\"n\",-2.0],[[],\"g.b\",\"x\",\"n\",1.0],[[],\"g.l2\",\"_DIST\",\"n\",1.0667385033281394],[[],\"g.ls\",\"y2\",\"n\",0.5]],\"v\":3}"
                 }
             ],
             "source": "<mathInput name=\"m\" prefill=\"1\"/>\n<graph name=\"g\"><point name=\"a\">(1,2)</point><point name=\"b\">(4,7)</point>\n<line name=\"l\" through=\"$a $b\"/><list type=\"point\" extend=\"$l.points\" name=\"Ps\"/>\n<line name=\"l2\" through=\"$a\" slope=\"$m\"/>\n<lineSegment name=\"ls\" endpoints=\"$a (3,-1)\"/>\n<point name=\"c\" x=\"2\" y=\"0\"><constrainTo>$l</constrainTo></point>\n</graph>\n"
@@ -1646,7 +1646,7 @@
                         ["stored", "value"]
                     ],
                     "seed": 0,
-                    "state": "{\"core\":\"0.1.0+f25cfe00be908175bed1d9f69c3a2aae7db386a4.dirty\",\"doc\":\"3b123bc2f85f62b1\",\"state\":[[[],\"n\",\"value\",\"n\",0.0],[[],\"numValues\",\"value\",\"n\",0.5],[[],\"graph#1\",\"xmin\",\"n\",2.5,-10.0]],\"v\":3}"
+                    "state": "{\"core\":\"0.7.27+07eadb03eb4ced29021cf9adb886b9fa61229662\",\"doc\":\"3b123bc2f85f62b1\",\"state\":[[[],\"n\",\"value\",\"n\",0.0],[[],\"numValues\",\"value\",\"n\",0.5],[[],\"graph#1\",\"xmin\",\"n\",2.5,-10.0]],\"v\":3}"
                 },
                 {
                     "changeable": [
@@ -1662,7 +1662,7 @@
                         ["stored", "value"]
                     ],
                     "seed": 1,
-                    "state": "{\"core\":\"0.1.0+f25cfe00be908175bed1d9f69c3a2aae7db386a4.dirty\",\"doc\":\"3b123bc2f85f62b1\",\"state\":[[[],\"n\",\"value\",\"n\",1.5],[[],\"numValues\",\"value\",\"n\",1.5],[[],\"stored\",\"value\",\"n\",3.5],[[],\"graph#1\",\"ymin\",\"n\",0.0,-10.0]],\"v\":3}"
+                    "state": "{\"core\":\"0.7.27+07eadb03eb4ced29021cf9adb886b9fa61229662\",\"doc\":\"3b123bc2f85f62b1\",\"state\":[[[],\"n\",\"value\",\"n\",1.5],[[],\"numValues\",\"value\",\"n\",1.5],[[],\"stored\",\"value\",\"n\",3.5],[[],\"graph#1\",\"ymin\",\"n\",0.0,-10.0]],\"v\":3}"
                 },
                 {
                     "changeable": [
@@ -1677,7 +1677,7 @@
                         ["stored", "value"]
                     ],
                     "seed": 2,
-                    "state": "{\"core\":\"0.1.0+f25cfe00be908175bed1d9f69c3a2aae7db386a4.dirty\",\"doc\":\"3b123bc2f85f62b1\",\"state\":[[[],\"n\",\"value\",\"n\",0.0],[[],\"numValues\",\"value\",\"n\",0.5],[[],\"fixAxes\",\"value\",\"n\",2.0],[[],\"graph#1\",\"ymin\",\"n\",-3.5,-10.0],[[],\"graph#1\",\"ymax\",\"n\",-3.5,10.0]],\"v\":3}"
+                    "state": "{\"core\":\"0.7.27+07eadb03eb4ced29021cf9adb886b9fa61229662\",\"doc\":\"3b123bc2f85f62b1\",\"state\":[[[],\"n\",\"value\",\"n\",0.0],[[],\"numValues\",\"value\",\"n\",0.5],[[],\"fixAxes\",\"value\",\"n\",2.0],[[],\"graph#1\",\"ymin\",\"n\",-3.5,-10.0],[[],\"graph#1\",\"ymax\",\"n\",-3.5,10.0]],\"v\":3}"
                 }
             ],
             "source": "<numberInput name=\"n\" value=\"1\"/><number name=\"a\">$n + 1</number><number name=\"b\">2 * $a</number><number name=\"c\">-$b</number><number name=\"d\">clamp($c, -9, 9)</number><number name=\"e\">round($d)</number><number name=\"f\">$e + $n</number><number name=\"g\">$f / $b</number><number name=\"h\">max($g, $n)</number><number name=\"i\">$h + $a</number>\n<numberInput name=\"numValues\" value=\"5\"/><numberInput name=\"stored\" value=\"2\"/>\n<number name=\"zeroBased\">$stored - 1</number><number name=\"quotient\">$zeroBased / $numValues</number><number name=\"laps\">floor($quotient)</number><number name=\"multiple\">$laps * $numValues</number><number name=\"index\">$stored - $multiple</number>\n<number name=\"upper\">min($stored, $numValues)</number><number name=\"w\">$numValues - $n</number>\n<numberInput name=\"fixAxes\" value=\"0\"/><number name=\"xMin\" fixed=\"$fixAxes\">$n</number>\n<graph><point name=\"p\" x=\"$i\" y=\"$e\"/><point name=\"q\" x=\"$index\" y=\"$xMin\"/></graph>\n"
@@ -1948,7 +1948,7 @@
                         ["q", "y3"]
                     ],
                     "seed": 0,
-                    "state": "{\"core\":\"0.1.0+f25cfe00be908175bed1d9f69c3a2aae7db386a4.dirty\",\"doc\":\"f78e7ff26b944dd1\",\"state\":[[[],\"g1\",\"ymax\",\"n\",-1.5,10.0],[[],\"g1.p1\",\"x\",\"n\",0.3754937486159733],[[],\"g1.p1\",\"y\",\"n\",7.428317055268544],[[],\"g1.p2\",\"x\",\"n\",-0.8451321063618917],[[],\"g1.p2\",\"y\",\"n\",-3.131515922679524],[[],\"g1.p3\",\"x\",\"n\",7.3302224572108035],[[],\"g1.p3\",\"y\",\"n\",6.150917904710313],[[],\"g1.p4\",\"x\",\"n\",-3.5],[[],\"g1.p4\",\"y\",\"n\",1.552280962700667],[[],\"graph#1\",\"xmax\",\"n\",1.5,10.0],[[],\"graph#1\",\"ymin\",\"n\",0.5,-10.0],[[],\"q\",\"x1\",\"n\",0.5],[[],\"q\",\"y1\",\"n\",-1.0],[[],\"q\",\"x2\",\"n\",2.5],[[],\"q\",\"y2\",\"n\",4.0],[[],\"q\",\"x3\",\"n\",-5.5],[[],\"q\",\"y3\",\"n\",3.5]],\"v\":3}"
+                    "state": "{\"core\":\"0.7.27+07eadb03eb4ced29021cf9adb886b9fa61229662\",\"doc\":\"f78e7ff26b944dd1\",\"state\":[[[],\"g1\",\"ymax\",\"n\",-1.5,10.0],[[],\"g1.p1\",\"x\",\"n\",0.3754937486159733],[[],\"g1.p1\",\"y\",\"n\",7.428317055268544],[[],\"g1.p2\",\"x\",\"n\",-0.8451321063618917],[[],\"g1.p2\",\"y\",\"n\",-3.131515922679524],[[],\"g1.p3\",\"x\",\"n\",7.3302224572108035],[[],\"g1.p3\",\"y\",\"n\",6.150917904710313],[[],\"g1.p4\",\"x\",\"n\",-3.5],[[],\"g1.p4\",\"y\",\"n\",1.552280962700667],[[],\"graph#1\",\"xmax\",\"n\",1.5,10.0],[[],\"graph#1\",\"ymin\",\"n\",0.5,-10.0],[[],\"q\",\"x1\",\"n\",0.5],[[],\"q\",\"y1\",\"n\",-1.0],[[],\"q\",\"x2\",\"n\",2.5],[[],\"q\",\"y2\",\"n\",4.0],[[],\"q\",\"x3\",\"n\",-5.5],[[],\"q\",\"y3\",\"n\",3.5]],\"v\":3}"
                 },
                 {
                     "changeable": [
@@ -2014,7 +2014,7 @@
                         ["q", "y3"]
                     ],
                     "seed": 1,
-                    "state": "{\"core\":\"0.1.0+f25cfe00be908175bed1d9f69c3a2aae7db386a4.dirty\",\"doc\":\"f78e7ff26b944dd1\",\"state\":[[[],\"g1\",\"xmin\",\"n\",-0.5,-10.0],[[],\"g1.p1\",\"x\",\"n\",-0.8928389070830226],[[],\"g1.p1\",\"y\",\"n\",-1.0518095799078147],[[],\"g1.p2\",\"x\",\"n\",5.891776327152618],[[],\"g1.p2\",\"y\",\"n\",7.131649109630345],[[],\"g1.p3\",\"x\",\"n\",-6.0241338234032344],[[],\"g1.p3\",\"y\",\"n\",3.8133535706706283],[[],\"g1.p4\",\"x\",\"n\",5.025196403333639],[[],\"g1.p4\",\"y\",\"n\",2.106806899606842],[[],\"graph#1\",\"xmin\",\"n\",2.0,-10.0],[[],\"q\",\"y1\",\"n\",-1.5],[[],\"q\",\"y2\",\"n\",-3.5],[[],\"q\",\"y3\",\"n\",3.5]],\"v\":3}"
+                    "state": "{\"core\":\"0.7.27+07eadb03eb4ced29021cf9adb886b9fa61229662\",\"doc\":\"f78e7ff26b944dd1\",\"state\":[[[],\"g1\",\"xmin\",\"n\",-0.5,-10.0],[[],\"g1.p1\",\"x\",\"n\",-0.8928389070830226],[[],\"g1.p1\",\"y\",\"n\",-1.0518095799078147],[[],\"g1.p2\",\"x\",\"n\",5.891776327152618],[[],\"g1.p2\",\"y\",\"n\",7.131649109630345],[[],\"g1.p3\",\"x\",\"n\",-6.0241338234032344],[[],\"g1.p3\",\"y\",\"n\",3.8133535706706283],[[],\"g1.p4\",\"x\",\"n\",5.025196403333639],[[],\"g1.p4\",\"y\",\"n\",2.106806899606842],[[],\"graph#1\",\"xmin\",\"n\",2.0,-10.0],[[],\"q\",\"y1\",\"n\",-1.5],[[],\"q\",\"y2\",\"n\",-3.5],[[],\"q\",\"y3\",\"n\",3.5]],\"v\":3}"
                 },
                 {
                     "changeable": [
@@ -2080,7 +2080,7 @@
                         ["q", "y3"]
                     ],
                     "seed": 2,
-                    "state": "{\"core\":\"0.1.0+f25cfe00be908175bed1d9f69c3a2aae7db386a4.dirty\",\"doc\":\"f78e7ff26b944dd1\",\"state\":[[[],\"g1\",\"xmax\",\"n\",1.0,10.0],[[],\"g1.p1\",\"x\",\"n\",-1.9119981076001422],[[],\"g1.p1\",\"y\",\"n\",-1.4854497582395942],[[],\"g1.p2\",\"x\",\"n\",8.717382186206631],[[],\"g1.p2\",\"y\",\"n\",-1.6130215797058018],[[],\"g1.p3\",\"x\",\"n\",2.825338495346286],[[],\"g1.p3\",\"y\",\"n\",9.135644437293369],[[],\"g1.p4\",\"x\",\"n\",0.369277426047228],[[],\"g1.p4\",\"y\",\"n\",0.46282690065202825],[[],\"g2\",\"xmax\",\"n\",0.0,10.0],[[],\"q\",\"x2\",\"n\",-2.5]],\"v\":3}"
+                    "state": "{\"core\":\"0.7.27+07eadb03eb4ced29021cf9adb886b9fa61229662\",\"doc\":\"f78e7ff26b944dd1\",\"state\":[[[],\"g1\",\"xmax\",\"n\",1.0,10.0],[[],\"g1.p1\",\"x\",\"n\",-1.9119981076001422],[[],\"g1.p1\",\"y\",\"n\",-1.4854497582395942],[[],\"g1.p2\",\"x\",\"n\",8.717382186206631],[[],\"g1.p2\",\"y\",\"n\",-1.6130215797058018],[[],\"g1.p3\",\"x\",\"n\",2.825338495346286],[[],\"g1.p3\",\"y\",\"n\",9.135644437293369],[[],\"g1.p4\",\"x\",\"n\",0.369277426047228],[[],\"g1.p4\",\"y\",\"n\",0.46282690065202825],[[],\"g2\",\"xmax\",\"n\",0.0,10.0],[[],\"q\",\"x2\",\"n\",-2.5]],\"v\":3}"
                 }
             ],
             "source": "<graph name=\"g1\">\n  <point name=\"p1\">(3,7)</point><point name=\"p2\">(-4,-1)</point><point name=\"p3\">(8,2)</point><point name=\"p4\">(-3,4)</point>\n  <polygon vertices=\"$p1 $p2 $p3 $p4\" name=\"pg\" rigid/>\n</graph>\n<graph name=\"g2\"><polygon extend=\"$g1.pg\" name=\"pg\"/><list type=\"point\" extend=\"$pg.vertices\" name=\"vs\"/></graph>\n<graph extend=\"$g2\" name=\"g3\"/>\n<graph><polygon name=\"q\" vertices=\"(1,2) (3,4) (-5,6) ($q.vertex3[1]+$q.vertex2[1]-$q.vertex1[1], $q.vertex3[2]+$q.vertex2[2]-$q.vertex1[2])\"/></graph>\n"
@@ -2178,7 +2178,7 @@
                         ["n", "value"]
                     ],
                     "seed": 0,
-                    "state": "{\"core\":\"0.1.0+f25cfe00be908175bed1d9f69c3a2aae7db386a4.dirty\",\"doc\":\"b86d2d3eb641647a\",\"state\":[[[],\"g\",\"xmin\",\"n\",-1.5,-10.0],[[],\"g\",\"ymax\",\"n\",-0.5,10.0],[[],\"g2\",\"ymax\",\"n\",1.0,10.0],[[[\"g.r\",2]],\"g.r[*].h\",\"anchorX\",\"n\",-2.5]],\"v\":3}"
+                    "state": "{\"core\":\"0.7.27+07eadb03eb4ced29021cf9adb886b9fa61229662\",\"doc\":\"b86d2d3eb641647a\",\"state\":[[[],\"g\",\"xmin\",\"n\",-1.5,-10.0],[[],\"g\",\"ymax\",\"n\",-0.5,10.0],[[],\"g2\",\"ymax\",\"n\",1.0,10.0],[[[\"g.r\",2]],\"g.r[*].h\",\"anchorX\",\"n\",-2.5]],\"v\":3}"
                 },
                 {
                     "changeable": [
@@ -2199,7 +2199,7 @@
                         ["n", "value"]
                     ],
                     "seed": 1,
-                    "state": "{\"core\":\"0.1.0+f25cfe00be908175bed1d9f69c3a2aae7db386a4.dirty\",\"doc\":\"b86d2d3eb641647a\",\"state\":[[[],\"g\",\"ymin\",\"n\",3.0,-10.0],[[],\"g2\",\"xmax\",\"n\",0.0,10.0],[[[\"g.r\",3]],\"g.r[*].h\",\"anchorX\",\"n\",-1.5],[[[\"g.r\",3]],\"g.r[*].h\",\"anchorY\",\"n\",-2.5]],\"v\":3}"
+                    "state": "{\"core\":\"0.7.27+07eadb03eb4ced29021cf9adb886b9fa61229662\",\"doc\":\"b86d2d3eb641647a\",\"state\":[[[],\"g\",\"ymin\",\"n\",3.0,-10.0],[[],\"g2\",\"xmax\",\"n\",0.0,10.0],[[[\"g.r\",3]],\"g.r[*].h\",\"anchorX\",\"n\",-1.5],[[[\"g.r\",3]],\"g.r[*].h\",\"anchorY\",\"n\",-2.5]],\"v\":3}"
                 },
                 {
                     "changeable": [
@@ -2220,7 +2220,7 @@
                         ["n", "value"]
                     ],
                     "seed": 2,
-                    "state": "{\"core\":\"0.1.0+f25cfe00be908175bed1d9f69c3a2aae7db386a4.dirty\",\"doc\":\"b86d2d3eb641647a\",\"state\":[[[],\"g\",\"ymax\",\"n\",-3.0,10.0],[[[\"g.r\",1]],\"g.r[*].h\",\"anchorY\",\"n\",-2.0],[[[\"g.r\",3]],\"g.r[*].h\",\"anchorX\",\"n\",-3.5]],\"v\":3}"
+                    "state": "{\"core\":\"0.7.27+07eadb03eb4ced29021cf9adb886b9fa61229662\",\"doc\":\"b86d2d3eb641647a\",\"state\":[[[],\"g\",\"ymax\",\"n\",-3.0,10.0],[[[\"g.r\",1]],\"g.r[*].h\",\"anchorY\",\"n\",-2.0],[[[\"g.r\",3]],\"g.r[*].h\",\"anchorX\",\"n\",-3.5]],\"v\":3}"
                 }
             ],
             "source": "<numberInput name=\"n\" value=\"3\"/>\n<graph name=\"g\">\n<repeatForSequence name=\"r\" from=\"1\" step=\"2\" length=\"$n\" maxNumber=\"50\" valueName=\"v\" indexName=\"i\">\n<number name=\"h\">0.5 * $v</number>\n<point name=\"p\" x=\"$v\" y=\"$h\"/>\n<repeatForSequence name=\"inner\" length=\"$i\" maxNumber=\"50\" indexName=\"j\"><point name=\"q\" x=\"$j\" y=\"$i\"/></repeatForSequence>\n</repeatForSequence>\n</graph>\n<graph name=\"g2\"><collect name=\"c\" componentType=\"point\" from=\"$g\"/></graph>\n<number name=\"second\">$r[2].p.x</number>\n<setup><number name=\"hidden\">7</number></setup>\n<p>Value <number>$hidden</number> and <text>words</text></p>\n"
@@ -2507,7 +2507,7 @@
                         ["sec1.sub.m4", "valueChanged"]
                     ],
                     "seed": 0,
-                    "state": "{\"core\":\"0.1.0+f25cfe00be908175bed1d9f69c3a2aae7db386a4.dirty\",\"doc\":\"fc04fee1c3a60f65\",\"state\":[[[],\"m1\",\"valueChanged\",\"n\",-2.5],[[],\"m1\",\"immediateValueChanged\",\"n\",0.0],[[],\"a1\",\"submitted\",\"m\",null],[[],\"a1\",\"numSubmissions\",\"n\",1.0],[[],\"a1\",\"incorrectBeforeLast\",\"n\",0.0],[[],\"a1\",\"justSubmitted\",\"n\",1.0],[[],\"m2\",\"expr\",\"m\",{\"tree\":-1.5}],[[],\"a2\",\"submitted\",\"m\",{\"tree\":-1.5}],[[],\"a2\",\"numSubmissions\",\"n\",1.0],[[],\"a2\",\"incorrectBeforeLast\",\"n\",0.0],[[],\"a2\",\"justSubmitted\",\"n\",1.0],[[],\"sec1.a3\",\"submitted\",\"m\",null],[[],\"sec1.a3\",\"numSubmissions\",\"n\",1.0],[[],\"sec1.a3\",\"incorrectBeforeLast\",\"n\",0.0],[[],\"sec1.a3\",\"justSubmitted\",\"n\",1.0],[[],\"sec1.sub.m4\",\"valueChanged\",\"n\",4.0],[[],\"sec1.sub.a4\",\"submitted\",\"m\",null],[[],\"sec1.sub.a4\",\"numSubmissions\",\"n\",1.0],[[],\"sec1.sub.a4\",\"incorrectBeforeLast\",\"n\",0.0],[[],\"sec1.sub.a4\",\"justSubmitted\",\"n\",1.0],[[],\"pr.m5\",\"expr\",\"m\",\"x + 2\"],[[],\"pr.a5\",\"submitted\",\"m\",\"x + 2\"],[[],\"pr.a5\",\"numSubmissions\",\"n\",1.0],[[],\"pr.a5\",\"incorrectBeforeLast\",\"n\",0.0],[[],\"pr.a5\",\"justSubmitted\",\"n\",1.0],[[],\"eg\",\"openState\",\"n\",-4.0],[[[\"cc\",\"case#1\"]],\"cc[case#1].a6\",\"submitted\",\"m\",null],[[[\"cc\",\"case#1\"]],\"cc[case#1].a6\",\"numSubmissions\",\"n\",1.0],[[[\"cc\",\"case#1\"]],\"cc[case#1].a6\",\"incorrectBeforeLast\",\"n\",0.0],[[[\"cc\",\"case#1\"]],\"cc[case#1].a6\",\"justSubmitted\",\"n\",1.0]],\"v\":3}"
+                    "state": "{\"core\":\"0.7.27+07eadb03eb4ced29021cf9adb886b9fa61229662\",\"doc\":\"fc04fee1c3a60f65\",\"state\":[[[],\"m1\",\"valueChanged\",\"n\",-2.5],[[],\"m1\",\"immediateValueChanged\",\"n\",0.0],[[],\"a1\",\"submitted\",\"m\",null],[[],\"a1\",\"numSubmissions\",\"n\",1.0],[[],\"a1\",\"incorrectBeforeLast\",\"n\",0.0],[[],\"a1\",\"justSubmitted\",\"n\",1.0],[[],\"m2\",\"expr\",\"m\",{\"tree\":-1.5}],[[],\"a2\",\"submitted\",\"m\",{\"tree\":-1.5}],[[],\"a2\",\"numSubmissions\",\"n\",1.0],[[],\"a2\",\"incorrectBeforeLast\",\"n\",0.0],[[],\"a2\",\"justSubmitted\",\"n\",1.0],[[],\"sec1.a3\",\"submitted\",\"m\",null],[[],\"sec1.a3\",\"numSubmissions\",\"n\",1.0],[[],\"sec1.a3\",\"incorrectBeforeLast\",\"n\",0.0],[[],\"sec1.a3\",\"justSubmitted\",\"n\",1.0],[[],\"sec1.sub.m4\",\"valueChanged\",\"n\",4.0],[[],\"sec1.sub.a4\",\"submitted\",\"m\",null],[[],\"sec1.sub.a4\",\"numSubmissions\",\"n\",1.0],[[],\"sec1.sub.a4\",\"incorrectBeforeLast\",\"n\",0.0],[[],\"sec1.sub.a4\",\"justSubmitted\",\"n\",1.0],[[],\"pr.m5\",\"expr\",\"m\",\"x + 2\"],[[],\"pr.a5\",\"submitted\",\"m\",\"x + 2\"],[[],\"pr.a5\",\"numSubmissions\",\"n\",1.0],[[],\"pr.a5\",\"incorrectBeforeLast\",\"n\",0.0],[[],\"pr.a5\",\"justSubmitted\",\"n\",1.0],[[],\"eg\",\"openState\",\"n\",-4.0],[[[\"cc\",\"case#1\"]],\"cc[case#1].a6\",\"submitted\",\"m\",null],[[[\"cc\",\"case#1\"]],\"cc[case#1].a6\",\"numSubmissions\",\"n\",1.0],[[[\"cc\",\"case#1\"]],\"cc[case#1].a6\",\"incorrectBeforeLast\",\"n\",0.0],[[[\"cc\",\"case#1\"]],\"cc[case#1].a6\",\"justSubmitted\",\"n\",1.0]],\"v\":3}"
                 },
                 {
                     "changeable": [
@@ -2549,7 +2549,7 @@
                         ["sec1.sub.m4", "valueChanged"]
                     ],
                     "seed": 1,
-                    "state": "{\"core\":\"0.1.0+f25cfe00be908175bed1d9f69c3a2aae7db386a4.dirty\",\"doc\":\"fc04fee1c3a60f65\",\"state\":[[[],\"m1\",\"valueChanged\",\"n\",-3.5],[[],\"m1\",\"immediateValueChanged\",\"n\",0.0],[[],\"a1\",\"submitted\",\"m\",null],[[],\"a1\",\"numSubmissions\",\"n\",1.0],[[],\"a1\",\"incorrectBeforeLast\",\"n\",0.0],[[],\"a1\",\"justSubmitted\",\"n\",1.0],[[],\"m2\",\"expr\",\"m\",\"-4\"],[[],\"m2\",\"immediateValueChanged\",\"n\",3.5],[[],\"a2\",\"submitted\",\"m\",\"-4\"],[[],\"a2\",\"numSubmissions\",\"n\",1.0],[[],\"a2\",\"incorrectBeforeLast\",\"n\",0.0],[[],\"a2\",\"justSubmitted\",\"n\",1.0],[[],\"sec1.m3\",\"expr\",\"m\",{\"tree\":1.5}],[[],\"sec1.a3\",\"submitted\",\"m\",{\"tree\":1.5}],[[],\"sec1.a3\",\"numSubmissions\",\"n\",1.0],[[],\"sec1.a3\",\"incorrectBeforeLast\",\"n\",0.0],[[],\"sec1.a3\",\"justSubmitted\",\"n\",1.0],[[],\"sec1.sub.a4\",\"submitted\",\"m\",null],[[],\"sec1.sub.a4\",\"numSubmissions\",\"n\",1.0],[[],\"sec1.sub.a4\",\"incorrectBeforeLast\",\"n\",0.0],[[],\"sec1.sub.a4\",\"justSubmitted\",\"n\",1.0],[[],\"pr\",\"openState\",\"n\",1.5],[[],\"pr.m5\",\"expr\",\"m\",\"-3\"],[[],\"pr.a5\",\"submitted\",\"m\",\"-3\"],[[],\"pr.a5\",\"numSubmissions\",\"n\",1.0],[[],\"pr.a5\",\"incorrectBeforeLast\",\"n\",0.0],[[],\"pr.a5\",\"justSubmitted\",\"n\",1.0],[[[\"cc\",\"case#1\"]],\"cc[case#1].m6\",\"expr\",\"m\",\"-2\"],[[[\"cc\",\"case#1\"]],\"cc[case#1].a6\",\"submitted\",\"m\",\"-2\"],[[[\"cc\",\"case#1\"]],\"cc[case#1].a6\",\"numSubmissions\",\"n\",1.0],[[[\"cc\",\"case#1\"]],\"cc[case#1].a6\",\"incorrectBeforeLast\",\"n\",0.0],[[[\"cc\",\"case#1\"]],\"cc[case#1].a6\",\"justSubmitted\",\"n\",1.0]],\"v\":3}"
+                    "state": "{\"core\":\"0.7.27+07eadb03eb4ced29021cf9adb886b9fa61229662\",\"doc\":\"fc04fee1c3a60f65\",\"state\":[[[],\"m1\",\"valueChanged\",\"n\",-3.5],[[],\"m1\",\"immediateValueChanged\",\"n\",0.0],[[],\"a1\",\"submitted\",\"m\",null],[[],\"a1\",\"numSubmissions\",\"n\",1.0],[[],\"a1\",\"incorrectBeforeLast\",\"n\",0.0],[[],\"a1\",\"justSubmitted\",\"n\",1.0],[[],\"m2\",\"expr\",\"m\",\"-4\"],[[],\"m2\",\"immediateValueChanged\",\"n\",3.5],[[],\"a2\",\"submitted\",\"m\",\"-4\"],[[],\"a2\",\"numSubmissions\",\"n\",1.0],[[],\"a2\",\"incorrectBeforeLast\",\"n\",0.0],[[],\"a2\",\"justSubmitted\",\"n\",1.0],[[],\"sec1.m3\",\"expr\",\"m\",{\"tree\":1.5}],[[],\"sec1.a3\",\"submitted\",\"m\",{\"tree\":1.5}],[[],\"sec1.a3\",\"numSubmissions\",\"n\",1.0],[[],\"sec1.a3\",\"incorrectBeforeLast\",\"n\",0.0],[[],\"sec1.a3\",\"justSubmitted\",\"n\",1.0],[[],\"sec1.sub.a4\",\"submitted\",\"m\",null],[[],\"sec1.sub.a4\",\"numSubmissions\",\"n\",1.0],[[],\"sec1.sub.a4\",\"incorrectBeforeLast\",\"n\",0.0],[[],\"sec1.sub.a4\",\"justSubmitted\",\"n\",1.0],[[],\"pr\",\"openState\",\"n\",1.5],[[],\"pr.m5\",\"expr\",\"m\",\"-3\"],[[],\"pr.a5\",\"submitted\",\"m\",\"-3\"],[[],\"pr.a5\",\"numSubmissions\",\"n\",1.0],[[],\"pr.a5\",\"incorrectBeforeLast\",\"n\",0.0],[[],\"pr.a5\",\"justSubmitted\",\"n\",1.0],[[[\"cc\",\"case#1\"]],\"cc[case#1].m6\",\"expr\",\"m\",\"-2\"],[[[\"cc\",\"case#1\"]],\"cc[case#1].a6\",\"submitted\",\"m\",\"-2\"],[[[\"cc\",\"case#1\"]],\"cc[case#1].a6\",\"numSubmissions\",\"n\",1.0],[[[\"cc\",\"case#1\"]],\"cc[case#1].a6\",\"incorrectBeforeLast\",\"n\",0.0],[[[\"cc\",\"case#1\"]],\"cc[case#1].a6\",\"justSubmitted\",\"n\",1.0]],\"v\":3}"
                 },
                 {
                     "changeable": [
@@ -2591,7 +2591,7 @@
                         ["sec1.sub.m4", "valueChanged"]
                     ],
                     "seed": 2,
-                    "state": "{\"core\":\"0.1.0+f25cfe00be908175bed1d9f69c3a2aae7db386a4.dirty\",\"doc\":\"fc04fee1c3a60f65\",\"state\":[[[],\"m1\",\"expr\",\"m\",\"x + 1.5\"],[[],\"m1\",\"valueChanged\",\"n\",0.5],[[],\"a1\",\"submitted\",\"m\",\"x + 1.5\"],[[],\"a1\",\"numSubmissions\",\"n\",1.0],[[],\"a1\",\"incorrectBeforeLast\",\"n\",0.0],[[],\"a1\",\"justSubmitted\",\"n\",1.0],[[],\"m2\",\"expr\",\"m\",\"x - 2\"],[[],\"m2\",\"immediateValueChanged\",\"n\",1.0],[[],\"a2\",\"submitted\",\"m\",\"x - 2\"],[[],\"a2\",\"numSubmissions\",\"n\",1.0],[[],\"a2\",\"incorrectBeforeLast\",\"n\",0.0],[[],\"a2\",\"justSubmitted\",\"n\",1.0],[[],\"sec1.m3\",\"immediateValueChanged\",\"n\",1.0],[[],\"sec1.a3\",\"submitted\",\"m\",null],[[],\"sec1.a3\",\"numSubmissions\",\"n\",1.0],[[],\"sec1.a3\",\"incorrectBeforeLast\",\"n\",0.0],[[],\"sec1.a3\",\"justSubmitted\",\"n\",1.0],[[],\"sec1.sub.a4\",\"submitted\",\"m\",null],[[],\"sec1.sub.a4\",\"numSubmissions\",\"n\",1.0],[[],\"sec1.sub.a4\",\"incorrectBeforeLast\",\"n\",0.0],[[],\"sec1.sub.a4\",\"justSubmitted\",\"n\",1.0],[[],\"pr.m5\",\"immediateValueChanged\",\"n\",2.0],[[],\"pr.a5\",\"submitted\",\"m\",null],[[],\"pr.a5\",\"numSubmissions\",\"n\",1.0],[[],\"pr.a5\",\"incorrectBeforeLast\",\"n\",0.0],[[],\"pr.a5\",\"justSubmitted\",\"n\",1.0],[[[\"cc\",\"case#1\"]],\"cc[case#1].m6\",\"expr\",\"m\",\"x - 4\"],[[[\"cc\",\"case#1\"]],\"cc[case#1].a6\",\"submitted\",\"m\",\"x - 4\"],[[[\"cc\",\"case#1\"]],\"cc[case#1].a6\",\"numSubmissions\",\"n\",1.0],[[[\"cc\",\"case#1\"]],\"cc[case#1].a6\",\"incorrectBeforeLast\",\"n\",0.0],[[[\"cc\",\"case#1\"]],\"cc[case#1].a6\",\"justSubmitted\",\"n\",1.0]],\"v\":3}"
+                    "state": "{\"core\":\"0.7.27+07eadb03eb4ced29021cf9adb886b9fa61229662\",\"doc\":\"fc04fee1c3a60f65\",\"state\":[[[],\"m1\",\"expr\",\"m\",\"x + 1.5\"],[[],\"m1\",\"valueChanged\",\"n\",0.5],[[],\"a1\",\"submitted\",\"m\",\"x + 1.5\"],[[],\"a1\",\"numSubmissions\",\"n\",1.0],[[],\"a1\",\"incorrectBeforeLast\",\"n\",0.0],[[],\"a1\",\"justSubmitted\",\"n\",1.0],[[],\"m2\",\"expr\",\"m\",\"x - 2\"],[[],\"m2\",\"immediateValueChanged\",\"n\",1.0],[[],\"a2\",\"submitted\",\"m\",\"x - 2\"],[[],\"a2\",\"numSubmissions\",\"n\",1.0],[[],\"a2\",\"incorrectBeforeLast\",\"n\",0.0],[[],\"a2\",\"justSubmitted\",\"n\",1.0],[[],\"sec1.m3\",\"immediateValueChanged\",\"n\",1.0],[[],\"sec1.a3\",\"submitted\",\"m\",null],[[],\"sec1.a3\",\"numSubmissions\",\"n\",1.0],[[],\"sec1.a3\",\"incorrectBeforeLast\",\"n\",0.0],[[],\"sec1.a3\",\"justSubmitted\",\"n\",1.0],[[],\"sec1.sub.a4\",\"submitted\",\"m\",null],[[],\"sec1.sub.a4\",\"numSubmissions\",\"n\",1.0],[[],\"sec1.sub.a4\",\"incorrectBeforeLast\",\"n\",0.0],[[],\"sec1.sub.a4\",\"justSubmitted\",\"n\",1.0],[[],\"pr.m5\",\"immediateValueChanged\",\"n\",2.0],[[],\"pr.a5\",\"submitted\",\"m\",null],[[],\"pr.a5\",\"numSubmissions\",\"n\",1.0],[[],\"pr.a5\",\"incorrectBeforeLast\",\"n\",0.0],[[],\"pr.a5\",\"justSubmitted\",\"n\",1.0],[[[\"cc\",\"case#1\"]],\"cc[case#1].m6\",\"expr\",\"m\",\"x - 4\"],[[[\"cc\",\"case#1\"]],\"cc[case#1].a6\",\"submitted\",\"m\",\"x - 4\"],[[[\"cc\",\"case#1\"]],\"cc[case#1].a6\",\"numSubmissions\",\"n\",1.0],[[[\"cc\",\"case#1\"]],\"cc[case#1].a6\",\"incorrectBeforeLast\",\"n\",0.0],[[[\"cc\",\"case#1\"]],\"cc[case#1].a6\",\"justSubmitted\",\"n\",1.0]],\"v\":3}"
                 }
             ],
             "source": "<mathInput name=\"m1\"/><answer name=\"a1\" response=\"$m1\">1</answer>\n<mathInput name=\"m2\"/><answer name=\"a2\" response=\"$m2\" weight=\"0\">a</answer>\n<section name=\"sec1\" aggregateScores>\n  <mathInput name=\"m3\"/><answer name=\"a3\" response=\"$m3\">2</answer>\n  <subsection name=\"sub\"><mathInput name=\"m4\"/><answer name=\"a4\" response=\"$m4\">y</answer></subsection>\n</section>\n<problem name=\"pr\"><mathInput name=\"m5\"/><answer name=\"a5\" response=\"$m5\">x</answer></problem>\n<exercise name=\"ex\"/><example name=\"eg\"/>\n<booleanInput name=\"h\" prefill=\"true\"/>\n<conditionalContent name=\"cc\" hide=\"$h\"><case condition=\"true\"><mathInput name=\"m6\"/><answer name=\"a6\" response=\"$m6\">2</answer></case></conditionalContent>\n<section name=\"s2\"><subsubsection name=\"s21\"/></section>\n"
@@ -2655,7 +2655,7 @@
                         ["s2", "value"]
                     ],
                     "seed": 0,
-                    "state": "{\"core\":\"0.1.0+f25cfe00be908175bed1d9f69c3a2aae7db386a4.dirty\",\"doc\":\"3249377c9f5d1a6f\",\"state\":[[[],\"n\",\"value\",\"n\",-1.3333333333333333],[[],\"s2\",\"preliminaryValue\",\"n\",2.0],[[],\"graph#1\",\"ymin\",\"n\",-0.5,-10.0],[[],\"graph#1\",\"ymax\",\"n\",-4.0,10.0]],\"v\":3}"
+                    "state": "{\"core\":\"0.7.27+07eadb03eb4ced29021cf9adb886b9fa61229662\",\"doc\":\"3249377c9f5d1a6f\",\"state\":[[[],\"n\",\"value\",\"n\",-1.3333333333333333],[[],\"s2\",\"preliminaryValue\",\"n\",2.0],[[],\"graph#1\",\"ymin\",\"n\",-0.5,-10.0],[[],\"graph#1\",\"ymax\",\"n\",-4.0,10.0]],\"v\":3}"
                 },
                 {
                     "changeable": [
@@ -2669,7 +2669,7 @@
                         ["s2", "value"]
                     ],
                     "seed": 1,
-                    "state": "{\"core\":\"0.1.0+f25cfe00be908175bed1d9f69c3a2aae7db386a4.dirty\",\"doc\":\"3249377c9f5d1a6f\",\"state\":[[[],\"n\",\"value\",\"n\",0.0],[[],\"s2\",\"preliminaryValue\",\"n\",0.0],[[],\"graph#1\",\"xmax\",\"n\",-3.5,10.0],[[],\"graph#1\",\"ymax\",\"n\",3.5,10.0]],\"v\":3}"
+                    "state": "{\"core\":\"0.7.27+07eadb03eb4ced29021cf9adb886b9fa61229662\",\"doc\":\"3249377c9f5d1a6f\",\"state\":[[[],\"n\",\"value\",\"n\",0.0],[[],\"s2\",\"preliminaryValue\",\"n\",0.0],[[],\"graph#1\",\"xmax\",\"n\",-3.5,10.0],[[],\"graph#1\",\"ymax\",\"n\",3.5,10.0]],\"v\":3}"
                 },
                 {
                     "changeable": [
@@ -2683,7 +2683,7 @@
                         ["s2", "value"]
                     ],
                     "seed": 2,
-                    "state": "{\"core\":\"0.1.0+f25cfe00be908175bed1d9f69c3a2aae7db386a4.dirty\",\"doc\":\"3249377c9f5d1a6f\",\"state\":[[[],\"graph#1\",\"xmax\",\"n\",2.0,10.0],[[],\"graph#1\",\"ymax\",\"n\",-2.0,10.0]],\"v\":3}"
+                    "state": "{\"core\":\"0.7.27+07eadb03eb4ced29021cf9adb886b9fa61229662\",\"doc\":\"3249377c9f5d1a6f\",\"state\":[[[],\"graph#1\",\"xmax\",\"n\",2.0,10.0],[[],\"graph#1\",\"ymax\",\"n\",-2.0,10.0]],\"v\":3}"
                 }
             ],
             "source": "<numberInput name=\"n\" value=\"1\"/><math name=\"m\">3$n + 2</math>\n<slider name=\"s\" from=\"-9\" to=\"9\" step=\"0.5\" bindValueTo=\"$m\"/>\n<slider name=\"s2\" from=\"0\" to=\"10\" step=\"1\" initialValue=\"3\"/>\n<graph><point name=\"p\" x=\"$s\" y=\"$s2\"/></graph>\n"
@@ -2922,7 +2922,7 @@
                         ["g3", "ymin"]
                     ],
                     "seed": 0,
-                    "state": "{\"core\":\"0.1.0+f25cfe00be908175bed1d9f69c3a2aae7db386a4.dirty\",\"doc\":\"b6b59cf63e22243d\",\"state\":[[[],\"g1.sg.pg1\",\"_vertices\",\"n\",0.7171572875253811],[[],\"g1.sg.pg1\",\"_vertices1\",\"n\",-2.4798989873223327],[[],\"g1.sg.pg1\",\"_vertices2\",\"n\",4.111269837220809],[[],\"g1.sg.pg1\",\"_vertices3\",\"n\",0.0656854249492369],[[],\"g1.sg.pg1\",\"_vertices4\",\"n\",-1.8284271247461898],[[],\"g1.sg.pg1\",\"_vertices5\",\"n\",0.9142135623730958],[[],\"g1.sg.pg2\",\"x1\",\"n\",1.0],[[],\"g1.sg.pg2\",\"y1\",\"n\",3.802512626584708],[[],\"g1.sg.pg2\",\"x2\",\"n\",-0.9585786437626895],[[],\"g1.sg.pg2\",\"y2\",\"n\",-3.407537879754125],[[],\"g1.sg.pg2\",\"x3\",\"n\",3.0],[[],\"g1.sg.pg2\",\"y3\",\"n\",-3.197487373415292],[[],\"g1.sg.pg2\",\"x4\",\"n\",1.0],[[],\"g1.sg.pg2\",\"y4\",\"n\",-1.1974873734152922],[[],\"g1.sg.A\",\"x\",\"n\",-6.0],[[],\"g1.sg.A\",\"y\",\"n\",1.5]],\"v\":3}"
+                    "state": "{\"core\":\"0.7.27+07eadb03eb4ced29021cf9adb886b9fa61229662\",\"doc\":\"b6b59cf63e22243d\",\"state\":[[[],\"g1.sg.pg1\",\"_vertices\",\"n\",0.7171572875253811],[[],\"g1.sg.pg1\",\"_vertices1\",\"n\",-2.4798989873223327],[[],\"g1.sg.pg1\",\"_vertices2\",\"n\",4.111269837220809],[[],\"g1.sg.pg1\",\"_vertices3\",\"n\",0.0656854249492369],[[],\"g1.sg.pg1\",\"_vertices4\",\"n\",-1.8284271247461898],[[],\"g1.sg.pg1\",\"_vertices5\",\"n\",0.9142135623730958],[[],\"g1.sg.pg2\",\"x1\",\"n\",1.0],[[],\"g1.sg.pg2\",\"y1\",\"n\",3.802512626584708],[[],\"g1.sg.pg2\",\"x2\",\"n\",-0.9585786437626895],[[],\"g1.sg.pg2\",\"y2\",\"n\",-3.407537879754125],[[],\"g1.sg.pg2\",\"x3\",\"n\",3.0],[[],\"g1.sg.pg2\",\"y3\",\"n\",-3.197487373415292],[[],\"g1.sg.pg2\",\"x4\",\"n\",1.0],[[],\"g1.sg.pg2\",\"y4\",\"n\",-1.1974873734152922],[[],\"g1.sg.A\",\"x\",\"n\",-6.0],[[],\"g1.sg.A\",\"y\",\"n\",1.5]],\"v\":3}"
                 },
                 {
                     "changeable": [
@@ -2980,7 +2980,7 @@
                         ["g3", "ymin"]
                     ],
                     "seed": 1,
-                    "state": "{\"core\":\"0.1.0+f25cfe00be908175bed1d9f69c3a2aae7db386a4.dirty\",\"doc\":\"b6b59cf63e22243d\",\"state\":[[[],\"g1\",\"xmax\",\"n\",0.5,10.0],[[],\"g1.sg.pg1\",\"_vertices\",\"n\",-0.9999999999999996],[[],\"g1.sg.pg1\",\"_vertices1\",\"n\",3.9999999999999996],[[],\"g1.sg.pg1\",\"_vertices2\",\"n\",2.000000000000001],[[],\"g1.sg.pg1\",\"_vertices3\",\"n\",1.0],[[],\"g1.sg.pg1\",\"_vertices4\",\"n\",1.9999999999999991],[[],\"g1.sg.pg1\",\"_vertices5\",\"n\",7.000000000000002],[[],\"g1.sg.pg2\",\"x1\",\"n\",7.0],[[],\"g1.sg.pg2\",\"y1\",\"n\",-1.5],[[],\"g2\",\"xmax\",\"n\",4.0,10.0]],\"v\":3}"
+                    "state": "{\"core\":\"0.7.27+07eadb03eb4ced29021cf9adb886b9fa61229662\",\"doc\":\"b6b59cf63e22243d\",\"state\":[[[],\"g1\",\"xmax\",\"n\",0.5,10.0],[[],\"g1.sg.pg1\",\"_vertices\",\"n\",-0.9999999999999996],[[],\"g1.sg.pg1\",\"_vertices1\",\"n\",3.9999999999999996],[[],\"g1.sg.pg1\",\"_vertices2\",\"n\",2.000000000000001],[[],\"g1.sg.pg1\",\"_vertices3\",\"n\",1.0],[[],\"g1.sg.pg1\",\"_vertices4\",\"n\",1.9999999999999991],[[],\"g1.sg.pg1\",\"_vertices5\",\"n\",7.000000000000002],[[],\"g1.sg.pg2\",\"x1\",\"n\",7.0],[[],\"g1.sg.pg2\",\"y1\",\"n\",-1.5],[[],\"g2\",\"xmax\",\"n\",4.0,10.0]],\"v\":3}"
                 },
                 {
                     "changeable": [
@@ -3036,7 +3036,7 @@
                         ["g3", "ymin"]
                     ],
                     "seed": 2,
-                    "state": "{\"core\":\"0.1.0+f25cfe00be908175bed1d9f69c3a2aae7db386a4.dirty\",\"doc\":\"b6b59cf63e22243d\",\"state\":[[[],\"g1\",\"ymax\",\"n\",-3.0,10.0],[[],\"g1.sg.pg2\",\"x1\",\"n\",7.0],[[],\"g1.sg.pg2\",\"y1\",\"n\",-2.5],[[],\"g1.sg.pg2\",\"x3\",\"n\",1.7655644370746373],[[],\"g1.sg.pg2\",\"y3\",\"n\",1.2344355629253627],[[],\"g1.sg.pg2\",\"x4\",\"n\",-0.25],[[],\"g1.sg.pg2\",\"y4\",\"n\",3.25],[[],\"g1.sg.A\",\"x\",\"n\",-6.0],[[],\"g1.sg.A\",\"y\",\"n\",3.5],[[],\"g2\",\"xmax\",\"n\",-4.0,10.0],[[],\"g3\",\"xmin\",\"n\",3.0,-10.0]],\"v\":3}"
+                    "state": "{\"core\":\"0.7.27+07eadb03eb4ced29021cf9adb886b9fa61229662\",\"doc\":\"b6b59cf63e22243d\",\"state\":[[[],\"g1\",\"ymax\",\"n\",-3.0,10.0],[[],\"g1.sg.pg2\",\"x1\",\"n\",7.0],[[],\"g1.sg.pg2\",\"y1\",\"n\",-2.5],[[],\"g1.sg.pg2\",\"x3\",\"n\",1.7655644370746373],[[],\"g1.sg.pg2\",\"y3\",\"n\",1.2344355629253627],[[],\"g1.sg.pg2\",\"x4\",\"n\",-0.25],[[],\"g1.sg.pg2\",\"y4\",\"n\",3.25],[[],\"g1.sg.A\",\"x\",\"n\",-6.0],[[],\"g1.sg.A\",\"y\",\"n\",3.5],[[],\"g2\",\"xmax\",\"n\",-4.0,10.0],[[],\"g3\",\"xmin\",\"n\",3.0,-10.0]],\"v\":3}"
                 }
             ],
             "source": "<graph name=\"g1\">\n  <stickyGroup name=\"sg\">\n    <polygon name=\"pg1\" vertices=\"(1,2) (4,5) (-2,5)\" rigid />\n    <polygon name=\"pg2\" vertices=\"(7,8) (5,4) (9,1) (7,3)\" />\n    <point name=\"A\">(-6,2)</point>\n  </stickyGroup>\n</graph>\n<graph name=\"g2\">\n  <stickyGroup name=\"sg\">\n    <polygon name=\"pg1\" extend=\"$g1.sg.pg1\" />\n    <polygon name=\"pg2\" extend=\"$g1.sg.pg2\" />\n    <point name=\"A\" extend=\"$g1.sg.A\" />\n  </stickyGroup>\n</graph>\n<graph name=\"g3\"><stickyGroup name=\"sg\" extend=\"$g2.sg\" /></graph>\n"
@@ -3112,7 +3112,7 @@
                         ["t", "value"]
                     ],
                     "seed": 0,
-                    "state": "{\"core\":\"0.1.0+f25cfe00be908175bed1d9f69c3a2aae7db386a4.dirty\",\"doc\":\"4ac2c3da20e00eb3\",\"state\":[[[],\"n\",\"value\",\"n\",-3.0],[[],\"mi\",\"expr\",\"m\",\"x + 3\"],[[],\"t\",\"value\",\"n\",0.5],[[],\"graph#1\",\"xmax\",\"n\",-4.0,5.0],[[],\"graph#1\",\"ymax\",\"n\",-3.0,10.0]],\"v\":3}"
+                    "state": "{\"core\":\"0.7.27+07eadb03eb4ced29021cf9adb886b9fa61229662\",\"doc\":\"4ac2c3da20e00eb3\",\"state\":[[[],\"n\",\"value\",\"n\",-3.0],[[],\"mi\",\"expr\",\"m\",\"x + 3\"],[[],\"t\",\"value\",\"n\",0.5],[[],\"graph#1\",\"xmax\",\"n\",-4.0,5.0],[[],\"graph#1\",\"ymax\",\"n\",-3.0,10.0]],\"v\":3}"
                 },
                 {
                     "changeable": [
@@ -3129,7 +3129,7 @@
                         ["t", "value"]
                     ],
                     "seed": 1,
-                    "state": "{\"core\":\"0.1.0+f25cfe00be908175bed1d9f69c3a2aae7db386a4.dirty\",\"doc\":\"4ac2c3da20e00eb3\",\"state\":[[[],\"n\",\"value\",\"n\",0.5],[[],\"mi\",\"expr\",\"m\",{\"tree\":-0.5}],[[],\"graph#1\",\"xmin\",\"n\",0.0,-5.0],[[],\"graph#1\",\"xmax\",\"n\",-4.0,5.0],[[],\"graph#1\",\"ymin\",\"n\",4.0,-10.0],[[],\"graph#1\",\"ymax\",\"n\",2.0,10.0]],\"v\":3}"
+                    "state": "{\"core\":\"0.7.27+07eadb03eb4ced29021cf9adb886b9fa61229662\",\"doc\":\"4ac2c3da20e00eb3\",\"state\":[[[],\"n\",\"value\",\"n\",0.5],[[],\"mi\",\"expr\",\"m\",{\"tree\":-0.5}],[[],\"graph#1\",\"xmin\",\"n\",0.0,-5.0],[[],\"graph#1\",\"xmax\",\"n\",-4.0,5.0],[[],\"graph#1\",\"ymin\",\"n\",4.0,-10.0],[[],\"graph#1\",\"ymax\",\"n\",2.0,10.0]],\"v\":3}"
                 },
                 {
                     "changeable": [
@@ -3146,11 +3146,11 @@
                         ["t", "value"]
                     ],
                     "seed": 2,
-                    "state": "{\"core\":\"0.1.0+f25cfe00be908175bed1d9f69c3a2aae7db386a4.dirty\",\"doc\":\"4ac2c3da20e00eb3\",\"state\":[[[],\"n\",\"value\",\"n\",3.0],[[],\"mi\",\"expr\",\"m\",\"4\"],[[],\"mi\",\"immediateValueChanged\",\"n\",-1.5],[[],\"t\",\"value\",\"n\",2.0],[[],\"graph#1\",\"xmin\",\"n\",-0.5,-5.0],[[],\"graph#1\",\"ymax\",\"n\",4.0,10.0]],\"v\":3}"
+                    "state": "{\"core\":\"0.7.27+07eadb03eb4ced29021cf9adb886b9fa61229662\",\"doc\":\"4ac2c3da20e00eb3\",\"state\":[[[],\"n\",\"value\",\"n\",3.0],[[],\"mi\",\"expr\",\"m\",\"4\"],[[],\"mi\",\"immediateValueChanged\",\"n\",-1.5],[[],\"t\",\"value\",\"n\",2.0],[[],\"graph#1\",\"xmin\",\"n\",-0.5,-5.0],[[],\"graph#1\",\"ymax\",\"n\",4.0,10.0]],\"v\":3}"
                 }
             ],
             "source": "<numberInput name=\"n\" value=\"2\"/><math name=\"m\" simplify>$n x + 2x</math>\n<math name=\"ex\" expand>(x + $n)^2</math>\n<mathInput name=\"mi\" prefill=\"x+1\"/><numberInput name=\"t\" value=\"2\"/>\n<evaluate name=\"e\" function=\"$mi\" input=\"$t\"/><math name=\"s\" simplify>$e x + $mi</math>\n<graph xMin=\"-5\" xMax=\"5\"><function name=\"f\">$n x^2 + 1</function><derivative name=\"df\">$f</derivative>\n<point name=\"p\" x=\"$t\" y=\"$e\"/></graph>\n<evaluate name=\"ef\" function=\"$f\" input=\"$t\"/>\n"
         }
     ],
-    "release": "0.1.0+f25cfe00be908175bed1d9f69c3a2aae7db386a4.dirty"
+    "release": "0.7.27+07eadb03eb4ced29021cf9adb886b9fa61229662"
 }
