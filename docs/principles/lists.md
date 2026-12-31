@@ -1843,18 +1843,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "to=\"$mi\""'
-    cells:
-        ref: "#5357, #5180"
-        reason: "$pl.vertices names nothing; no info at load where a reader could cause it"
-        fails:
-            - 'after the load: p shows'
-            - 'after step 1 (typeMath): p shows'
-            - 'after step 2 (typeMath): p shows'
-            - 'after step 3 (drag): p shows'
-            - 'after the load: unexpected error cells-unsupported at "$pl.vertices"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "$pl.vertices"'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "$pl.vertices"'
-            - 'after step 3 (drag): unexpected error cells-unsupported at "$pl.vertices"'
 ```
 
 ```yaml case
@@ -8222,11 +8210,10 @@ expectedFailures:
             - 'no info at "$s"'
             - 'no info at "length=\"$n\""'
     cells:
-        ref: "#3311, #3949, #5720"
-        reason: "no info at the list, and one value isn't ordered against a sequence of one whose length comes from a value; and no info that a reader can make `$n` no count"
+        ref: "#3311, #3949"
+        reason: "no info at the list; and no info that a reader can make `$n` no count"
         fails:
             - 'no info at "$s"'
-            - 'after step 1 (typeMath): p shows'
 ```
 
 ```yaml case
