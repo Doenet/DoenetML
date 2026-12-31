@@ -101,3 +101,15 @@ fn an_answer_takes_the_case_shown() {
         }
     }
 }
+
+#[test]
+fn a_case_holding_no_value_is_an_error_at_what_it_holds() {
+    // A blank, the number still shown (REFERENCES-1.8).
+    let doc = load(
+        r#"<boolean name="b" hide>true</boolean><p name="p"><number><conditionalContent><case condition="$b"><line through="(0,0) (1,3)"/></case></conditionalContent></number></p>"#,
+    )
+    .unwrap();
+    let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+    assert_eq!(codes, ["doenet-w0203"]);
+    assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "＿");
+}

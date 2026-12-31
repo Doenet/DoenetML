@@ -288,13 +288,14 @@ impl SourceReader<'_> {
 
     /// Whether a case of choice `cid` holds an element written there and
     /// built as the case's own (a `<number>`, another conditional), which
-    /// is read through the case, never from outside it (#5626).
+    /// is read through the case, never from outside it (#5626). One with no
+    /// value to read (a `<line>`) is an error at itself, not counted.
     pub(in crate::compile) fn cases_hold_elements(&self, cid: crate::compile::ChoiceId) -> bool {
         (self.choice(cid).branches.iter()).any(|&b| {
             self.outlined(b)
                 .elems
                 .iter()
-                .any(|el| el.node != NodeId::NONE)
+                .any(|el| el.node != NodeId::NONE && el.component_type.default_prop().is_some())
         })
     }
 
