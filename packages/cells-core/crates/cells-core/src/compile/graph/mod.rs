@@ -763,7 +763,10 @@ fn stamp_graph(c: CompiledRef<'_>, parents: bool) -> (TemplateGraph, Option<Fail
 struct IndexBy<'a> {
     index_label: &'a [Coord],
     label: &'a [Coord],
+    /// Whether it names no member.
     none: GraphNode,
+    /// Whether it is the case shown, and no index.
+    case: bool,
 }
 
 /// The stamping's state.
@@ -1733,7 +1736,7 @@ impl<'c> Stamp<'c> {
             let choice = self.component_type(c).choice_prop()?;
             let choice = self.g.port(t, e, choice);
             let w = self.stand_in(ty, t, members, Some(c));
-            self.stand_in_sources(w, Some(choice));
+            self.stand_in_sources(w, Some(choice), None);
             Some(w)
         });
         self.case_stand_ins.insert(cid, w);
@@ -1743,9 +1746,22 @@ impl<'c> Stamp<'c> {
     /// The sources of stand-in `w`: each port chooses among its members'
     /// port at its position (the missing value past a member's end) by
     /// `choice`, a conditional content's, or with none only reads them
-    /// (a select built with every option).
-    pub(super) fn stand_in_sources(&mut self, w: u32, choice: Option<GraphNode>) {
-        self.stand_in_sources_by(w, choice.map(|c| (c, None)));
+    /// (a select built with every option). `none` is whether no case is
+    /// shown, for a list whose length a value gives, in a conditional with
+    /// no else: the list is then one blank (CHOICES-1.5).
+    pub(super) fn stand_in_sources(
+        &mut self,
+        w: u32,
+        choice: Option<GraphNode>,
+        none: Option<GraphNode>,
+    ) {
+        let by = |none| IndexBy {
+            index_label: &[],
+            label: &[],
+            none,
+            case: true,
+        };
+        self.stand_in_sources_by(w, choice.map(|c| (c, none.map(by))));
     }
 
     /// [`Self::stand_in_sources`], or by an index from a value (`by`).
@@ -1757,7 +1773,13 @@ impl<'c> Stamp<'c> {
         let ty = self.g.made[w as usize].component_type;
         let symbolic = members.iter().any(|&m| self.is_symbolic(m));
         let expr = ty.prop_index("expr");
-        for port in 0..self.g.made[w as usize].n_public {
+        // What says how many entries a list has: its length, and what hides
+        // each but the first.
+        let n_public = self.g.made[w as usize].n_public;
+        let hides: Vec<usize> = (self.shape(Comp::Made(w)).hide_slots(n_public))
+            .skip(1)
+            .collect();
+        for port in 0..n_public {
             let branch: Vec<GraphNode> = members
                 .iter()
                 .map(|&m| {
@@ -1825,23 +1847,23 @@ impl<'c> Stamp<'c> {
                 }
                 // By an index from a value: in chunks where it chooses among
                 // more than one choose reads, and what it names nothing by.
-                Some((index, Some(by))) => {
+                Some((index, Some(ref by)))
+                    if !by.case || ty.entry_count_prop() == Some(port) || hides.contains(&port) =>
+                {
                     let chosen =
                         self.choose_over(index, by.index_label, &branch, by.label, false, t);
-                    let c = Comp::Made(w);
-                    let hides = self.shape(c).hide_slots(self.n_public(c));
-                    Def::Alias(if ty.live_len() == Some(port) {
+                    Def::Alias(if ty.entry_count_prop() == Some(port) {
                         let one = self.constant(1.0);
                         let which = self.op(t, OpSpec::Add, vec![by.none, one]);
                         self.choose_over(which, &[], &[chosen, one], &[], false, t)
-                    } else if hides.skip(1).any(|h| h == port) {
+                    } else if hides.contains(&port) {
                         let hidden = self.op(t, OpSpec::Truthy, vec![chosen]);
                         self.op(t, OpSpec::Max, vec![hidden, by.none])
                     } else {
                         chosen
                     })
                 }
-                Some((choice, None)) => {
+                Some((choice, _)) => {
                     let n = byte(members.len());
                     let inputs = std::iter::once(choice).chain(branch).collect();
                     Def::op(GraphOp::Spec(OpSpec::Vec(VecOp::Choose { n })), inputs)
@@ -1993,7 +2015,17 @@ impl<'c> Stamp<'c> {
                 .choice_prop()
                 .filter(|_| def.reactive)
                 .map(|pi| self.g.port(t, e, pi));
-            self.stand_in_sources(w, choice);
+            let counted = self.g.made[w as usize].component_type.entry_count_prop();
+            let whole = matches!(&self.g.made[w as usize].kind, MadeKind::StandIn { members }
+                if members.iter().any(|&m| matches!(m, Comp::Elem(b, x)
+                    if self.c.dast.is_whole_case_list(
+                        self.c.plans.templates[b.index()].row(x).node))));
+            let blank = counted.is_some() && def.may_show_none() && !whole;
+            let none = choice.filter(|_| blank).map(|c| {
+                let zero = self.constant(0.0);
+                self.op(t, OpSpec::Eq, vec![c, zero])
+            });
+            self.stand_in_sources(w, choice, none);
         }
         self.stand_ins_done = true;
         self.index_stand_in_sources();
@@ -2016,6 +2048,7 @@ impl<'c> Stamp<'c> {
                 index_label: &index_label,
                 label: &label,
                 none,
+                case: false,
             };
             self.stand_in_sources_by(w, Some((index, Some(by))));
         }

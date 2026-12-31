@@ -31,6 +31,34 @@ pub(crate) struct CompiledRef<'a> {
     pub(crate) plans: &'a Plans,
 }
 
+impl CompiledRef<'_> {
+    /// Whether reference `p` is written as how many entries a list has that
+    /// a name in the cases of a conditional with no else names
+    /// (`$cc.l.numItems`): a blank while no case is shown, as any property
+    /// after the name is (CHOICES-1.5), where the list itself is then one
+    /// blank entry.
+    pub(crate) fn counts_a_case(self, p: RefId) -> bool {
+        let plan = &self.plans.refs[p.index()];
+        let (Some(prop), Some(Step::Iface(cid, path))) = (plan.prop, plan.steps.last()) else {
+            return false;
+        };
+        let crate::components::PropSel::At(crate::components::PropAt::Position(at)) = prop.sel
+        else {
+            return false;
+        };
+        !path.is_empty()
+            && plan.entries.is_empty()
+            && prop.of.entry_count_prop() == Some(at)
+            && self.plans.choices[cid.index()].may_show_none()
+            && !plan.node.is_none()
+            && self.dast.is_macro(plan.node)
+            // Not a count a planner reads of the list the author names.
+            && self.dast.macro_path(plan.node).last().is_some_and(|&name| {
+                prop.of.resolve_prop(self.dast.strings.get(name).trim()) == Some(prop.sel)
+            })
+    }
+}
+
 /// A flag an entry a collect gathered takes from the collect
 /// ([`Plans::collect_flags`]).
 #[derive(Debug, Clone)]

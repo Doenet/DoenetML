@@ -1751,6 +1751,16 @@ impl ComponentType {
         self.prop_index(self.list()?.live?)
     }
 
+    /// The table position of how many entries a list of the type has: its
+    /// live length, else its `numItems`. None for what lists no entries.
+    pub(crate) fn entry_count_prop(self) -> Option<usize> {
+        self.live_len().or_else(|| {
+            self.lists_entries()
+                .then(|| self.prop_index("numItems"))
+                .flatten()
+        })
+    }
+
     /// How many public props an element with `n` list entries has after
     /// its table's: the entries' cells, then the named sequences' and the
     /// hide sequence's ([`ListShape::list_props`]).

@@ -271,6 +271,14 @@ impl Dast {
         })
     }
 
+    /// Whether `n` is a node of a list made of the whole of what a case
+    /// holds, which has no items while no case is shown (CHOICES-1.8),
+    /// where a list that a case names is one blank (CHOICES-1.5).
+    pub(crate) fn is_whole_case_list(&self, n: NodeId) -> bool {
+        self.case_lists()
+            .is_some_and(|c| (c.wholes.iter()).any(|w| w.cases.iter().any(|&(l, _)| is_of(n, l))))
+    }
+
     /// The reference written in the document that list node `n`
     /// ([`Dast::is_case_list_node`]) was written for: where what is wrong
     /// with it is told.

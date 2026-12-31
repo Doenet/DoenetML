@@ -937,8 +937,9 @@ pub(crate) fn check_choices(
 }
 
 /// The fewest a count `n` can be, as far as its definition shows: a
-/// constant's least, a sum's the sum of its terms', and 0 for a value a
-/// reader can change (entries written beside a list of a live length are
+/// constant's least, a sum's the sum of its terms', the least of those a
+/// choice is among (a list a case holds, one blank while no case is shown),
+/// and 0 for a value a reader can change (entries written beside a list of a live length are
 /// there whatever its length).
 fn least_count(k: &mut Constants<'_, '_>, n: GraphNode, depth: u32) -> f64 {
     if depth > 64 {
@@ -959,6 +960,17 @@ fn least_count(k: &mut Constants<'_, '_>, n: GraphNode, depth: u32) -> f64 {
                 .into_iter()
                 .map(|i| least_count(k, i, depth + 1))
                 .sum()
+        }
+        Def::Op(op)
+            if matches!(
+                **op,
+                GraphOp::Spec(OpSpec::Vec(crate::program::VecOp::Choose { .. }))
+            ) =>
+        {
+            let among = op.inputs()[1..].to_vec();
+            (among.into_iter())
+                .map(|i| least_count(k, i, depth + 1))
+                .fold(f64::INFINITY, f64::min)
         }
         _ => 0.0,
     }

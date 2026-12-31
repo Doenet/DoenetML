@@ -816,30 +816,37 @@ impl Document {
     /// conditional declare, none of them shown: one blank (LISTS-1.8,
     /// #3840).
     pub(crate) fn lists_no_case(&self, c: CompIdx) -> bool {
+        self.case_gates(c)
+            .is_some_and(|gates| gates.iter().all(|cell| self.cells[cell.index()] != 1.0))
+    }
+
+    /// Where `c` is a list of components made from a name the cases of a
+    /// conditional declare, whether each case is shown: what
+    /// [`lists_no_case`](Self::lists_no_case) reads.
+    pub(crate) fn case_gates(&self, c: CompIdx) -> Option<Vec<CellIdx>> {
         use crate::components::Role;
+        if !self.component_type(c).plays(Role::ItemList) {
+            return None;
+        }
         let mut items = self.component_children(c);
-        let (true, Some(choice), None) = (
-            self.component_type(c).plays(Role::ItemList),
-            items.next(),
-            items.next(),
-        ) else {
-            return false;
+        let (Some(choice), None) = (items.next(), items.next()) else {
+            return None;
         };
-        let mut cases = self.component_children(choice).peekable();
-        cases.peek().is_some()
-            && cases.all(|case| {
+        let gates: Vec<CellIdx> = self
+            .component_children(choice)
+            .map(|case| {
                 let ty = self.component_type(case);
                 let mut held = self.component_children(case);
-                ty.plays(Role::Case)
-                    && held
-                        .next()
-                        .is_some_and(|k| self.component_type(k).plays(Role::ItemList))
-                    && held.next().is_none()
-                    && ty
-                        .gate_prop()
-                        .and_then(|active| self.comp_cells(case).get(active))
-                        .is_some_and(|cell| self.cells[cell.index()] != 1.0)
+                let list = held
+                    .next()
+                    .is_some_and(|k| self.component_type(k).plays(Role::ItemList));
+                if !ty.plays(Role::Case) || !list || held.next().is_some() {
+                    return None;
+                }
+                self.comp_cells(case).get(ty.gate_prop()?).copied()
             })
+            .collect::<Option<_>>()?;
+        (!gates.is_empty()).then_some(gates)
     }
 
     fn push_text(&self, c: CompIdx, out: &mut String) {

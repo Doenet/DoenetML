@@ -898,7 +898,24 @@ impl<'c> Builder<'c> {
         expected: Option<usize>,
         scope: ScopeId,
     ) -> Result<Vec<SlotId>> {
+        let case_of = match target {
+            Resolved::Comp(w) if self.compiled.counts_a_case(plan) => {
+                Some(self.components.parent[w.index()])
+            }
+            _ => None,
+        };
         let mut slots = self.port_targets_of(target, prop, plan, expected, scope)?;
+        // As the template graph makes it.
+        if let Some(cc) = case_of
+            && let Some(choice) = self.components.component_type[cc.index()].choice_prop()
+        {
+            let choice = self.slot(cc, choice);
+            let one = self.const_slot(1.0);
+            let shown = self.op_slot(OpSpec::Min, &[choice, one], scope);
+            for s in &mut slots {
+                *s = self.choose_over(shown, &[*s], false, scope);
+            }
+        }
         if let Some(op) = self.compiled.plans.read_only(plan) {
             for s in &mut slots {
                 *s = self.shown(op, *s, scope);

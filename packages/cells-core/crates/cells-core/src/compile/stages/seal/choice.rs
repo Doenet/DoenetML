@@ -312,9 +312,17 @@ impl Seal<'_> {
                     // the reference, the choice shown as it is, until the
                     // stand-in follows the live length (ADR 0143).
                     Some((component_type, elems))
-                        if self.lists_differ(&def.branches, *component_type, elems)
-                            && let Some(node) =
-                                self.reads_a_list(ChoiceId::from_index(cid), name) =>
+                        if self.lists_differ(
+                            &def.branches,
+                            *component_type,
+                            elems,
+                            // One that can't be given a live length stays
+                            // as it is.
+                            def.may_show_none()
+                                && !self.in_a_group_named(&def.branches, elems, name)
+                                && !self.lists_to_cap(&def.branches, elems).is_empty(),
+                        ) && let Some(node) =
+                            self.reads_a_list(ChoiceId::from_index(cid), name) =>
                     {
                         return Err(Failure {
                             error: Error::BranchListsDiffer {
@@ -873,8 +881,15 @@ impl Seal<'_> {
 
     /// Whether the interface members `elems` of `branches`, standing in as
     /// a list of type `ty`, hold different numbers of entries (or one a
-    /// number its plan does not tell).
-    fn lists_differ(&self, branches: &[TemplateId], ty: ComponentType, elems: &[ElemId]) -> bool {
+    /// number its plan does not tell), with none shown at times, `blank`,
+    /// one blank entry.
+    fn lists_differ(
+        &self,
+        branches: &[TemplateId],
+        ty: ComponentType,
+        elems: &[ElemId],
+        blank: bool,
+    ) -> bool {
         if ty.default_sel() != Some(PropSel::At(PropAt::List)) {
             return false;
         }
@@ -901,11 +916,11 @@ impl Seal<'_> {
             })
             .collect();
         // One conditional with no else is one blank while it shows no case.
-        let blank = branches.iter().zip(elems).any(|(&b, &x)| {
-            matches!(self.view(b).row(x).body, Body::Choice(cid)
-                if self.choices[cid.index()].reactive
-                    && self.choices[cid.index()].conditions.iter().all(Option::is_some))
-        });
+        let blank = blank
+            || branches.iter().zip(elems).any(|(&b, &x)| {
+                matches!(self.view(b).row(x).body, Body::Choice(cid)
+                if self.choices[cid.index()].may_show_none())
+            });
         lens.is_some_and(|lens| lens.iter().any(|&l| l != lens[0] || (blank && l != 1)))
     }
 
@@ -937,6 +952,25 @@ impl Seal<'_> {
             }
         }
         out
+    }
+
+    /// Whether one of `elems` of `branches`, lists, is what a group of one
+    /// of the interface's name `name` holds, or the list made of a whole
+    /// case. An extend of such a group is not planned as a list of a live
+    /// length yet, and a whole case is no blank.
+    fn in_a_group_named(&self, branches: &[TemplateId], elems: &[ElemId], name: &str) -> bool {
+        let last = name.rsplit('.').next().unwrap_or(name).trim();
+        branches.iter().zip(elems).any(|(&b, &x)| {
+            let t = &self.templates[b.index()].elems;
+            self.dast.is_whole_case_list(self.view(b).row(x).node)
+                || ElemId::below(t.len()).any(|y| {
+                    let named = self.view(b).row(y).name;
+                    y != x
+                        && named != StrId::NONE
+                        && self.dast.strings.get(named).trim() == last
+                        && self.group_one(b, y) == x
+                })
+        })
     }
 
     /// List `x` of branch `t`, as [`Self::linked_member`] follows it, then
@@ -1127,7 +1161,8 @@ impl Seal<'_> {
                 r.node != NodeId::NONE
                     && matches!(r.steps.last(), Some(Step::Iface(c, id))
                         if *c == cid && self.names.path_text(id) == name)
-                    && (r.prop.is_none() || !r.entries.is_empty())
+                    && (!r.entries.is_empty()
+                        || r.prop.is_none_or(|p| p.sel == PropSel::At(PropAt::List)))
             })
             .map(|r| self.holder(r.node))
             // One in error already keeps that error alone.

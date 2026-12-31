@@ -1290,6 +1290,7 @@ impl Engine {
         if leaves.is_empty() {
             return template;
         }
+        let is_leaf = matches!(self.exprs[template.index()], Expr::Sym(_));
         let mut subs = HashMap::with_capacity(leaves.len());
         let mut whole = false;
         // Whether a leaf is a list's entries for the shape around it.
@@ -1309,7 +1310,11 @@ impl Engine {
             } else if math {
                 let e = self.exprs[Handle::from_value(v).index()].clone();
                 entries |= entries_there(&e).is_some();
-                e
+                // In a math around it, a list of one blank is the blank.
+                match is_one_blank(&e) && !is_leaf {
+                    true => Expr::Blank,
+                    false => e,
+                }
             } else if let Some(h) = crate::program::symbolic_handle(v) {
                 // A coordinate that is no number is its math (ADR 0139).
                 self.exprs[h as usize].clone()
@@ -3160,7 +3165,7 @@ impl Engine {
             if k < 64 && lists >> k & 1 == 1 {
                 match Self::list_items(e) {
                     Some(xs) => items.extend_from_slice(xs),
-                    None if self.is_blank(h) => {}
+                    None if self.is_wholly_blank(h) => {}
                     None => items.push(e.clone()),
                 }
             } else {
@@ -3930,10 +3935,11 @@ impl Engine {
         post.apply(self, h)
     }
 
-    /// Whether `h` is the blank expression itself, not one holding a blank
-    /// part (VALUES-2.5).
+    /// Whether `h` is the blank expression itself, or the list of that one
+    /// entry, not one holding a blank part (VALUES-2.5).
     pub fn is_wholly_blank(&self, h: Handle) -> bool {
-        matches!(&self.exprs[h.index()], Expr::Blank)
+        let e = &self.exprs[h.index()];
+        matches!(e, Expr::Blank) || is_one_blank(e)
     }
 
     /// Whether `h` is a matrix each of whose entries is the blank.
@@ -4435,6 +4441,13 @@ fn entries_of(e: &Expr) -> Option<(me::expr::SeqKind, &[Expr])> {
         ) => Some((*k, xs)),
         _ => None,
     }
+}
+
+/// Whether `e` is the list of one entry, the blank: what a list of a live
+/// length is whose one entry has no value, told from the blank that one of
+/// no entries is.
+fn is_one_blank(e: &Expr) -> bool {
+    matches!(e, Expr::Seq(me::expr::SeqKind::List, xs) if matches!(xs[..], [Expr::Blank]))
 }
 
 /// The cell leaf a symbol names, if it is one.

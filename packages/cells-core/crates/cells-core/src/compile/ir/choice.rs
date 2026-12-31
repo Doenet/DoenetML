@@ -100,6 +100,14 @@ pub(crate) struct ChoiceDef {
     pub(crate) by_index: Option<ByIndex>,
 }
 
+impl ChoiceDef {
+    /// Whether it is a conditional with no else, which at times shows no
+    /// case.
+    pub(crate) fn may_show_none(&self) -> bool {
+        self.reactive && self.conditions.iter().all(Option::is_some)
+    }
+}
+
 /// What sealing finds of a choice: its branch interface and the interface
 /// names references use.
 #[derive(Debug, Clone, Default)]

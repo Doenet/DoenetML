@@ -723,6 +723,14 @@ impl<'a> Planning<'a> {
                 Step::Iface(cid, path) if self.rd.choice(*cid).branches.len() == 1 => {
                     named &= !path.is_empty();
                     let (bt, be) = self.rd.iface_path_target(*cid, path)?;
+                    // A list of a live length is one blank while no case is
+                    // shown, as one named in several cases is (CHOICES-1.5).
+                    if self.rd.choice(*cid).may_show_none()
+                        && plan.prop.is_none()
+                        && self.rd.own_row(bt, be).component_type.live_len().is_some()
+                    {
+                        return None;
+                    }
                     template = bt;
                     last = Some(be);
                 }

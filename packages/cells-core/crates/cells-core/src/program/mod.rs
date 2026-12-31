@@ -2295,6 +2295,11 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                     engine.list(&items).to_value()
                 }
                 [] if bracket != Bracketed::Entry => MISSING,
+                // One blank entry is a list of it: the blank alone is a list
+                // of none to what counts or joins its items.
+                [one] if bracket != Bracketed::Entry && engine.is_wholly_blank(one) => {
+                    engine.list(&[one]).to_value()
+                }
                 [one] if bracket != Bracketed::Entry => one.to_value(),
                 _ => {
                     let bracket = match bracket {

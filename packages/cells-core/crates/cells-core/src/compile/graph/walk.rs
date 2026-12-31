@@ -528,7 +528,7 @@ impl<'c> Stamp<'c> {
         };
         let members: Vec<Comp> = members.into_iter().flatten().collect();
         let w = self.stand_in(self.component_type(first), t, members, Some(c));
-        self.stand_in_sources(w, None);
+        self.stand_in_sources(w, None, None);
         self.picks.insert(cid, w);
         At::Comp(Comp::Made(w))
     }
@@ -770,7 +770,25 @@ impl<'c> Stamp<'c> {
         t: TemplateId,
         expected: Option<usize>,
     ) -> (Vec<Option<GraphNode>>, Label) {
-        let (mut nodes, label) = self.port_targets_of(p, at, prop, label, t, expected);
+        let case_of = match at {
+            At::Comp(Comp::Made(w)) if self.c.counts_a_case(p) => self.g.made[w as usize].owner,
+            _ => None,
+        };
+        let (mut nodes, mut label) = self.port_targets_of(p, at, prop, label, t, expected);
+        // How many a list that a case holds has: none while no case is
+        // shown.
+        if let Some(cc) = case_of
+            && let Some(choice) = self.component_type(cc).choice_prop()
+        {
+            let choice = self.slot(cc, choice);
+            let one = self.constant(1.0);
+            let shown = self.op(t, OpSpec::Min, vec![choice, one]);
+            self.label(shown, choice, &label);
+            for node in nodes.iter_mut().flatten() {
+                *node = self.choose_over(shown, &[], &[*node], &label, false, t);
+            }
+            label = Label::new();
+        }
         // An answer's response, or a list entry's flag, as no request
         // reaches back to it (`Plans::read_only`), as a build makes it.
         let Some(op) = self.c.plans.read_only(p) else {

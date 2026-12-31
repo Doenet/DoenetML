@@ -8,9 +8,6 @@ export const KNOWN_MISSED: Record<string, string[]> = {
     // A clickable text whose action is shown or hidden: `clickTarget` is read without being recorded.
     "principles/actions.md: a text is drawn as one to click only while the action that names it is shown":
         ["clickTarget"],
-    // A list made from a `<case>`'s list of atoms keeps its blank entry.
-    "principles/choices.md: with no else, a list made from a name in the case is one blank entry while no case is shown, and the case's items while it is":
-        ["children", "new element"],
     // A vector that goes from one coordinate to two.
     "principles/values.md: a vector's content from an input is an info at load beside an x, which overrides it when it has one coordinate; of two, it gives y":
         ["numericalEndpoints"],

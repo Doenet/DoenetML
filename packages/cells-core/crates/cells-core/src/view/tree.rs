@@ -688,6 +688,9 @@ impl View {
         owner: CompIdx,
     ) {
         let doc = r.doc;
+        for cell in doc.case_gates(k).unwrap_or_default() {
+            r.follow(cell);
+        }
         if doc.lists_no_case(k) {
             out.push(ApiChild::Text(super::read::BLANK.into()));
             return;
