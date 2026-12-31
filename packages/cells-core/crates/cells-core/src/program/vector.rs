@@ -49,6 +49,8 @@
 //! |                          | along them, L·dir(m) apart            | point at t                                                           |                   |
 //! | `SegmentMirror`          | (A, M, t) → A and the end that puts M | each end asked moves, the other held: A the first, M the point at t  | A, M              |
 //! |                          | at t along them                       |                                                                      |                   |
+//! | `Magnitude`             | (d, x1..x4) → the length of the first | scale those d along the vector; a negative one is refused            | x1..x4, never d   |
+//! |                          | d of them                             |                                                                      |                   |
 //! | `SegmentMeasures`        | (P1, P2) → the slope and length       | slope: turn about the midpoint, the length kept; length: scale about | P1, P2            |
 //! |                          |                                       | the midpoint                                                         |                   |
 //! | `Turn`                   | (P1, V, a) → V + the unit ray toward  | none: an angle's third point follows its measure                     | none              |
@@ -274,6 +276,10 @@ pub enum VecOp {
     },
     /// Inputs (cx, cy, px, py); outputs (cx, cy, r).
     CircleCenterPoint,
+    /// A vector's magnitude, of as many coordinates as it has: inputs
+    /// (d, x1, x2, x3, x4), d from 1 to 4; output the length of the first
+    /// d, missing where one is or d is another number.
+    Magnitude,
     /// Inputs 2n point coordinates (n = 2 or 3); outputs (cx, cy, r).
     CirclePoints {
         /// How many points: 2 or 3.
@@ -2689,6 +2695,7 @@ impl VecOp {
         match *self {
             VecOp::Shape { n, opts } => 2 * n as usize + 3 + opts.counted as usize,
             VecOp::CircleCenterPoint => 4,
+            VecOp::Magnitude => 1 + MAGNITUDE_DIMS,
             VecOp::CirclePoints { n } => 2 * n as usize,
             VecOp::CircleTwoPointsRadius => 5,
             VecOp::PolarSlope => 4,
@@ -2754,6 +2761,7 @@ impl VecOp {
             VecOp::Shape { n, .. } => first(2 * n as usize),
             VecOp::CircleCenterPoint | VecOp::CircleTwoPointsRadius => first(4),
             VecOp::CirclePoints { n } => first(2 * n as usize),
+            VecOp::Magnitude => first(1 + MAGNITUDE_DIMS) & !1,
             VecOp::PolarSlope => 0b1100,
             VecOp::PolarDirection { .. } => 0b11100,
             VecOp::LinePointsFromCoeffs => 0b111,
@@ -2924,6 +2932,7 @@ impl VecOp {
         match *self {
             VecOp::Shape { n, .. } => 2 * n as usize,
             VecOp::CircleCenterPoint | VecOp::CirclePoints { .. } => 3,
+            VecOp::Magnitude => 1,
             VecOp::CircleTwoPointsRadius => 2,
             VecOp::PolarSlope | VecOp::PolarDirection { .. } => 2,
             VecOp::LinePointsFromCoeffs => 4,
@@ -3049,6 +3058,8 @@ impl VecOp {
             // A blank in one coordinate is that one's, of both points
             // (VALUES-2.3, #4478).
             VecOp::Pair { .. } => false,
+            // Those past its count are no part of it.
+            VecOp::Magnitude => false,
             VecOp::Reduce { op, .. } => !matches!(
                 op,
                 Reduction::Between
@@ -3121,6 +3132,17 @@ impl VecOp {
                 out[0] = inp[0];
                 out[1] = inp[1];
                 out[2] = fmath::hypot(inp[2] - inp[0], inp[3] - inp[1]);
+            }
+            VecOp::Magnitude => {
+                out[0] = match magnitude_of(inp) {
+                    Some(xs) if !xs.iter().any(|&x| crate::program::is_blank_number(x)) => {
+                        match *xs {
+                            [x, y] => fmath::hypot(x, y),
+                            _ => xs.iter().map(|x| x * x).sum::<f64>().sqrt(),
+                        }
+                    }
+                    _ => crate::program::MISSING,
+                };
             }
             VecOp::CirclePoints { n } => {
                 let (cx, cy) = center_of_points(inp, n as usize);
@@ -3578,6 +3600,25 @@ impl VecOp {
                     out.group(vec![point(0, ncx, ncy), p]);
                 } else {
                     out.group(vec![p]);
+                }
+                true
+            }
+            VecOp::Magnitude => {
+                let (Some(xs), m, to) = (magnitude_of(inp), cur[0], want(0)) else {
+                    return false;
+                };
+                if !(to >= 0.0 && m.is_finite()) {
+                    return false;
+                }
+                // One of no length lies in no direction: up, or along the
+                // line ([`direction_or_up`]).
+                let up = usize::from(xs.len() > 1);
+                for (k, &x) in xs.iter().enumerate() {
+                    let along = match m {
+                        0.0 => f64::from(k == up),
+                        m => x / m,
+                    };
+                    out.write(inputs[1 + k], to * along);
                 }
                 true
             }
@@ -4971,6 +5012,16 @@ fn direction_or_up(x: f64, y: f64) -> (f64, f64) {
     }
 }
 
+/// How many coordinates a [`VecOp::Magnitude`] may read.
+const MAGNITUDE_DIMS: usize = 4;
+
+/// The coordinates a [`VecOp::Magnitude`] of inputs `inp` measures; none
+/// for a count that is not one of theirs.
+pub(crate) fn magnitude_of(inp: &[f64]) -> Option<&[f64]> {
+    let d = active_branch(inp[0], MAGNITUDE_DIMS as u8)?;
+    Some(&inp[1..=d])
+}
+
 /// (cos θ, sin θ) for θ = atan(m), exact for the axis cases.
 fn slope_direction(m: f64) -> (f64, f64) {
     if m == 0.0 {
@@ -5199,6 +5250,7 @@ mod writes {
                 opts: fixed_pivot,
             },
             VecOp::CircleCenterPoint,
+            VecOp::Magnitude,
             VecOp::CirclePoints { n: 2 },
             VecOp::CirclePoints { n: 3 },
             VecOp::CircleTwoPointsRadius,
@@ -5556,6 +5608,7 @@ mod writes {
             | VecOp::HeldIn => points(1).collect(),
             VecOp::SegmentPolar { .. } | VecOp::SegmentMirror => points(2).collect(),
             VecOp::SegmentMeasures => vec![vec![0], vec![1]],
+            VecOp::Magnitude => vec![vec![0]],
             VecOp::LinePointsFromCoeffs | VecOp::Pair { dim: 2, .. } => points(2).collect(),
             VecOp::Pair { .. } => vec![vec![0], vec![1]],
             VecOp::Centroid { .. } => points(1).collect(),

@@ -768,17 +768,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             let num_dims = num_dimensions(&mut wiring, MAX_POINT_DIMS, Some(live.blank));
             let [tail_z, head_z] = axis_pair(&mut wiring, Wire::constant(0.0), at.z);
             let [tail_x4, head_x4] = axis_pair(&mut wiring, Wire::constant(0.0), at.x4);
-            let [one, two, three, four] = [
-                length(&mut wiring, &[at.x]),
-                Source::computed(OpSpec::Length, vec![circle[2]]),
-                length(&mut wiring, &[at.x, at.y, at.z]),
-                length(&mut wiring, &[at.x, at.y, at.z, at.x4]),
-            ]
-            .map(|source| wiring.hidden(source));
-            let magnitude = Source::computed(
-                OpSpec::Vec(VecOp::Choose { n: 4 }),
-                vec![at.numDimensions, one, two, three, four],
-            );
+            let magnitude = magnitude_of(at.numDimensions, &[at.x, at.y, at.z, at.x4]);
             (
                 num_dims,
                 [tail_z, head_z, live.third.into()],
@@ -818,19 +808,15 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     Ok(wiring)
 }
 
-/// The length of the displacement `coords`, of one coordinate or more; a
-/// request on it changes nothing.
-fn length(wiring: &mut ElemWiring, coords: &[Port]) -> Source {
-    let mut squares = coords
-        .iter()
-        .map(|&c| Source::computed(OpSpec::Mul, vec![c, c]));
-    let mut sum = squares.next().expect("a coordinate");
-    for square in squares {
-        let args = [sum, square].map(|s| wiring.hidden(s));
-        sum = Source::computed(OpSpec::Add, args.to_vec());
-    }
-    let sum = wiring.hidden(sum);
-    Source::computed(OpSpec::Sqrt, vec![sum])
+/// The magnitude of a vector of `dims` coordinates, the first of `coords`
+/// it has: a request on it scales them along the vector (#5313).
+fn magnitude_of(dims: Port, coords: &[Port]) -> Source {
+    let coords = (0..MAX_POINT_DIMS).map(|j| match coords.get(j) {
+        Some(&port) => Arg::Own(port),
+        None => Arg::Const(crate::program::MISSING),
+    });
+    let args = std::iter::once(Arg::Own(dims)).chain(coords).collect();
+    Source::op(OpSpec::Vec(VecOp::Magnitude), args)
 }
 
 /// One coordinate of a vector's tail and head: the tail as `start` gives
@@ -1104,7 +1090,7 @@ fn plan_dims(
     let [x, y, z, x4] = coords(&offset);
     let (draggable, head_draggable, tail_draggable) = draggable_flags(&mut wiring);
     let num_dims = num_dimensions(&mut wiring, n, blank);
-    let magnitude = length(&mut wiring, &offset_ports[..n]);
+    let magnitude = magnitude_of(at.numDimensions, &offset_ports[..n]);
     let angle_brackets = angle_brackets(ctx);
     wiring.set_planned(Planned {
         displayWithAngleBrackets: angle_brackets,
@@ -1226,13 +1212,12 @@ fn plan_live(
         }
     };
     let has_third = wiring.hidden(Source::computed(OpSpec::Eq, vec![num_dims, three]));
-    // One-way: a change of it would reach the value through the coordinate
-    // and the count both.
+    // A change of one writes the coordinate, never the count.
     let [tail_z, head_z, z] = [tail_z, head_z, z].map(|c| {
         let shown = wiring.hidden(Source::vector(VecOp::Choose { n: 1 }, vec![has_third, c]));
         // With the symbol that shows it, one of a math (`(a, b, c)`).
         let as_math = SymKind::NumberAsMath {
-            writes: false,
+            writes: true,
             symbolic: true,
         };
         let math = wiring.hidden(Source::computed(OpSpec::Sym(as_math), vec![shown]));
@@ -1241,17 +1226,7 @@ fn plan_live(
             vec![math],
         ))
     });
-    let circle = wiring.hidden_vector(
-        VecOp::CircleCenterPoint,
-        vec![at.tailX, at.tailY, at.headX, at.headY],
-    );
-    let in_space = length(&mut wiring, &[at.x, at.y, at.z]);
-    let in_space = wiring.hidden(in_space);
-    let in_plane = wiring.hidden(Source::computed(OpSpec::Length, vec![circle[2]]));
-    let magnitude = Source::vector(
-        VecOp::Choose { n: 3 },
-        vec![num_dims, blank, in_plane, in_space],
-    );
+    let magnitude = magnitude_of(num_dims, &[at.x, at.y, at.z]);
     let (draggable, head_draggable, tail_draggable) = draggable_flags(&mut wiring);
     let angle_brackets = angle_brackets(ctx);
     wiring.set_planned(Planned {

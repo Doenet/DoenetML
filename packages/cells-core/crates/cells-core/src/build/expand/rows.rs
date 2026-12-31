@@ -993,6 +993,14 @@ impl<'c> Builder<'c> {
                     {
                         // Its tail the origin; not dragged (row 70).
                         BuiltSource::Const(0.0)
+                    } else if Some(pi) == row.prop_index("magnitude")
+                        && let [x, y] = ports[..]
+                    {
+                        // A vector's, of its displacement (#5313).
+                        let [x, y] = [x, y].map(|pi| self.slot(m, pi));
+                        let (two, none) = (self.const_slot(2.0), self.missing_slot());
+                        let magnitude = OpSpec::Vec(crate::program::VecOp::Magnitude);
+                        self.op_source(magnitude, &[two, x, y, none, none])
                     } else if let Some(v) = row.point_row_default(pi) {
                         BuiltSource::Const(v)
                     } else if self.graphs && row.anchor_props().is_some_and(|at| at.contains(&pi)) {

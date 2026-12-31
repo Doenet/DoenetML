@@ -725,6 +725,10 @@ fn vector_item(ctx: &mut ItemCtx<'_>) -> crate::components::geometry::vector::Pl
     let three = ctx.constant(3.0);
     let spatial = ctx.computed(OpSpec::Eq, vec![dims, three]);
     let tail_z = ctx.computed(OpSpec::Vec(VecOp::Choose { n: 1 }), vec![spatial, tz]);
+    // Its magnitude, as a vector's own: a request on it moves the head along
+    // the vector (LISTS-1.4, #5313).
+    let none = ctx.constant(crate::program::MISSING);
+    let magnitude = Wire::computed(OpSpec::Vec(VecOp::Magnitude), vec![dims, x, y, z, none]);
     crate::components::geometry::vector::Planned {
         tailX: Wire::own(tx),
         tailY: Wire::own(ty),
@@ -732,8 +736,7 @@ fn vector_item(ctx: &mut ItemCtx<'_>) -> crate::components::geometry::vector::Pl
         headY: Wire::own(hy),
         x: Wire::own(x),
         y: Wire::own(y),
-        // No magnitude computed for an entry of such a list yet.
-        magnitude: Wire::missing(),
+        magnitude,
         draggable: Wire::constant(1.0),
         headDraggable: Wire::constant(1.0),
         tailDraggable: Wire::constant(1.0),

@@ -1467,9 +1467,8 @@ expect:
 expectedFailures:
     cells:
         ref: "#5307"
-        reason: "an entry written as text has no magnitude, and a repeat's value has no head, tail or magnitude"
+        reason: "a repeat's value has no head, tail or magnitude"
         fails:
-            - "after the load: p shows"
             - "after the load: q shows"
 ```
 
@@ -1486,12 +1485,6 @@ steps:
     - { do: typeMath, name: hx, value: "3", expect: { showsOf: [{ name: q, shows: "(0, 0) (3, 4) | (0, 0) (7, 8)" }] } }
     - { do: typeMath, name: ty, value: "7", expect: { showsOf: [{ name: q, shows: "(0, 7) (3, 11) | (0, 0) (7, 8)" }] } }
     - { do: typeMath, name: mg, value: "10", expect: { showsOf: [{ name: q, shows: "(0, 7) (6, 15) | (0, 0) (7, 8)" }] } }
-expectedFailures:
-    cells:
-        ref: "#5307"
-        reason: "an entry written as text has no magnitude, so a change to it is not taken"
-        fails:
-            - 'after step 5 (typeMath): q shows'
 ```
 
 ```yaml case

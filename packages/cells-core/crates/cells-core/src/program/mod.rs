@@ -504,7 +504,8 @@ impl Program {
             if let Op::Vec(_, _, v, _) = ins.op
                 && let op @ (VecOp::Centroid { .. }
                 | VecOp::SegmentMeasures
-                | VecOp::CircleCenterPoint) = self.vecs[v.index()]
+                | VecOp::CircleCenterPoint
+                | VecOp::Magnitude) = self.vecs[v.index()]
                 && buf[..n].iter().any(|x| x.is_nan())
             {
                 let inputs = &self.operands[ins.op.operand_range()];
@@ -1048,11 +1049,29 @@ fn symbolic_measures(
 ) {
     use crate::sym::engine::number;
     use math_expressions::Expr;
+    let v = |k: usize| cells[inputs[k].index()];
+    if op == VecOp::Magnitude {
+        let inp: [f64; 5] = std::array::from_fn(v);
+        let Some(xs) = vector::magnitude_of(&inp) else {
+            return;
+        };
+        if is_missing(out[0]) || !xs.iter().any(|&x| symbolic_handle(x).is_some()) {
+            return;
+        }
+        let squares = xs.iter().map(|&x| {
+            let x = engine.coordinate_expr(x)?;
+            Some(Expr::Pow(Box::new(x), Box::new(number(2.0))))
+        });
+        if let Some(squares) = squares.collect::<Option<Vec<Expr>>>() {
+            let length = crate::sym::engine::apply("sqrt", Expr::Add(squares));
+            out[0] = engine.coordinate_value(&length);
+        }
+        return;
+    }
     let n = match op {
         VecOp::Centroid { n } => n as usize,
         _ => 2,
     };
-    let v = |k: usize| cells[inputs[k].index()];
     if !(0..2 * n).any(|k| symbolic_handle(v(k)).is_some()) {
         return;
     }

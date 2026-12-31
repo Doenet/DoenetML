@@ -2967,6 +2967,7 @@ mod arity {
                 opts: RigidOpts::RIGID,
             }),
             OpSpec::Vec(VecOp::CircleCenterPoint),
+            OpSpec::Vec(VecOp::Magnitude),
             OpSpec::Vec(VecOp::CirclePoints { n: 3 }),
             OpSpec::Vec(VecOp::CircleTwoPointsRadius),
             OpSpec::Vec(VecOp::PolarSlope),
@@ -3398,6 +3399,7 @@ mod arity {
             OpSpec::Vec(v) => match v {
                 VecOp::Shape { .. } => 0,
                 VecOp::CircleCenterPoint => 1,
+                VecOp::Magnitude => 208,
                 VecOp::CirclePoints { .. } => 2,
                 VecOp::CircleTwoPointsRadius => 3,
                 VecOp::PolarSlope => 4,

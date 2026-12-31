@@ -895,6 +895,14 @@ impl<'c> Stamp<'c> {
                     } else {
                         Def::Const(Known::of(2.0))
                     }
+                } else if Some(pi) == row.prop_index("magnitude")
+                    && let [x, y] = ports[..]
+                {
+                    // A vector's, of its displacement (#5313).
+                    let [x, y] = [x, y].map(|pi| self.slot(Comp::Made(m), pi));
+                    let (two, none) = (self.constant(2.0), self.missing());
+                    let magnitude = OpSpec::Vec(crate::program::VecOp::Magnitude);
+                    Def::op(GraphOp::Spec(magnitude), vec![two, x, y, none, none])
                 } else if let Some(v) = row.point_row_default(pi) {
                     Def::Const(Known::of(v))
                 } else if self.graphs && row.anchor_props().is_some_and(|at| at.contains(&pi)) {

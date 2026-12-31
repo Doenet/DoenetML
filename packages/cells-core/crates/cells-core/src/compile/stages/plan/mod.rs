@@ -732,15 +732,14 @@ impl<'a> Planning<'a> {
         if let Some([third, dims]) = self.rd.live_vertex(&mut self.ar, t, f.p, 0) {
             // Held as math: the number it is.
             let props = &mut self.tables[t.index()].plans[e.index()].props;
-            // One-way: a change of it would reach the value through the
-            // shape's points and its dimension both.
+            // A change of it writes the coordinate, never the dimension.
             use crate::program::SymKind;
             props.push(Source::reference(third));
             let held = Port::table(props.len() - 1);
             props.push(Source::value_of(held, held));
             let number = Port::table(props.len() - 1);
             let as_math = SymKind::NumberAsMath {
-                writes: false,
+                writes: true,
                 symbolic: false,
             };
             props.push(Source::computed(OpSpec::Sym(as_math), vec![number]));
@@ -822,6 +821,18 @@ impl<'a> Planning<'a> {
             }
             _ => dims,
         };
+        let magnitude = || {
+            let coords = ["numDimensions", "x", "y", "z"].map(|name| own.prop_index(name));
+            let mut args = Vec::with_capacity(5);
+            for at in coords {
+                args.push(Arg::Own(Port::table(at?)));
+            }
+            args.push(Arg::Const(BLANK));
+            Some(Source::op(
+                OpSpec::Vec(crate::program::VecOp::Magnitude),
+                args,
+            ))
+        };
         let mut set = vec![("numDimensions", dims)];
         match f.how {
             Follow::Point { z_given: false, .. } => set.push(("z", third)),
@@ -829,9 +840,7 @@ impl<'a> Planning<'a> {
                 ("z", third.clone()),
                 ("headZ", third),
                 ("tailZ", by_count([BLANK, BLANK, 0.0])),
-                // The length of a vector of other than two coordinates is
-                // not computed yet.
-                ("magnitude", Source::constant(BLANK)),
+                ("magnitude", magnitude()?),
             ]),
             Follow::Point { .. } | Follow::Piece => {}
         }
