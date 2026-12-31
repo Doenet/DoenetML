@@ -15,7 +15,7 @@ pub(crate) const NO_PAIR: &str = "a point list's entry is a pair, `(a, b)`";
 pub(crate) const NO_TUPLE: &str = "expected a tuple like (x, y)";
 
 /// An error the core reports.
-#[derive(Debug, Clone, Error)]
+#[derive(Clone, Error)]
 pub enum Error {
     /// The DAST JSON handed to the core does not parse or has the wrong shape.
     #[error("invalid DAST JSON: {0}")]
@@ -1241,6 +1241,14 @@ pub enum Error {
         /// where they are known: boxed, as most are none.
         args: Box<Vec<(&'static str, String)>>,
     },
+}
+
+/// Its message, as shown: only a panic on an `Err` prints it. A derived one
+/// would be 8 kB of the wasm.
+impl std::fmt::Debug for Error {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(self, f)
+    }
 }
 
 /// The core's result type, failing with [`enum@Error`].
