@@ -4037,7 +4037,9 @@ mod tests {
         // conditional or the pick it holds (LISTS-2.4, #5350).
         // `word_shown`: an attribute of words that names a conditional reads
         // the word its case shows (#5713).
-        const PLAN_CTX_METHODS: usize = 397;
+        // `empty_with_no_case`: a `<text>` of a conditional that shows no case
+        // is empty, not a blank (VALUES-1.7).
+        const PLAN_CTX_METHODS: usize = 398;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

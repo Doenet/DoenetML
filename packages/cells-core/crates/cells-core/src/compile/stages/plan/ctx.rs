@@ -1596,6 +1596,32 @@ impl<'a> PlanCtx<'_, 'a> {
         Ok(Some(self.case_text(whole, (at, k), texts, wiring)))
     }
 
+    /// `text`, of what the conditional reference `p` reads shows whole, or
+    /// the empty text while it shows no case (VALUES-1.7). `text` itself
+    /// where `p` is read no such way.
+    pub(crate) fn empty_with_no_case(
+        &mut self,
+        p: RefId,
+        text: Wire,
+        wiring: &mut ElemWiring,
+    ) -> Wire {
+        let mut whole = self.p.ar.refs[p.index()].clone();
+        let Some(Step::Iface(cid, path)) = whole.steps.pop() else {
+            return text;
+        };
+        let Some(&Step::Elem(k)) = whole.steps.last() else {
+            return text;
+        };
+        let n = self.p.rd.choice(cid).branches.len();
+        if !path.is_empty() || !whole.entries.is_empty() || n + 1 > crate::limits::MAX_VEC_IN - 1 {
+            return text;
+        }
+        whole.prop = None;
+        let at = self.p.rd.template_up(self.t, whole.hops);
+        let texts = vec![wiring.hidden(text.source); n];
+        self.case_text(&whole, (at, k), texts, wiring).into()
+    }
+
     /// The one of `texts`, a text for each case of the choice `whole` names,
     /// component `k` of template `at`, of the case it shows; the empty text
     /// while it shows none.

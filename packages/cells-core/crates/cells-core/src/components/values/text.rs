@@ -264,6 +264,12 @@ pub(crate) fn text_of_children(
                     .into(),
             }
         }
+        // A conditional that may show no case: the empty text then, no
+        // blank (VALUES-1.7).
+        ChildValue::Reference(p) if ctx.shows_nothing_at_times(p) => {
+            let shown = of_reference(ctx, wiring, p);
+            ctx.empty_with_no_case(p, shown, wiring)
+        }
         ChildValue::Reference(p) => of_reference(ctx, wiring, p),
         // One text written in it and nothing else: that text, which a
         // change is passed on to (INTERACTION-2.2, #3581).

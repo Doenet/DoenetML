@@ -85,3 +85,20 @@ fn inputs_a_reference_names_are_their_values_in_a_list() {
         "1, 2|2|1, 2, 5|1, 2",
     )]);
 }
+
+/// A `<text>` of a conditional that shows no case holds nothing, so it is
+/// empty, not a blank (VALUES-1.7).
+#[test]
+fn a_text_of_a_conditional_that_shows_nothing_is_empty() {
+    shows(&[
+        (
+            r#"<setup><conditionalContent name="cc"><case condition="false"><math>8</math></case></conditionalContent></setup><p name="p">[<text>$cc</text>]</p>"#,
+            "[]",
+        ),
+        // What a case shows that is blank stays one.
+        (
+            r#"<setup><conditionalContent name="cc"><case condition="true"><mathInput/></case></conditionalContent></setup><p name="p">[<text>$cc</text>]</p>"#,
+            "[＿]",
+        ),
+    ]);
+}
