@@ -4240,9 +4240,7 @@ mod tests {
         // notes here: a method's own comment says what it is for. Don't raise
         // the limit in the commit that passes it: the tip-health stream raises
         // it at a checkpoint, after a look at what was added.
-        // `known_run`: a long `<sequence>` a selection excludes is given to
-        // its draw as a run, not value by value (#5447).
-        const PLAN_CTX_METHODS: usize = 449;
+        const PLAN_CTX_METHODS: usize = 448;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
