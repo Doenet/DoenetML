@@ -452,28 +452,15 @@ pub struct Length {
 }
 
 impl Length {
-    /// The length `text` is, else none: a number, then a unit among `px`,
-    /// `%`, `em`, `in`, `pt`, `mm` and `cm` (an unknown one as pixels, as
-    /// the current core).
+    /// The length `text` is, as every size is read
+    /// ([`crate::program::text_ops::read_size`]), an `em` as 100%; none
+    /// for one that can't be, a negative one or one in no known unit
+    /// (#5092).
     pub fn parse(text: &str) -> Option<Length> {
-        let t = text.trim();
-        let end = t
-            .char_indices()
-            .find(|&(i, c)| !(c.is_ascii_digit() || c == '.' || (i == 0 && c == '-')))
-            .map_or(t.len(), |(i, _)| i);
-        let size: f64 = t[..end].parse().ok().filter(|v: &f64| v.is_finite())?;
-        let unit = t[end..].trim();
-        let factor = match unit {
-            "em" => 100.0,
-            "in" | "inch" | "inches" => 96.0,
-            "pt" => 1.333_333_333_333,
-            "mm" => 3.779_529_6,
-            "cm" => 37.795_296,
-            _ => 1.0,
-        };
+        let (size, unit) = crate::program::text_ops::read_size(text)?;
         Some(Length {
-            size: factor * size,
-            absolute: !(unit == "%" || unit == "em"),
+            size: if unit == "em" { 100.0 * size } else { size },
+            absolute: unit == "px",
         })
     }
 }

@@ -230,6 +230,7 @@ mod sbs_group {
     /// panels as its widest `<sideBySide>`; absent where it can't count
     /// them.
     fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+        crate::components::containers::side_by_side::refuse_unreadable(ctx);
         let ty = ComponentType::SbsGroup;
         let count = ctx.most_held_by(ComponentType::SideBySide);
         let mut wiring = ElemWiring::with_list(ty, count.unwrap_or(0));
@@ -364,6 +365,16 @@ mod col {
                 attr: "colNum".into(),
                 text: text.trim().into(),
                 wanted: crate::error::Wanted::Place,
+            });
+        }
+        // A width that can't be read is an error at it (#5092).
+        if let Some(text) = ctx.written_attr_text("width")
+            && !text.trim().is_empty()
+            && !table_layout::takes("width", &text)
+        {
+            ctx.error_not_boxing(&crate::error::Error::BadSize {
+                attr: "width".into(),
+                text: text.trim().into(),
             });
         }
         let mut wiring = ElemWiring::of(ctx.component_type());

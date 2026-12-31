@@ -63,3 +63,36 @@ fn a_subset_input_reads_an_inequality_in_latex() {
     let refused = |d: &&cells_core::Diagnostic| d.attribute.as_deref() == Some("prefill");
     assert_eq!(doc.diagnostics().iter().filter(refused).count(), 1);
 }
+
+/// A fit whose points a reader or a button can take down to none has an
+/// info at `data`, and one that keeps a written point has none.
+#[test]
+fn a_fit_that_may_have_no_points_says_so() {
+    for (rest, data, infos) in [
+        (
+            r#"<number name="n">0</number><updateValue target="$n" newValue="2"/><graph><repeatForSequence name="r" length="$n" valueName="v"><point>($v, $v)</point></repeatForSequence></graph>"#,
+            "$r",
+            1,
+        ),
+        (
+            r#"<graph name="g"/><collect name="c" componentType="point" from="$g"/><callAction target="$g" actionName="addChildren"><point>(1,1)</point></callAction>"#,
+            "$c",
+            1,
+        ),
+        (
+            r#"<graph name="g"><point>(1,2)</point></graph><collect name="c" componentType="point" from="$g"/><callAction target="$g" actionName="addChildren"><point>(1,1)</point></callAction>"#,
+            "$c",
+            0,
+        ),
+    ] {
+        let doc = load(&format!(
+            r#"{rest}<graph><bestFitLine data="{data}"/></graph>"#
+        ))
+        .unwrap();
+        let said = doc
+            .diagnostics()
+            .iter()
+            .filter(|d| d.code == "cells-items-may-be-none");
+        assert_eq!(said.count(), infos, "{rest}");
+    }
+}

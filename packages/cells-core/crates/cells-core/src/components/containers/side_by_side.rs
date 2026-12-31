@@ -42,20 +42,10 @@ component! {
     planner: Plan(plan),
 }
 
-/// Its layout from its attributes as written, else its `<sbsGroup>`'s, as
-/// the view resolves it (`view/layout.rs`): one width and alignment per
-/// panel, the margins and the gap. Panels it can't count here (a repeat
-/// with no written count, a case among its children) leave each absent.
-fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
-    // One read from what a reader enters may be no value it takes, read
-    // as not written, whole: an info at it, at load (DIAGNOSTICS-2.9,
-    // #5180).
-    let count = ctx.panel_count();
-    for name in LAYOUT.into_iter().filter(|_| count.is_some()) {
-        ctx.info_if_reader_can_unset(name);
-    }
-    // A value written that can't be read is an error at it, read as not
-    // written, whole (`sideBySide.widths`, DIAGNOSTICS-2.8).
+/// A value written that can't be read is an error at it, read as not
+/// written, whole (`sideBySide.widths`, DIAGNOSTICS-2.8), on a side by
+/// side or a group of them.
+pub(crate) fn refuse_unreadable(ctx: &mut PlanCtx<'_, '_>) {
     for name in LAYOUT {
         if let Some(text) = ctx.written_attr_text(name)
             && !table_layout::takes(name, &text)
@@ -72,6 +62,21 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             });
         }
     }
+}
+
+/// Its layout from its attributes as written, else its `<sbsGroup>`'s, as
+/// the view resolves it (`view/layout.rs`): one width and alignment per
+/// panel, the margins and the gap. Panels it can't count here (a repeat
+/// with no written count, a case among its children) leave each absent.
+fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    // One read from what a reader enters may be no value it takes, read
+    // as not written, whole: an info at it, at load (DIAGNOSTICS-2.9,
+    // #5180).
+    let count = ctx.panel_count();
+    for name in LAYOUT.into_iter().filter(|_| count.is_some()) {
+        ctx.info_if_reader_can_unset(name);
+    }
+    refuse_unreadable(ctx);
     let Some(n) = count else {
         let mut wiring = ElemWiring::with_list(ComponentType::SideBySide, 0);
         let mut read = |name: &str| {

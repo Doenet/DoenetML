@@ -4071,6 +4071,66 @@ impl<'a> SourceReader<'a> {
         })
     }
 
+    /// Whether a button decides how many points a reference among `nodes`,
+    /// in the scope of element `scope` of template `t`, gives, by any chain
+    /// of references in attributes: an `<updateValue>` that writes a value
+    /// it counts by (`length="$n"`), or a `<callAction>` on what it gathers
+    /// from, which writes no point of its own (DIAGNOSTICS-2.9, #5462).
+    pub(in crate::compile) fn action_decides_points(
+        &self,
+        t: TemplateId,
+        scope: ElemId,
+        nodes: &[NodeId],
+    ) -> bool {
+        let d = self.dast;
+        let mut todo: Vec<_> = nodes.iter().map(|&n| (t, scope, n)).collect();
+        // Each reference once, by where it is written: a chain ends.
+        let mut seen = 0;
+        while let Some((t, scope, n)) = todo.pop() {
+            seen += 1;
+            if d.kind(n) != NodeKind::Macro || seen > 64 {
+                continue;
+            }
+            let Ok(Some((hops, x))) = self.lookup_in_doc(t, scope, d.macro_path(n)[0], 0, n) else {
+                continue;
+            };
+            let t = self.template_up(t, hops);
+            let el = self.elem(t, x);
+            if el.node == NodeId::NONE {
+                continue;
+            }
+            let called = || {
+                NodeId::below(d.len()).any(|k| {
+                    d.kind(k) == NodeKind::Element
+                        && d.str(k) == "callAction"
+                        && d.attr_peek(k, "target").is_some_and(|a| {
+                            matches!(*d.attr_children(a), [m] if d.kind(m) == NodeKind::Macro
+                                && d.macro_path(m) == [el.name])
+                        })
+                })
+            };
+            let holds_a_point = || {
+                let mut inside = d.children(el.node).to_vec();
+                while let Some(k) = inside.pop() {
+                    if d.kind(k) == NodeKind::Element {
+                        if d.str(k) == "point" {
+                            return true;
+                        }
+                        inside.extend(d.children(k));
+                    }
+                }
+                false
+            };
+            if self.action_writes(t, x) || called() && !holds_a_point() {
+                return true;
+            }
+            for a in d.attrs(el.node) {
+                todo.extend((d.attr_children(a).iter()).map(|&k| (t, el.name_scope, k)));
+            }
+        }
+        false
+    }
+
     /// Whether element `x` of template `t` is an input of a list a reader
     /// enters (`<mathInput list>`).
     pub(in crate::compile) fn is_list_input(&self, t: TemplateId, x: ElemId) -> bool {

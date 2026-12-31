@@ -185,6 +185,15 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             _ => None,
         });
     }
+    if n > 0 && counted.iter().all(Option::is_some) && ctx.attr_points_may_be_none("data") {
+        let tag = ctx.component_type().tag().to_string();
+        ctx.info_at_attribute(
+            Some("data"),
+            "cells-items-may-be-none",
+            "what `<bestFitLine>` computes from is read from what a reader enters: while it holds no items, `<bestFitLine>` is a blank",
+            &[("component", tag), ("gives", "blank".to_string())],
+        );
+    }
     let [m, b, k] = if n == 0 {
         // No data: no line, as the current core's blank equation.
         [Wire::missing(), Wire::missing(), Wire::missing()]

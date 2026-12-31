@@ -2,8 +2,8 @@
 //! endpoint sets off what waits on it, as one on a point, a line or a curve
 //! does (`triggerWhenObjectsClicked`, `triggerWhenObjectsFocused`; #5903).
 
-use cells_core::{Document, Request};
 use cells_core::testing::test_utils::load;
+use cells_core::{Document, Request};
 
 fn act(doc: &mut Document, action: &str) {
     let c = doc.resolve_path("s").unwrap();

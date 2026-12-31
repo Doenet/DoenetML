@@ -10200,6 +10200,20 @@ impl<'a> PlanCtx<'_, 'a> {
             .is_some_and(|a| rd.reads_an_input(self.t, scope, rd.dast.attr_children(a)))
     }
 
+    /// Whether a reader can change how many points the element's attribute
+    /// `name` gives, down to none: by what they enter, or by a button
+    /// (DIAGNOSTICS-2.9, #5462).
+    pub(crate) fn attr_points_may_be_none(&self, name: &str) -> bool {
+        let (node, rd) = (self.node(), &self.p.rd);
+        node != NodeId::NONE
+            && rd.dast.attr(node, name).is_some_and(|a| {
+                let scope = rd.own_row(self.t, self.e).name_scope;
+                let nodes = rd.dast.attr_children(a);
+                rd.reads_an_input(self.t, scope, nodes)
+                    || rd.action_decides_points(self.t, scope, nodes)
+            })
+    }
+
     /// Whether attribute `name` of the element reference `p` names by a
     /// path of names alone reads an input by any chain of references (a
     /// function's `numInputs="$n"`, for an evaluation of it): what a reader

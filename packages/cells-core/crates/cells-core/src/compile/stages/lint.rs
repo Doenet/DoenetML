@@ -582,9 +582,49 @@ fn comma_text_entries(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
             .then(|| kids.iter().map(|&c| d.str(c)).collect::<String>())
             .map(|s| s.trim().to_string())
     }
+    /// The text of `n`, a point, a vector or an interval of literal text
+    /// or a matrix of literal rows, which always holds a comma: what it is
+    /// in a list of texts (`(3, 4)`, `[[1, 2]]`).
+    fn coordinates_text(d: &Dast, n: NodeId) -> Option<String> {
+        let spaced = |parts: Vec<&str>| parts.join(", ");
+        let text = match d.str(n) {
+            "point" | "vector" | "interval" => {
+                spaced(literal_text(d, n)?.split(',').map(str::trim).collect())
+            }
+            "matrix" => {
+                let rows = (d.children(n).iter())
+                    .filter(|&&r| d.kind(r) == NodeKind::Element)
+                    .map(|&r| {
+                        let text = (d.str(r) == "row").then(|| literal_text(d, r))??;
+                        Some(format!("[{}]", spaced(text.split_whitespace().collect())))
+                    });
+                let rows: Vec<String> = rows.collect::<Option<_>>()?;
+                format!("[{}]", rows.join(", "))
+            }
+            _ => return None,
+        };
+        text.contains(',').then_some(text)
+    }
     fn entries(d: &Dast, n: NodeId, texts: Texts, deep: u8, out: &mut Vec<String>) {
         for &c in d.children(n) {
             match d.kind(c) {
+                // A reference to one alone (`$P`).
+                NodeKind::Macro
+                    if texts == Texts::Pieces
+                        && d.macro_path(c).len() == 1
+                        && !d.macro_has_index(c) =>
+                {
+                    let name = d.strings.get(d.macro_path(c)[0]).trim();
+                    let mut named = NodeId::below(d.len()).filter(|&x| {
+                        d.kind(x) == NodeKind::Element && d.written_name(x) == Some(name)
+                    });
+                    if let (Some(x), None) = (named.next(), named.next()) {
+                        out.extend(coordinates_text(d, x));
+                    }
+                }
+                NodeKind::Element if texts == Texts::Pieces && coordinates_text(d, c).is_some() => {
+                    out.extend(coordinates_text(d, c));
+                }
                 NodeKind::Text if texts == Texts::Pieces => {
                     for piece in crate::components::values::list::split_pieces(d.str(c)) {
                         if piece.contains(',') {
