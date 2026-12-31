@@ -3369,7 +3369,7 @@ fn a_list_of_points_named_in_the_cases_holds_points() {
 fn a_paragraph_no_name_reaches_has_no_warning_about_its_text() {
     let warned = |name: &str| {
         load(&format!(
-            r#"<p name="q">k</p><p{name}>a <select><option>b</option></select></p><text name="t">$q.text</text>"#
+            r#"<p name="q">k</p><p{name}>a <repeat for="1 2"><repeat for="1 2">b.</repeat></repeat></p><text name="t">$q.text</text>"#
         ))
         .unwrap()
         .diagnostics()

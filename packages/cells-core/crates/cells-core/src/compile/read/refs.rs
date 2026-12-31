@@ -207,6 +207,19 @@ impl<'a> SourceReader<'a> {
         self.outlined(t).parent
     }
 
+    /// The element that holds element `e` of template `t`, by outlining's
+    /// rows, if any does.
+    pub(in crate::compile) fn outlined_around(
+        &self,
+        (t, e): (TemplateId, ElemId),
+    ) -> Option<(TemplateId, ElemId)> {
+        let scope = self.outlined(t).elems[e.index()].name_scope;
+        if scope != ROOT_SCOPE && scope != e {
+            return Some((t, scope));
+        }
+        self.outlined_parent(t)
+    }
+
     /// The template `hops` levels up from `t`: the one a plan's names are
     /// looked up in.
     pub(in crate::compile) fn template_up(&self, mut t: TemplateId, hops: u32) -> TemplateId {
@@ -12085,6 +12098,28 @@ impl<'a> SourceReader<'a> {
     /// a branch holds (#4514).
     pub(in crate::compile) fn reads_a_branch_prop(&self, t: TemplateId, e: ElemId) -> bool {
         self.settled.branch_prop_elems.contains(&(t, e))
+    }
+
+    /// Whether element `e` of template `t` is the text made of what a case
+    /// or an option holds.
+    pub(in crate::compile) fn holds_case_text(&self, t: TemplateId, e: ElemId) -> bool {
+        self.settled.case_text_elems.contains(&(t, e))
+    }
+
+    /// Whether `el` is a text written of words alone, with no attribute.
+    pub(in crate::compile) fn is_words_alone(&self, el: &Elem) -> bool {
+        let d = self.dast;
+        matches!(
+            el.component_type.text_kind(),
+            Some(crate::components::TextKind::Text(_))
+        ) && el.node != NodeId::NONE
+            && d.attrs(el.node).next().is_none()
+            && (d.children(el.node).iter()).all(|&n| d.kind(n) == NodeKind::Text)
+    }
+
+    /// The name of the text made in each case or option of choice `cid`.
+    pub(in crate::compile) fn case_text_name(&self, cid: ChoiceId) -> Option<NameId> {
+        self.settled.case_texts.get(&cid).copied()
     }
 
     /// What outlining made for property `name` after choice `cid`, where

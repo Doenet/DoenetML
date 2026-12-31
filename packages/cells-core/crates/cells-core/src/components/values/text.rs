@@ -179,6 +179,9 @@ pub(crate) fn planned(value: Wire, is_latex: bool) -> Planned {
 fn plan_value(ctx: &mut PlanCtx<'_, '_>) -> Result<(ElemWiring, Wire)> {
     let children = Attrs::of(ctx.record()).children;
     let mut wiring = ElemWiring::of(ComponentType::Text);
+    if let Some(text) = ctx.case_text(&mut wiring)? {
+        return Ok((wiring, text));
+    }
     // Only spaces written: one space (VALUES-2.10), where nothing is the
     // empty text (VALUES-2.4).
     if matches!(children.value, ChildValue::Blank) && ctx.writes_only_spaces() {

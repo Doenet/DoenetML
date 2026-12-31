@@ -2034,6 +2034,13 @@ pub(crate) fn name_in_path(name: &str) -> bool {
     PATH_NAMES.with(|r| r.borrow().as_ref().is_none_or(|read| read.contains(&name)))
 }
 
+/// Whether a reference's path in `dast` names a `text`, or a prop that reads
+/// one, before the document is planned ([`name_in_path`]).
+pub(in crate::compile) fn text_in_path(dast: &Dast) -> bool {
+    let given_settings = crate::components::derived::given_settings(dast);
+    read_names(dast, &given_settings).1.contains(&"text")
+}
+
 /// How many entries the literal tuple `text` writes (`(4, 5, 6)`: 3),
 /// counting commas outside inner brackets; None for text that is no tuple
 /// in parentheses.

@@ -4185,7 +4185,9 @@ mod tests {
         // `parMin` and `parMax` written on it or its source (#5302).
         // `blank_label`: a label is no operand, argument or coordinate
         // (#4976).
-        const PLAN_CTX_METHODS: usize = 424;
+        // `case_text`: the text made in each option of a `<select>`, which the
+        // text of the `<p>` or `<choice>` holding it reads.
+        const PLAN_CTX_METHODS: usize = 425;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

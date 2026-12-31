@@ -263,6 +263,68 @@ impl Outlining<'_> {
         }
     }
 
+    /// Make, for the choices from `from` on whose text what holds them reads
+    /// (a `<p>`'s or an `<li>`'s where the document reads a `text`, a
+    /// `<choice>`'s always), a text in each case or option: its content as
+    /// it shows (CHOICES-1.3, INHERITANCE-1.12), planned there as the text
+    /// of a `<p>` holding it would be. The text of a select's holder reads
+    /// those of its picks, which only the build knows.
+    pub(super) fn make_case_texts(&mut self, from: usize) {
+        let mut text_read = None;
+        for c in from..self.settled.choices.len() {
+            let def = &self.settled.choices[c];
+            let (mut at, branches) = (def.at, def.branches.clone());
+            if branches.is_empty() || self.tables[at.0.index()].is_box(at.1) {
+                continue;
+            }
+            // Cases of words and references are read where they stand.
+            let plain = |&b: &TemplateId| {
+                let tpl = self.outlined(b);
+                tpl.children.iter().all(|ch| match *ch {
+                    Child::Elem(x) => {
+                        let el = &tpl.elems[x.index()];
+                        let made = el.node == NodeId::NONE;
+                        made && matches!(el.children[..], [Child::Text(_)])
+                            || self.rd().is_words_alone(el)
+                    }
+                    Child::Text(_) | Child::Macro(_) => true,
+                })
+            };
+            if def.reactive && branches.iter().all(plain) {
+                continue;
+            }
+            let (mut in_text, mut in_choice) = (false, false);
+            while let Some((t, e)) = self.rd().outlined_around(at) {
+                let ty = self.outlined(t).elems[e.index()].component_type;
+                in_choice |= ty.plays(Role::Choice);
+                in_text |= ty.container() && ty.prop_index("text").is_some();
+                at = (t, e);
+            }
+            let read = in_choice
+                || in_text
+                    && *text_read.get_or_insert_with(|| crate::compile::text_in_path(self.dast));
+            if !read {
+                continue;
+            }
+            let id = self.made_name(".=text".into());
+            let (t, e) = self.settled.choices[c].at;
+            let el = &self.outlined(t).elems[e.index()];
+            let written = match el.node {
+                NodeId::NONE => el.source(),
+                node => node,
+            };
+            for b in branches {
+                let x = self.add_synthetic(b, Role::TextValue.ty(), StrId::NONE);
+                // Where what it leaves out is said.
+                self.outlined_mut(b).elems[x.index()].set_source(written);
+                self.work.to_plan.push((b, x));
+                self.settled.case_text_elems.insert((b, x));
+                self.settled.names.by_scope.insert((b, ROOT_SCOPE, id), x);
+            }
+            self.settled.case_texts.insert(ChoiceId::from_index(c), id);
+        }
+    }
+
     /// The first reference that names `name` whole in a condition: in a
     /// `<when>` or a `<boolean>`, or in an attribute.
     fn in_a_condition(&self, name: &str) -> Option<NodeId> {

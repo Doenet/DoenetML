@@ -207,6 +207,12 @@ pub(in crate::compile) struct Settled {
     /// type, read bare in a math: the name of the math made in each case,
     /// which the math reads through it (CHOICES-1.8, #5017).
     pub(in crate::compile) case_maths: HashMap<ChoiceId, NameId>,
+    /// By choice whose text what holds it reads (a `<p>`'s `text`, a
+    /// `<choice>`'s), the name of the text made in each case or option: its
+    /// content as it shows (CHOICES-1.3).
+    pub(in crate::compile) case_texts: HashMap<ChoiceId, NameId>,
+    /// Those texts.
+    pub(in crate::compile) case_text_elems: HashSet<(TemplateId, ElemId)>,
     /// The conditionals whose cases each hold words alone, a text made of
     /// each (CHOICES-1.8, #5628): a condition compares them with a number
     /// or a math as a math, by [`Self::case_maths`].

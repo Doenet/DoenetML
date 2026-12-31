@@ -1037,7 +1037,11 @@ impl<'a> PlanCtx<'_, 'a> {
                 let pick = pick.filter(|&q| self.entry_kind(&ListEntry::Ref(q)).is_some());
                 return Ok(pick.map(|q| show(self, wiring, q)));
             }
-            return self.choice_shown(&whole, cid, wiring, show, drawn);
+            let shown = self.choice_shown(&whole, cid, wiring, show, drawn)?;
+            return Ok(match shown {
+                None if drawn => self.case_texts_shown(k, cid, wiring),
+                shown => shown,
+            });
         }
         // A list, or a text's pieces, a reference among this element's
         // children makes (`$l`, `$t.words`): as that reference shows
@@ -1525,7 +1529,7 @@ impl<'a> PlanCtx<'_, 'a> {
             if let Some(q) = self.p.rd.shown_by_choice(&mut self.p.ar, self.t, p) {
                 let value = show(self, wiring, q);
                 let texts = vec![wiring.hidden(value); def.branches.len()];
-                return Ok(Some(self.case_text(whole, (at, k), texts, wiring)));
+                return Ok(Some(self.text_of_the_case(whole, (at, k), texts, wiring)));
             }
         }
         shown
@@ -1586,14 +1590,7 @@ impl<'a> PlanCtx<'_, 'a> {
                             parts.push(wiring.hidden(Source::Leaf(Leaf::GivenText(Some(id)))));
                             continue;
                         }
-                        let text_alone =
-                            matches!(el.component_type.text_kind(), Some(TextKind::Text(_)))
-                                && el.node != NodeId::NONE
-                                && d.attrs(el.node).next().is_none()
-                                && d.children(el.node)
-                                    .iter()
-                                    .all(|&n| d.kind(n) == NodeKind::Text);
-                        if !text_alone {
+                        if !self.p.rd.is_words_alone(el) {
                             return Ok(None);
                         }
                         let text: String = d.children(el.node).iter().map(|&n| d.str(n)).collect();
@@ -1617,7 +1614,7 @@ impl<'a> PlanCtx<'_, 'a> {
             };
             texts.push(wiring.hidden(joined));
         }
-        Ok(Some(self.case_text(whole, (at, k), texts, wiring)))
+        Ok(Some(self.text_of_the_case(whole, (at, k), texts, wiring)))
     }
 
     /// `text`, of what the conditional reference `p` reads shows whole, or
@@ -1643,13 +1640,13 @@ impl<'a> PlanCtx<'_, 'a> {
         whole.prop = None;
         let at = self.p.rd.template_up(self.t, whole.hops);
         let texts = vec![wiring.hidden(text.source); n];
-        self.case_text(&whole, (at, k), texts, wiring).into()
+        self.text_of_the_case(&whole, (at, k), texts, wiring).into()
     }
 
     /// The one of `texts`, a text for each case of the choice `whole` names,
     /// component `k` of template `at`, of the case it shows; the empty text
     /// while it shows none.
-    fn case_text(
+    fn text_of_the_case(
         &mut self,
         whole: &RefPlan,
         (at, k): (TemplateId, ElemId),
@@ -1722,7 +1719,11 @@ impl<'a> PlanCtx<'_, 'a> {
     pub(crate) fn rendered_text(&mut self, wiring: &mut ElemWiring) -> Result<Option<Source>> {
         let t = self.t;
         let d = self.p.rd.dast;
-        let children = self.elem().children.clone();
+        // Of the text made for a case or an option, what that holds.
+        let children = match self.p.rd.holds_case_text(t, self.e) {
+            true => self.p.rd.template_children(t).to_vec(),
+            false => self.elem().children.clone(),
+        };
         let show = |ctx: &mut Self, w: &mut ElemWiring, p: RefId| ctx.joined_ref(w, p);
         let mut parts = Vec::with_capacity(children.len());
         for ch in children {
@@ -1747,6 +1748,99 @@ impl<'a> PlanCtx<'_, 'a> {
             parts.push(wiring.hidden(source));
         }
         Ok(self.joined_parts(parts))
+    }
+
+    /// The text made for a case or an option of a choice, when the element
+    /// is one ([`Settled::case_text_elems`](crate::compile::ir::Settled)):
+    /// what that holds, as it shows ([`Self::rendered_text`]). Absent, with
+    /// a warning at the choice where a reader may see it missing, for what
+    /// only the build knows. None for any other element.
+    pub(crate) fn case_text(&mut self, wiring: &mut ElemWiring) -> Result<Option<Wire>> {
+        if !self.p.rd.holds_case_text(self.t, self.e) {
+            return Ok(None);
+        }
+        if let Some(text) = self.rendered_text(wiring)? {
+            return Ok(Some(Wire::from(text)));
+        }
+        // As the element it is read for says it, of its own content.
+        let mut around = (self.t, self.e);
+        let mut in_choice = false;
+        while let Some(at) = self.p.rd.outlined_around(around) {
+            in_choice |= self
+                .p
+                .rd
+                .own_row(at.0, at.1)
+                .component_type
+                .plays(Role::Choice);
+            around = at;
+        }
+        if in_choice || self.can_be_named() {
+            self.warn(
+                "cells-unsupported",
+                "the text of what this shows is not known, so the text of what it is in is blank: it holds what only the document's build shows (an input, a list, or a hide that is a reference)",
+            );
+        }
+        Ok(Some(Wire::absent()))
+    }
+
+    /// Choice `cid`, element `k` of this template, as the texts made in its
+    /// cases or options have it: the one shown's, or its picks' with the
+    /// commas between them that they show with (LISTS-1.1). None where none
+    /// were made, and for a count of picks only the build knows.
+    fn case_texts_shown(
+        &mut self,
+        k: ElemId,
+        cid: ChoiceId,
+        wiring: &mut ElemWiring,
+    ) -> Option<Source> {
+        use crate::program::texts::Sep;
+        let id = self.p.rd.case_text_name(cid)?;
+        let def = self.p.rd.choice(cid);
+        let whole = RefPlan::made(
+            0,
+            vec![Step::Elem(k)],
+            None,
+            RefDisplay::Spelled("(a child)".into()),
+        );
+        let step = Step::Iface(cid, Box::new([id]));
+        if def.reactive {
+            let mut q = whole.clone();
+            q.steps.push(step);
+            let q = self.p.ar.push_ref(q);
+            let n = def.branches.len();
+            if n + 1 > crate::limits::MAX_VEC_IN - 1 {
+                return None;
+            }
+            let shown = self.joined_ref(wiring, q);
+            let texts = vec![wiring.hidden(shown); n];
+            return Some(self.text_of_the_case(&whole, (self.t, k), texts, wiring));
+        }
+        let n = def.num_to_select?;
+        let row = self.p.rd.own_row(self.t, k);
+        let as_list = self.written_as_list(row.node)?.unwrap_or(true);
+        let mut blocks = (def.branches.iter())
+            .map(|&b| self.children_show_block(b, self.p.rd.template_children(b)));
+        let block = blocks.next().unwrap_or(false);
+        // Of options some of which show a block, only the build knows
+        // which it picks.
+        if n > 1 && as_list && blocks.any(|b| b != block) {
+            return None;
+        }
+        let mut parts = Vec::new();
+        for i in 1..=n {
+            let mut q = whole.clone();
+            let index = IndexPlan::constant(i64::from(i));
+            q.steps.push(Step::Item(Collection::Picks, index));
+            q.steps.push(step.clone());
+            let q = self.p.ar.push_ref(q);
+            let shown = self.joined_ref(wiring, q);
+            parts.push(wiring.hidden(shown));
+        }
+        if n == 1 {
+            return Some(Source::own(parts[0]));
+        }
+        let commas = as_list && !block;
+        Self::parts_joined_by(parts, if commas { Sep::Items } else { Sep::Run })
     }
 
     /// Math notation's LaTeX, as the current core writes it (#4266): an
