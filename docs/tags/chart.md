@@ -2118,13 +2118,6 @@ expect:
             legend: { entries: [{ label: a }] }
             spoken: [{ series: a, marks: ["1: 4"] }, { series: series 2, marks: ["1: 5"] }, { series: series 3, marks: ["1: 6"] }]
         l: { kind: chart, legend: null, spoken: [series 1] }
-expectedFailures:
-    cells:
-        ref: "#5612"
-        reason: "a label of only spaces is said as a space"
-        fails:
-            - 'after the load: renders b: spoken'
-            - 'after the load: renders l: spoken'
 ```
 
 ```yaml case
@@ -2627,12 +2620,6 @@ expect:
 name: math in a title is drawn as text
 doenetML: <chart name="c" type="bar"><title>a <m>x^2</m></title>4</chart>
 expect: { renders: { c: { kind: chart, title: a x² } } }
-expectedFailures:
-    cells:
-        ref: "#5611"
-        reason: "the math is left out"
-        fails:
-            - 'after the load: renders c: title'
 ```
 
 ```yaml case

@@ -2412,8 +2412,12 @@ fn read_names(
         }
         false
     };
-    // So do a `<text>` and, where one is read, a title.
-    let title_read = dast.mentions_part("title");
+    // So do a `<text>` and, where one is read, a title: a chart reads its
+    // own, to draw it (chart.title).
+    let title_read = dast.mentions_part("title")
+        || (0..dast.len())
+            .map(crate::dast::NodeId::from_index)
+            .any(|n| element(n) && dast.str(n) == "chart");
     let text_of_notation = (0..dast.len())
         .map(crate::dast::NodeId::from_index)
         .any(|n| {

@@ -1167,9 +1167,15 @@ pub(crate) fn contracts() -> &'static [(&'static str, Contract)] {
                             .map(|cell| num(r.cell(cell)))
                             .collect();
                         // Its last `<label>`, which its list holds as no child.
+                        // One of only spaces is none (chart.legend).
                         let label = match held_of_type(r.doc, k, "label").last() {
                             Some(&l) => super::inputs::label_value(r, l),
                             None => String::new(),
+                        };
+                        let label = if label.trim().is_empty() {
+                            String::new()
+                        } else {
+                            label
                         };
                         let mut one = props([
                             (
