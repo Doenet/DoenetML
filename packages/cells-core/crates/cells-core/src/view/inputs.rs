@@ -744,6 +744,12 @@ fn checking_container(r: &mut Reader<'_>, a: CompIdx) -> Option<CompIdx> {
     None
 }
 
+/// Whether an input is drawn as disabled: one that is `disabled` or `fixed`
+/// takes nothing the reader enters (INHERITANCE-1.4).
+pub(crate) fn takes_nothing(r: &mut Reader<'_>, c: CompIdx) -> bool {
+    r.bool(c, "disabled") || r.kept_prop(c, "fixed") == Some(1.0)
+}
+
 /// An input's label, where it sits, and its short description.
 pub(crate) fn presentation(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     // Where its label sits: its `labelPosition` prop (ADR 0089).
@@ -756,7 +762,7 @@ pub(crate) fn presentation(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     let text = label(r, c);
     let labeled = !text.trim().is_empty();
     // Whether it takes a reader's input (INHERITANCE-1.4, ADR 0122).
-    out.insert("disabled".into(), r.bool(c, "disabled").into());
+    out.insert("disabled".into(), takes_nothing(r, c).into());
     out.insert("labelHasLatex".into(), label_has_latex(&text).into());
     out.insert("label".into(), text.into());
     label_element(r, c, out);

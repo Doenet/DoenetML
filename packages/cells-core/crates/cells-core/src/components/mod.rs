@@ -1890,6 +1890,13 @@ impl ComponentType {
         {
             return Some(SentIfGiven::Computed);
         }
+        // An input held by `fixed`, or what a reader arranges and submits (a
+        // matching), is drawn as disabled (INHERITANCE-1.4).
+        if (self.is_input() || self.is_inner_input() || self.takes_submissions())
+            && self.hold_prop(0) == Some(pi)
+        {
+            return Some(SentIfGiven::Unless(0.0));
+        }
         self.anchor_props()?;
         if (0..DISABLED).any(|k| self.hold_prop(k) == Some(pi)) {
             return Some(SentIfGiven::Unless(0.0));

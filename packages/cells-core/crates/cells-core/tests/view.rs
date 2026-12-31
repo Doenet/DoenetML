@@ -657,6 +657,64 @@ fn a_fraction_inputs_boxes_show_their_own_credit() {
     assert_eq!(credits(not, ["", ""]), [0.0, 0.0]);
 }
 
+/// An input that is `fixed`, as written, by what holds it, or by a value a
+/// reader sets, is drawn as disabled, its `disabled` still false
+/// (INHERITANCE-1.4).
+#[test]
+fn a_fixed_input_is_drawn_as_disabled() {
+    for load in [load, load_unpruned] {
+        let mut doc = load(
+            r#"<booleanInput name="b"/><mathInput name="m" fixed/><textInput name="t" fixed="$b"/>
+<booleanInput name="u"/><section fixed><choiceInput name="c"><choice>a</choice></choiceInput><matrixInput name="x"/></section>
+<fractionInput name="f" fixed/><subsetOfRealsInput name="s" fixed="$b"/><orbitalDiagramInput name="o" fixed="$b"/><slider name="l" fixed/>
+<p>$m.disabled</p>"#,
+        )
+        .unwrap();
+        let (mut v, root) = view(&doc, DisplayFlags::default());
+        let sent = |doc: &Document, v: &View, root: &Tree, name: &str, prop: &str| {
+            props(element(root, v, doc, name))[prop].as_bool().unwrap()
+        };
+        for (name, held) in [
+            ("m", true),
+            ("t", false),
+            ("u", false),
+            ("c", true),
+            ("x", true),
+            ("f", true),
+            ("s", false),
+            ("o", false),
+            ("l", true),
+        ] {
+            assert_eq!(sent(&doc, &v, &root, name, "disabled"), held, "{name}");
+        }
+        assert_eq!(doc.value("m", "disabled"), Some(0.0));
+        // The boxes of a fraction input and a matrix input too.
+        let boxes: Vec<bool> = (0..doc.n_components())
+            .map(|i| cells_core::CompIdx::new(i as u32))
+            .filter(|&c| {
+                ["_fractionInputComponent", "_matrixComponentInput"]
+                    .contains(&doc.component_type(c).tag())
+            })
+            .filter_map(|c| v.id_of(c))
+            .map(|id| props(&root.elements[&id])["disabled"] == true)
+            .collect();
+        assert_eq!(boxes, [true; 3], "the boxes");
+        for name in ["s", "o"] {
+            assert!(!sent(&doc, &v, &root, name, "fixed"), "{name}");
+        }
+        let cell = doc.cell("b", "value").unwrap();
+        doc.request(&[Request { cell, value: 1.0 }]);
+        assert_eq!(doc.value("b", "value"), Some(1.0));
+        let root = v.tree(&doc);
+        for name in ["t", "s", "o"] {
+            assert!(sent(&doc, &v, &root, name, "disabled"), "{name}");
+        }
+        for name in ["s", "o"] {
+            assert!(sent(&doc, &v, &root, name, "fixed"), "{name}");
+        }
+    }
+}
+
 #[test]
 fn an_inline_answer_says_it_is_inline() {
     let doc = load(

@@ -12,7 +12,9 @@ use crate::program::SAMPLES;
 
 use super::elements::{Contract, Props, props};
 use super::graph::{curve_props, run};
-use super::inputs::{input_credit, math_input_props, parsons_blocks, presentation, shown_items};
+use super::inputs::{
+    input_credit, math_input_props, parsons_blocks, presentation, shown_items, takes_nothing,
+};
 use super::read::{Reader, children_of_type, described_by, flag, is_tag, list_cells, prop_cell};
 use super::values::num;
 
@@ -823,7 +825,6 @@ fn parsons_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         align
     };
     let graded = r.bool(c, "indentationGraded");
-    let disabled = r.bool(c, "disabled");
     input_with(
         r,
         c,
@@ -844,7 +845,6 @@ fn parsons_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
             ),
             ("layout", layout.into()),
             ("horizontalAlign", align.into()),
-            ("disabled", disabled.into()),
         ],
     )
 }
@@ -1492,7 +1492,7 @@ pub(crate) fn contracts() -> &'static [(&'static str, Contract)] {
                     ("numSubmissions", r.num(c, "numSubmissions").into()),
                     ("justSubmitted", r.bool(c, "justSubmitted").into()),
                     ("numAttemptsLeft", r.num(c, "numAttemptsLeft").into()),
-                    ("disabled", r.bool(c, "disabled").into()),
+                    ("disabled", takes_nothing(r, c).into()),
                     // Whether it shows correctness and colors its boxes
                     // (answer.show-correctness, answer.color-correctness).
                     ("showCorrectness", r.bool(c, "showCorrectness").into()),
@@ -1509,7 +1509,7 @@ pub(crate) fn contracts() -> &'static [(&'static str, Contract)] {
             bare_with(|r, c| {
                 props([
                     ("value", r.text(c, "value").into()),
-                    ("disabled", r.bool(c, "disabled").into()),
+                    ("disabled", takes_nothing(r, c).into()),
                 ])
             }),
         ),
@@ -1560,6 +1560,7 @@ pub(crate) fn contracts() -> &'static [(&'static str, Contract)] {
                 let rows = diagram_rows(&r.text(c, "rows"));
                 let row = r.num(c, "selectedRowIndex");
                 let b = r.num(c, "selectedBoxIndex");
+                let fixed = takes_nothing(r, c);
                 input_with(
                     r,
                     c,
@@ -1567,6 +1568,8 @@ pub(crate) fn contracts() -> &'static [(&'static str, Contract)] {
                         ("rows", rows),
                         ("selectedRowIndex", row.into()),
                         ("selectedBoxIndex", b.into()),
+                        // It has no buttons where it takes nothing.
+                        ("fixed", fixed.into()),
                     ],
                 )
             }),
@@ -1581,8 +1584,8 @@ pub(crate) fn contracts() -> &'static [(&'static str, Contract)] {
                 number_line(r, c, &mut out);
                 out.insert("xMin".into(), r.num(c, "xMin").into());
                 out.insert("xMax".into(), r.num(c, "xMax").into());
-                let fixed = flag(r.doc, c, "fixed") || flag(r.doc, c, "disabled");
-                out.insert("fixed".into(), fixed.into());
+                // Its controls show unless it takes nothing.
+                out.insert("fixed".into(), takes_nothing(r, c).into());
                 out
             }),
         ),
