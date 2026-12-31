@@ -2023,14 +2023,14 @@ impl<'c> Stamp<'c> {
             out.push(match expr {
                 Some(expr) => expr,
                 None if n == missing || self.value_type(n) != PortType::Num => n,
-                None => self.op(
-                    t,
-                    OpSpec::Sym(SymKind::NumberAsMath {
-                        writes: false,
-                        symbolic: false,
-                    }),
-                    vec![n],
-                ),
+                None => {
+                    let ty = self.comp_of(n).map(|(c, _)| self.component_type(c));
+                    self.op(
+                        t,
+                        crate::components::values::math::chosen_as_math(ty),
+                        vec![n],
+                    )
+                }
             });
         }
         Some(out)

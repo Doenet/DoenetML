@@ -812,10 +812,11 @@ impl<'c> Builder<'c> {
                 Some(expr) => expr,
                 None if s == missing || self.value_type(s) != ValueType::Number => s,
                 None => {
-                    let math = OpSpec::Sym(crate::program::SymKind::NumberAsMath {
-                        writes: false,
-                        symbolic: false,
-                    });
+                    let ty = match self.slot_comp[s.index()] {
+                        CompIdx::NONE => None,
+                        c => Some(self.components.component_type[c.index()]),
+                    };
+                    let math = crate::components::values::math::chosen_as_math(ty);
                     let e = self.op_slot(math, &[s], scope);
                     self.typed_slots.push((e, ValueType::Math));
                     e

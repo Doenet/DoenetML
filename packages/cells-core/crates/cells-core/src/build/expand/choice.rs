@@ -424,10 +424,7 @@ impl<'c> Builder<'c> {
                                     return form;
                                 }
                                 self.op_slot(
-                                    OpSpec::Sym(SymKind::NumberAsMath {
-                                        writes: false,
-                                        symbolic: false,
-                                    }),
+                                    crate::components::values::math::chosen_as_math(Some(mt)),
                                     &[value],
                                     scope,
                                 )

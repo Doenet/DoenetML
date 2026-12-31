@@ -1816,10 +1816,7 @@ impl<'c> Stamp<'c> {
                                 }
                                 self.op(
                                     t,
-                                    OpSpec::Sym(SymKind::NumberAsMath {
-                                        writes: false,
-                                        symbolic: false,
-                                    }),
+                                    crate::components::values::math::chosen_as_math(Some(mt)),
                                     vec![value],
                                 )
                             }
