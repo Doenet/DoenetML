@@ -10179,12 +10179,6 @@ doenetML: |
     <p name="r"><sort sortByProp="atomicNumber"><list><atom symbol="C"/><atom symbol="H"/></list> <atom symbol="He"/></sort></p>
     <setup><list name="l"><atom symbol="H"/><list><atom symbol="He"/><atom symbol="C"/></list></list></setup><p name="q"><sort sortByProp="atomicNumber"><atom symbol="N"/> $l</sort></p>
 expect: { showsOf: [{ name: r, shows: "\\text{H}, \\text{He}, \\text{C}" }, { name: q, shows: "\\text{H}, \\text{He}, \\text{C}, \\text{N}" }] }
-expectedFailures:
-    cells:
-        ref: "#5316"
-        reason: "the list a reference gives, holding a list, isn't sorted with the item beside it (the native core sorts it)"
-        fails:
-            - "after the load: q shows"
 ```
 
 ```yaml case

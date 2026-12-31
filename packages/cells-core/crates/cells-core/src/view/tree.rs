@@ -1161,11 +1161,24 @@ pub(super) fn ordered_items<'d>(
                         || doc.component_type(g).def().machinery
                             == Some(crate::components::Machinery::Collect) =>
                 {
-                    out.extend(
-                        doc.children(g)
-                            .filter(|c| matches!(c, Child::Component(_)))
-                            .map(|c| vec![c]),
-                    )
+                    // A list in it is its items too, as the sort's
+                    // operands are (#5316).
+                    fn items<'d>(doc: &'d Document, g: CompIdx, out: &mut Vec<Vec<Child<'d>>>) {
+                        for c in doc.children(g) {
+                            match c {
+                                Child::Component(h)
+                                    if doc
+                                        .component_type(h)
+                                        .plays(crate::components::Role::ItemList) =>
+                                {
+                                    items(doc, h, out)
+                                }
+                                Child::Component(_) => out.push(vec![c]),
+                                Child::Text(_) => {}
+                            }
+                        }
+                    }
+                    items(doc, g, out)
                 }
                 Child::Component(g)
                     if is_tag(doc, g, "group")
