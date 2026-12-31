@@ -20,6 +20,8 @@ component! {
     /// presentation, as written (ADR 0089).
     tags: ["cell"],
     flags: [container, text_drawn, gathered_whole, math_in_math],
+    // Read where a text is, it is its text (#4034).
+    default_prop: text,
     props {
         text: by_planner { text },
         // The text a `prefill` of references shows, which the view sends

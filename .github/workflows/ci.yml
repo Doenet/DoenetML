@@ -377,7 +377,9 @@ jobs:
             # thread: the cells core's, the JavaScript core's of each directory,
             # which take the longest, and the other tests. The report has to name
             # each part: a `-t` that matches no test passes. A stall in one source
-            # once held this step for over an hour.
+            # once held this step for over an hour. They start 20 seconds apart:
+            # each takes about 3 GB while it loads its modules, and four at
+            # once with the tests' own memory passed the runner's 16 GB.
             - name: Test the principle cases
               timeout-minutes: 30
               working-directory: packages/doenetml-worker-javascript
@@ -386,6 +388,7 @@ jobs:
                   dir=src/test/principles
                   npx vitest run $dir/ --exclude "**/cases.test.ts" & pids=($!)
                   for part in "cells core " "js core principles/" "js core tags/"; do
+                      sleep 20
                       npx vitest run $dir/cases.test.ts -t "^Principle cases $part" & pids+=($!)
                   done
                   status=0

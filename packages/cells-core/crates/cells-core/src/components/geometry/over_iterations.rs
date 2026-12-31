@@ -26,6 +26,7 @@ fn vertex(_: &mut ItemCtx<'_>) -> crate::components::prop::point::Planned {
         z: Wire::missing(),
         numDimensions: Wire::constant(2.0),
         x4: Wire::missing(),
+        open: Wire::constant(0.0),
     }
 }
 
@@ -109,6 +110,9 @@ pub(crate) mod point_list {
         props {
             // How many points: the source's count.
             numPoints: by_planner { rendered },
+            // Its points' values, as a list of points: what a reference
+            // reads it as, in a condition too (LISTS-2.5, #5629).
+            values: aggregate(Values { first: None }, Iterations) { unnamed, derived },
             // Shown or not, a display setting (ADR 0071, #2982).
             hide: display,
             // How its entries are shown (ADR 0071), as a point list's.

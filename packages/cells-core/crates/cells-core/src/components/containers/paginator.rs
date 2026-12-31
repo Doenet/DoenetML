@@ -123,9 +123,43 @@ pub(crate) mod controls {
     pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let attrs = Attrs::of(ctx.record());
         let mut wiring = ElemWiring::of(ComponentType::PaginatorControls);
+        // Naming no paginator, it turns no pages: an attribute it can't
+        // work without, an error at it, boxing it (DIAGNOSTICS-2.1); naming
+        // something else, a value it can't use, an error at the attribute
+        // (DIAGNOSTICS-2.8, #5557).
+        if attrs.paginator.is_none()
+            && !ctx.extends()
+            && ctx.written_attr_nodes("paginator").is_none()
+        {
+            return Err(Error::MissingAttribute {
+                tag: "paginatorControls".into(),
+                attr: "paginator".into(),
+                why: "without a paginator to name, it has no pages to turn".into(),
+            });
+        }
         let paginator = match attrs.paginator {
-            Some(p) if ctx.reference_type(p)? == Some(ComponentType::Paginator) => Some(p),
-            _ => None,
+            Some(p) => match ctx.reference_type(p)? {
+                Some(ComponentType::Paginator) => Some(p),
+                Some(other) => {
+                    let reference = ctx.attr_ref_written("paginator").unwrap_or_default();
+                    ctx.error_at_attribute(
+                        "paginator",
+                        "cells-bad-attribute-value",
+                        &format!(
+                            "`paginator` names `{reference}`, a <{}>, which has no pages: it turns none. Name a <paginator>.",
+                            other.tag()
+                        ),
+                        &[
+                            ("attribute", "paginator".to_string()),
+                            ("value", reference.clone()),
+                            ("wanted", "paginator".to_string()),
+                        ],
+                    );
+                    None
+                }
+                None => None,
+            },
+            None => None,
         };
         let (current, pages) = match paginator {
             Some(p) => (

@@ -5,7 +5,7 @@ use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
 use crate::error::{Error, Result};
-use crate::sym::chemistry::diagram_of_sugar;
+use crate::sym::chemistry::{diagram_of_sugar, sugar_has_no_box};
 
 component! {
     /// `<orbitalDiagram labels="1s 2s">(u,d) (u)</orbitalDiagram>`: its
@@ -24,7 +24,9 @@ component! {
     extend_value: Scalar(value),
     default_prop: value,
     props {
-        value: by_planner { text, rendered },
+        // No property an author names (orbitalDiagram.no-value, #5588): a
+        // reference to it names nothing.
+        value: by_planner { text, rendered, unnamed },
     }
     attributes {
         labels: Text,
@@ -43,6 +45,11 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             Some(ComponentType::OrbitalDiagram | ComponentType::OrbitalDiagramInput) => {
                 Source::Flow(Flow::Alias(ctx.reference_prop(*p, "value")?)).into()
             }
+            // An atom's diagram (`$n.orbitalDiagram`), the text of its rows,
+            // as `extend` reads it (#5532).
+            _ if ctx.ref_prop_name(*p).as_deref() == Some("orbitalDiagram") => {
+                Source::reference(*p).into()
+            }
             _ => return Err(unsupported()),
         },
         pieces => {
@@ -53,6 +60,17 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                     _ => Err(unsupported()),
                 })
                 .collect::<Result<Vec<String>>>()?;
+            // An entry that is no box is an empty one, a warning at the
+            // diagram; a label past the last row, a warning at `labels`
+            // (#5531).
+            if sugar_has_no_box(&rows) {
+                ctx.warn_with(
+                    "cells-orbital-not-a-box",
+                    "An entry of this diagram is no box: a box is `u`, `d`, `ud`, `du`, or `e` or nothing for an empty one. It is drawn empty.",
+                    &[("componentType", "orbitalDiagram".into())],
+                );
+            }
+            super::warn_labels_past_rows(ctx, "labels", attrs.labels.as_deref(), rows.len());
             let diagram = diagram_of_sugar(&rows, attrs.labels.as_deref());
             Wire::given_text(GivenId::Children(0), ctx.intern(&diagram))
         }

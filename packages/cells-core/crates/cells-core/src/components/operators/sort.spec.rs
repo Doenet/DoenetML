@@ -115,10 +115,12 @@ spec! {
         expect { "s.values" = [7, -3, 0, 5, -2, 6] }
     }
 
+    // An error at the attribute (DIAGNOSTICS-2.8, #5823).
     case "points keep their order by a coordinate they do not have" {
         doenet r#"<graph><point name="A">(0,5)</point><point name="B">(-2,6)</point></graph>
                   <sort name="s" sortByComponent="3">$A $B</sort>"#;
         expect { "s.values" = [0, 5, -2, 6] }
+        diagnostics["cells-sort-by-no-coordinate"]
     }
 
     case "vectors sort by their displacement" {

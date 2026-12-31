@@ -332,7 +332,10 @@ fn census() {
     // more, dead where none is read.
     // The area of a circle of two points and a radius is blank while no
     // circle is made (#4168): 2 more instructions, for the one there is.
-    assert!(golden[0] <= 254 && golden[1] == 652, "{golden:?}");
+    // The outputs of a function whose formula holds a reference are counted
+    // as it changes (function.outputs, #5422): 1 more, dead where no one
+    // reads the count.
+    assert!(golden[0] <= 254 && golden[1] == 653, "{golden:?}");
 }
 
 /// At four seeds, and with every repeat at 0 to 4 iterations, the record

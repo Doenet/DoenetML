@@ -59,6 +59,11 @@ component! {
         assumptions: Math,
         unordered: Flag(false),
     }
+    // A click or a focus: what waits on it acts (ADR 0092, LISTS-2.6).
+    actions {
+        mathClicked: crate::components::geometry::point::nothing [Click],
+        mathFocused: crate::components::geometry::point::nothing [Focus],
+    }
     children: Math,
     planner: Plan(plan),
 }

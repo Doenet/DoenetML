@@ -611,7 +611,7 @@
                     "props": [["choice", "Number"]],
                     "tag": "conditionalContent"
                 },
-                "g[body].p#1": {
+                "g[case#1].p#1": {
                     "domain": "any",
                     "props": [["numSubmissions", "Number"]],
                     "tag": "p"
@@ -660,7 +660,7 @@
                         ["n", "value"]
                     ],
                     "seed": 0,
-                    "state": "{\"core\":\"0.1.0+f25cfe00be908175bed1d9f69c3a2aae7db386a4.dirty\",\"doc\":\"858d8dc5d28335e5\",\"state\":[[[],\"b\",\"value\",\"n\",-3.5],[[],\"b\",\"valueChanged\",\"n\",-0.5],[[[\"cc\",\"case#3\"]],\"cc[case#3].w\",\"value\",\"n\",1.0]],\"v\":3}"
+                    "state": "{\"core\":\"0.1.0+08dbe34f67464c2c0f55c4b8c869cd84bb56c841.dirty\",\"doc\":\"d33b5b232a2acbc5\",\"state\":[[[],\"b\",\"value\",\"n\",-3.5],[[],\"b\",\"valueChanged\",\"n\",-0.5],[[[\"cc\",\"case#3\"]],\"cc[case#3].w\",\"value\",\"n\",1.0]],\"v\":3}"
                 },
                 {
                     "changeable": [
@@ -672,7 +672,7 @@
                         ["n", "value"]
                     ],
                     "seed": 1,
-                    "state": "{\"core\":\"0.1.0+f25cfe00be908175bed1d9f69c3a2aae7db386a4.dirty\",\"doc\":\"858d8dc5d28335e5\",\"state\":[[[],\"n\",\"value\",\"n\",2.5],[[[\"cc\",\"case#2\"]],\"cc[case#2].w\",\"value\",\"n\",-4.0],[[[\"cc\",\"case#3\"]],\"cc[case#3].w\",\"value\",\"n\",-2.5]],\"v\":3}"
+                    "state": "{\"core\":\"0.1.0+08dbe34f67464c2c0f55c4b8c869cd84bb56c841.dirty\",\"doc\":\"d33b5b232a2acbc5\",\"state\":[[[],\"n\",\"value\",\"n\",2.5],[[[\"cc\",\"case#2\"]],\"cc[case#2].w\",\"value\",\"n\",-4.0],[[[\"cc\",\"case#3\"]],\"cc[case#3].w\",\"value\",\"n\",-2.5]],\"v\":3}"
                 },
                 {
                     "changeable": [
@@ -684,10 +684,10 @@
                         ["n", "value"]
                     ],
                     "seed": 2,
-                    "state": "{\"core\":\"0.1.0+f25cfe00be908175bed1d9f69c3a2aae7db386a4.dirty\",\"doc\":\"858d8dc5d28335e5\",\"state\":[[[],\"n\",\"value\",\"n\",3.0],[[[\"cc\",\"case#1\"]],\"cc[case#1].w\",\"value\",\"n\",1.0],[[[\"cc\",\"case#2\"]],\"cc[case#2].w\",\"value\",\"n\",0.5]],\"v\":3}"
+                    "state": "{\"core\":\"0.1.0+08dbe34f67464c2c0f55c4b8c869cd84bb56c841.dirty\",\"doc\":\"d33b5b232a2acbc5\",\"state\":[[[],\"n\",\"value\",\"n\",3.0],[[[\"cc\",\"case#1\"]],\"cc[case#1].w\",\"value\",\"n\",1.0],[[[\"cc\",\"case#2\"]],\"cc[case#2].w\",\"value\",\"n\",0.5]],\"v\":3}"
                 }
             ],
-            "source": "<numberInput name=\"n\" value=\"5\"/>\n<conditionalContent name=\"cc\">\n  <case condition=\"$n > 0\"><number name=\"x\">1</number> <numberInput name=\"w\" value=\"10\"/></case>\n  <case condition=\"$n < 0\"><number name=\"x\">-1</number> <numberInput name=\"w\" value=\"20\"/></case>\n  <else><number name=\"x\">0</number> <numberInput name=\"w\" value=\"30\"/></else>\n</conditionalContent>\n<number name=\"sx\">$cc.x</number>\n<number name=\"sw\">$cc.w</number>\n<booleanInput name=\"b\" prefill=\"true\"/>\n<conditionalContent name=\"ct\">\n  <case condition=\"$b\"><text name=\"t\">dog</text></case>\n  <else><text name=\"t\">cat</text></else>\n</conditionalContent>\n<text name=\"copy\">$ct.t</text>\n<group name=\"g\" rendered=\"$b\"><p>Shown <number>$n</number></p></group>\n<select name=\"s\" numToSelect=\"2\">\n  <option><number name=\"v\">1</number></option>\n  <option><number name=\"v\">2</number></option>\n  <option><number name=\"v\">3</number></option>\n  <option><number name=\"v\">4</number></option>\n</select>\n<number name=\"a\">$s[1].v</number>\n<number name=\"bb\">$s[2].v</number>\n<conditionalContent name=\"logic\">\n  <case condition=\"$n > 0 and $b or $n < -3\"><number name=\"k\">1</number></case>\n  <case condition=\"($n < 0 && not $b) || $n = 0\"><number name=\"k\">2</number></case>\n  <case condition=\"$n > 1 & $n < 9 | !$b\"><number name=\"k\">3</number></case>\n  <else><number name=\"k\">4</number></else>\n</conditionalContent>\n"
+            "source": "<numberInput name=\"n\" value=\"5\"/>\n<conditionalContent name=\"cc\">\n  <case condition=\"$n > 0\"><number name=\"x\">1</number> <numberInput name=\"w\" value=\"10\"/></case>\n  <case condition=\"$n < 0\"><number name=\"x\">-1</number> <numberInput name=\"w\" value=\"20\"/></case>\n  <else><number name=\"x\">0</number> <numberInput name=\"w\" value=\"30\"/></else>\n</conditionalContent>\n<number name=\"sx\">$cc.x</number>\n<number name=\"sw\">$cc.w</number>\n<booleanInput name=\"b\" prefill=\"true\"/>\n<conditionalContent name=\"ct\">\n  <case condition=\"$b\"><text name=\"t\">dog</text></case>\n  <else><text name=\"t\">cat</text></else>\n</conditionalContent>\n<text name=\"copy\">$ct.t</text>\n<conditionalContent name=\"g\" condition=\"$b\"><p>Shown <number>$n</number></p></conditionalContent>\n<select name=\"s\" numToSelect=\"2\">\n  <option><number name=\"v\">1</number></option>\n  <option><number name=\"v\">2</number></option>\n  <option><number name=\"v\">3</number></option>\n  <option><number name=\"v\">4</number></option>\n</select>\n<number name=\"a\">$s[1].v</number>\n<number name=\"bb\">$s[2].v</number>\n<conditionalContent name=\"logic\">\n  <case condition=\"$n > 0 and $b or $n < -3\"><number name=\"k\">1</number></case>\n  <case condition=\"($n < 0 && not $b) || $n = 0\"><number name=\"k\">2</number></case>\n  <case condition=\"$n > 1 & $n < 9 | !$b\"><number name=\"k\">3</number></case>\n  <else><number name=\"k\">4</number></else>\n</conditionalContent>\n"
         },
         {
             "name": "circles",

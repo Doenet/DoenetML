@@ -143,6 +143,18 @@ spec! {
         expect { "a.value" = 7 }
     }
 
+    // Its label and its short description name it; they are no part of what
+    // the expression binds it to (INTERACTION-1.3, #5927).
+    case "bound to an expression, with a label or a short description" {
+        doenet r#"<number name="a">60</number>
+                  <mathInput name="m" bindValueTo="100-$a"/>
+                  <mathInput name="l" bindValueTo="100-$a"><label>b</label></mathInput>
+                  <mathInput name="s" bindValueTo="100-$a"><shortDescription>b</shortDescription></mathInput>"#;
+        expect { "m.expr" = "100 - 60", "l.expr" = "100 - 60", "s.expr" = "100 - 60" }
+        request { "l.expr" = "30" }
+        expect { "a.value" = 70, "s.expr" = "100 - 70" }
+    }
+
     case "a reference child binds it as bindValueTo does" {
         doenet r#"<number name="n">3</number>
                   <mathInput name="mi">$n<label>m</label></mathInput>"#;

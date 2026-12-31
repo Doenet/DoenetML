@@ -258,6 +258,16 @@ pub(crate) fn rows(e: &Expr) -> Option<&[Expr]> {
 /// core's `latex` of a `<piecewiseFunction>` (`\text{if } x > 0`, several
 /// pieces of a condition joined by `\text{ or }`, `\text{otherwise}`).
 pub(crate) fn cases_latex(rows: &[Expr], latex: &dyn Fn(&Expr) -> String) -> String {
+    cases_latex_in(rows, latex, &["if".into(), "or".into(), "otherwise".into()])
+}
+
+/// [`cases_latex`] with the words `if`, `or` and `otherwise` of a
+/// document's language (`piecewise-condition-*`, #5573).
+pub(crate) fn cases_latex_in(
+    rows: &[Expr],
+    latex: &dyn Fn(&Expr) -> String,
+    [if_, or, otherwise]: &[String; 3],
+) -> String {
     let lines: Vec<String> = rows
         .iter()
         .map(|row| {
@@ -266,15 +276,15 @@ pub(crate) fn cases_latex(rows: &[Expr], latex: &dyn Fn(&Expr) -> String) -> Str
                 _ => return latex(row),
             };
             let condition = match condition {
-                Expr::Bool(true) => "\\text{otherwise}".to_string(),
+                Expr::Bool(true) => format!("\\text{{{otherwise}}}"),
                 Expr::Or(xs) => format!(
-                    "\\text{{if }} {}",
+                    "\\text{{{if_} }} {}",
                     xs.iter()
                         .map(latex)
                         .collect::<Vec<_>>()
-                        .join(" \\text{ or }")
+                        .join(&format!(" \\text{{ {or} }}"))
                 ),
-                c => format!("\\text{{if }} {}", latex(c)),
+                c => format!("\\text{{{if_} }} {}", latex(c)),
             };
             format!("{} & {}", latex(formula), condition)
         })

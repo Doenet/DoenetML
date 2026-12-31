@@ -97,6 +97,9 @@ component! {
         stable: Flag(true),
         draggable: Flag(true),
     }
+    // A click or a focus changes nothing of it; a button may wait on one
+    // (`triggerWhenObjectsClicked`, ADR 0042), as on a line's.
+    actions { lineClicked: super::point::nothing [Click], lineFocused: super::point::nothing [Focus] }
     params {
         DIST,
         ESS1X, ESS1Y, ESS2X, ESS2Y,

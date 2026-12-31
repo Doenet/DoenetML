@@ -418,12 +418,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "xs=\"3 4\""'
             - 'after the load: no warning at "xs=\"5 6\""'
-    cells:
-        ref: "#4071"
-        reason: "no warning at the xs that displacement overrides"
-        fails:
-            - 'after the load: no warning at "xs=\"3 4\""'
-            - 'after the load: no warning at "xs=\"5 6\""'
 ```
 
 ```yaml case
@@ -2946,15 +2940,6 @@ expectedFailures:
             - 'after step 4 (drag): unexpected warning doenet-w0223 at "<updateValue name=\"u2\" target=\"$v.xs\" newValue=\"3\"/>"'
             - "after step 3 (typeMath): p shows"
             - "after step 4 (drag): p shows"
-    cells:
-        ref: "#5419, #4120"
-        reason: "a list is refused; an <updateValue> that would change a dimension is no error at load: the click is refused"
-        fails:
-            - 'no error at "<updateValue name=\"u2\" target=\"$v.xs\" newValue=\"3\"/>"'
-            - 'after step 1 (click): p shows'
-            - 'after step 2 (click): p shows'
-            - 'after step 3 (typeMath): p shows'
-            - 'after step 4 (drag): p shows'
 ```
 
 ## Its value

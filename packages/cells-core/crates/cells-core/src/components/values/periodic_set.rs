@@ -43,6 +43,9 @@ component! {
         splitSymbols: echo("true"),
         parseScientificNotation: echo("false"),
         displayBlanks: echo("true"),
+        // What a full simplify of its value assumes, as written, else the
+        // blank, as a `<math>`'s (ADR 0102); made only where read.
+        assumptions: by_planner { derived, expr_of: assumptions },
         positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
         // How its numbers show (ADR 0058), as the current core's (#2866).
         displayDigits: display,
@@ -73,6 +76,8 @@ component! {
         expand: On,
         createVectors: On,
         createIntervals: On,
+        // What a full simplify of its value assumes (ADR 0102).
+        assumptions: Math,
     }
     children: None,
     planner: Plan(plan),
@@ -174,18 +179,24 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             ));
             let redundant = wiring.hidden(Source::Flow(Flow::VecOut(set, 1)));
             let listed = wiring.hidden(Source::Flow(Flow::VecOut(set, 2)));
-            let value = over_math::done_after(
+            let value = over_math::done_after_assuming(
                 ctx,
                 &mut wiring,
                 Wire::own(set),
                 attrs.simplify.as_deref(),
                 attrs.expand,
                 (attrs.createVectors, attrs.createIntervals),
-            );
+                attrs.assumptions.as_deref(),
+            )?;
             (value, Wire::own(redundant), Wire::own(listed))
         }
-        _ => (Wire::absent(), Wire::constant(0.0), Wire::absent()),
+        _ => (
+            (Wire::absent(), Wire::absent()),
+            Wire::constant(0.0),
+            Wire::absent(),
+        ),
     };
+    let (expr, assumptions) = expr;
     let value = over_math::value(&mut wiring, at.expr, Wire::absent());
     wiring.set_planned(Planned {
         expr,
@@ -199,6 +210,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         asList: listed,
         minIndexAsList: min_listed,
         maxIndexAsList: max_listed,
+        assumptions,
     });
     Ok(wiring)
 }

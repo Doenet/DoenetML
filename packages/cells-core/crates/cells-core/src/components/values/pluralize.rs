@@ -59,7 +59,28 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     if attrs.children.element.is_some() {
         return Err(Error::Unsupported("an element in a <pluralize>".into()));
     }
-    if !matches!(attrs.children.value, ChildValue::Reference(_)) {
+    // In a document in another language than English, only `pluralForm`
+    // makes a plural: with none, its text is unchanged, with a warning
+    // (pluralize.english-only, #4935).
+    let locale = ctx.host_word("locale");
+    let english = locale.as_deref().is_none_or(|l| {
+        l.trim()
+            .split(['-', '_'])
+            .next()
+            .is_some_and(|lang| lang.eq_ignore_ascii_case("en"))
+    });
+    let unchanged = !english && attrs.pluralForm.is_none();
+    if unchanged {
+        let locale = locale.unwrap_or_default();
+        ctx.warn_with(
+            "doenet-w0111",
+            &format!(
+                "`<pluralize>` can only pluralize English, so its text is left unchanged in a document written in {locale}. Write the plural form directly, or set it with the `pluralForm` attribute."
+            ),
+            &[("locale", locale.clone())],
+        );
+    }
+    if !unchanged && !matches!(attrs.children.value, ChildValue::Reference(_)) {
         let text = ctx.text_with_references_as(&attrs.children, "2");
         if pluralized(&text, None, given.then_some(2.0)).is_none() {
             return Err(Error::Unsupported(format!(
@@ -84,10 +105,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         None => (Wire::absent(), Arg::Const(NO_VALUE)),
     };
     let form = wiring.hidden(Source::constant(form));
-    let value = Source::op(
-        OpSpec::Sym(SymKind::Pluralized { given }),
-        vec![Arg::Own(text), Arg::Own(form), decides],
-    );
+    let value = match unchanged {
+        true => Source::own(text),
+        false => Source::op(
+            OpSpec::Sym(SymKind::Pluralized { given }),
+            vec![Arg::Own(text), Arg::Own(form), decides],
+        ),
+    };
     let (math, math_number) = super::text::math_of_text(ctx, &mut wiring, at.value, attrs.isLatex);
     wiring.set_planned(Planned {
         value: value.into(),

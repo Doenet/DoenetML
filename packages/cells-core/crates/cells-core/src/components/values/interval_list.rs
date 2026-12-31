@@ -17,6 +17,9 @@ component! {
     default_prop: intervals,
     props {
         numComponents: list_len { rendered },
+        // 1 when it is written `unordered`; not given (NaN) otherwise, as a
+        // list of numbers' is (LISTS-2.3, #5468).
+        unordered: display { boolean },
         // How its entries are shown (ADR 0071); no reference names
         // one of them.
         displayDigits: display { unnamed },

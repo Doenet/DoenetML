@@ -185,7 +185,7 @@ describe("a curve through points", () => {
         expect(arms()).toHaveLength(0);
     });
 
-    test("a click sends switchCurve where switchable, then curveClicked; fixed, nothing", () => {
+    test("a press sends curveFocused, and a click switchCurve where switchable, then curveClicked; fixed, nothing", () => {
         const curve = () =>
             board.objectsList.find(
                 (o: any) => o.elType === "curve",
@@ -196,12 +196,12 @@ describe("a curve through points", () => {
         };
         draw();
         click();
-        expect(sent).toEqual(["curveClicked"]);
+        expect(sent).toEqual(["curveFocused", "curveClicked"]);
 
         sent = [];
         draw({ switchable: true });
         click();
-        expect(sent).toEqual(["switchCurve", "curveClicked"]);
+        expect(sent).toEqual(["curveFocused", "switchCurve", "curveClicked"]);
 
         sent = [];
         draw({ switchable: true, fixed: true });

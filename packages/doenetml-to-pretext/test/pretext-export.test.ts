@@ -1792,7 +1792,7 @@ describe("Pretext export", async () => {
     });
 
     it("<paginator> passes children through without the tag", async () => {
-        source = `<paginator><p>Content</p></paginator><paginatorControls />`;
+        source = `<paginator name="p"><p>Content</p></paginator><paginatorControls paginator="$p" />`;
         expect(
             await coreRunner.processToFlatDastAsFragment(source),
         ).toMatchInlineSnapshot(`"<p>Content</p>"`);

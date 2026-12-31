@@ -492,6 +492,12 @@ pub enum SymKind {
         /// The denominator rather than the numerator.
         den: bool,
     },
+    /// The fraction input 0 over input 1, two math cells, as a
+    /// `<fractionInput>`'s value is: the blank while both are
+    /// ([`Engine::fraction_of_parts`](crate::sym::Engine::fraction_of_parts)).
+    /// Its inverse writes each the numerator and the denominator of what
+    /// is asked, as its boxes split it (#4905).
+    FractionOf,
     // A list over a math value (ADR 0063).
     /// Entry `k` (input 1) of the value input 0 holds, read as a list's
     /// entries: a list's item, else the value itself as entry 1 (a tuple
@@ -848,6 +854,20 @@ pub enum SymKind {
     /// value for a missing text. Its inverse writes the text asked, its
     /// delimiters taken off where it has them, to input 0.
     DelimitedLatex,
+    /// The text of input 0 (a string id) between curly quotes, double or
+    /// `single`, as a label holding its text in a `<q>` or an `<sq>` shows
+    /// it (INHERITANCE-1.9, #5791); a string id it makes, the missing value
+    /// for a missing text. Its inverse writes the text asked, its quotes,
+    /// curly or straight, taken off where it has them, to input 0.
+    QuotedText {
+        /// Single quotes (an `<sq>`), not double (a `<q>`).
+        single: bool,
+    },
+    /// The text of input 0 (a string id) with each run of LaTeX between
+    /// `\(` and `\)` written as text, as a `<text>` reads a label
+    /// (INHERITANCE-1.9, #5790); a string id it makes, the missing value
+    /// for a missing text.
+    DelimitedText,
     /// How many characters the text of input 0 (a string id) holds as a
     /// reader sees it, trimmed and each run of spaces and line breaks one
     /// space (VALUES-2.10): a text's `numCharacters`; 0 for a missing
@@ -1068,6 +1088,12 @@ pub enum SymKind {
     /// function's pieces as one piece: at `x`, the first piece whose
     /// domain holds it.
     PiecewisePieces,
+    /// A function made from another, in a variable of its own: where input
+    /// 0, the other's `evalExpr`, is an interpolated or a piecewise
+    /// function's pieces, they are its own, the variable input 1 holds
+    /// replaced by the one input 2 holds in each; else input 3, its
+    /// formula (function.from-function, #5204).
+    PiecesIn,
     // What `<extractMath>` and `<extractMathOperator>` take out of a math
     // (ADR 0104, [`crate::sym::extract`]).
     /// Inputs (math, number): the part of the math `what` names, the
@@ -1098,6 +1124,8 @@ pub enum SymKind {
     NormalizeBy {
         /// Whether the math is expanded too.
         expand: bool,
+        /// What it is simplified for, which says how.
+        to: NormalizeFor,
     },
     /// Inputs (math, assumptions): the math simplified under the
     /// assumptions (a relation, an `and` of them, or a list of either;
@@ -1331,7 +1359,8 @@ pub enum SymKind {
     // independent variable (a math cell holding a symbol), its initial
     // value, `chunkSize`, `tolerance`, `maxIterations`,
     // `hideInitialCondition`, `displayDigits`, `displayDecimals`,
-    // `displaySmallAsZero`, `padZeros` ([`ODE_FIXED`] cells), then `n`
+    // `displaySmallAsZero`, `padZeros`, `avoidScientificNotation`
+    // ([`ODE_FIXED`] cells), then `n`
     // variables (math cells holding symbols), `n` right-hand sides'
     // expressions (math cells, NaN where a right-hand side is a number),
     // `n` their values, and `n` initial conditions (numbers or math
@@ -1366,7 +1395,7 @@ pub enum SymKind {
 
 /// How many inputs an ODE system's operators read before its equations'
 /// ([`SymKind::OdeSolution`], [`SymKind::OdeLatex`]).
-pub const ODE_FIXED: usize = 10;
+pub const ODE_FIXED: usize = 11;
 
 /// What input 1 of a [`SymKind::SubstituteFunction`] says is done to the
 /// substituted expression: bit 0 simplifies, bit 1 expands, as a
@@ -1435,6 +1464,21 @@ pub enum SimplifyLevel {
     /// Operands put in the default order, nothing folded
     /// (`normalizeOrder`).
     NormalizeOrder,
+}
+
+/// What [`SymKind::NormalizeBy`] simplifies a math for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum NormalizeFor {
+    /// A `<math>`'s own value: expanded rather than simplified where both
+    /// are asked.
+    Math,
+    /// A side of a condition's symbolic comparison (`simplifyOnCompare`
+    /// written as a reference): simplified, then expanded, as a literal's.
+    Side,
+    /// A response or the content it is compared with, as a literal's
+    /// ([`Engine::before_compare`](crate::sym::Engine::before_compare)):
+    /// each number its float first, where numbers are folded.
+    Content,
 }
 
 /// How far a `simplify` or `simplifyOnCompare` value says to simplify.
@@ -1991,16 +2035,27 @@ impl SymKind {
                 remembers: true, ..
             } => 0b11,
             SymKind::MatrixSize { .. } | SymKind::FractionPart { .. } => 1,
+            // A fraction input's value writes its two boxes (#4905).
+            SymKind::FractionOf => 0b11,
             // A made row's anchor, the sort's list of them (#4378).
             SymKind::RowAnchor => 1,
             // A matrix input's boxes, not its size (#4549).
             SymKind::Grid => !0b11,
+            // A text substitute's value, to its text (#5360).
             SymKind::Substitute { .. }
+            | SymKind::SubstituteText
             | SymKind::Normalize { .. }
             | SymKind::NormalizeBy { .. } => 1,
             // The value written, to what is shown where it isn't blank
             // (VALUES-2.5, #4492).
             SymKind::MathOnBlank | SymKind::TextOnBlank => 1,
+            // A `<text>`'s content of one text is that text
+            // (INTERACTION-2.2).
+            SymKind::JoinWith {
+                n: 1,
+                kinds: 0,
+                sep: crate::program::texts::Sep::Spaced,
+            } => 1,
             // The text the number written shows as (#4452).
             SymKind::TextAsNumber { .. } => 1,
             // A math's text or LaTeX writes its expression (#2987).
@@ -2020,6 +2075,8 @@ impl SymKind {
             | SymKind::LatexAsMath => 1,
             // LaTeX in delimiters writes the LaTeX (#4375).
             SymKind::DelimitedLatex => 1,
+            // Quoted text writes the text between the quotes (#5791).
+            SymKind::QuotedText { .. } => 1,
             // The word asked, true or false, to the boolean (#3552).
             SymKind::BooleanWord { .. } => 1,
             // A control direction's word and code, each to the other.
@@ -2092,6 +2149,8 @@ impl SymKind {
                 | SymKind::MathText { .. }
                 | SymKind::NotationText { .. }
                 | SymKind::DelimitedLatex
+                | SymKind::QuotedText { .. }
+                | SymKind::DelimitedText
                 | SymKind::OdeLatex { .. }
                 | SymKind::StyleText { .. }
                 | SymKind::SheetEvaluated
@@ -2186,6 +2245,8 @@ impl SymKind {
                 | SymKind::MathText { .. }
                 | SymKind::NotationText { .. }
                 | SymKind::DelimitedLatex
+                | SymKind::QuotedText { .. }
+                | SymKind::DelimitedText
                 | SymKind::OdeLatex { .. }
         )
     }
@@ -2296,6 +2357,7 @@ impl SymKind {
                 | SymKind::Tuple { .. }
                 | SymKind::ListOf { .. }
                 | SymKind::FractionPart { .. }
+                | SymKind::FractionOf
                 | SymKind::TextAsMath
                 | SymKind::TextAsMathIn(_)
                 | SymKind::TextListAsMath
@@ -2304,6 +2366,7 @@ impl SymKind {
                 | SymKind::LatexAsMath
                 | SymKind::PiecewiseCases
                 | SymKind::PiecewisePieces
+                | SymKind::PiecesIn
                 | SymKind::ExtractMath { .. }
                 | SymKind::SimplifyAssuming { .. }
                 | SymKind::Normalize { .. }
@@ -2543,6 +2606,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::ListOfMath | SymKind::ListOfProducts { .. }) => usize::MAX,
             OpSpec::Sym(SymKind::MatrixSize { remembers, .. }) => 1 + 2 * *remembers as usize,
             OpSpec::Sym(SymKind::FractionPart { .. }) => 1,
+            OpSpec::Sym(SymKind::FractionOf) => 2,
             OpSpec::Sym(SymKind::RowAnchor) => 2,
             OpSpec::Sym(SymKind::TextEquals { .. }) => 2,
             OpSpec::Sym(SymKind::TextListEquals { typed, n, .. }) => {
@@ -2571,6 +2635,8 @@ impl OpSpec {
             OpSpec::Sym(SymKind::LatexAsMath) => 1,
             OpSpec::Sym(SymKind::NotationText { .. }) => 1,
             OpSpec::Sym(SymKind::DelimitedLatex) => 1,
+            OpSpec::Sym(SymKind::QuotedText { .. }) => 1,
+            OpSpec::Sym(SymKind::DelimitedText) => 1,
             OpSpec::Sym(SymKind::TextLength) => 1,
             OpSpec::Sym(SymKind::HasLatex) => 1,
             OpSpec::Sym(SymKind::Letters) => 2,
@@ -2584,6 +2650,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::Normalize { .. }) => 1,
             OpSpec::Sym(SymKind::NormalizeBy { .. }) => 2,
             OpSpec::Sym(SymKind::MathOnBlank) => 3,
+            OpSpec::Sym(SymKind::PiecesIn) => 4,
             OpSpec::Sym(SymKind::SubstituteFunction { k, .. }) => 10 + *k as usize,
             OpSpec::Sym(SymKind::IterateFunction { .. }) => 11,
             OpSpec::Sym(SymKind::Pack { n } | SymKind::IntervalEnds { n, .. }) => *n as usize,
@@ -2740,7 +2807,6 @@ impl OpSpec {
             }
             OpSpec::Vec(v) => {
                 let (start, n) = park(operands, inputs);
-                let n = crate::limits::byte(n.into());
                 Op::Vec(n, v.n_out() as u8, operands.intern(v), start)
             }
             _ => self.bind_scalar(inputs),
@@ -2793,7 +2859,7 @@ mod arity {
             OpSpec::Vec(VecOp::AngleAt {
                 reflex: Reflex::Allowed,
             }),
-            OpSpec::Vec(VecOp::PolygonMeasures { n: 3 }),
+            OpSpec::Vec(VecOp::PolygonMeasures { n: 3, closed: true }),
             OpSpec::Vec(VecOp::Turn),
             OpSpec::Vec(VecOp::Attract),
             OpSpec::Vec(VecOp::HeldIn),
@@ -3028,6 +3094,8 @@ mod arity {
             OpSpec::Sym(SymKind::LatexAsMath),
             OpSpec::Sym(SymKind::NotationText { rows: false }),
             OpSpec::Sym(SymKind::DelimitedLatex),
+            OpSpec::Sym(SymKind::QuotedText { single: false }),
+            OpSpec::Sym(SymKind::DelimitedText),
             OpSpec::Sym(SymKind::TextLength),
             OpSpec::Sym(SymKind::HasLatex),
             OpSpec::Sym(SymKind::LineEquation { coeffs: false }),
@@ -3067,11 +3135,13 @@ mod arity {
             OpSpec::Sym(SymKind::Column { k: 1 }),
             OpSpec::Sym(SymKind::Tuple { n: 2, kinds: 0 }),
             OpSpec::Sym(SymKind::FractionPart { den: true }),
+            OpSpec::Sym(SymKind::FractionOf),
             OpSpec::Sym(SymKind::RowAnchor),
             OpSpec::Sym(SymKind::LineCoeffs),
             OpSpec::Sym(SymKind::FitPoints),
             OpSpec::Sym(SymKind::PiecewiseCases),
             OpSpec::Sym(SymKind::PiecewisePieces),
+            OpSpec::Sym(SymKind::PiecesIn),
             OpSpec::Sym(SymKind::Applied),
             OpSpec::Sym(SymKind::Unapplied),
             OpSpec::Sym(SymKind::ExtractMath {
@@ -3082,7 +3152,10 @@ mod arity {
             OpSpec::Sym(SymKind::Normalize {
                 post: Post::Simplify,
             }),
-            OpSpec::Sym(SymKind::NormalizeBy { expand: false }),
+            OpSpec::Sym(SymKind::NormalizeBy {
+                expand: false,
+                to: NormalizeFor::Math,
+            }),
             OpSpec::Sym(SymKind::MathOnBlank),
             // chemistry group
             OpSpec::Sym(SymKind::Chem {
@@ -3270,6 +3343,8 @@ mod arity {
                     SymKind::LineCoeffs => 53,
                     SymKind::Tuple { .. } => 54,
                     SymKind::FractionPart { .. } => 55,
+                    SymKind::FractionOf => 172,
+                    SymKind::DelimitedText => 173,
                     SymKind::RowAnchor => 169,
                     SymKind::TextAsNumber { .. } => 56,
                     SymKind::TextAsMath => 57,
@@ -3351,9 +3426,11 @@ mod arity {
                     SymKind::SplitJoined => 129,
                     SymKind::Pluralized { .. } => 163,
                     SymKind::DelimitedLatex => 130,
+                    SymKind::QuotedText { .. } => 174,
                     SymKind::ShownTextAsMath => 132,
                     SymKind::TextListAsMath => 149,
                     SymKind::PiecewisePieces => 133,
+                    SymKind::PiecesIn => 175,
                     SymKind::Applied => 152,
                     SymKind::Unapplied => 154,
                     SymKind::OnFunction { .. } => 156,
@@ -3385,7 +3462,7 @@ mod arity {
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 200;
+    const N_TAGS: usize = 204;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.

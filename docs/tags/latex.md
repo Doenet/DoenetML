@@ -46,12 +46,6 @@ name: a latex alone in a math is the math it writes
 principle: VALUES-2.7
 doenetML: <p><math><latex>\frac{1}{x}</latex></math></p>
 expect: { shows: "\\frac{1}{x}" }
-expectedFailures:
-    cells:
-        ref: "#5505"
-        reason: "it is NaN"
-        fails:
-            - 'after the load: shows'
 ```
 
 ### latex.change: a change to it goes to the one thing in it

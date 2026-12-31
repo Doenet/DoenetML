@@ -145,10 +145,12 @@ describe("Prototype Pegboard Tag Tests", { tags: ["@group2"] }, () => {
     });
 
     it("comes back following the bounding box after a spell with nothing to draw", () => {
-        // A pegboard whose spacing goes to zero has its pegs deleted, by the
-        // same code that clears them when it leaves the document. Only the
-        // latter may take the listener with it: this pegboard is still
-        // mounted, so it has to re-tile once it has a lattice to draw again.
+        // A pegboard whose spacing grows too wide for the graph has its pegs
+        // deleted, by the same code that clears them when it leaves the
+        // document. Only the latter may take the listener with it: this
+        // pegboard is still mounted, so it has to re-tile once it has a
+        // lattice to draw again. A spacing of 0 is read as not written, so as
+        // 1 (`pegboard.lattice` in `docs/tags/pegboard.md`).
         loadDoenetML(`
     <text name="a">a</text>
     <p>Change dx: <mathInput name="dxInput" prefill="1" /></p>
@@ -160,14 +162,19 @@ describe("Prototype Pegboard Tag Tests", { tags: ["@group2"] }, () => {
 
         expectPegs(81, "pegs on first render");
 
-        cy.get("#dxInput textarea").type("{end}{backspace}0{enter}", {
-            force: true,
-        });
-        expectPegs(0, "pegs at a spacing of zero");
+        const wide = "{end}{backspace}100{enter}";
+        const back = "{end}{backspace}{backspace}{backspace}";
 
-        cy.get("#dxInput textarea").type("{end}{backspace}1{enter}", {
-            force: true,
-        });
+        cy.get("#dxInput textarea").type(wide, { force: true });
+        expectPegs(0, "pegs at a spacing too wide for the graph");
+
+        cy.get("#dxInput textarea").type(`${back}0{enter}`, { force: true });
+        expectPegs(81, "pegs at a spacing of zero, which is read as 1");
+
+        cy.get("#dxInput textarea").type(wide, { force: true });
+        expectPegs(0, "pegs at a spacing too wide again");
+
+        cy.get("#dxInput textarea").type(`${back}1{enter}`, { force: true });
         expectPegs(81, "pegs once the spacing is restored");
 
         cy.get("#xmaxInput textarea").type("{end}{backspace}9{enter}", {

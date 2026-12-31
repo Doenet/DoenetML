@@ -33,6 +33,8 @@ spec! {
                     <point name="numeric" x="2" y="9"><constrainTo>$r</constrainTo></point>
                     <point name="symbolic" x="a" y="9"><constrainTo>$r</constrainTo></point>
                   </graph>"#;
+        // A region places no blank x: an info at it (DIAGNOSTICS-2.9).
+        diagnostics["cells-position-from-input"]
         expect { "numeric.coords" = (2, 4), "numeric.constraintUsed" = 1,
                  "symbolic.y" = 9, "blank.y" = 9, "blank.constraintUsed" = 0 }
         request { "mi.value" = 2 }

@@ -724,7 +724,11 @@ impl<'c> Stamp<'c> {
                 }
                 // A list over a value in an iteration or a pick is its value
                 // too, as the build has it (#4531).
-                let through_iteration = through_iteration && rt.def().item.is_none();
+                // Only what a reader works is itself through an iteration:
+                // a label there reads as its text still (#5817).
+                let through_iteration = through_iteration
+                    && rt.def().item.is_none()
+                    && (reads_as.is_none() || rt.reader_works());
                 // A type a bare reference reads as a value is no copy of it.
                 if !rt.copyable() && !rt.gathers() && (through_iteration || reads_as.is_none()) {
                     self.fail(Error::UncopyableType(rt.tag().into()));
@@ -1101,6 +1105,9 @@ impl<'c> Stamp<'c> {
                         }
                         copy
                     }
+                    false if component_type.wraps_gathered_text() => {
+                        self.paragraph_of(f, t, component_type)
+                    }
                     false => self.math_of_row(f, t, component_type),
                 }
             })
@@ -1146,6 +1153,20 @@ impl<'c> Stamp<'c> {
                     counts.push(count);
                 }
             }
+        }
+        // A `maxNumber` that can change decides how many it gathers when
+        // built (#3832).
+        let own_type = tpl.row(e).component_type;
+        if let Some(pi) = own_type.prop_index("maxNumber")
+            && !matches!(
+                tpl.plan(e).props.get(pi),
+                None | Some(Source::Leaf(Leaf::Const(_)))
+            )
+        {
+            let max = self.g.port(t, e, pi);
+            counts.push(max);
+            // Read once the collect is built (`Built::structure_settled`).
+            self.g.view_reads.push(max);
         }
         // With none, the number gathered is a constant at every count;
         // otherwise a counted value, which reads its repeats' counts.
@@ -1228,16 +1249,17 @@ impl<'c> Stamp<'c> {
     /// says whether each is shown, and the lists whose length a value gives,
     /// by that length.
     fn descendants(
-        &self,
+        &mut self,
         c: Comp,
         component_type: ComponentType,
         out: &mut Vec<Comp>,
         gates: &mut Vec<GraphNode>,
     ) {
         let first = out.len();
+        let paragraphs = self.writes_paragraphs(c, component_type);
         for k in self.children(c) {
             let ty = self.component_type(k);
-            if ty.gathered_by(component_type) {
+            if paragraphs || ty.gathered_by(component_type) {
                 out.push(k);
             } else if ty.collected_through() {
                 let before = out.len();
@@ -1260,6 +1282,57 @@ impl<'c> Stamp<'c> {
         {
             gates.push(live);
         }
+    }
+
+    /// Whether each item of `c` is a paragraph a collect of `wanted` gathers
+    /// ([`ComponentType::writes_gathered_paragraphs`]).
+    fn writes_paragraphs(&mut self, mut c: Comp, wanted: ComponentType) -> bool {
+        let ty = self.component_type(c);
+        if !ty.writes_gathered_paragraphs(wanted) {
+            return false;
+        }
+        let unit = ty.prop_index("unit").expect("a lorem's unit");
+        // As planned, its defs being made later: a copy's is what it copies
+        // has.
+        for _ in 0..64 {
+            let of = match c {
+                Comp::Elem(t, e) => match self.c.plans.templates[t.index()].plan(e).props.get(unit)
+                {
+                    Some(&Source::Leaf(Leaf::Const(v))) => {
+                        return v == crate::program::lorem::Unit::Paragraph.code();
+                    }
+                    Some(&Source::Flow(Flow::Alias(Arg::Ref(p, _)))) => {
+                        match self.resolve(p, t).0 {
+                            At::Comp(of) => Some(of),
+                            _ => None,
+                        }
+                    }
+                    _ => None,
+                },
+                Comp::Made(_) => self.copy_origin.get(&c).copied(),
+            };
+            let Some(of) = of else { return false };
+            c = of;
+        }
+        false
+    }
+
+    /// What a collect of paragraphs gathers for `item`, one a `<lorem>`
+    /// writes (#5507): a `<p>` (`ty`) holding a copy of it, as the build
+    /// makes it.
+    fn paragraph_of(&mut self, item: Comp, t: TemplateId, ty: ComponentType) -> Comp {
+        let made = self.make(ty, t, ty.prop_defs().len(), MadeKind::Alias);
+        let m = Comp::Made(made);
+        let held = self.component_type(item).scalar_prop().expect("a text");
+        let (held, missing) = (self.slot(item, held), self.missing());
+        for pi in 0..ty.prop_defs().len() {
+            let s = self.slot(m, pi);
+            let text = Some(pi) == ty.prop_index("text");
+            self.set(s, Def::Alias(if text { held } else { missing }));
+        }
+        let text = self.copy_of(item, t);
+        self.g.made[made as usize].children = vec![text];
+        m
     }
 
     /// Fail with `otherwise` unless the next compile can give each of the

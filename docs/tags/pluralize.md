@@ -155,13 +155,6 @@ expect:
     shows: "perro|perros|perro"
     diagnostics:
         - { level: warning, marks: "<pluralize>perro</pluralize>", code: doenet-w0111 }
-expectedFailures:
-    cells:
-        ref: "#4935"
-        reason: "the English plural is made in any language, with no warning"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<pluralize>perro</pluralize>"'
 ```
 
 ```yaml case
@@ -186,11 +179,4 @@ expect:
     diagnostics: [{ level: warning, marks: <pluralize>gato</pluralize>, code: doenet-w0111 }]
 steps:
     - { do: load, doenetML: '<document lang="en-GB"><p><pluralize>cat</pluralize></p></document>', expect: { shows: cats, diagnostics: [] } }
-expectedFailures:
-    cells:
-        ref: "#4935"
-        reason: "the English plural is made in any language, with no warning"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no warning at "<pluralize>gato</pluralize>"'
 ```

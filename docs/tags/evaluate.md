@@ -142,20 +142,6 @@ expectedFailures:
             - 'unexpected info doenet-w0249 at "$$f(($a, $b))"'
             - 'unexpected warning doenet-w0249 at "<evaluate function=\"$f\" input=\"(2, 3)\"/>"'
             - "after step 1 (typeMath): q shows"
-    cells:
-        ref: "#5234, #5423"
-        reason: "a warning or an info at the tag, with no error box, and an info at the reference"
-        fails:
-            - 'after the load: q shows'
-            - 'no warning at "<evaluate function=\"$f\" input=\"$t\"/>"'
-            - 'no warning at "$$f($t)"'
-            - 'no error at "input=\"($a, $b)\""'
-            - 'no warning at "$$f(($a, $b))"'
-            - 'unexpected info doenet-w0249 at "<evaluate function=\"$f\" input=\"$t\"/>"'
-            - 'unexpected info doenet-w0249 at "$$f($t)"'
-            - 'unexpected info doenet-w0249 at "<evaluate function=\"$f\" input=\"($a, $b)\"/>"'
-            - 'unexpected info doenet-w0249 at "$$f(($a, $b))"'
-            - 'after step 1 (typeMath): q shows'
 ```
 
 ```yaml case

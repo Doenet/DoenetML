@@ -1,6 +1,6 @@
 //! A `<matrixInput>` whose one child is a reference is bound by it, as by
-//! `bindValueTo` (INTERACTION-1.1, #4937); any other child is refused,
-//! not left out.
+//! `bindValueTo` (INTERACTION-1.1, #4937), and so is one holding a `<math>`;
+//! any other child is refused, not left out.
 
 mod common;
 
@@ -28,15 +28,45 @@ fn a_reference_child_binds_it() {
     assert_eq!(common::text(&doc, "p"), "[[e], [f], [g]]|3 1");
 }
 
+/// A `<math>` written in it binds it: its boxes are the math's entries, and
+/// it follows a write to the math, and through it what the math reads
+/// (matrixInput.bound, #4937). It keeps its name, and one in a repeat, a
+/// copied group or an answer is found.
+#[test]
+fn a_math_child_binds_it() {
+    let mut doc = load(
+        r#"<math name="y">3</math><matrixInput name="k"><label>K</label><math name="z">(c,$y)</math></matrixInput>
+<repeatForSequence name="r" length="2" valueName="i"><matrixInput name="m"><math>($i,1)^T</math></matrixInput></repeatForSequence>
+<group name="g"><matrixInput name="n"><math>(5,6)</math></matrixInput></group><group name="h" copy="$g"/>
+<answer name="a"><matrixInput name="o"><math>(1,2)</math></matrixInput><award><math>(1,2)</math></award></answer>
+<mathInput name="mi" bindValueTo="$z"/><p name="p">$k|$z|$y|$r[2].m|$h.n|$o</p>"#,
+    )
+    .unwrap();
+    assert!(
+        !doc.diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-unsupported"),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let rest = "[[2, 1]]|[[5], [6]]|[[1], [2]]";
+    assert_eq!(
+        common::text(&doc, "p"),
+        format!("[[c], [3]]|(c, 3)|3|{rest}")
+    );
+    common::type_into(&mut doc, "mi", "(c,8)");
+    assert_eq!(
+        common::text(&doc, "p"),
+        format!("[[c], [8]]|(c, 8)|8|{rest}")
+    );
+}
+
 #[test]
 fn another_child_is_refused() {
-    for child in ["<math>(c,d)^T</math>", "(1,2)"] {
-        let doc = load(&format!(r#"<matrixInput name="k">{child}</matrixInput>"#)).unwrap();
-        assert!(
-            doc.diagnostics()
-                .iter()
-                .any(|d| d.code == "cells-unsupported"),
-            "{child}"
-        );
-    }
+    let doc = load(r#"<matrixInput name="k">(1,2)</matrixInput>"#).unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-unsupported")
+    );
 }

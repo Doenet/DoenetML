@@ -288,7 +288,17 @@ impl<'a> Planning<'a> {
                                     .attr_text(a)
                                     .is_some_and(|f| f.trim().eq_ignore_ascii_case("latex"))
                             });
-                        let site = &sites[child_site];
+                        // A module attribute that is its content is read
+                        // where it is written, from the module's parent
+                        // (ADR 0117, #5761): an expression's references too.
+                        let mut site = sites[child_site].clone();
+                        if let Some(&first) = children.nodes.first()
+                            && let Some((_, a)) = self.rd.module_attr(&self.ar, site.t, site.e)
+                            && d.attr_children(a).contains(&first)
+                        {
+                            site.scope = self.rd.module_attr_scope(&self.ar, site.t, site.e);
+                        }
+                        let site = &site;
                         let source = match self.plan_choice_value(
                             site.t,
                             site.e,
@@ -602,6 +612,13 @@ impl<'a> Planning<'a> {
         crate::components::values::boolean::valueless_but_in_math(ty).then_some(ty)
     }
 
+    /// The type of what reference `p` names, when it is a label or other
+    /// content that shows its text, or a group of one of those alone.
+    fn names_label_alone(&mut self, t: TemplateId, p: RefId) -> Option<ComponentType> {
+        let p = self.rd.stand_in_plan(&mut self.ar, t, p).unwrap_or(p);
+        self.rd.names_what_shows_its_text(&self.ar, t, p)
+    }
+
     /// The type of what reference `p` names whole, when it is a function.
     fn function_referent(&self, t: TemplateId, p: RefId) -> Option<ComponentType> {
         let plan = &self.ar.refs[p.index()];
@@ -649,19 +666,26 @@ impl<'a> Planning<'a> {
             ChildValue::Reference(p)
                 if let Some(ty) = self.valueless_referent(t, *p).or_else(|| {
                     // A function is no number either, its formula a math
-                    // (#4513).
+                    // (#4513), nor is a label, its text a text's (#4976).
                     shows_number
-                        .then(|| self.function_referent(t, *p))
+                        .then(|| {
+                            self.function_referent(t, *p)
+                                .or_else(|| self.names_label_alone(t, *p))
+                        })
                         .flatten()
                 }) =>
             {
                 let node = self.ar.refs[p.index()].node;
                 let shown = format!("${}", self.rd.dast.macro_display(node));
-                let message = format!(
-                    "{shown} is a <{}>, which has no value a <{}> can read. To read one of its properties, name it, as {shown}.prop",
-                    ty.tag(),
-                    el.component_type.tag(),
-                );
+                let message = if self.rd.dast.is_macro(node) {
+                    format!(
+                        "{shown} is a <{}>, which has no value a <{}> can read. To read one of its properties, name it, as {shown}.prop",
+                        ty.tag(),
+                        el.component_type.tag(),
+                    )
+                } else {
+                    crate::compile::read::no_value_in_math(ty)
+                };
                 self.ar.type_mix(node, &message)
             }
             // A point is no number (#3372): NaN, silently, as in the
@@ -731,6 +755,18 @@ impl<'a> Planning<'a> {
                             .any(|w| text.trim().eq_ignore_ascii_case(w))) =>
             {
                 literal_value(text.trim()).expect("a literal")
+            }
+            // A number written as arithmetic on constants (`-4pi`, `2+3`)
+            // depends on nothing: it is its own value, which a change sets
+            // as it sets one written as a number (#4157).
+            ChildValue::Text { text, .. }
+                if shows_number
+                    && !read.latex
+                    && !read.scientific
+                    && let Some(x) = super::display::constant_math(text)
+                    && x.is_finite() =>
+            {
+                Source::given(x)
             }
             // Not a single literal or reference: math text.
             _ => {

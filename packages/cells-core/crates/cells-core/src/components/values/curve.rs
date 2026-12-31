@@ -5,7 +5,7 @@ use crate::compile::api::*;
 use crate::components::ConstrainTarget;
 use crate::components::define::*;
 use crate::components::prop::graph;
-use crate::error::{Error, Result};
+use crate::error::{Error, Result, Wanted};
 use crate::limits::{MAX_FUNCTION_INPUTS, MAX_FUNCTION_OUTPUTS};
 use crate::program::{Post, SymKind, VecOp};
 use crate::sym::extrema::Pieces;
@@ -191,6 +191,12 @@ component! {
         // graph, rather than the one over it.
         nearestPointAsCurve: LiteralFlag,
     }
+    // Drawn in a graph, a click or a focus changes nothing of it; a button
+    // may wait on one (`triggerWhenObjectsClicked`, #3346).
+    actions {
+        curveClicked: crate::components::geometry::point::nothing [Click],
+        curveFocused: crate::components::geometry::point::nothing [Focus],
+    }
     children: Math,
     planner: Plan(plan),
 }
@@ -229,6 +235,108 @@ impl Variable {
             id,
         }
     }
+}
+
+/// The most inputs a function whose `numInputs` a value gives may take
+/// (#5383): its variables are made for each count up to it, and past it,
+/// as for a count that is no whole number, it takes none.
+pub(crate) const LIVE_INPUTS_MOST: usize = 8;
+
+/// The count a function's `numInputs` reads from a value (`numInputs="$n"`),
+/// which may change (#5383): None where it is written as a number, or not.
+fn live_count(ctx: &mut PlanCtx<'_, '_>) -> Result<Option<Source>> {
+    if ctx.attr_ref_written("numInputs").is_none() {
+        return Ok(None);
+    }
+    let Some(nodes) = ctx.written_attr_nodes("numInputs") else {
+        return Ok(None);
+    };
+    Ok(Some(ctx.scalar_of(&nodes)?))
+}
+
+/// A function's `numInputs` and `variablesExpr` where a value gives its
+/// count (#5383): the count rounded where it is a whole number from 1 to
+/// [`LIVE_INPUTS_MOST`], else missing; its variables the `written` ones and
+/// then the usual names, as many as that.
+fn live_inputs(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    n: Port,
+    written: Vec<Option<Variable>>,
+) -> (Wire, Wire) {
+    let k = wiring.hidden(Source::computed(OpSpec::Round, vec![n]));
+    let mut counts = vec![k];
+    let mut tuples = vec![k];
+    for j in 1..=LIVE_INPUTS_MOST {
+        counts.push(wiring.hidden(Source::constant(j as f64)));
+        let vars = n_variables(ctx, written.clone(), j);
+        let w = variables_expr(ctx, &vars, Props::PORTS.variable);
+        tuples.push(wiring.hidden_wire(w));
+    }
+    let choose = OpSpec::Vec(crate::program::VecOp::Choose {
+        n: LIVE_INPUTS_MOST as u8,
+    });
+    (
+        Wire::from(Source::computed(choose, counts)),
+        Wire::from(Source::computed(choose, tuples)),
+    )
+}
+
+/// The domains of a function of `n` variables planned at load whose count
+/// a value gives (#5383), its `domain` written as intervals: those while
+/// the count `k` is how many there are, else the whole space (it is
+/// defined everywhere), with an info at load at it where a reader decides
+/// the count (DIAGNOSTICS-2.9). None for a domain written otherwise.
+fn live_domains(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    nodes: &[crate::dast::NodeId],
+    n: usize,
+    k: Port,
+) -> Result<Option<Vec<[Wire; 4]>>> {
+    let Some(intervals) = ctx.intervals(nodes)? else {
+        return Ok(None);
+    };
+    let m = intervals.len();
+    if m == 0 || m > LIVE_INPUTS_MOST {
+        return Ok(None);
+    }
+    if ctx.attr_reads_an_input("numInputs") {
+        use crate::diagnostics::{Meanwhile, meanwhile_args};
+        let line = "(-infinity, infinity)";
+        ctx.info_at_attribute(
+            Some("domain"),
+            "cells-setting-default",
+            &format!(
+                "`domain` gives {m} interval{}, and how many inputs the function takes is read from what a reader enters: while that isn't {m}, the function is defined everywhere",
+                if m == 1 { "" } else { "s" }
+            ),
+            &meanwhile_args("domain", Meanwhile::Default(line)),
+        );
+    }
+    let given: Vec<[Wire; 4]> = (intervals.into_iter().enumerate())
+        .map(|(i, iv)| interval_wires(wiring, iv, 2 * i as u32))
+        .collect();
+    let rounded = wiring.hidden(Source::computed(OpSpec::Round, vec![k]));
+    let fits = wiring.hidden(Source::computed_k(OpSpec::Eq, rounded, m as f64));
+    let pick = wiring.hidden(Source::computed_k(OpSpec::Add, fits, 1.0));
+    let choose = OpSpec::Vec(crate::program::VecOp::Choose { n: 2 });
+    let mut out = Vec::with_capacity(n);
+    for j in 0..n {
+        let whole = whole_line();
+        let Some(d) = given.get(j) else {
+            out.push(whole);
+            continue;
+        };
+        let mut gated = whole.clone();
+        for (i, slot) in gated.iter_mut().enumerate() {
+            let w = wiring.hidden_wire(whole[i].clone());
+            let g = wiring.hidden_wire(d[i].clone());
+            *slot = Wire::from(Source::computed(choose, vec![pick, w, g]));
+        }
+        out.push(gated);
+    }
+    Ok(Some(out))
 }
 
 /// The variables `vars` as one math cell: the one's port `one`, or a
@@ -302,6 +410,20 @@ fn is_variable_name(text: &str) -> bool {
         && sub.is_none_or(|s| !s.is_empty() && s.chars().all(char::is_alphanumeric))
 }
 
+/// The symbol `text`, written in a `variable` that takes one variable (a
+/// subset's), names: `x` where it is empty or, an error at the attribute,
+/// where it names none (DIAGNOSTICS-2.8, #5478).
+pub(crate) fn variable_named(ctx: &mut PlanCtx<'_, '_>, text: &str) -> String {
+    let text = text.trim();
+    if !text.is_empty() {
+        if is_variable_name(text) {
+            return text.to_string();
+        }
+        bad_variable(ctx, None, "variable", text.to_string());
+    }
+    "x".to_string()
+}
+
 /// The variables a function's `variables`, else its `variable`, writes
 /// (ADR 0081), in order: text is the symbol it names, a reference the
 /// math it names. Text that names no variable is warned of, and the
@@ -310,16 +432,24 @@ pub(crate) fn written_variables(
     ctx: &mut PlanCtx<'_, '_>,
     attrs: &Attrs,
 ) -> Result<Vec<Option<Variable>>> {
+    written_variables_at(ctx, attrs, None)
+}
+
+/// [`written_variables`] of a member written at `node` (a field's
+/// function, which the parser makes, moving the field's `variables` to
+/// it): its info is at that node's attribute.
+pub(crate) fn written_variables_at(
+    ctx: &mut PlanCtx<'_, '_>,
+    attrs: &Attrs,
+    node: Option<crate::dast::NodeId>,
+) -> Result<Vec<Option<Variable>>> {
     // Written with nothing in it: an error at it, and the default variable.
     if attrs.variables.is_empty()
         && ctx
             .written_attr_text("variables")
             .is_some_and(|text| text.trim().is_empty())
     {
-        ctx.error_not_boxing(&Error::BadVariable {
-            attr: "variables".to_string(),
-            text: String::new(),
-        });
+        bad_variable(ctx, node, "variables", String::new());
     }
     let (name, pieces) = if attrs.variables.is_empty() {
         ("variable", attrs.variable.clone())
@@ -327,7 +457,7 @@ pub(crate) fn written_variables(
         ("variables", attrs.variables.clone())
     };
     let mut input = None;
-    let out = variables_reading(ctx, name, pieces, &mut input)?;
+    let out = variables_reading(ctx, name, pieces, &mut input, node)?;
     // Variables a reader enters may be other than the formula's, or
     // another number of them: an info at load, whatever they are then
     // (DIAGNOSTICS-2.9, #5180).
@@ -335,12 +465,13 @@ pub(crate) fn written_variables(
         let message = format!(
             "`{name}` is read from `{reference}`, which a reader enters: if they enter other variables than the formula's, or another number of them, what the function gives changes, or is a blank"
         );
-        ctx.info_at_attribute(
-            Some(name),
-            "doenet-i0068",
-            &message,
-            &[("attribute", name.to_string()), ("reference", reference)],
-        );
+        let args = [("attribute", name.to_string()), ("reference", reference)];
+        match node {
+            Some(node) => {
+                ctx.info_at_attribute_of(node, Some(name), "doenet-i0068", &message, &args)
+            }
+            None => ctx.info_at_attribute(Some(name), "doenet-i0068", &message, &args),
+        }
     }
     Ok(out)
 }
@@ -353,7 +484,7 @@ pub(crate) fn variables_of(
     name: &str,
     pieces: Vec<ListPiece>,
 ) -> Result<Vec<Option<Variable>>> {
-    variables_reading(ctx, name, pieces, &mut None)
+    variables_reading(ctx, name, pieces, &mut None, None)
 }
 
 /// [`variables_of`], with `input` set to the first input a variable is a
@@ -363,6 +494,7 @@ fn variables_reading(
     name: &str,
     pieces: Vec<ListPiece>,
     input: &mut Option<String>,
+    at: Option<crate::dast::NodeId>,
 ) -> Result<Vec<Option<Variable>>> {
     let mut out = Vec::new();
     // The entries that are no variable, named in one error (#5253).
@@ -403,12 +535,34 @@ fn variables_reading(
         }
     }
     if !bad.is_empty() {
-        ctx.error_not_boxing(&Error::BadVariable {
-            attr: name.to_string(),
-            text: bad.join("`, `"),
-        });
+        bad_variable(ctx, at, name, bad.join("`, `"));
     }
     Ok(out)
+}
+
+/// Variables `text` written in attribute `attr` that are no symbols: an
+/// error at the attribute, of the element or of its member at `at`, where
+/// the parser moved it (a field's function, #5234).
+fn bad_variable(
+    ctx: &mut PlanCtx<'_, '_>,
+    at: Option<crate::dast::NodeId>,
+    attr: &str,
+    text: String,
+) {
+    let error = Error::BadVariable {
+        attr: attr.to_string(),
+        text: text.clone(),
+    };
+    match at {
+        Some(node) => ctx.error_at_attribute_of(
+            node,
+            attr,
+            error.code(),
+            &error.to_string(),
+            &[("value", text)],
+        ),
+        None => ctx.error_not_boxing(&error),
+    }
 }
 
 /// The first variable a function's record writes (ADR 0081), none when
@@ -422,7 +576,10 @@ pub(crate) fn first_variable(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs) -> Result
 fn num_inputs(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs, written: usize) -> Result<usize> {
     let given = match attrs.numInputs.clone()? {
         n if n.is_nan() => None,
-        n => super::whole_count(ctx, "numInputs", n, 1..=MAX_FUNCTION_INPUTS),
+        n => {
+            let takes = Wanted::Whole(1, MAX_FUNCTION_INPUTS);
+            settled_count(ctx, "numInputs", n, takes, |n| n <= MAX_FUNCTION_INPUTS)
+        }
     };
     let n = given.unwrap_or(written.max(1));
     if n > MAX_FUNCTION_INPUTS {
@@ -443,15 +600,35 @@ pub(crate) fn n_variables(
     written: Vec<Option<Variable>>,
     n: usize,
 ) -> Vec<Variable> {
-    let mut used: Vec<String> = written
+    let names = written
         .iter()
-        .filter_map(|v| v.as_ref().and_then(|v| v.name.clone()))
-        .collect();
+        .map(|v| v.as_ref().and_then(|v| v.name.clone()));
+    let names = variable_names(names.collect(), n);
+    let mut written = written.into_iter();
+    (names.into_iter())
+        .map(|name| match written.next().flatten() {
+            Some(v) => v,
+            None => Variable::symbol(ctx, &name),
+        })
+        .collect()
+}
+
+/// The count of a function's inputs `text` writes, where it is one it can
+/// have: any other is an error, read as not written (#5422).
+pub(crate) fn whole_inputs(text: &str) -> Option<usize> {
+    let n: f64 = text.trim().parse().ok()?;
+    (n.fract() == 0.0 && n >= 1.0 && n <= MAX_FUNCTION_INPUTS as f64).then_some(n as usize)
+}
+
+/// The names of `n` variables: those `written`, a place without one, and
+/// each past them, having the usual name (function.several-inputs).
+pub(crate) fn variable_names(written: Vec<Option<String>>, n: usize) -> Vec<String> {
+    let mut used: Vec<String> = written.iter().flatten().cloned().collect();
     let mut out = Vec::with_capacity(n);
     let mut written = written.into_iter();
     for i in 1..=n {
-        if let Some(v) = written.next().flatten() {
-            out.push(v);
+        if let Some(name) = written.next().flatten() {
+            out.push(name);
             continue;
         }
         let preferred: Vec<String> = match (i, n > 3) {
@@ -472,7 +649,7 @@ pub(crate) fn n_variables(
             .unwrap_or(&preferred[0])
             .clone();
         used.push(name.clone());
-        out.push(Variable::symbol(ctx, &name));
+        out.push(name);
     }
     out
 }
@@ -508,6 +685,7 @@ pub(crate) fn post_code(simplify: Option<&str>, expand: bool, by_default: bool) 
 
 /// What a function of one variable is besides its expression (ADR 0049):
 /// its variable and its domain, each a wire of its table's props.
+#[derive(Clone)]
 pub(crate) struct FunctionParts {
     /// The math cell holding the variable's symbol.
     pub(crate) variable: Wire,
@@ -714,6 +892,59 @@ fn referenced_domains(
     ))
 }
 
+/// `value` while the `choice` of a conditional, `shown`, is a case, else
+/// `other`.
+fn while_shown(wiring: &mut ElemWiring, shown: Port, value: Wire, other: Wire) -> Wire {
+    let one = wiring.hidden(Source::constant(1.0));
+    let any = wiring.hidden(Source::computed(OpSpec::Min, vec![shown, one]));
+    let pick = wiring.hidden(Source::computed_k(OpSpec::Add, any, 1.0));
+    let (other, value) = (wiring.hidden_wire(other), wiring.hidden_wire(value));
+    let choose = OpSpec::Vec(VecOp::Choose { n: 2 });
+    Wire::computed(choose, vec![pick, other, value])
+}
+
+/// What a function made of another is evaluated by, in its own variable: the
+/// other's pieces, `eval` in `variable`, where it has them, else its
+/// formula ([`SymKind::PiecesIn`]).
+fn pieces_in(wiring: &mut ElemWiring, eval: Source, variable: Wire) -> Wire {
+    let at = Props::PORTS;
+    let inputs = vec![
+        wiring.hidden(eval),
+        wiring.hidden_wire(variable),
+        at.variable,
+        at.expr,
+    ];
+    Wire::computed(OpSpec::Sym(SymKind::PiecesIn), inputs)
+}
+
+/// The domains of a function of `n` variables made of the one `nodes` name,
+/// of `of` variables: that one's for the variables they share, and the whole
+/// line for the rest (function.from-function, #5206).
+fn shared_domains(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    nodes: &[crate::dast::NodeId],
+    of: usize,
+    n: usize,
+) -> Result<Vec<[Wire; 4]>> {
+    let (toks, _) = ctx.math_tokens(nodes)?;
+    let mut domains = Vec::with_capacity(n);
+    if of == 1 {
+        domains.extend(referenced_function(ctx, nodes)?.map(|(_, parts)| parts.domain));
+    } else if let ([Token::Cell(p)], Ok(vars)) = (&toks[..], u8::try_from(of)) {
+        let domain = Source::reference(ctx.with_prop(*p, "domain")?);
+        let domain = wiring.hidden(domain);
+        let ends = OpSpec::Sym(SymKind::IntervalEnds { n: 1, vars });
+        let head = wiring.hidden(Source::computed(ends, vec![domain]));
+        let ports = wiring.outputs(head, 4 * of);
+        domains.extend(
+            (ports.chunks_exact(4).take(n)).map(|d| [d[0], d[1], d[2], d[3]].map(Wire::own)),
+        );
+    }
+    domains.resize_with(n, whole_line);
+    Ok(domains)
+}
+
 /// The domains of a function, four ports per variable, as one math cell
 /// (`SymKind::Pack`) an evaluation reads (ADR 0081).
 fn domains_expr(ports: Vec<Port>) -> Wire {
@@ -792,6 +1023,7 @@ fn function_named(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<Option<(Source,
 /// How the function `$f` that `nodes` are is evaluated, for one made of it
 /// (ADR 0081): through its `evalExpr`, the pieces of a function that has
 /// no formula, and as symbolically as it is.
+#[derive(Clone)]
 pub(crate) struct EvaluatedAs {
     /// Its `evalExpr`, else its expression.
     pub(crate) eval: Source,
@@ -1047,15 +1279,129 @@ impl Evaluates {
     }
 }
 
-/// How many outputs a function gives (ADR 0081): its `numOutputs`, else
-/// its formula's entries when it is a tuple, else one.
-fn num_outputs(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs, mt: &MathText) -> Result<usize> {
-    let given = match attrs.numOutputs.clone()? {
+/// The count attribute `name` of a function gives as `v`, where it is a
+/// whole number from 1 that `takes` holds of; else None, an error at the
+/// attribute saying what it takes, `wanted`, and the function is made as if
+/// it were not written (DIAGNOSTICS-2.8, #5422). The info of a count a
+/// reader can change ([`info_settings_from_input`]) stands for the error.
+fn settled_count(
+    ctx: &mut PlanCtx<'_, '_>,
+    name: &'static str,
+    v: f64,
+    wanted: Wanted,
+    takes: impl Fn(usize) -> bool,
+) -> Option<usize> {
+    if v.fract() == 0.0 && v >= 1.0 && v <= MAX_FUNCTION_OUTPUTS as f64 && takes(v as usize) {
+        return Some(v as usize);
+    }
+    if !ctx.attr_reads_an_input(name) {
+        let text = ctx
+            .written_attr_nodes(name)
+            .and_then(|nodes| ctx.literal_text(&nodes))
+            .map_or_else(|| v.to_string(), |t| t.trim().to_string());
+        ctx.error_not_boxing(&Error::BadParameter {
+            attr: name.into(),
+            text,
+            wanted,
+        });
+    }
+    None
+}
+
+/// How many outputs a function gives.
+struct Outputs {
+    /// As many as it is planned with.
+    planned: usize,
+    /// Whether only its formula's value says how many: `numOutputs` is
+    /// that value's count.
+    live: bool,
+}
+
+/// How many outputs a function gives (ADR 0081): its formula's entries when
+/// it is a tuple or a vector, else one (function.outputs). A `numOutputs`
+/// of another count is an error at it (#5422). Where the formula holds a
+/// reference that may bring entries, its value's count at each moment, the
+/// one written being what it is planned with.
+fn num_outputs(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs, toks: &[Token]) -> Result<Outputs> {
+    let written = match attrs.numOutputs.clone()? {
         m if m.is_nan() => None,
-        m => super::whole_count(ctx, "numOutputs", m, 1..=MAX_FUNCTION_OUTPUTS),
+        m => Some(m),
     };
-    Ok(given
-        .unwrap_or_else(|| tuple_entries(mt.tokens()).map_or(1, |entries| entries.len().max(1))))
+    let entries = vector_entries(toks);
+    // An entry that is a list's reference is each of its items.
+    let known = match &entries {
+        Some(entries) => !entries.iter().any(|entry| match entry[..] {
+            [Token::Cell(p)] => p == RefId::NONE || ctx.is_a_list_given(p),
+            _ => false,
+        }),
+        None => !(toks.iter()).any(|t| matches!(t, Token::Cell(_) | Token::Opaque(_))),
+    };
+    let own = entries.map_or(1, |entries| entries.len().max(1));
+    if known {
+        if let Some(m) = written {
+            settled_count(ctx, "numOutputs", m, Wanted::Outputs(own), |m| m == own);
+        }
+        return Ok(Outputs {
+            planned: own,
+            live: false,
+        });
+    }
+    let takes = Wanted::Whole(1, MAX_FUNCTION_OUTPUTS);
+    let written = written.and_then(|m| settled_count(ctx, "numOutputs", m, takes, |_| true));
+    Ok(Outputs {
+        planned: written.unwrap_or(own),
+        live: true,
+    })
+}
+
+/// An info at load at each setting of a function that a reader can make
+/// one it can't use (DIAGNOSTICS-2.9, #5180): a `numOutputs` read from
+/// what they enter, or written beside a formula they type, whose number
+/// of outputs is theirs to change, is read as not written while it isn't
+/// the formula's count (function.outputs); an `xScale` or a `yScale` read
+/// from what they enter is 1, as unwritten, while it is no number; a
+/// slope of `throughSlopes` so is as if not given (function.through-slopes).
+fn info_settings_from_input(ctx: &mut PlanCtx<'_, '_>) {
+    use crate::diagnostics::{Meanwhile, meanwhile_args};
+    if ctx.written_attr_nodes("numOutputs").is_some()
+        && (ctx.attr_reads_an_input("numOutputs")
+            || !ctx.content_refs_reading_an_input().is_empty())
+    {
+        ctx.info_at_attribute(
+            Some("numOutputs"),
+            "cells-setting-default",
+            "`numOutputs` is read from what a reader enters, or beside a formula they enter: while it isn't the formula's count, it is read as not written",
+            &meanwhile_args("numOutputs", Meanwhile::Unwritten),
+        );
+    }
+    if ctx.attr_reads_an_input("numInputs") {
+        ctx.info_at_attribute(
+            Some("numInputs"),
+            "cells-setting-default",
+            &format!(
+                "`numInputs` is read from what a reader enters: while that isn't a whole number from 1 to {LIVE_INPUTS_MOST}, the function takes no inputs, and an evaluation of it is a blank"
+            ),
+            &meanwhile_args("numInputs", Meanwhile::Blank),
+        );
+    }
+    // A slider that gives only numbers gives no slope that isn't one.
+    if ctx.position_reads_an_input(Some("throughSlopes")) {
+        ctx.info_at_attribute(
+            Some("throughSlopes"),
+            "cells-setting-default",
+            "`throughSlopes` is read from what a reader enters: while a slope there is no number, it is as if it weren't given",
+            &meanwhile_args("throughSlopes", Meanwhile::Unwritten),
+        );
+    }
+    for name in ["xScale", "yScale"] {
+        ctx.info_if_reader_decides(
+            name,
+            Meanwhile::Default("1"),
+            &format!(
+                "`{name}` is read from what a reader enters: while that is no number, 1 is used"
+            ),
+        );
+    }
 }
 
 /// A math cell `expr` and, as a curve, its samples over the x-range of
@@ -1067,6 +1413,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &differentiated: &Differentiated) -> Result<E
     // A point it goes through read from what a reader enters
     // (DIAGNOSTICS-2.9, #5180).
     crate::components::geometry::info_if_position_from_input(ctx, Some("through"));
+    info_settings_from_input(ctx);
     // Points at one x make no function (function.same-x, #5193).
     diagnose_one_x(ctx, None, &attrs)?;
     // A derivative's attributes are no `<function>`'s: made without them,
@@ -1087,7 +1434,12 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &differentiated: &Differentiated) -> Result<E
     }
     let binds = formula_binds(&attrs);
     let was = ctx.set_formula_binds(Some(binds));
-    let planned = plan_formula(ctx, differentiated);
+    // A function's formula is one value: a list outside brackets in it is
+    // a type mismatch, a blank there (LISTS-1.7, #5208).
+    let planned = match differentiated {
+        Differentiated::No => ctx.reading_one_value(|ctx| plan_formula(ctx, differentiated)),
+        _ => plan_formula(ctx, differentiated),
+    };
     ctx.set_formula_binds(was);
     planned
 }
@@ -1217,6 +1569,20 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
             }
             _ => false,
         };
+    // A function made of another takes its variables, in their order, where
+    // either has several: those it adds come after them, and those it leaves
+    // out are constants (function.from-function, #5206).
+    let mut source_inputs = None;
+    if is_function && let Some(names) = inherited_variables(ctx, &nodes)? {
+        let count = ctx.attr_ref_written("numInputs").is_none();
+        let given = attrs.numInputs.clone().ok().filter(|n| count && *n >= 1.0);
+        source_inputs = Some(names.len());
+        if written.is_empty() && (names.len() > 1 || given.is_some_and(|n| n > 1.0)) {
+            written = (names.iter())
+                .map(|name| Some(Variable::symbol(ctx, name)))
+                .collect();
+        }
+    }
     // Of a function (`<function>$f</function>`, its derivative), evaluated
     // as that one is; in a variable it writes itself, by its formula.
     let of_evaluated = if written.iter().any(Option::is_some) {
@@ -1234,7 +1600,17 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
     } else {
         None
     };
-    let eval_port = if of_evaluated.is_some() || applying.is_some() {
+    // In a variable written, or beside more of them, what the other function
+    // is evaluated by, where that is pieces, is its own in that variable
+    // (#5204).
+    let of_pieces = match is_function && written.iter().any(Option::is_some) {
+        true => match ctx.math_tokens(&nodes)?.0[..] {
+            [Token::Cell(p)] => evaluated_named(ctx, p)?,
+            _ => None,
+        },
+        false => None,
+    };
+    let eval_port = if of_evaluated.is_some() || of_pieces.is_some() || applying.is_some() {
         at.evalExpr
     } else {
         at.expr
@@ -1254,16 +1630,33 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
     let of_formula = !is_function && of_function.is_none();
     // A formula's derivative with no variables written is in those it
     // differentiates by, each once, as the current core's.
-    let n = if of_formula && written.is_empty() && !deriv.is_empty() {
-        num_inputs(ctx, &attrs, distinct(&deriv).len())?
-    } else {
-        num_inputs(ctx, &attrs, written.len())?
+    // A count a value gives, which a reader may change (#5383): planned at
+    // the count it has at load where that is known, its ports following it.
+    let live = if is_function { live_count(ctx)? } else { None };
+    let live_written = live.as_ref().map(|_| written.clone());
+    let n = match &live {
+        Some(_) => attrs
+            .numInputs
+            .clone()
+            .ok()
+            .map(crate::program::js_round)
+            .filter(|n| (1.0..=LIVE_INPUTS_MOST as f64).contains(n))
+            .map_or(written.len().max(1), |n| n as usize),
+        None if of_formula && written.is_empty() && !deriv.is_empty() => {
+            num_inputs(ctx, &attrs, distinct(&deriv).len())?
+        }
+        None => num_inputs(ctx, &attrs, written.len())?,
     };
-    let m = if is_function {
-        num_outputs(ctx, &attrs, &mt)?
+    let outputs = if is_function {
+        let toks = ctx.math_tokens(&nodes)?.0;
+        num_outputs(ctx, &attrs, &toks)?
     } else {
-        1
+        Outputs {
+            planned: 1,
+            live: false,
+        }
     };
+    let (m, outputs_live) = (outputs.planned, outputs.live);
     // Its `variables`, one entry each (#5184): as many as it takes where
     // it is no curve, below, else its one variable.
     let several = (is_function || of_formula) && (n > 1 || m > 1);
@@ -1318,7 +1711,18 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         // (ADR 0081), whose result is math either way, and iterated
         // (`plan_function_iterates` reads its text). Its domain is the
         // whole space.
-        let (domains, _) = plan_domains(ctx, &mut wiring, attrs.domain.as_deref(), n)?;
+        let live_port = live.clone().map(|count| wiring.hidden(count));
+        let gated = match (live_port, attrs.domain.as_deref()) {
+            (Some(k), Some(nodes)) => live_domains(ctx, &mut wiring, nodes, n, k)?,
+            _ => None,
+        };
+        let domains = match gated {
+            Some(domains) => domains,
+            None => match (&attrs.domain, source_inputs) {
+                (None, Some(of)) => shared_domains(ctx, &mut wiring, &nodes, of, n)?,
+                _ => plan_domains(ctx, &mut wiring, attrs.domain.as_deref(), n)?.0,
+            },
+        };
         let mut ports = Vec::with_capacity(4 * n);
         for d in &domains[1..] {
             for w in d.clone() {
@@ -1335,6 +1739,12 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         all.extend(ports);
         let mut ev = Evaluates::of(&attrs, attrs.symbolic, at.expr, n, m);
         ev.symbolic_expr = Wire::own(at.expr);
+        if outputs_live {
+            ev.num_outputs = Wire::computed(OpSpec::Sym(SymKind::CoordCount), vec![eval_port]);
+        }
+        if let Some((_, parts, of)) = of_pieces.clone() {
+            ev.eval_expr = pieces_in(&mut wiring, of.eval, parts.variable);
+        }
         let applies = applying.is_some();
         let (expr, mut vars) = match (formula_derivative, applying) {
             (Some((expr, vars)), _) => (expr, vars),
@@ -1354,7 +1764,7 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         let pair = match is_function && n == 1 && m == 2 && !applies {
             true if !is_interpolated(&attrs) => {
                 let (toks, _) = ctx.math_tokens(&nodes)?;
-                match tuple_entries(&toks).filter(|e| e.len() == 2) {
+                match vector_entries(&toks).filter(|e| e.len() == 2) {
                     Some(entries) => {
                         let mut samples = Vec::with_capacity(2);
                         for entry in entries {
@@ -1386,7 +1796,11 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
             }
             _ => None,
         };
-        let variables = variables_expr(ctx, &vars, at.variable);
+        let mut variables = variables_expr(ctx, &vars, at.variable);
+        if let (Some(count), Some(written)) = (live_port, live_written.clone()) {
+            let (num, vars) = live_inputs(ctx, &mut wiring, count, written);
+            (ev.num_inputs, variables) = (num, vars);
+        }
         wiring.set_sequence("variables", vars.iter().map(|v| v.wire.clone()).collect());
         wiring.set_planned(Planned {
             expr,
@@ -1436,7 +1850,16 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         });
         return Ok(wiring);
     }
-    let (expr, mut parts) = if is_function {
+    // While a conditional in it shows nothing, it is the function 0, as one
+    // with nothing written (CHOICES-1.5, #5205).
+    let shown = match is_function {
+        true => match ctx.math_tokens(&nodes)?.0[..] {
+            [Token::Cell(p)] if ctx.names_a_conditional_without_else(p) => Some(p),
+            _ => None,
+        },
+        false => None,
+    };
+    let (mut expr, mut parts) = if is_function {
         let wrote_variable = written.iter().any(Option::is_some);
         // Its children one function (`<function>$f</function>`): in that
         // function's variable and on its domain, unless it writes its own.
@@ -1525,6 +1948,17 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
             parts.plain = false;
         }
     }
+    let shown = match shown {
+        Some(c) => Some(wiring.hidden(Source::reference(ctx.with_prop(c, "choice")?))),
+        None => None,
+    };
+    if let Some(shown) = shown {
+        let zero = || Wire::given_math(GivenId::Children(0), Some(crate::sym::Tree::Num(0.0)));
+        expr = while_shown(&mut wiring, shown, expr, zero());
+        for (d, line) in parts.domain.iter_mut().zip(whole_line()) {
+            *d = while_shown(&mut wiring, shown, d.clone(), line);
+        }
+    }
     let [xmin, xmax, samples] = function_curve(
         ctx,
         &mut wiring,
@@ -1540,10 +1974,24 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
             is_ode_solution(ctx, &toks)
         });
     let mut ev = Evaluates::of(&attrs, symbolic, at.expr, 1, 1);
+    if outputs_live {
+        ev.num_outputs = Wire::computed(OpSpec::Sym(SymKind::CoordCount), vec![eval_port]);
+    }
     if let Some(applying) = applying {
         ev.eval_expr = applying.into();
     }
     let mut spline = [Wire::absent(), Wire::absent()];
+    if let Some((_, parts, of)) = of_pieces {
+        ev.eval_expr = pieces_in(&mut wiring, of.eval, parts.variable);
+        if symbolic {
+            let by = wiring.hidden_wire(of.symbolic_expr);
+            let none = wiring.hidden_wire(Wire::absent());
+            ev.symbolic_expr = Source::held_by(by, at.expr, none).into();
+        }
+        if let Some(of) = of.spline {
+            spline = of.map(Wire::from);
+        }
+    }
     if let Some(of) = of_evaluated {
         // Its `symbolic` is that function's unless it writes its own, as
         // the current core's.
@@ -1573,8 +2021,18 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
             }
         };
     }
+    if let Some(shown) = shown {
+        let own = std::mem::replace(&mut ev.eval_expr, Wire::absent());
+        ev.eval_expr = while_shown(&mut wiring, shown, own, Wire::own(at.expr));
+    }
     let [knots, coefficients] = spline;
     wiring.set_sequence("variables", vec![Wire::own(at.variable)]);
+    let mut single_variables = Wire::own(at.variable);
+    if let (Some(count), Some(written)) = (live, live_written) {
+        let count = wiring.hidden(count);
+        let (num, vars) = live_inputs(ctx, &mut wiring, count, written);
+        (ev.num_inputs, single_variables) = (num, vars);
+    }
     wiring.set_planned(Planned {
         expr,
         variable: parts.variable,
@@ -1614,7 +2072,7 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         evalExpr: ev.eval_expr,
         numInputs: ev.num_inputs,
         numOutputs: ev.num_outputs,
-        variablesExpr: Wire::own(at.variable),
+        variablesExpr: single_variables,
         multiExpr: Wire::absent(),
         domain: domain_of(vec![
             at.domainMin,
@@ -1809,7 +2267,7 @@ fn given_points(
     wiring: &mut ElemWiring,
     toks: &[Token],
     room: &mut Room,
-) -> Result<Vec<GivenAt>> {
+) -> Result<GivenPoints> {
     let coord = |ctx: &mut PlanCtx<'_, '_>,
                  wiring: &mut ElemWiring,
                  toks: &[Token]|
@@ -1821,6 +2279,7 @@ fn given_points(
         Ok(Some(wiring.hidden(Source::value_of(held, held))))
     };
     let mut points = Vec::new();
+    let mut others = false;
     let mut i = 0;
     while i < toks.len() {
         match &toks[i] {
@@ -1849,7 +2308,12 @@ fn given_points(
                 let group = &toks[start..i];
                 let inner = &group[1..group.len().saturating_sub(1)];
                 let entries = tuple_entries(group).unwrap_or_else(|| vec![inner.to_vec()]);
+                let given = entries.iter().any(|e| !e.is_empty());
+                let numbers = given && !entries.iter().any(|e| holds_a_symbol(e));
+                others |= !numbers || entries.len() > 2;
                 let at = match &entries[..] {
+                    // As if it weren't given, its place kept for its slope.
+                    _ if !numbers => [None, None],
                     [y] => [None, coord(ctx, wiring, y)?],
                     [x, y] => [coord(ctx, wiring, x)?, coord(ctx, wiring, y)?],
                     // No point of a function's graph: none of its
@@ -1858,10 +2322,31 @@ fn given_points(
                 };
                 points.push(GivenAt { at, besides: None });
             }
-            _ => i += 1,
+            tok => {
+                others |= matches!(tok, Token::Ident(_) | Token::Num(_));
+                i += 1;
+            }
         }
     }
-    Ok(points)
+    Ok(GivenPoints { points, others })
+}
+
+/// The points an attribute gives.
+struct GivenPoints {
+    points: Vec<GivenAt>,
+    /// Whether it has an entry that is no point whose coordinates are
+    /// numbers (function.points-not-numbers).
+    others: bool,
+}
+
+/// Whether math text `toks` that names nothing has a letter that is no
+/// constant (`a`, `5a`), and so is no number.
+fn holds_a_symbol(toks: &[Token]) -> bool {
+    use crate::compile::ir::expr::{named_constant, spelled};
+    let symbol = |t: &Token| matches!(t, Token::Ident(w) if named_constant(w).is_none());
+    toks.iter().any(symbol)
+        && !toks.iter().any(|t| matches!(t, Token::Cell(_)))
+        && constant_math(&spelled(toks)).is_none()
 }
 
 /// The most points of a list of a live length read where the load finds no
@@ -1969,7 +2454,7 @@ pub(crate) fn tuple_coordinates(
         return Ok(None);
     };
     let (toks, _) = ctx.math_tokens(nodes)?;
-    Ok(tuple_entries(&toks).filter(|e| e.len() > 1))
+    Ok(vector_entries(&toks).filter(|e| e.len() > 1))
 }
 
 /// Whether a `<function>` is given by points it passes through, maxima,
@@ -2054,10 +2539,20 @@ pub(crate) fn plan_spline(
                 _ => {}
             }
         }
-        given.push((toks, kind));
+        given.push((toks, kind, name));
     }
-    for (toks, kind) in given {
-        let points = given_points(ctx, wiring, &toks, &mut room)?;
+    for (toks, kind, name) in given {
+        let GivenPoints { points, others } = given_points(ctx, wiring, &toks, &mut room)?;
+        if others {
+            let text = ctx
+                .written_attr_source(name)
+                .map_or_else(String::new, |t| t.trim().to_string());
+            ctx.error_not_boxing(&Error::BadParameter {
+                attr: name.into(),
+                text,
+                wanted: Wanted::Points,
+            });
+        }
         if kind != Kind::Point {
             n_extrema += points.len();
         } else if let Some(k) = points.iter().position(|p| p.besides.is_some())
@@ -2142,6 +2637,8 @@ fn plan_interpolated(
     let at = Props::PORTS;
     let written = written_variables(ctx, &attrs)?;
     let var = n_variables(ctx, written, 1).remove(0);
+    // One output, whatever is written.
+    num_outputs(ctx, &attrs, &[])?;
     let (domain, _) = plan_domain(ctx, &mut wiring, attrs.domain.as_deref())?;
     let Spline {
         pieces: head,

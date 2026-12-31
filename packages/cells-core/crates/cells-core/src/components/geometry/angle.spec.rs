@@ -107,6 +107,9 @@ spec! {
         doenet r#"<angle name="t" through="(2,2) (2,4) (4,2)" radians="1"/>
                   <angle name="r" radians="pi/2"/>
                   <angle name="one" through="(0,3)" degrees="90"/>"#;
+        // The measure places `t`'s second side: a warning at `through`
+        // (angle.overspecified, #4071).
+        diagnostics["cells-attribute-ignored"]
         // A given third point is kept, whatever gives the measure.
         expect { "t.points" = [2, 2, 2, 4, 4, 2] }
         expect { "r.points" = [1, 0, 0, 0, 0, 1] }

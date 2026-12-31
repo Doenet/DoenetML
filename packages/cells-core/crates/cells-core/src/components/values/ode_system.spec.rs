@@ -222,4 +222,81 @@ spec! {
                   </odeSystem>"#;
         diagnostics["doenet-w0045", "doenet-w0046"]
     }
+
+    // With no `<rightHandSide>` it shows nothing, with a warning
+    // (odeSystem.no-equation, #5592); a copy takes its referent's.
+    case "one with no right-hand side warns" {
+        doenet r#"<odeSystem name="a"/><odeSystem name="b" variables="x" initialConditions="1"/>
+                  <odeSystem name="o"><rightHandSide>x</rightHandSide></odeSystem><odeSystem name="c" extend="$o"/>"#;
+        diagnostics["cells-ode-no-equation", "cells-ode-no-equation"]
+    }
+
+    // A missing initial condition shows as a blank (VALUES-1.2, #5560).
+    case "an initial condition from an empty input shows a blank" {
+        doenet r#"<mathInput name="ic"/>
+                  <odeSystem name="ode" initialConditions="$ic"><rightHandSide>x</rightHandSide></odeSystem>"#;
+        expect { "ode.latex" = "\\frac{dx}{dt} &=  x\\notag\\\\x(0) &= \u{ff3f}\\notag" }
+    }
+
+    // A chunkSize, a tolerance or a maxIterations that is no number is an
+    // error at the attribute, read as not written (DIAGNOSTICS-2.8, #5571).
+    case "a limit that is no number is read as not written" {
+        doenet r#"<odeSystem name="c" initialConditions="1" chunkSize="x"><rightHandSide>x</rightHandSide></odeSystem>
+                  <odeSystem name="m" initialConditions="1" maxIterations="x"><rightHandSide>x</rightHandSide></odeSystem>
+                  <odeSystem name="t" initialConditions="1" tolerance="x"><rightHandSide>x</rightHandSide></odeSystem>
+                  <text name="s">$$(c.numericalSolution)(1) $$(m.numericalSolution)(1) $$(t.numericalSolution)(1)</text>"#;
+        diagnostics["doenet-i0051", "doenet-i0051", "doenet-i0051"]
+        expect { "s.value" = "2.72 2.72 2.72" }
+    }
+
+    // avoidScientificNotation writes its numbers out (INHERITANCE-1.8,
+    // #5537).
+    case "avoidScientificNotation writes a large and a small number out" {
+        doenet r#"<odeSystem name="b" initialConditions="0.000000000007" avoidScientificNotation><rightHandSide>2000000000000000000000x</rightHandSide></odeSystem>"#;
+        expect { "b.latex" = "\\frac{dx}{dt} &=  2000000000000000000000 x\\notag\\\\x(0) &= 0.000000000007\\notag" }
+    }
+
+    // An independent variable that is no variable is an error, read as not
+    // written (DIAGNOSTICS-2.8, #5537).
+    case "an independent variable that is an expression is read as not written" {
+        doenet r#"<odeSystem name="a" hideInitialCondition variables="y" independentVariable="sin(x)"><rightHandSide>5y</rightHandSide></odeSystem>"#;
+        diagnostics["doenet-w0017"]
+        expect { "a.latex" = "\\frac{dy}{dt} &=  5 y\\notag" }
+    }
+
+    // A value of its solution takes its display settings (PROPERTIES-1.1,
+    // #5537).
+    case "a value of its solution takes its displayDigits" {
+        doenet r#"<odeSystem name="ode" displayDigits="5" initialConditions="1"><rightHandSide>x</rightHandSide></odeSystem>
+                  <text name="s">$$(ode.numericalSolution)(1) $$ode.numericalSolutions[1](1)</text>"#;
+        expect { "s.value" = "2.7183 2.7183" }
+    }
+
+    // One solution is one function, with no entries (DIAGNOSTICS-2.7,
+    // NAMES-1.3, #5537).
+    case "an index into a solution names nothing" {
+        doenet r#"<odeSystem name="ode" initialConditions="1"><rightHandSide>x</rightHandSide></odeSystem>
+                  <text name="s">$ode.numericalSolution[2]</text><text name="t">$ode.numericalSolutions[1][2]</text>
+                  <text name="u">$$ode.numericalSolutions[1](1)</text>"#;
+        diagnostics["cells-no-entry", "cells-path-too-deep"]
+        expect { "u.value" = "2.72" }
+    }
+
+    // Blank while what it is computed from is (VALUES-2.3, #5590): a blank
+    // right-hand side away from the start, a blank initial condition or
+    // start everywhere; a blank maxIterations is read as not written.
+    case "a blank input gives a blank solution" {
+        doenet r#"<mathInput name="a"/><mathInput name="ic" prefill="1"/><mathInput name="mi" prefill="1000"/>
+                  <odeSystem name="ode" initialConditions="$ic" maxIterations="$mi"><rightHandSide>$a x</rightHandSide></odeSystem>
+                  <text name="s">$$(ode.numericalSolution)(0) $$(ode.numericalSolution)(1)</text>"#;
+        expect { "s.value" = "1 \u{ff3f}" }
+        request { "a.expr" = "1" }
+        expect { "s.value" = "1 2.72" }
+        request { "a.expr" = "q" }
+        expect { "s.value" = "1 NaN" }
+        request { "a.expr" = "1", "mi.expr" = "" }
+        expect { "s.value" = "1 2.72" }
+        request { "ic.expr" = "" }
+        expect { "s.value" = "\u{ff3f} \u{ff3f}" }
+    }
 }

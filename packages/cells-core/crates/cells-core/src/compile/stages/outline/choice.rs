@@ -7,8 +7,6 @@ use crate::compile::*;
 /// Outlining, choices: one template per case or option, its content outlined
 /// like any other. Plans nothing (ADR 0030).
 impl Outlining<'_> {
-    /// Give a choice element its branch templates. `<group rendered="c">`
-    /// is a conditional content with one case.
     /// The element whose math text reads select `el` by a bare `$name`,
     /// when every option of it is text alone (`<option>1, 2</option>`):
     /// each option is then a math of its own, read as that element reads
@@ -76,6 +74,26 @@ impl Outlining<'_> {
         })
     }
 
+    /// Whether conditional `el` is named whole by a reference somewhere
+    /// (`$g`, `$m.g`): each case of it that is text alone is then a `<text>`
+    /// of its own, so what reads the reference reads the case shown
+    /// (CHOICES-1.8, #5628).
+    fn conditional_named_whole(&self, el: NodeId) -> bool {
+        let d = self.dast;
+        if d.str(el) != "conditionalContent" {
+            return false;
+        }
+        let Some(name) = self.rd().attr_name_str(el, "name") else {
+            return false;
+        };
+        let name = d.strings.get(name).trim();
+        NodeId::below(d.len()).any(|m| {
+            d.kind(m) == NodeKind::Macro
+                && !d.macro_has_index(m)
+                && matches!(d.macro_path(m), [.., part] if d.strings.get(*part).trim() == name)
+        })
+    }
+
     /// The boolean attribute `a`, one reference alone, names, where its
     /// text is known at load: a `<boolean>` that writes `true` or `false`
     /// alone, with no extend or copy. None for any other.
@@ -119,6 +137,7 @@ impl Outlining<'_> {
         }
     }
 
+    /// Give a choice element its branch templates.
     pub(super) fn add_choice(&mut self, t: TemplateId, e: ElemId, el: NodeId) -> Result<()> {
         let d = self.dast;
         // A choice a prop picks among is reactive; one with none is made at
@@ -151,7 +170,6 @@ impl Outlining<'_> {
         // (conditionalContent.condition-with-cases).
         if reactive
             && as_written
-            && tag != "group"
             && d.children(el)
                 .iter()
                 .any(|&n| d.kind(n) == NodeKind::Element && matches!(d.str(n), "case" | "else"))
@@ -173,6 +191,10 @@ impl Outlining<'_> {
         let mut written_in: Vec<Option<NodeId>> = Vec::new();
         // The children of a select that do nothing.
         let mut no_options: Vec<NodeId> = Vec::new();
+        // Options whose `selectForVariants` is written with a reference.
+        let mut variants_by_reference: Vec<NodeId> = Vec::new();
+        // Options written with `extend`, which are no options.
+        let mut extended_options: Vec<NodeId> = Vec::new();
         // A case's or option's key (ADR 0017): its name, else its tag and
         // its position among the branches with that tag.
         let mut tag_counts: HashMap<&str, u32> = HashMap::default();
@@ -187,113 +209,137 @@ impl Outlining<'_> {
         let is_branch = |n: NodeId| {
             d.kind(n) == NodeKind::Element && matches!(d.str(n), "case" | "else" | "option")
         };
-        if tag == "group" {
-            branches.push((d.attr(el, "rendered"), d.children(el).to_vec(), 1.0));
-            branch_keys.push("body".into());
-            keeps_blank.push(self.blank_receiver);
+        let want = if reactive {
+            "<case> or <else>"
         } else {
-            let want = if reactive {
-                "<case> or <else>"
-            } else {
-                "<option>"
-            };
-            // Its own condition and content, the one branch; with no
-            // condition, always shown (#3765). A copy of it takes the
-            // condition it writes itself, the children it writes after its
-            // referent's (#3767), and then the cases it writes.
-            let one_case = reactive && self.is_one_case(el);
-            let whole_body = one_case && !d.children(el).iter().any(|&n| is_branch(n));
-            if whole_body {
-                let condition = made.condition.or_else(|| d.attr(el, "condition"));
-                let mut body = d.children(el).to_vec();
-                body.extend(made.body.iter().flat_map(|&n| self.branch_body(n)));
-                branches.push((condition, body, 1.0));
-                branch_keys.push("body".into());
-                keeps_blank.push(super::blank_text::keeps_blank_text(&self.author_tag(el)));
-                written_in.push(None);
-            }
-            let written = if whole_body { &[] } else { d.children(el) };
-            for &n in written.iter().chain(&made.branches) {
-                match d.kind(n) {
-                    NodeKind::Text if d.str(n).trim().is_empty() => {}
-                    NodeKind::Other => {}
-                    // The content a copy of a conditional written with cases
-                    // writes, with no case of its own: one more case, always
-                    // shown when reached, its condition ignored.
-                    NodeKind::Element
-                        if reactive
-                            && made.branches.contains(&n)
-                            && (d.str(n) == "conditionalContent" || self.made_by_sugar(n)) =>
+            "<option>"
+        };
+        // Its own condition and content, the one branch; with no
+        // condition, always shown (#3765). A copy of it takes the
+        // condition it writes itself, the children it writes after its
+        // referent's (#3767), and then the cases it writes.
+        let one_case = reactive && self.is_one_case(el);
+        let whole_body = one_case && !d.children(el).iter().any(|&n| is_branch(n));
+        if whole_body {
+            let condition = made.condition.or_else(|| d.attr(el, "condition"));
+            let mut body = d.children(el).to_vec();
+            body.extend(made.body.iter().flat_map(|&n| self.branch_body(n)));
+            branches.push((condition, body, 1.0));
+            branch_keys.push("body".into());
+            keeps_blank.push(super::blank_text::keeps_blank_text(&self.author_tag(el)));
+            written_in.push(None);
+        }
+        let written = if whole_body { &[] } else { d.children(el) };
+        for &n in written.iter().chain(&made.branches) {
+            match d.kind(n) {
+                NodeKind::Text if d.str(n).trim().is_empty() => {}
+                NodeKind::Other => {}
+                // The content a copy of a conditional written with cases
+                // writes, with no case of its own: one more case, always
+                // shown when reached, its condition ignored.
+                NodeKind::Element
+                    if reactive
+                        && made.branches.contains(&n)
+                        && (d.str(n) == "conditionalContent" || self.made_by_sugar(n)) =>
+                {
+                    branches.push((None, self.branch_body(n), 1.0));
+                    branch_keys.push(branch_key(n));
+                    keeps_blank.push(self.blank_receiver);
+                    written_in.push(None);
+                }
+                NodeKind::Element if reactive && matches!(d.str(n), "case" | "else") => {
+                    // The one case a `condition` is written as takes the
+                    // condition and the content a copy writes (#3767).
+                    let of_copy = one_case && self.made_by_sugar(n);
+                    let own_condition = made.condition.filter(|_| of_copy);
+                    // A case or an else written with `copy` is the one it
+                    // names, less what it writes itself (#3836).
+                    let source = self.copied_branch(n, d.str(n))?;
+                    let condition = own_condition
+                        .or_else(|| d.attr(n, "condition"))
+                        .or_else(|| source.and_then(|s| d.attr(s, "condition")));
+                    let mut body = source.map(|s| self.branch_body(s)).unwrap_or_default();
+                    body.extend(self.branch_body(n));
+                    if of_copy {
+                        body.extend(made.body.iter().flat_map(|&n| self.branch_body(n)));
+                    }
+                    branches.push((condition, body, 1.0));
+                    branch_keys.push(branch_key(n));
+                    keeps_blank.push(self.blank_receiver);
+                    written_in.push(Some(n));
+                }
+                // An option means something only in its select: one
+                // written with `extend` is no option, an error at it
+                // (REFERENCES-1.9, #5087). A copy of one is one.
+                NodeKind::Element
+                    if !reactive
+                        && d.str(n) == "option"
+                        && !made.branches.contains(&n)
+                        && d.attr(n, "extend").is_some()
+                        && d.attr(n, "copy").is_none() =>
+                {
+                    extended_options.push(n);
+                }
+                NodeKind::Element if !reactive && d.str(n) == "option" => {
+                    // An option written with copy is the option it
+                    // names, less what it writes itself (COPIES-1.1,
+                    // #3900).
+                    let source = self.copied_option(n)?;
+                    let written = |name: &str| {
+                        d.attr(n, name)
+                            .or_else(|| source.and_then(|s| d.attr(s, name)))
+                    };
+                    let weight = match written("selectWeight") {
+                        // One that reads the select is a cycle, an
+                        // error at the reference (#5129).
+                        Some(a)
+                            if let Some(m) = self.rd().single_macro(a)
+                                && let Some(cycle) = self.rd().cycle_through_holder(t, e, m) =>
+                        {
+                            return Err(cycle);
+                        }
+                        Some(a) => self.rd().literal_attr(a, "selectWeight")?,
+                        None => 1.0,
+                    };
+                    let mut body = source.map(|s| self.branch_body(s)).unwrap_or_default();
+                    body.extend(self.branch_body(n));
+                    branches.push((None, body, weight));
+                    branch_keys.push(branch_key(n));
+                    keeps_blank.push(self.blank_receiver);
+                    // Variants are chosen at load, before references:
+                    // one written with a reference is an error at it,
+                    // read as not written (DIAGNOSTICS-2.8, #5234).
+                    let for_attr = written("selectForVariants");
+                    if let Some(a) = for_attr
+                        && self.rd().attr_text(a).is_none()
+                        && d.attr(n, "selectForVariants").is_some()
                     {
-                        branches.push((None, self.branch_body(n), 1.0));
-                        branch_keys.push(branch_key(n));
-                        keeps_blank.push(self.blank_receiver);
-                        written_in.push(None);
+                        variants_by_reference.push(n);
                     }
-                    NodeKind::Element if reactive && matches!(d.str(n), "case" | "else") => {
-                        // The one case a `condition` is written as takes the
-                        // condition and the content a copy writes (#3767).
-                        let of_copy = one_case && self.made_by_sugar(n);
-                        let own_condition = made.condition.filter(|_| of_copy);
-                        // A case or an else written with `copy` is the one it
-                        // names, less what it writes itself (#3836).
-                        let source = self.copied_branch(n, d.str(n))?;
-                        let condition = own_condition
-                            .or_else(|| d.attr(n, "condition"))
-                            .or_else(|| source.and_then(|s| d.attr(s, "condition")));
-                        let mut body = source.map(|s| self.branch_body(s)).unwrap_or_default();
-                        body.extend(self.branch_body(n));
-                        if of_copy {
-                            body.extend(made.body.iter().flat_map(|&n| self.branch_body(n)));
-                        }
-                        branches.push((condition, body, 1.0));
-                        branch_keys.push(branch_key(n));
-                        keeps_blank.push(self.blank_receiver);
-                        written_in.push(Some(n));
+                    let names = for_attr.map(|a| {
+                        self.rd()
+                            .attr_text(a)
+                            .unwrap_or_default()
+                            .split_whitespace()
+                            .map(str::to_lowercase)
+                            .collect()
+                    });
+                    for_variants.push(names.unwrap_or_default());
+                }
+                // Made beside the choice (`add_children`, #3899).
+                _ if self.beside_branches(n, reactive) => {}
+                // Any other child of a select does nothing, with a
+                // warning at it (DIAGNOSTICS-2.1, #3899).
+                _ if !reactive => {
+                    super::mark_read(d, n);
+                    if as_written {
+                        no_options.push(n);
                     }
-                    NodeKind::Element if !reactive && d.str(n) == "option" => {
-                        // An option written with copy is the option it
-                        // names, less what it writes itself (COPIES-1.1,
-                        // #3900).
-                        let source = self.copied_option(n)?;
-                        let written = |name: &str| {
-                            d.attr(n, name)
-                                .or_else(|| source.and_then(|s| d.attr(s, name)))
-                        };
-                        let weight = match written("selectWeight") {
-                            Some(a) => self.rd().literal_attr(a, "selectWeight")?,
-                            None => 1.0,
-                        };
-                        let mut body = source.map(|s| self.branch_body(s)).unwrap_or_default();
-                        body.extend(self.branch_body(n));
-                        branches.push((None, body, weight));
-                        branch_keys.push(branch_key(n));
-                        keeps_blank.push(self.blank_receiver);
-                        let names = written("selectForVariants").map(|a| {
-                            self.rd()
-                                .attr_text(a)
-                                .unwrap_or_default()
-                                .split_whitespace()
-                                .map(str::to_lowercase)
-                                .collect()
-                        });
-                        for_variants.push(names.unwrap_or_default());
-                    }
-                    // Made beside the choice (`add_children`, #3899).
-                    _ if self.beside_branches(n, reactive) => {}
-                    // Any other child of a select does nothing, with a
-                    // warning at it (DIAGNOSTICS-2.1, #3899).
-                    _ if !reactive => {
-                        super::mark_read(d, n);
-                        if as_written {
-                            no_options.push(n);
-                        }
-                    }
-                    _ => {
-                        return Err(Error::Unsupported(format!(
-                            "the children of <{tag}> must be {want} elements"
-                        )));
-                    }
+                }
+                _ => {
+                    return Err(Error::Unsupported(format!(
+                        "the children of <{tag}> must be {want} elements"
+                    )));
                 }
             }
         }
@@ -314,6 +360,33 @@ impl Outlining<'_> {
             branch_keys.pop();
             keeps_blank.pop();
             written_in.pop();
+        }
+        for n in extended_options {
+            let mut diagnostic = crate::diagnostics::Diagnostic::warning(
+                "doenet-e0061",
+                Some(n),
+                "`<option>` is part of a `<select>`, and means something only there, so it can't be extended.".into(),
+            );
+            diagnostic.kind = crate::diagnostics::Kind::Error;
+            diagnostic.args = crate::diagnostics::texts(vec![
+                ("componentType", "option".to_string()),
+                ("parentType", "select".to_string()),
+            ]);
+            self.ar.report(diagnostic);
+        }
+        for n in variants_by_reference {
+            let tag = d.str(n).to_string();
+            crate::compile::diagnostics::error_at_attr_with(
+                &mut self.ar,
+                n,
+                "selectForVariants",
+                "doenet-w0106",
+                "`selectForVariants` can't be written with a reference: variants are chosen when the document loads, before references are read. Write the variants' names as text.",
+                vec![
+                    ("attribute", "selectForVariants".to_string()),
+                    ("componentType", tag),
+                ],
+            );
         }
         for n in no_options {
             self.warn_no_option(n);
@@ -493,6 +566,23 @@ impl Outlining<'_> {
         let text_whole = math_owner.is_none()
             && options.len() == branches.len()
             && self.text_options_named_whole(el, &branches);
+        // Whether a branch is text alone, and not blank.
+        let words_alone = |nodes: &[NodeId]| {
+            nodes.iter().all(|&n| d.kind(n) == NodeKind::Text)
+                && nodes.iter().any(|&n| !d.str(n).trim().is_empty())
+        };
+        let cases_whole = reactive
+            && math_owner.is_none()
+            && !self.boolean_choices.contains(&el)
+            && branches.iter().any(|(_, nodes, _)| words_alone(nodes))
+            && self.conditional_named_whole(el);
+        let mut words_only = cases_whole;
+        // Cases that write only `true` and `false` are booleans.
+        let truths = cases_whole
+            && branches.iter().all(|(_, nodes, _)| {
+                let words: String = nodes.iter().map(|&n| d.str(n)).collect();
+                words_alone(nodes) && matches!(words.trim(), "true" | "false")
+            });
         for (k, (((_, nodes, _), &keep), &case)) in branches
             .iter()
             .zip(&keeps_blank)
@@ -543,14 +633,49 @@ impl Outlining<'_> {
                 templates.push(sub);
                 continue;
             }
-            if text_whole {
-                let ty = ComponentType::from_tag("text").expect("a tag");
+            // In a boolean, such a case is a boolean of its own, read as
+            // its content: a condition reads the case shown, and nothing
+            // while none is (CHOICES-1.8, #5217).
+            if text_only
+                && self.boolean_choices.contains(&el)
+                && nodes.iter().any(|&n| match d.kind(n) {
+                    NodeKind::Text => !d.str(n).trim().is_empty(),
+                    k => k == NodeKind::Macro,
+                })
+            {
+                let ty = ComponentType::from_tag("boolean").expect("a tag");
+                let x = self.add_synthetic(sub, ty, StrId::NONE);
+                let kids = self.add_children(sub, Some(x), ROOT_SCOPE, nodes, keep);
+                {
+                    let el_x = &mut self.outlined_mut(sub).elems[x.index()];
+                    el_x.children = kids;
+                    el_x.set_source(case.unwrap_or(el));
+                }
+                self.work.to_plan.push((sub, x));
+                self.outlined_mut(sub).children = vec![Child::Elem(x)];
+                templates.push(sub);
+                continue;
+            }
+            // Its text is read from what holds it, so only a case that holds
+            // no more than that (none a copy adds to): the case, or the
+            // group the parser wraps its content in.
+            let written = case.unwrap_or(el);
+            let holder = [written]
+                .into_iter()
+                .chain(d.children(written).iter().copied());
+            let case_text = holder
+                .filter(|_| cases_whole && words_alone(nodes))
+                .find(|&n| d.kind(n) == NodeKind::Element && d.children(n) == nodes);
+            words_only &= case_text.is_some();
+            if text_whole || case_text.is_some() {
+                let tag = if truths { "boolean" } else { "text" };
+                let ty = ComponentType::from_tag(tag).expect("a tag");
                 let x = self.add_synthetic(sub, ty, StrId::NONE);
                 let kids = self.add_children(sub, Some(x), ROOT_SCOPE, nodes, keep);
                 {
                     let el = &mut self.outlined_mut(sub).elems[x.index()];
                     el.children = kids;
-                    el.set_source(options[k]);
+                    el.set_source(case_text.unwrap_or_else(|| options[k]));
                 }
                 self.work.to_plan.push((sub, x));
                 self.outlined_mut(sub).children = vec![Child::Elem(x)];
@@ -569,6 +694,9 @@ impl Outlining<'_> {
             self.register_branch_names(t, e, &templates, ROOT_SCOPE);
         }
         let id = self.settled.choices.len();
+        if words_only && !truths {
+            self.settled.word_cases.insert(ChoiceId::from_index(id));
+        }
         self.settled.choices.push(ChoiceDef {
             at: (t, e),
             reactive,
@@ -1301,6 +1429,11 @@ impl Outlining<'_> {
             } else {
                 self.rd().static_target(&self.ar, t, p)?
             };
+            // An extend of a value made case by case is read as the
+            // component it shows (`through_case_extend`).
+            if self.settled.case_extends.contains(&(rt, re)) {
+                return None;
+            }
             let el = &self.outlined(rt).elems[re.index()];
             let Body::Choice(cid) = el.body else {
                 return None;
@@ -2221,6 +2354,7 @@ impl Outlining<'_> {
                 path: Some(path),
                 unlinked: false,
                 elems: HashMap::default(),
+                around: None,
             },
         );
         for (y, x) in pairs {

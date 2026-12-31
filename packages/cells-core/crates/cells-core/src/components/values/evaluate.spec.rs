@@ -252,4 +252,17 @@ spec! {
         diagnostics["doenet-w0249", "doenet-w0249", "doenet-w0249"]
         expect { "a.expr" = "＿", "b.expr" = "＿", "c.expr" = "＿", "d.value" = 7 }
     }
+
+    // A math input's value, and a tuple, are one input whatever they hold
+    // (LISTS-1.7): a function of two variables given one is a blank, a
+    // warning, or an error at a written `input` (#5234).
+    case "an input's value and a tuple are one input" {
+        doenet r#"<setup><function name="f" variables="x y">x^2/y^3</function></setup>
+                  <mathInput name="t" prefill="(2,3)"><label>t</label></mathInput><mathInput name="a" prefill="2"><label>a</label></mathInput><mathInput name="b" prefill="3"><label>b</label></mathInput>
+                  <evaluate name="e1" function="$f" input="$t"/><evaluate name="e2" function="$f" input="($a, $b)"/>"#;
+        diagnostics["doenet-w0249", "doenet-w0249"]
+        expect { "e1.value" = crate::program::MISSING, "e2.value" = crate::program::MISSING }
+        request { "t.expr" = "(-3, 5)" }
+        expect { "e1.value" = crate::program::MISSING }
+    }
 }

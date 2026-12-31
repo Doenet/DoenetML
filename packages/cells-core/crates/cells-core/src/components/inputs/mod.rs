@@ -349,10 +349,23 @@ pub mod boolean_input {
                 &mut wiring,
             )?,
         };
+        // A conditional written in it is false while it shows nothing: a
+        // boolean is never blank (VALUES-1.3, CHOICES-1.8, #5217). A check
+        // reaches the case shown (INTERACTION-1.1).
+        let value = match ctx.lone_element(&attrs.children.nodes).as_deref() {
+            Some("conditionalContent") => {
+                let port = wiring.hidden(value.source);
+                Source::computed_k(crate::program::OpSpec::BlankTo, port, 0.0).into()
+            }
+            _ => value,
+        };
         // A toggle button draws its label in the button: where it sits is
         // ignored, a warning (booleanInput.label-position, #4212).
+        // Written here, or on what it extends or copies, which it is
+        // again (REFERENCES-1.9, COPIES-1.9, #5048).
         let toggle = ctx
             .written_attr_text("asToggleButton")
+            .or_else(|| ctx.extend_chain_attr_text("asToggleButton"))
             .is_some_and(|t| !t.trim().eq_ignore_ascii_case("false"));
         if toggle && ctx.written_attr_text("labelPosition").is_some() {
             // a toggle button's label is in it (#4212): the attribute does
@@ -1018,6 +1031,63 @@ pub(crate) mod slider {
         planner: Plan(plan),
     }
 
+    /// What a reader can make of its `from`, `to` and `step`, each an info
+    /// at load (DIAGNOSTICS-2.9, #4270, #4261): at an attribute a reader
+    /// can leave blank or no number, read as not written meanwhile (a step
+    /// of 0 or less holds the slider at `from`), and at the slider where a
+    /// reader can put `from` above `to`, which holds it at `from`.
+    fn reader_infos(
+        ctx: &mut crate::compile::api::PlanCtx<'_, '_>,
+        attrs: &Attrs,
+        from: Option<f64>,
+        to: Option<f64>,
+    ) {
+        use crate::diagnostics::{Meanwhile, meanwhile_args};
+        let may = |ctx: &mut crate::compile::api::PlanCtx<'_, '_>,
+                   source: Option<&crate::compile::api::Source>,
+                   valid: &dyn Fn(f64) -> bool| {
+            source.is_some_and(|s| ctx.input_may_leave_invalid(s, valid).is_some())
+        };
+        for (name, source, positive) in [
+            ("from", attrs.from.as_ref(), false),
+            ("to", attrs.to.as_ref(), false),
+            ("step", attrs.step.as_ref(), true),
+        ] {
+            let valid = |v: f64| v.is_finite() && (!positive || v > 0.0);
+            if may(ctx, source, &valid) {
+                ctx.info_at_attribute(
+                    Some(name),
+                    "cells-setting-default",
+                    &format!(
+                        "`{name}` is read from what a reader enters. While that is no value it takes, it is read as not written"
+                    ),
+                    &meanwhile_args(name, Meanwhile::Unwritten),
+                );
+            }
+        }
+        // `from` above `to`: either read from what a reader enters, the
+        // other written as a number (or not written) that it can pass.
+        let (low, high) = (from.unwrap_or(0.0), to.unwrap_or(10.0));
+        let reads_from = attrs.from.is_some() && from.is_none();
+        let reads_to = attrs.to.is_some() && to.is_none();
+        let empties = match (reads_from, reads_to) {
+            (true, true) => {
+                may(ctx, attrs.from.as_ref(), &|_| false) || may(ctx, attrs.to.as_ref(), &|_| false)
+            }
+            (true, false) => may(ctx, attrs.from.as_ref(), &|v| v.is_nan() || v <= high),
+            (false, true) => may(ctx, attrs.to.as_ref(), &|v| v.is_nan() || v >= low),
+            (false, false) => false,
+        };
+        if empties {
+            ctx.info_at_attribute(
+                None,
+                "cells-slider-reader-can-empty",
+                "A reader can make this `<slider>`'s `from` greater than its `to`: while it is, the slider takes no other value and stays at its `from`.",
+                &[],
+            );
+        }
+    }
+
     /// Its literal attributes checked (#4261): a step of 0 or less is an
     /// error at it, the slider's step then 1 (DIAGNOSTICS-2.8); a `from`
     /// above `to` is an error boxing it (DIAGNOSTICS-1.2). Values read from
@@ -1049,6 +1119,7 @@ pub(crate) mod slider {
             });
         }
         let attrs = Attrs::of(ctx.record());
+        reader_infos(ctx, &attrs, literal(ctx, "from"), literal(ctx, "to"));
         let given = |a: Attr, s: Option<Source>, default: f64| {
             Wire::attr(a, s).unwrap_or_else(|| Wire::given_by(a, default))
         };
@@ -1107,7 +1178,7 @@ pub(crate) mod slider {
             Some(_) => None,
             None => ctx
                 .written_attr_nodes("bindValueTo")
-                .and_then(|nodes| ctx.content_math(&nodes)),
+                .and_then(|nodes| ctx.nodes_math(&nodes)),
         };
         let preliminary = match (attrs.bindValueTo, expression) {
             (Some(p), _) => super::item_slider::bound(ctx, &mut wiring, p).into(),

@@ -548,5 +548,13 @@ through it. Before, `$a + $b` led nowhere once its inverse dropped, so
 `$a + $b + $c` or `$a^2 + $c` took `$c` for the one changeable value and
 wrote it. A `<math>` of such a formula, and a function's value at a
 changeable input, count too; there the JavaScript core writes `$c`, which
-the rule doesn't allow. A component's own table (a `<mean>`, a `<sum>`)
-doesn't count: beside one, `$c` is written, as in the JavaScript core.
+the rule doesn't allow.
+
+So does every other operator that reads a value, a component's own
+included (#5926): beside `$s`, a `<sum>` over a repeat, `$c` isn't written.
+A drag that changes what `$s` is computed from, and leaves the coordinate
+where it was asked to be, would otherwise write `$c` to keep it there. A
+value is an element's own value, what a renderer asks for or a list's
+entry (`ComponentType::is_changeable_value`). A parameter is not one (a
+sequence's `from`, how often a sample was drawn), so beside a drawn or a
+selected number `$c` is still written, as in the JavaScript core.

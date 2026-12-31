@@ -49,10 +49,20 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let mut wiring = ElemWiring::of(ComponentType::Ion);
     let mut child = None;
+    let mut stray = false;
+    let mut passed_over = Vec::new();
     for piece in &attrs.children {
+        if matches!(piece, ListPiece::Text(_) | ListPiece::Math(_)) {
+            stray = true;
+            continue;
+        }
         match super::chemical_child(ctx, piece)? {
+            // The last atom names the element: one before it is passed
+            // over, an info at it (ion.md, #5522).
             Some((ComponentType::Atom, number, _)) => {
-                child.get_or_insert(number);
+                if let Some((earlier, _)) = child.replace((piece.clone(), number)) {
+                    passed_over.push(earlier);
+                }
             }
             _ => {
                 return Err(Error::Unsupported(
@@ -61,21 +71,71 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             }
         }
     }
+    if stray {
+        super::warn_content_ignored(ctx, "ion");
+    }
+    for piece in passed_over {
+        let (ListPiece::Reference(p) | ListPiece::Element(p)) = piece else {
+            continue;
+        };
+        if let Some((node, _)) = ctx.piece_written(p) {
+            ctx.info_at_attribute_of(
+                node,
+                None,
+                "cells-atom-passed-over",
+                "This atom is passed over: an <ion> is of its last atom's element.",
+                &[("componentType", "ion".into())],
+            );
+        }
+    }
+    let child = child.map(|(_, number)| number);
+    let read_symbol = super::check_element(ctx, "ion", child.is_some())?;
     let by_symbol = match (&child, &attrs.symbol) {
-        (None, Some(symbol)) => super::of_symbol(ctx, &mut wiring, symbol)?,
+        (None, Some(symbol)) if read_symbol => super::of_symbol(ctx, &mut wiring, symbol)?,
         _ => None,
     };
     let number: Wire = match (child, by_symbol, attrs.atomicNumber) {
         (Some(number), _, _) => Source::Flow(Flow::Alias(number)).into(),
         (None, Some(number), _) => number.into(),
-        (None, None, Some(number)) => Wire::scalar(number, GivenId::Attr(attr::atomicNumber, 0)),
+        // Rounded, as an atom's (#5524).
+        (None, None, Some(number)) => {
+            let given =
+                wiring.hidden_wire(Wire::scalar(number, GivenId::Attr(attr::atomicNumber, 0)));
+            Source::computed(OpSpec::Round, vec![given]).into()
+        }
         (None, None, None) => Wire::absent(),
     };
     let at = Props::PORTS;
-    let charge = match attrs.charge {
+    // A charge written as text that is no number is an error at it, read
+    // as not written: its box follows the ion (DIAGNOSTICS-2.8, #5521).
+    let mut charge = attrs.charge;
+    if let Some(text) = ctx.written_attr_text("charge")
+        && !text.trim().is_empty()
+        && text.trim().parse::<f64>().is_err()
+    {
+        let error = Error::BadValue {
+            attr: "charge".into(),
+            text: text.trim().to_string(),
+        };
+        ctx.error_at_attribute(
+            "charge",
+            "cells-bad-attribute-value",
+            &format!("{error}, so the <ion>'s charge is its element's common one"),
+            &[
+                ("attribute", "charge".into()),
+                ("value", text.trim().to_string()),
+                ("wanted", "other".into()),
+            ],
+        );
+        charge = None;
+    }
+    let charge = match charge {
         Some(charge) => {
+            // A whole number, rounded as the current core rounds one
+            // (`Math.round`, ATTRIBUTES-1.1, #5524).
             let given = wiring.hidden_wire(Wire::scalar(charge, GivenId::Attr(attr::charge, 0)));
-            Source::computed_k(OpSpec::NanTo, given, 0.0).into()
+            let whole = wiring.hidden(Source::computed(OpSpec::Round, vec![given]));
+            Source::computed_k(OpSpec::NanTo, whole, 0.0).into()
         }
         None => Wire::own(super::common_charge(&mut wiring, at.atomicNumber)),
     };

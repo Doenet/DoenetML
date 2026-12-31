@@ -73,12 +73,6 @@ doenetML: <p name="p"><atom atomicNumber="1.5"/></p>
 expect:
     showsOf:
         - { name: p, shows: "\\text{He}" }
-expectedFailures:
-    cells:
-        ref: "#5524"
-        reason: "the atomic number is not rounded"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -96,11 +90,6 @@ expectedFailures:
         reason: "no warning at the attribute it ignores"
         fails:
             - 'after the load: no warning at "atomicNumber=\"3\""'
-    cells:
-        ref: "#5521"
-        reason: "no warning at the attribute it ignores"
-        fails:
-            - 'after the load: no warning at "atomicNumber=\"3\""'
 ```
 
 ```yaml case
@@ -112,12 +101,6 @@ expect:
     diagnostics: [{ level: warning, marks: 'symbol=""' }]
 expectedFailures:
     js:
-        ref: "#5521"
-        reason: "the atom is of no element, with no warning"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no warning at "symbol=\"\""'
-    cells:
         ref: "#5521"
         reason: "the atom is of no element, with no warning"
         fails:
@@ -186,11 +169,6 @@ expectedFailures:
         reason: "no error at an atom that names no element"
         fails:
             - 'after the load: no error at "<atom name=\"a\"/>"'
-    cells:
-        ref: "#5521"
-        reason: "no error at an atom that names no element"
-        fails:
-            - 'after the load: no error at "<atom name=\"a\"/>"'
 ```
 
 ```yaml case
@@ -216,14 +194,6 @@ expectedFailures:
             - 'after the load: no error at "atomicNumber=\"0\""'
             - 'after the load: no error at "atomicNumber=\"119\""'
             - 'after the load: no error at "atomicNumber=\"x\""'
-    cells:
-        ref: "#5521"
-        reason: "no error at an attribute that names no element"
-        fails:
-            - 'after the load: no error at "symbol=\"Xx\""'
-            - 'after the load: no error at "atomicNumber=\"0\""'
-            - 'after the load: no error at "atomicNumber=\"119\""'
-            - 'after the load: no error at "atomicNumber=\"x\""'
 ```
 
 ```yaml case
@@ -235,13 +205,6 @@ expect:
     diagnostics: [{ level: error, marks: <atom/> }, { level: error, marks: 'symbol="Xx"' }]
 expectedFailures:
     js:
-        ref: "#5521"
-        reason: "it has no error, and says it is invalid"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "<atom/>"'
-            - 'after the load: no error at "symbol=\"Xx\""'
-    cells:
         ref: "#5521"
         reason: "it has no error, and says it is invalid"
         fails:
@@ -288,12 +251,10 @@ expectedFailures:
         fails:
             - 'no info at "atomicNumber=\"$n\""'
     cells:
-        ref: "#5524, #5180"
-        reason: "the atomic number is what the input holds, and the atomic mass NaN; no info at load where a reader could cause it"
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - "after the load: q shows"
             - 'no info at "atomicNumber=\"$n\""'
-            - "after step 2 (typeMath): q shows"
 ```
 
 ```yaml case
@@ -313,11 +274,9 @@ expectedFailures:
         fails:
             - 'no info at "symbol=\"$ti\""'
     cells:
-        ref: "#5573, #5180"
-        reason: "the words are in English; no info at load where a reader could cause it"
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'p shows'
-            - 'q shows'
             - 'no info at "symbol=\"$ti\""'
 ```
 
@@ -335,12 +294,6 @@ expect:
         - { name: p, shows: "\\text{He}" }
     diagnostics:
         - { level: warning, marks: <atom symbol="He">Li</atom> }
-expectedFailures:
-    cells:
-        ref: "#5525"
-        reason: "text in the atom has no warning"
-        fails:
-            - 'after the load: no warning at "<atom symbol=\"He\">'
 ```
 
 ## What it shows
@@ -380,14 +333,6 @@ expect:
     showsOf:
         - { name: m, shows: "\\operatorname{Cl}+1" }
         - { name: t, shows: "Chlorine gas" }
-expectedFailures:
-    cells:
-        ref: "#5526"
-        reason: "the atom is a blank in the math, with a warning"
-        fails:
-            - 'after the load: m shows'
-            - 'after the load: unexpected warning doenet-w0203 at "<atom symbol=\"Cl\"/>"'
-            - 'after the load: t shows "Cl gas", expected "Chlorine gas"'
 ```
 
 ## Properties
@@ -507,13 +452,6 @@ doenetML: |
 expect: { showsOf: [{ name: n, shows: Hidrógeno|Hierro|Oro|Wolframio|Hierro }, { name: g, shows: H|Fe|Transition Metal|Noble Gas|Solid|Gas|Metal|Non Metal }] }
 steps:
     - { do: load, doenetML: '<document lang="fr"><atom name="fe" symbol="Fe"/><p name="n">$fe.name|$fe.groupName</p></document>', expect: { showsOf: [{ name: n, shows: Fer|Transition Metal }] } }
-expectedFailures:
-    cells:
-        ref: "#5573"
-        reason: "its name is in English"
-        fails:
-            - 'after the load: n shows'
-            - 'after step 1 (load): n shows'
 ```
 
 ```yaml case
@@ -529,12 +467,6 @@ expect:
         - { name: q, shows: "[＿] [＿]" }
 expectedFailures:
     js:
-        ref: "#5523"
-        reason: "a number the table lacks is NaN, and a group with no name an empty text"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-    cells:
         ref: "#5523"
         reason: "a number the table lacks is NaN, and a group with no name an empty text"
         fails:
@@ -589,13 +521,6 @@ expect:
     showsOf:
         - { name: p, shows: "1s² 2s² 2p⁶ 3s²" }
         - { name: q, shows: "1s^{2}~2s^{2}~2p^{6}~3s^{2}" }
-expectedFailures:
-    cells:
-        ref: "#5527"
-        reason: "they are those of a plain math"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
 ```
 
 ### atom.display-digits: its display attributes say how its numbers show
@@ -646,13 +571,6 @@ expect:
         - { name: p, shows: "\\text{C}, \\text{O}" }
         - { name: q, shows: "\\text{K}, \\text{Na}" }
         - { name: r, shows: "a, b" }
-expectedFailures:
-    cells:
-        ref: "#5566"
-        reason: "a warning at each sort of atoms"
-        fails:
-            - 'after the load: unexpected warning doenet-w0203 at "<sort sortByProp=\"symbol\">'
-            - 'after the load: unexpected warning doenet-w0203 at "<sort sortByProp=\"name\">'
 ```
 
 ```yaml case
@@ -664,11 +582,4 @@ doenetML: |
 expect:
     showsOf:
         - { name: p, shows: "\\text{He}, \\text{C}, \\text{O}, \\text{As}" }
-expectedFailures:
-    cells:
-        ref: "#5528"
-        reason: "a collect of atoms in a sort is refused"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<sort sortByProp=\"atomicNumber\">'
 ```

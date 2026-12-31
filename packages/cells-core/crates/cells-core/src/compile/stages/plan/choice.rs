@@ -275,9 +275,33 @@ impl<'a> Planning<'a> {
                     Some(a) => {
                         match self
                             .rd
-                            .plan_scalar(&mut self.ar, t, scope, d.attr_children(a))?
-                        {
+                            .plan_scalar(&mut self.ar, t, scope, d.attr_children(a))
+                            // Marked at the attribute (#5401).
+                            .map_err(|e| match e {
+                                Error::BadMath { .. } => e.at_attr("numToSelect"),
+                                e => e,
+                            })? {
                             Source::Leaf(Leaf::Given(v, _)) => Source::constant(v),
+                            // A boolean is no count (VALUES-1.4): it
+                            // selects nothing, an error at the reference
+                            // (#5426).
+                            Source::Flow(Flow::Alias(Arg::Ref(p, _)))
+                                if self.rd.ref_value_kind(&self.ar, t, p)
+                                    == Some(ValueKind::Boolean) =>
+                            {
+                                let mark = self.ar.refs[p.index()].node;
+                                let error = Error::BooleanAsCount {
+                                    shown: format!("${}", d.macro_written(mark)),
+                                };
+                                return Err(if mark == NodeId::NONE {
+                                    error
+                                } else {
+                                    Error::AtNode {
+                                        mark,
+                                        error: Box::new(error),
+                                    }
+                                });
+                            }
                             num => num,
                         }
                     }

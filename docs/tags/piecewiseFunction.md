@@ -312,12 +312,6 @@ doenetML: |
 expect:
     showsOf:
         - { name: p, shows: "\\begin{cases} x & \\text{si } 3 < x < 4 \\text{ o }4 < x < 5 \\end{cases}|\\begin{cases} x^{2} & \\text{si } x > 0\\\\ -x^{2} & \\text{en otro caso} \\end{cases}" }
-expectedFailures:
-    cells:
-        ref: "#5573"
-        reason: "the words are in English"
-        fails:
-            - 'after the load: p shows'
 ```
 
 ```yaml case

@@ -24,6 +24,11 @@ import {
     placeCircleIndicator,
     placeOnBoard,
 } from "../src/renderers/doenet/jsxgraph/off-graph";
+import {
+    endBoardDrag,
+    startBoardDrag,
+    trackBoardPointer,
+} from "../src/renderers/doenet/jsxgraph/drag";
 
 // jsdom has none; JSXGraph listens for printing through it.
 window.matchMedia ??= (() => ({
@@ -398,17 +403,29 @@ describe("a style drawn on a board", () => {
             [0, 0],
             [1, 1],
         ]);
+        const end = board.create("point", [0, 0]);
         const sent: any[] = [];
-        sendClicked(line, (a) => sent.push(a), "lineClicked");
-        const fire = (e: string) =>
-            (line as any).triggerEventHandlers([e], [{}]);
-        fire("down");
-        fire("up");
-        // One request to the core: `lineClicked`.
+        // The line and its end, one element.
+        sendClicked([line, end], (a) => sent.push(a), "lineClicked");
+        const pointer = (clientX: number) => ({ clientX, clientY: 0 });
+        const fire = (o: any, event: string, e: unknown) =>
+            o.triggerEventHandlers([event], [e]);
+        // A press at 0 let go at `to`, as JSXGraph tells the board of it and
+        // every object under it.
+        const press = (to: number) => {
+            startBoardDrag(pointer(0));
+            trackBoardPointer(pointer(to));
+            endBoardDrag();
+            const up = pointer(to);
+            fire(line, "up", up);
+            fire(end, "up", up);
+        };
+        // One request to the core: `lineClicked`, a pixel's slip allowed.
+        press(1);
         expect(sent).toEqual(["lineClicked"]);
-        fire("down");
-        fire("drag");
-        fire("up");
+        // Moved, it is no click, though JSXGraph tells the end alone of the
+        // drag, and not the line it is on.
+        press(9);
         expect(sent).toHaveLength(1);
     });
 });

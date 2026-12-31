@@ -70,13 +70,6 @@ expect: { renders: { a: { markerAt: firstLine }, c: { markerAt: firstLine }, d: 
 steps:
     - { do: setBoolean, name: b, value: true, expect: { renders: { a: { markerAt: top }, c: { markerAt: top }, d: { markerAt: top }, e: { markerAt: top }, f: { markerAt: top }, g: { markerAt: top } } } }
     - { do: setBoolean, name: b, value: false, expect: { renders: { a: { markerAt: firstLine }, c: { markerAt: firstLine }, d: { markerAt: firstLine }, e: { markerAt: firstLine }, f: { markerAt: firstLine }, g: { markerAt: top } } } }
-expectedFailures:
-    cells:
-        ref: "#5808"
-        reason: "the number is as if a hidden repeat's or conditional's content were drawn"
-        fails:
-            - 'after step 1 (setBoolean): renders e: markerAt'
-            - 'after step 1 (setBoolean): renders f: markerAt'
 ```
 
 ```yaml case
@@ -102,11 +95,6 @@ expectedFailures:
         fails:
             - 'after the load: renders a: markerAt'
             - 'after the load: no warning at "<label>x</label>"'
-    cells:
-        ref: "#5810"
-        reason: "the number is at the top of the graph"
-        fails:
-            - 'after the load: renders a: markerAt'
 ```
 
 ```yaml case

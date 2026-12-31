@@ -54,10 +54,20 @@ fn an_extend_and_a_point_of_one_keep_the_math() {
 
 #[test]
 fn a_point_with_one_blank_coordinate_shows_both() {
+    // A blank coordinate is a warning at the attribute (#5482).
+    let doc = load(
+        r#"<graph><polygon name="g" vertices="(1,2) (A, ) (5,6)"/></graph><p name="t">$g.vertices[2]|<math>$g.vertices[2]</math></p>"#,
+    )
+    .unwrap();
+    let codes: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .map(|d| d.code)
+        .filter(|c| *c != "doenet-a0001")
+        .collect();
+    assert_eq!(codes, ["cells-blank-coordinate"]);
     assert_eq!(
-        shows(
-            r#"<graph><polygon name="g" vertices="(1,2) (A, ) (5,6)"/></graph><p name="t">$g.vertices[2]|<math>$g.vertices[2]</math></p>"#
-        ),
+        doc.rendered_text(doc.resolve_path("t").unwrap()),
         "(A, ＿)|(A, ＿)"
     );
 }

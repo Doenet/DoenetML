@@ -45,10 +45,14 @@ fn names(schema: &Value, key: &str) -> HashMap<String, Vec<String>> {
 
 /// A document holding `<tag>` with `attr` written: for `<document>`, the
 /// root itself, since one written inside another is a container that
-/// reads none of the root's attributes (CORE-REQUESTS 54).
+/// reads none of the root's attributes (CORE-REQUESTS 54). For an
+/// `<option>`, one in a `<select>`, which reads how often it picks it
+/// (`selectWeight`): written where no select is, nothing reads that.
 fn with_attr(tag: &str, attr: &str) -> cells_core::dast::Dast {
     if tag == "document" {
         build([Node::Element(el(tag).attr(attr, "1"))])
+    } else if tag == "option" {
+        document([el("select").child(el(tag).attr(attr, "1"))])
     } else {
         document([el(tag).attr(attr, "1")])
     }
@@ -86,8 +90,11 @@ fn the_export_says_what_the_core_accepts() {
     }
     let wrong: Vec<String> = cells_core::testing::par_map(&pairs, |(tag, attr, named)| {
         let doc = load(with_attr(tag, attr)).ok()?;
+        // Not made yet, or no attribute of the language though the current
+        // core's schema lists it (a group's `rendered`, #5406).
         let refused = doc.diagnostics().iter().any(|d| {
             d.code == "cells-unsupported-attribute" && d.message.contains(&format!("'{attr}'"))
+                || d.code == "doenet-e0004" && d.message.contains(attr.as_str())
         });
         match (named, refused) {
             (true, true) => Some(format!("<{tag}> refuses `{attr}`, which the export names")),

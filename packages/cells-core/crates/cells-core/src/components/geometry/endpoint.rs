@@ -66,6 +66,9 @@ component! {
         xs: Scalars,
         open: Flag(false),
     }
+    // A click or a focus changes nothing of it; a button may wait on one
+    // (`triggerWhenObjectsClicked`, ADR 0042), as on a point's.
+    actions { pointClicked: super::point::nothing [Click], pointFocused: super::point::nothing [Focus] }
     children: Math {
         constraints: [
             ConstrainTo,
@@ -113,3 +116,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 #[cfg(all(test, feature = "testing"))]
 #[path = "endpoint.spec.rs"]
 mod spec;
+
+impl ComponentType {
+    /// Whether a row of a list of points stands for a component of this
+    /// type, written in the list, taking its settings by name: an
+    /// endpoint, drawn open or filled (#5308).
+    pub(crate) fn drawn_as_point_row(self) -> bool {
+        self == ComponentType::Endpoint
+    }
+}

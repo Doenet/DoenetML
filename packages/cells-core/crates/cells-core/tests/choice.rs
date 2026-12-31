@@ -292,13 +292,13 @@ fn a_letters_select_from_sequence_beside_a_text_is_a_text() {
     assert!(["a", "b", "c"].contains(&r.as_str()), "{r}");
 }
 
-/// An extend of a group rendered by a value is rebuilt as a conditional of
+/// An extend of a conditional of one case is rebuilt as a conditional of
 /// its own, whose case's components are their counterparts in the source's
 /// case (ADR 0140 decision 3, #3868): what is typed in either shows in
-/// both, and comes back as it was when the group is rendered again.
+/// both, and comes back as it was when the case is shown again.
 #[test]
-fn an_extend_of_a_group_rendered_by_a_value_shares_its_inputs() {
-    let src = r#"<booleanInput name="r" prefill="true"/><group name="g" rendered="$r"><mathInput name="mi"/></group><group extend="$g" name="e"/>"#;
+fn an_extend_of_a_conditional_of_one_case_shares_its_inputs() {
+    let src = r#"<booleanInput name="r" prefill="true"/><conditionalContent name="g" condition="$r"><mathInput name="mi"/></conditionalContent><conditionalContent extend="$g" name="e"/>"#;
     let mut doc = load(src).unwrap();
     type_into(&mut doc, "e.mi", "5");
     assert_eq!((text(&doc, "g"), text(&doc, "e")), ("5".into(), "5".into()));

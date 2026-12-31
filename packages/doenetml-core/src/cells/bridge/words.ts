@@ -62,6 +62,7 @@ const BRIDGE_NAMES: Record<string, (t: Translator) => string> = {
     feedback: (t) => t("feedback-heading", undefined, "Feedback"),
     proof: (t) => t("section-name.proof", undefined, "Proof"),
     solution: (t) => t("section-name.solution", undefined, "Solution"),
+    givenAnswer: (t) => t("section-name.given-answer", undefined, "Answer"),
 };
 
 /** The core's own words that are not a division's name, by message id: an
@@ -79,7 +80,168 @@ const CORE_WORDS: Record<string, (t: Translator) => string> = {
     // A boolean's `text` (boolean.text, #3537).
     "boolean-true": (t) => t("boolean-true", undefined, "true"),
     "boolean-false": (t) => t("boolean-false", undefined, "false"),
+    // A pagination's controls, a hint's title and a piecewise function's
+    // cases (#5573).
+    "paginator-previous": (t) => t("paginator-previous", undefined, "Previous"),
+    "paginator-next": (t) => t("paginator-next", undefined, "Next"),
+    "paginator-page": (t) => t("paginator-page", undefined, "Page"),
+    "hint-title": (t) => t("hint-title", undefined, "Hint"),
+    "piecewise-condition-if": (t) =>
+        t("piecewise-condition-if", undefined, "if"),
+    "piecewise-condition-or": (t) =>
+        t("piecewise-condition-or", undefined, "or"),
+    "piecewise-condition-otherwise": (t) =>
+        t("piecewise-condition-otherwise", undefined, "otherwise"),
+    // What an atom, an ion or an ionic compound of no element shows.
+    "chemistry-invalid-symbol": (t) =>
+        t("chemistry-invalid-symbol", undefined, "Invalid Chemical Symbol"),
+    "chemistry-invalid-ionic-compound": (t) =>
+        t(
+            "chemistry-invalid-ionic-compound",
+            undefined,
+            "Invalid Ionic Compound",
+        ),
 };
+
+/** The symbols, lower case, of the elements whose names the core takes
+ * (`element-name.<symbol>`), and of those with an anion name of their own
+ * (`element-anion-name.<symbol>`), for an atom's and an ion's `name`
+ * (#5573). Each key is spelled out in the JavaScript core's
+ * `chemistryWords.js`, where `lint:i18n` sees it. */
+const ELEMENT_SYMBOLS = [
+    "h",
+    "he",
+    "li",
+    "be",
+    "b",
+    "c",
+    "n",
+    "o",
+    "f",
+    "ne",
+    "na",
+    "mg",
+    "al",
+    "si",
+    "p",
+    "s",
+    "cl",
+    "ar",
+    "k",
+    "ca",
+    "sc",
+    "ti",
+    "v",
+    "cr",
+    "mn",
+    "fe",
+    "co",
+    "ni",
+    "cu",
+    "zn",
+    "ga",
+    "ge",
+    "as",
+    "se",
+    "br",
+    "kr",
+    "rb",
+    "sr",
+    "y",
+    "zr",
+    "nb",
+    "mo",
+    "tc",
+    "ru",
+    "rh",
+    "pd",
+    "ag",
+    "cd",
+    "in",
+    "sn",
+    "sb",
+    "te",
+    "i",
+    "xe",
+    "cs",
+    "ba",
+    "la",
+    "ce",
+    "pr",
+    "nd",
+    "pm",
+    "sm",
+    "eu",
+    "gd",
+    "tb",
+    "dy",
+    "ho",
+    "er",
+    "tm",
+    "yb",
+    "lu",
+    "hf",
+    "ta",
+    "w",
+    "re",
+    "os",
+    "ir",
+    "pt",
+    "au",
+    "hg",
+    "tl",
+    "pb",
+    "bi",
+    "po",
+    "at",
+    "rn",
+    "fr",
+    "ra",
+    "ac",
+    "th",
+    "pa",
+    "u",
+    "np",
+    "pu",
+    "am",
+    "cm",
+    "bk",
+    "cf",
+    "es",
+    "fm",
+    "md",
+    "no",
+    "lr",
+    "rf",
+    "db",
+    "sg",
+    "bh",
+    "hs",
+    "mt",
+    "ds",
+    "rg",
+    "cn",
+    "nh",
+    "fl",
+    "mc",
+    "lv",
+    "ts",
+    "og",
+];
+const ANION_SYMBOLS = [
+    "h",
+    "c",
+    "n",
+    "o",
+    "f",
+    "p",
+    "s",
+    "cl",
+    "br",
+    "i",
+    "at",
+    "ts",
+];
 
 /** How `locale` writes a number, for the core's `<intComma>` (#3005): one of
  * ones, long enough to show each group's length, then the same negative
@@ -231,6 +393,26 @@ export function cellsWords(
             words.core[id] = text;
             words.bridge[id] = text;
         }
+    }
+    // The chemistry tags' names, and the template of a metal's ion named
+    // with its oxidation state (`cells_core`'s `chemistry`).
+    for (const [prefix, symbols] of [
+        ["element-name", ELEMENT_SYMBOLS],
+        ["element-anion-name", ANION_SYMBOLS],
+    ] as const) {
+        for (const symbol of symbols) {
+            const id = `${prefix}.${symbol}`;
+            const text = t(id, undefined, "");
+            if (text !== "" && readable(text, false)) words.core[id] = text;
+        }
+    }
+    const oxidation = t(
+        "ion-name-oxidation-state",
+        { name: NAME, numeral: NUMBER },
+        "",
+    );
+    if (oxidation !== "" && readable(oxidation, true)) {
+        words.core["ion-name-oxidation-state[name-numeral]"] = oxidation;
     }
     for (const [tag, word] of Object.entries(BRIDGE_NAMES)) {
         words.bridge[tag] = word(t);

@@ -143,7 +143,7 @@ fn an_attribute_nothing_reads_is_an_error_and_the_tag_is_made_without_it() {
     assert_eq!(doc.value("p", "x"), Some(1.0));
     let errs = errors(doc.diagnostics());
     assert_eq!(errs.len(), 1, "{:?}", doc.diagnostics());
-    assert_eq!(errs[0].code, "cells-unsupported-attribute");
+    assert_eq!(errs[0].code, "doenet-e0004");
     assert!(
         errs[0].message.contains("'bogus'") && errs[0].message.contains("<point>"),
         "{}",
@@ -168,7 +168,7 @@ fn a_document_with_an_attribute_nothing_reads_loads() {
     assert!(
         doc.diagnostics()
             .iter()
-            .any(|d| d.code == "cells-unsupported-attribute" && d.message.contains("'bogus'")),
+            .any(|d| d.code == "doenet-e0004" && d.message.contains("'bogus'")),
         "{:?}",
         doc.diagnostics()
     );
@@ -571,11 +571,7 @@ fn an_unread_attribute_boxes_nothing_and_plans_once() {
     assert_eq!(plans, 1);
     let mut codes: Vec<_> = errors(&list).iter().map(|d| d.code).collect();
     codes.sort();
-    assert_eq!(
-        codes,
-        ["cells-banned", "cells-unsupported-attribute"],
-        "{list:?}"
-    );
+    assert_eq!(codes, ["cells-banned", "doenet-e0004"], "{list:?}");
     let doc = load(src).unwrap();
     assert_eq!(
         doc.component_type(doc.resolve_path("g").unwrap()),
@@ -1059,26 +1055,25 @@ fn a_tag_from_a_name_in_a_conditional_with_no_else_is_an_info() {
 }
 
 /// A component with no value a value tag reads, named or written there (a
-/// `<line>`, an `<ion>`), is the blank with a warning at it, not an error
-/// (VALUES-1.3, #4513); in a math, a line, an atom or an ion stands in as
-/// what it shows, its own to decide.
+/// `<line>`, an `<ion>`), is the blank with an error at it, since it can
+/// never work (VALUES-1.3, VALUES-1.4, #4513, #3311); in a math, a line, an
+/// atom or an ion stands in as what it shows, its own to decide.
 #[test]
-fn a_component_with_no_value_in_a_value_tag_is_a_blank_with_a_warning() {
+fn a_component_with_no_value_in_a_value_tag_is_a_blank_with_an_error() {
     let src = r#"<setup><line name="l" through="(0,0) (1,1)"/><ion name="i" symbol="Na"/><graph name="g"/></setup>
         <p name="n"><number>$l</number>|<number><line through="(0,0) (1,1)"/></number>|<number>$i</number></p>
         <p name="m"><math>$g</math></p>"#;
     let doc = load(src).unwrap();
-    assert!(
-        errors(doc.diagnostics()).is_empty(),
+    let mismatches: Vec<_> = (doc.diagnostics().iter())
+        .filter(|d| d.code == "doenet-w0203")
+        .collect();
+    assert_eq!(mismatches.len(), 4, "{:?}", doc.diagnostics());
+    assert_eq!(
+        errors(doc.diagnostics()).len(),
+        4,
         "{:?}",
         doc.diagnostics()
     );
-    let warnings = doc
-        .diagnostics()
-        .iter()
-        .filter(|d| d.code == "doenet-w0203")
-        .count();
-    assert_eq!(warnings, 4, "{:?}", doc.diagnostics());
     let text = |name| doc.rendered_text(doc.resolve_path(name).unwrap());
     assert_eq!(text("n"), "＿|＿|＿");
     assert_eq!(text("m"), "＿");
@@ -1308,12 +1303,32 @@ fn rarely_seen_messages_send_their_values() {
             ],
         ),
         (
-            r#"<p shortDescription="a">q</p>"#,
+            r#"<section displayDigits="2"><p>q</p></section>"#,
             "cells-unsupported-attribute",
+            &[
+                ("attribute", "displayDigits"),
+                ("componentType", "section"),
+                ("reason", "other"),
+            ],
+        ),
+        // One the tag doesn't have (#3080), suggesting it in its case.
+        (
+            r#"<p shortDescription="a">q</p>"#,
+            "doenet-e0004",
             &[
                 ("attribute", "shortDescription"),
                 ("componentType", "p"),
-                ("reason", "other"),
+                ("hasSuggestion", "false"),
+            ],
+        ),
+        (
+            r#"<p name="a" NAME="b">q</p>"#,
+            "doenet-e0004",
+            &[
+                ("attribute", "NAME"),
+                ("componentType", "p"),
+                ("hasSuggestion", "true"),
+                ("suggestion", "name"),
             ],
         ),
         (

@@ -1123,6 +1123,42 @@ fn a_graph_leading_a_list_item_says_so() {
     assert_eq!(prop("h"), Some(false.into()));
 }
 
+/// A `<setup>` or a `<moduleAttributes>` is drawn as nothing, so it is no
+/// panel of a `<sideBySide>`: the widths it sends are for the panels drawn
+/// (#5540).
+#[test]
+fn a_setup_or_module_attributes_is_no_panel() {
+    let m = r#"<module><moduleAttributes><number name="k">1</number></moduleAttributes><setup><number>1</number></setup><graph/></module>"#;
+    let rows = [
+        "<group><graph/></group><group><graph/></group>".to_string(),
+        "<group><setup><number>1</number></setup><graph/></group>".repeat(2),
+        r#"<module><moduleAttributes><number name="k">1</number></moduleAttributes><graph/></module>"#.repeat(2),
+        m.repeat(2),
+        r#"<repeat for="1 2"><setup><number>1</number></setup><graph/></repeat>"#.to_string(),
+        "<setup><number>1</number></setup><graph/><graph/>".to_string(),
+    ];
+    for (i, inside) in rows.iter().enumerate() {
+        for wrap in [false, true] {
+            let sbs = format!(r#"<sideBySide name="s">{inside}</sideBySide>"#);
+            let src = if wrap {
+                format!("<sbsGroup>{sbs}</sbsGroup>")
+            } else {
+                sbs
+            };
+            let doc = load(&src).unwrap();
+            let (view, root) = view(&doc, DisplayFlags::default());
+            let widths = props(element(&root, &view, &doc, "s"))
+                .get("widths")
+                .cloned();
+            assert_eq!(
+                widths,
+                Some(serde_json::json!([50.0, 50.0])),
+                "row {i}: {src}"
+            );
+        }
+    }
+}
+
 /// A graph sends its short description, its accessible name (#3345).
 #[test]
 fn a_graph_sends_its_short_description() {
@@ -5865,14 +5901,13 @@ fn a_list_extending_a_repeat_is_indexed_by_its_values() {
     .unwrap();
     let p = doc.resolve_path("p").unwrap();
     // Each as written (math.content, VALUES-1.1), as the repeat shows it.
-    // The copyWithState would alias the repeat's entries, linked to them:
-    // refused, its entry the blank (COPIES-1.9, #3015).
-    assert_eq!(doc.rendered_text(p), "2 * 1|2 * 2|＿|2 * 2");
-    assert!(doc.diagnostics().iter().all(|d| d.code != "cells-no-entry"));
+    // The copyWithState pastes a repeat of its own, from the repeat's
+    // values (COPIES-1.9, #3015, #5896).
+    assert_eq!(doc.rendered_text(p), "2 * 1|2 * 2|2 * 1|2 * 2");
     assert!(
         doc.diagnostics()
             .iter()
-            .any(|d| d.code == "cells-unsupported")
+            .all(|d| d.code != "cells-no-entry" && d.code != "cells-unsupported")
     );
 }
 
@@ -7451,15 +7486,16 @@ fn a_reference_to_a_list_of_a_shapes_points_shows_them() {
     }
 }
 
-/// A reference to an orbital diagram's `value`, or to an orbital diagram
-/// input's `value` or `rows`, is drawn as the diagram, also after it
-/// changes; one made into a text is that text (CORE-REQUESTS row 62).
+/// A reference to an orbital diagram, or to an orbital diagram input's
+/// `value` or `rows`, is drawn as the diagram, also after it changes; one
+/// made into a text is that text (CORE-REQUESTS row 62). A diagram has no
+/// `value` an author names (orbitalDiagram.no-value, #5588).
 #[test]
 fn an_orbital_diagram_referred_to_by_prop_is_drawn_as_one() {
     let mut doc = load(
         r#"<orbitalDiagramInput name="o" prefill="(u) (d)" prefillLabel="1s 2s"><label>o</label></orbitalDiagramInput>
            <orbitalDiagram name="d" labels="1s">(u)</orbitalDiagram>
-           <p>$o</p><p>$o.value</p><p>$o.rows</p><p>$d.value</p><p><text extend="$o.value"/></p><p>$o.numRows</p>"#,
+           <p>$o</p><p>$o.value</p><p>$o.rows</p><p>$d</p><p><text extend="$o.value"/></p><p>$o.numRows</p>"#,
     )
     .unwrap();
     let drawn = |doc: &Document| {

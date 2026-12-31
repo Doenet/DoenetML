@@ -99,9 +99,12 @@ spec! {
 
     // The current core's "Paginator controls can handle bad paginator
     // attribute".
+    // Naming something else is an error at the attribute (DIAGNOSTICS-2.8,
+    // #5557), and they turn one page of one.
     case "controls naming no paginator show one page of one" {
         doenet r#"<paginatorControls paginator="$section1" name="pcontrols" />
                   <section name="section1"><p>hi</p></section>"#;
+        diagnostics["cells-bad-attribute-value"]
         expect { "pcontrols.currentPage" = 1, "pcontrols.numPages" = 1 }
         act("pcontrols", "setPage", [2])
         expect { "pcontrols.currentPage" = 1 }

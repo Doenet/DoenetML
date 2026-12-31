@@ -103,14 +103,6 @@ steps:
 name: a tag written inside is split by its text
 doenetML: <p><split><number>12</number></split>|<split><text>ab</text></split></p>
 expect: { shows: "1, 2|a, b" }
-expectedFailures:
-    cells:
-        ref: "#4931"
-        reason: "a tag written inside is refused"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<split><number>12</number></split>"'
-            - 'after the load: unexpected error cells-unsupported at "<split><text>ab</text></split>"'
 ```
 
 ## How it is shown

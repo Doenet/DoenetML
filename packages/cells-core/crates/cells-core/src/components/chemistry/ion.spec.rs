@@ -80,6 +80,9 @@ spec! {
 
     case "an ion of nothing" {
         doenet r#"<ion name="i"/><ion name="x" symbol="Xx" charge="1"/>"#;
-        expect { "i.charge" = 0, "i.atomicNumber" = f64::NAN, "x.atomicNumber" = f64::NAN }
+        // Each an error, at the tag and at the symbol (ion.md, #5521).
+        // Each tag is boxed, so it has no props to read: what reads
+        // one reads a blank (ion.md's cases).
+        diagnostics["cells-missing-attribute", "cells-no-element"]
     }
 }

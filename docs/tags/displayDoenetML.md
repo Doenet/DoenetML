@@ -74,12 +74,6 @@ expectedFailures:
         fails:
             - '$d.text is'
             - '$e.text is'
-    cells:
-        ref: "#5572"
-        reason: "lines of one character, and the first line, aren't looked at"
-        fails:
-            - '$d.text is'
-            - '$e.text is'
 ```
 
 ```yaml case

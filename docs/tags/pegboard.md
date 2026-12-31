@@ -61,14 +61,6 @@ expectedFailures:
             - 'after the load: no error at "dy=\"0\""'
             - 'after the load: no error at "dx=\"k\""'
             - 'after the load: no warning at "dx=\"\""'
-    cells:
-        ref: "#5234"
-        reason: "0 is used as written, with no diagnostic"
-        fails:
-            - "after the load: renders a: dx"
-            - "after the load: renders b: dy"
-            - 'after the load: no error at "dx=\"0\""'
-            - 'after the load: no error at "dy=\"0\""'
 ```
 
 ```yaml case
@@ -102,18 +94,6 @@ steps:
 expectedFailures:
     js:
         ref: "#3949, #5234"
-        reason: "no info, and 0, k and nothing are used as entered"
-        fails:
-            - 'no info at "dx=\"$n\""'
-            - 'no info at "dy=\"$n\""'
-            - "after step 1 (typeMath): renders a: dx"
-            - "after step 1 (typeMath): renders b: dy"
-            - "after step 3 (typeMath): renders a: dx"
-            - "after step 3 (typeMath): renders b: dy"
-            - "after step 4 (typeMath): renders a: dx"
-            - "after step 4 (typeMath): renders b: dy"
-    cells:
-        ref: "#5180, #5234"
         reason: "no info, and 0, k and nothing are used as entered"
         fails:
             - 'no info at "dx=\"$n\""'

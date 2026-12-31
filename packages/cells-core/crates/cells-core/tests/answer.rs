@@ -127,7 +127,7 @@ fn an_answer_whose_input_has_an_attribute_nothing_reads_works() {
         let errs: Vec<_> = doc
             .diagnostics()
             .iter()
-            .filter(|d| d.code == "cells-unsupported-attribute")
+            .filter(|d| d.code == "doenet-e0004")
             .collect();
         assert_eq!(errs.len(), 1, "{src}: {:?}", doc.diagnostics());
         assert!(errs[0].message.contains("'bogus"), "{}", errs[0].message);

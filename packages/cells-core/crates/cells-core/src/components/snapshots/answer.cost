@@ -119,9 +119,9 @@ a boolean beside text decides a boolean answer (#3666): cells 55 · essential 19
 a math beside text in a text answer is read as text (#3666): cells 43 · essential 11 · constant 20 · instrs 11 · components 4
 creditByAttempt lowers the credit after each incorrect submission (#3760): cells 54 · essential 12 · constant 19 · instrs 22 · components 3
 disableWrongChoices disables a choice submitted for less than full credit (#3760): cells 54 · essential 11 · constant 26 · instrs 16 · components 6
-its label is its label child's text, math in \( and \): cells 51 · essential 15 · constant 20 · instrs 15 · components 7
-its label is its name with labelIsName: cells 41 · essential 12 · constant 16 · instrs 12 · components 4
-the one input written in it takes its label: cells 48 · essential 15 · constant 17 · instrs 15 · components 6
+its label is its label child's text, math as text in a text: cells 52 · essential 15 · constant 21 · instrs 15 · components 7
+its label is its name with labelIsName: cells 42 · essential 12 · constant 17 · instrs 12 · components 4
+the one input written in it takes its label: cells 49 · essential 15 · constant 18 · instrs 15 · components 6
 matchPartial on a when: cells 84 · essential 30 · constant 21 · instrs 31 · components 11
 a partly satisfied when: cells 54 · essential 15 · constant 21 · instrs 17 · components 9
 a when's conditionSatisfied is its value: cells 54 · essential 15 · constant 21 · instrs 17 · components 8

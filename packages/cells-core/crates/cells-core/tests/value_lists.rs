@@ -33,13 +33,14 @@ fn a_write_through_a_math_entry_lands_on_its_piece() {
 }
 
 /// A math is one value (LISTS-1.7): a `<math>` written in a list with a comma
-/// outside brackets is `doenet-e0098`, whose message suggests the list
-/// itself. That one in brackets is one entry is in `math_list.spec.rs`.
+/// outside brackets is `doenet-e0098`, at the math (#4280), whose message
+/// suggests a list. That one in brackets is one entry is in
+/// `math_list.spec.rs`.
 #[test]
 fn a_math_with_commas_in_a_list_suggests_the_list() {
     let (code, message) = load_error(r#"<list type="number"><math>1,2,3</math></list>"#);
     assert_eq!(code, "doenet-e0098");
-    assert!(message.contains("1, 2, 3"), "{message}");
+    assert!(message.contains("<list>1,2,3</list>"), "{message}");
 }
 
 /// A point list's own points show as pairs, and each is a row of the

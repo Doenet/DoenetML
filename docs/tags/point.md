@@ -399,12 +399,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "xs=\"3 4\""'
             - 'after the load: no warning at "xs=\"5 6\""'
-    cells:
-        ref: "#4071"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "xs=\"3 4\""'
-            - 'after the load: no warning at "xs=\"5 6\""'
 ```
 
 ```yaml case
@@ -418,12 +412,6 @@ expect:
         - { level: warning, marks: 'xs="1 2"' }
 expectedFailures:
     js:
-        ref: "#4071"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "coords=\"(1,2)\""'
-            - 'after the load: no warning at "xs=\"1 2\""'
-    cells:
         ref: "#4071"
         reason: "no warning"
         fails:
@@ -2136,8 +2124,8 @@ expectedFailures:
         fails:
             - 'no info at "dx=\"$d\""'
     cells:
-        ref: "#5332, #5180"
-        reason: "a drag through an extend writes the drop point, not where the constraint puts it; no info at load where a reader could cause it"
+        ref: "#5332"
+        reason: "a drag through an extend writes the drop point, not where the constraint puts it"
         fails:
             - 'after step 3 (drag): p shows'
             - 'after step 4 (typeMath): p shows'

@@ -42,6 +42,8 @@ spec! {
     case "a value that is no number lands in no bin" {
         doenet r#"<binCounts name="b" bins="0 1 2"><number>x</number><number>1.5</number></binCounts>"#;
         expect { "b.numbers" = [0, 1] }
+        // At the item (binCounts.not-a-number, #5704).
+        diagnostics["doenet-w0140"]
     }
 
     case "recounts when a value changes" {
@@ -81,11 +83,12 @@ spec! {
         diagnostics["doenet-w0141", "doenet-w0141"]
     }
 
-    case "texts are no numbers to count: every count is 0" {
-        doenet r#"<list type="text" name="w">apple fig</list>
+    // Texts that are no numbers are in no bin; a reference to them says
+    // nothing at load (#5704), where every count was 0 with a warning.
+    case "texts that are no numbers are in no bin" {
+        doenet r#"<list type="text" name="w">apple fig 0.5</list>
                   <binCounts name="b" bins="0 1 2">$w</binCounts>"#;
-        expect { "b.numbers" = [0, 0] }
-        diagnostics["doenet-w0140"]
+        expect { "b.numbers" = [1, 0] }
     }
 
     // Its cut points read back, as the current core's, whether or not
@@ -98,5 +101,15 @@ spec! {
                   <text name="t">$h.binEdges|$h.binEdges[2]|[$d.binEdges]|[$e.binEdges]</text>"#;
         expect { "t.value" = "-3, -1, 1, 3|-1|[3, 1]|[]" }
         diagnostics["doenet-w0141", "doenet-w0138"]
+    }
+
+    // Bins written that describe none are an error at `bins`, with no
+    // counts; none written, a warning (DIAGNOSTICS-2.8, #5234).
+    case "bins that aren't cut points are an error at them" {
+        doenet r#"<binCounts name="a" bins="5">1 2</binCounts><binCounts name="b" bins="0 5 2">1 3 4</binCounts>
+                  <binCounts name="c" bins="1 x 5">0 0</binCounts><binCounts name="d">1</binCounts>
+                  <text name="t">$a|$b|$c|$d</text>"#;
+        diagnostics["doenet-w0139", "doenet-w0141", "doenet-w0141", "doenet-w0138"]
+        expect { "t.value" = "|||" }
     }
 }

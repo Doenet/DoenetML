@@ -223,7 +223,13 @@ export function mark(root: DastRoot): Marks {
         for (const c of node.children) namesIn(c as DastNodes, into);
         return into;
     };
-    const visit = (node: DastNodes, inPretzel: boolean, inCopied = false) => {
+    // `enclosing`: the names of the conditionals `node` is in.
+    const visit = (
+        node: DastNodes,
+        inPretzel: boolean,
+        inCopied = false,
+        enclosing: string[] = [],
+    ) => {
         if (!isElement(node)) return;
         const pretzel = inPretzel || node.name === "pretzel";
         // Under a copy, or in a repeat's template, whose every iteration
@@ -291,6 +297,9 @@ export function mark(root: DastRoot): Marks {
             const n = Number(attrText(node, "numToSelect") ?? "1");
             if (node.name === "conditionalContent" || Number.isInteger(n)) {
                 const names = namesIn(node, new Set());
+                // A name through an enclosing conditional (`$o.t`) may reach
+                // one in this one's cases, whose case the copy keeps too.
+                for (const e of enclosing) names.add(e);
                 const own = attrText(node, "name")?.trim();
                 for (const e of own ? (extenders.get(own) ?? []) : []) {
                     names.add(e);
@@ -314,8 +323,13 @@ export function mark(root: DastRoot): Marks {
             }
             // A branch's own answer-only tags are marked as everywhere.
         }
+        const name = attrText(node, "name")?.trim();
+        const inside =
+            node.name === "conditionalContent" && name
+                ? [...enclosing, name]
+                : enclosing;
         for (const c of node.children)
-            visit(c as DastNodes, pretzel, underCopy);
+            visit(c as DastNodes, pretzel, underCopy, inside);
     };
     for (const c of root.children) visit(c as DastNodes, false);
     return marks;

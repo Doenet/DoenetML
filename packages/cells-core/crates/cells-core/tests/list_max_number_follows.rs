@@ -6,6 +6,7 @@ mod common;
 
 use cells_core::Document;
 use cells_core::testing::test_utils::load;
+use common::{set, text};
 
 fn shown(doc: &Document, name: &str) -> String {
     doc.rendered_text(doc.resolve_path(name).expect(name))
@@ -110,4 +111,25 @@ fn a_kept_entry_is_written() {
     assert_eq!(shown(&doc, "p"), "4, 7");
     common::type_into(&mut doc, "n", "3");
     assert_eq!(shown(&doc, "p"), "4, 7, 2");
+}
+
+/// A limit read from a number written follows a reader's change of it, by
+/// an input bound to the number or by an action (ATTRIBUTES-1.2, #5412).
+#[test]
+fn a_limit_from_a_number_a_reader_changes_follows_it() {
+    let mut doc = load(
+        r#"<number name="n">2</number><mathInput name="mi" bindValueTo="$n"/>
+        <p name="p"><list name="l" type="number" maxNumber="$n">1 2 3 4</list></p><p name="q"><list extend="$l"/></p>
+        <number name="k">1</number><updateValue name="u" target="$k" newValue="3"/>
+        <p name="r"><list type="math" maxNumber="$k">a b c d</list></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "1, 2");
+    assert_eq!(text(&doc, "r"), "a");
+    set(&mut doc, "mi", "value", 3.0);
+    assert_eq!(text(&doc, "p"), "1, 2, 3");
+    assert_eq!(text(&doc, "q"), "1, 2, 3");
+    let u = doc.resolve_path("u").unwrap();
+    doc.act(u, "updateValue", &[]);
+    assert_eq!(text(&doc, "r"), "a, b, c");
 }

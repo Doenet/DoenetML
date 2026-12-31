@@ -11,6 +11,103 @@ use crate::compile::*;
 /// props, after the type's own planner. Reads the element's own attribute,
 /// never another element's plan (ADR 0029).
 impl Planning<'_> {
+    /// Whether a graph draws element `e` of template `t`, outside any
+    /// graph, by a reference, which shares its anchor (graph.anchor,
+    /// INHERITANCE-2.4, #5828): an extend of it in a graph that is drawn at
+    /// an anchor, a clone of it so drawn in a copied container or a row of
+    /// a repeat rebuilt for an extend, a bare `$name` of it directly in a
+    /// graph, or a collect in a graph from what holds it.
+    fn drawn_by_reference(&mut self, t: TemplateId, e: ElemId) -> bool {
+        if self.drawn_by_reference.is_none() {
+            let mut drawn = HashSet::default();
+            let mut collected = Vec::new();
+            let d = self.rd.dast;
+            for t in TemplateId::below(self.tables.len()) {
+                for e in ElemId::below(self.rd.elem_count(t)) {
+                    let row = self.rd.own_row(t, e);
+                    if !self.rd.under_graph(t, e) {
+                        continue;
+                    }
+                    // A collect in a graph draws what it finds under its
+                    // `from`.
+                    if row.component_type.def().machinery == Some(Machinery::Collect) {
+                        let from = (row.node != NodeId::NONE)
+                            .then(|| d.attr_peek(row.node, "from"))
+                            .flatten();
+                        let found = from.and_then(|a| {
+                            let &[m] = d.attr_children(a) else {
+                                return None;
+                            };
+                            if d.kind(m) != NodeKind::Macro || d.macro_has_index(m) {
+                                return None;
+                            }
+                            let &[name] = d.macro_path(m) else {
+                                return None;
+                            };
+                            let (hops, target) = self
+                                .rd
+                                .lookup_in_doc(t, row.name_scope, name, 0, m)
+                                .ok()
+                                .flatten()?;
+                            Some((self.rd.template_up(t, hops), target))
+                        });
+                        collected.extend(found);
+                        continue;
+                    }
+                    // One drawn at an anchor of its own, the source's.
+                    if row.component_type.anchor_props().is_none() {
+                        continue;
+                    }
+                    if let Some(p) = row.extend
+                        && let Some(target) = self.rd.static_target(&self.ar, t, p)
+                    {
+                        drawn.insert(target);
+                    }
+                    if let Some((origin, _)) = self.clones.origin(t, e) {
+                        drawn.insert(origin);
+                    }
+                    if let Some(&linked) = self.clones.linked.get(&(t, e)) {
+                        drawn.insert(linked);
+                    }
+                }
+                for child in self.rd.ref_children(t) {
+                    let Some(owner) = child.owner else { continue };
+                    let m = child.node;
+                    // Directly in a graph: one in a point is its content.
+                    let in_graph = (self.rd.own_row(t, owner).component_type)
+                        .graph_bounds()
+                        .is_some();
+                    if d.macro_has_index(m) || !in_graph {
+                        continue;
+                    }
+                    let &[name] = d.macro_path(m) else { continue };
+                    let scope = self.rd.child_scope(t, owner);
+                    if let Ok(Some((hops, target))) = self.rd.lookup_in_doc(t, scope, name, 0, m) {
+                        drawn.insert((self.rd.template_up(t, hops), target));
+                    }
+                }
+            }
+            self.drawn_by_reference = Some(drawn);
+            self.collected_for_graphs = collected;
+        }
+        if self
+            .drawn_by_reference
+            .as_ref()
+            .is_some_and(|drawn| drawn.contains(&(t, e)))
+        {
+            return true;
+        }
+        // Under what a collect in a graph collects from.
+        let mut at = (t, e);
+        while let Some((pt, pe, _)) = self.rd.enclosing_row(at.0, at.1) {
+            if self.collected_for_graphs.contains(&(pt, pe)) {
+                return true;
+            }
+            at = (pt, pe);
+        }
+        false
+    }
+
     /// Plan the anchor props of element `e`, which its planner left absent.
     /// In a graph, the coordinates of its own `anchor` (`(1,2)`, a given
     /// point a drag writes, or `$P`, which a drag moves), else under
@@ -45,8 +142,9 @@ impl Planning<'_> {
             .flatten();
         // One the DoenetML shows is no point of the plane (`x`, `(1,2,3)`)
         // is an error at it, and as if not written (DIAGNOSTICS-2.8, #3488).
+        let drawn = self.anchor_named || self.rd.under_graph(t, e) || self.drawn_by_reference(t, e);
         let attr = match attr {
-            Some(a) if self.anchor_named || self.rd.under_graph(t, e) => {
+            Some(a) if drawn => {
                 match (
                     self.rd.plan_point_attr(&mut self.ar, t, scope, a),
                     self.rd.attr_text(a),
@@ -69,7 +167,7 @@ impl Planning<'_> {
             _ => None,
         };
         let coords: [Source; 2] = match attr {
-            _ if !self.anchor_named && !self.rd.under_graph(t, e) => return Ok(()),
+            _ if !drawn => return Ok(()),
             Some(given) => self.anchor_coords(t, given),
             None => match extend {
                 Some(p) if copy.unlinked() => self.copied_anchor(t, e, p, at)?,

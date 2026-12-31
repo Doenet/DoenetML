@@ -33,6 +33,19 @@ impl Document {
     /// A value drawn at its anchor has its `draggable` as an echo, planned
     /// where read or given by a value (`echo_cell`).
     pub fn is_drag_refused(&self, comp: CompIdx, prop: &str, item: bool, alone: bool) -> bool {
+        // Its own `fixed`, set: a reference fixed where it sits, whose
+        // cells are its source's, which that doesn't hold
+        // (INHERITANCE-1.6, #5802). Where the cells asked for are held, the
+        // hold itself refuses the request, and says it is fixed.
+        if let Some(pi) = self.component_type(comp).hold_prop(0)
+            && let Some(&cell) = self.comp_cells(comp).get(pi)
+            && let v = self.cells[cell.index()]
+            && v != 0.0
+            && !v.is_nan()
+            && !self.all_held(comp, prop)
+        {
+            return true;
+        }
         match self
             .drag_flag(comp, prop, item, alone)
             .and_then(|flag| self.prop_cells(comp, flag))
@@ -45,6 +58,24 @@ impl Document {
                     && self.anchored_draggable(comp) == Some(false)
             }
         }
+    }
+
+    /// Whether every cell of prop `prop` of `comp`, and of each prop a
+    /// request on it may write in its place (its drag's, a value's
+    /// expression, a typed edit's value), is held now; false for one with
+    /// none.
+    fn all_held(&self, comp: CompIdx, prop: &str) -> bool {
+        let held = |name: &str| {
+            self.prop_cells(comp, name)
+                .map(|cells| !cells.is_empty() && cells.iter().all(|&c| self.is_held(c)))
+        };
+        let instead: &[&str] = match prop {
+            "value" | "immediateValue" => &["value", "expr"],
+            _ => &[],
+        };
+        held(prop) == Some(true)
+            && held(self.write_prop(comp, prop)) == Some(true)
+            && instead.iter().all(|name| held(name) != Some(false))
     }
 
     /// The `draggable` of a value drawn at its anchor: its echo's, else as
@@ -136,18 +167,44 @@ impl Document {
     }
 
     /// What `c` takes its style from: its referent, or, for a row of a list,
-    /// the component of its type its reference names (`<list>$B</list>`),
+    /// the component its reference names (`<list>$B</list>`), of its type
+    /// or one it stands for,
     /// whose style, where it is a constant, no cell of a row holds.
     fn style_referent(&self, c: CompIdx) -> Option<CompIdx> {
-        let named = || {
-            let of = *self.components.settings_from.get(&c)?;
-            let made = self.components.dast_node[c.index()] == crate::dast::NodeId::NONE;
-            let row = made
-                && (self.parent(c))
-                    .is_some_and(|list| self.component_type(list).entry_row().is_some());
-            (row && self.component_type(of) == self.component_type(c)).then_some(of)
+        self.referent(c).or_else(|| self.row_stands_for(c))
+    }
+
+    /// The component a row of a list made for an entry stands for, the one
+    /// its reference names (`<list>$B</list>`), where it is of the row's
+    /// type or one it stands for in a list of points (a `<vector>`,
+    /// LISTS-1.4, #5803), or of a copy of a list the source's row at its
+    /// place (#5800): whose style, label and hold it has.
+    pub(crate) fn row_stands_for(&self, c: CompIdx) -> Option<CompIdx> {
+        let made = self.components.dast_node[c.index()] == crate::dast::NodeId::NONE;
+        let list = self.parent(c)?;
+        if !made || self.component_type(list).entry_row().is_none() {
+            return None;
+        }
+        let Some(&of) = self.components.settings_from.get(&c) else {
+            // A row of a copy of a list stands for the row of its source at
+            // its place (#5800).
+            return self.copied_row(c);
         };
-        self.referent(c).or_else(named)
+        let (ty, of_ty) = (self.component_type(c), self.component_type(of));
+        let styled_as = (ty.style_prop()).and_then(|pi| ty.row_setting_of(of_ty, pi));
+        styled_as.is_some().then_some(of)
+    }
+
+    /// What entry `c` stands for, whose label and hold it has
+    /// (INHERITANCE-1.9, INHERITANCE-1.1, #5800): of a row, as
+    /// [`row_stands_for`](Self::row_stands_for) finds it; of what a
+    /// reference to one entry makes (`$s[2]`), that entry's row.
+    pub(crate) fn entry_stands_for(&self, c: CompIdx) -> Option<CompIdx> {
+        if let Some(&(list, j)) = self.components.entry_of.get(&c) {
+            let row = self.component_children(list).nth(j as usize)?;
+            return (row != c && self.component_type(row) == self.component_type(c)).then_some(row);
+        }
+        self.row_stands_for(c)
     }
 
     /// Whether `c` or one of its referents writes a `styleNumber`, a

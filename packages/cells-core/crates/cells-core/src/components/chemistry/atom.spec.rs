@@ -11,11 +11,14 @@ spec! {
                   <atom name="mg" symbol="mg"/>
                   <atom name="te" atomicNumber="52"/>
                   <atom name="both" symbol="He" atomicNumber="52"/>"#;
+        // With both, the atomic number is ignored, a warning at it
+        // (atom.md, #5521).
+        diagnostics["cells-attribute-ignored"]
         expect {
             "h.atomicNumber" = 1, "h.symbol" = "H", "h.name" = "Hydrogen",
             "h.group" = 1, "h.atomicMass" = 1.00794, "h.phaseAtSTP" = "Gas",
             "h.chargeOfCommonIon" = 1, "h.metalCategory" = "Non Metal",
-            "h.groupName" = "", "h.period" = 1, "h.ionizationEnergy" = 13.5984,
+            "h.groupName" = "＿", "h.period" = 1, "h.ionizationEnergy" = 13.5984,
             "h.meltingPoint" = -259.14, "h.boilingPoint" = -252.87,
             "h.atomicRadius" = 53, "h.density" = 0.0899, "h.electronegativity" = 2.2,
             "h.latex" = r"\text{H}", "h.text" = "H", "h.math" = "H",
@@ -25,11 +28,12 @@ spec! {
         }
     }
 
-    case "what the table lacks is not a number" {
+    case "what the table lacks is a blank" {
         doenet r#"<atom name="he" symbol="He"/>"#;
         expect {
-            "he.chargeOfCommonIon" = f64::NAN, "he.meltingPoint" = f64::NAN,
-            "he.electronegativity" = f64::NAN, "he.boilingPoint" = -268.93,
+            "he.chargeOfCommonIon" = crate::program::MISSING,
+            "he.meltingPoint" = crate::program::MISSING,
+            "he.electronegativity" = crate::program::MISSING, "he.boilingPoint" = -268.93,
         }
     }
 
@@ -57,10 +61,10 @@ spec! {
     case "nothing named, or a symbol of no element" {
         doenet r#"<atom name="a"/>
                   <atom name="b" symbol="Xx"/>"#;
-        expect {
-            "a.atomicNumber" = f64::NAN, "a.group" = f64::NAN,
-            "b.atomicNumber" = f64::NAN,
-        }
+        // Each an error, at the tag and at the symbol (atom.md, #5521).
+        // Each tag is boxed, so it has no props to read: what reads
+        // one reads a blank (atom.md's cases).
+        diagnostics["cells-missing-attribute", "cells-no-element"]
     }
 
     case "made into a text it is its name; its props as values" {

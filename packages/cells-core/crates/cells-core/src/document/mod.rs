@@ -98,6 +98,8 @@ pub struct Document {
     /// The input a reader last typed in without entering it, by key: while
     /// it is in sight its edit may go on (SAVING-2.4).
     editing: Option<act::Key>,
+    /// The reader's latest gesture, and what it pressed (#3346).
+    gesture: act::Gesture,
     /// What submitted since a host last asked
     /// ([`Self::take_submitters`]), in turn, each with its
     /// [`Submitted::number`] and `left`.
@@ -457,6 +459,7 @@ impl Document {
             auto_submit: false,
             auto_submitted: None,
             editing: None,
+            gesture: act::Gesture::default(),
             submitters: Default::default(),
             visibility: Default::default(),
             tick_depth: 0,

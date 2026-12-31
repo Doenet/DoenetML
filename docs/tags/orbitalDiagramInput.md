@@ -100,11 +100,6 @@ expectedFailures:
         reason: "no warning at the labels"
         fails:
             - 'after the load: no warning at "prefillLabel=\"1s 2s\""'
-    cells:
-        ref: "#5531"
-        reason: "no warning at the labels"
-        fails:
-            - 'after the load: no warning at "prefillLabel=\"1s 2s\""'
 ```
 
 ```yaml case
@@ -117,12 +112,6 @@ expect:
     diagnostics: [{ level: error, marks: 'prefill="(x, u) (d)"' }]
 expectedFailures:
     js:
-        ref: "#5234"
-        reason: "the entry is an empty box, with no error"
-        fails:
-            - 'after the load: renders do: orbitals'
-            - 'after the load: no error at "prefill=\"(x, u) (d)\""'
-    cells:
         ref: "#5234"
         reason: "the entry is an empty box, with no error"
         fails:
@@ -263,11 +252,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<orbitalDiagramInput name=\"o\"/>"'
             - 'after the load: unexpected warning doenet-w0107 at "<p name=\"p\">'
-    cells:
-        ref: "#5587"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<orbitalDiagramInput name=\"o\"/>"'
 ```
 
 ```yaml case

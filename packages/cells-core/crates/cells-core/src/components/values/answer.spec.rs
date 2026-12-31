@@ -1666,9 +1666,11 @@ spec! {
     }
 
     // Its label as text (INHERITANCE-1.9, #2984).
-    case "its label is its label child's text, math in \\( and \\)" {
+    // A `<text>` reads it as text, its math written as text
+    // (INHERITANCE-1.9, #5790).
+    case "its label is its label child's text, math as text in a text" {
         doenet r#"<answer name="a2"><label>Enter <m>y</m>:</label><award>y</award></answer><text name="t">$a2.label</text>"#;
-        expect { "t.value" = "Enter \\(y\\):" }
+        expect { "t.value" = "Enter y:" }
     }
 
     case "its label is its name with labelIsName" {

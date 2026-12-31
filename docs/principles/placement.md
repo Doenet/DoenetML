@@ -162,14 +162,6 @@ expect: { showsOf: [{ name: p, shows: '\begin{bmatrix} 1 & \operatorname{xy} \ 2
 name: a module in a math is what it holds, written there or by reference
 doenetML: <setup><module name="m"><math>1</math></module></setup><p name="p"><math><module><math>1</math></module> + 2</math> <math>$m + 3</math></p>
 expect: { showsOf: [{ name: p, shows: "1 + 2 1 + 3" }] }
-expectedFailures:
-    cells:
-        ref: "#5318"
-        reason: "a module is a blank in a math, with a warning"
-        fails:
-            - "after the load: p shows"
-            - 'unexpected warning doenet-w0203 at "<module><math>1</math></module>"'
-            - 'unexpected warning doenet-w0203 at "$m"'
 ```
 
 ```yaml case
@@ -229,14 +221,6 @@ steps:
     - { do: setBoolean, name: r, value: true, expect: { shows: "[true] a ⟦⟧ b c ⟦⟧ d" } }
 expectedFailures:
     js:
-        ref: "#5406"
-        reason: "rendered is read, with no error"
-        fails:
-            - "after the load: shows"
-            - 'no error at "rendered=\"$r\""'
-            - 'no error at "rendered=\"false\""'
-            - "after step 1 (setBoolean): shows"
-    cells:
         ref: "#5406"
         reason: "rendered is read, with no error"
         fails:
@@ -364,12 +348,6 @@ expect: { showsOf: [{ name: p, shows: "0" }] }
 steps:
     - { do: typeMath, name: mj, value: x, expect: {} }
     - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "1" }] } }
-expectedFailures:
-    cells:
-        ref: "#5091"
-        reason: "the award gives no credit"
-        fails:
-            - 'after step 2 (submit): p shows'
 ```
 
 ```yaml case
@@ -395,14 +373,6 @@ expectedFailures:
             - 'after the load: no error at "rendered=\"false\""'
             - 'after the load: no error at "rendered=\"true\""'
             - 'after the load: no error at "rendered"'
-    cells:
-        ref: "#5406"
-        reason: "on an extend or a copy of a group, the group is refused; on a module it is an error, as it should be"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "rendered=\"false\""'
-            - 'after the load: unexpected error cells-banned at "<group extend=\"$g\" rendered=\"false\"><text>x</text></group>"'
-            - 'after the load: unexpected error cells-banned at "<group copy=\"$g\" rendered=\"false\"/>"'
 ```
 
 ```yaml case
@@ -417,13 +387,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected warning doenet-w0075 at "<boolean name=\"rendered\">false</boolean>"'
-    cells:
-        ref: "#5406"
-        reason: "rendered is taken for an attribute every module has, so the one declared is refused, and the copy's is an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected warning doenet-w0075 at "<boolean name=\"rendered\">false</boolean>"'
-            - 'after the load: unexpected error doenet-e0004 at "rendered=\"true\""'
 ```
 
 ### PLACEMENT-1.3: a `<module>`'s attributes are parameters, set by a copy and not by an extend
@@ -674,15 +637,6 @@ expectedFailures:
         reason: "an undeclared attribute has no error box"
         fails:
             - 'after the load: sh shows'
-    cells:
-        ref: "#4991, #4730"
-        reason: "the attribute in another letter case is undeclared, the undeclared one is no error, and the message has the name without its $"
-        fails:
-            - 'after the load: sg shows'
-            - 'after the load: no error at "<module extend=\"$m\" name=\"f\" item=\"b\"/>"'
-            - 'after the load: no error at "<module extend=\"$m\" name=\"g\" Item=\"c\"/>"'
-            - 'after the load: unexpected error doenet-e0060 at "<module extend=\"$m\" name=\"f\" item=\"b\"/>"'
-            - 'after the load: unexpected error doenet-e0004 at "Item=\"c\""'
 ```
 
 ```yaml case

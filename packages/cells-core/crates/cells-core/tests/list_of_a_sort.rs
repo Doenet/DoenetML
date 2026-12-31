@@ -8,7 +8,9 @@ use cells_core::testing::test_utils::load;
 #[test]
 fn a_sort_s_entries_keep_their_type() {
     let points = r#"<sort name="s"><point>(4,5)</point><point>(1,2)</point></sort>"#;
-    let named = r#"<point name="A">(4,5)</point><vector name="v" head="(1,2)"/><sort name="s">$A $v</sort>"#;
+    // A point beside a vector is two types (LISTS-2.5, #5764).
+    let named =
+        r#"<point name="A">(4,5)</point><point name="B">(1,2)</point><sort name="s">$A $B</sort>"#;
     let booleans = r#"<sort name="s"><boolean>true</boolean><boolean>false</boolean></sort>"#;
     let texts = r#"<text name="a">b</text><sort name="s">$a <text>a</text></sort>"#;
     for (source, one, two) in [

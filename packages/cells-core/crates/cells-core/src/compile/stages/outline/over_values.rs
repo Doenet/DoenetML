@@ -107,7 +107,7 @@ impl Outlining<'_> {
         let mut left = std::mem::take(&mut self.over_values);
         let mut joins = self.lists_of_several();
         loop {
-            let before = left.len() + joins.len();
+            let before = left.len() + joins.len() + settled.len();
             let spatial = self.settle_spatial_point_lists(&settled);
             let none = spatial.is_empty();
             settled.extend(spatial);
@@ -125,7 +125,13 @@ impl Outlining<'_> {
                 }
                 !made
             });
-            if none && left.len() + joins.len() == before {
+            // The clones a container copy holds of them, which a list
+            // written beside one may name in turn: what an adder adds, made
+            // again in the copy (#5602).
+            self.hold_clones_of_lists(&mut settled);
+            self.settle_clones(&mut settled);
+            self.link_clones_of_lists(&mut settled);
+            if none && left.len() + joins.len() + settled.len() == before {
                 break;
             }
         }
@@ -146,8 +152,6 @@ impl Outlining<'_> {
             self.retype_extended_props();
             self.restep_extended_entries();
         }
-        self.hold_clones_of_lists(&mut settled);
-        self.settle_clones(&mut settled);
         // A container copy holding a clone of one (`<section
         // extend="$s"/>`) is refused, as one holding a repeat is: a
         // repeat-like element no clone stands for (ADR 0041, step 4), its
@@ -195,6 +199,45 @@ impl Outlining<'_> {
                         "{tag} over a math value inside a copied container"
                     )),
                 );
+            }
+        }
+    }
+
+    /// Settle each clone an extended container holds of a list in `settled`
+    /// that [`Self::settle_clones`] leaves, one of its own text or of
+    /// components: a list over that list's value, which a write to either
+    /// changes (COPIES-1.1, #5602). Each joins `settled`.
+    fn link_clones_of_lists(&mut self, settled: &mut HashSet<(TemplateId, ElemId)>) {
+        loop {
+            let mut found = Vec::new();
+            for t in (0..self.settled.templates.len()).map(TemplateId::from_index) {
+                for e in ElemId::below(self.outlined(t).elems.len()) {
+                    let el = &self.outlined(t).elems[e.index()];
+                    if let Some(ep) = el.extend.filter(|_| el.cloned && !el.copy.unlinked())
+                        && !settled.contains(&(t, e))
+                        && !self.tables[t.index()].is_box(e)
+                        && let Some((rt, c)) = self.rd().static_target(&self.ar, t, ep)
+                        && settled.contains(&(rt, c))
+                    {
+                        let over = self.outlined(rt).elems[c.index()].component_type;
+                        if is_whole(over) {
+                            found.push((t, e, ep, over));
+                        }
+                    }
+                }
+            }
+            if found.is_empty() {
+                return;
+            }
+            for (t, e, ep, over) in found {
+                settled.insert((t, e));
+                crate::compile::read::record_read(&mut self.work.reads, t, e, ep);
+                let el = &mut self.outlined_mut(t).elems[e.index()];
+                el.cloned = false;
+                el.extend = None;
+                self.work.clones.of.remove(&(t, e));
+                self.settled.linked_lists.insert((t, e), ep);
+                self.make_over_value(t, e, over);
             }
         }
     }
@@ -354,6 +397,60 @@ impl Outlining<'_> {
                 el.planned_as = positions;
             }
         }
+        while self.settle_made_of_positions(positions) {}
+    }
+
+    /// Each `<indexOf>` or `<searchSorted>` that writes no `target` of its
+    /// own and extends or copies one of its own tag settled as `positions`,
+    /// settled as one too: the same component again (REFERENCES-1.9,
+    /// COPIES-1.1, #5358). True when one was.
+    fn settle_made_of_positions(&mut self, positions: ComponentType) -> bool {
+        let d = self.dast;
+        let mut settled = false;
+        for t in (0..self.settled.templates.len()).map(TemplateId::from_index) {
+            for e in ElemId::below(self.outlined(t).elems.len()) {
+                let el = &self.outlined(t).elems[e.index()];
+                let node = el.node;
+                if node == NodeId::NONE
+                    || el.component_type == positions
+                    || !matches!(d.str(node), "indexOf" | "searchSorted")
+                    || d.attr_peek(node, "target").is_some()
+                    || self.tables[t.index()].is_box(e)
+                {
+                    continue;
+                }
+                let of = ["extend", "copy"]
+                    .iter()
+                    .find_map(|a| d.attr_peek(node, a))
+                    .and_then(|a| self.rd().single_macro(a));
+                let (Some(m), scope) = (of, el.name_scope) else {
+                    continue;
+                };
+                let n = self.ar.refs.len();
+                let named = Reader::new(self.dast, &self.settled)
+                    .plan_ref_naming(&mut self.ar, t, scope, m)
+                    .ok()
+                    .filter(|p| {
+                        let plan = &self.ar.refs[p.index()];
+                        plan.prop.is_none() && plan.entries.is_empty()
+                    })
+                    .and_then(|p| self.rd().ref_target(&self.ar, t, p).ok()?.1);
+                self.ar.truncate_refs(n);
+                let same = named.is_some_and(|(rt, r)| {
+                    self.outlined(rt).elems[r.index()].component_type == positions && {
+                        let source = self.source_node(rt, r);
+                        source != NodeId::NONE && d.str(source) == d.str(node)
+                    }
+                });
+                if same {
+                    let el = &mut self.outlined_mut(t).elems[e.index()];
+                    el.component_type = positions;
+                    el.planned_as = positions;
+                    settled = true;
+                }
+            }
+        }
+        settled
     }
 
     /// An extend planned before the lists were settled names a prop of
@@ -1316,6 +1413,10 @@ impl Outlining<'_> {
             return false;
         }
         crate::compile::read::record_read(&mut self.work.reads, t, e, p);
+        // One that extends a list is that list again, hidden as it is.
+        if extends_over_value && d.attr_peek(node, "extend").is_some() {
+            self.settled.linked_lists.insert((t, e), p);
+        }
         // It reads the reference itself, as its `extend` attribute or its
         // child: no copy of what it names.
         self.outlined_mut(t).elems[e.index()].extend = None;
@@ -1505,14 +1606,19 @@ impl Outlining<'_> {
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return None;
         }
-        match plan.steps[..] {
-            [Step::Elem(x)] => Some(x),
+        // A path of names (`$s.l`) ends at the last.
+        let path = match &plan.steps[..] {
             [
-                Step::Elem(x),
+                path @ ..,
                 Step::Item(crate::components::Collection::Picks, _),
-            ] => Some(x),
+            ] => path,
+            path => path,
+        };
+        let named = path.iter().map(|s| match s {
+            Step::Elem(x) => Some(*x),
             _ => None,
-        }
+        });
+        named.collect::<Option<Vec<_>>>()?.last().copied()
     }
 
     /// The options of element `x`, a `<select>` that picks one by its tag
@@ -2004,8 +2110,18 @@ impl Outlining<'_> {
     fn may_hide_items(&mut self, t: TemplateId, x: ElemId, depth: usize) -> bool {
         let el = &self.outlined(t).elems[x.index()];
         let (node, scope, extend) = (el.node, el.name_scope, el.extend);
-        if node == NodeId::NONE || depth > 16 {
+        if depth > 16 {
             return false;
+        }
+        if node == NodeId::NONE {
+            // The one a copied or an extended container holds, as the one it
+            // is of (#5602).
+            let lists = &self.settled;
+            return (lists.held_copies.get(&(t, x)))
+                .or_else(|| lists.linked_lists.get(&(t, x)))
+                .copied()
+                .and_then(|p| self.rd().static_target(&self.ar, t, p))
+                .is_some_and(|(rt, of)| self.may_hide_items(rt, of, depth + 1));
         }
         if self.holds_several_items(node) || self.dast.attr_peek(node, "hide").is_some() {
             return true;

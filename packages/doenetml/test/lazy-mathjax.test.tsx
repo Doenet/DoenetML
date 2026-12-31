@@ -19,8 +19,12 @@ vi.mock("@doenet/utils/mathjax", async (original) => ({
     loadMathJax: vi.fn(() => Promise.resolve(engine)),
 }));
 const { loadMathJax } = await import("@doenet/utils/mathjax");
-const { LazyMathJaxContext, mayTypesetMath, preloadMathJaxForDast } =
-    await import("../src/lazy-mathjax");
+const {
+    LazyMathJaxContext,
+    mayTypesetMath,
+    preloadMathJaxForDast,
+    dastMayTypeset,
+} = await import("../src/lazy-mathjax");
 const { normalizeDocumentDast, lezerToDast } = await import("@doenet/parser");
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
@@ -106,5 +110,31 @@ describe("which sources may typeset", () => {
         ]) {
             expect(mayTypesetMath(source), source).toBe(false);
         }
+    });
+
+    it("counts a number or an integer only with renderAsMath written, which typesets it", () => {
+        for (const source of [
+            "<p><number renderAsMath>pi</number></p>",
+            '<integer name="k" renderasmath="true">3</integer>',
+        ]) {
+            expect(mayTypesetMath(source), source).toBe(true);
+        }
+        for (const source of [
+            "<p><number>3</number> and <integer>4</integer></p>",
+            '<p><number name="renderAsMath">3</number></p>',
+        ]) {
+            expect(mayTypesetMath(source), source).toBe(false);
+        }
+    });
+});
+
+describe("an expanded DAST's numbers", () => {
+    it("may typeset only with renderAsMath written", () => {
+        const dast = (source: string) =>
+            normalizeDocumentDast(lezerToDast(source));
+        expect(dastMayTypeset(dast("<p><number>3</number></p>"))).toBe(false);
+        expect(
+            dastMayTypeset(dast("<p><number renderAsMath>3</number></p>")),
+        ).toBe(true);
     });
 });

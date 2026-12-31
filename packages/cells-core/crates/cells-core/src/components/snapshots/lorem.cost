@@ -1,8 +1,11 @@
 words, sentences and paragraphs, as many as asked: cells 44 · essential 0 · constant 44 · instrs 0 · components 12
 the count follows a value, and an item keeps its text: cells 33 · essential 7 · constant 18 · instrs 8 · components 6
 the first of paragraphs, sentences and words given counts: cells 18 · essential 0 · constant 18 · instrs 0 · components 4
-a count that is no whole number from 1 makes none: cells 21 · essential 0 · constant 21 · instrs 0 · components 4
+a count that is no whole number from 1 makes none: cells 20 · essential 0 · constant 20 · instrs 0 · components 3
+told nothing is an error: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
 a sentence has as many words as its bounds allow: cells 17 · essential 0 · constant 17 · instrs 0 · components 3
 an extend and a clone in a copied paragraph have the same text: cells 31 · essential 0 · constant 31 · instrs 0 · components 12
 a parameter read from a section's number: cells 33 · essential 2 · constant 31 · instrs 0 · components 6
 a bare reference shows the same words, a clone of its table: cells 25 · essential 0 · constant 25 · instrs 0 · components 8
+a collect gathers its paragraphs, as many as its count: cells 283 · essential 8 · constant 103 · instrs 172 · components 35
+a collect gathers a copy's paragraphs, and no sentence: cells 58 · essential 2 · constant 55 · instrs 1 · components 37

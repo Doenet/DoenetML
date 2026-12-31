@@ -190,14 +190,6 @@ expectedFailures:
             - 'after the load: renders d: passesThrough: its height at x = 3 can''t be read from what is sent'
             - 'after the load: no error at "parMin=\"a\""'
             - 'after the load: no error at "parMax=\"a\""'
-    cells:
-        ref: "#5234"
-        reason: "no error, and the curve of two functions isn't drawn"
-        fails:
-            - 'after the load: renders d: passesThrough: nothing of it is drawn, expected (-6, 4)'
-            - 'after the load: renders d: passesThrough: nothing of it is drawn, expected (3, 1)'
-            - 'after the load: no error at "parMin=\"a\""'
-            - 'after the load: no error at "parMax=\"a\""'
 ```
 
 ### curve.function-domain: a function's curve is drawn only where the function is defined
@@ -605,8 +597,8 @@ expectedFailures:
             - "after step 2 (typeMath): p shows"
             - "after step 3 (typeMath): p shows"
     cells:
-        ref: "#5302, #5180"
-        reason: "the point keeps its x past the end drawn, and no info"
+        ref: "#5302"
+        reason: "the point keeps its x past the end drawn"
         fails:
             - "after step 1 (drag): p shows"
             - "after step 2 (typeMath): p shows"
@@ -1659,14 +1651,6 @@ expectedFailures:
             - 'no error at "pointNumber=\"0\""'
             - 'no error at "pointNumber=\"-1\""'
             - 'no error at "pointNumber=\"abc\""'
-    cells:
-        ref: "#3072"
-        reason: "the vector is the first point's, or the next one's, with no diagnostic"
-        fails:
-            - "after the load: shows"
-            - 'no error at "pointNumber=\"0\""'
-            - 'no error at "pointNumber=\"-1\""'
-            - 'no error at "pointNumber=\"abc\""'
 ```
 
 ```yaml case
@@ -1681,8 +1665,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#5336"
-        reason: "the pointNumber is ignored, and the vector is the first point's"
-        fails: ["after the load: p shows"]
+        reason: "a pointNumber a reader decides is refused: the curve's controls are placed at load"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error cells-unsupported at "<curve name=\"c\" through=\"(1,2) (3,4)\"><bezierControls><controlVectors pointNumber=\"$n\">(1,0)</controlVectors></bezierControls></curve>"'
+            - "after step 1 (typeMath): p shows"
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<curve name=\"c\" through=\"(1,2) (3,4)\"><bezierControls><controlVectors pointNumber=\"$n\">(1,0)</controlVectors></bezierControls></curve>"'
 ```
 
 ```yaml case

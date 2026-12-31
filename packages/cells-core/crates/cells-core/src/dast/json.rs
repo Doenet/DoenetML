@@ -1,6 +1,6 @@
 //! The JSON loader, for the DAST `@doenet/parser` emits.
 
-use super::{Dast, DastWriter, NodeId, NodeKind, Span, StrId};
+use super::{Dast, DastWriter, MAX_DAST_DEPTH, NodeId, NodeKind, Span, StrId};
 
 impl Dast {
     /// Load from DAST JSON as produced by `@doenet/parser`.
@@ -33,7 +33,9 @@ impl Dast {
 // appended to the flat `children` array so each node's range is contiguous.
 // Nodes and strings are written in document order through `DastWriter`,
 // which is what `scripts/cdast-encode.mjs` does too, so `to_binary`
-// reproduces its bytes (`tests/wire.rs`).
+// reproduces its bytes (`tests/wire.rs`). An element's attributes come before
+// its children in that order, whichever key the JSON has first: node ids are
+// part of behaviour, and the order of an object's keys is not.
 
 /// One DAST node in JSON, written into `b`: its node and its contents'.
 pub(super) fn parse_node(b: &mut DastWriter, json: &str) -> crate::Result<Vec<NodeId>> {
@@ -55,6 +57,7 @@ fn parse_root(b: &mut DastWriter, json: &str) -> crate::Result<Vec<NodeId>> {
 }
 
 use serde::de::{self, DeserializeSeed, MapAccess, SeqAccess, Visitor};
+use serde_json::value::RawValue;
 use std::borrow::Cow;
 use std::fmt;
 
@@ -179,6 +182,12 @@ impl Item for Node {
             }
             fn visit_map<A: MapAccess<'de>>(self, mut m: A) -> Result<Self::Value, A::Error> {
                 let b = self.0;
+                // serde_json's nesting limit starts over in children read
+                // late, so the depth is held to the limit here.
+                b.depth += 1;
+                if b.depth as usize > MAX_DAST_DEPTH {
+                    return Err(de::Error::custom("the tree is nested too deeply"));
+                }
                 let mut kind = NodeKind::Other;
                 // A function macro, `$$f(x)`, read as `<evaluate>`.
                 let mut function = false;
@@ -191,6 +200,11 @@ impl Item for Node {
                 // (name, children) per attribute
                 let mut attrs: Vec<(StrId, Vec<NodeId>)> = Vec::new();
                 let mut kids: Vec<NodeId> = Vec::new();
+                // The children, when they come before the attributes: read
+                // after them. The parser writes them so in the `<case>` it
+                // makes for a `<conditionalContent condition="...">`.
+                let mut late_kids: Option<&RawValue> = None;
+                let mut attrs_read = false;
                 // An error node's sentence, `error_type`, code and the
                 // values of its blanks (ADR 0096).
                 let mut error = false;
@@ -232,8 +246,14 @@ impl Item for Node {
                             path =
                                 m.next_value_seed(Seed(&mut *b, Seq(Part, "a macro path array")))?
                         }
-                        "attributes" => attrs = m.next_value_seed(Seed(&mut *b, Attrs))?,
-                        "children" => kids = m.next_value_seed(Seed(&mut *b, NODES))?,
+                        "attributes" => {
+                            attrs = m.next_value_seed(Seed(&mut *b, Attrs))?;
+                            attrs_read = true;
+                        }
+                        "children" if attrs_read => {
+                            kids = m.next_value_seed(Seed(&mut *b, NODES))?
+                        }
+                        "children" => late_kids = Some(m.next_value()?),
                         "source_doc" => source_doc = m.next_value::<Option<u32>>()?,
                         "position" => position = m.next_value::<Option<Position>>()?,
                         "message" => message = m.next_value::<Option<String>>()?,
@@ -258,6 +278,12 @@ impl Item for Node {
                             m.next_value::<de::IgnoredAny>()?;
                         }
                     }
+                }
+                if let Some(raw) = late_kids {
+                    let mut d = serde_json::Deserializer::from_str(raw.get());
+                    kids = Seed(&mut *b, NODES)
+                        .deserialize(&mut d)
+                        .map_err(de::Error::custom)?;
                 }
                 let id = match kind {
                     NodeKind::Element => {
@@ -315,6 +341,7 @@ impl Item for Node {
                         args,
                     });
                 }
+                b.depth -= 1;
                 Ok(id)
             }
         }

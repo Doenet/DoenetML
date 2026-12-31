@@ -19,8 +19,10 @@ type HintData = {
         /** Whether the student has opened the hint; kept by the core. */
         open: boolean;
         /** The id of its title (its last `<title>` child), drawn in its
-         * heading; none for "Hint". */
-        title?: number | null;
+         * heading; with none, the word it is headed with, in the document's
+         * language, as the core sends it (#5573, as the JavaScript core's
+         * `title`); none for "Hint". */
+        title?: number | string | null;
     };
 };
 
@@ -42,23 +44,26 @@ export const Hint: BasicComponentWithPassthroughChildren<HintData> = ({
     children,
     htmlId,
 }) => {
-    // A hint's default title is the document's word (`hint-title` in the
-    // `content` catalogs), in the document's language.
+    // A hint's default title is the document's word, as the core sends it,
+    // else `hint-title` in the `content` catalogs, in the document's
+    // language.
     const t = useContentT();
     const id = node.data.id;
     const { open, title } = node.data.props;
-    // Its title is drawn in its heading, not with its content.
+    // Its title child is drawn in its heading, not with its content.
     const titleAt =
-        title == null
+        typeof title !== "number"
             ? -1
             : node.children.findIndex(
                   (c) => typeof c === "object" && c.id === title,
               );
     const childList = React.Children.toArray(children);
     const heading =
-        titleAt === -1
-            ? t("hint-title", undefined, "Hint")
-            : childList[titleAt];
+        titleAt !== -1
+            ? childList[titleAt]
+            : typeof title === "string" && title !== ""
+              ? title
+              : t("hint-title", undefined, "Hint");
     const content =
         titleAt === -1 ? children : childList.filter((_, i) => i !== titleAt);
     const contentId = suffixedId(htmlId, "_content");

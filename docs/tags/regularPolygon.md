@@ -63,11 +63,6 @@ expectedFailures:
         reason: "ignored with no diagnostic"
         fails:
             - 'after the load: no warning at "numSides=\"6\""'
-    cells:
-        ref: "#4071"
-        reason: "ignored with no diagnostic"
-        fails:
-            - 'after the load: no warning at "numSides=\"6\""'
 ```
 
 ```yaml case
@@ -137,8 +132,8 @@ expectedFailures:
             - 'after step 2 (typeMath): no info at "numSides=\"$n\""'
             - 'after step 3 (typeMath): Error: The core refused the action "updateValue": Invalid array length'
     cells:
-        ref: "#5180, #5448"
-        reason: "no info at load where a reader could cause it, and a count that is no number is NaN"
+        ref: "#5448"
+        reason: "a count that is no number is NaN"
         fails:
             - "after step 3 (typeMath): p shows"
 ```
@@ -351,15 +346,6 @@ expectedFailures:
             - 'after the load: no warning at "area=\"99\""'
             - 'after the load: no warning at "sideLength=\"5\""'
             - 'after the load: no warning at "vertices=\"(0,0) (1,0) (3,3)\""'
-    cells:
-        ref: "#4071"
-        reason: "ignored with no diagnostic"
-        fails:
-            - 'after the load: no warning at "vertices=\"(2,-5) (10,12)\""'
-            - 'after the load: no warning at "circumRadius=\"11\""'
-            - 'after the load: no warning at "area=\"99\""'
-            - 'after the load: no warning at "sideLength=\"5\""'
-            - 'after the load: no warning at "vertices=\"(0,0) (1,0) (3,3)\""'
 ```
 
 ```yaml case
@@ -395,16 +381,6 @@ expect:
         - { level: warning, marks: 'area="99"' }
 expectedFailures:
     js:
-        ref: "#4071"
-        reason: "ignored with no diagnostic"
-        fails:
-            - 'after the load: no warning at "area=\"99\""'
-            - 'after the load: no warning at "perimeter=\"10\""'
-            - 'after the load: no warning at "sideLength=\"5\""'
-            - 'after the load: no warning at "apothem=\"4\""'
-            - 'after the load: no warning at "inRadius=\"3\""'
-            - 'after the load: no warning at "radius=\"6\""'
-    cells:
         ref: "#4071"
         reason: "ignored with no diagnostic"
         fails:
@@ -462,12 +438,6 @@ expect:
         - { level: warning, marks: 'center="( , )"' }
 expectedFailures:
     js:
-        ref: "#5482"
-        reason: "no warning at a point written with a blank coordinate"
-        fails:
-            - 'after the load: no warning at "center=\"(,1)\""'
-            - 'after the load: no warning at "center=\"( , )\""'
-    cells:
         ref: "#5482"
         reason: "no warning at a point written with a blank coordinate"
         fails:
@@ -730,8 +700,8 @@ expectedFailures:
             - "after step 5 (typeMath): p shows"
             - "after step 5 (typeMath): ar shows"
     cells:
-        ref: "#5485, #5180"
-        reason: "a negative measure is its size, turned, and no info at load where a reader could cause it"
+        ref: "#5485"
+        reason: "a negative measure is its size, turned"
         fails:
             - 'after step 1 (typeMath): p shows'
             - 'after step 1 (typeMath): renders a: vertices'
