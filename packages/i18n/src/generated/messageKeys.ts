@@ -910,6 +910,8 @@ export type MessageKey =
     | "line-through-one-point-twice"
     | "parabola-through-points-above-one-another"
     | "parabola-through-points-may-stand-above-one-another"
+    | "angle-lines-never-meet"
+    | "angle-lines-may-not-meet"
     | "cobweb-polyline-point-invalid"
     | "label-labels-nothing"
     | "ref-no-text"
@@ -2015,6 +2017,8 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "line-through-one-point-twice",
     "parabola-through-points-above-one-another",
     "parabola-through-points-may-stand-above-one-another",
+    "angle-lines-never-meet",
+    "angle-lines-may-not-meet",
     "cobweb-polyline-point-invalid",
     "label-labels-nothing",
     "ref-no-text",

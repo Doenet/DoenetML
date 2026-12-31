@@ -3958,6 +3958,12 @@ parabola-through-points-above-one-another =
 parabola-through-points-may-stand-above-one-another =
     A reader can set where this `<parabola>`'s points are: while two of them stand one above the other, no parabola goes through them, and it is blank.
 
+angle-lines-never-meet =
+    The two lines of this `<angle>` never meet at one point, so it has no measure and is not drawn.
+
+angle-lines-may-not-meet =
+    The two lines of this `<angle>` don't meet at one point. Until a reader moves a point so that they do, the angle has no measure and is not drawn.
+
 cobweb-polyline-point-invalid =
     The `initialPoint` or `defaultPoint` of this `<cobwebPolyline>` is not a point, so it is undefined.
 

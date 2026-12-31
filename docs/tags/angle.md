@@ -1110,11 +1110,6 @@ expectedFailures:
         reason: "no diagnostic"
         fails:
             - 'no info at "betweenLines=\"$l1 $l2\""'
-    cells:
-        ref: "#5472"
-        reason: "no diagnostic"
-        fails:
-            - 'no info at "betweenLines=\"$l1 $l2\""'
 ```
 
 ```yaml case
@@ -1150,13 +1145,6 @@ expectedFailures:
             - 'no warning at "betweenLines=\"$l $n\""'
             - 'no info at "betweenLines=\"$l $o\""'
             - "after step 1 (drag): p shows"
-    cells:
-        ref: "#5472"
-        reason: "no diagnostic"
-        fails:
-            - 'no warning at "betweenLines=\"$l $m\""'
-            - 'no warning at "betweenLines=\"$l $n\""'
-            - 'no info at "betweenLines=\"$l $o\""'
 ```
 
 ```yaml case
@@ -1178,11 +1166,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - "after the load: renders a: arc"
-            - 'after the load: no warning at "betweenLines=\"$l1 $l2\""'
-    cells:
-        ref: "#5472"
-        reason: "no diagnostic"
-        fails:
             - 'after the load: no warning at "betweenLines=\"$l1 $l2\""'
 ```
 

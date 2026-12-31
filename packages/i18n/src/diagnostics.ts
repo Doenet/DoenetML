@@ -544,6 +544,8 @@ export const CELLS_DIAGNOSTIC_CODES = {
     "cells-graph-bounds-cross": "graph-bounds-cross",
     "cells-graph-bounds-may-cross": "graph-bounds-may-cross",
     "cells-is-response-outside-award": "is-response-outside-award",
+    "cells-angle-lines-may-not-meet": "angle-lines-may-not-meet",
+    "cells-angle-lines-never-meet": "angle-lines-never-meet",
     "cells-items-may-be-none": "operator-items-may-be-none",
     "cells-items-may-be-unsorted": "operator-items-may-be-unsorted",
     "cells-iterates-cannot": "function-iterates-none",

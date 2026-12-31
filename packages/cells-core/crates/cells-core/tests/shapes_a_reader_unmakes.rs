@@ -162,3 +162,32 @@ fn a_shape_with_a_coordinate_a_reader_enters_has_one_info() {
         }
     }
 }
+
+/// Two lines that never meet at one point leave an `<angle>` blank: a warning
+/// at `betweenLines`, an info where a reader can turn one (angle.between-lines,
+/// #5472).
+#[test]
+fn an_angle_between_lines_that_never_meet_says_so() {
+    let codes = |lines: &str, attrs: &str| -> Vec<String> {
+        let src = format!(r#"<graph>{lines}<angle betweenLines="$l $m"{attrs}/></graph>"#);
+        load(&src)
+            .unwrap()
+            .diagnostics()
+            .iter()
+            .filter(|d| d.code.starts_with("cells-angle-lines"))
+            .map(|d| format!("{:?} {}", d.kind, d.code))
+            .collect()
+    };
+    let l = r#"<line name="l" through="(0,0) (1,1)"/>"#;
+    let never = ["Warning cells-angle-lines-never-meet"];
+    for m in ["(0,1) (1,2)", "(1,2) (0,1)", "(2,2) (5,5)"] {
+        let lines = format!(r#"{l}<line name="m" through="{m}"/>"#);
+        assert_eq!(codes(&lines, ""), never, "{m}");
+        // The second side is the one `degrees` places.
+        assert_eq!(codes(&lines, r#" degrees="30""#), [""; 0], "{m}");
+    }
+    let meet = format!(r#"{l}<line name="m" through="(0,1) (1,3)"/>"#);
+    assert_eq!(codes(&meet, ""), [""; 0]);
+    let turned = format!(r#"{l}<point name="A">(1,2)</point><line name="m" through="(0,1) $A"/>"#);
+    assert_eq!(codes(&turned, ""), ["Info cells-angle-lines-may-not-meet"]);
+}
