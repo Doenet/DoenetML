@@ -25,7 +25,6 @@ fn loads_with(sources: &[&str], codes: &[&str]) {
 fn a_text_of_a_valueless_component_loads_with_an_error() {
     loads_with(
         &[
-            r#"<group name="g">x</group><p><text>$g</text></p>"#,
             r#"<line name="g" through="(0,0) (1,1)"/><p><text>$g</text></p>"#,
             r#"<graph name="q"><line through="(0,0) (1,1)"/></graph><collect name="g" from="$q" componentType="line"/><p><text>$g</text></p>"#,
             r#"<section name="g"><text>x</text></section><p><text>$g</text></p>"#,
@@ -51,6 +50,11 @@ fn a_group_of_one_in_other_value_tags_is_its_value() {
         (
             r#"<group name="g"><text>x</text></group><p name="p"><text>a $g b</text></p>"#,
             "a x b",
+        ),
+        // So is one of written text (REFERENCES-1.3, #5646).
+        (
+            r#"<group name="g">x</group><p name="p"><text>$g</text></p>"#,
+            "x",
         ),
         // A conditional is what it shows, with no else too (CHOICES-1.8).
         (
