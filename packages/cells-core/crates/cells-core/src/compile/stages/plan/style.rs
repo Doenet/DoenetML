@@ -978,6 +978,7 @@ impl<'a> Planning<'a> {
                 // is none of them: a type mix at the reference, as if not
                 // written (ATTRIBUTES-1.4, VALUES-1.4, #5713).
                 if kind == ValueKind::Text
+                    && let p = self.rd.word_shown(&mut self.ar, t, p)
                     && let Some(other) = self.rd.ref_value_kind(&self.ar, t, p)
                     && other != ValueKind::Text
                 {

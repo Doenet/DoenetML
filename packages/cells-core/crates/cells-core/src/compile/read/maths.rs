@@ -1961,6 +1961,20 @@ impl SourceReader<'_> {
             .or_else(|| self.cases_in_math(ar, t, p))
     }
 
+    /// What a setting of words reads through reference `p`, planned from
+    /// `t`: of a conditional, the text or the boolean its case shows, none
+    /// while it shows none (CHOICES-1.8, #5713); else `p`.
+    pub(in crate::compile) fn word_shown(&self, ar: &mut Arenas, t: TemplateId, p: RefId) -> RefId {
+        if !self.names_reactive_choice(ar, t, p) {
+            return p;
+        }
+        let words = [Some(ValueKind::Text), Some(ValueKind::Boolean)];
+        match self.shown_by_choice(ar, t, p) {
+            Some(q) if words.contains(&self.ref_value_kind(ar, t, q)) => q,
+            _ => p,
+        }
+    }
+
     /// Whether reference `p`, planned from `t`, names a conditional whole.
     pub(in crate::compile) fn names_reactive_choice(
         &self,

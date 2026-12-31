@@ -1491,6 +1491,7 @@ impl<'a> Planning<'a> {
         };
         let p = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
         let nothing = self.ar.refs[p.index()].names_nothing();
+        let p = self.rd.word_shown(&mut self.ar, t, p);
         let level = match self.rd.ref_value_kind(&self.ar, t, p) {
             _ if nothing => None,
             Some(ValueKind::Text) => {

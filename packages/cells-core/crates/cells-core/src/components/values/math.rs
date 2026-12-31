@@ -485,6 +485,7 @@ pub(crate) fn word_of(
         Some((_, v)) => v,
         None => choices[0],
     };
+    let p = ctx.word_shown(p);
     match ctx.ref_kind(p) {
         Some(ValueKind::Text) => {
             if let Some(fixed) = ctx.attr_fixed_text(attr)

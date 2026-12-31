@@ -147,6 +147,7 @@ pub(crate) fn layout_following(
     };
     match (size, width) {
         (Some(OrRef::Ref(p)), _) => {
+            let p = ctx.word_shown(p);
             // Another type is none of its words: a type mix at the
             // reference, and the size read as not written (ATTRIBUTES-1.4,
             // VALUES-1.4, #5713).

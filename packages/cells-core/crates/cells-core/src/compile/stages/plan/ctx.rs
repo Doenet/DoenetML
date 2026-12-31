@@ -8071,6 +8071,12 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.rd.ref_value_kind(&self.p.ar, self.t, p)
     }
 
+    /// What a setting of words reads through reference `p`
+    /// ([`SourceReader::word_shown`](crate::compile::read::SourceReader::word_shown)).
+    pub(crate) fn word_shown(&mut self, p: RefId) -> RefId {
+        self.p.rd.word_shown(&mut self.p.ar, self.t, p)
+    }
+
     /// Why reference `p`, of `kind`, is not true or false, suggesting the
     /// comparison meant (VALUES-1.4).
     pub(crate) fn not_a_boolean(&self, p: RefId, kind: ValueKind) -> String {

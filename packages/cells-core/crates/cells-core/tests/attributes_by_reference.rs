@@ -345,3 +345,22 @@ fn a_text_that_is_no_size_or_line_style_is_a_warning() {
         ]
     );
 }
+
+/// An attribute of words that names a conditional is the word its case
+/// shows, and as not written while it shows none (CHOICES-1.8, #5713).
+#[test]
+fn an_attribute_of_words_follows_the_case_a_conditional_shows() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><conditionalContent name="w" hide><case condition="$b"><text>none</text></case></conditionalContent>
+        <conditionalContent name="v" hide><case condition="$b">full</case><else>none</else></conditionalContent>
+        <conditionalContent name="z" hide><case condition="$b"><text>large</text></case></conditionalContent>
+        <conditionalContent name="d" hide><case condition="$b"><text>dashed</text></case></conditionalContent>
+        <graph name="g" size="$z" decorative><point name="P" addControls="$w">(1,2)</point><line lineStyle="$d"/></graph>
+        <p name="p">$P.addControls|$g.size|<math simplify="$v">x+x</math>|<boolean symbolicEquality simplifyOnCompare="$v"><math>x+x</math> = <math>2x</math></boolean></p>"#,
+    )
+    .unwrap();
+    assert!(errors_and_warnings(&doc).is_empty());
+    assert_eq!(text(&doc, "p"), "both|medium|x + x|false");
+    doc.request(&[req(&doc, "b", "value", 1.0)]);
+    assert_eq!(text(&doc, "p"), "none|large|2 x|true");
+}

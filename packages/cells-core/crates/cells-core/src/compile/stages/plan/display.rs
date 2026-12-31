@@ -2012,6 +2012,7 @@ impl Planning<'_> {
                     text: String::new(),
                 })?;
                 let p = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
+                let p = self.rd.word_shown(&mut self.ar, t, p);
                 match self.rd.ref_value_kind(&self.ar, t, p) {
                     Some(ValueKind::Text) => Ok(Source::reference(p)),
                     Some(ValueKind::Boolean) => {
@@ -2543,6 +2544,7 @@ impl Planning<'_> {
         let takes_booleans = choices
             .iter()
             .any(|&c| c.split_once('=').map_or(c, |(k, _)| k) == "true");
+        let p = self.rd.word_shown(&mut self.ar, t, p);
         let kind = self.rd.ref_value_kind(&self.ar, t, p);
         // A text is compared with the words alone: `true` and `false` are
         // none of them (ATTRIBUTES-1.4, #5711). One that can't change and
