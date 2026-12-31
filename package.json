@@ -50,6 +50,7 @@
         "lint:i18n": "npm run lint:i18n -w @doenet/i18n",
         "check:i18n-instances": "npm run check:instances -w @doenet/i18n",
         "check:state-instances": "npm run build -w packages/doenetml-legacy -w packages/doenetml -w packages/standalone && node scripts/check-state-instances.mjs",
+        "check:published-files": "node scripts/check-published-files.mjs",
         "prettier:check": "prettier --check .",
         "typecheck": "node scripts/typecheck.mjs",
         "check:test-inventory": "node scripts/check-test-inventory.mjs",

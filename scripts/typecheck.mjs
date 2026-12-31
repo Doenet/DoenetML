@@ -64,19 +64,13 @@ const KNOWN_UNCLEAN = new Map([
  * Folders with a `tsconfig.json` of their own that are gated too, by path
  * under `packages/`. A package's root `tsconfig.json` usually leaves its tests
  * out, so a test helper can drift from the types it uses with nothing
- * noticing: two of the prototype's did, passing a `FlatDastRootWithErrors`
+ * noticing: two of `doenetml`'s did, passing a `FlatDastRootWithErrors`
  * where a `FlatDastRoot` was declared. Add a package's `test` here once it
  * type-checks clean. The cells worker (`doenetml-worker/src/cells`) is one
  * too: it imports the core API's source, outside the worker's composite
- * project, so it is checked as a project of its own. So is the prototype's
- * standalone entry (`doenetml/standalone`), which imports
- * `@doenet/standalone`'s source.
+ * project, so it is checked as a project of its own.
  */
-const TEST_PROJECTS = [
-    "doenetml/test",
-    "doenetml/standalone",
-    "doenetml-worker/src/cells",
-];
+const TEST_PROJECTS = ["doenetml/test", "doenetml-worker/src/cells"];
 
 const packagesDir = join(repoRoot, "packages");
 const packages = readdirSync(packagesDir, { withFileTypes: true })

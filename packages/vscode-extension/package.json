@@ -47,7 +47,8 @@
             "files": [
                 "src/language-server/**/*.ts",
                 "tsconfig.json",
-                "vite.language-server.config.mts"
+                "vite.language-server.config.mts",
+                "../../scripts/published-build-guard.ts"
             ],
             "output": [
                 "extension/build/language-server/**/*"
@@ -61,7 +62,8 @@
             "files": [
                 "src/extension/**/*.ts",
                 "tsconfig.json",
-                "vite.extension.config.mts"
+                "vite.extension.config.mts",
+                "../../scripts/published-build-guard.ts"
             ],
             "output": [
                 "extension/build/extension/**/*"
@@ -73,16 +75,12 @@
                 "src/preview-window/**/*.ts",
                 "src/preview-window/**/*.tsx",
                 "tsconfig.json",
-                "vite.preview-window.config.mts"
+                "vite.preview-window.config.mts",
+                "../../scripts/published-build-guard.ts"
             ],
             "output": [
                 "extension/build/preview-window/**/*"
             ],
-            "env": {
-                "VITE_DOENET_VIEWER": {
-                    "external": true
-                }
-            },
             "dependencies": [
                 "../doenetml:build"
             ]

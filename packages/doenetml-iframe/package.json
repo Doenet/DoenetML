@@ -56,7 +56,8 @@
                 "src/iframe-viewer-index.ts",
                 "src/standalone-load-failure.ts",
                 "vite.config-iframe-viewer.ts",
-                "tsconfig.json"
+                "tsconfig.json",
+                "../../scripts/published-build-guard.ts"
             ],
             "output": [
                 "dist/iframe-viewer/*"
@@ -84,7 +85,8 @@
                 "src/iframe-editor-index.ts",
                 "src/standalone-load-failure.ts",
                 "vite.config-iframe-editor.ts",
-                "tsconfig.json"
+                "tsconfig.json",
+                "../../scripts/published-build-guard.ts"
             ],
             "output": [
                 "dist/iframe-editor/*"
@@ -103,7 +105,8 @@
                 "vite.config.ts",
                 "package.json",
                 "dist/iframe-viewer/*",
-                "dist/iframe-editor/*"
+                "dist/iframe-editor/*",
+                "../../scripts/published-build-guard.ts"
             ],
             "output": [
                 "dist/component/*"

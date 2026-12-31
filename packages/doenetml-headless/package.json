@@ -45,7 +45,8 @@
                 "../../scripts/transform-package-json.ts",
                 "../../scripts/vite-plugins.ts",
                 "../doenetml-core/src/**/*.ts",
-                "../doenetml-worker/src/cells/**/*.ts"
+                "../doenetml-worker/src/cells/**/*.ts",
+                "../../scripts/published-build-guard.ts"
             ],
             "output": [
                 "dist/**"
