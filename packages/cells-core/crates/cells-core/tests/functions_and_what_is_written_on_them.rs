@@ -153,3 +153,25 @@ fn the_inputs_follow_a_list_of_variables_entered() {
         assert_eq!(shows(&doc, "p"), then);
     }
 }
+
+/// A conditional of a function in each case, written in a math, is the
+/// formula of the one shown, a blank for one with none (VALUES-1.2, #5205).
+#[test]
+fn a_function_in_each_case_is_its_formula_in_a_math() {
+    let of = |one: &str, other: &str| {
+        format!(
+            r#"<math><conditionalContent><case condition="$b"><function {one}</function></case><else><function {other}</function></else></conditionalContent></math>"#
+        )
+    };
+    let spline = of(r#"through="(0,1) (5,7)">"#, r#"maxima="(3,1)">"#);
+    let mut doc = load(&format!(
+        r#"<booleanInput name="b"/><setup><function name="g">{spline}</function></setup><p name="p">{}|{spline}|$$g(3)</p>"#,
+        of(">x^2", ">x^3")
+    ))
+    .unwrap();
+    assert!(errors(&doc).is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(shows(&doc, "p"), "x³|＿|＿");
+    let cell = doc.cell("b", "value").unwrap();
+    doc.request(&[Request { cell, value: 1.0 }]);
+    assert_eq!(shows(&doc, "p"), "x²|＿|＿");
+}

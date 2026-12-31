@@ -162,13 +162,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "＿|＿" }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "＿|＿" }] } }
-expectedFailures:
-    cells:
-        ref: "#5205"
-        reason: "a function in a case is refused"
-        fails:
-            - 'after the load: unexpected error cells-unsupported at "<conditionalContent><case condition=\"$b\"><function through=\"(0,1) (5,7)\"/></case><else><function maxima=\"(3,1)\"/></else></conditionalContent>"'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<conditionalContent><case condition=\"$b\"><function through=\"(0,1) (5,7)\"/></case><else><function maxima=\"(3,1)\"/></else></conditionalContent>"'
 ```
 
 ### function.variables: `variable` or `variables` names the variable; any other symbol is a constant

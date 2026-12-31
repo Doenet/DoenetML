@@ -640,6 +640,7 @@ impl SourceReader<'_> {
                 true => self.word_cases_math(ar, t, p),
                 false => None,
             };
+            let words = words.or_else(|| self.function_cases_in_math(ar, t, p, m));
             let p = match words.or_else(|| self.stand_in_plan(ar, t, p)) {
                 Some(q)
                     if !self.static_target(ar, t, q).is_some_and(|(qt, qe)| {
@@ -2038,6 +2039,43 @@ impl SourceReader<'_> {
         self.cases_in_math(ar, t, p)
     }
 
+    /// The formula of the function the case shown holds, the blank for one
+    /// with none, of conditional `m` with an else, each of its cases holding
+    /// a function (VALUES-1.2, #5205). Not of one written in a `<function>`,
+    /// which is the function shown, not its formula.
+    fn function_cases_in_math(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+        m: NodeId,
+    ) -> Option<RefId> {
+        if self.dast.kind(m) != NodeKind::Element {
+            return None;
+        }
+        let (rt, re) = self.static_target(ar, t, p)?;
+        let Body::Choice(cid) = self.outlined(rt).elems[re.index()].body else {
+            return None;
+        };
+        let def = self.choice(cid);
+        let in_a_function = self.outlined(rt).elems.iter().any(|el| {
+            el.component_type.tag() == "function"
+                && el
+                    .children
+                    .iter()
+                    .any(|c| matches!(c, Child::Elem(x) if *x == re))
+        });
+        let function = |&b: &TemplateId| {
+            self.one_elem(b).is_some_and(|x| {
+                self.outlined(b).elems[x.index()].component_type.tag() == "function"
+            })
+        };
+        if in_a_function || !def.reactive || !def.branches.iter().all(function) {
+            return None;
+        }
+        self.case_values(ar, p, cid)
+    }
+
     /// The conditional reference `p`, planned from `t`, names bare, with
     /// no else and every case holding one element of types that join:
     /// the shown case's value, read through its interface by its default
@@ -2071,9 +2109,15 @@ impl SourceReader<'_> {
         {
             return None;
         }
-        let ty = self.branches_type(&def.branches)?;
+        self.case_values(ar, p, cid)
+    }
+
+    /// The value of what the case shown holds, of conditional `cid`, which
+    /// `p` names: its default prop, read through its interface.
+    fn case_values(&self, ar: &mut Arenas, p: RefId, cid: ChoiceId) -> Option<RefId> {
+        let ty = self.branches_type(&self.choice(cid).branches)?;
         let sel = ty.default_sel()?;
-        let mut q = plan.clone();
+        let mut q = ar.refs[p.index()].clone();
         q.steps.push(Step::Iface(cid, Box::new([])));
         q.prop = Some(RefProp::of(ty, sel));
         Some(ar.push_ref(q))
