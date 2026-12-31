@@ -239,6 +239,12 @@ pub(crate) struct StyleZero {
 }
 
 impl Plans {
+    /// Whether the document has a graph.
+    pub(crate) fn hold_a_graph(&self) -> bool {
+        (self.templates.iter())
+            .any(|t| (t.outlined.elems.iter()).any(|e| e.component_type.graph_bounds().is_some()))
+    }
+
     /// Whether the document writes setting `name` with a reference, on any
     /// element: the view reads the echo of that name of every drawn
     /// component, a copy's among them.

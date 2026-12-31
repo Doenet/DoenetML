@@ -270,6 +270,9 @@ pub(in crate::build) struct Builder<'c> {
     /// The lists with an entry that names an item a collect gathers
     /// (`gathered_row_givers`).
     pub(in crate::build) rows_waiting: Vec<Instance>,
+    /// Whether the document has a graph, so a list's rows are drawn
+    /// somewhere.
+    pub(in crate::build) graphs: bool,
     /// Bare copies of a collect, given copies of what it gathers once it
     /// is expanded: (copy, collect, scope) (CORE-REQUESTS row 97).
     pub(in crate::build) collect_copies: Vec<(CompIdx, CompIdx, ScopeId)>,
@@ -1052,6 +1055,7 @@ impl<'c> Builder<'c> {
             collects_done: false,
             waiting: Vec::new(),
             rows_waiting: Vec::new(),
+            graphs: c.plans.hold_a_graph(),
             op_scratch: Vec::new(),
             collect_copies: Vec::new(),
             sampled_copies: Vec::new(),
@@ -2921,6 +2925,7 @@ impl<'c> Builder<'c> {
                 }
                 // A copy of a list has rows of its own over its entries.
                 self.rows_of(idx, &[], &[]);
+                self.rows_placed_as(idx, referent);
                 if component_type.holds_list_points()
                     && self.components.child_count[idx.index()] == 0
                 {

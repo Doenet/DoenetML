@@ -1,6 +1,6 @@
 text alone is a list of maths, split at its commas: cells 15 · essential 0 · constant 15 · instrs 0 · components 6
 an empty entry between commas, and a reference beside text (LISTS-1.6): cells 23 · essential 0 · constant 23 · instrs 0 · components 11
-a constraint written in a list of numbers is left out, with a warning: cells 23 · essential 4 · constant 19 · instrs 0 · components 5
+a constraint written in a list of numbers is left out, with a warning: cells 27 · essential 4 · constant 23 · instrs 0 · components 5
 a module's list attribute replaced by a copy: cells 79 · essential 0 · constant 79 · instrs 0 · components 140
 a literal type names the entry type: cells 14 · essential 0 · constant 14 · instrs 0 · components 6
 points written in it make a list of points: cells 17 · essential 4 · constant 13 · instrs 0 · components 5
@@ -18,7 +18,7 @@ a type naming no list is an error, ignored: cells 12 · essential 0 · constant 
 items of more than one type are an error: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
 words written as a list of maths get a hint: cells 14 · essential 0 · constant 14 · instrs 0 · components 5
 symbols, and words in a list of texts, get none: cells 23 · essential 0 · constant 23 · instrs 0 · components 11
-tuples written as a list of maths in a graph get a hint: cells 25 · essential 4 · constant 21 · instrs 0 · components 5
+tuples written as a list of maths in a graph get a hint: cells 29 · essential 4 · constant 25 · instrs 0 · components 5
 a list of tuples is a list of maths: cells 14 · essential 0 · constant 14 · instrs 0 · components 5
 a list of components holds them as items, a group kept whole: cells 49 · essential 12 · constant 31 · instrs 6 · components 12
 a group kept whole is one item, so there is no third: cells 19 · essential 0 · constant 19 · instrs 0 · components 8

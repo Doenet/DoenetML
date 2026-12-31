@@ -47,6 +47,32 @@ impl<'c> Stamp<'c> {
             self.elem_children.insert((t, e), kids);
             self.row_givers(t, e, false);
         }
+        for i in 0..self.instances.len() {
+            let (t, e) = self.instances[i];
+            let plan = self.c.plans.templates[t.index()].plan(e);
+            if plan.extend.is_some()
+                && !self.c.plans.templates[t.index()].row(e).copy.unlinked()
+                && plan.entry_elems.is_empty()
+                && !plan.keeps_children
+                && let Some(&of) = self.extends.get(&(t, e))
+                && let Some(rows) = self.elem_children.get(&(t, e)).cloned()
+            {
+                self.rows_placed_as(Comp::Elem(t, e), &rows, of);
+            }
+        }
+    }
+
+    /// The made rows `rows` of `copy`, a copy of list `of` or an extend of
+    /// it, are drawn where `of`'s are, as the build has it (#5799).
+    pub(super) fn rows_placed_as(&mut self, copy: Comp, rows: &[Comp], of: Comp) {
+        if of == copy || self.component_type(copy).entry_row().is_none() {
+            return;
+        }
+        for (k, &row) in rows.iter().enumerate() {
+            if let Some(from) = self.row_at(of, k as u32) {
+                self.row_placed_as(copy, row, from);
+            }
+        }
     }
 
     /// What gives the rows of the lists that name an item a collect gathers
@@ -95,6 +121,7 @@ impl<'c> Stamp<'c> {
             && operands.all(|p| !c.plans.refs[p.index()].names_gathered())
         {
             self.operand_flags(t, e);
+            self.operand_anchors(t, e);
         }
         let mut last = None;
         // The place of a row among those its reference gives in a run, as
@@ -137,6 +164,12 @@ impl<'c> Stamp<'c> {
                 {
                     self.row_of_vector(Comp::Elem(t, e), row, Comp::Elem(lt, x));
                 }
+                if let (At::Comp(of), None, _) = resolved
+                    && let Some(&row) = self.elem_children[&(t, e)].get(k as usize)
+                    && let Some(x) = self.row_at(of, j)
+                {
+                    self.row_placed_as(Comp::Elem(t, e), row, x);
+                }
                 continue;
             }
             // A row a reference gives takes the style of what it names
@@ -144,9 +177,23 @@ impl<'c> Stamp<'c> {
             let Some(&row) = self.elem_children[&(t, e)].get(k as usize) else {
                 continue;
             };
-            let (At::Comp(of), None, _) = self.resolve(p, t) else {
-                continue;
+            let of = match self.resolve(p, t) {
+                (At::Comp(of), None, _) => of,
+                (At::Comp(list), Some(rp), _) => {
+                    let plan = &c.plans.refs[p.index()];
+                    if let ([entry], None, PropSel::At(PropAt::List)) =
+                        (&plan.entries[..], plan.then, rp.sel)
+                        && let Some(j) = entry.index.constant_value()
+                        && let Ok(j) = u32::try_from(j - 1)
+                        && let Some(of) = self.row_at(list, j)
+                    {
+                        self.row_placed_as(Comp::Elem(t, e), row, of);
+                    }
+                    continue;
+                }
+                _ => continue,
             };
+            self.row_placed_as(Comp::Elem(t, e), row, of);
             let ty = self.component_type(row);
             let of_ty = self.component_type(of);
             // The style its source writes, else the list's (LISTS-1.5).
@@ -167,6 +214,159 @@ impl<'c> Stamp<'c> {
                 }
             }
             self.row_of_vector(Comp::Elem(t, e), row, of);
+        }
+    }
+
+    /// Row `j` (0-based) of list `list`, as the build's.
+    fn row_at(&mut self, list: Comp, j: u32) -> Option<Comp> {
+        self.component_type(list).entry_row()?;
+        self.children(list).get(j as usize).copied()
+    }
+
+    /// Made row `row` of list `list`, a value, is drawn where
+    /// the component its entry comes from, `of`, is, and dragged as it is,
+    /// as the build has it (#5799).
+    fn row_placed_as(&mut self, list: Comp, row: Comp, of: Comp) {
+        if !self.graphs || row == of || matches!(row, Comp::Elem(..)) {
+            return;
+        }
+        let (ty, of_ty) = (self.component_type(row), self.component_type(of));
+        let list_ty = self.component_type(list);
+        let holds = [0, 1].map(|f| (ty.hold_prop(f), list_ty.hold_prop(f)));
+        for pi in ty.row_place() {
+            let Some(q) = (ty.row_place_of(of_ty, pi)).filter(|&q| self.has_port(of, q)) else {
+                continue;
+            };
+            let from = self.slot(of, q);
+            let held = holds
+                .iter()
+                .find_map(|&(at, held)| held.filter(|_| at == Some(pi)));
+            let planned = held.and_then(|h| self.planned_hold(list, h));
+            let def = match (held, planned) {
+                (Some(h), None) if self.has_port(list, h) => {
+                    let any = GraphOp::Spec(OpSpec::Vec(crate::program::VecOp::Reduce {
+                        op: crate::program::Reduction::Any,
+                        n: 2,
+                    }));
+                    Def::op(any, vec![self.slot(list, h), from])
+                }
+                (_, Some(1.0)) => Def::Const(Known::of(1.0)),
+                _ => Def::Alias(from),
+            };
+            let s = self.slot(row, pi);
+            self.set(s, def);
+        }
+        let Some(mut first) = ty.anchor_props().map(|at| self.slot(row, at[0])) else {
+            return;
+        };
+        while let Def::Alias(next) = self.g.defs[first.index()] {
+            first = next;
+        }
+        if matches!(self.g.defs[first.index()], Def::Const(_)) {
+            return;
+        }
+        // What the list holds is held in it, not in its component.
+        for (_, held) in holds {
+            let Some(held) = held else { continue };
+            let flag = match self.planned_hold(list, held) {
+                Some(1.0) => self.constant(1.0),
+                Some(_) => continue,
+                None if self.has_port(list, held) => self.slot(list, held),
+                None => continue,
+            };
+            self.entry_flags.push((row, flag, ty.spares_but_anchor()));
+        }
+    }
+
+    /// The constant flag `pi` of `list` is planned as; 0 of a copy, whose
+    /// rows are held as its source's.
+    fn planned_hold(&self, list: Comp, pi: usize) -> Option<f64> {
+        let Comp::Elem(t, e) = list else {
+            return Some(0.0);
+        };
+        match self.c.plans.templates[t.index()].plan(e).props.get(pi) {
+            Some(Source::Leaf(Leaf::Const(v))) => Some(*v),
+            _ => None,
+        }
+    }
+
+    /// The rows of list `e` of template `t`, a sort or a shuffle a graph
+    /// draws: each at the anchor of the operand its order puts there, as
+    /// the build has it (#5799).
+    fn operand_anchors(&mut self, t: TemplateId, e: ElemId) {
+        let c = self.c;
+        let list = Comp::Elem(t, e);
+        let plan = c.plans.templates[t.index()].plan(e);
+        let Some(kept) = self.component_type(list).prop_index("rowAnchors") else {
+            return;
+        };
+        if matches!(plan.props.get(kept), Some(Source::Leaf(Leaf::Const(_)))) {
+            return;
+        }
+        let Some(rows) = self.elem_children.get(&(t, e)).cloned() else {
+            return;
+        };
+        let (shape, n) = (self.shape(list), self.n_public(list));
+        let Some(i) = shape.sequence_position("componentOrder") else {
+            return;
+        };
+        let order: Vec<usize> = shape.sequence_slots(n, i).collect();
+        if rows.len() != order.len() || rows.iter().any(|r| matches!(r, Comp::Elem(..))) {
+            return;
+        }
+        let mut ops: Vec<Option<Comp>> = vec![None; rows.len()];
+        for &(k, x) in &plan.entry_elems {
+            let EntryOf::Operand(p) = x else { continue };
+            let of = match self.resolve(p, t) {
+                (At::Comp(of), None, _) => Some(of),
+                (At::Comp(of), Some(rp), _) => {
+                    let plan = &c.plans.refs[p.index()];
+                    match (&plan.entries[..], plan.then, rp.sel) {
+                        ([entry], None, PropSel::At(PropAt::List)) => (entry.index)
+                            .constant_value()
+                            .and_then(|j| u32::try_from(j - 1).ok())
+                            .and_then(|j| self.row_at(of, j)),
+                        _ => None,
+                    }
+                }
+                _ => None,
+            };
+            if let Some(op) = ops.get_mut(k as usize) {
+                *op = of;
+            }
+        }
+        let anchors: Vec<Option<[GraphNode; 2]>> = (ops.iter())
+            .map(|&of| {
+                let of = of?;
+                let ty = self.component_type(of);
+                let at = ty.anchor_props().filter(|_| !ty.is_input())?;
+                at.iter().all(|&q| self.has_port(of, q)).then_some(())?;
+                Some(at.map(|q| self.slot(of, q)))
+            })
+            .collect();
+        if anchors.iter().all(Option::is_none) {
+            return;
+        }
+        for (&row, &at) in rows.iter().zip(&order) {
+            let Some(to) = self.component_type(row).anchor_props() else {
+                return;
+            };
+            let first = self.slot(row, to[0]);
+            let kept = self.g.defs[first.index()].clone();
+            let x = self.value(t, kept);
+            let y = self.value(t, Def::VecOut(x, 1));
+            let mut items = [Vec::new(), Vec::new()];
+            for from in &anchors {
+                let from = from.unwrap_or([x, y]);
+                items[0].push(from[0]);
+                items[1].push(from[1]);
+            }
+            let index = self.slot(list, at);
+            for (pi, items) in to.into_iter().zip(items) {
+                let chosen = self.choose_over(index, &[], &items, &[], false, t);
+                let s = self.slot(row, pi);
+                self.set(s, Def::Alias(chosen));
+            }
         }
     }
 
@@ -694,6 +894,9 @@ impl<'c> Stamp<'c> {
                     }
                 } else if let Some(v) = row.point_row_default(pi) {
                     Def::Const(Known::of(v))
+                } else if self.graphs && row.anchor_props().is_some_and(|at| at.contains(&pi)) {
+                    // Of no component: at the origin, as the build's.
+                    Def::Const(Known::of(0.0))
                 } else if let Some(of) = row.made_row_prop(self.component_type(c), pi) {
                     match of {
                         crate::components::MadeRowProp::Of(lp) => Def::Alias(self.slot(c, lp)),

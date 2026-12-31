@@ -149,6 +149,9 @@ struct Planning<'a> {
     /// What each collect in a graph collects from: what is under it is
     /// drawn there, its anchor planned (#5828).
     collected_for_graphs: Vec<(TemplateId, ElemId)>,
+    /// The names a list's references end in, where a graph draws a list:
+    /// what has one is drawn there as an entry, its anchor planned (#5799).
+    listed_in_graphs: HashSet<StrId>,
     /// Whether the source has an input: where it has none, nothing reads
     /// what a reader enters, and no chain of references is followed to
     /// find one (DIAGNOSTICS-2.9).
@@ -337,6 +340,7 @@ impl<'a> Planning<'a> {
             anchor_named,
             drawn_by_reference: None,
             collected_for_graphs: Vec::new(),
+            listed_in_graphs: HashSet::default(),
             entry_flag_depth: 0,
             rd: Rows::new(rd),
             parsed,
@@ -3268,12 +3272,12 @@ impl<'a> Planning<'a> {
         if let Some(p) = extend
             && let Ok((Some(ty), _)) = self.rd.ref_target(&self.ar, t, p)
             && crate::components::containers::spreadsheet::placement::is_place(ty)
+            && let shape = self.place_text_shape(t, e, p)
+            && (shape.is_some() || self.ar.refs[p.index()].prop.is_none())
         {
             if let Some(shape) = shape {
                 return Ok(shape);
             }
-            && let shape = self.place_text_shape(t, e, p)
-            && (shape.is_some() || self.ar.refs[p.index()].prop.is_none())
             return Err(Error::Unsupported(
                 "an extend of a spreadsheet's cell by its address ($s.cellB3): reference its text instead ($s.cellB3.text)".into(),
             ));

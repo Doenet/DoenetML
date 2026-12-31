@@ -987,13 +987,6 @@ expect:
         - { level: error, marks: 'numToSelect="$n1"' }
         - { level: error, marks: 'numToSelect="$n2"' }
         - { level: error, marks: 'to="$n3"' }
-expectedFailures:
-    cells:
-        ref: "#5345"
-        reason: "no error for the one a spreadsheet's cell holds"
-        fails:
-            - 'after the load: no error at "to=\"$n3\""'
-            - 'after the load: unexpected info doenet-i0027 at "<selectPrimeNumbers to=\"$n3\"/>"'
 ```
 
 ### CHOICES-2.2: whether a selection exists may depend on the reader

@@ -788,6 +788,7 @@ impl<'c> Stamp<'c> {
                         // entries.
                         let rows = self.rows_of(Comp::Made(m), t, &[], &[]);
                         if !rows.is_empty() {
+                            self.rows_placed_as(Comp::Made(m), &rows, referent);
                             self.g.made[m as usize].children = rows;
                         } else if rt.holds_list_points() {
                             self.point_copies.push((m, referent, t));

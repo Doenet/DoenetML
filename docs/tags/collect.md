@@ -685,13 +685,6 @@ doenetML: |
     <setup><section name="x"><math anchor="(4,4)">2</math><math name="k" anchor="(5,5)">1</math><text anchor="(1,3)">a</text></section></setup>
     <graph name="g"><sort name="s">$x.k 0</sort></graph><graph name="h"><collect componentType="text" from="$x"/></graph><setup><sort name="e" extend="$s"/></setup><graph name="i">$e</graph>
 expect: { renders: { "g/math[2]": { anchor: [5, 5] }, "h/text[1]": { anchor: [1, 3] }, "i/math[2]": { anchor: [5, 5] } } }
-expectedFailures:
-    cells:
-        ref: "#5799"
-        reason: "a sort's entry given by reference has no anchor of its source"
-        fails:
-            - 'after the load: renders g/math[2]: anchor is [0,0], expected [5,5]'
-            - 'after the load: renders i/math[2]: anchor is [0,0], expected [5,5]'
 ```
 
 ```yaml case

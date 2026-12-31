@@ -2426,6 +2426,38 @@ impl ComponentType {
         settings
     }
 
+    /// The props a made row of a value (a math, a number, a text, a
+    /// boolean) takes from the component its entry comes from, whatever its
+    /// type: where it is drawn, and whether a reader drags it (LISTS-1.4).
+    /// None of a type a graph draws at no anchor.
+    pub(crate) fn row_place(self) -> Vec<usize> {
+        let Some(at) = self.anchor_props() else {
+            return Vec::new();
+        };
+        let holds = [0, 1].map(|f| self.hold_prop(f));
+        let flags = [self.prop_index("draggable")].into_iter().chain(holds);
+        at.into_iter().chain(flags.flatten()).collect()
+    }
+
+    /// The table ports a list's hold on where its made row is drawn spares:
+    /// every one but its anchor.
+    pub(crate) fn spares_but_anchor(self) -> Vec<u16> {
+        let at = self.anchor_props().unwrap_or_default();
+        (0..self.prop_defs().len())
+            .filter(|pi| !at.contains(pi))
+            .map(|pi| pi as u16)
+            .chain([crate::compile::ir::SPARES_PAST_TABLE])
+            .collect()
+    }
+
+    /// The prop of a component of type `of` that gives prop `pi` of
+    /// [`Self::row_place`]: that of the name. None of an input, which gives
+    /// a list its value and not itself (REFERENCES-1.3).
+    pub(crate) fn row_place_of(self, of: ComponentType, pi: usize) -> Option<usize> {
+        of.anchor_props().filter(|_| !of.is_input())?;
+        of.prop_index(self.prop_defs()[pi].name)
+    }
+
     /// The prop of a component of type `of`, the one a row of this type
     /// stands for, that gives setting `pi` of [`Self::row_settings`]: the
     /// same of its own type, and by name of one drawn as a point row (an

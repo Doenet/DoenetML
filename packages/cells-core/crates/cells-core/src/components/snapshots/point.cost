@@ -13,7 +13,7 @@ a constraint in a group applies: cells 31 · essential 6 · constant 19 · instr
 constrained to the lines of a repeat: cells 41 · essential 10 · constant 28 · instrs 1 · components 8
 a repeat in a constraint whose count follows a value: cells 49 · essential 13 · constant 25 · instrs 7 · components 5
 refused: a repeat of more objects than a constraint reads: cells 20 · essential 4 · constant 16 · instrs 0 · components 3
-a coordinate read from a math list's entry is its number: cells 33 · essential 7 · constant 24 · instrs 2 · components 8
+a coordinate read from a math list's entry is its number: cells 39 · essential 7 · constant 30 · instrs 2 · components 8
 a drag through a sum of two changeable values leaves that coordinate: cells 25 · essential 5 · constant 20 · instrs 0 · components 6
 numItems after xs counts the coordinates: cells 17 · essential 5 · constant 12 · instrs 0 · components 5
 a hide written as a condition follows it: cells 39 · essential 12 · constant 23 · instrs 4 · components 5
@@ -21,7 +21,7 @@ a constraint in a case applies while its case is shown: cells 36 · essential 9 
 an object written in a constraint in a case attracts while it is shown: cells 42 · essential 11 · constant 26 · instrs 3 · components 7
 a constraint's objects in a case are those of the case shown: cells 55 · essential 19 · constant 27 · instrs 5 · components 15
 constrained to the points of a repeat, the nearest of them: cells 41 · essential 9 · constant 29 · instrs 1 · components 10
-constrained to a line or the points of a repeat over a sequence: cells 67 · essential 7 · constant 50 · instrs 3 · components 35
+constrained to a line or the points of a repeat over a sequence: cells 81 · essential 7 · constant 64 · instrs 3 · components 35
 on a circle, attracted to the points of a long repeat: cells 129 · essential 39 · constant 86 · instrs 2 · components 65
 no attributes: the origin, free to drag: cells 25 · essential 6 · constant 19 · instrs 0 · components 3
 children, coords, xs, and x and y: cells 33 · essential 14 · constant 19 · instrs 0 · components 7
@@ -58,7 +58,7 @@ a named attraction reads back its attributes, and still attracts (CORE-REQUESTS 
 attracted to a point: lands on it only when near it: cells 33 · essential 8 · constant 22 · instrs 1 · components 4
 one and three coordinates: cells 37 · essential 17 · constant 20 · instrs 0 · components 8
 a graphical object's layer reads back: cells 64 · essential 28 · constant 29 · instrs 7 · components 18
-a coordinate given a list is as not written, with an error: cells 34 · essential 8 · constant 23 · instrs 3 · components 9
+a coordinate given a list is as not written, with an error: cells 38 · essential 8 · constant 27 · instrs 3 · components 9
 a point of a text reads the tuple it writes: cells 23 · essential 3 · constant 11 · instrs 9 · components 5
 a point's coordinates from a text are the math it writes: cells 84 · essential 11 · constant 37 · instrs 36 · components 11
 a point extended from a text-valued prop is refused: cells 35 · essential 5 · constant 24 · instrs 6 · components 7

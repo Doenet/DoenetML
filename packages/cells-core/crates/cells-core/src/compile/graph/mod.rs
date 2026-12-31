@@ -708,6 +708,7 @@ fn stamp_graph(c: CompiledRef<'_>, parents: bool) -> (TemplateGraph, Option<Fail
         collects_done: false,
         waiting: Vec::new(),
         rows_waiting: Vec::new(),
+        graphs: c.plans.hold_a_graph(),
         picked: Vec::new(),
         row_of: FxMap::default(),
         copy_origin: FxMap::default(),
@@ -832,6 +833,9 @@ pub(super) struct Stamp<'c> {
     /// The lists with an entry that names an item a collect gathers
     /// (`gathered_row_givers`).
     pub(super) rows_waiting: Vec<(TemplateId, ElemId)>,
+    /// Whether the document has a graph, so a list's rows are drawn
+    /// somewhere.
+    pub(super) graphs: bool,
     /// The choices whose pick a `$ref` child names (`$s` of a select): the
     /// build hides the copy with the choice, so it reads its `hide`.
     pub(super) picked: Vec<Comp>,
