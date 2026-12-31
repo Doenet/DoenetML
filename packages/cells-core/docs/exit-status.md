@@ -18,7 +18,7 @@ Stream T (tip health) replaces this file at each six-hourly re-check. Reds on th
 | 4. Students' work is safe | fail | 14 marked cases fail at a reload, none of them only there |
 | 5. No known crash from author input | fail | The nightly fuzzer on `main` failed its last 12 runs (12-20 to 12-31); its panics are with stream C4 |
 | 6. Not worse for students | pass | CI's Viewer Perf on `799033a26`: first render 0.31×, drag 0.02×, key 0.04×, Enter 0.93× |
-| The wasm's size | pass, close to its ceilings | On `03074eef2`: 10,439.2 kB raw and 2,839.6 kB brotli, 98.7% and 98.5% of the ceilings |
+| The wasm's size | pass, close to its ceilings | On `03074eef2`: 10,439.2 kB raw and 2,839.6 kB brotli, 98.7% and 98.5% of the ceilings then; since raised |
 | Long-session memory | pass | CI's Checks job, which runs the session check, is green on `799033a26` |
 | Load time against the merge base | pass | CI's perf gate on `799033a26`: within every limit |
 | Exact counts of the core's work | pass | CI's perf gate on `799033a26`; not run locally in this pass |
@@ -106,7 +106,8 @@ CI's perf gate on `799033a26` is within every limit, the exact counts included.
 ## Size, for trimming after exit
 
 On `03074eef2` the wasm is 10,439.2 kB raw and 2,839.6 kB brotli, 98.7% and 98.5% of the ceilings of 10,578.5 and
-2,884.3 kB that `8cdb5b0ff` set. It has grown by 687 kB raw since `07c918b1b` (9,752.3 kB). Commits after
+2,884.3 kB that `8cdb5b0ff` set. On `3ee8fc07b` it was 10,530.6 and 2,869.5 kB, 99.5% of both, and the maintainer agreed
+to raise them to 5% over that: 11,057.2 and 3,013.0 kB. It has grown by 687 kB raw since `07c918b1b` (9,752.3 kB). Commits after
 `03074eef2` take some off again, measured as shipped:
 
 | Commit | Raw | Brotli |
