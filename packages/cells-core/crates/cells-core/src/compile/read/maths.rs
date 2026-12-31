@@ -1705,7 +1705,16 @@ impl SourceReader<'_> {
         // The references in the entries before.
         let mut before = 0;
         for part in &parts {
-            let id = self.parse_tokens(ar, part, mt.src())?;
+            let id = match self.parse_tokens(ar, part, mt.src()) {
+                // An entry with an operand missing (`(1+, 2)`) is one the
+                // engine reads, with a blank there, in the whole.
+                Err(Error::BadMath { reason, .. })
+                    if reason == crate::compile::ir::lower::MISSING =>
+                {
+                    return Ok(ParsedMath::Expr(self.parse_math_text(ar, t, scope, mt)?));
+                }
+                parsed => parsed?,
+            };
             // A symbolic entry is read by its text, spelled as the compile
             // reads it, with the math's settings; its references that are
             // function symbols by their place in it.

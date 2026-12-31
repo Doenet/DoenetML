@@ -1053,6 +1053,7 @@ impl Engine {
         } else {
             let mut p = me::LatexToAst::new(latex_options());
             p.convert(&super::latex_input::wrap_words(latex, true, false))
+                .map(|e| super::workarounds::signs_apart(e, latex))
                 .map(|e| super::parse_opts::with_empty_sets_written(e, latex))
                 .map(me::expr::flatten)
                 .unwrap_or(Expr::Blank)
@@ -1067,7 +1068,7 @@ impl Engine {
         let text = &super::parse_opts::as_read(text);
         self.parser
             .convert(&super::workarounds::regroup_powers(text))
-            .map(super::workarounds::leaf_sign_apart)
+            .map(|e| super::workarounds::signs_apart(e, text))
             .map(|e| super::parse_opts::with_empty_sets_written(e, text))
             .map_err(|e| e.to_string())
     }
@@ -4291,7 +4292,7 @@ fn convert<L: Leaf>(t: &Tree<L>, leaves: &mut Vec<(u32, bool)>, parser: &mut Tex
             .convert(&super::workarounds::regroup_powers(
                 &super::parse_opts::as_read(text),
             ))
-            .map(super::workarounds::leaf_sign_apart)
+            .map(|e| super::workarounds::signs_apart(e, text))
             .unwrap_or(Expr::Blank),
         Tree::Cell { cell, math } => {
             let cell = cell.raw();

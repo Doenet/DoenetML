@@ -517,7 +517,9 @@ pub(super) fn plan_as(
             }
             out
         } else if any_dims {
-            ctx.coords(nodes)?
+            let coords = ctx.coords(nodes)?;
+            ctx.warn_of_missing_operand(nodes);
+            coords
         } else {
             ctx.tuple(nodes)?.into()
         };

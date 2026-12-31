@@ -1459,7 +1459,7 @@ impl<'a> SourceReader<'a> {
                 self.refuse_live_coords(ar, t, &entries)?;
                 let mut out = Vec::with_capacity(entries.len());
                 for entry in &entries {
-                    let id = self.parse_tokens(ar, entry, src)?;
+                    let id = self.parse_coord(ar, entry, src)?;
                     out.push(self.plan_coord(ar, t, id, entry));
                 }
                 Ok(Some(out))
@@ -1500,11 +1500,30 @@ impl<'a> SourceReader<'a> {
         };
         self.refuse_live_coords(ar, t, parts)?;
         let (xt, yt) = (&x[..], &y[..]);
-        let (x, y) = (
-            self.parse_tokens(ar, x, src)?,
-            self.parse_tokens(ar, y, src)?,
-        );
+        let (x, y) = (self.parse_coord(ar, x, src)?, self.parse_coord(ar, y, src)?);
         Ok([self.plan_coord(ar, t, x, xt), self.plan_coord(ar, t, y, yt)])
+    }
+
+    /// A coordinate's tokens as an expression, as [`Self::parse_tokens`]
+    /// reads them, but one with an operand missing (`(1+, 2)`) as the engine
+    /// reads it, the operand a blank (`math.display-blanks`): `(1 + ＿, 2)`.
+    fn parse_coord(&self, ar: &mut Arenas, toks: &[Token], src: MathSrc<'_>) -> Result<ExprId> {
+        match self.parse_tokens(ar, toks, src) {
+            Err(Error::BadMath { reason, .. }) if reason == crate::compile::ir::lower::MISSING => {
+                let leaves = (toks.iter())
+                    .filter_map(|tok| match tok {
+                        Token::Cell(p) => Some(*p),
+                        _ => None,
+                    })
+                    .map(|p| ar.arena.push(expr::Expr::Cell(p)))
+                    .collect();
+                let id = ar.arena.push(expr::Expr::Written(leaves));
+                ar.sym_text
+                    .insert(id, SymText::Spelled(expr::spelled(toks)));
+                Ok(id)
+            }
+            parsed => parsed,
+        }
     }
 
     /// Math text that is a point of other than two dimensions (#2989): a
@@ -1549,7 +1568,7 @@ impl<'a> SourceReader<'a> {
                 self.refuse_live_coords(ar, t, &entries)?;
                 let mut out = Vec::with_capacity(entries.len());
                 for entry in &entries {
-                    let id = self.parse_tokens(ar, entry, src)?;
+                    let id = self.parse_coord(ar, entry, src)?;
                     out.push(self.plan_coord(ar, t, id, entry));
                 }
                 Ok(Some(out))

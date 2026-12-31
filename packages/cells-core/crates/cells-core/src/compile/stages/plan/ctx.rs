@@ -5471,15 +5471,7 @@ impl<'a> PlanCtx<'_, 'a> {
         let planned = self
             .p
             .plan_condition_content(self.t, scope, nodes, compare, wiring)?;
-        // An operator written with nothing on one side (`2+ = 3`) is likely
-        // a typo: a warning at the element (#3509, DIAGNOSTICS-2.2).
-        if let Some(text) = self.dangling_text(nodes) {
-            self.warn_with(
-                crate::compile::ir::expr::MISSING_OPERAND,
-                &crate::compile::ir::expr::missing_operand(&text),
-                &[("text", text.trim().to_string())],
-            );
-        }
+        self.warn_of_missing_operand(nodes);
         Ok(planned)
     }
 
@@ -5557,6 +5549,19 @@ impl<'a> PlanCtx<'_, 'a> {
         }
         nodes.retain(|&n| n != NodeId::NONE);
         nodes
+    }
+
+    /// An operator written with nothing on one side in content `nodes`
+    /// (`2+ = 3`, `(1+, 2)`) is likely a typo: a warning at the element
+    /// (#3509, DIAGNOSTICS-2.2).
+    pub(crate) fn warn_of_missing_operand(&mut self, nodes: &[NodeId]) {
+        if let Some(text) = self.dangling_text(nodes) {
+            self.warn_with(
+                crate::compile::ir::expr::MISSING_OPERAND,
+                &crate::compile::ir::expr::missing_operand(&text),
+                &[("text", text.trim().to_string())],
+            );
+        }
     }
 
     /// The text of content `nodes`, when it has an operator written with
