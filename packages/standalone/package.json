@@ -53,9 +53,12 @@
             "files": [
                 "src/**/*.ts",
                 "src/**/*.tsx",
+                "src/**/*.css",
                 "tsconfig.json",
                 "vite.config-inline.ts",
                 "../../scripts/vite-plugins.ts",
+                "../../scripts/published-build-guard.ts",
+                "scripts/fonts-as-files-plugin.ts",
                 "package.json",
                 "../i18n/locales/**/*.ftl"
             ],
@@ -72,10 +75,14 @@
             "files": [
                 "src/**/*.ts",
                 "src/**/*.tsx",
+                "src/**/*.css",
                 "tsconfig.json",
                 "vite.config.ts",
                 "../../scripts/transform-package-json.ts",
                 "../../scripts/vite-plugins.ts",
+                "../../scripts/published-build-guard.ts",
+                "../../scripts/worker-files.ts",
+                "scripts/fonts-as-files-plugin.ts",
                 "scripts/pin-chunk-urls-plugin.ts",
                 "package.json",
                 "../i18n/locales/**/*.ftl"

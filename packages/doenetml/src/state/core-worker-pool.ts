@@ -65,7 +65,7 @@ function cellsWorkerUrl(): string {
     const url = doenetGlobalConfig.doenetCellsWorkerUrl;
     if (!url) {
         throw Error(
-            "The prototype viewer needs the cells core's worker (cells-worker.js), which this build does not provide",
+            "The viewer needs the cells core's worker (doenetml-worker/index.js), which this build does not provide",
         );
     }
     return url;

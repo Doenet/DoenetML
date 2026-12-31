@@ -2,11 +2,14 @@
  * The entry `@doenet/doenetml-legacy`'s `doenetml-external-worker.js` is the
  * counterpart of, with its names: the viewer, with its worker loaded from
  * the `doenetml-worker/` directory served beside this bundle (this
- * package's build copies `cells-worker.js` and its WASM there), not inlined
+ * package's build copies the worker and its WASM there), not inlined
  * in it. `@doenet/standalone` imports this entry and re-points the worker with
  * `setExternalCoreWorkerUrl`; see `docs/switch-plan.md`.
  */
 export * from "./index";
+// The keyboard keys protocol the viewer speaks: `@doenet/standalone` puts it
+// on the page for an iframe wrapper to read (`doenetKeyboardKeys`).
+export { KEYBOARD_KEYS_PROTOCOL } from "@doenet/virtual-keyboard";
 import { hostProvidedCellsWorkerUrl, setCellsWorkerUrl } from "./global-config";
 
 /**
@@ -19,20 +22,20 @@ import { hostProvidedCellsWorkerUrl, setCellsWorkerUrl } from "./global-config";
 export const hostProvidedWorkerUrl: boolean = hostProvidedCellsWorkerUrl;
 
 /**
- * Load the cells core's worker, `cells-worker.js`, from the directory of
- * `workerUrl` (wrapped for a cross-origin URL, `setCellsWorkerUrl`). Hosts call
- * this with the URL they give `@doenet/doenetml-legacy`'s function of the same name,
- * `…/doenetml-worker/index.js`, so only its directory counts. It leaves the
+ * Load the cells core's worker from `workerUrl`,
+ * `…/doenetml-worker/index.js` (wrapped for a cross-origin URL,
+ * `setCellsWorkerUrl`), as version 0.7's function of this name loads the
+ * JavaScript core's: the file has the same name in both. It leaves the
  * page's `doenetGlobalConfig.doenetWorkerUrl` alone: that is the JavaScript
  * core's, for a copy of `@doenet/doenetml-legacy` on the same page.
  */
 export function setExternalCoreWorkerUrl(workerUrl: string) {
-    setCellsWorkerUrl(new URL("cells-worker.js", workerUrl).href);
+    setCellsWorkerUrl(workerUrl);
 }
 
 // `workerPath` is held in a variable so Vite does not rewrite the `new URL`
 // below as a build-time asset reference.
-const workerPath = "./doenetml-worker/cells-worker.js";
+const workerPath = "./doenetml-worker/index.js";
 
 /**
  * The cells core's worker beside this bundle: or, where this module's URL has
@@ -51,7 +54,7 @@ export function workerUrlBesideBundle(
         // No hierarchical URL to resolve against.
     }
     try {
-        return new URL("/doenetml-worker/cells-worker.js", baseUri).href;
+        return new URL("/doenetml-worker/index.js", baseUri).href;
     } catch {
         return null;
     }

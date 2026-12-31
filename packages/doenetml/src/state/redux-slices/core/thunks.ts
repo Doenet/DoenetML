@@ -126,7 +126,7 @@ export function leaveErrorState(
 }
 
 /**
- * Start the document's cells core (`cells-worker.js`), wrapped in Comlink
+ * Start the document's cells core, wrapped in Comlink
  * for a nice async API, and a function that ends it: on a worker of its
  * own, or one shared with other documents (`../../core-worker-pool`). The
  * prototype viewer runs only the cells core.

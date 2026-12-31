@@ -116,7 +116,7 @@ let ownedBootstrapUrl: string | null = null;
 
 /**
  * Load the cells core's worker from `workerUrl`, for documents loaded after
- * this call. A bundle that serves `cells-worker.js` (and the
+ * this call. A bundle that serves the worker (and the
  * `cells_wasm_bg.wasm` the worker fetches from beside itself) somewhere other
  * than the page's `/doenetml-worker/` calls this, as `@doenet/standalone`
  * calls `@doenet/doenetml-legacy`'s `setExternalCoreWorkerUrl` for the JavaScript
@@ -175,12 +175,12 @@ function isSameOrigin(url: string): boolean {
 function getWorkerUrl() {
     try {
         return new URL(
-            "/doenetml-worker/cells-worker.js",
+            "/doenetml-worker/index.js",
             window?.location?.href || "https://doenet.org",
         ).href;
     } catch (e) {
         // `window.location.href` may not be a valid URL. For example, in an iframe it
         // could be `about:srcdoc`.
-        return "https://doenet.org/doenetml-worker/cells-worker.js";
+        return "https://doenet.org/doenetml-worker/index.js";
     }
 }

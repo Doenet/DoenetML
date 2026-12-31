@@ -61,6 +61,9 @@
  * loadable — is checked for every package rather than this one, by
  * `packages/i18n/scripts/check-bundle-instances.ts`.
  *
+ * It also checks that the stylesheet has the text's font
+ * (`stylesheet-fonts.mjs`).
+ *
  * The exported helpers exist so `check-bundle-size.test.mjs` can exercise the
  * decision logic without a build, against synthetic bundles and throwaway
  * budgets files; only `main()` reads the real `dist/`.
@@ -68,6 +71,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { fontFaces, fontProblems } from "./stylesheet-fonts.mjs";
 
 const PACKAGE_ROOT = path.resolve(
     path.dirname(fileURLToPath(import.meta.url)),
@@ -82,8 +86,13 @@ const DIST_DIR = path.join(PACKAGE_ROOT, "dist");
  * `@doenet/doenetml-worker` by `viteStaticCopy` in `vite.config.ts`; if that
  * destination changes, change this constant to match.
  */
-export const WASM_CORE_FILE =
-    "dist/doenetml-worker/lib_doenetml_worker_bg.wasm";
+export const WASM_CORE_FILE = "dist/doenetml-worker/cells_wasm_bg.wasm";
+
+/** Declares the faces of the text's font, Open Sans. */
+const FONTS_FILE = path.resolve(
+    PACKAGE_ROOT,
+    "../doenetml-editor/src/styles/fonts.css",
+);
 
 /** `@doenet/i18n`'s catalogs, which this bundle serves rather than carries. */
 const I18N_ROOT = path.resolve(PACKAGE_ROOT, "..", "i18n");
@@ -419,11 +428,9 @@ export function servedCatalogProblems(sourceLocales, emittedLocales) {
  * Every emitted script under `dist/`, keyed by its path relative to the
  * package root (matching the keys in `bundle-budgets.json`).
  *
- * Deliberately limited to scripts. Source maps (`*.js.map`) embed the very
- * blob they map, so counting them would report the core twice for a correct
- * build, and `dist/style.css` legitimately carries a ~1 MB base64 run of its
- * own (an inlined SVG webfont) that the blob heuristic cannot tell apart from
- * wasm. Only a script can actually execute a duplicated Rust core.
+ * And `dist/style.css`, for its size only. Source maps (`*.js.map`) embed the
+ * very blob they map, so counting them would report a core twice for a correct
+ * build, and only a script can execute a duplicated one.
  *
  * @param probes `[locale, probe]` pairs, from {@link collectCatalogProbes}.
  */
@@ -462,6 +469,18 @@ function collectEmittedScripts(probes) {
             mathCores: binaries.bareWasmBlobs,
             otherBlobs: binaries.otherBlobs,
             inlinedCatalogs: catalogsInScript(contents, probes),
+        });
+    }
+    const stylesheet = path.join(DIST_DIR, "style.css");
+    if (scripts.size > 0 && fs.existsSync(stylesheet)) {
+        scripts.set("dist/style.css", {
+            size: fs.statSync(stylesheet).size,
+            wasmUris: 0,
+            bigBlobs: 0,
+            doenetCores: 0,
+            mathCores: 0,
+            otherBlobs: 0,
+            inlinedCatalogs: [],
         });
     }
     return scripts;
@@ -763,6 +782,20 @@ function main() {
             ...servedCatalogProblems(
                 collectSourceLocales(),
                 collectEmittedLocales(),
+            ),
+        );
+    }
+
+    const stylesheet = path.join(DIST_DIR, "style.css");
+    if (fs.existsSync(stylesheet)) {
+        const wanted = fontFaces(fs.readFileSync(FONTS_FILE, "utf8"));
+        if (wanted.length === 0)
+            problems.push(`${FONTS_FILE} declares no font`);
+        problems.push(
+            ...fontProblems(
+                fs.readFileSync(stylesheet, "utf8"),
+                wanted,
+                (file) => fs.existsSync(path.join(DIST_DIR, file)),
             ),
         );
     }

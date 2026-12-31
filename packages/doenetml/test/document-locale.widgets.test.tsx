@@ -85,7 +85,7 @@ beforeAll(async () => {
     );
     (globalThis as any).Worker = InProcessWorker;
     (globalThis as any).close = () => {};
-    doenetGlobalConfig.doenetCellsWorkerUrl = "cells-worker.js";
+    doenetGlobalConfig.doenetCellsWorkerUrl = "index.js";
 });
 
 afterAll(() => {

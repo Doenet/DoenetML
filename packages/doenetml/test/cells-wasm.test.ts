@@ -115,7 +115,7 @@ describe("the page's compiled cells wasm", () => {
 describe("where the page finds the cells wasm", () => {
     it("is beside a worker URL that has a place", () => {
         doenetGlobalConfig.doenetCellsWorkerUrl =
-            "https://host.example/doenetml-worker/cells-worker.js";
+            "https://host.example/doenetml-worker/index.js";
         expect(doenetGlobalConfig.doenetCellsWasmUrl).toBe(
             "https://host.example/doenetml-worker/cells_wasm_bg.wasm",
         );
@@ -142,7 +142,7 @@ describe("where the page finds the cells wasm", () => {
 
     it("is the real URL behind a cross-origin worker's bootstrap", () => {
         setCellsWorkerUrl(
-            "https://cdn.example/npm/@doenet/standalone@0.8.0/doenetml-worker/cells-worker.js",
+            "https://cdn.example/npm/@doenet/standalone@0.8.0/doenetml-worker/index.js",
         );
         expect(doenetGlobalConfig.doenetCellsWorkerUrl).toMatch(/^blob:/);
         expect(doenetGlobalConfig.doenetCellsWasmUrl).toBe(
@@ -153,7 +153,7 @@ describe("where the page finds the cells wasm", () => {
     it("is known to another copy of the package on the page", async () => {
         const wasmUrl =
             "https://cdn.example/npm/@doenet/doenetml@0.8.0/doenetml-worker/cells_wasm_bg.wasm";
-        setCellsWorkerUrl(new URL("cells-worker.js", wasmUrl).href);
+        setCellsWorkerUrl(new URL("index.js", wasmUrl).href);
         vi.resetModules();
         const second = await import("../src/global-config");
         expect(second.recordCellsWasmUrl).not.toBe(recordCellsWasmUrl);

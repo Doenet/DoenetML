@@ -25,8 +25,6 @@
     "scripts": {
         "dev": "wireit",
         "build": "wireit",
-        "build:standalone": "wireit",
-        "check:size": "node scripts/check-standalone-size.mjs",
         "preview": "vite preview",
         "test": "vitest",
         "test:prop-audit": "PROP_AUDIT=1 vitest run --project prop-audit",
@@ -34,39 +32,6 @@
         "publish": "npm run build && node ../../.github/scripts/npm-publish-with-retry.mjs dist"
     },
     "wireit": {
-        "build:standalone": {
-            "command": "vite build -c vite.standalone.config.ts",
-            "files": [
-                "src/**/*.ts",
-                "src/**/*.tsx",
-                "src/**/*.css",
-                "standalone/**/*.ts",
-                "standalone/**/*.tsx",
-                "standalone/**/*.css",
-                "../standalone/src/resize-watcher.ts",
-                "postcss.config.js",
-                "tailwind.config.js",
-                "vite.standalone.config.ts",
-                "package.json",
-                "../../scripts/vite-plugins.ts"
-            ],
-            "output": [
-                "dist-standalone/**"
-            ],
-            "dependencies": [
-                "../doenetml-worker:build",
-                "../doenetml-to-pretext:build",
-                "../parser:build",
-                "../codemirror:build",
-                "../math:build",
-                "../ui-components:build",
-                "../doenetml-editor:build",
-                "../lsp-tools:build",
-                "../utils:build",
-                "../virtual-keyboard:build",
-                "../i18n:build"
-            ]
-        },
         "build": {
             "command": "vite build",
             "files": [
@@ -77,12 +42,14 @@
                 "vite.config.ts",
                 "postcss.config.js",
                 "tailwind.config.js",
-                "standalone/modern-fonts.ts",
+                "scripts/modern-fonts.ts",
                 "README.npm.md",
                 "package.json",
                 "../../scripts/check-declarations.ts",
                 "../../scripts/transform-package-json.ts",
-                "../../scripts/vite-plugins.ts"
+                "../../scripts/vite-plugins.ts",
+                "../../scripts/published-build-guard.ts",
+                "../../scripts/worker-files.ts"
             ],
             "output": [
                 "dist/**/*.js",

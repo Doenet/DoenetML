@@ -13,29 +13,10 @@ const MIME: Record<string, string> = {
 };
 
 /**
- * `rel` in the first of `roots` that has it as a file, kept inside that root;
- * `null` if none does.
- */
-function workerFile(rel: string, roots: string[]): string | null {
-    for (const root of roots) {
-        const file = path.join(root, rel);
-        if (
-            file.startsWith(root + path.sep) &&
-            fs.existsSync(file) &&
-            !fs.statSync(file).isDirectory()
-        ) {
-            return file;
-        }
-    }
-    return null;
-}
-
-/**
  * Dev-server plugin that serves the externalized core worker at
- * `/doenetml-worker/*`, and the cells core's worker beside it
- * (`cells-worker.js` and `cells_wasm_bg.wasm`, from
- * `@doenet/doenetml-worker`'s `dist-cells/`), as a bundle built on the
- * prototype viewer ships them.
+ * `/doenetml-worker/*`, as `@doenet/standalone` ships it: `index.js` is
+ * `@doenet/doenetml-worker`'s `dist-cells/cells-worker.js`, with
+ * `cells_wasm_bg.wasm` beside it.
  *
  * The `@doenet/standalone` bundle no longer embeds the core worker — it loads
  * it from a URL. Both the dev harness (`src/test-main.tsx`) and the Cypress
@@ -48,7 +29,6 @@ function workerFile(rel: string, roots: string[]): string | null {
  * served next to the bundle and resolved relative to the bundle URL.
  */
 export function serveDoenetmlWorkerPlugin(): Plugin {
-    const workerDist = path.resolve(HERE, "../doenetml-worker/dist");
     const cellsDist = path.resolve(HERE, "../doenetml-worker/dist-cells");
     return {
         name: "serve-doenetml-worker",
@@ -57,58 +37,23 @@ export function serveDoenetmlWorkerPlugin(): Plugin {
                 const rel = (req.url ?? "")
                     .replace(/[?#].*$/, "")
                     .replace(/^\/+/, "");
-                const file = workerFile(rel || "index.js", [
-                    workerDist,
+                const file = path.join(
                     cellsDist,
-                ]);
-                if (file === null) return next();
+                    rel === "" || rel === "index.js" ? "cells-worker.js" : rel,
+                );
+                if (
+                    !file.startsWith(cellsDist + path.sep) ||
+                    !fs.existsSync(file) ||
+                    fs.statSync(file).isDirectory()
+                ) {
+                    return next();
+                }
                 res.setHeader(
                     "content-type",
                     MIME[path.extname(file)] ?? "application/octet-stream",
                 );
                 fs.createReadStream(file).pipe(res);
             });
-        },
-    };
-}
-
-/**
- * Dev-server plugin that serves the prototype viewer's standalone bundle
- * (`@doenet/doenetml`'s `dist-standalone/`, built by its
- * `build:standalone`) at `/prototype-standalone/*`, with the cells core's
- * worker beside it, as a host serves it: the component specs load it as
- * `standaloneUrl` (`DoenetViewer.prototypeBundle.cy.tsx`).
- */
-export function servePrototypeStandalonePlugin(): Plugin {
-    const bundleDist = path.resolve(
-        HERE,
-        "../doenetml/dist-standalone",
-    );
-    const mime: Record<string, string> = { ...MIME, ".css": "text/css" };
-    return {
-        name: "serve-prototype-standalone",
-        configureServer(server) {
-            server.middlewares.use(
-                "/prototype-standalone",
-                (req, res, next) => {
-                    const rel = (req.url ?? "")
-                        .replace(/[?#].*$/, "")
-                        .replace(/^\/+/, "");
-                    const file = path.join(bundleDist, rel);
-                    if (
-                        !file.startsWith(bundleDist) ||
-                        !fs.existsSync(file) ||
-                        fs.statSync(file).isDirectory()
-                    ) {
-                        return next();
-                    }
-                    res.setHeader(
-                        "content-type",
-                        mime[path.extname(file)] ?? "application/octet-stream",
-                    );
-                    fs.createReadStream(file).pipe(res);
-                },
-            );
         },
     };
 }

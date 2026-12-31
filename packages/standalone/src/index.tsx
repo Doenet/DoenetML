@@ -26,8 +26,10 @@ import {
     setLocaleLoaders,
     setExternalCoreWorkerUrl,
     hostProvidedWorkerUrl,
+    KEYBOARD_KEYS_PROTOCOL,
 } from "@doenet/doenetml/doenetml-external-worker.js";
 import "@doenet/doenetml/style.css";
+import "./keyboard-tray.css";
 import "./pretext-compat.css";
 import { pinPackageVersion } from "./pinPackageVersion";
 import { installFirstCopyGlobal } from "./installFirstCopyGlobal";
@@ -166,7 +168,7 @@ if (localeCatalogsBase) {
 // `/doenetml-worker/index.js` — are then already the right answer.
 //
 // Also skipped when the host chose the worker URL itself
-// (`hostProvidedWorkerUrl`): a `doenetGlobalConfig.doenetWorkerUrl` written
+// (`hostProvidedWorkerUrl`): a `doenetGlobalConfig.doenetCellsWorkerUrl` written
 // before this chunk evaluated — which, in the code-split build, includes a
 // script `onload` handler, since `load` fires while the facade awaits this
 // chunk — is an explicit deployment choice the pin must not override.
@@ -546,11 +548,20 @@ function kebobCaseToCamelCase(str: string) {
 // release's worker, and no queued call is stranded on a copy whose chunk
 // fails to load.
 const globalTarget = window as unknown as Record<string, unknown>;
-installFirstCopyGlobal(
-    globalTarget,
-    "renderDoenetViewerToContainer",
-    renderDoenetViewerToContainer,
-);
+if (
+    installFirstCopyGlobal(
+        globalTarget,
+        "renderDoenetViewerToContainer",
+        renderDoenetViewerToContainer,
+    )
+) {
+    // The keyboard keys protocol of the viewer the page now draws with:
+    // embedded by `@doenet/doenetml-iframe`, it tells the embedding page's
+    // tray whether its document wants the keys (`IframeKeysMessage` in
+    // `@doenet/virtual-keyboard`), so that page loads MathJax for them only
+    // when they are needed.
+    globalTarget.doenetKeyboardKeys = KEYBOARD_KEYS_PROTOCOL;
+}
 installFirstCopyGlobal(
     globalTarget,
     "renderDoenetEditorToContainer",

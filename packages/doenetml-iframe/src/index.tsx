@@ -755,7 +755,6 @@ export function DoenetViewer({
                     viewerId: id,
                     coreId: String(data.coreId),
                     standaloneUrl: standaloneUrlRef.current,
-                    workerFile: data.workerFile,
                     port: event.ports[0],
                 });
                 return;

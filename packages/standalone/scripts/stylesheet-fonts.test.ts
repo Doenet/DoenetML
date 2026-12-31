@@ -1,10 +1,10 @@
 /**
  * The check of the standalone bundle's fonts that CI runs on the built
- * stylesheet (`scripts/check-standalone-size.mjs`): it fails on a stylesheet
+ * stylesheet (`check-bundle-size.mjs`): it fails on a stylesheet
  * that leaves out a face of the text's font, or names a file that isn't there.
  */
 import { describe, expect, it } from "vitest";
-import { fontFaces, fontProblems } from "../scripts/check-standalone-size.mjs";
+import { fontFaces, fontProblems } from "./stylesheet-fonts.mjs";
 
 const wanted = fontFaces(`
 @font-face {

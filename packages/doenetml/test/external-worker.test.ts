@@ -27,7 +27,7 @@ describe("the external-worker entry's worker URL", () => {
                 "https://host.example/page.html",
             ),
         ).toBe(
-            "https://cdn.example/npm/@doenet/doenetml@0.8.0/doenetml-worker/cells-worker.js",
+            "https://cdn.example/npm/@doenet/doenetml@0.8.0/doenetml-worker/index.js",
         );
     });
 
@@ -38,7 +38,7 @@ describe("the external-worker entry's worker URL", () => {
                 "blob:https://host.example/1234-5678",
                 "https://host.example/docs/page.html",
             ),
-        ).toBe("https://host.example/doenetml-worker/cells-worker.js");
+        ).toBe("https://host.example/doenetml-worker/index.js");
     });
 
     it("is null when neither resolves", () => {
@@ -54,7 +54,7 @@ describe("setExternalCoreWorkerUrl", () => {
         const directory = new URL("/0.8/doenetml-worker/", self.location.href);
         setExternalCoreWorkerUrl(new URL("index.js", directory).href);
         expect(doenetGlobalConfig.doenetCellsWorkerUrl).toBe(
-            new URL("cells-worker.js", directory).href,
+            new URL("index.js", directory).href,
         );
         expect(doenetGlobalConfig.doenetCellsWasmUrl).toBe(
             new URL("cells_wasm_bg.wasm", directory).href,

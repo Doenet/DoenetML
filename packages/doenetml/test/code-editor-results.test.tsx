@@ -119,7 +119,7 @@ beforeAll(async () => {
     // The worker's own `terminate` ends with `close()`, which here would
     // close the test's window.
     (globalThis as any).close = () => {};
-    doenetGlobalConfig.doenetCellsWorkerUrl = "cells-worker.js";
+    doenetGlobalConfig.doenetCellsWorkerUrl = "index.js";
     (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
     // The panel pair watches its width, which jsdom has no observer of.
     (globalThis as any).ResizeObserver ??= class {

@@ -8,8 +8,7 @@
  * The two are drawn from separate packages, and each copy of such a module has
  * its own state: a second one compiles, and draws, and then the keyboard types
  * nowhere, or the editor's controls stay in English. `@doenet/i18n` also has
- * a check of its own (`npm run check:i18n-instances`), over each package's
- * `dist/`, which the prototype's standalone bundle is not in.
+ * a check of its own (`npm run check:i18n-instances`).
  *
  * Copies are counted by a string that survives minifying, over all the chunks
  * of one bundle together, since two copies can sit in two chunks.
@@ -22,7 +21,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 /**
  * Each module, and a string its source holds once. `legacyOnly` marks those
- * the prototype has its own version of, so its bundle need not hold them.
+ * of the legacy viewer, on the JavaScript core: no other bundle may hold them.
  */
 const MODULES = [
     {
@@ -39,9 +38,9 @@ const MODULES = [
     },
     {
         name: "global-config",
-        source: "packages/doenetml-legacy/src/global-config.ts",
+        source: "packages/doenetml/src/global-config.ts",
+        // Also in the new viewer's own `global-config.ts`.
         marker: "https://doenet.org/doenetml-worker/index.js",
-        legacyOnly: true,
     },
     {
         name: "the editor's language contexts (utils/i18n)",
@@ -73,7 +72,17 @@ const MODULES = [
 
 /** Each bundle: the scripts one page loads together. */
 const BUNDLES = [
-    { name: "doenetml", dir: "packages/doenetml-legacy/dist" },
+    {
+        name: "doenetml-legacy",
+        dir: "packages/doenetml-legacy/dist",
+        legacy: true,
+    },
+    {
+        name: "doenetml",
+        dir: "packages/doenetml/dist",
+        // The single-file variant is a bundle of its own.
+        only: (file) => file !== "doenetml-inline-worker.js",
+    },
     {
         name: "standalone",
         dir: "packages/standalone/dist",
@@ -84,11 +93,6 @@ const BUNDLES = [
         name: "standalone (inline)",
         dir: "packages/standalone/dist",
         only: (file) => file === "doenet-standalone-inline.js",
-    },
-    {
-        name: "the prototype's standalone",
-        dir: "packages/doenetml/dist-standalone",
-        prototype: true,
     },
 ];
 
@@ -103,7 +107,7 @@ for (const { name, source, marker } of MODULES) {
     }
 }
 
-for (const { name: bundle, dir, only = () => true, prototype } of BUNDLES) {
+for (const { name: bundle, dir, only = () => true, legacy } of BUNDLES) {
     const files = existsSync(join(root, dir))
         ? readdirSync(join(root, dir), { recursive: true }).filter(
               (file) =>
@@ -127,10 +131,10 @@ for (const { name: bundle, dir, only = () => true, prototype } of BUNDLES) {
         const found = texts.flatMap(([file, text]) =>
             Array(text.split(marker).length - 1).fill(file),
         );
-        const enough = found.length === 1 || (prototype && legacyOnly);
-        if (!enough || found.length > 1) {
+        const wanted = legacyOnly && !legacy ? 0 : 1;
+        if (found.length !== wanted) {
             problems.push(
-                `${bundle} holds ${found.length} copies of ${name}, not 1${found.length ? `: ${found.join(", ")}` : ""}`,
+                `${bundle} holds ${found.length} copies of ${name}, not ${wanted}${found.length ? `: ${found.join(", ")}` : ""}`,
             );
         }
     }

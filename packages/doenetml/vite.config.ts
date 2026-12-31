@@ -6,7 +6,7 @@ import * as path from "node:path";
 import * as fs from "node:fs/promises";
 import { visualizer } from "rollup-plugin-visualizer";
 import postcssConfig from "./postcss.config.js";
-import { modernFonts } from "./standalone/modern-fonts";
+import { modernFonts } from "./scripts/modern-fonts";
 import { version } from "./package.json";
 import { createRequire } from "module";
 import { checkDeclarations } from "../../scripts/check-declarations";
@@ -15,6 +15,11 @@ import {
     ignoreWireitCachesPlugin,
     suppressLogPlugin,
 } from "../../scripts/vite-plugins";
+import {
+    lazyModulesStayLazyPlugin,
+    noJsCorePlugin,
+} from "../../scripts/published-build-guard";
+import { cellsWorkerTargets } from "../../scripts/worker-files";
 const require = createRequire(import.meta.url);
 
 // These are the dependencies that will not be bundled into the library: a page
@@ -55,6 +60,7 @@ const BUNDLED_TYPES = [
     "@doenet/parser",
     "@doenet/static-assets",
     "@doenet/utils",
+    "@doenet/virtual-keyboard",
     "@types/unist",
     "@codemirror/autocomplete",
     "@codemirror/state",
@@ -113,33 +119,11 @@ export default defineConfig({
     plugins: [
         ignoreWireitCachesPlugin(),
         react(),
-        // Pre-create doenetml-worker/ before viteStaticCopy's closeBundle hook runs.
-        // Node's fs.cp for a directory calls mkdirAsync(dest) WITHOUT {recursive:true},
-        // so if the parent doesn't exist it races against sibling file copies that would
-        // have created it. Running mkdir here (in writeBundle, before closeBundle) breaks
-        // the race.
-        {
-            name: "pre-create-doenetml-worker-dir",
-            apply: "build",
-            async writeBundle(opts) {
-                await fs.mkdir(
-                    path.join(opts.dir ?? "dist", "doenetml-worker"),
-                    { recursive: true },
-                );
-            },
-        },
         viteStaticCopy({
             targets: [
-                {
-                    // The cells core's worker and WASM. Not the JavaScript
-                    // core's, which `@doenet/doenetml-worker`'s own `dist/`
-                    // holds: nothing here runs it.
-                    src: path.join(
-                        require.resolve("@doenet/doenetml-worker/dist-cells/cells-worker.js"),
-                        "../*",
-                    ),
-                    dest: "doenetml-worker/",
-                },
+                // The cells core's worker and WASM, which
+                // `doenetml-external-worker` loads from beside itself.
+                ...cellsWorkerTargets(),
                 {
                     src: "package.json",
                     dest: "./",
@@ -193,6 +177,15 @@ export default defineConfig({
         visualizer() as PluginOption,
         fontsBesideStylesheetPlugin(),
         suppressLogPlugin(),
+        noJsCorePlugin(),
+        // A page draws nothing before these entries have loaded.
+        lazyModulesStayLazyPlugin({
+            entries: ["index", "doenetml-external-worker"],
+            within: "src",
+            // The viewer itself, which a code editor's results draw: imported
+            // lazily to break the import cycle with it.
+            allowed: ["src/DoenetML.tsx"],
+        }),
     ],
     css: {
         postcss: { plugins: [...postcssConfig.plugins, modernFonts()] },

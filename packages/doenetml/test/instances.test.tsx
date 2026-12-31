@@ -7,7 +7,7 @@
  *
  * The page's `Worker` is replaced by one that runs the cells core on this
  * thread, behind a `MessageChannel`, so `DoenetML` starts it as it would
- * the real `cells-worker.js`.
+ * the real `index.js`.
  */
 // Render as in a browser, so inputs are fields (`renderingOnServer`).
 vi.hoisted(() => {
@@ -84,7 +84,7 @@ beforeAll(async () => {
     // The worker's own `terminate` ends with `close()`, which here would
     // close the test's window.
     (globalThis as any).close = () => {};
-    doenetGlobalConfig.doenetCellsWorkerUrl = "cells-worker.js";
+    doenetGlobalConfig.doenetCellsWorkerUrl = "index.js";
     (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 });
 

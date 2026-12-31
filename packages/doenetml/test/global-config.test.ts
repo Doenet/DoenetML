@@ -35,7 +35,7 @@ describe("prototype global-config", () => {
             await importGlobalConfig();
         expect(hostProvidedCellsWorkerUrl).toBe(false);
         expect(doenetGlobalConfig.doenetCellsWorkerUrl).toMatch(
-            /\/doenetml-worker\/cells-worker\.js$/,
+            /\/doenetml-worker\/index\.js$/,
         );
         expect(
             (globalThis as any).doenetGlobalConfig.doenetCellsWorkerUrl,
@@ -44,7 +44,7 @@ describe("prototype global-config", () => {
 
     it("adopts an existing object and keeps a host's cells worker URL", async () => {
         const existing: Record<string, unknown> = {
-            doenetCellsWorkerUrl: "https://example.org/w/cells-worker.js",
+            doenetCellsWorkerUrl: "https://example.org/w/index.js",
             coreBootMaxAttempts: 1,
         };
         const { doenetGlobalConfig, hostProvidedCellsWorkerUrl } =
@@ -52,7 +52,7 @@ describe("prototype global-config", () => {
         expect((globalThis as any).doenetGlobalConfig).toBe(existing);
         expect(hostProvidedCellsWorkerUrl).toBe(true);
         expect(doenetGlobalConfig.doenetCellsWorkerUrl).toBe(
-            "https://example.org/w/cells-worker.js",
+            "https://example.org/w/index.js",
         );
         expect(existing.coreBootMaxAttempts).toBe(1);
     });
@@ -62,16 +62,14 @@ describe("prototype global-config", () => {
         // host's choice and would skip resolving its own.
         const existing: Record<string, unknown> = {};
         const { setCellsWorkerUrl } = await importGlobalConfig(existing);
-        setCellsWorkerUrl(
-            new URL("/pinned/cells-worker.js", self.location.href).href,
-        );
+        setCellsWorkerUrl(new URL("/pinned/index.js", self.location.href).href);
         expect("doenetWorkerUrl" in existing).toBe(false);
     });
 
     it("setCellsWorkerUrl uses a same-origin URL directly", async () => {
         const { doenetGlobalConfig, setCellsWorkerUrl } =
             await importGlobalConfig();
-        const url = new URL("/pinned/cells-worker.js", self.location.href).href;
+        const url = new URL("/pinned/index.js", self.location.href).href;
         setCellsWorkerUrl(url);
         expect(doenetGlobalConfig.doenetCellsWorkerUrl).toBe(url);
     });
@@ -90,7 +88,7 @@ describe("prototype global-config", () => {
             .spyOn(URL, "revokeObjectURL")
             .mockImplementation(() => {});
         try {
-            const url = "https://cdn.example.net/x@1.0.0/cells-worker.js";
+            const url = "https://cdn.example.net/x@1.0.0/index.js";
             setCellsWorkerUrl(url);
             expect(doenetGlobalConfig.doenetCellsWorkerUrl).toBe(
                 "blob:bootstrap-1",
@@ -101,9 +99,7 @@ describe("prototype global-config", () => {
             );
             expect(text).toContain(`importScripts(${JSON.stringify(url)})`);
             // A second call revokes the first bootstrap.
-            setCellsWorkerUrl(
-                "https://cdn.example.net/x@1.0.1/cells-worker.js",
-            );
+            setCellsWorkerUrl("https://cdn.example.net/x@1.0.1/index.js");
             expect(revoke).toHaveBeenCalledWith("blob:bootstrap-1");
         } finally {
             create.mockRestore();
