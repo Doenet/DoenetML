@@ -246,6 +246,33 @@ fn a_matchings_items_have_opaque_ids() {
     );
 }
 
+/// A matching or a card sort with no name is named by an id that is the same
+/// on every load, whatever the host's entropy, as its `submitted` event says
+/// it (SAVING-2.5, #3349); what it holds still has opaque ids.
+#[test]
+fn an_unnamed_matching_has_the_same_id_on_every_load() {
+    let doc = load(
+        r#"<matching><match><premise><p>one</p></premise><response>uno</response></match></matching>
+<cardSort><pile><card><p>a1</p></card></pile><card>c</card></cardSort>
+<repeatForSequence name="r" length="2"><matching><match><premise>x</premise><response>y</response></match></matching></repeatForSequence>"#,
+    )
+    .unwrap();
+    let ids = |salt: u64, tag: &str| {
+        let mut view = View::with_salt(&doc, DisplayFlags::default(), HashMap::new(), salt);
+        html_ids_of(&view.tree(&doc), tag)
+    };
+    for tag in ["matching", "cardSort"] {
+        assert_eq!(ids(1, tag), ids(2, tag), "{tag}");
+        assert!(
+            ids(1, tag).iter().all(|id| !id.starts_with("_oid_")),
+            "{tag}"
+        );
+    }
+    let items = ids(1, "p");
+    assert!(items.iter().all(|id| id.starts_with("_oid_")), "{items:?}");
+    assert_ne!(items, ids(2, "p"));
+}
+
 /// A copy `$g` of a graph goes to its source (CORE-REQUESTS row 85): its
 /// graph carries the `$g` written, and its point the original point.
 #[test]
