@@ -298,7 +298,24 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         .iter()
         .take(3)
         .enumerate()
-        .map(|(i, p)| Wire::point(p, attr::through, i))
+        .map(|(i, p)| {
+            // A coordinate written as a letter keeps its math
+            // (circle.point-not-a-point): no request moves it, so one on
+            // the circle made from it lands nowhere, a warning at an input
+            // bound to it (#5299).
+            let mut xy = Wire::point(p, attr::through, i);
+            if let GivenPoint::Tuple(coords) = p
+                && coords
+                    .iter()
+                    .any(|c| matches!(c, Source::Flow(Flow::Symbol(_))))
+            {
+                for (j, c) in coords.iter().enumerate() {
+                    let held = wiring.hidden(c.clone());
+                    xy[j] = Wire::computed(OpSpec::Shown, vec![held]);
+                }
+            }
+            xy
+        })
         .collect();
     // Coordinate `j` of through point `k` (0-based): a port of the list.
     let tps: Vec<[Port; 2]> = wiring.items().collect();

@@ -816,11 +816,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0027 at "<circle name=\"c\" through=\"(a,b) (c,d)\"/>"'
             - 'after step 1 (typeMath): unexpected warning doenet-w0035 at "<circle name=\"c\" through=\"(a,b) (c,d)\"/>"'
             - 'after step 2 (typeMath): unexpected warning doenet-w0035 at "<circle name=\"c\" through=\"(a,b) (c,d)\"/>"'
-    cells:
-        ref: "#5299"
-        reason: "no warning at the input"
-        fails:
-            - 'no warning at "<mathInput name=\"mi\">$c.radius</mathInput>"'
 ```
 
 ```yaml case
