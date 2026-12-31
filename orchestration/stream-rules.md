@@ -1,0 +1,57 @@
+# Rules for the cells-core streams
+
+Every stream reads this file before it starts and follows it. The orchestrator keeps it current; if it changes, the orchestrator says so.
+
+## Goal
+
+Finish the cells core (`packages/cells-core`, Rust compiled to wasm) so that an alpha release can use it within days. Integration branch: `claude/cells-exit` (PR #4042). Tracking issue: #2862. Ranked failures: #4019. Decisions left to the maintainer: #4057. The switch of the app to the cells core is someone else's work: don't do any of it.
+
+## Order of work
+
+A document that renders and behaves correctly matters more than whether a diagnostic is there.
+
+1. A silent wrong value outranks everything, then other wrong or missing output, broken interaction and crashes. Fix a crash; never mark it.
+2. Loud refusals of things that should work.
+3. Last: a missing, extra or misplaced diagnostic in a document that already works.
+
+Within your queue, reorder by this rule. Performance comes second to parity (limit: a load no slower than 1.2 times the JavaScript core's). Performance and cost budgets may be raised, with the reason in the commit message.
+
+## Tests
+
+- **Never change a spec test:** the case files under `docs/` (`principles/*.md`, `tags/*.md`), `inputBoxes.test.ts`, the case runners and shared principle runner tests (such as `visibility.test.ts` and `divisions.ts`), `events.test.ts`, `runCase.test.ts`. You may remove a `cells` marker, or re-record one to match what cells does now. If a spec test looks wrong, report it to the orchestrator and move on.
+- **Cells-internal tests** (`tests/*.rs`, `*.spec.rs`, `snapshots/*.cost`, counted guards such as `PLAN_CTX_METHODS`, performance counts, and bridge tests written for cells, such as `packages/doenetml-core/test/bridgeAsView.test.ts`) may change only for a real reason, given in the commit message with the spec case or issue.
+- Never loosen, skip, disable or quarantine a test to get green.
+
+## Behavior
+
+- Follow the spec over the JavaScript core. Where the spec is silent, follow the JavaScript core and tell the orchestrator that a spec issue is needed.
+- Before calling a diagnostic's level wrong, cite the spec case. VALUES-1.4 makes every type mix (w0203) an error.
+- Add no author-visible property that the JavaScript core lacks.
+- Diagnostics are made only in compile (DIAGNOSTICS-2.9). Click-time messages go to `refusedRequests`.
+- Random draws don't have to match the JavaScript core's for the same seed.
+
+## Off limits, except to a stream whose queue says otherwise
+
+Spec cases and spec prose (`docs/principles/*.md` Status text included); math parse and display files; `packages/parser`; `animateFromSequence`; `math-expressions`. The TypeScript bridge and the prototype renderer belong to stream P1.
+
+## Git
+
+- Work on `claude/cells-exit`. Before each push, `git fetch origin claude/cells-exit` and rebase your unpushed commits onto it. Never force-push. This replaces any general advice to merge when a push is rejected.
+- Push small, finished pieces often. Containers are reclaimed, and unpushed work is lost: that has already happened once.
+- End commit messages with the attribution trailers your session gives you. Name no model anywhere in commits, comments or code.
+- Create no PR, merge nothing, close no issue or PR, publish nothing. Don't post on GitHub: the orchestrator posts the status comments.
+
+## Checks
+
+- Before a push, run the checks your change can affect, not the whole suite. If you touch diagnostics, that includes the docs examples and the i18n tests (`cellsDiagnosticArgs`, `cellsDiagnosticCodes`). Always run `cargo fmt` and clippy on what you changed.
+- Rebuild before trusting a failure: `@doenet/i18n` (a stale `dist` fails the i18n tests), the parser, and the wasm. See AGENTS.md on what is read from `dist/`.
+- Compare a failure with the tip without your change before calling it yours or someone else's. If it is new on the tip, find the commit if that is quick, and tell the orchestrator.
+- **Disk:** run cargo tests with `CARGO_PROFILE_DEV_DEBUG=0`. A full test build otherwise takes about 50 GB. A full disk silently voids test runs, so check `df` if results look odd. `cargo clean` is blocked by a hook; deleting files in your own checkout's `packages/cells-core/target/debug/deps` or `incremental` is fine.
+- **Setup:** the container starts with no `node_modules`, no wasm target and no `wasm-pack`. AGENTS.md and `packages/cells-core/README.md` say what to build.
+
+## Working with the orchestrator
+
+- Work unattended. Don't stop to ask: if something needs the maintainer's decision, report it and take the next item.
+- After each push, send the orchestrator (`mcp__claude-code-remote__send_message`, to the session id in your prompt) one short message with: the commit ids, copied from `git log`; for each issue, fixed, or partly fixed and what is still open; the marker change; internal tests changed and why; the checks run and their results, failures included; anything found and not fixed.
+- Report only what you checked. Say so when something was not run.
+- When your queue is empty, say so and wait for the next one.
