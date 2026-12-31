@@ -797,10 +797,13 @@ impl Dast {
     /// `.`, each with its indices (`l[0]`, `r[$i].x`), for messages.
     pub fn macro_written(&self, n: NodeId) -> String {
         let mut out = String::new();
+        // Without the response `write_answer_values` names after it.
+        let written = self.macro_path(n).len() - usize::from(self.is_answer_value(n));
         for (k, (&name, part)) in self
             .macro_path(n)
             .iter()
             .zip(self.macro_parts(n))
+            .take(written)
             .enumerate()
         {
             if k > 0 {

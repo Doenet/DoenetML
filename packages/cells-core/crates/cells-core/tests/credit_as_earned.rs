@@ -117,3 +117,22 @@ fn an_award_in_another_scope_is_copied() {
         assert_eq!(submitted(&source, &[("mi", "11")], &["a"]), "0", "{source}");
     }
 }
+
+/// A choice answer named by a path, or an extend of one, is the choice
+/// submitted, as one named alone is (ANSWERS-1.2, #5928).
+#[test]
+fn a_choice_answer_by_a_path_is_the_choice_submitted() {
+    let choices = r#"<choice credit="1">red</choice><choice>blue</choice>"#;
+    let source = format!(
+        r#"<section name="s"><answer name="a"><choiceInput name="ci">{choices}</choiceInput></answer></section>
+        <answer name="b" extend="$s.a"/>
+        <p name="p">$s.a, <boolean>$s.a = <text>red</text></boolean>, $b</p>"#
+    );
+    let mut doc = load(&source).unwrap();
+    assert_eq!(text(&doc, "p"), "\u{ff3f}, false, \u{ff3f}");
+    let ci = doc.resolve_path("s.ci").unwrap();
+    doc.act(ci, "updateSelectedIndices", &[1.0]);
+    let a = doc.resolve_path("s.a").unwrap();
+    doc.submit(a);
+    assert_eq!(text(&doc, "p"), "red, true, red");
+}

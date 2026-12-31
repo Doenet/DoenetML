@@ -955,13 +955,6 @@ steps:
     - { do: submit, name: s.a, expect: { showsOf: [{ name: p, shows: "red, red, true" }] } }
     - { do: choose, name: "r[1].a", text: red, expect: {} }
     - { do: submit, name: "r[1].a", expect: { showsOf: [{ name: q, shows: "red, red, true" }] } }
-expectedFailures:
-    cells:
-        ref: "#5928"
-        reason: "read by a path, a choice answer is its credit"
-        fails:
-            - 'after step 2 (submit): p shows'
-            - 'after step 4 (submit): q shows'
 ```
 
 ```yaml case
