@@ -58,11 +58,6 @@ expectedFailures:
         reason: "each is 0"
         fails:
             - 'after the load: shows'
-    cells:
-        ref: "#1862"
-        reason: "each is 0"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case

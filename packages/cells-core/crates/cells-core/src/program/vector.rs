@@ -1517,9 +1517,8 @@ impl Statistic {
         }
         let sum = || xs.iter().fold(0.0, |a, &c| a + c);
         let variance = |xs: &[f64]| {
-            if xs.len() == 1 {
-                return 0.0;
-            }
+            // A sample's, which one value has none of (`variance.sample`,
+            // #1862): NaN, as `<variance>`'s is.
             let mean = xs.iter().fold(0.0, |a, &c| a + c) / xs.len() as f64;
             let squares = xs.iter().fold(0.0, |a, &c| a + (c - mean) * (c - mean));
             squares / (xs.len() - 1) as f64
