@@ -348,13 +348,6 @@ steps:
     - { do: setBoolean, name: on, value: true, expect: { renders: { t: { clickable: true } } } }
     - { do: click, name: t, expect: { references: [{ ref: $n, value: 1 }] } }
     - { do: setBoolean, name: on, value: false, expect: { renders: { t: { clickable: false } }, references: [{ ref: $n, value: 1 }] } }
-expectedFailures:
-    cells:
-        ref: "#5809"
-        reason: "it is drawn as one to click throughout"
-        fails:
-            - 'after the load: renders t: clickable'
-            - 'after step 3 (setBoolean): renders t: clickable'
 ```
 
 ```yaml case

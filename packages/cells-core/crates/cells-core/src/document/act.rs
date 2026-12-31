@@ -1568,7 +1568,8 @@ impl Document {
     /// attribute it does not ignore (`triggerWhenObjectsClicked`, unless it
     /// has a `triggerWhen` or sits in a `<triggerSet>`), as the current
     /// core's `clickTarget` says; a fixed component is no click target
-    /// (INHERITANCE-1.1).
+    /// (INHERITANCE-1.1), nor one only an action in content not shown
+    /// names (ACTIONS-1.1, #5809).
     pub fn click_target(&self, comp: CompIdx) -> bool {
         if self.is_fixed(comp) {
             return false;
@@ -1578,6 +1579,7 @@ impl Document {
         self.components.links.iter().any(|&(c, attr, named)| {
             (named == comp || refers.contains(&named))
                 && pressed.contains(&c)
+                && self.shown(c)
                 && matches!(
                     self.component_type(c).def().attributes[attr as usize].kind,
                     AttrKind::After(Event::Click)

@@ -66,3 +66,21 @@ fn a_text_waited_on_for_a_click_is_a_click_target() {
     assert!(!doc.click_target(c(&doc, "u")));
     assert!(!doc.click_target(c(&doc, "v")));
 }
+
+/// A text only an action in content not shown waits on a click of is no
+/// click target until that content shows, and none again once it is
+/// hidden (ACTIONS-1.1, #5809).
+#[test]
+fn a_text_an_action_not_shown_waits_on_is_no_click_target() {
+    let mut doc = load(
+        r#"<booleanInput name="on"/><p><text name="t">a</text></p><number name="n">0</number>
+           <conditionalContent condition="$on"><updateValue target="$n" newValue="$n+1" triggerWhenObjectsClicked="$t"/></conditionalContent>"#,
+    )
+    .unwrap();
+    let t = doc.resolve_path("t").unwrap();
+    assert!(!doc.click_target(t));
+    common::set(&mut doc, "on", "value", 1.0);
+    assert!(doc.click_target(t));
+    common::set(&mut doc, "on", "value", 0.0);
+    assert!(!doc.click_target(t));
+}
