@@ -14,7 +14,8 @@ shows as its marker.
 
 **Statement.** The footnotes of a document are numbered 1, 2, 3, … in the order written, each
 drawn as its number in brackets, `[1]`, where it is written; its content is shown when the reader
-asks for it, which no step does yet, so no case checks it. `$f.text` is its content's text.
+asks for it, which no step does yet, so no case checks it. `$f.text` is its content's text. A
+footnote in a `<setup>` takes no number (PROPERTIES-2.4).
 
 ```yaml case
 name: footnotes are numbered in order, and drawn as their markers

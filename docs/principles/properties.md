@@ -1722,6 +1722,173 @@ expectedFailures:
             - 'unexpected error doenet-e0106 at "$h.v.doenetML"'
 ```
 
+### PROPERTIES-2.4: what is in a `<setup>` takes no number
+
+**Rule.** Whatever is numbered (a section, a titled block, a table, a figure, an equation or a display's row,
+a footnote) is numbered as if what is in a `<setup>` weren't there, however deep it is in it: in a
+`<select>`, a `<repeat>` or a section. So the first table shown is Table 1, whatever tables a `<setup>` holds.
+What is made from it elsewhere, by a reference, an `extend` or a `copy`, is numbered where it is shown, as
+any other.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<setup><men name="a">x</men></setup><men name="z">y</men><p>$z.equationTag</p>` | shows `1` in the paragraph |
+| `<men hide>x</men><men name="z">y</men><p>$z.equationTag</p>` | shows `2` in the paragraph: hidden, not in a `<setup>` |
+
+**Exceptions.** None. Something hidden isn't in a `<setup>`: it keeps its number, so that the numbers don't shift as
+content is hidden or shown (INHERITANCE-1.12). What the original in a `<setup>` gives for its own number
+(`$t.tableEnumeration`) is left open.
+
+**Why.** What a `<setup>` holds is never shown where it is written, so a number it took would be one the
+reader finds missing: tables numbered 2, 4, 6.
+
+**Related.** PROPERTIES-1.4, PROPERTIES-2.2, INHERITANCE-1.12.
+
+**Status.** Known violations: #5914 (both cores: a table, a figure, a numbered equation and a footnote in a
+`<setup>` are counted).
+
+**Cases.**
+
+```yaml case
+name: a table in a setup takes no number, and a reference to it is numbered where it is shown
+doenetML: |
+    <setup><table name="t"><title>D</title><tabular><row><cell>1</cell></row></tabular></table></setup><div name="d">$t</div>
+    <table name="z"><title>D</title><tabular><row><cell>1</cell></row></tabular></table>
+    <p name="q">$z.tableEnumeration</p>
+expect: { showsOf: [{ name: q, shows: "2" }] }
+expectedFailures:
+    js:
+        ref: "#5914"
+        reason: "the table in the setup is counted"
+        fails: ["after the load: q"]
+    cells:
+        ref: "#5914"
+        reason: "the table in the setup is counted"
+        fails: ["after the load: q"]
+```
+
+```yaml case
+name: a figure in a setup takes no number
+doenetML: |
+    <setup><figure><caption>a</caption></figure></setup>
+    <figure name="z"><caption>b</caption></figure>
+    <p name="q">$z.figureEnumeration</p>
+expect: { showsOf: [{ name: q, shows: "1" }] }
+expectedFailures:
+    js:
+        ref: "#5914"
+        reason: "the figure in the setup is counted"
+        fails: ["after the load: q"]
+    cells:
+        ref: "#5914"
+        reason: "the figure in the setup is counted"
+        fails: ["after the load: q"]
+```
+
+```yaml case
+name: a men in a setup takes no number
+doenetML: |
+    <setup><men>x</men></setup><men name="z">y</men>
+    <p name="q">$z.equationTag</p>
+expect: { showsOf: [{ name: q, shows: "1" }] }
+expectedFailures:
+    js:
+        ref: "#5914"
+        reason: "the equation in the setup is counted"
+        fails: ["after the load: q"]
+    cells:
+        ref: "#5914"
+        reason: "the equation in the setup is counted"
+        fails: ["after the load: q"]
+```
+
+```yaml case
+name: the numbered rows of an mdn and of an md in a setup take no numbers
+doenetML: |
+    <setup><mdn><mrow>a</mrow><mrow>b</mrow></mdn><md><mrow number>c</mrow></md></setup><men name="z">y</men>
+    <p name="q">$z.equationTag</p>
+expect: { showsOf: [{ name: q, shows: "1" }] }
+expectedFailures:
+    js:
+        ref: "#5914"
+        reason: "the three rows in the setup are counted"
+        fails: ["after the load: q"]
+    cells:
+        ref: "#5914"
+        reason: "the three rows in the setup are counted"
+        fails: ["after the load: q"]
+```
+
+```yaml case
+name: a footnote in a setup takes no number
+doenetML: |
+    <setup><footnote>a</footnote></setup><p>b<footnote name="z">c</footnote></p>
+    <p name="q">$z.footnoteTag</p>
+expect: { showsOf: [{ name: q, shows: "1" }] }
+expectedFailures:
+    js:
+        ref: "#5914"
+        reason: "the footnote in the setup is counted"
+        fails: ["after the load: q"]
+    cells:
+        ref: "#5914"
+        reason: "the footnote in the setup is counted"
+        fails: ["after the load: q"]
+```
+
+```yaml case
+name: a section and a titled block in a setup take no numbers
+doenetML: |
+    <setup><section><p>a</p></section><problem><p>b</p></problem></setup><section name="s"/><problem name="r"/>
+    <p name="q">$s.sectionNumber $r.sectionNumber</p>
+expect: { showsOf: [{ name: q, shows: "1 1" }] }
+```
+
+```yaml case
+name: a table in a select, a repeat or a section in a setup takes no number
+doenetML: |
+    <setup><select><option><table><title>D</title><tabular><row><cell>1</cell></row></tabular></table></option></select><repeatForSequence length="2"><table><title>D</title><tabular><row><cell>1</cell></row></tabular></table></repeatForSequence><section><table><title>D</title><tabular><row><cell>1</cell></row></tabular></table></section></setup>
+    <table name="z"><title>D</title><tabular><row><cell>1</cell></row></tabular></table>
+    <p name="q">$z.tableEnumeration</p>
+expect: { showsOf: [{ name: q, shows: "1" }] }
+expectedFailures:
+    js:
+        ref: "#5914"
+        reason: "the four tables in the setup are counted"
+        fails: ["after the load: q"]
+    cells:
+        ref: "#5914"
+        reason: "the four tables in the setup are counted"
+        fails: ["after the load: q"]
+```
+
+```yaml case
+name: a table in a setup within a section takes no number
+doenetML: |
+    <section><setup><table><title>D</title><tabular><row><cell>1</cell></row></tabular></table></setup><table name="z"><title>D</title><tabular><row><cell>1</cell></row></tabular></table></section>
+    <p name="q">$z.tableEnumeration</p>
+expect: { showsOf: [{ name: q, shows: "1" }] }
+expectedFailures:
+    js:
+        ref: "#5914"
+        reason: "the table in the setup is counted"
+        fails: ["after the load: q"]
+    cells:
+        ref: "#5914"
+        reason: "the table in the setup is counted"
+        fails: ["after the load: q"]
+```
+
+```yaml case
+name: a hidden table, figure, equation and footnote keep their numbers
+doenetML: |
+    <table hide><title>D</title><tabular><row><cell>1</cell></row></tabular></table><figure hide><caption>a</caption></figure><table name="t"><title>D</title><tabular><row><cell>1</cell></row></tabular></table>
+    <men hide>x</men><men name="e">y</men><p><footnote hide>a</footnote><footnote name="f">b</footnote></p>
+    <p name="q">$t.tableEnumeration $e.equationTag $f.footnoteTag</p>
+expect: { showsOf: [{ name: q, shows: "3 2 2" }] }
+```
+
 ## Tier 3
 
 - **What a property keeps is declared property by property** in the JavaScript core, by two
