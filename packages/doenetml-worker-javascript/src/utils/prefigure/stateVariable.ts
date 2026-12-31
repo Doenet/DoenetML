@@ -43,6 +43,7 @@ const CURVE_DESCENDANT_CONFIG = {
         "selectedStyle",
         "label",
         "labelHasLatex",
+        "labelWrittenAt",
         "hidden",
     ],
     variablesOptional: true,

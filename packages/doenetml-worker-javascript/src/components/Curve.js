@@ -11,7 +11,10 @@ import {
     returnNumberDisplayAttributes,
     returnNumberDisplayStateVariableDefinitions,
 } from "../utils/numberDisplay";
-import { returnWrapNonLabelsDescriptionsSugarFunction } from "../utils/label";
+import {
+    returnLabelWrittenAtStateVariableDefinition,
+    returnWrapNonLabelsDescriptionsSugarFunction,
+} from "../utils/label";
 import { evaluateToNumber, toNumberOrNaN } from "../utils/math";
 import { arrayKeysInFirstWriteOrder } from "../utils/firstWriteOrder";
 
@@ -354,6 +357,7 @@ export default class Curve extends GraphicalComponent {
         Object.assign(
             stateVariableDefinitions,
             returnNumberDisplayStateVariableDefinitions(),
+            returnLabelWrittenAtStateVariableDefinition(),
         );
 
         Object.assign(

@@ -6171,22 +6171,6 @@ expect:
     diagnostics:
         - { level: warning, marks: "<label>f</label>" }
         - { level: warning, marks: "<label>h</label>" }
-expectedFailures:
-    js:
-        ref: "#5666"
-        reason: "the warnings are at the curve and the function"
-        fails:
-            - 'after the load: no warning at "<label>f</label>"'
-            - 'after the load: no warning at "<label>h</label>"'
-            - 'after the load: unexpected warning doenet-w0086 at "<curve><function>x^2</function><label>f</label></curve>"'
-            - 'after the load: unexpected warning doenet-w0086 at "<function>x<label>h</label></function>"'
-    cells:
-        ref: "#5666"
-        reason: "one warning, at the curve"
-        fails:
-            - 'after the load: no warning at "<label>f</label>"'
-            - 'after the load: no warning at "<label>h</label>"'
-            - 'after the load: unexpected warning doenet-w0086 at "<curve><function>x^2</function><label>f</label></curve>"'
 ```
 
 ### graph.prefigure-fields: PreFigure draws a field's marks and arrows where they are, along its function

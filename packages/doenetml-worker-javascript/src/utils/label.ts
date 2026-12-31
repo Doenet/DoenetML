@@ -292,6 +292,43 @@ export function returnRenderOnlyLabelChildDefinitions() {
 }
 
 // TODO: lots of work if want to convert state variable definitions to Typescript
+/**
+ * `labelWrittenAt`: where what gives a component its label is written, its
+ * last `<label>` or else its `labelIsName`, for a warning about the label;
+ * null for a label from elsewhere. It isn't sent to renderers, and only a
+ * graph drawn with PreFigure asks for it (`doenet-w0086`).
+ */
+export function returnLabelWrittenAtStateVariableDefinition() {
+    return {
+        labelWrittenAt: {
+            returnDependencies: () => ({
+                labelChildren: {
+                    dependencyType: "child",
+                    childGroups: ["labels"],
+                    dontRecurseToShadows: true,
+                },
+                labelIsName: {
+                    dependencyType: "attributeComponent",
+                    attributeName: "labelIsName",
+                    dontRecurseToShadows: true,
+                },
+            }),
+            definition({
+                dependencyValues,
+            }: {
+                dependencyValues: Record<string, any>;
+            }) {
+                const giver =
+                    dependencyValues.labelChildren.at(-1) ??
+                    dependencyValues.labelIsName;
+                return {
+                    setValue: { labelWrittenAt: giver?.position ?? null },
+                };
+            },
+        },
+    };
+}
+
 export function returnLabelStateVariableDefinitions({
     getLabelFromParentIfSugared = false,
 }: { getLabelFromParentIfSugared?: boolean } = {}) {

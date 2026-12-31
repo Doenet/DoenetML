@@ -4094,7 +4094,10 @@ mod tests {
         // constant or another selection's pick (#5347).
         // `info_listing`: the variables a derivative leaves out, where a
         // reader names them (#4859).
-        const PLAN_CTX_METHODS: usize = 407;
+        // `child_subject` and `warn_at_child_about`: a curve's label that
+        // PreFigure leaves out is a warning at the `<label>`, named by the
+        // curve (#5666).
+        const PLAN_CTX_METHODS: usize = 409;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

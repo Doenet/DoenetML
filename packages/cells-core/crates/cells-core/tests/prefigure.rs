@@ -229,6 +229,89 @@ fn a_field_prefigure_cannot_follow_is_a_warning_at_it() {
     );
 }
 
+/// A field's opacity, its own or a style definition's, and a vector
+/// field's `normalize` where the axes' scales differ: a warning at each
+/// attribute, or at the field for a definition's (#5699). None for the
+/// opacity of a style no one writes, or for scales a reference decides.
+#[test]
+fn a_fields_opacity_and_normalize_are_warnings_at_them() {
+    let at = |graph: &str, field: &str| -> Vec<(String, Option<String>)> {
+        coded(&format!(
+            r#"<setup><styleDefinition styleNumber="7" lineOpacity="0.3"/></setup><number name="n">3</number><graph renderer="prefigure" decorative {graph}>{field}</graph>"#
+        ))
+        .into_iter()
+        .map(|(c, a, _)| (c, a))
+        .collect()
+    };
+    let opacity = |a: Option<&str>| vec![("doenet-w0280".to_string(), a.map(str::to_string))];
+    assert_eq!(
+        at("", r#"<slopeField lineOpacity="0.5">x</slopeField>"#),
+        opacity(Some("lineOpacity"))
+    );
+    assert_eq!(
+        at("", r#"<vectorField styleNumber="7">(1,x)</vectorField>"#),
+        opacity(None)
+    );
+    for field in [
+        "<slopeField>x</slopeField>",
+        r#"<slopeField styleNumber="2">x</slopeField>"#,
+        r#"<slopeField lineOpacity="1">x</slopeField>"#,
+    ] {
+        assert_eq!(at("", field), [], "{field}");
+    }
+    let normalized = "<vectorField normalize>(1,x)</vectorField>";
+    for (graph, warned) in [
+        ("", false),
+        (r#"yMin="-5" yMax="5""#, true),
+        (r#"yMin="-5" yMax="5" aspectRatio="2""#, false),
+        (r#"yMin="-5" yMax="5" identicalAxisScales"#, false),
+        (r#"aspectRatio="2""#, true),
+        (r#"yMax="$n""#, false),
+    ] {
+        let want = vec![("doenet-w0174".to_string(), Some("normalize".to_string()))];
+        assert_eq!(
+            at(graph, normalized),
+            if warned { want } else { vec![] },
+            "{graph}"
+        );
+    }
+}
+
+/// A curve's label is a warning at its `<label>`, a function's drawn on its
+/// own too (#5666); one of a function a curve draws, or hidden, none.
+#[test]
+fn a_label_prefigure_omits_is_a_warning_at_it() {
+    let doc = load(
+        r#"<graph renderer="prefigure" decorative>
+  <curve name="c"><function>x^2</function><label name="a">f</label></curve>
+  <function>x<label name="b">h</label></function>
+  <curve><function>x<label>not drawn anyway</label></function></curve>
+  <function>2x<label hide>h</label></function>
+  <function name="g" labelIsName>3x</function>
+</graph>"#,
+    )
+    .unwrap();
+    let got: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "doenet-w0086")
+        .map(|d| {
+            (
+                d.attribute.as_deref(),
+                &d.message[..d.message.find(':').unwrap()],
+            )
+        })
+        .collect();
+    assert_eq!(
+        got,
+        [
+            (None, "<curve> (c)"),
+            (None, "<function>"),
+            (Some("labelIsName"), "<function> (g)"),
+        ]
+    );
+}
+
 /// What a chart writes that PreFigure, which draws every chart, doesn't
 /// use: a warning at each attribute, or at the chart for a pie's axis name.
 #[test]

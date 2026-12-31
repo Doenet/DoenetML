@@ -9851,6 +9851,17 @@ impl<'a> PlanCtx<'_, 'a> {
         message: impl Fn(&str) -> String,
         more: &[(&'static str, String)],
     ) -> Warned {
+        let node = self.p.rd.owned_row(self.t, self.e, child.0).node;
+        let subject = self.child_subject(child);
+        let args = [("subject", subject.clone())]
+            .into_iter()
+            .chain(more.iter().cloned())
+            .collect();
+        self.p.ar.warn_with(node, code, &message(&subject), args)
+    }
+
+    /// The element's child `child` as a message names it: `<curve> (c)`.
+    pub(crate) fn child_subject(&self, child: &Inner) -> String {
         let row = self.p.rd.owned_row(self.t, self.e, child.0);
         let (node, ty) = (row.node, row.component_type);
         let rd = &self.p.rd;
@@ -9861,15 +9872,23 @@ impl<'a> PlanCtx<'_, 'a> {
                     .and_then(|a| rd.attr_text(a))
             })
             .flatten();
-        let subject = match name {
+        match name {
             Some(n) => format!("<{}> ({})", ty.tag(), n.trim()),
             None => format!("<{}>", ty.tag()),
-        };
-        let args = [("subject", subject.clone())]
-            .into_iter()
-            .chain(more.iter().cloned())
-            .collect();
-        self.p.ar.warn_with(node, code, &message(&subject), args)
+        }
+    }
+
+    /// [`Self::warn_at_child`], with a message that names something else (a
+    /// curve's label PreFigure doesn't draw, named by its curve).
+    pub(crate) fn warn_at_child_about(
+        &mut self,
+        child: &Inner,
+        code: &'static str,
+        message: &str,
+        args: &[(&'static str, String)],
+    ) -> Warned {
+        let node = self.p.rd.owned_row(self.t, self.e, child.0).node;
+        self.p.ar.warn_with(node, code, message, args.to_vec())
     }
 
     /// [`Self::warn_at_attribute`], about attribute `attr` of the

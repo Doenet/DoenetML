@@ -1430,7 +1430,7 @@ export function convertCurveToPrefigure(args: ConverterArgs): string | null {
         labelHasLatex: sv.labelHasLatex,
         diagnostics: args.diagnostics,
         warningPrefix: args.warningPrefix,
-        warningPosition: args.warningPosition,
+        warningPosition: sv.labelWrittenAt ?? args.warningPosition,
     });
 
     if (sv.curveType === "function") {

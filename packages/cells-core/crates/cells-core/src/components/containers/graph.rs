@@ -900,22 +900,55 @@ fn prefigure_warnings(ctx: &mut PlanCtx<'_, '_>) {
         if flag(ctx, &r.inner, "hide") {
             continue;
         }
-        match tag {
-            // A curve's label, written or its name, isn't drawn.
-            "curve"
-                if ctx
+        // A curve's label, a function's drawn as one among them, isn't
+        // drawn: a warning at the `<label>`, else at the attribute that
+        // makes its name one (#5666).
+        let curve = match tag {
+            "curve" => true,
+            "function" | "piecewiseFunction" | "derivative" => r
+                .within
+                .is_none_or(|w| !HOLDS_FUNCTIONS.contains(&reached[w - 1].ty.tag())),
+            _ => false,
+        };
+        if curve {
+            let omitted = |subject: &str| {
+                format!(
+                    "{subject}: labels are not supported on converted curve elements; label omitted."
+                )
+            };
+            if let Some(label) = held(i).rfind(|c| c.ty.tag() == "label") {
+                if !flag(ctx, &label.inner, "hide") {
+                    let subject = ctx.child_subject(&r.inner);
+                    ctx.warn_at_child_about(
+                        &label.inner,
+                        "doenet-w0086",
+                        &omitted(&subject),
+                        &[("subject", subject.clone())],
+                    );
+                }
+            } else {
+                let named = flag(ctx, &r.inner, "labelIsName")
+                    && ctx.child_written_attr_text(&r.inner, "name").is_some();
+                let written = ctx
                     .child_written_attr_text(&r.inner, "label")
-                    .is_some_and(|t| !t.trim().is_empty())
-                    || held(i).any(|c| c.ty.tag() == "label")
-                    || (flag(ctx, &r.inner, "labelIsName")
-                        && ctx.child_written_attr_text(&r.inner, "name").is_some()) =>
-            {
-                ctx.warn_at_child(&r.inner, "doenet-w0086", |subject| {
-                    format!(
-                        "{subject}: labels are not supported on converted curve elements; label omitted."
-                    )
-                }, &[]);
+                    .is_some_and(|t| !t.trim().is_empty());
+                if let Some(attr) = match (written, named) {
+                    (true, _) => Some("label"),
+                    (_, true) => Some("labelIsName"),
+                    _ => None,
+                } {
+                    let subject = ctx.child_subject(&r.inner);
+                    ctx.warn_at_child_attribute(
+                        &r.inner,
+                        attr,
+                        "doenet-w0086",
+                        &omitted(&subject),
+                        &[("subject", subject.clone())],
+                    );
+                }
             }
+        }
+        match tag {
             // A region drawn with its functions flipped, or between
             // functions given by points, isn't drawn.
             "regionBetweenCurves" if flag(ctx, &r.inner, "flipFunctions") => {
@@ -987,6 +1020,18 @@ fn prefigure_warnings(ctx: &mut PlanCtx<'_, '_>) {
     }
     annotation_warnings(ctx, &reached, &flag);
 }
+
+/// What draws the functions in it itself, so that none is a curve of its
+/// own.
+const HOLDS_FUNCTIONS: &[&str] = &[
+    "curve",
+    "regionBetweenCurves",
+    "slopeField",
+    "vectorField",
+    "function",
+    "piecewiseFunction",
+    "derivative",
+];
 
 /// The attributes of a `<function>` [`formula_feature`] reads: its
 /// variables, then those that make it no formula.
