@@ -562,7 +562,8 @@ impl<'a> PlanCtx<'_, 'a> {
             if written("hide") {
                 return true;
             }
-            let Some(x) = row.extend else {
+            let list = || (self.p.rd.held_copy(t, k)).or_else(|| self.p.rd.linked_list(t, k));
+            let Some(x) = row.extend.or_else(list) else {
                 return written("extend");
             };
             let plan = &self.p.ar.refs[x.index()];
@@ -8424,6 +8425,12 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.rd.held_copy(self.t, self.e)
     }
 
+    /// The list over a value the element extends, or is in an extended
+    /// container (COPIES-1.1, #5602): it is over that one's.
+    pub(crate) fn linked_list(&self) -> Option<RefId> {
+        self.p.rd.linked_list(self.t, self.e)
+    }
+
     /// The text pieces written in list `p` names, when what it writes is
     /// text alone: a `copy` of it is that DoenetML written again
     /// (COPIES-1.1), whatever a write has made of it since, also where the
@@ -8434,11 +8441,7 @@ impl<'a> PlanCtx<'_, 'a> {
         if self.elem().copy != crate::dast::CopyKind::Copy {
             return None;
         }
-        let plan = &self.p.ar.refs[p.index()];
-        if plan.prop.is_some() || !plan.entries.is_empty() {
-            return None;
-        }
-        let (rt, re) = self.p.rd.static_target(&self.p.ar, self.t, p)?;
+        let (rt, re) = self.list_as_written(p)?;
         let row = self.p.rd.own_row(rt, re);
         let d = self.p.rd.dast;
         if row.extend.is_some()
@@ -8458,6 +8461,37 @@ impl<'a> PlanCtx<'_, 'a> {
             .iter()
             .all(|x| matches!(x, ListPiece::Text(_)))
             .then_some(pieces)
+    }
+
+    /// The list `p` names as a whole: of one a copied or an extended
+    /// container holds, the one that is of (#5602).
+    fn list_as_written(&self, p: RefId) -> Option<(TemplateId, ElemId)> {
+        let plan = &self.p.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let rd = &self.p.rd;
+        let (mut rt, mut re) = rd.static_target(&self.p.ar, self.t, p)?;
+        for _ in 0..64 {
+            let row = rd.own_row(rt, re);
+            if row.node != NodeId::NONE {
+                break;
+            }
+            let Some(q) = rd.held_copy(rt, re).or_else(|| rd.linked_list(rt, re)) else {
+                break;
+            };
+            (rt, re) = rd.static_target(&self.p.ar, rt, q)?;
+        }
+        Some((rt, re))
+    }
+
+    /// The `maxNumber` the list `p` names writes, a number, which a copy
+    /// of it has too (COPIES-1.1).
+    pub(crate) fn copied_max_number(&self, p: RefId) -> Option<f64> {
+        let (rt, re) = self.list_as_written(p)?;
+        let node = self.p.rd.own_row(rt, re).node;
+        let a = (self.p.rd.dast).attr_peek((node != NodeId::NONE).then_some(node)?, "maxNumber")?;
+        self.p.rd.attr_text(a)?.trim().parse().ok()
     }
 
     /// A prop of the element whose prop the element extends

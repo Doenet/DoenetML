@@ -1412,12 +1412,15 @@ impl Planning<'_> {
         // One inside an extend has its original's, as the extend has its
         // source's; one inside a copy is planned as its original is.
         let made = row.cloned || node == NodeId::NONE;
-        if (made && (copy.unlinked() || !row.cloned))
+        // One over the value of a list, that is it or a copy of it, has no
+        // `extend` left to read it by (#5602).
+        let list = (self.rd.held_copy(t, e)).or_else(|| self.rd.linked_list(t, e));
+        if (made && (copy.unlinked() || !row.cloned) && list.is_none())
             || (node != NodeId::NONE && d.attr_peek(node, "hide").is_some())
         {
             return;
         }
-        let (Some(p), Some(pi)) = (row.extend, component_type.prop_index("hide")) else {
+        let (Some(p), Some(pi)) = (row.extend.or(list), component_type.prop_index("hide")) else {
             return;
         };
         let plan = &self.ar.refs[p.index()];
@@ -1431,7 +1434,7 @@ impl Planning<'_> {
             };
         // An extend is hidden as its referent is: the view reads it there,
         // and `$x.hide` and `$x.hidden` here.
-        if !copy.unlinked() && !self.hide_named && !self.hidden_named {
+        if !copy.unlinked() && !self.hide_named && !self.hidden_named && list.is_none() {
             return;
         }
         // A type that plans its own `hide` (a point's) takes what its source

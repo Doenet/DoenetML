@@ -3902,7 +3902,10 @@ mod tests {
         // `word_of_text` and `word_of_boolean`: a math's setting read from a
         // reference and an answer's or a condition's `simplifyOnCompare`
         // are read by one rule (ATTRIBUTES-1.4, #5713).
-        const PLAN_CTX_METHODS: usize = 388;
+        // `linked_list` and `copied_max_number`: a list written whole in a
+        // container made with `extend` or `copy` is its source's list, or a
+        // copy of it, and shows as its source's settings say (#5602).
+        const PLAN_CTX_METHODS: usize = 390;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

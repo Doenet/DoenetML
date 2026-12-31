@@ -5126,14 +5126,6 @@ expect:
     showsOf: [{ name: m.g, shows: "a" }, { name: m2.g, shows: "a" }]
 steps:
     - { do: click, name: m2.add, expect: { showsOf: [{ name: m.g, shows: "a 1, 2" }, { name: m2.g, shows: "a 1, 2" }] } }
-expectedFailures:
-    cells:
-        ref: "#5602"
-        reason: "the extend is refused"
-        fails:
-            - "after the load: showsOf m2.g: it does not resolve (notFound)"
-            - 'after the load: unexpected error cells-uncopyable-type at "<module name=\"m2\" extend=\"$m\"/>'
-            - 'after step 1 (click): Error: "m2.add" does not resolve: notFound'
 ```
 
 ```yaml case

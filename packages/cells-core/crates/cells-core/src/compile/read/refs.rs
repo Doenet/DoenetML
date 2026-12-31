@@ -10860,6 +10860,12 @@ impl<'a> SourceReader<'a> {
         self.settled.held_copies.get(&(t, e)).copied()
     }
 
+    /// The list element `e` of template `t` extends, or is in an extended
+    /// container, when outlining settled it as a list over that one's value.
+    pub(in crate::compile) fn linked_list(&self, t: TemplateId, e: ElemId) -> Option<RefId> {
+        self.settled.linked_lists.get(&(t, e)).copied()
+    }
+
     /// What `_addedChildren` `e` of template `t` is (ADR 0138, as amended):
     /// its log's base, and for a gate its digit and the log's reference.
     pub(in crate::compile) fn added_part(

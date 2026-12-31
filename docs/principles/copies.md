@@ -3046,13 +3046,6 @@ expect:
     showsOf: [{ name: m.g, shows: "a" }, { name: m2.g, shows: "a" }]
 steps:
     - { do: click, name: m2.add, expect: { showsOf: [{ name: m.g, shows: "a" }, { name: m2.g, shows: "a 1, 2" }] } }
-expectedFailures:
-    cells:
-        ref: "#5602"
-        reason: "the list in the copy is refused"
-        fails:
-            - 'unexpected error cells-unsupported at "<list type=\"number\" copyWithState=\"$l\"/>'
-            - "after step 1 (click): m2.g shows"
 ```
 
 ### COPIES-1.6: references to outside the copied part keep their referents

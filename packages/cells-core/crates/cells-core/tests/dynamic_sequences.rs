@@ -265,24 +265,20 @@ fn a_clone_of_a_list_over_a_value_is_a_list_of_its_own() {
     assert_eq!(reference::check(&doc), None);
 }
 
-/// An extend's clone of one of its own pieces, a whole that something
-/// writes, isn't: refused, and the extend boxed alone (ADR 0063).
+/// An extend's clone of a list something writes whole is that same list:
+/// a write shows in both (#5602; refused until then).
 #[test]
-fn a_clone_of_a_list_written_whole_is_refused() {
-    let doc = load(
+fn an_extends_clone_of_a_list_written_whole_is_the_same_list() {
+    let mut doc = load(
         r#"<section name="s"><p name="p"><list type="math" name="l">1 2</list></p>
-             </section><updateValue target="$l" newValue="3 4 5" type="math"/>
+             </section><updateValue name="u" target="$l" newValue="3 4 5" type="math"/>
            <section name="s2" extend="$s"/>"#,
     )
     .unwrap();
-    assert!(
-        doc.diagnostics()
-            .iter()
-            .any(|d| d.message.contains("inside a copied container")),
-        "{:?}",
-        doc.diagnostics()
-    );
-    assert_eq!(text(&doc, "s.p"), "1, 2");
+    assert_eq!(["s.p", "s2.p"].map(|p| text(&doc, p)), ["1, 2"; 2]);
+    let u = doc.resolve_path("u").unwrap();
+    doc.act(u, "updateValue", &[]);
+    assert_eq!(["s.p", "s2.p"].map(|p| text(&doc, p)), ["3, 4, 5"; 2]);
     assert_eq!(reference::check(&doc), None);
 }
 

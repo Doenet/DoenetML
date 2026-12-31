@@ -2926,7 +2926,11 @@ impl<'a> Planning<'a> {
             }
             // A copy's clone of a list written whole: a list of its own,
             // of what that loads with (#4438).
-            if self.rd.held_copy(t, e).is_some() {
+            let list = self.rd.held_copy(t, e).or(self.rd.linked_list(t, e));
+            if let Some(from) = list {
+                // Shown by the settings of the one it is of (LISTS-1.5).
+                self.tables[t.index()].plans[e.index()]
+                    .set_settings(Some(SettingsOf { from, entry: None }));
                 return Ok(ElemShape::ByType(None));
             }
             // A repeat rebuilt in a copied container (COPIES-1.10) is
