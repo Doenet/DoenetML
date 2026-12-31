@@ -3775,6 +3775,15 @@ impl Engine {
         if super::ode::of(&self.exprs[h.index()]).is_some() {
             return var.map_or(f64::NAN, |(_, x)| self.ode_value(h, x));
         }
+        // A list of one item, whose length the tick counts, is that item, as
+        // one of a written length is (#5720).
+        if let Expr::Seq(me::expr::SeqKind::List, items) = &self.exprs[h.index()]
+            && let [item] = &items[..]
+        {
+            let item = item.clone();
+            let h = self.push(item);
+            return self.evaluate(h, var);
+        }
         // A function with no formula applied in it, at its value.
         if let Some(h) = self.resolved(h, var) {
             return self.evaluate(h, var);

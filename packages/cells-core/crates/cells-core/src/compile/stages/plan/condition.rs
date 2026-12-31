@@ -2925,8 +2925,9 @@ impl<'t> CondParser<'t> {
         }
     }
 
-    /// Number `n` of operand `a`, else, where `a` holds a reference to a
-    /// math and `n` is no number, the value of `a` simplified (#3698).
+    /// Number `n` of operand `a`, else, where `a` is math written there or
+    /// holds a reference to a math and `n` is no number, the value of `a`
+    /// simplified (#3698).
     fn simplified_number(
         &mut self,
         cp: &mut Planning,
@@ -2935,11 +2936,14 @@ impl<'t> CondParser<'t> {
         n: Port,
     ) -> Port {
         // Only a math can be an expression that is no number as it
-        // stands; a number, a boolean or a text reference can't.
-        let reads_math = self.toks[a.span.clone()].iter().any(|t| match t {
-            Token::Cell(p) => self.kind_of(*p).is_some_and(|k| k.kind == ValueKind::Math),
-            _ => false,
-        });
+        // stands, a reference to one or one written there; a number, a
+        // boolean or a text reference can't.
+        let written = a.numeric.is_none() && !self.names_list(a);
+        let reads_math = written
+            || self.toks[a.span.clone()].iter().any(|t| match t {
+                Token::Cell(p) => self.kind_of(*p).is_some_and(|k| k.kind == ValueKind::Math),
+                _ => false,
+            });
         if !reads_math {
             return n;
         }
