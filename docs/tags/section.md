@@ -149,13 +149,6 @@ expectedFailures:
         reason: "a section in a shuffle, read by its name, has its place in the order written, from 1"
         fails:
             - "after the load: d shows"
-    cells:
-        ref: "#5786, #5787"
-        reason: "a section in a shuffle, read by its name, has its place in the order written, from 1, and the sections after the shuffle don't count those in it"
-        fails:
-            - "after the load: d shows"
-            - "after the load: e shows"
-            - "after the load: p shows"
 ```
 
 ```yaml case

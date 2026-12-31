@@ -246,6 +246,17 @@ pub(crate) trait AggregateTree {
     fn picks_at_load(&self, c: Self::C) -> bool;
     /// Whether `c` is the item of a repeat over content, which is no
     /// component of the current core's: it takes no number.
+    /// The ports of sort or shuffle `o`'s `componentOrder`, one a place
+    /// shown: the 1-based place written of the child shown there.
+    fn shown_order(&self, o: Self::C) -> Option<Vec<Self::N>> {
+        let ty = self.type_of(o);
+        let shape = ty.shape();
+        let i = shape.sequence_position("componentOrder")?;
+        let n = self.children_of(o).len();
+        let n_public = ty.prop_defs().len() + shape.list_props(n);
+        let slots = shape.sequence_slots(n_public, i);
+        (slots.len() == n).then(|| slots.map(|p| self.port(o, p)).collect())
+    }
     fn is_iteration_item(&self, _c: Self::C) -> bool {
         false
     }
@@ -1222,6 +1233,10 @@ pub(crate) trait AggregateTree {
                         self.passed(seq, marks, k);
                     }
                 }
+                // A sort's or a shuffle's sections continue the sequence,
+                // each numbered by its place in the order shown (#5786,
+                // #5787).
+                None if ty.reads_literals_as_math() => self.number_in_shown_order(k, gate, seq),
                 // A page: both sequences continue through it (ADR 0058).
                 None if ty.numbering() == Some(Numbering::PassesBoth) => {
                     self.number_sections(k, gate, seq)
@@ -1290,6 +1305,70 @@ pub(crate) trait AggregateTree {
                     self.number_sections(k, None, &mut inner);
                 }
             }
+        }
+    }
+
+    /// Number the sections among the children of sort or shuffle `o`,
+    /// among the children counted by `seq`, in the order it shows them:
+    /// each takes the number of its place there. Where some are not
+    /// sections numbered among the divisions, in the order written.
+    fn number_in_shown_order(&mut self, o: Self::C, gate: Option<Self::N>, seq: &mut Seq<Self::N>) {
+        let kids = self.children_of(o);
+        let sections: Option<Vec<Self::N>> = kids
+            .iter()
+            .map(|&k| {
+                let number = self
+                    .type_of(k)
+                    .aggregate_prop(AggOp::Count, Collection::SectionsThrough)?;
+                let plain =
+                    !seq.as_list && !self.numbered_flag(k, |n| n.list_item) && !self.is_block(k);
+                plain.then(|| self.port(k, number))
+            })
+            .collect();
+        let order = self
+            .shown_order(o)
+            .filter(|order| order.len() == kids.len());
+        let (Some(sections), Some(order)) = (sections, order) else {
+            return self.number_sections(o, gate, seq);
+        };
+        let n = kids.len();
+        let start = Mark::of(&seq.div);
+        for (i, (&k, &s)) in kids.iter().zip(&sections).enumerate() {
+            // Its place shown, from 0: the k-th position that shows it.
+            let written = self.constant_node((i + 1) as f64);
+            let mut place: Option<Self::N> = None;
+            for (j, &at) in order.iter().enumerate().skip(1) {
+                let here = self.op_at(k, OpSpec::Eq, vec![at, written]);
+                let j = self.constant_node(j as f64);
+                let term = self.op_at(k, OpSpec::Mul, vec![here, j]);
+                place = Some(match place {
+                    None => term,
+                    Some(p) => self.op_at(k, OpSpec::Add, vec![p, term]),
+                });
+            }
+            let mut counter = Counter {
+                known: start.known,
+                before: match (start.before, place) {
+                    (Some(b), Some(p)) => Some(self.op_at(k, OpSpec::Add, vec![b, p])),
+                    (b, p) => b.or(p),
+                },
+                follows: seq.div.follows,
+                numbered: Vec::new(),
+                varies: seq.div.varies,
+                counts: seq.div.counts.clone(),
+            };
+            self.set_number(s, &counter);
+            counter.numbered.clear();
+            seq.div.numbered.push(s);
+            if let Some(i) = seq.items.as_mut() {
+                let item_gate = i.gate;
+                self.advance(&mut i.counter, item_gate, k);
+            }
+            let mut inner = self.fresh_seq(k);
+            self.number_sections(k, None, &mut inner);
+        }
+        for &k in kids.iter().take(n) {
+            self.advance(&mut seq.div, gate, k);
         }
     }
 
