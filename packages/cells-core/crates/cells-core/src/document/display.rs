@@ -330,7 +330,7 @@ impl Document {
     }
 
     /// What the index cells of `chosen` name now.
-    fn chosen_now(&self, chosen: &ChosenSettings) -> Option<CompIdx> {
+    pub(super) fn chosen_now(&self, chosen: &ChosenSettings) -> Option<CompIdx> {
         let mut k = chosen.base as f64;
         for &(cell, neg) in &chosen.index {
             let v = self.cells[cell.index()];

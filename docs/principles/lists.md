@@ -14948,14 +14948,6 @@ steps:
     - { do: click, name: u, expect: {} }
     - { do: click, name: "g/point[2]", expect: { showsOf: [{ name: p, shows: "1" }] } }
     - { do: click, name: "g/point[1]", expect: { showsOf: [{ name: p, shows: "2" }] } }
-expectedFailures:
-    cells:
-        ref: "#5801"
-        reason: "the trigger never fires"
-        fails:
-            - 'after step 2 (click): p shows'
-            - 'after step 4 (click): p shows'
-            - 'after step 5 (click): p shows'
 ```
 
 ```yaml case

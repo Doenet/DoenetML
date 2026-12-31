@@ -84,3 +84,28 @@ fn a_text_an_action_not_shown_waits_on_is_no_click_target() {
     common::set(&mut doc, "on", "value", 0.0);
     assert!(!doc.click_target(t));
 }
+
+/// A list entry an index from a value names waits on a click of the entry
+/// the index names when the click comes (LISTS-2.6, NAMES-1.3, #5801).
+#[test]
+fn an_entry_an_index_from_a_value_names_is_clicked() {
+    let mut doc = load(
+        r#"<graph name="g"><list name="l" type="point"><point>(1,2)</point> (3,4)</list></graph>
+           <mathInput name="i" prefill="2"/><number name="n">0</number>
+           <updateValue triggerWhenObjectsClicked="$l[$i]" target="$n" newValue="$n+1"/>"#,
+    )
+    .unwrap();
+    let entry = |doc: &Document, k: usize| doc.resolve_path(&format!("l[{k}]")).unwrap();
+    let (first, second) = (entry(&doc, 1), entry(&doc, 2));
+    assert!(doc.click_target(second) && !doc.click_target(first));
+    doc.act(first, "pointClicked", &[]);
+    assert_eq!(text(&doc, "n"), "0");
+    doc.act(second, "pointClicked", &[]);
+    assert_eq!(text(&doc, "n"), "1");
+    common::type_into(&mut doc, "i", "1");
+    assert!(doc.click_target(first) && !doc.click_target(second));
+    doc.act(second, "pointClicked", &[]);
+    assert_eq!(text(&doc, "n"), "1");
+    doc.act(first, "pointClicked", &[]);
+    assert_eq!(text(&doc, "n"), "2");
+}

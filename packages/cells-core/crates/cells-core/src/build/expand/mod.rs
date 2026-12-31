@@ -181,6 +181,14 @@ pub(in crate::build) struct Builder<'c> {
     #[allow(clippy::type_complexity)]
     pub(in crate::build) chosen_slots:
         Vec<(CompIdx, i64, Vec<(SlotId, bool)>, Vec<Option<CompIdx>>)>,
+    /// Each link a component waits on through a list entry an index from
+    /// cells names (`triggerWhenObjectsClicked="$l[$i]"`, #5801): the
+    /// component, its attribute, what is added to the index, its slots
+    /// (with `true`, subtracted), and the entries it names
+    /// (`ComponentTable::chosen_links`).
+    #[allow(clippy::type_complexity)]
+    pub(in crate::build) link_chosen_slots:
+        Vec<(CompIdx, u16, i64, Vec<(SlotId, bool)>, Vec<Option<CompIdx>>)>,
     /// The slots of given numbers written as exact ones, `1/2`, each with
     /// the text its math is read from (ADR 0141).
     pub(in crate::build) exact_texts: Vec<(SlotId, StrId)>,
@@ -399,6 +407,14 @@ pub(in crate::build) struct Expanded<'c> {
     #[allow(clippy::type_complexity)]
     pub(in crate::build) chosen_slots:
         Vec<(CompIdx, i64, Vec<(SlotId, bool)>, Vec<Option<CompIdx>>)>,
+    /// Each link a component waits on through a list entry an index from
+    /// cells names (`triggerWhenObjectsClicked="$l[$i]"`, #5801): the
+    /// component, its attribute, what is added to the index, its slots
+    /// (with `true`, subtracted), and the entries it names
+    /// (`ComponentTable::chosen_links`).
+    #[allow(clippy::type_complexity)]
+    pub(in crate::build) link_chosen_slots:
+        Vec<(CompIdx, u16, i64, Vec<(SlotId, bool)>, Vec<Option<CompIdx>>)>,
     /// The slots of given numbers written as exact ones, `1/2`, each with
     /// the text its math is read from (ADR 0141).
     pub(in crate::build) exact_texts: Vec<(SlotId, StrId)>,
@@ -622,6 +638,7 @@ impl<'c> Builder<'c> {
             entry_slots,
             settings_slots,
             chosen_slots,
+            link_chosen_slots,
             exact_texts,
             decimal_slots,
             simplified_slots,
@@ -665,6 +682,7 @@ impl<'c> Builder<'c> {
             entry_slots,
             settings_slots,
             chosen_slots,
+            link_chosen_slots,
             exact_texts,
             decimal_slots,
             simplified_slots,
@@ -921,6 +939,7 @@ impl<'c> Builder<'c> {
             entry_slots: Vec::new(),
             settings_slots: Vec::new(),
             chosen_slots: Vec::new(),
+            link_chosen_slots: Vec::new(),
             exact_texts: Vec::new(),
             decimal_slots: Vec::new(),
             simplified_slots: Vec::new(),
@@ -951,6 +970,7 @@ impl<'c> Builder<'c> {
                 entry_by_cell: Default::default(),
                 settings_by_cell: Default::default(),
                 chosen: Default::default(),
+                chosen_links: Vec::new(),
                 shown_as_value: Default::default(),
                 ref_node: Default::default(),
                 echo_cells: Default::default(),
@@ -1964,6 +1984,15 @@ impl<'c> Builder<'c> {
                             [only] => self.entry_row_of(c, prop, &only.index, inst.scope),
                             _ => None,
                         }
+                    }
+                    // One an index from cells chooses (`$l[$i]`): the one
+                    // it names when the event comes (#5801).
+                    Ok((Resolved::Chosen { items, .. }, None)) => {
+                        if let Some((base, cells, of)) = self.chosen_among(p, &items, inst.scope) {
+                            self.link_chosen_slots
+                                .push((inst.comp, attr, base, cells, of));
+                        }
+                        None
                     }
                     // An iteration of one component names it.
                     Ok((Resolved::Iter(r, s), None)) => match self.iteration_components(r, s)[..] {

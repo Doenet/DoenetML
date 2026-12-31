@@ -123,6 +123,11 @@ pub struct ComponentTable {
     /// names (`<point extend="$r[$i].A"/>`): a reference to the one there
     /// now ([`Document::referent`]).
     pub chosen: crate::fx::HashMap<CompIdx, ChosenSettings>,
+    /// Each link a component waits on through a list entry an index from
+    /// cells names (`triggerWhenObjectsClicked="$l[$i]"`, #5801): the
+    /// component, its attribute, and the entries the index chooses among
+    /// (ADR 0092).
+    pub chosen_links: Vec<(CompIdx, u16, ChosenSettings)>,
     /// Each `$ref` child that names its referent's own value by a prop
     /// (`$P.coords`), shown as the referent is: a value, drawn though the
     /// referent is hidden (#3944).

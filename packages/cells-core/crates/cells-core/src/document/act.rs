@@ -1148,7 +1148,7 @@ impl Document {
             .collect();
         if !fired.is_empty() {
             let pressed: HashSet<CompIdx> = self.pressed.iter().copied().collect();
-            for &(c, attr, named) in &self.components.links {
+            for (c, attr, named) in self.links_now() {
                 if !pressed.contains(&c) {
                     continue;
                 }
@@ -1576,7 +1576,7 @@ impl Document {
         }
         let pressed: HashSet<CompIdx> = self.pressed.iter().copied().collect();
         let refers: Vec<CompIdx> = self.referents(comp).collect();
-        self.components.links.iter().any(|&(c, attr, named)| {
+        self.links_now().any(|(c, attr, named)| {
             (named == comp || refers.contains(&named))
                 && pressed.contains(&c)
                 && self.shown(c)
@@ -1585,6 +1585,15 @@ impl Document {
                     AttrKind::After(Event::Click)
                 )
         })
+    }
+
+    /// Each link: those written to one component, and those through a list
+    /// entry an index from cells names, to the one it names now (#5801).
+    fn links_now(&self) -> impl Iterator<Item = (CompIdx, u16, CompIdx)> + '_ {
+        (self.components.links.iter().copied()).chain(
+            (self.components.chosen_links.iter())
+                .filter_map(|(c, attr, chosen)| Some((*c, *attr, self.chosen_now(chosen)?))),
+        )
     }
 }
 
