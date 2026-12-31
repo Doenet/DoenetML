@@ -176,11 +176,6 @@ expectedFailures:
         reason: "no diagnostic"
         fails:
             - 'after the load: no warning at "<summaryStatistics name=\"s\"/>"'
-    cells:
-        ref: "#5235"
-        reason: "no diagnostic"
-        fails:
-            - 'after the load: no warning at "<summaryStatistics name=\"s\"/>"'
 ```
 
 ```yaml case

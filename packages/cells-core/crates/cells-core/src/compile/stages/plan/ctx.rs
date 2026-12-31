@@ -5569,6 +5569,40 @@ impl<'a> PlanCtx<'_, 'a> {
             .is_some_and(|row| row.node != NodeId::NONE && row.extend.is_none())
     }
 
+    /// How many outputs the `<function>` reference `p` names has, where its
+    /// formula is text alone, which nothing can change: the entries of the
+    /// tuple it writes, else one. None for any other.
+    pub(crate) fn ref_formula_outputs(&self, p: RefId) -> Option<usize> {
+        let row = self.ref_written_row(p)?;
+        let d = self.p.rd.dast;
+        if !self.ref_written_alone(p)
+            || d.str(row.node) != "function"
+            || d.attr_peek(row.node, "numOutputs").is_some()
+        {
+            return None;
+        }
+        let text = self.literal_text(d.children(row.node))?;
+        (!text.trim().is_empty()).then(|| crate::compile::tuple_dims(&text).unwrap_or(1))
+    }
+
+    /// A warning at the element where the DoenetML gives it less than it
+    /// needs, `needs` saying what (DIAGNOSTICS-2.1): it draws or computes
+    /// nothing. One made from another needs what that lacks, told there.
+    pub(crate) fn warn_content_needed(&mut self, needs: &'static str, message: &str) {
+        if self.extends() || self.is_copy() {
+            return;
+        }
+        let tag = self.component_type().tag();
+        self.warn_with(
+            "cells-content-needed",
+            message,
+            &[
+                ("componentType", tag.to_string()),
+                ("needs", needs.to_string()),
+            ],
+        );
+    }
+
     /// What attribute `attr` of the element reference `p` names by a path
     /// of names alone is written as: `Some(None)` where it isn't written,
     /// `Some(Some(text))` where it is literal text, None where it is

@@ -2606,6 +2606,26 @@ fn stray_labels_and_descriptions(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -
                     });
                 }
             }
+            // One written directly in what takes none (slopeField.not-its-function,
+            // pegboard.no-label): one a group puts there has no warning.
+            "label"
+                if let Some(of) = up(n)
+                    .and_then(el)
+                    .filter(|t| matches!(*t, "slopeField" | "pegboard")) =>
+            {
+                found.push(Diagnostic {
+                    args: crate::diagnostics::texts(vec![
+                        ("componentType", of.to_string()),
+                        ("children", "`<label>`".to_string()),
+                        ("rowOfTabular", "false".to_string()),
+                    ]),
+                    ..Diagnostic::warning(
+                        "doenet-w0107",
+                        Some(n),
+                        format!("Invalid children for `<{of}>`: Found invalid children: `<label>`"),
+                    )
+                });
+            }
             "label" if d.attr(n, "for").is_some() && within(n, "graph") => {
                 found.push(Diagnostic::warning(
                     "doenet-w0021",
@@ -2896,6 +2916,10 @@ fn misplaced_graphics(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
         // Drawn only in a graph: in a paragraph, a warning at each (#5247).
         "regionBetweenCurves",
         "regionBetweenCurveXAxis",
+        "ray",
+        "regularPolygon",
+        "equilibriumCurve",
+        "cobwebPolyline",
     ];
     let el = |n: NodeId| (d.kind(n) == NodeKind::Element && !shown.contains(&n)).then(|| d.str(n));
     // Tags that take no text (#5290).

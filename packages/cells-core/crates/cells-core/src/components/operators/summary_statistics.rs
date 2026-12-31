@@ -115,6 +115,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let ty = ctx.component_type();
     let attrs = Attrs::of(ctx.record());
     let mut wiring = ElemWiring::of(ty);
+    if attrs.children.is_empty() {
+        ctx.warn_content_needed(
+            "items",
+            "`<summaryStatistics>` has no items, so its count is 0 and its other statistics are blank. Write its data in it.",
+        );
+    }
     let pieces = ctx.list_entries(attrs.children, f64::INFINITY)?;
     // Items a reader can leave none: an info at load (DIAGNOSTICS-2.9,
     // #3798).

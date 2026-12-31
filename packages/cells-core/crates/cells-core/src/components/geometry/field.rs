@@ -172,7 +172,16 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &field: &Field) -> Result<ElemWiring> {
     }
     let ([have, expr, variables, inputs, outputs], [d0, d1, d2, d3], domain, kind) =
         match attrs.functions.as_slice() {
-            [] => no_function(),
+            [] => {
+                ctx.warn_content_needed(
+                    "function",
+                    &format!(
+                        "`<{}>` has no function, so it draws nothing. Write one in it.",
+                        ty.tag()
+                    ),
+                );
+                no_function()
+            }
             [member] => plan_function(ctx, &mut wiring, field, ty, member)?,
             _ => {
                 return Err(Error::Unsupported(format!(
@@ -317,6 +326,37 @@ fn plan_function(
             Wire::constant(f64::from(field.outputs == 1))
         };
         let kind = super::region_between_curves::function_kind(ctx, wiring, p)?;
+        // One whose outputs nothing can change (DIAGNOSTICS-2.2, #5466).
+        if let Some(m) = ctx.ref_formula_outputs(p)
+            && m != field.outputs
+        {
+            warn_outputs(ctx, field, ty, m);
+        }
+        // The names the field writes, which the parse moves to the function
+        // it makes of the content, name nothing in another's (#5466). The
+        // parse gives `x y` where none are written.
+        let named: Vec<&str> = (f.variables.iter())
+            .filter_map(|piece| match piece {
+                ListPiece::Text(text) => Some(text.split_whitespace()),
+                _ => None,
+            })
+            .flatten()
+            .collect();
+        if !f.variables.is_empty() && named != ["x", "y"] {
+            ctx.warn_at_attribute_of(
+                member.node,
+                Some("variables"),
+                "doenet-w0124",
+                &format!(
+                    "`<{}>`: the `variables` attribute names the variables of an expression written directly inside the component. No such expression is given here, so `variables` is ignored.",
+                    ty.tag()
+                ),
+                &[
+                    ("component", ty.tag().to_string()),
+                    ("reason", "no-expression".to_string()),
+                ],
+            );
+        }
         return Ok(([have, expr, variables, inputs, outputs], domain, all, kind));
     }
     // Given by points it passes through, maxima, minima or extrema: an
@@ -352,26 +392,7 @@ fn plan_function(
     };
     if toks.is_empty() || m != field.outputs {
         if !toks.is_empty() {
-            let needs = if field.outputs == 1 {
-                "one output"
-            } else {
-                "two outputs"
-            };
-            let has = if m == 1 {
-                "1 output".to_string()
-            } else {
-                format!("{m} outputs")
-            };
-            ctx.warn_with(
-                WRONG_OUTPUTS,
-                &format!(
-                    "`<{}>` needs a function with {needs}, but the one given has {has}. \
-                     `<{}>` is the component for that function.",
-                    ty.tag(),
-                    field.other
-                ),
-                &wrong_outputs_args(field, ty, m),
-            );
+            warn_outputs(ctx, field, ty, m);
         }
         return Ok(no_function());
     }
@@ -425,19 +446,34 @@ fn plan_function(
     ))
 }
 
-/// A vector field given a function of one output (an interpolated or a
-/// piecewise one): the warning a formula of one output gets.
-fn warn_one_output(ctx: &mut PlanCtx<'_, '_>, field: Field, ty: ComponentType) {
+/// The warning a function of `m` outputs gets, which the field can't use.
+fn warn_outputs(ctx: &mut PlanCtx<'_, '_>, field: Field, ty: ComponentType, m: usize) {
+    let needs = if field.outputs == 1 {
+        "one output"
+    } else {
+        "two outputs"
+    };
+    let has = if m == 1 {
+        "1 output".to_string()
+    } else {
+        format!("{m} outputs")
+    };
     ctx.warn_with(
         WRONG_OUTPUTS,
         &format!(
-            "`<{}>` needs a function with two outputs, but the one given has 1 output. \
+            "`<{}>` needs a function with {needs}, but the one given has {has}. \
              `<{}>` is the component for that function.",
             ty.tag(),
             field.other
         ),
-        &wrong_outputs_args(field, ty, 1),
+        &wrong_outputs_args(field, ty, m),
     );
+}
+
+/// A vector field given a function of one output (an interpolated or a
+/// piecewise one): the warning a formula of one output gets.
+fn warn_one_output(ctx: &mut PlanCtx<'_, '_>, field: Field, ty: ComponentType) {
+    warn_outputs(ctx, field, ty, 1);
 }
 
 /// Whether `ty` has a prop `name`.

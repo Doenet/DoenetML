@@ -130,13 +130,6 @@ expectedFailures:
             - 'after the load: no warning at "<hasSameFactoring/>"'
             - 'after the load: no warning at "<hasSameFactoring><math>x</math></hasSameFactoring>"'
             - 'after the load: no warning at "<hasSameFactoring><math>x</math> <math>x</math> <math>x</math></hasSameFactoring>"'
-    cells:
-        ref: "#5235"
-        reason: "no diagnostic"
-        fails:
-            - 'after the load: no warning at "<hasSameFactoring/>"'
-            - 'after the load: no warning at "<hasSameFactoring><math>x</math></hasSameFactoring>"'
-            - 'after the load: no warning at "<hasSameFactoring><math>x</math> <math>x</math> <math>x</math></hasSameFactoring>"'
 ```
 
 ### hasSameFactoring.strictness: three attributes ask for more alike

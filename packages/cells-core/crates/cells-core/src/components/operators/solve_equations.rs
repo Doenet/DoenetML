@@ -55,6 +55,15 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let steps = Wire::attr(attr::numDiscretizationPoints, attrs.numDiscretizationPoints)
         .unwrap_or_else(|| Wire::constant(100.0));
     warn_unsolvable(ctx, &attrs.children);
+    if ctx
+        .literal_text(&attrs.children.nodes)
+        .is_some_and(|text| text.trim().is_empty())
+    {
+        ctx.warn_content_needed(
+            "equation",
+            "`<solveEquations>` has no equation, so it has no solutions. Write one in it.",
+        );
+    }
     let held = held(ctx, &mut wiring, &attrs.children)?;
     // No children: no equation, no solutions.
     let held = match held {

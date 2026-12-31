@@ -129,11 +129,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<vectorField name=\"b\">$f</vectorField>"'
             - 'after the load: unexpected info doenet-w0122 at "<vectorField name=\"b\">$f</vectorField>"'
-    cells:
-        ref: "#5466"
-        reason: "no diagnostic for the one by reference"
-        fails:
-            - 'after the load: no warning at "<vectorField name=\"b\">$f</vectorField>"'
 ```
 
 ```yaml case
@@ -147,11 +142,6 @@ expect:
         - { level: warning, marks: 'variables="u v"', code: doenet-w0124 }
 expectedFailures:
     js:
-        ref: "#5461"
-        reason: "no warning at the field"
-        fails:
-            - 'after the load: no warning at "<vectorField name=\"a\" variables=\"u v\"/>"'
-    cells:
         ref: "#5461"
         reason: "no warning at the field"
         fails:

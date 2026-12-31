@@ -999,6 +999,7 @@ export type MessageKey =
     | "larger-than-can-be-built"
     | "attribute-needed-missing"
     | "ode-system-no-equation"
+    | "component-needs-content"
     | "region-between-curves-needs-two-functions"
     | "operator-items-may-be-none"
     | "operator-items-may-be-unsorted"
@@ -2097,6 +2098,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "larger-than-can-be-built",
     "attribute-needed-missing",
     "ode-system-no-equation",
+    "component-needs-content",
     "region-between-curves-needs-two-functions",
     "operator-items-may-be-none",
     "operator-items-may-be-unsorted",

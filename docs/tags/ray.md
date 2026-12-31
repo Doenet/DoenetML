@@ -1036,9 +1036,4 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<ray endpoint=\"(1,2)\" through=\"(3,5)\"/>"'
             - 'after the load: unexpected warning doenet-w0107 at "<p>a <ray endpoint=\"(1,2)\" through=\"(3,5)\"/> b $r.direction</p>"'
-    cells:
-        ref: "#4061"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<ray endpoint=\"(1,2)\" through=\"(3,5)\"/>"'
 ```

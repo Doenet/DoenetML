@@ -126,9 +126,4 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<label>a pegboard</label>"'
             - 'after the load: unexpected warning doenet-w0107 at "<pegboard name=\"a\"><label>a pegboard</label></pegboard>"'
-    cells:
-        ref: "#4061"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<label>a pegboard</label>"'
 ```

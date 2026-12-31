@@ -37,6 +37,7 @@ spec! {
     case "no equation has no solutions" {
         doenet r#"<solveEquations name="s">x^2</solveEquations>
                   <solveEquations name="e"></solveEquations>"#;
+        diagnostics["cells-content-needed"]
         expect { "s.numSolutions" = 0, "e.numSolutions" = 0 }
     }
 

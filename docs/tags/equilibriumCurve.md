@@ -235,11 +235,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<equilibriumCurve>x^2</equilibriumCurve>"'
             - 'after the load: unexpected warning doenet-w0107 at "<p><equilibriumCurve>x^2</equilibriumCurve></p>"'
-    cells:
-        ref: "#4061"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<equilibriumCurve>x^2</equilibriumCurve>"'
 ```
 
 ```yaml case

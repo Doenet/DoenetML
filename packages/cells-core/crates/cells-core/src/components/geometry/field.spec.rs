@@ -31,6 +31,7 @@ spec! {
                     <slopeField name="sF">$F</slopeField>
                     <vectorField name="vF">$F</vectorField>
                   </graph>"#;
+        diagnostics["doenet-w0122"]
         expect {
             "sf.haveFunction" = 1, "sf.numInputs" = 2,
             "sF.haveFunction" = 0, "vF.haveFunction" = 1,
@@ -39,6 +40,7 @@ spec! {
 
     case "nothing to draw" {
         doenet r#"<graph><slopeField name="sf"/><vectorField name="vf"/></graph>"#;
+        diagnostics["cells-content-needed", "cells-content-needed"]
         expect { "sf.haveFunction" = 0, "vf.haveFunction" = 0 }
     }
 

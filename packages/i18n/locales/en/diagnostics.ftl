@@ -4649,6 +4649,18 @@ attribute-needed-missing =
 ode-system-no-equation =
     This `<odeSystem>` has no `<rightHandSide>`, so it has no equation to show or solve. Write each equation's right-hand side in a `<rightHandSide>` inside it.
 
+# $componentType is a tag name, such as `slopeField`; it stays in English. The
+# tag is given less than it needs, which $needs says: a function, two maths, two
+# objects, items to compute from, or an equation.
+component-needs-content =
+    { $needs ->
+        [function] `<{ $componentType }>` has no function, so it draws nothing. Write one in it.
+        [twoMaths] `<{ $componentType }>` compares two maths, and this one has another number of them, so it is false. Write two in it.
+        [twoObjects] `<{ $componentType }>` is of two objects, and this one has fewer, so it has no points. Write or refer to two in it.
+        [items] `<{ $componentType }>` has no items, so its count is 0 and its other statistics are blank. Write its data in it.
+       *[equation] `<{ $componentType }>` has no equation, so it has no solutions. Write one in it.
+    }
+
 # $count is how many functions the region is given: 0 or 1.
 region-between-curves-needs-two-functions =
     a `<regionBetweenCurves>` is between two functions, and this one has { $count }: nothing is drawn

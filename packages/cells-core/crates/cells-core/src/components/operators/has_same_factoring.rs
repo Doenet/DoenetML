@@ -134,7 +134,13 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             }
             Wire::computed(OpSpec::Sym(SymKind::SameFactoring { opts }), inputs)
         }
-        _ => Wire::constant(0.0),
+        _ => {
+            ctx.warn_content_needed(
+                "twoMaths",
+                "`<hasSameFactoring>` compares two maths, and this one has another number of them, so it is false. Write two in it.",
+            );
+            Wire::constant(0.0)
+        }
     };
     wiring.set_planned(Planned { value });
     Ok(wiring)

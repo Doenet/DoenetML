@@ -401,12 +401,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<intersection name=\"a\">$l</intersection>"'
             - 'after the load: no warning at "<intersection name=\"b\"/>"'
-    cells:
-        ref: "#5461"
-        reason: "nothing, with no diagnostic"
-        fails:
-            - 'after the load: no warning at "<intersection name=\"a\">$l</intersection>"'
-            - 'after the load: no warning at "<intersection name=\"b\"/>"'
 ```
 
 ```yaml case

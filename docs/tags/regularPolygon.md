@@ -1064,9 +1064,4 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<regularPolygon numVertices=\"4\"/>"'
             - 'after the load: unexpected warning doenet-w0107 at "<p>x <regularPolygon numVertices=\"4\"/> $a.area</p>"'
-    cells:
-        ref: "#4061"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<regularPolygon numVertices=\"4\"/>"'
 ```

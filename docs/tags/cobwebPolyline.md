@@ -67,11 +67,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<cobwebPolyline function=\"$f\"/>"'
             - 'after the load: unexpected warning doenet-w0107 at "<p><cobwebPolyline function=\"$f\"/></p>"'
-    cells:
-        ref: "#4061"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<cobwebPolyline function=\"$f\"/>"'
 ```
 
 ```yaml case

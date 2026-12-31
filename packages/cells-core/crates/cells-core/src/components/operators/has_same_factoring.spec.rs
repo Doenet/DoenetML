@@ -35,6 +35,7 @@ spec! {
                   <hasSameFactoring name="h" variable="y">$mi y^2 - 4</hasSameFactoring>
                   <hasSameFactoring name="t">(x-2)(x+2)</hasSameFactoring>
                   <hasSameFactoring name="e"><math>(x+1)^2</math><math>(x+1)(1+x)</math></hasSameFactoring>"#;
+        diagnostics["cells-content-needed"]
         expect { "h.value" = 0, "t.value" = 0, "e.value" = 1 }
     }
 
