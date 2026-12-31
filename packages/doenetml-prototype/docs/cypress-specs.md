@@ -607,8 +607,10 @@ credit is a known failure: a duplicate name in the document drops an answer from
 `dragInGraph` and read from the page, and the line reloads from the state the test page kept.
 `prototype/spreadsheetTag.cy.js` holds all of `tagSpecific/spreadsheet.cy.js`: the
 extracted points case reads the table drawn and shows each point list in a paragraph.
-The propIndex and pointsIn cases are known failures (#2970), and so are a fixed
-spreadsheet, a cell fixed late and a row made a header late.
+Its point lists are without `removeEmptyArrayEntries`, which 0.8 removed (#3250), so a
+cell that holds no point is a blank in its place. Six cases are known failures (#2970): the
+list of one cell's point (four), the points of one row chosen by an input, and a point whose
+coordinates are letters.
 `prototype/animatefromsequenceTag.cy.js` holds all 18 cases of
 `tagSpecific/animatefromsequence.cy.js`. Each animator's value, selectedIndex and
 animationOn are shown in the document and read from the page, and a slider is dragged
