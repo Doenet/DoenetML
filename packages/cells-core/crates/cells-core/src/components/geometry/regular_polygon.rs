@@ -9,7 +9,7 @@ use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
 use crate::error::Result;
-use crate::limits::MAX_VERTICES;
+use crate::limits::MAX_PLACED_VERTICES;
 use crate::program::{RegularBy, VecOp};
 
 component! {
@@ -250,18 +250,24 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let rounded = match attrs.numVertices.as_ref().or(attrs.numSides.as_ref()) {
         None => rounded,
         Some(Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v))) => {
-            if v.round() > MAX_VERTICES as f64 {
-                super::past_most(ctx, MAX_VERTICES);
+            if v.round() > MAX_PLACED_VERTICES as f64 {
+                super::past_most(ctx, MAX_PLACED_VERTICES);
             }
             rounded
         }
         Some(_) => {
-            super::places(ctx, MAX_VERTICES, MAX_VERTICES);
-            super::count_read(ctx, &mut wiring, rounded, MAX_VERTICES, MAX_VERTICES)
+            super::places(ctx, MAX_PLACED_VERTICES, MAX_PLACED_VERTICES);
+            super::count_read(
+                ctx,
+                &mut wiring,
+                rounded,
+                MAX_PLACED_VERTICES,
+                MAX_PLACED_VERTICES,
+            )
         }
     };
     let lo = wiring.hidden(Source::constant(0.0));
-    let hi = wiring.hidden(Source::constant(MAX_VERTICES as f64));
+    let hi = wiring.hidden(Source::constant(MAX_PLACED_VERTICES as f64));
     let num_vertices = Wire::computed(OpSpec::Vec(VecOp::Clamp), vec![rounded, lo, hi]);
     let n = at.numVertices;
     let [draggable, vertices_draggable] = super::drag::flags(

@@ -336,7 +336,7 @@ pub enum VecOp {
     /// shift, as one point group.
     Centroid {
         /// How many points.
-        n: u8,
+        n: u16,
     },
     /// A `<selectFromSequence>`'s pick (ADR 0037): inputs are a draw in
     /// `[0, 1)`, `from`, `step`, `to` and `n_exclude` excluded values; the
@@ -385,12 +385,15 @@ pub enum VecOp {
         /// Which of the two angles.
         reflex: Reflex,
     },
-    /// Inputs n points, the vertices of a closed polygon; outputs its
+    /// Inputs n points, the vertices of a polygon; outputs its
     /// perimeter and the area it encloses, `|Σ y_i (x_{i+1} - x_{i-1})| /
     /// 2`, as the current core computes them. No inverse.
     PolygonMeasures {
         /// How many vertices.
-        n: u8,
+        n: u16,
+        /// Whether an edge goes back from the last to the first; without
+        /// it (a polyline) the perimeter is the length of its edges.
+        closed: bool,
     },
     /// Inputs (x, y, qx, qy, t); outputs `(qx, qy)` when `(x, y)` is within
     /// `t` of it, else `(x, y)`: a point attracted to what `Q` projects it
@@ -2662,7 +2665,7 @@ impl VecOp {
             VecOp::BezierControl { .. } => 16,
             VecOp::Extent | VecOp::Span => 2,
             VecOp::AngleAt { .. } => 6,
-            VecOp::PolygonMeasures { n } => 2 * n as usize,
+            VecOp::PolygonMeasures { n, .. } => 2 * n as usize,
             VecOp::Turn => 5,
             VecOp::Attract | VecOp::HeldIn => 5,
             VecOp::SegmentPolar { .. } | VecOp::SegmentMirror => 5,
@@ -3191,8 +3194,8 @@ impl VecOp {
             VecOp::Extent => out[0] = (inp[1] - inp[0]).abs(),
             VecOp::Span => out[0] = inp[1] - inp[0],
             VecOp::AngleAt { reflex } => out[0] = angle_at(inp, reflex),
-            VecOp::PolygonMeasures { n } => {
-                let [perimeter, area] = polygon_measures(inp, n as usize);
+            VecOp::PolygonMeasures { n, closed } => {
+                let [perimeter, area] = polygon_measures(inp, n as usize, closed);
                 out[0] = perimeter;
                 out[1] = area;
             }
@@ -4316,9 +4319,9 @@ impl Figure {
                 let at = |k: usize| {
                     regular_vertex(&[cells[0], cells[1], cells[2], cells[3], n, k as f64])
                 };
-                // Its count is a whole number, at most `MAX_VERTICES`.
+                // Its count is a whole number, at most `MAX_PLACED_VERTICES`.
                 let n = if n >= 1.0 {
-                    (n as usize).min(crate::limits::MAX_VERTICES)
+                    (n as usize).min(crate::limits::MAX_PLACED_VERTICES)
                 } else {
                     0
                 };
@@ -4923,16 +4926,19 @@ fn centroid(p: &[f64], n: usize) -> (f64, f64) {
     (sx / n as f64, sy / n as f64)
 }
 
-/// The perimeter of the closed polygon of `n` points and the area it
-/// encloses, as the current core's `perimeter` and `area` compute them.
-fn polygon_measures(p: &[f64], n: usize) -> [f64; 2] {
+/// The perimeter of the polygon of `n` points, without its closing edge
+/// unless `closed`, and the area it encloses, as the current core's
+/// `perimeter`, `length` and `area` compute them.
+fn polygon_measures(p: &[f64], n: usize, closed: bool) -> [f64; 2] {
     let at = |i: usize| [p[2 * (i % n)], p[2 * (i % n) + 1]];
     let (mut perimeter, mut area2) = (0.0, 0.0);
     for i in 0..n {
         let ([x0, y0], [x1, y1]) = (at(i), at(i + 1));
         // As the current core sums them, to the last bit.
         let (dx, dy) = (x1 - x0, y1 - y0);
-        perimeter += (dx * dx + dy * dy).sqrt();
+        if closed || i + 1 < n {
+            perimeter += (dx * dx + dy * dy).sqrt();
+        }
         area2 += at(i + 1)[1] * (at(i + 2)[0] - x0);
     }
     [perimeter, (area2 / 2.0).abs()]
@@ -5159,7 +5165,7 @@ mod writes {
             VecOp::AngleAt {
                 reflex: Reflex::Always,
             },
-            VecOp::PolygonMeasures { n: 3 },
+            VecOp::PolygonMeasures { n: 3, closed: true },
             VecOp::Turn,
             VecOp::Attract,
             VecOp::HeldIn,

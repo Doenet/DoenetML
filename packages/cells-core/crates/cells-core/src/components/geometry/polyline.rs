@@ -7,6 +7,8 @@ use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
 use crate::error::Result;
+use crate::limits::two_bytes;
+use crate::program::VecOp;
 use crate::tick::snap::Shape;
 
 component! {
@@ -129,21 +131,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         _ if spatial => Wire::absent(),
         [] | [_] => Wire::constant(0.0),
         _ => {
-            let mut total = None;
-            for pair in vertices.windows(2) {
-                let [[x1, y1], [x2, y2]] = [pair[0], pair[1]];
-                let dx = wiring.hidden(Source::computed(OpSpec::Sub, vec![x2, x1]));
-                let dy = wiring.hidden(Source::computed(OpSpec::Sub, vec![y2, y1]));
-                let dx2 = wiring.hidden(Source::computed(OpSpec::Mul, vec![dx, dx]));
-                let dy2 = wiring.hidden(Source::computed(OpSpec::Mul, vec![dy, dy]));
-                let sq = wiring.hidden(Source::computed(OpSpec::Add, vec![dx2, dy2]));
-                let edge = wiring.hidden(Source::computed(OpSpec::Sqrt, vec![sq]));
-                total = Some(match total {
-                    None => edge,
-                    Some(t) => wiring.hidden(Source::computed(OpSpec::Add, vec![t, edge])),
-                });
-            }
-            Wire::from(Source::own(total.expect("an edge")))
+            let n = two_bytes(vertices.len());
+            let measures = VecOp::PolygonMeasures { n, closed: false };
+            let ports = vertices.iter().flatten().copied().collect();
+            Wire::own(wiring.hidden_vector(measures, ports)[0])
         }
     };
     let allowed = Attrs::of(ctx.record()).allowReflection;

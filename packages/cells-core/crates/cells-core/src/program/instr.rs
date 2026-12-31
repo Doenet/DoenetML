@@ -2807,7 +2807,6 @@ impl OpSpec {
             }
             OpSpec::Vec(v) => {
                 let (start, n) = park(operands, inputs);
-                let n = crate::limits::byte(n.into());
                 Op::Vec(n, v.n_out() as u8, operands.intern(v), start)
             }
             _ => self.bind_scalar(inputs),
@@ -2860,7 +2859,7 @@ mod arity {
             OpSpec::Vec(VecOp::AngleAt {
                 reflex: Reflex::Allowed,
             }),
-            OpSpec::Vec(VecOp::PolygonMeasures { n: 3 }),
+            OpSpec::Vec(VecOp::PolygonMeasures { n: 3, closed: true }),
             OpSpec::Vec(VecOp::Turn),
             OpSpec::Vec(VecOp::Attract),
             OpSpec::Vec(VecOp::HeldIn),

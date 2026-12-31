@@ -1,7 +1,8 @@
-//! Every size the core caps, in one place. Operator input and output counts
-//! are stored in a byte and a vector operator's inputs in a fixed array of
-//! [`MAX_VEC_IN`], so each cap that feeds one is asserted at compile time
-//! to fit.
+//! Every size the core caps, in one place. An operator's outputs, and what
+//! most count of their inputs, are stored in a byte, and a vector operator's
+//! inputs in a fixed array of [`MAX_VEC_IN`] (the heap past
+//! [`MAX_WIDE_VEC_IN`]), so each cap that feeds one is asserted at compile
+//! time to fit.
 
 /// The deepest DAST the binary loader reads: the levels from the root to
 /// the deepest node, an attribute's value and a reference's index each a
@@ -24,11 +25,18 @@ pub const MAX_VEC_IN: usize = 64;
 /// [`MAX_VEC_IN`] is gathered into a buffer of this size.
 pub(crate) const MAX_WIDE_VEC_IN: usize = u8::MAX as usize;
 
-/// The most vertices of a polygon.
-pub const MAX_VERTICES: usize = 100;
+/// The most vertices of a polygon, a polyline, or either's copy (#3016):
+/// each is two ports of the element's [`MAX_PORTS`], and its measures and
+/// center one operator each over all of them.
+pub const MAX_VERTICES: usize = 1000;
 
-/// The most vertices of a rigid polygon.
-pub const MAX_RIGID_VERTICES: usize = (MAX_VEC_IN - 3) / 2;
+/// The most vertices of a regular polygon or of a cobweb, whose places are
+/// planned whether they show or not, about a dozen ports each.
+pub(crate) const MAX_PLACED_VERTICES: usize = 100;
+
+/// The most vertices of a rigid polygon: one operator writes them all, its
+/// outputs counted in a byte.
+pub const MAX_RIGID_VERTICES: usize = (MAX_WIDE_VEC_IN - 3) / 2;
 
 /// The most entries of a tuple.
 pub const MAX_TUPLE: usize = 8;
@@ -176,11 +184,8 @@ const _: () = {
     let byte = u8::MAX as usize;
     assert!(MAX_VEC_IN <= byte);
     assert!(MAX_VEC_IN <= MAX_WIDE_VEC_IN && MAX_WIDE_VEC_IN <= byte);
-    assert!(
-        2 * MAX_RIGID_VERTICES + 2 <= MAX_VEC_IN,
-        "a polygon's shape"
-    );
-    assert!(1 + 2 * MAX_VERTICES + 16 <= byte, "a polygon's slots");
+    assert!(2 * MAX_RIGID_VERTICES + 3 <= byte, "a polygon's shape");
+    assert!(3 * MAX_VERTICES <= MAX_PORTS, "a polygon's ports");
     // `Choose` reads one cell more than it chooses among.
     assert!(MAX_CHOICES < MAX_VEC_IN, "an answer's choices");
     assert!(MAX_CASES < MAX_VEC_IN, "a conditionalContent's cases");

@@ -928,10 +928,14 @@ impl Op {
             let mut inp = [0.0f64; crate::limits::MAX_VEC_IN];
             gather(cells, operands, &mut inp);
             v.eval(&inp[..n_in], out);
-        } else {
+        } else if n_in <= crate::limits::MAX_WIDE_VEC_IN {
             let mut inp = [0.0f64; crate::limits::MAX_WIDE_VEC_IN];
             gather(cells, operands, &mut inp);
             v.eval(&inp[..n_in], out);
+        } else {
+            // A polygon's center and measures, over up to `MAX_VERTICES`.
+            let inp: Vec<f64> = operands.iter().map(|c| cells[c.index()]).collect();
+            v.eval(&inp, out);
         }
         // An operator's value is no symbolic number but an input it
         // passes on as it is (ADR 0139).

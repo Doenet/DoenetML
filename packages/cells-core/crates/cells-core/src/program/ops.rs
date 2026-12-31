@@ -87,7 +87,7 @@ macro_rules! scalar_ops {
             /// A vector operator `Vec(n_in, n_out, op, start)`: the operator is
             /// `Program::vecs[op]`, inputs are `operands[start..start + n_in]`,
             /// outputs the `n_out` cells from the instruction's `out`.
-            Vec(u8, u8, VecIdx, OperandIdx),
+            Vec(u16, u8, VecIdx, OperandIdx),
         }
 
         /// Description of an operator before its inputs are bound to cells.

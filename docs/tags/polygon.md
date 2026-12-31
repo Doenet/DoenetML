@@ -227,13 +227,6 @@ doenetML: |
     <p name="p">$pg.numVertices</p>
 expect:
     showsOf: [{ name: p, shows: "101" }]
-expectedFailures:
-    cells:
-        ref: "#3016"
-        reason: "past a limit on the number of vertices"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-unsupported at "<polygon name=\"pg\"'
 ```
 
 ### polygon.vertex-not-a-point: a vertex written as a number is an error; one written as a symbol keeps its math
