@@ -3241,7 +3241,12 @@ impl VecOp {
             }
             VecOp::Attract | VecOp::HeldIn => {
                 let (dx, dy) = (inp[0] - inp[2], inp[1] - inp[3]);
-                let near = dx * dx + dy * dy <= inp[4] * inp[4];
+                let size = match self {
+                    VecOp::Attract => inp[0].abs().max(inp[1].abs()),
+                    _ => 0.0,
+                };
+                let t = crate::program::constrain::reach(inp[4], size);
+                let near = dx * dx + dy * dy <= t * t;
                 out[0] = if near { inp[2] } else { inp[0] };
                 out[1] = if near { inp[3] } else { inp[1] };
             }

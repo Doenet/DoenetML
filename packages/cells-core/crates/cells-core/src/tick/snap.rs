@@ -9,6 +9,7 @@
 use crate::fmath;
 use crate::order::InOrder as _;
 use crate::program::Pivot;
+use crate::program::constrain::reach;
 
 pub(crate) type Pt = [f64; 2];
 
@@ -57,6 +58,15 @@ impl Params {
             angle,
             scales,
         }
+    }
+
+    /// The square of the farthest one of `points` is attracted from: the
+    /// threshold, with the error arithmetic on them can add ([`reach`]).
+    fn reach2(&self, points: &[Pt]) -> f64 {
+        let size = (points.iter())
+            .flat_map(|v| [v[0] / self.scales[0], v[1] / self.scales[1]])
+            .fold(0.0, |size: f64, x| size.max(x.abs()));
+        reach(self.threshold, size).powi(2)
     }
 }
 
@@ -214,12 +224,12 @@ fn snap_turn(
     };
     // The edge nearest an attracting one, on a fifth of the threshold
     // widened as `attract_segment` screens.
-    let reach = p.threshold * 0.2;
+    let screen = p.threshold * 0.2;
     let near = (edges.iter())
         .filter_map(|e| {
             Some((
                 e,
-                nearest_attracted(*e, true, reach * reach, att, p.scales)?,
+                nearest_attracted(*e, true, screen * screen, att, p.scales)?,
             ))
         })
         .min_by(|a, b| a.1.0.total_cmp(&b.1.0))
@@ -230,7 +240,7 @@ fn snap_turn(
             .filter(|d| !d.is_nan())
             .min_by(|a, b| a.abs().total_cmp(&b.abs()))
     };
-    let close = |d: &f64| d.abs() < p.angle;
+    let close = |d: &f64| d.abs() <= reach(p.angle, 1.0);
     match near.filter(close).or_else(|| axis().filter(close)) {
         Some(d) => about(asked, d, 1.0),
         None => asked,
@@ -345,13 +355,19 @@ pub(crate) fn snap_group(
 // ---------------------------------------------------------------------------
 
 fn snap_point(v: Pt, att: &Attractors, p: &Params) -> Pt {
-    let t2 = p.threshold * p.threshold;
+    let t2 = p.reach2(&[v]);
     let (best, d2) = closest_point(v, &att.points, p.scales);
-    if d2 < t2 {
+    if within(d2, t2) {
         return best;
     }
     let (best, d2) = closest_on_segments(v, &att.segments, p.scales);
-    if d2 < t2 { best } else { v }
+    if within(d2, t2) { best } else { v }
+}
+
+/// Whether what is a squared distance of `d2` away is attracted, `t2` the
+/// square of the farthest that is (INTERACTION-2.5): exactly at it, it is.
+fn within(d2: f64, t2: f64) -> bool {
+    d2.is_finite() && d2 <= t2
 }
 
 fn scaled_dist2(a: Pt, b: Pt, s: Pt) -> f64 {
@@ -508,7 +524,7 @@ fn vertex_sub(
     att: &Attractors,
     p: &Params,
 ) -> (Vec<Pt>, Vec<bool>) {
-    let t2 = p.threshold * p.threshold;
+    let t2 = p.reach2(verts);
     let s = p.scales;
     let n = verts.len();
     let mut out = verts.to_vec();
@@ -518,13 +534,13 @@ fn vertex_sub(
             continue;
         }
         let (q, d2) = closest_point(v, &att.points, s);
-        if d2 < t2 {
+        if within(d2, t2) {
             out[i] = q;
             used[i] = true;
             continue;
         }
         let (q, d2) = closest_on_segments(v, &att.segments, s);
-        if d2 < t2 {
+        if within(d2, t2) {
             out[i] = q;
             used[i] = true;
         }
@@ -587,7 +603,7 @@ fn vertex_sub(
                 }
             }
         }
-        if closest < t2 {
+        if within(closest, t2) {
             found.push(EdgeSnap {
                 v1,
                 v2,
@@ -632,7 +648,7 @@ fn constrain_edges(
     if closed {
         edges.push([verts[n - 1], verts[0]]);
     }
-    let t2 = p.threshold * p.threshold;
+    let t2 = p.reach2(verts);
     // (edge, squared deviation, constrained edge)
     let mut moved: Vec<(usize, f64, [Pt; 2])> = Vec::new();
     for (k, e) in edges.iter().enumerate() {
@@ -691,7 +707,7 @@ fn attract_segment(
     s: Pt,
 ) -> Option<[Pt; 2]> {
     nearest_attracted(seg, allow_rotation, t2, att, s)
-        .filter(|&(d2, _)| d2 < t2)
+        .filter(|&(d2, _)| within(d2, t2))
         .map(|(_, c)| c)
 }
 
@@ -740,7 +756,7 @@ fn attracted_points(
     let (orig, new) = (dist2(p1, p2), dist2(n1, n2));
     if (orig - new).abs() < EPS2 {
         let d2 = dist2(n1, p1) + dist2(n2, p2);
-        return (d2 < t2).then_some((d2, [n1, n2]));
+        return within(d2, t2).then_some((d2, [n1, n2]));
     }
     if new > orig {
         return None;
@@ -755,7 +771,7 @@ fn attracted_points(
     let x2 = [n1[0] + (n2[0] - n1[0]) * e2, n1[1] + (n2[1] - n1[1]) * e2];
     onto_line(x1, x2, EPS2, target, s, false)?;
     let d2 = dist2(x1, p1) + dist2(x2, p2);
-    (d2 < t2).then_some((d2, [x1, x2]))
+    within(d2, t2).then_some((d2, [x1, x2]))
 }
 
 /// `findAttractedSegmentPointsSub`: both points' projections onto the
@@ -770,11 +786,11 @@ fn onto_line(
     not_one_sided: bool,
 ) -> Option<(Pt, Pt)> {
     let n1 = nearest_on_line(p1, target, s)?;
-    if dist2(n1, p1).partial_cmp(&t2) != Some(std::cmp::Ordering::Less) {
+    if !within(dist2(n1, p1), t2) {
         return None;
     }
     let n2 = nearest_on_line(p2, target, s)?;
-    if dist2(n2, p2).partial_cmp(&t2) != Some(std::cmp::Ordering::Less) {
+    if !within(dist2(n2, p2), t2) {
         return None;
     }
     if not_one_sided {

@@ -229,7 +229,9 @@ fn apply_one(c: f64, r: &mut Reader<'_>, mut p: [f64; 2]) -> Option<([f64; 2], b
         }
         code::ATTRACT_GRID => {
             let &[dx, dy, xo, yo, xt, yt, lines] = <&[f64; 7]>::try_from(r.take(7)?).ok()?;
-            let near = |v: f64, d: f64, o: f64, t: f64| grid(v, d, o).filter(|g| (v - g).abs() < t);
+            let near = |v: f64, d: f64, o: f64, t: f64| {
+                grid(v, d, o).filter(|g| (v - g).abs() <= reach(t, v))
+            };
             let (gx, gy) = (near(p[0], dx, xo, xt), near(p[1], dy, yo, yt));
             if lines != 0.0 && !lines.is_nan() {
                 // Each coordinate on its own, as the current core
@@ -313,7 +315,18 @@ fn apply_one(c: f64, r: &mut Reader<'_>, mut p: [f64; 2]) -> Option<([f64; 2], b
                 true
             } else {
                 match (best, threshold) {
-                    (Some((_, d2)), Some(t)) if d2 > t * t => false,
+                    // None within a blank threshold.
+                    (Some((_, d2)), Some(t))
+                        if d2
+                            .sqrt()
+                            .partial_cmp(&reach(
+                                t,
+                                (p[0] / scales[0]).abs().max((p[1] / scales[1]).abs()),
+                            ))
+                            .is_none_or(|o| o.is_gt()) =>
+                    {
+                        false
+                    }
                     (Some((q, _)), _) => {
                         p = q;
                         true
@@ -332,7 +345,7 @@ fn apply_one(c: f64, r: &mut Reader<'_>, mut p: [f64; 2]) -> Option<([f64; 2], b
             let (x, y, used) = apply(p[0], p[1], inner);
             let q = [x, y];
             match distance2(p, q) {
-                Some(d2) if used && d2 <= threshold * threshold => {
+                Some(d2) if used && d2.sqrt() <= reach(threshold, p[0].abs().max(p[1].abs())) => {
                     p = q;
                     true
                 }
@@ -344,7 +357,11 @@ fn apply_one(c: f64, r: &mut Reader<'_>, mut p: [f64; 2]) -> Option<([f64; 2], b
             let n = r.next()?.max(0.0) as usize;
             let angles = r.take(n)?;
             match nearest_angle(p, [cx, cy], angles) {
-                Some(q) if distance2(p, q).is_some_and(|d2| d2.sqrt() < threshold) => {
+                Some(q)
+                    if distance2(p, q).is_some_and(|d2| {
+                        d2.sqrt() <= reach(threshold, p[0].abs().max(p[1].abs()))
+                    }) =>
+                {
                     p = q;
                     true
                 }
@@ -412,6 +429,16 @@ fn apply_one(c: f64, r: &mut Reader<'_>, mut p: [f64; 2]) -> Option<([f64; 2], b
 /// The squared distance from `p` to `q`, a coordinate a constraint left
 /// as it was counting nothing; None when a coordinate it moved is no
 /// number, as the current core measures only numbers.
+/// The largest distance, as worked out, that is within threshold `t` of what
+/// a point attracts to (INTERACTION-2.5): `t`, and what floating-point
+/// arithmetic on coordinates of about `size` can add to it (3.2 is within
+/// 0.2 of 3, #5604). NaN for a blank threshold, which nothing is within.
+pub(crate) fn reach(t: f64, size: f64) -> f64 {
+    const ROUNDING: f64 = 1e-12;
+    let size = if size.is_finite() { size.abs() } else { 0.0 };
+    t + ROUNDING * size
+}
+
 fn distance2(p: [f64; 2], q: [f64; 2]) -> Option<f64> {
     let mut d2 = 0.0;
     for (a, b) in p.into_iter().zip(q) {

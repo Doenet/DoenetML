@@ -10156,11 +10156,6 @@ expectedFailures:
         reason: "it isn't attracted at exactly the threshold"
         fails:
             - "after the load: p shows"
-    cells:
-        ref: "#5603"
-        reason: "it isn't attracted at exactly the threshold"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -10177,11 +10172,6 @@ expect:
     showsOf: [{ name: p, shows: "(0,2) true | (1,2) true | (0,-1) true | (2,3) true" }]
 expectedFailures:
     js:
-        ref: "#5603"
-        reason: "it isn't attracted at exactly the threshold"
-        fails:
-            - "after the load: p shows"
-    cells:
         ref: "#5603"
         reason: "it isn't attracted at exactly the threshold"
         fails:
@@ -10216,11 +10206,6 @@ expectedFailures:
         reason: "it isn't attracted at exactly the threshold"
         fails:
             - "after the load: p shows"
-    cells:
-        ref: "#5603"
-        reason: "it isn't attracted at exactly the threshold"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -10247,12 +10232,6 @@ steps:
     - { do: drag, name: B, to: [3, -0.25], expect: { showsOf: [{ name: p, shows: "(3,0)" }] } }
 expectedFailures:
     js:
-        ref: "#5603"
-        reason: "it isn't attracted at exactly the threshold"
-        fails:
-            - "after step 1 (drag): p shows"
-            - "after step 2 (drag): p shows"
-    cells:
         ref: "#5603"
         reason: "it isn't attracted at exactly the threshold"
         fails:
@@ -10304,12 +10283,6 @@ expectedFailures:
         fails:
             - "after step 1 (drag): p shows"
             - "after step 2 (drag): p shows"
-    cells:
-        ref: "#5603"
-        reason: "it isn't attracted at exactly the threshold"
-        fails:
-            - "after step 1 (drag): p shows"
-            - "after step 2 (drag): p shows"
 ```
 
 ```yaml case
@@ -10335,11 +10308,6 @@ steps:
     - { do: drag, name: B, to: [2, -0.25], expect: { showsOf: [{ name: p, shows: "(2,0)" }] } }
 expectedFailures:
     js:
-        ref: "#5603"
-        reason: "it isn't attracted at exactly the threshold"
-        fails:
-            - "after step 1 (drag): p shows"
-    cells:
         ref: "#5603"
         reason: "it isn't attracted at exactly the threshold"
         fails:
@@ -10385,11 +10353,6 @@ expectedFailures:
         reason: "it isn't attracted at exactly the threshold"
         fails:
             - "after step 1 (drag): p shows"
-    cells:
-        ref: "#5603"
-        reason: "it isn't attracted at exactly the threshold"
-        fails:
-            - "after step 1 (drag): p shows"
 ```
 
 ```yaml case
@@ -10415,11 +10378,6 @@ steps:
     - { do: drag, name: t, to: [[0, 0.25], [4, 0.25]], expect: { showsOf: [{ name: p, shows: "(0,0), (4,0)" }] } }
 expectedFailures:
     js:
-        ref: "#5603"
-        reason: "it isn't attracted at exactly the threshold"
-        fails:
-            - "after step 1 (drag): p shows"
-    cells:
         ref: "#5603"
         reason: "it isn't attracted at exactly the threshold"
         fails:
@@ -10451,11 +10409,6 @@ steps:
     - { do: drag, name: R, to: [[4.25, 4], [6.25, 4], [6.25, 6], [4.25, 6]], expect: { showsOf: [{ name: p, shows: "(4,4), (6,4), (6,6), (4,6)" }] } }
 expectedFailures:
     js:
-        ref: "#5603"
-        reason: "it isn't attracted at exactly the threshold"
-        fails:
-            - "after step 1 (drag): p shows"
-    cells:
         ref: "#5603"
         reason: "it isn't attracted at exactly the threshold"
         fails:
@@ -10524,11 +10477,6 @@ expectedFailures:
         reason: "an error of floating-point arithmetic keeps it out"
         fails:
             - "after the load: p shows"
-    cells:
-        ref: "#5604"
-        reason: "an error of floating-point arithmetic keeps it out"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -10545,11 +10493,6 @@ expect:
     showsOf: [{ name: p, shows: "(0,3) true | (3,0) true | (1,3) true | (3.21,0) false" }]
 expectedFailures:
     js:
-        ref: "#5604"
-        reason: "an error of floating-point arithmetic keeps it out"
-        fails:
-            - "after the load: p shows"
-    cells:
         ref: "#5604"
         reason: "an error of floating-point arithmetic keeps it out"
         fails:
@@ -10576,11 +10519,6 @@ expectedFailures:
         reason: "an error of floating-point arithmetic keeps it out"
         fails:
             - "after the load: p shows"
-    cells:
-        ref: "#5604"
-        reason: "an error of floating-point arithmetic keeps it out"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -10596,12 +10534,6 @@ steps:
     - { do: drag, name: B, to: [3.21, 0], expect: { showsOf: [{ name: p, shows: "(3.21,0)" }] } }
 expectedFailures:
     js:
-        ref: "#5604"
-        reason: "an error of floating-point arithmetic keeps it out"
-        fails:
-            - "after step 1 (drag): p shows"
-            - "after step 2 (drag): p shows"
-    cells:
         ref: "#5604"
         reason: "an error of floating-point arithmetic keeps it out"
         fails:
@@ -10625,11 +10557,6 @@ expectedFailures:
         reason: "an error of floating-point arithmetic keeps it out"
         fails:
             - "after step 1 (drag): p shows"
-    cells:
-        ref: "#5604"
-        reason: "an error of floating-point arithmetic keeps it out"
-        fails:
-            - "after step 1 (drag): p shows"
 ```
 
 ```yaml case
@@ -10643,11 +10570,6 @@ steps:
     - { do: drag, name: R, part: 2, to: [79, 47], expect: { showsOf: [{ name: p, shows: "(65,-65), (65,65), (-65,65), (-65,-65)" }] } }
 expectedFailures:
     js:
-        ref: "#5604"
-        reason: "an error of floating-point arithmetic keeps it out"
-        fails:
-            - "after step 1 (drag): p shows"
-    cells:
         ref: "#5604"
         reason: "an error of floating-point arithmetic keeps it out"
         fails:
@@ -10668,11 +10590,6 @@ steps:
     - { do: drag, name: a, part: 2, to: [4, 2.21], expect: { showsOf: [{ name: p, shows: "(4,0), (4,2.21) false" }] } }
 expectedFailures:
     js:
-        ref: "#5604"
-        reason: "an error of floating-point arithmetic keeps it out"
-        fails:
-            - "after step 1 (drag): p shows"
-    cells:
         ref: "#5604"
         reason: "an error of floating-point arithmetic keeps it out"
         fails:
