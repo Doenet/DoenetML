@@ -5609,7 +5609,7 @@ impl<'a> PlanCtx<'_, 'a> {
         if let Some(rp) = &plan.prop
             && !matches!(
                 rp.name().as_ref(),
-                "coords" | "head" | "tail" | "displacement"
+                "coords" | "head" | "tail" | "displacement" | "xs"
             )
         {
             return None;
@@ -5725,11 +5725,12 @@ impl<'a> PlanCtx<'_, 'a> {
             return Some(dims);
         }
         let mut plan = self.p.ar.refs[p.index()].clone();
+        // Its `xs` are its coordinates as a list, as many (#5419).
         let whole = match &plan.prop {
             None => true,
             Some(rp) => matches!(
                 rp.name().as_ref(),
-                "coords" | "head" | "tail" | "displacement"
+                "coords" | "head" | "tail" | "displacement" | "xs"
             ),
         };
         if !whole {

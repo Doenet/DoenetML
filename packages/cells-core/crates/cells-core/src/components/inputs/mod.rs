@@ -351,8 +351,11 @@ pub mod boolean_input {
         };
         // A toggle button draws its label in the button: where it sits is
         // ignored, a warning (booleanInput.label-position, #4212).
+        // Written here, or on what it extends or copies, which it is
+        // again (REFERENCES-1.9, COPIES-1.9, #5048).
         let toggle = ctx
             .written_attr_text("asToggleButton")
+            .or_else(|| ctx.extend_chain_attr_text("asToggleButton"))
             .is_some_and(|t| !t.trim().eq_ignore_ascii_case("false"));
         if toggle && ctx.written_attr_text("labelPosition").is_some() {
             // a toggle button's label is in it (#4212): the attribute does

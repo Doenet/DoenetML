@@ -469,6 +469,26 @@ impl SourceReader<'_> {
                 pieces.push(Vec::new());
                 continue;
             }
+            // An unknown tag, in error where it is written (NAMES-1.1):
+            // the blank where it is read, nothing more reported
+            // (DIAGNOSTICS-2.4, #5080).
+            if self.dast.kind(m) == NodeKind::Element
+                && !self.dast.str(m).starts_with('_')
+                && crate::components::ComponentType::from_tag(self.dast.str(m)).is_none()
+            {
+                let nothing = ar.push_ref(RefPlan {
+                    then: None,
+                    hops: 0,
+                    steps: vec![Step::Nothing],
+                    prop: None,
+                    entries: Vec::new(),
+                    display: RefDisplay::Spelled(format!("<{}>", self.dast.str(m)).into()),
+                    node: m,
+                });
+                plans.push(nothing);
+                pieces.push(vec![Token::Cell(nothing)]);
+                continue;
+            }
             // A component with no value a math reads, written here (a
             // `<line>`): a warning at it, and the math made as if it were
             // not written, the blank (VALUES-1.3, #4513).

@@ -4574,12 +4574,6 @@ expect:
     diagnostics:
         - { level: error, marks: <bogus/>, code: doenet-e0002 }
         - { level: error, marks: <foo/>, code: doenet-e0002 }
-expectedFailures:
-    cells:
-        ref: "#5080"
-        reason: "the function reference shows the error box again, not a blank"
-        fails:
-            - 'after the load: p2 shows'
 ```
 
 ```yaml case

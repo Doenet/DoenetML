@@ -900,6 +900,35 @@ fn ignored_aggregate_scores(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec
             .all(|&k| d.kind(k) == NodeKind::Text)
             .then(|| attr_text(d, a).trim().to_ascii_lowercase())
     };
+    // Each name written as a literal, and the elements of it.
+    let mut named: crate::fx::HashMap<String, Vec<NodeId>> = Default::default();
+    for n in NodeId::below(d.len()) {
+        if d.kind(n) == NodeKind::Element
+            && let Some(a) = d.attr_peek(n, "name")
+        {
+            named
+                .entry(attr_text(d, a).trim().to_string())
+                .or_default()
+                .push(n);
+        }
+    }
+    // The one element an `extend` or a `copy` of `n` names by a name alone.
+    let source = |n: NodeId| -> Option<NodeId> {
+        let a = ["extend", "copy"].iter().find_map(|w| d.attr_peek(n, w))?;
+        let &[m] = d.attr_children(a) else {
+            return None;
+        };
+        if d.kind(m) != NodeKind::Macro {
+            return None;
+        }
+        let &[name] = d.macro_path(m) else {
+            return None;
+        };
+        match named.get(d.strings.get(name).trim())?[..] {
+            [x] => Some(x),
+            _ => None,
+        }
+    };
     let mut out = Vec::new();
     for n in NodeId::below(d.len()) {
         if d.kind(n) != NodeKind::Element || shown.contains(&n) {
@@ -908,10 +937,19 @@ fn ignored_aggregate_scores(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec
         if literal(n, "aggregateScores").as_deref() != Some("false") {
             continue;
         }
-        if !matches!(
-            literal(n, "sectionWideCheckWork").as_deref(),
-            Some("" | "true")
-        ) {
+        // Written here, or on what it extends or copies, which it is
+        // again (REFERENCES-1.9, COPIES-1.9, #5048).
+        let mut at = Some(n);
+        let mut wide = None;
+        for _ in 0..8 {
+            let Some(x) = at else { break };
+            if d.attr_peek(x, "sectionWideCheckWork").is_some() {
+                wide = literal(x, "sectionWideCheckWork");
+                break;
+            }
+            at = source(x);
+        }
+        if !matches!(wide.as_deref(), Some("" | "true")) {
             continue;
         }
         let mut w = Diagnostic::warning(

@@ -619,6 +619,22 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             ));
         }
         let pieces = crate::sym::chemistry::sugar_pieces(&text);
+        // One coordinate would change the dimension, which an action
+        // never does (INTERACTION-1.6, #4120).
+        if pieces.len() == 1
+            && !text.contains(',')
+            && ctx.ref_decided_dims(*p).is_some_and(|dims| dims > 1)
+        {
+            return Err(cannot_act(
+                "newValueOneCoordinate",
+                &format!(
+                    "its newValue `{}` is one coordinate, and its target `{}` is a list of all of them: an action never changes the dimension.",
+                    text.trim(),
+                    ctx.ref_written(*p)
+                ),
+                vec![("value", text.trim().to_string())],
+            ));
+        }
         if pieces.len() > 1 && !text.contains(',') {
             let mut engine = crate::sym::Engine::new();
             if let Ok(tree) = engine.parse_given(&format!("({})", pieces.join(", "))) {

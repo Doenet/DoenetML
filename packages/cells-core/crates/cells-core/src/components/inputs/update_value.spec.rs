@@ -581,12 +581,14 @@ spec! {
     }
 
     // The coordinates as a list take a list, its numbers apart by spaces
-    // or commas; one tuple is an error at load (ACTIONS-1.4, #5419).
+    // or commas; one tuple, or one coordinate, is an error at load
+    // (ACTIONS-1.4, INTERACTION-1.6, #5419, #4120).
     case "the xs of a point or a vector is set as a list, and a tuple is an error at load" {
         doenet r#"<setup><point name="P">(1,2)</point><vector name="v">(1,2)</vector></setup>
                   <updateValue name="a" target="$P.xs" newValue="3 4"/><updateValue name="b" target="$P.xs" newValue="(5,6)"/>
-                  <updateValue name="c" target="$v.xs" newValue="3 4"/><updateValue name="e" target="$P.xs" newValue="7, 8"/>"#;
-        diagnostics["cells-action-never-acts"]
+                  <updateValue name="c" target="$v.xs" newValue="3 4"/><updateValue name="e" target="$P.xs" newValue="7, 8"/>
+                  <updateValue name="f" target="$v.xs" newValue="3"/>"#;
+        diagnostics["cells-action-never-acts", "cells-action-never-acts"]
         expect { "P.x" = 1, "v.x" = 1 }
         act("a", "updateValue")
         expect { "P.x" = 3, "P.y" = 4 }

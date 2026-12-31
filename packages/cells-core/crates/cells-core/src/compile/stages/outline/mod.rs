@@ -2757,6 +2757,17 @@ fn unknown_beside_what_is_read(d: &Dast, n: NodeId, c: NodeId) -> bool {
         && ComponentType::from_tag(d.str(n)).is_some_and(|ty| {
             ty.child_type(d.str(c)).is_none()
                 && (!ty.def().children.groups.is_empty() || ty.is_graphical())
+                // A function written with nothing else is in error: its
+                // formula holds it, as a math does, a blank where it is
+                // evaluated (DIAGNOSTICS-2.4, #5080). Beside other content
+                // it is made of the rest.
+                && !(ty.is_function()
+                    && ty.def().children.kind == crate::components::ChildrenKind::Math
+                    && d.children(n).iter().all(|&k| match d.kind(k) {
+                        NodeKind::Text => d.str(k).trim().is_empty(),
+                        NodeKind::Element => ComponentType::from_tag(d.str(k)).is_none(),
+                        _ => false,
+                    }))
         })
 }
 
