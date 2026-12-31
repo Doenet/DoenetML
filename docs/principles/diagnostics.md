@@ -430,13 +430,6 @@ expect:
     diagnostics:
         - { level: error, marks: '<option extend="$o1"/>', code: doenet-e0061 }
         - { level: error, marks: '<select numToSelect="2"><option name="o1">a</option><option extend="$o1"/></select>', code: doenet-e0035 }
-expectedFailures:
-    cells:
-        ref: "#5087"
-        reason: "the extend of the option is taken for an option, with no error"
-        fails:
-            - 'after the load: no error at "<option extend=\"$o1\"/>"'
-            - 'after the load: no error at "<select numToSelect=\"2\"><option name=\"o1\">a</option><option extend=\"$o1\"/></select>"'
 ```
 
 ```yaml case
@@ -5987,14 +5980,6 @@ expectedFailures:
             - 'after the load: no error at "$vc.hidden"'
             - 'after the load: unexpected warning doenet-w0199 at "$vc.hide"'
             - 'after the load: unexpected warning doenet-w0199 at "$vc.hidden"'
-    cells:
-        ref: "#5057"
-        reason: "the references show false, with no error"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - 'after the load: no error at "$vc.hide"'
-            - 'after the load: no error at "$vc.hidden"'
 ```
 
 ```yaml case

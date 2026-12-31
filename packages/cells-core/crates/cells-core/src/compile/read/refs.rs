@@ -8054,7 +8054,12 @@ impl<'a> SourceReader<'a> {
                                                 | "padZeros"
                                         ) && component_type.def().flags.settings_for_entries
                                 };
+                                // What shows nothing has no `hidden` to read,
+                                // nor a `hide` (DIAGNOSTICS-2.7, #5057).
+                                let unshown = matches!(own, "hide" | "hidden")
+                                    && component_type.tag() == "variantControl";
                                 !(uncounted
+                                    || unshown
                                     || unnamed()
                                     || of_no_list()
                                     || for_entries()

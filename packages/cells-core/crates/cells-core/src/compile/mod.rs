@@ -1493,6 +1493,21 @@ fn plan_and_check<T>(
                 {
                     continue;
                 }
+                // An extend of an option, no option, says why its select
+                // has too few: kept, as the select boxed next outlines its
+                // options no more (REFERENCES-1.9, #5087).
+                if let Some(n) = f.node {
+                    let kids = dast.children(n);
+                    errors.extend(
+                        warnings
+                            .iter()
+                            .filter(|d| {
+                                d.code == "doenet-e0061"
+                                    && d.node.is_some_and(|w| kids.contains(&w))
+                            })
+                            .cloned(),
+                    );
+                }
                 // A warning at a reference written in the attribute the
                 // error marks says why it fails (a boolean in a selection's
                 // `to`, VALUES-1.4): kept, as the element boxed next plans

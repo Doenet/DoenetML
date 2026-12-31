@@ -175,6 +175,8 @@ impl Outlining<'_> {
         let mut no_options: Vec<NodeId> = Vec::new();
         // Options whose `selectForVariants` is written with a reference.
         let mut variants_by_reference: Vec<NodeId> = Vec::new();
+        // Options written with `extend`, which are no options.
+        let mut extended_options: Vec<NodeId> = Vec::new();
         // A case's or option's key (ADR 0017): its name, else its tag and
         // its position among the branches with that tag.
         let mut tag_counts: HashMap<&str, u32> = HashMap::default();
@@ -253,6 +255,18 @@ impl Outlining<'_> {
                         keeps_blank.push(self.blank_receiver);
                         written_in.push(Some(n));
                     }
+                    // An option means something only in its select: one
+                    // written with `extend` is no option, an error at it
+                    // (REFERENCES-1.9, #5087). A copy of one is one.
+                    NodeKind::Element
+                        if !reactive
+                            && d.str(n) == "option"
+                            && !made.branches.contains(&n)
+                            && d.attr(n, "extend").is_some()
+                            && d.attr(n, "copy").is_none() =>
+                    {
+                        extended_options.push(n);
+                    }
                     NodeKind::Element if !reactive && d.str(n) == "option" => {
                         // An option written with copy is the option it
                         // names, less what it writes itself (COPIES-1.1,
@@ -326,6 +340,19 @@ impl Outlining<'_> {
             branch_keys.pop();
             keeps_blank.pop();
             written_in.pop();
+        }
+        for n in extended_options {
+            let mut diagnostic = crate::diagnostics::Diagnostic::warning(
+                "doenet-e0061",
+                Some(n),
+                "`<option>` is part of a `<select>`, and means something only there, so it can't be extended.".into(),
+            );
+            diagnostic.kind = crate::diagnostics::Kind::Error;
+            diagnostic.args = crate::diagnostics::texts(vec![
+                ("componentType", "option".to_string()),
+                ("parentType", "select".to_string()),
+            ]);
+            self.ar.report(diagnostic);
         }
         for n in variants_by_reference {
             crate::compile::diagnostics::error_at_attr(
