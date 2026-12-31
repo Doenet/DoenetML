@@ -230,14 +230,35 @@ impl Dast {
     }
 
     /// Whether element `n` can be written in several cases, each the same:
-    /// a value with no name in it, and no choice, whose draws would differ.
+    /// a value with no name in it that anything uses, and no choice, whose
+    /// draws would differ.
     fn can_be_copied(&self, n: NodeId, of: Of) -> bool {
-        self.attr_peek(n, "name").is_none()
+        !self.is_named_somewhere(n)
             && (self.is_math_element(n)
                 || of == Of::Boolean && matches!(self.str(n), "text" | "boolean"))
             && !(self.str(n).starts_with("select") || self.str(n).starts_with("sample"))
             && (self.children(n).iter())
                 .all(|&k| self.kind(k) != NodeKind::Element || self.can_be_copied(k, of))
+    }
+
+    /// Whether element `n` has a name that a reference in the document may
+    /// use, at any place of its path: written in several cases, it would be
+    /// of none of them. A name nothing uses says nothing.
+    fn is_named_somewhere(&self, n: NodeId) -> bool {
+        let Some(a) = self.attr_peek(n, "name") else {
+            return false;
+        };
+        let &[text] = self.attr_children(a) else {
+            return true;
+        };
+        if self.kind(text) != NodeKind::Text {
+            return true;
+        }
+        let name = self.str(text).trim();
+        NodeId::below(self.len()).any(|m| {
+            self.kind(m) == NodeKind::Macro
+                && (self.macro_path(m).iter()).any(|&part| self.strings.get(part).trim() == name)
+        })
     }
 
     /// The cases `kids`, a math's content, are written as.
@@ -281,7 +302,7 @@ impl Dast {
 
     /// What conditional `n` shows, case by case and the last with no
     /// condition, when each case is math that can be copied and it has no
-    /// name or other attribute; None for any other.
+    /// name that anything uses, nor another attribute; None for any other.
     fn shown_cases(&self, n: NodeId, of: Of) -> Option<Vec<MathCase>> {
         let mut cases = Vec::new();
         if let Some(condition) = self.sole_condition(n)? {
@@ -341,6 +362,7 @@ impl Dast {
         for a in self.attrs(n) {
             match self.attr_name(a) {
                 "_madeBySugar" => {}
+                name if name.eq_ignore_ascii_case("name") && !self.is_named_somewhere(n) => {}
                 name if name.eq_ignore_ascii_case("condition") => {
                     let written = self.attr_children(a);
                     if written.iter().all(|&k| self.shows_nothing(k)) {

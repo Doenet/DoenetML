@@ -64,3 +64,23 @@ fn it_compares_as_the_boolean_says() {
     assert_eq!(doc.value("y", "value"), Some(1.0));
     assert_eq!(doc.value("n", "value"), Some(0.0));
 }
+
+/// A name that nothing uses, of the conditional or of a value beside it,
+/// changes nothing.
+#[test]
+fn a_name_nothing_uses_changes_nothing() {
+    let named = r#"<conditionalContent name="c"><case condition="$b">$n</case><else>5</else></conditionalContent>"#;
+    for (content, want) in [
+        (format!("{named} = 1"), [false, true, false]),
+        (
+            format!(r#"{named} = <math name="k">5</math>"#),
+            [true, false, false],
+        ),
+        (
+            r#"<conditionalContent name="c"><case condition="$b"><math name="k">1</math></case><else><math name="l">2</math></else></conditionalContent> = 1"#.to_string(),
+            [false, true, true],
+        ),
+    ] {
+        assert_eq!(shows(&content), want, "{content}");
+    }
+}
