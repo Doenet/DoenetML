@@ -1446,17 +1446,6 @@ variants: [1, 2, 3, 4]
 expect:
     showsOf: [{ name: p, shows: "true, true, 2, 3" }]
     diagnostics: []
-expectedFailures:
-    cells:
-        ref: "#5447"
-        reason: "refused, for the number of values left out"
-        fails:
-            - "after the load (variant 1): p shows"
-            - 'unexpected error cells-unsupported at "<selectFromSequence name=\"s\" from=\"1\" to=\"2000\" exclude=\"$odds\" numToSelect=\"2\" coprime/>"'
-            - 'unexpected error cells-unsupported at "<selectFromSequence name=\"t\" from=\"1\" to=\"2000\" exclude=\"$odds\" numToSelect=\"3\" coprime/>"'
-            - "after the load (variant 2): p shows"
-            - "after the load (variant 3): p shows"
-            - "after the load (variant 4): p shows"
 ```
 
 ```yaml case
@@ -1954,24 +1943,11 @@ expect:
         - { level: error, marks: '<selectFromSequence type="letters" from="a" step="$b11" length="3"/>' }
 expectedFailures:
     cells:
-        ref: "#5396"
-        reason: "refused, those that can always be made too"
+        ref: "#5395"
+        reason: "the error is at the parameter"
         fails:
-            - 'after the load (variant 1): pp2 shows'
-            - 'after the load (variant 2): pp2 shows'
-            - 'after the load (variant 1): pp3 shows'
-            - 'after the load (variant 2): pp3 shows'
-            - 'after the load (variant 1): pp7 shows'
-            - 'after the load (variant 2): pp7 shows'
-            - 'after the load (variant 1): pp9 shows'
-            - 'after the load (variant 2): pp9 shows'
-            - 'after the load (variant 1): pp12 shows'
-            - 'after the load (variant 2): pp12 shows'
-            - 'unexpected error cells-unsupported at "<selectFromSequence type=\"letters\" from=\"$a2\" to=\"z\" numToSelect=\"2\" name=\"s2\"/>"'
-            - 'unexpected error cells-unsupported at "<selectFromSequence type=\"letters\" from=\"a\" to=\"$a3 \" numToSelect=\"3\" name=\"s3\"/>"'
-            - 'unexpected error cells-unsupported at "<selectFromSequence type=\"math\" from=\"$a7\" step=\"1\" length=\"2\" numToSelect=\"2\" name=\"s7\"/>"'
-            - 'unexpected error cells-unsupported at "<selectFromSequence type=\"math\" from=\"x\" length=\"$a9\" exclude=\"x+1 x+1\" numToSelect=\"2\" name=\"s9\"/>"'
-            - 'unexpected error cells-unsupported at "<selectFromSequence type=\"math\" from=\"$b12\" length=\"3\" numToSelect=\"3\" name=\"s12\"/>"'
+            - 'no error at "<selectFromSequence type=\"letters\" from=\"a\" step=\"$b11\" length=\"3\"/>"'
+            - 'unexpected error doenet-e0074 at "step=\"$b11\""'
 ```
 
 ```yaml case
@@ -2081,12 +2057,12 @@ expect:
 expectedFailures:
     cells:
         ref: "#5395"
-        reason: "an error at `from`, on the one that can always be made too"
+        reason: "the errors are at the parameter"
         fails:
             - 'after the load: no error at "<selectFromSequence from=\"3\" step=\"$b1\" length=\"5\" exclude=\"3\" numToSelect=\"2\"/>"'
             - 'after the load: no error at "<selectFromSequence from=\"1\" to=\"$a2\" length=\"3\" exclude=\"1\"/>"'
-            - 'after the load: unexpected error doenet-e0074 at "from=\"3\""'
-            - 'after the load: unexpected error doenet-e0074 at "from=\"1\""'
+            - 'after the load: unexpected error doenet-e0074 at "step=\"$b1\""'
+            - 'after the load: unexpected error doenet-e0074 at "to=\"$a2\""'
 ```
 
 ```yaml case
@@ -2178,13 +2154,13 @@ expectedFailures:
         fails:
             - 'after the load: no info at "to=\"$n\""'
     cells:
-        ref: "#3798, #5395, #5396"
+        ref: "#3798, #5395"
         reason: "no info at load where a reader could cause it, and errors on selections that can always be made"
         fails:
             - 'after the load: unexpected error doenet-e0073 at "<selectFromSequence from=\"$i3\" to=\"$i3+5\" numToSelect=\"3\"/>"'
             - 'after the load: unexpected error doenet-e0073 at "<selectFromSequence to=\"$i4\" numToSelect=\"$i4\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<selectFromSequence type=\"math\" from=\"$i9\" to=\"$i9+3\" numToSelect=\"4\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<selectFromSequence type=\"letters\" from=\"a\" to=\"z\" length=\"$i10+1\" numToSelect=\"$i10+1\"/>"'
+            - 'after the load: unexpected error doenet-e0074 at "to=\"$i9+3\""'
+            - 'after the load: unexpected error doenet-e0073 at "<selectFromSequence type=\"letters\" from=\"a\" to=\"z\" length=\"$i10+1\" numToSelect=\"$i10+1\"/>"'
             - 'after the load: unexpected error doenet-e0073 at "<selectFromSequence from=\"$i11\" to=\"$i11+0.3\" step=\"0.1\" numToSelect=\"4\"/>"'
 ```
 
@@ -2677,14 +2653,6 @@ doenetML: |
     <p name="ps"><boolean>$s.numItems = $na</boolean> $m1.t.numItems $m2.t.numItems $r[1].u</p><module name="w1" copy="$w"/><module name="w2" copy="$w" z="d"/>
 variants: [1, 2, 3]
 expect: { showsOf: [{ name: ps, shows: "true 2 3 «u»" }, { name: w1.p, shows: "c, d, e" }, { name: w2.p, shows: "b, c, d" }] }
-expectedFailures:
-    cells:
-        ref: "#5396"
-        reason: "a letters sequence whose length reads an index is refused"
-        fails:
-            - 'after the load (variant 1): unexpected error cells-unsupported at "<selectFromSequence name=\"u\" type=\"letters\" from=\"$b\" length=\"$i+2\"/>"'
-            - 'after the load (variant 2): unexpected error cells-unsupported at "<selectFromSequence name=\"u\" type=\"letters\" from=\"$b\" length=\"$i+2\"/>"'
-            - 'after the load (variant 3): unexpected error cells-unsupported at "<selectFromSequence name=\"u\" type=\"letters\" from=\"$b\" length=\"$i+2\"/>"'
 ```
 
 ```yaml case
@@ -3003,16 +2971,6 @@ expect:
     diagnostics: []
 steps:
     - { do: reload, expect: { showsOf: [{ name: p, shows: "true, true, true" }, { name: p4, shows: "«x»|«x»|«s»" }] } }
-expectedFailures:
-    cells:
-        ref: "#5393, #5395, #5396"
-        reason: "a selection whose range and count read the same pick is an error, a count of 1.5 picks nothing, and the letters are refused"
-        fails:
-            - 'after the load (variant 1): p2 shows'
-            - 'after the load (variant 2): p2 shows'
-            - 'after the load (variant 3): p2 shows'
-            - 'after the load (variant 4): p2 shows'
-            - 'unexpected error cells-unsupported at "<selectFromSequence name=\"u\" type=\"letters\" from=\"a\" to=\"$l\" numToSelect=\"3\"/>"'
 ```
 
 ```yaml case
@@ -3029,26 +2987,6 @@ variants: [1, 2]
 expect:
     showsOf: [{ name: p, shows: '\frac{4}{3}' }, { name: q, shows: '\pi' }, { name: r, shows: '\sqrt{2}' }, { name: s, shows: 'x + 5' }, { name: t, shows: "3" }]
     diagnostics: []
-expectedFailures:
-    cells:
-        ref: "#5396"
-        reason: "refused"
-        fails:
-            - 'after the load (variant 1): p shows'
-            - 'after the load (variant 2): p shows'
-            - 'after the load (variant 1): q shows'
-            - 'after the load (variant 2): q shows'
-            - 'after the load (variant 1): r shows'
-            - 'after the load (variant 2): r shows'
-            - 'after the load (variant 1): s shows'
-            - 'after the load (variant 2): s shows'
-            - 'after the load (variant 1): t shows'
-            - 'after the load (variant 2): t shows'
-            - 'unexpected error cells-unsupported at "<selectFromSequence type=\"math\" from=\"$a/3\" step=\"1/3\" length=\"1\"/>"'
-            - 'unexpected error cells-unsupported at "<selectFromSequence type=\"math\" from=\"pi\" to=\"$a\" />"'
-            - 'unexpected error cells-unsupported at "<selectFromSequence type=\"math\" from=\"$b\" step=\"1/2\" length=\"1\"/>"'
-            - 'unexpected error cells-unsupported at "<selectFromSequence type=\"math\" from=\"x+$a\" step=\"1\" length=\"2\" exclude=\"x+$a\"/>"'
-            - 'unexpected error cells-unsupported at "<selectFromSequence type=\"math\" from=\"1\" to=\"4\" exclude=\"1 2 $a\"/>"'
 ```
 
 ### CHOICES-2.7: selections that read each other form an order, with no cycle

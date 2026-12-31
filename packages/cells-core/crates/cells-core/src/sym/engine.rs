@@ -4808,6 +4808,15 @@ fn to_tree<L: Leaf>(e: &Expr) -> Option<Tree<L>> {
     let all = |es: &[Expr]| es.iter().map(to_tree).collect::<Option<Vec<_>>>();
     let one = |e: &Expr| to_tree(e).map(Box::new);
     Some(match e {
+        // A quotient worked out (`7/3`) stays one.
+        Expr::Num(Number::Rat(a, b, me::num::Spelling::Fraction)) if *b != 1 => {
+            let whole = |n: f64| Box::new(Tree::Num(n));
+            let quotient = Tree::Div(whole(a.unsigned_abs() as f64), whole(*b as f64));
+            match *a < 0 {
+                true => Tree::Neg(Box::new(quotient)),
+                false => quotient,
+            }
+        }
         Expr::Num(n) => Tree::Num(n.to_f64()),
         Expr::Sym(s) => {
             let name = s.name();

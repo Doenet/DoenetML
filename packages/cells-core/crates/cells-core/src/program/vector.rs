@@ -974,6 +974,10 @@ pub enum Dist {
         order: Order,
         /// What the values drawn together avoid.
         avoid: Avoid,
+        /// Whether the excludes are runs of values, three inputs each, its
+        /// first value, its step and how many ([`run_values`]), as more
+        /// values than an operator reads are given (#5447).
+        runs: bool,
     },
     /// (from, to): a prime from `from` to `to` less the excludes; without
     /// replacement, no prime twice.
@@ -2249,6 +2253,15 @@ fn blank_nan(out: &mut [f64]) {
     }
 }
 
+/// The values of `runs`, three numbers each: the first value, the step and
+/// how many ([`Dist::Sequence`]'s `runs`).
+pub fn run_values(runs: &[f64]) -> impl Iterator<Item = f64> {
+    runs.chunks_exact(3).flat_map(|run| {
+        let (from, step, count) = (run[0], run[1], run[2]);
+        (0..count.max(0.0) as u64).map(move |k| from + step * k as f64)
+    })
+}
+
 /// What a [`VecOp::Draws`] gives, into `out`: one value per output, every
 /// one NaN when the distribution cannot give them.
 fn draws(dist: Dist, draw: f64, params: &[f64], excludes: &[f64], combos: &[f64], out: &mut [f64]) {
@@ -2293,8 +2306,14 @@ fn draws(dist: Dist, draw: f64, params: &[f64], excludes: &[f64], combos: &[f64]
             replace,
             order,
             avoid,
+            runs,
         } => {
             let (from, step, to) = (params[0], params[1], params[2]);
+            let of_runs: Vec<f64> = match runs {
+                true => run_values(excludes).collect(),
+                false => Vec::new(),
+            };
+            let excludes = if runs { &of_runs[..] } else { excludes };
             let count = sequence_count(from, step, to);
             let valid = step != 0.0 && count >= 1.0 && count < u64::MAX as f64;
             let mut excluded: Vec<u64> = if valid {
@@ -2319,14 +2338,13 @@ fn draws(dist: Dist, draw: f64, params: &[f64], excludes: &[f64], combos: &[f64]
             // The values left to draw, where few enough to search.
             let left = || {
                 let avail = (count as u64).checked_sub(excluded.len() as u64)?;
-                (super::dists::draws_of(avail as usize, n, replace) <= super::dists::MAX_SEARCHED)
-                    .then(|| {
-                        let values = (0..count as u64)
-                            .filter(|k| excluded.binary_search(k).is_err())
-                            .map(|k| sequence_value_at(from, step, to, count, k))
-                            .collect();
-                        (values, replace)
-                    })
+                (avail <= super::dists::MAX_LEFT).then(|| {
+                    let values = (0..count as u64)
+                        .filter(|k| excluded.binary_search(k).is_err())
+                        .map(|k| sequence_value_at(from, step, to, count, k))
+                        .collect();
+                    (values, replace)
+                })
             };
             avoiding(valid, draw, avoid, combos, pick, left, order, out);
         }
@@ -2387,7 +2405,7 @@ fn avoiding(
     avoid: Avoid,
     combos: &[f64],
     pick: impl Fn(f64) -> Option<Vec<f64>>,
-    left: impl FnOnce() -> Option<(Vec<f64>, bool)>,
+    left: impl Fn() -> Option<(Vec<f64>, bool)>,
     order: Order,
     out: &mut [f64],
 ) {
@@ -2434,6 +2452,27 @@ fn avoiding(
     {
         out.copy_from_slice(&found);
         sort_values(out, order);
+        return;
+    }
+    // Nor is one coprime, where few values are coprime with the rest (1
+    // among many even numbers): a draw with one of its values replaced by
+    // one that makes it so (CHOICES-2.5, #5447).
+    if avoid == Avoid::Factor
+        && let Some((values, replace)) = left()
+    {
+        for t in 1..=tries {
+            let at = |k: usize| draw_stream(draw, AVOID_STREAM + tries + 3 * t + k);
+            let Some(mut found) = pick(at(0)) else {
+                return;
+            };
+            let place = (at(1) * found.len() as f64) as usize;
+            let from = (at(2) * values.len() as f64) as usize;
+            if super::dists::make_coprime(&mut found, place, &values, from, replace) {
+                out.copy_from_slice(&found);
+                sort_values(out, order);
+                return;
+            }
+        }
     }
 }
 
@@ -2858,6 +2897,7 @@ impl VecOp {
                 {
                     from.hull(*to)
                 }
+                (Dist::Sequence { runs: true, .. }, _) => Range::Top,
                 (Dist::Sequence { replace, .. }, [_, from, step, to, ..]) => {
                     // Counted: as many as the count can be, at most `n`.
                     let n = match inputs.last() {
@@ -3346,10 +3386,12 @@ impl VecOp {
                         replace,
                         order,
                         avoid: Avoid::Factor,
+                        runs,
                     } if m <= 1 => Dist::Sequence {
                         replace,
                         order,
                         avoid: Avoid::Nothing,
+                        runs,
                     },
                     dist => dist,
                 };
@@ -5297,6 +5339,7 @@ mod writes {
                     replace: false,
                     order: Order::Increasing,
                     avoid: Avoid::Nothing,
+                    runs: false,
                 },
                 n: 2,
                 n_exclude: 1,
@@ -5317,6 +5360,7 @@ mod writes {
                     replace: true,
                     order: Order::Unsorted,
                     avoid: Avoid::Nothing,
+                    runs: false,
                 },
                 n_exclude: 1,
             },
@@ -5325,6 +5369,7 @@ mod writes {
                     replace: true,
                     order: Order::Unsorted,
                     avoid: Avoid::Combinations { m: 1 },
+                    runs: false,
                 },
                 n: 2,
                 n_exclude: 0,

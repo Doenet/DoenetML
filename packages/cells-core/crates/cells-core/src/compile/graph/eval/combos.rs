@@ -234,6 +234,14 @@ impl Constants<'_, '_> {
             Def::Unset => None,
             Def::Alias(v) => read(*v, memo),
             Def::Op(op) => match **op {
+                // The number of the letters a selection drew or picked.
+                GraphOp::Spec(OpSpec::Sym(SymKind::LetterNumber)) => match op.inputs()[..] {
+                    [x] => match self.lettered(n, x) {
+                        Some((by, number)) => self.read_at(by, number, env, memo),
+                        None => self.letter_number(read(x, memo)?).as_point(),
+                    },
+                    _ => None,
+                },
                 GraphOp::Spec(spec) if !analysable(spec) => None,
                 // An entry of a list the author wrote, not one a sequence
                 // fills (CHOICES-2.6): past the index, every entry given.
@@ -311,6 +319,7 @@ impl Constants<'_, '_> {
                             Dist::Sequence {
                                 replace,
                                 avoid: Avoid::Nothing,
+                                runs: false,
                                 ..
                             },
                         n,

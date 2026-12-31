@@ -257,6 +257,12 @@ impl SourceReader<'_> {
     /// `<repeatForSequence>`) when its parameters are written literally,
     /// as numbers or, of letters, as letters, and it excludes none; None otherwise.
     pub(in crate::compile) fn literal_sequence_count(&self, row: &Elem) -> Option<f64> {
+        self.literal_sequence_run(row).map(|(_, _, n)| n)
+    }
+
+    /// Its first value, its step and how many it has, where
+    /// [`Self::literal_sequence_count`] is known: of letters, their numbers.
+    pub(in crate::compile) fn literal_sequence_run(&self, row: &Elem) -> Option<(f64, f64, f64)> {
         let d = self.dast;
         let letters = d
             .attr_peek(row.attr_node(d, "type"), "type")
@@ -285,13 +291,12 @@ impl SourceReader<'_> {
         {
             return None;
         }
-        let (_, _, n) = crate::program::sequence_parameters(
+        crate::program::sequence_parameters(
             number("from")?,
             number("to")?,
             number("step")?,
             number("length")?,
-        )?;
-        Some(n)
+        )
     }
 
     /// The first number of the sequence that element `e` of template `t`,

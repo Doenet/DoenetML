@@ -49,7 +49,7 @@ pub use vector::{
 };
 pub(crate) use vector::{MAX_HYPERGEOMETRIC_DRAWS, forced_draw, into_domain};
 pub use vector::{
-    MAX_SEQUENCE, WHOLE_STEPS, sequence_last, sequence_parameters, sequence_values,
+    MAX_SEQUENCE, WHOLE_STEPS, run_values, sequence_last, sequence_parameters, sequence_values,
     sequence_values_to,
 };
 

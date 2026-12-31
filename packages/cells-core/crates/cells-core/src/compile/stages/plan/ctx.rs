@@ -7251,6 +7251,32 @@ impl<'a> PlanCtx<'_, 'a> {
             .map(|text| text.trim().to_string())
     }
 
+    /// The first value, the step and the count of the `<sequence>` of
+    /// numbers reference `p` names whole by a path of names alone, where
+    /// each parameter is written literally. None for anything else.
+    pub(crate) fn known_run(&self, p: RefId) -> Option<(f64, f64, f64)> {
+        let plan = &self.p.ar.refs[p.index()];
+        if plan.then.is_some()
+            || plan.prop.is_some()
+            || !plan.entries.is_empty()
+            || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+        {
+            return None;
+        }
+        let Some(&Step::Elem(e)) = plan.steps.last() else {
+            return None;
+        };
+        let rt = self.p.rd.template_up(self.t, plan.hops);
+        let row = self.p.rd.referent_row(rt, e);
+        let d = self.p.rd.dast;
+        let numbers = crate::components::values::sequence::is_static_sequence(row.component_type)
+            && row.extend.is_none()
+            && (d.attr_peek(row.attr_node(d, "type"), "type"))
+                .is_none_or(|a| (self.p.rd.attr_text(a)).is_some_and(|ty| ty.trim() == "number"));
+        let run = numbers.then(|| self.p.rd.literal_sequence_run(row))??;
+        (run.0.is_finite() && run.1.is_finite() && run.2.is_finite()).then_some(run)
+    }
+
     /// The text of each entry of the list reference `p` names whole by a
     /// path of names alone, where the DoenetML fixes each: the list a
     /// module attribute gives, written by the instance or its default
