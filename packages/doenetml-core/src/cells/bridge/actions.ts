@@ -1198,23 +1198,47 @@ for (const [type, name] of [
         sized(1, "height"),
     );
     // A regular polygon's radius: its vertices scaled about its center. As
-    // the current core's changeRadius (`Math.max(1e-15, radius)`), one
-    // taken to 0 keeps a size, so it can grow back (#5282), and a negative
-    // one is that size too. Its vertices are all the bridge has of it, so
-    // that size is one whose direction a vertex keeps beside its center:
-    // 1e-15 beside a center at (2, 1) is two steps of a double, and its
-    // angle is lost. A billionth of the center's size, or of 1, is drawn
-    // as 0 and keeps the angle to about 1e-7.
-    RENDERER_ACTIONS.regularPolygon.changeRadius = placeVertices(
-        "regularPolygon",
-        ([x, y], [cx, cy], { radius }) => {
-            const r0 = Math.hypot(x - cx, y - cy);
-            if (!finite(radius) || r0 === 0) return [x, y];
-            const least = 1e-9 * Math.max(1, Math.abs(cx), Math.abs(cy));
-            const k = Math.max(least, radius) / r0;
-            return [cx + (x - cx) * k, cy + (y - cy) * k];
-        },
-    );
+    // the current core's changeRadius (`Math.max(1e-15, radius)`), one taken
+    // to 0, or below, keeps a size: the core takes no two vertices in one
+    // place. It is the least that keeps them apart beside the center, a few
+    // steps of a double, so that it is shown as 0 (`displaySmallAsZero`,
+    // 1e-14) where the center is no further out than a graph's usual ones.
+    // The angle is lost at that size, so the bridge keeps which way the
+    // vertices were for when it grows (#5282). Where it doesn't know (a
+    // state restored at 0), the first is to the right of the center.
+    const directions = new WeakMap<CellsTable, Map<number, Point[]>>();
+    RENDERER_ACTIONS.regularPolygon.changeRadius = (t, c, { radius }) => {
+        const vs = vertices(t, c);
+        if (!finite(radius) || vs.length === 0) return { kind: "none" };
+        const [cx, cy] = centerOf(vs);
+        const n = vs.length;
+        const r0 = Math.hypot(vs[0][0] - cx, vs[0][1] - cy);
+        const size = Math.max(1, Math.abs(cx), Math.abs(cy));
+        const least =
+            (4 * Number.EPSILON * size) / Math.sin(Math.PI / Math.max(n, 2));
+        if (!directions.has(t)) directions.set(t, new Map());
+        const kept = directions.get(t)!;
+        let ways: Point[];
+        if (r0 > 1000 * least) {
+            ways = vs.map(([x, y]) => [(x - cx) / r0, (y - cy) / r0]);
+            kept.set(c, ways);
+        } else {
+            const before = kept.get(c);
+            ways =
+                before?.length === n
+                    ? before
+                    : vs.map((_, i) => [
+                          Math.cos((2 * Math.PI * i) / n),
+                          Math.sin((2 * Math.PI * i) / n),
+                      ]);
+        }
+        const r = Math.max(least, radius);
+        return RENDERER_ACTIONS.regularPolygon.movePolygon(t, c, {
+            pointCoords: Object.fromEntries(
+                ways.map(([dx, dy], i) => [i, [cx + dx * r, cy + dy * r]]),
+            ),
+        });
+    };
     // A circle's radius, from its graph control: a request on `radius`,
     // which the core marks interactive (CORE-REQUESTS row 30). As the
     // current core's changeRadius, one that is no finite number changes

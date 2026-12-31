@@ -633,6 +633,7 @@ describe("a renderer action requests only interactive cells", () => {
   <shortDescription>polygons</shortDescription>
   <regularPolygon name="Q" center="(0,0)" circumradius="2" numSides="4"/>
   <regularPolygon name="R" vertices="(1,0) (3,0)" numSides="4"/>
+  <regularPolygon name="S" vertices="(101,70) (103,71)" numSides="5"/>
 </graph>`);
         const idOf = (name: string) =>
             bridge._idByComponent.get(bridge.core.resolve_path(name))!;
@@ -646,7 +647,13 @@ describe("a renderer action requests only interactive cells", () => {
             const cy = vertices.reduce((a, v) => a + v[1], 0) / n;
             return Math.hypot(vertices[0][0] - cx, vertices[0][1] - cy);
         };
-        for (const name of ["Q", "R"]) {
+        const angle = (name: string) => {
+            const [[x0, y0], [x1, y1]] = bridge.flatDast().elements[idOf(name)]
+                .data.props.numericalVertices as number[][];
+            return Math.atan2(y1 - y0, x1 - x0);
+        };
+        for (const name of ["Q", "R", "S"]) {
+            const angle0 = angle(name);
             const changeRadius = (r: number) =>
                 bridge.dispatch({
                     component: "regularPolygon",
@@ -655,17 +662,19 @@ describe("a renderer action requests only interactive cells", () => {
                     args: { radius: r },
                 });
             changeRadius(0);
-            // Drawn as 0, but with a size: it keeps its shape.
-            expect(radius(name), name).toBeGreaterThan(0);
-            expect(radius(name), name).toBeLessThan(1e-8);
+            // So small that it is shown as 0 (`displaySmallAsZero`, 1e-14);
+            // beside a center as far out as S's a double has no such step.
+            const shownAs0 = name === "S" ? 1e-12 : 1e-14;
+            expect(radius(name), name).toBeLessThan(shownAs0);
             changeRadius(2.5);
             expect(radius(name), name).toBeCloseTo(2.5, 5);
+            expect(angle(name), name).toBeCloseTo(angle0, 5);
             // A negative radius is that least one too.
             changeRadius(-1);
-            expect(radius(name), name).toBeGreaterThan(0);
-            expect(radius(name), name).toBeLessThan(1e-8);
+            expect(radius(name), name).toBeLessThan(shownAs0);
             changeRadius(1);
             expect(radius(name), name).toBeCloseTo(1, 5);
+            expect(angle(name), name).toBeCloseTo(angle0, 5);
         }
     });
 

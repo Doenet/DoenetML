@@ -398,9 +398,8 @@ reload/host cases, which move to family 7.
      prototype's slider is a native range input whose value is the slider's value, not its
      index. The width case is a known failure: the slider ignores an authored width.
    - **Ported** whole: `prototype/graphicControlsTag.cy.js` (`tagSpecific/graphicControls.cy.js`;
-     one case is a known failure: a regular polygon's radius control can't go to 0 and back, #5282;
-     four of a graph drawn by PreFigure, #3345, were and pass now). `subsetofrealsinput.cy.js` is left
-     for family 7, since it needs host flags and the editor.
+     the five cases that were known failures pass now: a graph drawn by PreFigure, #3345, and a
+     regular polygon's radius taken to 0 and back, #5282). `subsetofrealsinput.cy.js` is left for family 7, since it needs host flags and the editor.
    - Add a few new **real pointer drags of JSXGraph points**, because no existing spec covers
      them: the graph specs move objects with `win.callAction1`, not the pointer.
 5. **Accessibility (axe and aria)**, about 100 tests.
