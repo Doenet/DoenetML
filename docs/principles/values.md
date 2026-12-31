@@ -3809,12 +3809,6 @@ expectedFailures:
             - 'no error at "<not>hello</not>"'
             - 'no error at "<or>hello $b</or>"'
             - 'no error at "<list type=\"boolean\">hello true</list>"'
-    cells:
-        ref: "#3311, #5734"
-        reason: "a warning, or nothing in a list, with no error box; an `<and>` or an `<or>` holding a word beside a boolean is refused, so it shows no value"
-        fails:
-            - "after the load: shows"
-            - 'no error at "<list type=\"boolean\">hello true</list>"'
 ```
 
 ```yaml case

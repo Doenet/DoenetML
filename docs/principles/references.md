@@ -4215,17 +4215,6 @@ expect:
         - { level: error, marks: <count extend="$c"><math>5</math></count> }
         - { level: error, marks: <and extend="$n"><boolean>false</boolean></and> }
         - { level: error, marks: <hasSameFactoring extend="$h"><math>y</math></hasSameFactoring> }
-expectedFailures:
-    cells:
-        ref: "#5737"
-        reason: "the component is one more item, or one of the maths compared, with no error"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "<max extend=\"$k\"><math>5</math></max>"'
-            - 'after the load: no error at "<sum extend=\"$s\"><math>5</math></sum>"'
-            - 'after the load: no error at "<count extend=\"$c\"><math>5</math></count>"'
-            - 'after the load: no error at "<and extend=\"$n\"><boolean>false</boolean></and>"'
-            - 'after the load: no error at "<hasSameFactoring extend=\"$h\"><math>y</math></hasSameFactoring>"'
 ```
 
 ```yaml case

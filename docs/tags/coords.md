@@ -146,12 +146,6 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'after the load: no error at "<coords>2,3</coords>"'
-    cells:
-        ref: "#5757"
-        reason: "the two values, with no error"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "<coords>2,3</coords>"'
 ```
 
 ### coords.use: a coords is a location, or a vector, where one is read

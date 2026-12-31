@@ -7008,16 +7008,6 @@ expect:
         - { level: error, marks: <shuffle><math>1</math><group><math>2</math><math>3</math></group></shuffle> }
         - { level: error, marks: <shuffle><atom symbol="H"/><p>x</p></shuffle> }
         - { level: error, marks: <shuffle><p>a</p> b</shuffle> }
-expectedFailures:
-    cells:
-        ref: "#5764, #5151"
-        reason: "only the line beside the circle, the math beside the group and the text beside the paragraph are errors"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "<sort><matrix>(1,2)</matrix><math>1</math></sort>"'
-            - 'after the load: no error at "<sort><interval>(1,2)</interval><math>1</math></sort>"'
-            - 'after the load: no error at "<sort><point>(1,2)</point><vector>(0,1)</vector></sort>"'
-            - 'after the load: no error at "<shuffle><atom symbol=\"H\"/><p>x</p></shuffle>"'
 ```
 
 ```yaml case
@@ -7094,14 +7084,6 @@ expect:
         - { level: error, marks: <shuffle><me>x</me><math>1</math></shuffle>, quotes: [<shuffle>] }
         - { level: error, marks: <shuffle><span>a</span><math>1</math></shuffle> }
         - { level: error, marks: <sort><label>Speed</label><text>a</text></sort> }
-expectedFailures:
-    cells:
-        ref: "#5765"
-        reason: "the label is left out, with a warning at it"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "<sort><label>Speed</label><text>a</text></sort>"'
-            - 'after the load: unexpected warning cells-label-labels-nothing at "<label>Speed</label>"'
 ```
 
 ```yaml case
