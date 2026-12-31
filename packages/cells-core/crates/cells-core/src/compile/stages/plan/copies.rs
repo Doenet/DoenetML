@@ -3525,12 +3525,20 @@ impl<'a> Planning<'a> {
                 true => None,
                 false => self.given_of_link((rt, re), &paths, &mut upstream),
             };
+            // One reference to a component of its type, in its place: the
+            // chain goes on through that.
+            let component = match &given {
+                Some((g, _)) => self.given_component_referent(g, rt)?,
+                None => None,
+            };
             let mut leaf = None;
             let mut content = None;
             if given.is_some() || out.content_given {
                 theirs = (theirs.without(ty, ty.def().value_attributes)).without_content();
             }
-            if let Some((g, paths)) = &given {
+            if component.is_none()
+                && let Some((g, paths)) = &given
+            {
                 out.content_given = true;
                 if g.pasted {
                     let mut given =
@@ -3700,27 +3708,28 @@ impl<'a> Planning<'a> {
             // write with its referent, so an extend need not look past it;
             // a copy shares nothing, and takes what the whole chain writes
             // (ADR 0056).
-            let next = row
-                .extend
-                .filter(|&np| {
-                    row.cloned
-                        || ((!row.component_type.container() || copy.unlinked())
-                            && self.ar.refs[np.index()].prop.is_none())
-                })
-                .and_then(|np| self.copied_referent(rt, copy, np))
-                // A copy goes on through an entry by a literal index to the
-                // component written there (#3844).
-                .or_else(|| {
-                    let np = row.extend.filter(|_| copy.unlinked() && !row.cloned)?;
-                    self.entry_written_at(rt, np).map(Referent::Here)
-                })
-                .filter(|&r| {
-                    let (nt, ne) = match r {
-                        Referent::Here(x) => (rt, x),
-                        Referent::Path(_, nt, x) => (nt, x),
-                    };
-                    self.rd.referent_row(nt, ne).planned_as.same_tag_as(ty)
-                });
+            let next = component.or_else(|| {
+                row.extend
+                    .filter(|&np| {
+                        row.cloned
+                            || ((!row.component_type.container() || copy.unlinked())
+                                && self.ar.refs[np.index()].prop.is_none())
+                    })
+                    .and_then(|np| self.copied_referent(rt, copy, np))
+                    // A copy goes on through an entry by a literal index to the
+                    // component written there (#3844).
+                    .or_else(|| {
+                        let np = row.extend.filter(|_| copy.unlinked() && !row.cloned)?;
+                        self.entry_written_at(rt, np).map(Referent::Here)
+                    })
+                    .filter(|&r| {
+                        let (nt, ne) = match r {
+                            Referent::Here(x) => (rt, x),
+                            Referent::Path(_, nt, x) => (nt, x),
+                        };
+                        self.rd.referent_row(nt, ne).planned_as.same_tag_as(ty)
+                    })
+            });
             if wants_math && out.math.is_none() {
                 let own_text = row.node != NodeId::NONE && self.writes_content(row.node);
                 let math = match (own_text, next, row.extend) {
@@ -3941,6 +3950,27 @@ impl Planning<'_> {
         given
     }
 
+    /// What `given` gives, where that is one component
+    /// ([`Planning::given_component`]), as named from template `rt`. An
+    /// error where it is named from another.
+    fn given_component_referent(
+        &mut self,
+        given: &super::GivenHere,
+        rt: TemplateId,
+    ) -> Result<Option<Referent>> {
+        let (t, e) = given.clone;
+        let Some(p) = self.given_component(t, e) else {
+            return Ok(None);
+        };
+        if t != rt {
+            return Err(Error::Unsupported(format!(
+                "an extend or a copy, with attributes of its own, of what a module's attribute gives as '${}', in another repeat, option or case than that",
+                self.ar.ref_display(self.rd.dast, p)
+            )));
+        }
+        Ok(self.extend_referent(t, p))
+    }
+
     /// The content a module's attribute gives `(t, e)` itself, a component
     /// of a copy of the module.
     fn given_itself(&self, t: TemplateId, e: ElemId) -> Option<super::GivenHere> {
@@ -4026,7 +4056,11 @@ impl Planning<'_> {
             let row = self.rd.referent_row(rt, re);
             // The content a module's attribute gives of it comes first.
             let given = self.given_of_link((rt, re), &paths, &mut upstream);
-            if let Some((g, paths)) = given {
+            let component = (given.as_ref())
+                .and_then(|(g, _)| self.given_component_referent(g, rt).ok().flatten());
+            if component.is_none()
+                && let Some((g, paths)) = given
+            {
                 sites.push(AttrSite {
                     paths,
                     ..self.own_site(g.clone.0, g.clone.1)
@@ -4044,17 +4078,19 @@ impl Planning<'_> {
                 });
             }
             let extend = row.extend;
-            let next = extend
-                .filter(|&np| self.ar.refs[np.index()].prop.is_none())
-                .and_then(|np| self.copied_referent(rt, copy, np))
-                .or_else(|| self.entry_written_at(rt, extend?).map(Referent::Here))
-                .filter(|&r| {
-                    let (nt, ne) = match r {
-                        Referent::Here(x) => (rt, x),
-                        Referent::Path(_, nt, x) => (nt, x),
-                    };
-                    self.rd.referent_row(nt, ne).planned_as.same_tag_as(ty)
-                });
+            let next = component.or_else(|| {
+                extend
+                    .filter(|&np| self.ar.refs[np.index()].prop.is_none())
+                    .and_then(|np| self.copied_referent(rt, copy, np))
+                    .or_else(|| self.entry_written_at(rt, extend?).map(Referent::Here))
+                    .filter(|&r| {
+                        let (nt, ne) = match r {
+                            Referent::Here(x) => (rt, x),
+                            Referent::Path(_, nt, x) => (nt, x),
+                        };
+                        self.rd.referent_row(nt, ne).planned_as.same_tag_as(ty)
+                    })
+            });
             let Some(r) = next else { break };
             (link_t, link) = (rt, r);
         }

@@ -1373,6 +1373,27 @@ impl<'a> Planning<'a> {
         (r != e && same_type && self.rd.module_attr(&self.ar, t, r).is_some()).then_some(r)
     }
 
+    /// The component a module's attribute gives of `e`, where it is one
+    /// reference to a component of `e`'s type and that type has no value a
+    /// reference reads (`L="$k"`, two lines): `e` is that component, as an
+    /// extend of it is.
+    pub(super) fn given_component(&mut self, t: TemplateId, e: ElemId) -> Option<RefId> {
+        let ty = self.rd.own_row(t, e).planned_as;
+        if ty.def().extend_value.is_some() || ty.def().flags.container {
+            return None;
+        }
+        let (_, a) = self.rd.module_attr(&self.ar, t, e)?;
+        let m = self.rd.single_macro(a)?;
+        let scope = self.rd.module_attr_scope(&self.ar, t, e);
+        let p = self.rd.plan_ref(&mut self.ar, t, scope, m).ok()?;
+        let plan = &self.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let of = self.rd.ref_target_type(&self.ar, t, p).ok()??;
+        (of == ty && self.extend_referent(t, p).is_some()).then_some(p)
+    }
+
     /// What a module's attribute gives of the component that clone `e`'s
     /// original extends or copies, itself or through others of its type,
     /// in the module's copy that `e` is in. None where nothing does.
@@ -1412,7 +1433,14 @@ impl<'a> Planning<'a> {
                     clone.0 == kt || nodes.iter().all(|&n| d.kind(n) == NodeKind::Text);
                 if pasted && !names_alike {
                     if !reads {
-                        return None;
+                        // Refused where the chain reaches it.
+                        self.given_component(clone.0, clone.1)?;
+                        return Some(GivenHere {
+                            declared: (kt, declared),
+                            clone,
+                            attr,
+                            pasted,
+                        });
                     }
                     pasted = false;
                 }
@@ -2194,6 +2222,18 @@ impl<'a> Planning<'a> {
         // (ADR 0117), read as the record a type's planner plans from.
         let module_given =
             self.rd.module_attr(&self.ar, t, e).is_some() || self.rd.child_scope(t, e) != e;
+        if let Some(p) = self.given_component(t, e) {
+            self.tables[t.index()].plans[e.index()].extend = Some(p);
+            self.plan_bare_copy(t, e);
+            // Its style number is the one the module writes on it, first.
+            if let Some(pi) =
+                (component_type.style_prop()).filter(|_| component_type.style_is_trailing())
+                && let Some(slot) = self.tables[t.index()].plans[e.index()].props.get_mut(pi)
+            {
+                *slot = Source::absent();
+            }
+            return Ok(());
+        }
         match self.elem_shape(t, e)? {
             // A clone a module's attribute gives the content of: a copy of
             // its original with that content (ADR 0117).

@@ -179,7 +179,12 @@ impl<'a> Planning<'a> {
         if self.tables[t.index()].plans[e.index()].list != ListLen::AsReferent {
             return None;
         }
-        let row = self.rd.own_row(t, e);
+        // One a module's attribute gives whole writes what the module does.
+        let (wt, w) = match self.rd.module_attr(&self.ar, t, e) {
+            Some(_) => self.clones.origin(t, e).map_or((t, e), |(of, _)| of),
+            None => (t, e),
+        };
+        let row = self.rd.own_row(wt, w);
         let node = row.attr_node(self.rd.dast, "styleNumber");
         if node == NodeId::NONE {
             return None;
@@ -518,7 +523,8 @@ impl<'a> Planning<'a> {
             // what the original writes itself comes first (COPIES-1.9).
             if self.rd.own_row(rt, re).copy.unlinked()
                 && let Some((of, _)) = self.clones.origin(rt, re)
-                && self.rd.own_row(of.0, of.1).extend.is_some()
+                && (self.rd.own_row(of.0, of.1).extend.is_some()
+                    || self.rd.module_attr(&self.ar, rt, re).is_some())
                 && !chain.contains(&of)
             {
                 chain.push(of);

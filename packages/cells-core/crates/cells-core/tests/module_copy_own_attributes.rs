@@ -161,3 +161,36 @@ fn what_one_reference_gives_shows_by_its_settings() {
     assert_eq!(text(&doc, "d.p"), "9.88 x + x 9.88 x + x 9.88 3 9.877");
     assert_eq!(text(&doc, "r[1].a.p"), "9.9 x + x 9.9 x + x 9.9 2 1.235");
 }
+
+/// A line has no value a reference reads, so one given as a reference is
+/// that line, as an extend of it is; the document failed to load.
+#[test]
+fn a_line_given_as_a_reference_is_that_line() {
+    let mut doc = load(
+        r#"<graph><line name="k" through="(0,1) (1,4)"/></graph>
+        <setup><module name="m"><moduleAttributes><line name="L" styleNumber="3">y=x</line></moduleAttributes><graph>$L<line name="E" extend="$L" styleNumber="4"/><line name="F" copy="$L"/></graph><p name="p">$L.slope $L.styleNumber $E.slope $E.styleNumber $F.slope</p></module></setup>
+        <module copy="$m" L="$k" name="c"/><module copy="$c" name="d"/><p name="q">$c.L.slope $k.slope</p>"#,
+    )
+    .unwrap();
+    let errors = (doc.diagnostics().iter()).filter(|d| !d.code.starts_with("doenet-a"));
+    assert_eq!(errors.count(), 0, "{:?}", doc.diagnostics());
+    assert_eq!(text(&doc, "c.p"), "3 3 3 4 3");
+    assert_eq!(text(&doc, "d.p"), "3 3 3 4 3");
+    // A drag of it is one of `k`.
+    let ends = [("x1", "y1"), ("x2", "y2")];
+    common::move_points(&mut doc, "c.L", &ends, &[(0.0, 0.0), (1.0, 2.0)]);
+    assert_eq!(text(&doc, "q"), "2 2");
+    assert_eq!(text(&doc, "c.p"), "2 3 2 4 3");
+}
+
+/// Refused where the extend is in another template than what gives it, at
+/// the module's copy: the rest of the document loads.
+#[test]
+fn one_extended_in_a_repeat_is_refused_alone() {
+    let doc = load(
+        r#"<graph><line name="k">y=3x+1</line></graph><setup><module name="m"><moduleAttributes><line name="L">y=x</line></moduleAttributes><graph><line extend="$L" styleNumber="4"/></graph></module></setup><repeatForSequence length="1"><module copy="$m" L="$k"/></repeatForSequence><p name="p">after</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "after");
+    assert!(!doc.diagnostics().is_empty());
+}
