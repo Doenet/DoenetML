@@ -242,7 +242,7 @@ expectedFailures:
 name: items from a value that may be none are an info at load
 principle: DIAGNOSTICS-2.9
 doenetML: <mathInput name="n" prefill="2"/><p name="p"><argMin><sequence length="$n"/></argMin></p>
-expect: { showsOf: [{ name: p, shows: "1" }], diagnostics: &i [{ level: info, marks: <argMin><sequence length="$n"/></argMin> }] }
+expect: { showsOf: [{ name: p, shows: "1" }], diagnostics: &i [{ level: info, marks: <argMin><sequence length="$n"/></argMin> }, { level: info, marks: 'length="$n"' }] }
 steps:
     - { do: typeMath, name: n, value: "0", expect: { showsOf: [{ name: p, shows: "0" }], diagnostics: *i } }
 expectedFailures:
@@ -250,6 +250,7 @@ expectedFailures:
         ref: "#3949"
         reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
+            - 'no info at "length=\"$n\""'
             - 'after the load: no info at "<argMin><sequence length=\"$n\"/></argMin>"'
     cells:
         ref: "#4179"
@@ -257,6 +258,4 @@ expectedFailures:
         fails:
             - 'after the load: no info at "<argMin><sequence length=\"$n\"/></argMin>"'
             - 'after step 1 (typeMath): no info at "<argMin><sequence length=\"$n\"/></argMin>"'
-            - 'after the load: unexpected info cells-parameter-may-empty at "length=\"$n\""'
-            - 'after step 1 (typeMath): unexpected info cells-parameter-may-empty at "length=\"$n\""'
 ```
