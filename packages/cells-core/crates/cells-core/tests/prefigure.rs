@@ -194,6 +194,41 @@ fn an_annotation_prefigure_cannot_follow_is_told() {
     assert_eq!(sorted, wanted, "{got:?}");
 }
 
+/// A `ref` may name each kind of object PreFigure draws, those that show
+/// outside a graph too among them.
+#[test]
+fn an_annotation_may_name_each_object_prefigure_draws() {
+    for object in [
+        r#"<point name="o">(1,2)</point>"#,
+        r#"<line name="o" through="(1,2) (3,4)"/>"#,
+        r#"<line name="o">y=x</line>"#,
+        r#"<lineSegment name="o" endpoints="(1,2) (3,4)"/>"#,
+        r#"<ray name="o" endpoint="(1,2)" through="(3,4)"/>"#,
+        r#"<vector name="o" head="(1,2)"/>"#,
+        r#"<angle name="o" through="(1,0) (0,0) (0,1)"/>"#,
+        r#"<circle name="o"/>"#,
+        r#"<triangle name="o"/>"#,
+        r#"<rectangle name="o"/>"#,
+        r#"<polygon name="o" vertices="(1,2) (3,4) (5,1)"/>"#,
+        r#"<polyline name="o" vertices="(1,2) (3,4) (5,1)"/>"#,
+        r#"<function name="o">x^2</function>"#,
+        r#"<curve name="o">x^2</curve>"#,
+        r#"<slopeField name="o">x</slopeField>"#,
+        r#"<vectorField name="o">(x,y)</vectorField>"#,
+        r#"<text name="o">a</text>"#,
+        r#"<math name="o">x</math>"#,
+        r#"<number name="o">1</number>"#,
+        r#"<boolean name="o">true</boolean>"#,
+        r#"<label name="o">a</label>"#,
+        r#"<group><line name="o">y=x</line></group>"#,
+    ] {
+        let got = codes_of(&format!(
+            r#"<graph renderer="prefigure" decorative>{object}<annotations><annotation ref="$o" text="a"/></annotations></graph>"#
+        ));
+        assert!(!got.contains(&"cells-annotation-ref"), "{object}: {got:?}");
+    }
+}
+
 /// Annotations are read by PreFigure alone: elsewhere a warning at them, and
 /// none for a graph that extends one PreFigure draws.
 #[test]

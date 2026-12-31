@@ -1252,7 +1252,7 @@ fn warn_unread(ctx: &mut PlanCtx<'_, '_>, child: &Inner, (reason, why): (&str, &
 }
 
 /// The types PreFigure draws in a graph that show outside one too: a point,
-/// an angle and a vector, and what is a text or math at an anchor
+/// a line, an angle and a vector, and what is a text or math at an anchor
 /// (`utils/src/prefigure/cells/geometry.ts`).
 const PREFIGURE_DRAWS_TOO: &[&str] = &[
     "abs",
@@ -1288,6 +1288,7 @@ const PREFIGURE_DRAWS_TOO: &[&str] = &[
     "label",
     "latex",
     "lcm",
+    "line",
     "m",
     "math",
     "matrix",
