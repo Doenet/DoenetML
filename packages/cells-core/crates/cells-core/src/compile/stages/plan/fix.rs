@@ -262,6 +262,35 @@ impl<'a> Planning<'a> {
         self.planned.echoes.get(&(row.node, op)).copied()
     }
 
+    /// Adds to `spares`, what `fixLocation` spares of element `e`, the
+    /// ports past the table its props that are no location are made of
+    /// (a cobweb's `numPoints` read from an input), so a change of one
+    /// reaches what it reads (INHERITANCE-1.2, #5562).
+    fn spare_what_it_reads(&self, t: TemplateId, e: ElemId, spares: &mut Vec<u16>) {
+        let defs = self.rd.own_row(t, e).component_type.prop_defs();
+        let props = &self.tables[t.index()].plans[e.index()].props;
+        let mut next: Vec<usize> = (defs.iter().enumerate())
+            .filter(|(_, d)| d.no_location)
+            .map(|(pi, _)| pi)
+            .collect();
+        while let Some(pi) = next.pop() {
+            let args = match props.get(pi) {
+                Some(Source::Flow(Flow::Alias(arg))) => std::slice::from_ref(arg),
+                Some(Source::Flow(Flow::Op(_, args))) => args,
+                _ => continue,
+            };
+            for arg in args {
+                if let Arg::Own(port) = arg
+                    && port.index() >= defs.len()
+                    && !spares.contains(&(port.index() as u16))
+                {
+                    spares.push(port.index() as u16);
+                    next.push(port.index());
+                }
+            }
+        }
+    }
+
     /// [`Self::plan_hold`]; `again` keeps each flag already planned.
     pub(super) fn plan_holds(&mut self, t: TemplateId, e: ElemId, again: bool) -> Result<Hold> {
         let component_type = self.rd.own_row(t, e).component_type;
@@ -334,6 +363,9 @@ impl<'a> Planning<'a> {
                         && let Some(port) = self.echoed_position(t, e)
                     {
                         spares.push(crate::compile::ir::HOLDS_PAST_TABLE | port.index() as u16);
+                    }
+                    if k == 1 {
+                        self.spare_what_it_reads(t, e, &mut spares);
                     }
                     by.push(HoldBy { flag, spares });
                 }
@@ -2128,6 +2160,7 @@ fn spares(component_type: ComponentType, k: usize) -> Vec<u16> {
         // (INHERITANCE-1.2, #2983).
         .filter(|(_, d)| {
             matches!(d.from, PropFrom::Hold | PropFrom::Style)
+                || d.no_location
                 || component_type.holds_a_boolean(d.name)
         })
         .map(|(i, _)| i as u16)

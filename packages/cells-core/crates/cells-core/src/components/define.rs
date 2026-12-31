@@ -61,6 +61,7 @@ const BLANK: PropDef = PropDef {
     written_by_action: false,
     rendered: false,
     takes_no_change: false,
+    no_location: false,
     score: false,
     read_by_action: false,
     span: 1,
@@ -425,6 +426,12 @@ impl Prop {
     /// No write to this prop ever lands ([`PropDef::takes_no_change`]).
     pub(super) const fn takes_no_change(mut self) -> Self {
         self.def.takes_no_change = true;
+        self
+    }
+    /// Not a location, so `fixLocation` leaves it to change
+    /// ([`PropDef::no_location`]).
+    pub(super) const fn no_location(mut self) -> Self {
+        self.def.no_location = true;
         self
     }
     /// A grader reads this prop: an output wherever its component is.

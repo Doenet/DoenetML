@@ -2215,6 +2215,9 @@ pub struct PropDef {
     /// as: which props take a change at all is the type's (ATTRIBUTES,
     /// Tier 3; a math's `format`, #5337). Held as by a literal `fixed`.
     pub takes_no_change: bool,
+    /// Beside a located type's location, but no part of it (a cobweb's
+    /// `numPoints`): `fixLocation` leaves it to change (INHERITANCE-1.2).
+    pub no_location: bool,
     /// A grader reads this prop.
     pub score: bool,
     /// An action reads this prop.

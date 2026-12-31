@@ -26,13 +26,13 @@ component! {
     renders: InGraph,
     props {
         // How many vertices it shows: the live length.
-        numPoints: by_planner { rendered },
+        numPoints: by_planner { rendered, no_location },
         // Within what distance a vertex is attracted.
-        attractThreshold: by_planner,
+        attractThreshold: by_planner { no_location },
         // Whether every vertex is where it belongs whatever the drag.
         lockToSolution: by_planner { boolean },
         // How many iterations a full credit asks for.
-        numIterationsRequired: by_planner,
+        numIterationsRequired: by_planner { no_location },
         // The initial point, the first vertex.
         initialPointX1: by_planner,
         initialPointX2: by_planner,

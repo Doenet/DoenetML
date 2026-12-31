@@ -239,3 +239,20 @@ fn vertices_draggable_stops_a_vertexs_drag() {
     }]);
     assert!(refused(&doc, "live"));
 }
+
+/// `fixLocation` holds where the vertices are, not how many there are or
+/// how near one is attracted (INHERITANCE-1.2, #5562).
+#[test]
+fn a_fixed_location_leaves_the_count_and_the_threshold_to_change() {
+    let mut doc = load(
+        r#"<setup><function name="f">x/2</function></setup><mathInput name="n" prefill="2"/>
+        <graph><cobwebPolyline name="b" function="$f" fixLocation numPoints="$n" attractThreshold="0.5" initialPoint="(1,0)"/></graph>
+        <mathInput name="j" bindValueTo="$b.numPoints"/><mathInput name="k" bindValueTo="$b.attractThreshold"/><p name="p">$b.numPoints $b.attractThreshold $n</p>"#,
+    )
+    .unwrap();
+    assert!(set(&mut doc, "j", "value", 3.0).dropped.is_empty());
+    assert!(set(&mut doc, "k", "value", 1.0).dropped.is_empty());
+    assert_eq!(text(&doc, "p"), "3 1 3");
+    assert!(!set(&mut doc, "b", "x1", 2.0).dropped.is_empty());
+    assert_eq!(v(&doc, "b", "x1"), 1.0);
+}
