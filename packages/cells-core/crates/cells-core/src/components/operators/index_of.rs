@@ -248,7 +248,14 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &find: &Find) -> Result<ElemWiring> {
     let compared = compared_as(ty, attrs.r#type.as_deref(), read, &mut ops, &empty)?;
     let as_text = compared == Mode::Text;
     let as_boolean = compared == Mode::Boolean;
-    let as_math = compared == Mode::Math;
+    // Points and vectors are compared whole, as the tuples they are, as
+    // maths are (LISTS-2.5, #5328); they have no order to search in.
+    if compared == Mode::Point && find == Find::Place {
+        return Err(Error::Unsupported(
+            "a <searchSorted> of points or vectors: they have no order to search in".into(),
+        ));
+    }
+    let as_math = matches!(compared, Mode::Math | Mode::Point);
     let opts = if takes_target {
         None
     } else {

@@ -4836,17 +4836,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0203 at "<xor>1 $t</xor>"'
             - 'unexpected warning doenet-w0203 at "<iff>1 $t</iff>"'
             - 'unexpected warning doenet-w0203 at "<implies>$t 1</implies>"'
-    cells:
-        ref: "#3311, #5596"
-        reason: "no error, and no error box; a number counts as true, with no warning"
-        fails:
-            - 'after the load: shows'
-            - 'no error at "<and>1 $t</and>"'
-            - 'no error at "<or>1 $n</or>"'
-            - 'no error at "<not>1</not>"'
-            - 'no error at "<xor>1 $t</xor>"'
-            - 'no error at "<iff>1 $t</iff>"'
-            - 'no error at "<implies>$t 1</implies>"'
 ```
 
 ---

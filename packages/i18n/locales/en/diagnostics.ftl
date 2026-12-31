@@ -3009,10 +3009,11 @@ bin-counts-missing-bins =
 bin-counts-too-few-cut-points =
     `bins` needs at least 2 cut points to define an interval, but received { $count }.
 
-# Raised by `<binCounts>` when its values are not all numeric, so they cannot be
-# placed between numeric cut points. $component names the tag the author wrote.
+# Raised by `<binCounts>` at a value that is not a number, which cannot be
+# placed between numeric cut points, so it is in no bin; the others are
+# counted. $component names the tag the author wrote.
 bin-counts-values-not-numeric =
-    `{ $component }` can only count numeric values into bins, but not every value it was given is numeric. All counts are 0.
+    `{ $component }` counts numbers into bins, so a value that is not a number is in no bin.
 
 # Raised by `<binCounts>` when the `bins` cut points do not climb: one is
 # smaller than the one before it, so a bin would run backwards and its count
@@ -4168,7 +4169,8 @@ attribute-does-nothing =
 
 # $value is what the author wrote for $attribute, an attribute name. $wanted
 # says what the attribute takes; for `whole`, a whole number from
-# $least to $most; for `brackets`, it is a list of points or combinations.
+# $least to $most; for `brackets`, it is a list of points or combinations;
+# for `trigger`, $attribute names a `<$componentType>`, no action or input.
 attribute-value-not-taken =
     { $wanted ->
         [notNegative] `{ $attribute }` can't be `{ $value }`, so it is ignored. It takes a number 0 or more.
@@ -4181,6 +4183,7 @@ attribute-value-not-taken =
         [brackets] The brackets in `{ $attribute }` don't all match, so it can't be read. Write each entry in brackets of its own, as in `(1, 2) (3, 4)`.
         [reference] `{ $attribute }` can't be `{ $value }`. It takes a reference, such as `$x`.
         [some] `{ $attribute }` is empty, and it needs a value.
+        [trigger] `{ $attribute }` names a `<{ $componentType }>`, which is no action or input: nothing it does triggers this.
        *[other] `{ $attribute }` can't be `{ $value }`.
     }
 
@@ -4437,7 +4440,9 @@ answer-inside-math =
 # new value's entry $entry has $found; `noSuchChoice`, $value
 # is the text of no choice; `refused`, the target has `$attribute="false"`;
 # `styleNumberZero`, the newValue is 0 and the target a style number that
-# can't be 0; `boundSize`, the target is the size of a matrix input bound to
+# can't be 0; `newValueTuple`, the newValue $value is one tuple and the
+# target $target a list of coordinates; `newValueOneCoordinate`, the newValue
+# $value is one coordinate and the target $target a list of all of them; `boundSize`, the target is the size of a matrix input bound to
 # a $targetType (`vector` or `matrix`); `matrixSize`, the newValue is a
 # matrix of size $found (`3 by 1`) and the target keeps its size $expected.
 action-can-never-act =
@@ -4479,6 +4484,8 @@ action-can-never-act =
         }, and the new value's entry { $entry } has { $found }.
         [collected] This `<{ $componentType }>` can never act: what a `<{ $targetType }>` gathers can't be changed as a whole. Change one of them, as in `{ $target }[1]`.
         [styleNumberZero] This `<{ $componentType }>` can never act: its `newValue` is 0, and its target is the style number of what draws in a style's colors, which can't be 0. Write a style number of 1 or more.
+        [newValueOneCoordinate] This `<{ $componentType }>` can never act: its `newValue` `{ $value }` is one coordinate, and its target `{ $target }` is a list of all of them: an action never changes the dimension.
+        [newValueTuple] This `<{ $componentType }>` can never act: its `newValue` `{ $value }` is one tuple, and its target `{ $target }` is a list of coordinates. Write the coordinates apart, as `5 6` or `5, 6`.
        *[fixed] { $target ->
             [none] This `<{ $componentType }>` can never act: its target can never change. It is fixed, or computed in a way that can't be reversed, such as a sum of two values.
            *[other] This `<{ $componentType }>` can never act: its target `{ $target }` can never change. It is fixed, or computed in a way that can't be reversed, such as a sum of two values.
@@ -4614,6 +4621,9 @@ larger-than-can-be-built =
 # stay in English.
 attribute-needed-missing =
     `<{ $componentType }>` can't work without `{ $attribute }`, so it is an error. Write the attribute.
+
+ode-system-no-equation =
+    This `<odeSystem>` has no `<rightHandSide>`, so it has no equation to show or solve. Write each equation's right-hand side in a `<rightHandSide>` inside it.
 
 # $count is how many functions the region is given: 0 or 1.
 region-between-curves-needs-two-functions =

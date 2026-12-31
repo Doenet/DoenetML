@@ -3453,24 +3453,14 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0200 at "$s.q.Q"'
             - 'after the load: unexpected warning doenet-w0200 at "$o[1].t.T"'
     cells:
-        ref: "#5142, #4584, #5139"
-        reason: "no suggestion, or one from the last name alone; an index after the name of a repeat in a conditional in a conditional, and its numItems, are refused, and an index into a list a conditional shows is a blank"
+        ref: "#4584, #5139"
+        reason: "an index into a list a conditional shows is a blank, and a property after it, or after the conditional, has no suggestion"
         fails:
             - 'after the load: w shows'
-            - 'after the load: unexpected error cells-banned at "$cc.r[2].P"'
-            - 'after the load: no error at "$cc.r.P" quoting ["$cc.r[1].P"]'
-            - 'after the load: no error at "$r.P" quoting ["$r[1].P"]'
-            - 'after the load: no error at "$s.q.Q" quoting ["$s.q[1].Q"]'
-            - 'after the load: no error at "$o[1].t.T" quoting ["$o[1].t[1].T"]'
             - 'after the load: no error at "$dd.l.x" quoting ["$dd.l[1].x"]'
             - 'after the load: no error at "$dd.x" quoting ["$dd[1].x"]'
-            - 'after the load: unexpected error doenet-w0104 at "$dd.x"'
-            - 'after the load: unexpected error doenet-e0106 at "$cc.r.P"'
-            - 'after the load: unexpected error doenet-e0106 at "$r.P"'
-            - 'after the load: unexpected error doenet-w0200 at "$s.q.Q"'
-            - 'after the load: unexpected error doenet-w0200 at "$o[1].t.T"'
             - 'after the load: unexpected error doenet-e0106 at "$dd.l.x"'
-            - 'after the load: unexpected error doenet-e0106 at "$cc.r.numItems"'
+            - 'after the load: unexpected error doenet-w0104 at "$dd.x"'
 ```
 
 ```yaml case
@@ -6995,13 +6985,6 @@ doenetML: |
     <div><shuffle name="sh2"><p>a</p><group><p>a</p><p>a</p></group><feedback condition="true"><p>a</p></feedback></shuffle></div>
     <p name="p">$sh1.numItems $sh2.numItems <shuffle><atom symbol="H"/><atom symbol="H"/></shuffle></p>
 expect: { showsOf: [{ name: p, shows: '3 3 \text{H}, \text{H}' }] }
-expectedFailures:
-    cells:
-        ref: "#5769"
-        reason: "the shuffle of a triangle, a rectangle and a polygon is an error"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<shuffle name=\"sh1\"><triangle/><rectangle/><polygon vertices=\"(0,0) (1,0) (0,1)\"/></shuffle>"'
 ```
 
 ```yaml case
@@ -10192,12 +10175,6 @@ doenetML: |
     <p name="r"><sort sortByProp="atomicNumber"><list><atom symbol="C"/><atom symbol="H"/></list> <atom symbol="He"/></sort></p>
     <setup><list name="l"><atom symbol="H"/><list><atom symbol="He"/><atom symbol="C"/></list></list></setup><p name="q"><sort sortByProp="atomicNumber"><atom symbol="N"/> $l</sort></p>
 expect: { showsOf: [{ name: r, shows: "\\text{H}, \\text{He}, \\text{C}" }, { name: q, shows: "\\text{H}, \\text{He}, \\text{C}, \\text{N}" }] }
-expectedFailures:
-    cells:
-        ref: "#5316"
-        reason: "the list a reference gives, holding a list, isn't sorted with the item beside it (the native core sorts it)"
-        fails:
-            - "after the load: q shows"
 ```
 
 ```yaml case
@@ -10321,13 +10298,6 @@ expect:
 expectedFailures:
     js:
         ref: "#2581, #3210"
-        reason: "no warning, and NaN in the list of numbers"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<list>a @ 1+1</list>"'
-            - 'after the load: no warning at "<list type=\"number\">5 @ 2</list>"'
-    cells:
-        ref: "#5770"
         reason: "no warning, and NaN in the list of numbers"
         fails:
             - "after the load: shows"
@@ -11277,16 +11247,6 @@ doenetML: |
     <list name="c" type="subsetOfReals"><subsetOfReals>(1,2)</subsetOfReals></list><list name="d" type="spreadsheet"><spreadsheet minNumRows="1" minNumColumns="1"/></list><list name="e" type="orbitalDiagram"><orbitalDiagram/></list>
     <p name="p">$a.numItems $b.numItems $b[2].period $c.numItems $d.numItems $e.numItems</p>
 expect: { showsOf: [{ name: p, shows: "2 2 2 1 1 1" }] }
-expectedFailures:
-    cells:
-        ref: "#5595"
-        reason: "an error at each type"
-        fails:
-            - 'after the load: unexpected error doenet-e0099 at "type=\"matrix\""'
-            - 'after the load: unexpected error doenet-e0099 at "type=\"periodicSet\""'
-            - 'after the load: unexpected error doenet-e0099 at "type=\"subsetOfReals\""'
-            - 'after the load: unexpected error doenet-e0099 at "type=\"spreadsheet\""'
-            - 'after the load: unexpected error doenet-e0099 at "type=\"orbitalDiagram\""'
 ```
 
 ```yaml case
@@ -11307,21 +11267,6 @@ expectedFailures:
         reason: "the attributes' errors show no box"
         fails:
             - 'after the load: p shows'
-    cells:
-        ref: "#5595"
-        reason: "each is taken as a type, so the list is an error"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "type=\"slider\""'
-            - 'after the load: no error at "type=\"codeEditor\""'
-            - 'after the load: no error at "type=\"subsetOfRealsInput\""'
-            - 'after the load: no error at "type=\"orbitalDiagramInput\""'
-            - 'after the load: no error at "type=\"controlVectors\""'
-            - 'after the load: unexpected error doenet-e0076 at "<list type=\"slider\">1 2</list>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list type=\"codeEditor\">1 2</list>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list type=\"subsetOfRealsInput\">1 2</list>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list type=\"orbitalDiagramInput\">1 2</list>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list type=\"controlVectors\">1 2</list>"'
 ```
 
 ```yaml case

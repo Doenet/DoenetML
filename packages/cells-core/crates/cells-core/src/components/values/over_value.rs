@@ -531,6 +531,14 @@ pub(crate) fn is_over_value(ty: crate::components::ComponentType) -> bool {
     )
 }
 
+/// Whether `ty` is a list over a math value of maths or numbers, not of
+/// points or vectors: one holding a list input is that input's list
+/// (`<list type="math">$i</list>`, #5779).
+pub(crate) fn is_over_value_of_values(ty: crate::components::ComponentType) -> bool {
+    use crate::components::ComponentType as C;
+    matches!(ty, C::OverValueMathList | C::OverValueNumberList)
+}
+
 /// What prop `name` of a `ty`, a math holding points or a vector, is drawn
 /// as in a graph (CORE-REQUESTS row 221), and how many indices may follow
 /// it there: a function's or a curve's lists of points, one of which an

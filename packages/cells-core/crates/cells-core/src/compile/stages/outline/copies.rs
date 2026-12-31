@@ -3040,10 +3040,18 @@ impl Outlining<'_> {
                 "more than one of extend, copy and copyWithState on one element".into(),
             ));
         }
-        let m = self.rd().single_macro(a).ok_or_else(|| Error::BadValue {
-            attr: "extend".into(),
-            text: self.rd().attr_text(a).unwrap_or_default(),
-        })?;
+        // One that holds no reference is an error at it, and the element
+        // is made as if it weren't written: its own content is shown
+        // (ATTRIBUTES-1.1, DIAGNOSTICS-2.5, #4930).
+        let Some(m) = self.rd().single_macro(a) else {
+            let error = Error::BadValue {
+                attr: "extend".into(),
+                text: self.rd().attr_text(a).unwrap_or_default(),
+            };
+            self.ar
+                .error_at_attribute(node, self.dast.attr_name(a), &error);
+            return Ok(None);
+        };
         // A `<cellBlock>`, `<row>` or `<column>` may copy a spreadsheet's
         // whole range, row, column or grid as cells (ADR 0134).
         {

@@ -60,6 +60,7 @@ const BLANK: PropDef = PropDef {
     interactive: false,
     written_by_action: false,
     rendered: false,
+    takes_no_change: false,
     score: false,
     read_by_action: false,
     span: 1,
@@ -413,6 +414,11 @@ impl Prop {
     /// rendered.
     pub(super) const fn rendered(mut self) -> Self {
         self.def.rendered = true;
+        self
+    }
+    /// No write to this prop ever lands ([`PropDef::takes_no_change`]).
+    pub(super) const fn takes_no_change(mut self) -> Self {
+        self.def.takes_no_change = true;
         self
     }
     /// A grader reads this prop: an output wherever its component is.

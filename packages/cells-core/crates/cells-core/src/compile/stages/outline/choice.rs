@@ -277,6 +277,15 @@ impl Outlining<'_> {
                                 .or_else(|| source.and_then(|s| d.attr(s, name)))
                         };
                         let weight = match written("selectWeight") {
+                            // One that reads the select is a cycle, an
+                            // error at the reference (#5129).
+                            Some(a)
+                                if let Some(m) = self.rd().single_macro(a)
+                                    && let Some(cycle) =
+                                        self.rd().cycle_through_holder(t, e, m) =>
+                            {
+                                return Err(cycle);
+                            }
                             Some(a) => self.rd().literal_attr(a, "selectWeight")?,
                             None => 1.0,
                         };
@@ -355,12 +364,17 @@ impl Outlining<'_> {
             self.ar.report(diagnostic);
         }
         for n in variants_by_reference {
-            crate::compile::diagnostics::error_at_attr(
+            let tag = d.str(n).to_string();
+            crate::compile::diagnostics::error_at_attr_with(
                 &mut self.ar,
                 n,
                 "selectForVariants",
                 "doenet-w0106",
                 "`selectForVariants` can't be written with a reference: variants are chosen when the document loads, before references are read. Write the variants' names as text.",
+                vec![
+                    ("attribute", "selectForVariants".to_string()),
+                    ("componentType", tag),
+                ],
             );
         }
         for n in no_options {
@@ -586,6 +600,29 @@ impl Outlining<'_> {
                 // element's attributes (`format`, `simplify`).
                 self.outlined_mut(sub).elems[x.index()].set_source(owner);
                 self.work.math_texts.push(((sub, x), mt));
+                self.work.to_plan.push((sub, x));
+                self.outlined_mut(sub).children = vec![Child::Elem(x)];
+                templates.push(sub);
+                continue;
+            }
+            // In a boolean, such a case is a boolean of its own, read as
+            // its content: a condition reads the case shown, and nothing
+            // while none is (CHOICES-1.8, #5217).
+            if text_only
+                && self.boolean_choices.contains(&el)
+                && nodes.iter().any(|&n| match d.kind(n) {
+                    NodeKind::Text => !d.str(n).trim().is_empty(),
+                    k => k == NodeKind::Macro,
+                })
+            {
+                let ty = ComponentType::from_tag("boolean").expect("a tag");
+                let x = self.add_synthetic(sub, ty, StrId::NONE);
+                let kids = self.add_children(sub, Some(x), ROOT_SCOPE, nodes, keep);
+                {
+                    let el_x = &mut self.outlined_mut(sub).elems[x.index()];
+                    el_x.children = kids;
+                    el_x.set_source(case.unwrap_or(el));
+                }
                 self.work.to_plan.push((sub, x));
                 self.outlined_mut(sub).children = vec![Child::Elem(x)];
                 templates.push(sub);

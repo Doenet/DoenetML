@@ -2579,6 +2579,41 @@ impl RequestEngine<'_> {
                         None => false,
                     }
                 }
+                // Text between quotes (a label's of a `<q>`, #5791): the
+                // text asked, its quotes, curly or straight, taken off where
+                // it has them, to the text.
+                Op::Sym(_, _, s, start)
+                    if matches!(
+                        self.program.syms[s.index()].kind,
+                        SymKind::QuotedText { .. }
+                    ) =>
+                {
+                    let SymKind::QuotedText { single } = self.program.syms[s.index()].kind else {
+                        unreachable!("matched above")
+                    };
+                    let input = self.program.operands_at(start, 1)[0];
+                    let d = desired[0].expect("the first output is asked: checked above");
+                    let (open, close): (&[char], &[char]) = match single {
+                        true => (&['\'', '\u{2018}'], &['\'', '\u{2019}']),
+                        false => (&['"', '\u{201c}'], &['"', '\u{201d}']),
+                    };
+                    match self.sym.texts.as_mut() {
+                        Some(texts) => match texts.get(d).map(str::to_string) {
+                            Some(text) => {
+                                let t = text.trim();
+                                let inner = t
+                                    .strip_prefix(open)
+                                    .and_then(|t| t.strip_suffix(close))
+                                    .unwrap_or(t);
+                                let id = texts.intern(inner);
+                                produced.write(input, id);
+                                true
+                            }
+                            None => false,
+                        },
+                        None => false,
+                    }
+                }
                 // A math's text or LaTeX (#2987): the text written, read as
                 // math as a `<math>`'s text or LaTeX is, to its expression.
                 Op::Sym(_, _, s, start)

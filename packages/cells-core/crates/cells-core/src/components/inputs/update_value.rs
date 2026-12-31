@@ -615,7 +615,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                     text.trim(),
                     ctx.ref_written(*p)
                 ),
-                vec![("value", text.trim().to_string())],
+                vec![
+                    ("value", text.trim().to_string()),
+                    ("target", ctx.ref_written(*p)),
+                ],
             ));
         }
         let pieces = crate::sym::chemistry::sugar_pieces(&text);
@@ -632,7 +635,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                     text.trim(),
                     ctx.ref_written(*p)
                 ),
-                vec![("value", text.trim().to_string())],
+                vec![
+                    ("value", text.trim().to_string()),
+                    ("target", ctx.ref_written(*p)),
+                ],
             ));
         }
         if pieces.len() > 1 && !text.contains(',') {

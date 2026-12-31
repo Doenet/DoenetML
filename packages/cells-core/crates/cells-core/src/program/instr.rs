@@ -854,6 +854,15 @@ pub enum SymKind {
     /// value for a missing text. Its inverse writes the text asked, its
     /// delimiters taken off where it has them, to input 0.
     DelimitedLatex,
+    /// The text of input 0 (a string id) between curly quotes, double or
+    /// `single`, as a label holding its text in a `<q>` or an `<sq>` shows
+    /// it (INHERITANCE-1.9, #5791); a string id it makes, the missing value
+    /// for a missing text. Its inverse writes the text asked, its quotes,
+    /// curly or straight, taken off where it has them, to input 0.
+    QuotedText {
+        /// Single quotes (an `<sq>`), not double (a `<q>`).
+        single: bool,
+    },
     /// The text of input 0 (a string id) with each run of LaTeX between
     /// `\(` and `\)` written as text, as a `<text>` reads a label
     /// (INHERITANCE-1.9, #5790); a string id it makes, the missing value
@@ -1342,7 +1351,8 @@ pub enum SymKind {
     // independent variable (a math cell holding a symbol), its initial
     // value, `chunkSize`, `tolerance`, `maxIterations`,
     // `hideInitialCondition`, `displayDigits`, `displayDecimals`,
-    // `displaySmallAsZero`, `padZeros` ([`ODE_FIXED`] cells), then `n`
+    // `displaySmallAsZero`, `padZeros`, `avoidScientificNotation`
+    // ([`ODE_FIXED`] cells), then `n`
     // variables (math cells holding symbols), `n` right-hand sides'
     // expressions (math cells, NaN where a right-hand side is a number),
     // `n` their values, and `n` initial conditions (numbers or math
@@ -1377,7 +1387,7 @@ pub enum SymKind {
 
 /// How many inputs an ODE system's operators read before its equations'
 /// ([`SymKind::OdeSolution`], [`SymKind::OdeLatex`]).
-pub const ODE_FIXED: usize = 10;
+pub const ODE_FIXED: usize = 11;
 
 /// What input 1 of a [`SymKind::SubstituteFunction`] says is done to the
 /// substituted expression: bit 0 simplifies, bit 1 expands, as a
@@ -2035,6 +2045,8 @@ impl SymKind {
             | SymKind::LatexAsMath => 1,
             // LaTeX in delimiters writes the LaTeX (#4375).
             SymKind::DelimitedLatex => 1,
+            // Quoted text writes the text between the quotes (#5791).
+            SymKind::QuotedText { .. } => 1,
             // The word asked, true or false, to the boolean (#3552).
             SymKind::BooleanWord { .. } => 1,
             // A control direction's word and code, each to the other.
@@ -2107,6 +2119,7 @@ impl SymKind {
                 | SymKind::MathText { .. }
                 | SymKind::NotationText { .. }
                 | SymKind::DelimitedLatex
+                | SymKind::QuotedText { .. }
                 | SymKind::DelimitedText
                 | SymKind::OdeLatex { .. }
                 | SymKind::StyleText { .. }
@@ -2202,6 +2215,7 @@ impl SymKind {
                 | SymKind::MathText { .. }
                 | SymKind::NotationText { .. }
                 | SymKind::DelimitedLatex
+                | SymKind::QuotedText { .. }
                 | SymKind::DelimitedText
                 | SymKind::OdeLatex { .. }
         )
@@ -2590,6 +2604,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::LatexAsMath) => 1,
             OpSpec::Sym(SymKind::NotationText { .. }) => 1,
             OpSpec::Sym(SymKind::DelimitedLatex) => 1,
+            OpSpec::Sym(SymKind::QuotedText { .. }) => 1,
             OpSpec::Sym(SymKind::DelimitedText) => 1,
             OpSpec::Sym(SymKind::TextLength) => 1,
             OpSpec::Sym(SymKind::HasLatex) => 1,
@@ -3048,6 +3063,7 @@ mod arity {
             OpSpec::Sym(SymKind::LatexAsMath),
             OpSpec::Sym(SymKind::NotationText { rows: false }),
             OpSpec::Sym(SymKind::DelimitedLatex),
+            OpSpec::Sym(SymKind::QuotedText { single: false }),
             OpSpec::Sym(SymKind::DelimitedText),
             OpSpec::Sym(SymKind::TextLength),
             OpSpec::Sym(SymKind::HasLatex),
@@ -3375,6 +3391,7 @@ mod arity {
                     SymKind::SplitJoined => 129,
                     SymKind::Pluralized { .. } => 163,
                     SymKind::DelimitedLatex => 130,
+                    SymKind::QuotedText { .. } => 174,
                     SymKind::ShownTextAsMath => 132,
                     SymKind::TextListAsMath => 149,
                     SymKind::PiecewisePieces => 133,
@@ -3409,7 +3426,7 @@ mod arity {
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 202;
+    const N_TAGS: usize = 203;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.

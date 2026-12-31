@@ -356,13 +356,17 @@ impl SourceReader<'_> {
         {
             return true;
         }
+        // A module is what it holds, as a group is (PLACEMENT-1.1, #5318).
+        if tag == "module" {
+            return true;
+        }
         // A collection read as the list of its items' values (a repeat,
         // ADR 0041 decision 5, #3822): `(<repeat>…</repeat>)` is a tuple
         // of its items.
         if ty.default_prop().is_none() && ty.value_sel().is_some() {
             return true;
         }
-        !matches!(tag, "setup" | "module")
+        tag != "setup"
             && !ty.is_input()
             && ty.structure_kind().is_none()
             && ty.def().machinery.is_none()

@@ -114,7 +114,28 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // One literal text is a given value, which a change written through
     // a reference to it (`<textInput>$P.label</textInput>`) sets, as a
     // `<text>`'s is (INHERITANCE-2.1).
-    if let Some(id) = ctx.sole_literal_text() {
+    // So is one in a chain of inline markup, a change landing in the
+    // markup (INHERITANCE-1.9, #5791); in a `<q>`, between its quotes, which
+    // a change written with them leaves.
+    let marked = match ctx.sole_literal_text() {
+        Some(id) => Some((id, None)),
+        None => ctx.sole_marked_text(),
+    };
+    if let Some((id, Some(single))) = marked {
+        let inner = wiring.hidden_wire(Wire::given_text(GivenId::Children(0), id));
+        let value = Wire::computed(
+            crate::program::OpSpec::Sym(crate::program::SymKind::QuotedText { single }),
+            vec![inner],
+        );
+        let same = |ctx: &PlanCtx<'_, '_>, name| match ctx.reads_prop(name) {
+            true => Wire::from(Source::own(Props::PORTS.value)),
+            false => Wire::absent(),
+        };
+        let (text, latex) = (same(ctx, "text"), same(ctx, "latex"));
+        wiring.set_planned(Planned { value, text, latex });
+        return Ok(wiring);
+    }
+    if let Some((id, None)) = marked {
         let value = Wire::given_text(GivenId::Children(0), id);
         // Its text, as text or LaTeX, is its value, and a change to
         // either sets it.

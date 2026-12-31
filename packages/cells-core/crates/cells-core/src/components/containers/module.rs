@@ -16,6 +16,9 @@ component! {
     flags: [container],
     roles: [Module],
     structure: Transparent,
+    // A group's, which it is in the current core: whether what it holds
+    // is shown separated by commas (LISTS-1.1, #5076).
+    presentation { asList }
     planner: Props,
 }
 

@@ -121,13 +121,6 @@ name: points are compared as a sort compares them
 principle: LISTS-2.5
 doenetML: <p><argMin><point>(3,1)</point> <point>(1,2)</point></argMin></p>
 expect: { shows: "2" }
-expectedFailures:
-    cells:
-        ref: "#5328"
-        reason: "an error: a point is two values, not one"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-arity-mismatch at "<argMin><point>(3,1)</point> <point>(1,2)</point></argMin>"'
 ```
 
 ```yaml case

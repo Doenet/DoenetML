@@ -478,6 +478,40 @@ fn plan_limited(
     } else {
         entries
     };
+    // A piece of maths or numbers that doesn't parse (`@`) is a blank
+    // entry, with a warning at the list, once (LISTS-1.8, VALUES-1.2,
+    // #5770).
+    if matches!(kind, EntryKind::Number | EntryKind::Math) {
+        // Only a list of maths reads its text by its settings.
+        let opts = if kind == EntryKind::Math {
+            ctx.list_read_opts()
+        } else {
+            None
+        };
+        let bad = entries.iter().find_map(|e| {
+            let ListEntry::Text(k, text) = e else {
+                return None;
+            };
+            // Unbalanced brackets have their own warning (`doenet-i0058`).
+            if text.trim().parse::<f64>().is_ok()
+                || !crate::components::values::list::brackets_balance(text.chars())
+            {
+                return None;
+            }
+            let reason = crate::sym::Engine::new()
+                .parse_tree_as::<u32>(text.trim(), opts.as_ref())
+                .err()?;
+            ctx.entry_math(&ListEntry::Text(*k, text.clone()))
+                .is_none()
+                .then(|| crate::error::Error::BadMath {
+                    text: text.trim().to_string(),
+                    reason,
+                })
+        });
+        if let Some(error) = bad {
+            ctx.warn_with(error.code(), &error.to_string(), &error.args());
+        }
+    }
     // A reference or an element child of another type than the list's
     // entries: converted, a type mix, or refused (`fit_entry`).
     let mut fits = Vec::with_capacity(entries.len());
@@ -914,7 +948,8 @@ fn entry_wire(
                         // Math, numeric or not (`1+1`, `x`), or none (`@`).
                         Err(_) => match ctx.entry_math(&ListEntry::Text(k, text)) {
                             Some(expr) => number_of_expr(ctx, wiring, expr).into(),
-                            None => Wire::given(id, NO_VALUE),
+                            // None: a blank (VALUES-2.3, #5770).
+                            None => Wire::given(id, crate::program::MISSING),
                         },
                     },
                     EntryKind::Text => Wire::given_text(id, ctx.intern(&text)),

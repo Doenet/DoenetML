@@ -2741,7 +2741,7 @@ impl<'a> Planning<'a> {
         if crate::components::PropType::Is(ty).value_kind().is_none() || ty.is_input() || acts {
             return;
         }
-        crate::compile::diagnostics::error_at_attr(
+        crate::compile::diagnostics::error_at_attr_with(
             &mut self.ar,
             node,
             attr,
@@ -2750,6 +2750,11 @@ impl<'a> Planning<'a> {
                 "`{attr}` names a `<{}>`, which is no action or input: nothing it does triggers this.",
                 ty.tag()
             ),
+            vec![
+                ("attribute", attr.to_string()),
+                ("wanted", "trigger".to_string()),
+                ("componentType", ty.tag().to_string()),
+            ],
         );
     }
 

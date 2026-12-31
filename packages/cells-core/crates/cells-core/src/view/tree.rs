@@ -274,6 +274,28 @@ impl View {
                 return;
             }
         }
+        // The markup a label holds its one text in (`<label><em>Hello</em>
+        // </label>`) shows the label's value there, which a change to it
+        // sets, between a `<q>`'s quotes (INHERITANCE-1.9, #5791).
+        if let Some((label, quoted)) = marked_label_of(doc, c)
+            && r.kept_prop(label, "value").is_some()
+        {
+            let value = r.text(label, "value");
+            let inner = match quoted {
+                None => value.as_str(),
+                Some(single) => {
+                    let (open, close) = match single {
+                        true => ('\u{2018}', '\u{2019}'),
+                        false => ('\u{201c}', '\u{201d}'),
+                    };
+                    (value.strip_prefix(open))
+                        .and_then(|v| v.strip_suffix(close))
+                        .unwrap_or(&value)
+                }
+            };
+            out.push(ApiChild::Text(inner.to_string()));
+            return;
+        }
         // A step a cascade holds back keeps its heading and shows nothing
         // it holds but a message it is chosen to show (ADR 0062).
         let held = r.revealed(owner) == Revealed::Heading;
@@ -1139,11 +1161,24 @@ pub(super) fn ordered_items<'d>(
                         || doc.component_type(g).def().machinery
                             == Some(crate::components::Machinery::Collect) =>
                 {
-                    out.extend(
-                        doc.children(g)
-                            .filter(|c| matches!(c, Child::Component(_)))
-                            .map(|c| vec![c]),
-                    )
+                    // A list in it is its items too, as the sort's
+                    // operands are (#5316).
+                    fn items<'d>(doc: &'d Document, g: CompIdx, out: &mut Vec<Vec<Child<'d>>>) {
+                        for c in doc.children(g) {
+                            match c {
+                                Child::Component(h)
+                                    if doc
+                                        .component_type(h)
+                                        .plays(crate::components::Role::ItemList) =>
+                                {
+                                    items(doc, h, out)
+                                }
+                                Child::Component(_) => out.push(vec![c]),
+                                Child::Text(_) => {}
+                            }
+                        }
+                    }
+                    items(doc, g, out)
                 }
                 Child::Component(g)
                     if is_tag(doc, g, "group")
@@ -1192,4 +1227,43 @@ pub(super) fn ordered_items<'d>(
         })
         .collect();
     (shown.len() == n).then_some(shown)
+}
+
+/// Of `c`, an inline markup tag holding one text, the label whose one child
+/// it is, through a chain of such tags each the only child of the one
+/// around it, and whether a `<q>` (`Some(false)`) or an `<sq>`
+/// (`Some(true)`) among them quotes the text (#5791).
+fn marked_label_of(doc: &Document, c: CompIdx) -> Option<(CompIdx, Option<bool>)> {
+    use crate::components::ComponentType as C;
+    let one = |k: CompIdx| {
+        let mut children = doc.children(k);
+        match (children.next(), children.next()) {
+            (Some(only), None) => Some(only),
+            _ => None,
+        }
+    };
+    if !matches!(one(c)?, Child::Text(_)) {
+        return None;
+    }
+    let (mut at, mut quote) = (c, None);
+    for _ in 0..10 {
+        let ty = doc.component_type(at);
+        if !ty.is_inline_markup() {
+            return None;
+        }
+        match ty {
+            C::Q | C::Sq if quote.is_none() => quote = Some(ty == C::Sq),
+            _ if ty.text_kind().is_some() => return None,
+            _ => {}
+        }
+        let p = doc.parent(at)?;
+        if !matches!(one(p)?, Child::Component(k) if k == at) {
+            return None;
+        }
+        if is_tag(doc, p, "label") {
+            return Some((p, quote));
+        }
+        at = p;
+    }
+    None
 }

@@ -4002,13 +4002,13 @@ expect:
         - { level: error, marks: 'to="$$f($a)"', quotes: ['$$f($a)'] }
 expectedFailures:
     cells:
-        ref: "#5397, #5398"
-        reason: "the selections that read one in error are errors too, and the error for the function names `evaluate`"
+        ref: "#5397"
+        reason: "the error for the function names `evaluate`"
         fails:
-            - 'no error at "to=\"$$f($a)\""'
-            - 'unexpected error doenet-e0074 at "to=\"$s[1]\""'
-            - 'unexpected error doenet-e0074 at "to=\"$$f($a)\""'
-            - 'unexpected error doenet-e0074 at "to=\"$g\""'
+            - 'after the load (variant 1): no error at "to=\"$$f($a)\"" quoting ["$$f($a)"]'
+            - 'after the load (variant 1): unexpected error doenet-e0074 at "to=\"$$f($a)\""'
+            - 'after the load (variant 2): no error at "to=\"$$f($a)\"" quoting ["$$f($a)"]'
+            - 'after the load (variant 2): unexpected error doenet-e0074 at "to=\"$$f($a)\""'
 ```
 
 ```yaml case
@@ -4048,12 +4048,6 @@ doenetML: |
 expect:
     diagnostics:
         - { level: error, marks: '<selectFromSequence name="b" extend="$a" to="7"/>' }
-expectedFailures:
-    cells:
-        ref: "#5398"
-        reason: "the selection is an error too"
-        fails:
-            - 'after the load: unexpected error doenet-e0074 at "to=\"$b\""'
 ```
 
 ```yaml case
@@ -4072,13 +4066,6 @@ expect:
         - { level: error, marks: '$nothing' }
         - { level: error, marks: '$nothing.x' }
         - { level: error, marks: '$q' }
-expectedFailures:
-    cells:
-        ref: "#5398"
-        reason: "a name inside a repeat, which names nothing from outside it, is an error at the parameter"
-        fails:
-            - 'no error at "$q"'
-            - 'unexpected error doenet-e0074 at "exclude=\"$q\""'
 ```
 
 ```yaml case
@@ -7514,18 +7501,6 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0075 at "<selectPrimeNumbers name=\"q\" from=\"2\" to=\"20\" numToSelect=\"\"/>"'
             - 'after the load: unexpected info doenet-i0012 at "<selectFromSequence name=\"t\" length=\"\" numToSelect=\"10\"/>"'
             - 'after the load: unexpected error doenet-e0036 at "<selectFromSequence name=\"t\" length=\"\" numToSelect=\"10\"/>"'
-    cells:
-        ref: "#5400"
-        reason: "errors, with no warning"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: r shows'
-            - 'after the load: no warning at "numToSelect=\"\""'
-            - 'after the load: no warning at "to=\"\""'
-            - 'after the load: no warning at "length=\"\""'
-            - 'after the load: unexpected error cells-bad-attribute-value at "numToSelect=\"\""'
-            - 'after the load: unexpected error doenet-e0074 at "to=\"\""'
-            - 'after the load: unexpected error doenet-e0074 at "<selectFromSequence name=\"t\" length=\"\" numToSelect=\"10\"/>"'
 ```
 
 ```yaml case

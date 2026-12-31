@@ -919,6 +919,10 @@ impl Outlining<'_> {
                 ) else {
                     continue;
                 };
+                // Innermost first (a choice is numbered after those inside
+                // it): a conditional in a case, showing the name from
+                // inside it, gives the outer one what its own item reads
+                // (#5142).
                 for c in from..self.settled.choices.len() {
                     let cid = ChoiceId::from_index(c);
                     let at = self.settled.choices[c].at;

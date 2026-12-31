@@ -162,14 +162,6 @@ expect: { showsOf: [{ name: p, shows: '\begin{bmatrix} 1 & \operatorname{xy} \ 2
 name: a module in a math is what it holds, written there or by reference
 doenetML: <setup><module name="m"><math>1</math></module></setup><p name="p"><math><module><math>1</math></module> + 2</math> <math>$m + 3</math></p>
 expect: { showsOf: [{ name: p, shows: "1 + 2 1 + 3" }] }
-expectedFailures:
-    cells:
-        ref: "#5318"
-        reason: "a module is a blank in a math, with a warning"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error doenet-w0203 at "<module><math>1</math></module>"'
-            - 'after the load: unexpected error doenet-w0203 at "$m"'
 ```
 
 ```yaml case
@@ -674,15 +666,6 @@ expectedFailures:
         reason: "an undeclared attribute has no error box"
         fails:
             - 'after the load: sh shows'
-    cells:
-        ref: "#4991, #4730"
-        reason: "the attribute in another letter case is undeclared, the undeclared one is no error, and the message has the name without its $"
-        fails:
-            - 'after the load: sg shows'
-            - 'after the load: no error at "<module extend=\"$m\" name=\"f\" item=\"b\"/>"'
-            - 'after the load: no error at "<module extend=\"$m\" name=\"g\" Item=\"c\"/>"'
-            - 'after the load: unexpected error doenet-e0060 at "<module extend=\"$m\" name=\"f\" item=\"b\"/>"'
-            - 'after the load: unexpected error doenet-e0004 at "Item=\"c\""'
 ```
 
 ```yaml case

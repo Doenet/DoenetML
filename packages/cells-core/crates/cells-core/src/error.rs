@@ -66,7 +66,7 @@ pub enum Error {
     /// an extend shows the same module, so it can't give the module
     /// different content (REFERENCES-1.9, ADR 0117).
     #[error(
-        "an extend of '{referent}' shows the same module, so it can't change '{attr}'; to make the module with a different '{attr}', use copy"
+        "an extend of '${referent}' shows the same module, so it can't change '{attr}'; to make the module with a different '{attr}', use copy"
     )]
     ExtendModuleAttribute {
         /// The referent, as written.

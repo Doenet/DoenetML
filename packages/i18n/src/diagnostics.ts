@@ -578,6 +578,7 @@ export const CELLS_DIAGNOSTIC_CODES = {
     "cells-blank-coordinate": "point-blank-coordinate",
     "cells-radius-from-dragged-point": "radius-from-dragged-point",
     "cells-region-extra-function": "region-between-curves-function-ignored",
+    "cells-ode-no-equation": "ode-system-no-equation",
     "cells-region-needs-two-functions":
         "region-between-curves-needs-two-functions",
     "cells-fit-data-from-input": "fit-data-from-input",

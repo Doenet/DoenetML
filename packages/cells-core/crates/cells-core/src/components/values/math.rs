@@ -108,7 +108,8 @@ component! {
         splitSymbols: echo("true"),
         parseScientificNotation: echo("false"),
         simplify: echo_choice(crate::components::values::math::SIMPLIFY),
-        format: echo_choice(&["text", "latex"]),
+        // How its text is read, which no write changes (#5337).
+        format: echo_choice(&["text", "latex"]) { takes_no_change },
         renderMode: echo_choice(&["inline", "display"]),
         // What a full simplify assumes, its `assumptions` as written,
         // else the blank; the symbols its text reads as functions, as

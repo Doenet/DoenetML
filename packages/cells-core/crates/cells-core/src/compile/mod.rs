@@ -2162,7 +2162,21 @@ fn read_names(
                     || (title_read && dast.str(n) == "title"))
                 && holds_notation(n)
         });
-    if text_of_notation && let Some(&name) = all.iter().find(|&&a| a == "text") {
+    // And a `<text>` of a reference where a container that is its text
+    // where a text reads it (a table's `<cell>`, #4034) holds notation:
+    // its text joins the notation's.
+    let shows_notation = text_of_value
+        && (0..dast.len())
+            .map(crate::dast::NodeId::from_index)
+            .any(|n| {
+                element(n)
+                    && ComponentType::from_tag(dast.str(n))
+                        .is_some_and(|ty| ty.container() && ty.def().default_prop == Some("text"))
+                    && holds_notation(n)
+            });
+    if (text_of_notation || shows_notation)
+        && let Some(&name) = all.iter().find(|&&a| a == "text")
+    {
         read.push(name);
     }
     for n in (0..dast.len()).map(crate::dast::NodeId::from_index) {

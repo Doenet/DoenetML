@@ -369,7 +369,10 @@ fn component_operands(
                     .typing()
                     .is_some_and(|t| matches!(t.kind, TypeKind::Object | TypeKind::Content))
                 && ty.resolve_prop("displacement").is_none()
-                && ty.list_entry().is_none()
+                // An object read elsewhere as its entries (a polygon's
+                // vertices) is one component in a shuffle, which compares
+                // nothing (LISTS-2.5, #5769).
+                && (ty.list_entry().is_none() || drawn)
         });
         // Compared by a prop (`sortByProp`), an object read elsewhere as
         // its entries (a rectangle's vertices) is one too: its prop is
@@ -434,6 +437,30 @@ fn component_operands(
             let tag = format!("<{tag}>");
             if !kinds.contains(&tag) {
                 kinds.push(tag);
+            }
+        }
+        return Err(Error::ListKindsMix {
+            tag: ctx.component_type().tag().into(),
+            kinds: kinds.join(", "),
+            args: Box::default(),
+        });
+    }
+    // Objects whose tags share no tag (a line, a circle) are two types,
+    // as among values (LISTS-2.5).
+    let tags: Vec<ComponentType> = objects
+        .iter()
+        .filter_map(|t| ComponentType::from_tag(t))
+        .collect();
+    if let Some(&first) = tags.first()
+        && !crate::components::types::supertypes(first)
+            .into_iter()
+            .any(|base| tags.iter().all(|&t| t == base || t.built_on(base)))
+    {
+        let mut kinds: Vec<String> = Vec::new();
+        for t in &tags {
+            let k = format!("<{}>", t.tag());
+            if !kinds.contains(&k) {
+                kinds.push(k);
             }
         }
         return Err(Error::ListKindsMix {

@@ -584,6 +584,9 @@ impl ComponentType {
             | AddedChildren
             | SelectFromSequence | Sort
             | Shuffle | Response => ByElement,
+            // A module is a group whose attributes it declares: what it
+            // holds where a value is read (PLACEMENT-1.1, #5318).
+            Module => ByElement,
             // Settled as a typed list before anything reads its type.
             UntypedList => ByElement,
 
@@ -775,7 +778,6 @@ impl ComponentType {
             Paginator
             | PaginatorControls
             | FeedbackDefinition
-            | Module
             | ModuleAttributes => TypeDecl::Named(Typing::of(Content)),
 
             // regions-geometry group

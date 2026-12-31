@@ -505,9 +505,12 @@ fn renamed_attributes(dast: &Dast, n: NodeId, tag: &str, out: &mut Vec<Diagnosti
         }
         // A section's `asList` is its own attribute, laying its sections
         // out as a list, no old name of another (#4092).
-        if ComponentType::from_tag(tag)
-            .is_some_and(|ty| ty.def().list_item == Some(crate::components::ListItemRole::Section))
-        {
+        // A module's is its own too, as the current core's: no warning,
+        // beside one declared there (`module.md`, #5076).
+        if ComponentType::from_tag(tag).is_some_and(|ty| {
+            ty.def().list_item == Some(crate::components::ListItemRole::Section)
+                || ty.plays(crate::components::Role::Module)
+        }) {
             continue;
         }
         let (code, message) = if old_beside_new(dast, n, name) {

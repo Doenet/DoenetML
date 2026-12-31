@@ -123,7 +123,8 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             &format!("{error}, so the <ion>'s charge is its element's common one"),
             &[
                 ("attribute", "charge".into()),
-                ("text", text.trim().to_string()),
+                ("value", text.trim().to_string()),
+                ("wanted", "other".into()),
             ],
         );
         charge = None;

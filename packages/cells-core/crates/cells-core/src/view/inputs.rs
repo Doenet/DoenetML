@@ -1075,6 +1075,40 @@ fn sole_input_of(doc: &Document, c: CompIdx) -> Option<CompIdx> {
 }
 
 /// The text of a `<label>`: its text, and math in it as `\(…\)`.
+/// The one literal text `c` holds, alone or inside a chain of inline
+/// markup tags, each the only child of the one around it
+/// (`<label><em>Hello</em></label>`), between the curly quotes of a `<q>`
+/// or an `<sq>` among them (#5791).
+fn sole_marked_text(doc: &Document, c: CompIdx) -> Option<String> {
+    use crate::components::ComponentType as C;
+    let (mut at, mut quote) = (c, None);
+    for _ in 0..10 {
+        match &doc.children(at).collect::<Vec<_>>()[..] {
+            [Child::Text(text)] => {
+                return Some(match quote {
+                    None => text.to_string(),
+                    Some(false) => format!("\u{201c}{text}\u{201d}"),
+                    Some(true) => format!("\u{2018}{text}\u{2019}"),
+                });
+            }
+            [Child::Component(k)] => {
+                let ty = doc.component_type(*k);
+                if !ty.is_inline_markup() {
+                    return None;
+                }
+                match ty {
+                    C::Q | C::Sq if quote.is_none() => quote = Some(ty == C::Sq),
+                    _ if ty.text_kind().is_some() => return None,
+                    _ => {}
+                }
+                at = *k;
+            }
+            _ => return None,
+        }
+    }
+    None
+}
+
 pub(crate) fn label_value(r: &mut Reader<'_>, c: CompIdx) -> String {
     let doc = r.doc;
     // A label of one literal text holds it as a value a write through the
@@ -1085,7 +1119,7 @@ pub(crate) fn label_value(r: &mut Reader<'_>, c: CompIdx) -> String {
     if ["label", "xLabel", "yLabel"]
         .iter()
         .any(|&tag| is_tag(doc, c, tag))
-        && let [Child::Text(text)] = &doc.children(c).collect::<Vec<_>>()[..]
+        && let Some(text) = sole_marked_text(doc, c)
         && let Some(cell) = prop_cell(doc, c, "value")
     {
         match r.kept(cell) {
