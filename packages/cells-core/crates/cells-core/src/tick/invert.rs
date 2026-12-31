@@ -1319,6 +1319,7 @@ impl RequestEngine<'_> {
                         | SymKind::EntriesVector
                         | SymKind::AsMatrix
                         | SymKind::MatrixLines { .. }
+                        | SymKind::MatrixFit { .. }
                 )
             ),
             _ => false,
@@ -2980,6 +2981,45 @@ impl RequestEngine<'_> {
                     match written {
                         Some(w) => {
                             produced.write(input, w.to_value());
+                            true
+                        }
+                        None => false,
+                    }
+                }
+                // A matrix of the rows or columns there, or of one math, cut
+                // or filled out (#5381, #5373): each entry that changes, all
+                // of them or none; dropped for another size.
+                Op::Sym(_, _, s, start)
+                    if let kind @ SymKind::MatrixFit {
+                        by,
+                        rows,
+                        cols,
+                        lines,
+                        width,
+                    } = self.program.syms[s.index()].kind =>
+                {
+                    let n = crate::program::OpSpec::Sym(kind).arity();
+                    let inputs = self.program.operands_at(start, n);
+                    let d = desired[0].expect("the first output is asked: checked above");
+                    let values: Vec<f64> = inputs.iter().map(|&c| self.value_after(c)).collect();
+                    let value = |k: usize| values[k];
+                    let engine = &mut *self.sym.engine;
+                    let fit = crate::sym::engine::MatrixFit::of(
+                        engine,
+                        by,
+                        (rows, cols),
+                        (lines, width),
+                        &value,
+                    );
+                    let written = (!d.is_nan())
+                        .then(|| engine.unfitted(&fit, &value, Handle::from_value(d)))
+                        .flatten()
+                        .filter(|w| w.iter().all(|&(k, h)| self.entry_takes(inputs[k], h)));
+                    match written {
+                        Some(w) => {
+                            for (k, h) in w {
+                                produced.write(inputs[k], h.to_value());
+                            }
                             true
                         }
                         None => false,

@@ -37,10 +37,12 @@ spec! {
         expect { "d.expr" = "m^2/x" }
     }
 
-    case "without a match or a replacement, the math as it is" {
+    // substitute.missing (#5361).
+    case "without a match or a replacement, an error" {
         doenet r#"<substitute name="s" match="x" simplify>x+1+1</substitute>
-                  <substitute name="t" type="text" replacement="y">x+1</substitute>"#;
-        expect { "s.expr" = "x + 1 + 1", "t.value" = "x+1" }
+                  <substitute name="t" type="text" replacement="y">x+1</substitute>
+                  <substitute name="u">x+1</substitute>"#;
+        diagnostics["cells-missing-attribute", "cells-missing-attribute", "cells-missing-attribute"]
     }
 
     // An empty input's blank is a replacement (VALUES-2.3), at load as after

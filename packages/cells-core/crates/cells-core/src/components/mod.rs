@@ -4043,7 +4043,9 @@ mod tests {
         // the word its case shows (#5713).
         // `empty_with_no_case`: a `<text>` of a conditional that shows no case
         // is empty, not a blank (VALUES-1.7).
-        const PLAN_CTX_METHODS: usize = 398;
+        // `placed_lines` and `placed_entries`: a matrix's rows and columns
+        // are placed through a group, a select or a conditional (#5381).
+        const PLAN_CTX_METHODS: usize = 400;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

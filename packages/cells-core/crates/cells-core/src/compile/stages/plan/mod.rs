@@ -44,7 +44,7 @@ pub(crate) use display::{is_setting_word, text_not_a_word};
 pub(crate) use items::ItemCtx;
 use lists::Splice;
 pub(in crate::compile) use lists::is_value_list;
-pub(crate) use lists::{ListEntry, LiveCount, Setting, ShownBy, WrittenText};
+pub(crate) use lists::{ListEntry, LiveCount, Placed, Setting, ShownBy, WrittenText};
 pub(crate) use planner::Planner;
 pub(in crate::compile) use repeat_literal::{
     for_brackets_unmatched, item_type, literal_for, one_value_kind, refs_of_for,
@@ -467,6 +467,13 @@ impl<'a> Planning<'a> {
                 && let Ok(value) = self.rd.prop_named(&self.ar, t, p, "value")
             {
                 self.ar.ref_mut(p).prop = value;
+            }
+            // A list of booleans a math holds shows as they do, as text
+            // (#5470).
+            if let Ok(p) = planned
+                && self.ar.refs[p.index()].lists_booleans()
+            {
+                self.ar.ref_mut(p).then = Some(crate::compile::ir::ValueText::TEXT);
             }
             let plan = match planned {
                 Ok(p) => {
@@ -1494,10 +1501,11 @@ impl<'a> Planning<'a> {
             },
             None => (record, Vec::new(), None),
         };
-        let math = match self.parsed.math(t, r) {
-            Some(Ok(math)) => Some(math.clone()),
-            Some(Err(error)) => return Err(error.clone()),
-            None => inherited_math,
+        let math = match (inherited_math, self.parsed.math(t, r)) {
+            (Some(math), _) => Some(math),
+            (None, Some(Ok(math))) => Some(math.clone()),
+            (None, Some(Err(error))) => return Err(error.clone()),
+            (None, None) => None,
         };
         let wiring = plan(&mut ctx::PlanCtx::new(self, t, e, record, bases, math))?;
         self.store_wiring(t, e, wiring);

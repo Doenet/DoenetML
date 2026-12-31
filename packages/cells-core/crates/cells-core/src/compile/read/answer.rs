@@ -500,24 +500,26 @@ impl SourceReader<'_> {
         }))
     }
 
-    /// How math list `el` reads the text of its items (#2986): its
-    /// literal `splitSymbols`, `functionSymbols` and
-    /// `parseScientificNotation`, read; none when it writes none (or none
-    /// literally).
-    /// `around` is what gives it the settings it writes none of (a
-    /// matrix, its rows and columns), else none.
+    /// How a math list reads the text of its items (#2986): its literal
+    /// `splitSymbols`, `functionSymbols` and `parseScientificNotation`,
+    /// read; none when it writes none (or none literally). Each is as the
+    /// nearest of `els` that writes it says: the list, what it is a copy
+    /// of, and for a matrix's row or column, its matrix.
     pub(in crate::compile) fn list_read_opts(
         &self,
-        el: NodeId,
-        around: NodeId,
+        els: &[NodeId],
     ) -> Option<crate::sym::ParseOpts> {
         let d = self.dast;
-        // A list with no node (one a module's attribute made) writes none.
-        let written = |el: NodeId, name: &str| (el != NodeId::NONE).then(|| d.attr(el, name))?;
         let text = |name: &str| {
-            // Both read, so neither is told unread.
-            let (own, given) = (written(el, name), written(around, name));
-            own.or(given).and_then(|a| self.attr_text(a))
+            // Each read, so none is told unread.
+            let mut written = els.iter().filter_map(|&el| {
+                // A list with no node (one a module's attribute made)
+                // writes none.
+                (el != NodeId::NONE).then(|| d.attr(el, name)).flatten()
+            });
+            let nearest = written.next();
+            written.for_each(drop);
+            nearest.and_then(|a| self.attr_text(a))
         };
         let opts = crate::sym::ParseOpts {
             no_split: text("splitSymbols").is_some_and(|s| s.trim().eq_ignore_ascii_case("false")),

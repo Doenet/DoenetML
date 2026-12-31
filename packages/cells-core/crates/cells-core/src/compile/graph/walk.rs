@@ -928,8 +928,14 @@ impl<'c> Stamp<'c> {
             }
             _ => return (vec![None], label),
         };
+        // Whether an entry is `true` (#5470).
+        if then.whether == Some(Whether::True) {
+            let s = self.op(t, OpSpec::Sym(SymKind::IsTrue), vec![expr]);
+            self.label(s, expr, &label);
+            return (vec![Some(s)], Label::new());
+        }
         // Whether a math or a number is a number (#4176).
-        if then.is_number {
+        if then.whether == Some(Whether::Number) {
             let spec = OpSpec::Sym(SymKind::MathIs { numeric: false });
             let s = self.op(t, spec, vec![expr, node, nan]);
             self.label(s, node, &label);

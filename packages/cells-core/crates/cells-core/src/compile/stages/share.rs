@@ -128,9 +128,11 @@ fn then_code(then: Option<ValueText>) -> u8 {
         if let Some(k) = t.words {
             return 1 << 7 | k;
         }
-        1 | u8::from(t.latex) << 1
-            | u8::from(t.boolean) << 2
-            | u8::from(t.number) << 3
+        // No boolean has LaTeX or a number, so those pairs of bits say
+        // whether it is a number or `true`.
+        1 | u8::from(t.latex || t.whether == Some(Whether::True)) << 1
+            | u8::from(t.boolean || t.whether.is_some()) << 2
+            | u8::from(t.number || t.whether == Some(Whether::Number)) << 3
             | u8::from(t.hide) << 4
             | match t.entry_hide {
                 None => 0,

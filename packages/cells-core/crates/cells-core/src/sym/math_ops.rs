@@ -49,6 +49,19 @@ pub(crate) fn substitute(
     engine.store(e)
 }
 
+/// Whether the symbol `name` is in `e`, whose subscripts are part of its
+/// symbols' names: as a variable, or as the name of a function, which a
+/// substitution replaces too (substitute.change, #5372).
+fn holds_symbol(e: &Expr, name: &str) -> bool {
+    match e {
+        Expr::Sym(s) => s.name() == name,
+        Expr::Apply(head, args) => {
+            holds_symbol(head, name) || args.iter().any(|x| holds_symbol(x, name))
+        }
+        _ => e.children().into_iter().any(|x| holds_symbol(x, name)),
+    }
+}
+
 /// What a `<substitute>`'s math is written for its value to be `desired`:
 /// `desired` with the replacement made the match again, as the current
 /// core's inverse, when both are symbols, the replacement is no symbol of
@@ -62,12 +75,11 @@ pub(crate) fn unsubstitute(
 ) -> Option<Handle> {
     let m = flat_symbol(engine.expr(matched))?;
     let r = flat_symbol(engine.expr(replacement))?;
-    let variables = |e: &Expr| me::variables(&me::subscripts_to_strings(e));
-    if variables(engine.expr(original)).contains(&r) {
+    if holds_symbol(&me::subscripts_to_strings(engine.expr(original)), &r) {
         return None;
     }
     let flat = me::subscripts_to_strings(engine.expr(desired));
-    if me::variables(&flat).contains(&m) {
+    if holds_symbol(&flat, &m) {
         return None;
     }
     let subs = HashMap::from([(r, Expr::sym(&m))]);

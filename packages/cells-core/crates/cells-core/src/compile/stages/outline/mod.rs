@@ -1103,12 +1103,18 @@ impl<'a> Outlining<'a> {
             self.operand_reads.insert(el, read.clone());
         }
         let ty = ComponentType::from_tag(&tag);
-        if ty.is_some_and(crate::components::operators::over_math::gives_math_read) {
+        // A `<row>` or `<column>` in one that gives them is a matrix's, not
+        // a table's (#5364).
+        let matrix_line = given.is_some() && matches!(&*tag, "row" | "column");
+        if matrix_line || ty.is_some_and(crate::components::operators::over_math::gives_math_read) {
             self.operator_read = Some(self.operator_read_of(el, given.clone()));
         } else if ty.is_some_and(|ty| ty.takes_submissions() || ty.plays(Role::Award)) {
             // So do an answer's and its award's, a `<when>`'s aside
             // (#3740, #3704).
             self.operator_read = Some(self.operator_read_of(el, given.clone()));
+        } else if blank_text::stands_as_children(&tag) {
+            // What holds it is its parent (INHERITANCE-1.8, PLACEMENT-1.1).
+            self.operator_read = given.clone();
         } else if ty.is_some_and(crate::components::operators::over_math::gives_function_refs) {
             // Only its `referencesAreFunctionSymbols`, read here.
             let around = given.clone().unwrap_or_default();
@@ -1222,6 +1228,12 @@ impl<'a> Outlining<'a> {
         // At an iteration's top, what the repeat's parent declares it (a
         // `<row>` a matrix's repeat makes is the matrix's row, #5093).
         let declared = match parent {
+            // A matrix's row or column, as if written in it (#5381).
+            _ if matches!(tag, "row" | "column" | "cell")
+                && let Some(matrix) = self.matrix_placing(t, name_scope) =>
+            {
+                matrix.child_type(tag)
+            }
             Some(p) => p.child_type(tag),
             None => self
                 .repeat_parent(t)
@@ -2477,6 +2489,31 @@ impl<'a> Outlining<'a> {
                 && !matches!(self.dast.str(el.node), "list" | "sort" | "shuffle");
         }
         false
+    }
+
+    /// The type of the matrix, or the row or column of one, that a child
+    /// written in `parent` of template `t` is placed in through groups,
+    /// options, cases and repeats (PLACEMENT-1.1, #5381). None for one
+    /// written in another element, or in the matrix itself.
+    fn matrix_placing(&self, t: TemplateId, parent: ElemId) -> Option<ComponentType> {
+        let (mut t, mut at) = (t, parent);
+        let mut through = false;
+        loop {
+            if at == ROOT_SCOPE {
+                (t, at) = self.outlined(t).parent?;
+            }
+            let el = self.outlined(t).elems.get(at.index())?;
+            let ty = el.component_type;
+            if through && ty.def().flags.matrix {
+                return Some(ty);
+            }
+            // A setup's is its own (PLACEMENT-1.4).
+            if ty.structure_kind().is_none() || ty.is_aside() {
+                return None;
+            }
+            through = true;
+            at = el.name_scope;
+        }
     }
 
     /// The type of the element a repeat whose iteration template is `t`

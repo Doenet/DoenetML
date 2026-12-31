@@ -3256,6 +3256,50 @@ impl<'a> Planning<'a> {
         Ok(Some((math, alike)))
     }
 
+    /// The text `<math>` `e`, a copy, writes, read by the settings of what
+    /// it is a copy of that it writes none of itself (COPIES-1.3); None
+    /// where those write none.
+    fn copys_own_math(&mut self, t: TemplateId, e: ElemId) -> Result<Option<ParsedMath>> {
+        let writers = self.settings_writers(t, e);
+        let row = self.rd.own_row(t, e);
+        let nodes = self.rd.dast.children(row.node);
+        let was = self.parsed.math_read(t, e);
+        let theirs = writers.get(1..).unwrap_or_default();
+        if self.rd.math_read_again(theirs, was, nodes)?.is_none() {
+            return Ok(None);
+        }
+        let Some(read) = self.rd.math_read_again(&writers, was, nodes)? else {
+            return Ok(None);
+        };
+        let mt = self.rd.own_math_text(nodes, read)?;
+        let (scope, as_written) = (row.name_scope, (row.component_type, row.node));
+        (self.rd)
+            .parse_math(&mut self.ar, t, scope, as_written, &mt)
+            .map(Some)
+    }
+
+    /// What writes the settings element `e` reads its text by, nearest
+    /// first: itself, then what it is made from, link by link, while that
+    /// is a component of its type.
+    pub(super) fn settings_writers(&self, t: TemplateId, e: ElemId) -> Vec<NodeId> {
+        let ty = self.rd.referent_row(t, e).planned_as;
+        let (mut at, mut out, mut seen) = ((t, e), Vec::new(), Vec::new());
+        while !seen.contains(&at) {
+            seen.push(at);
+            let row = self.rd.referent_row(at.0, at.1);
+            if row.written() != NodeId::NONE {
+                out.push(row.written());
+            }
+            let next = (row.extend)
+                .filter(|p| self.ar.refs[p.index()].prop.is_none())
+                .and_then(|p| self.rd.static_target(&self.ar, at.0, p))
+                .filter(|&(t, e)| self.rd.referent_row(t, e).planned_as.same_tag_as(ty));
+            let Some(next) = next else { break };
+            at = next;
+        }
+        out
+    }
+
     /// What extend `p` of element `e` (its referent `first`) takes from
     /// the chain of referents it stands on: its `record` merged over each
     /// link's own record in turn, nearest first, so a link's attribute is
@@ -3287,6 +3331,14 @@ impl<'a> Planning<'a> {
         let copy = self.rd.own_row(t, e).copy;
         let module_given = self.rd.module_attr(&self.ar, t, e).is_some();
         let mut out = Inherited::default();
+        if copy.unlinked()
+            && !module_given
+            && matches!(self.parsed.math(t, e), Some(Ok(_)))
+            && self.rd.own_row(t, e).node != NodeId::NONE
+            && self.writes_content(self.rd.own_row(t, e).node)
+        {
+            out.math = self.copys_own_math(t, e)?;
+        }
         // The paths from `t` to the current link's template, outermost first.
         let mut paths: Vec<RefId> = Vec::new();
         let mut links = Vec::new();

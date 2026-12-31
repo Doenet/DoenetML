@@ -1987,6 +1987,14 @@ impl<'a> SourceReader<'a> {
                 }
                 self.spatial_coord(ar, t, r, m);
                 self.check_responses_decided(ar, t, r, m)?;
+                // An entry of a math that lists booleans is one (#5470).
+                let plan = ar.ref_mut(r);
+                if plan.lists_booleans() && !plan.entries.is_empty() {
+                    plan.then = Some(ValueText {
+                        whether: Some(Whether::True),
+                        ..ValueText::TEXT
+                    });
+                }
                 Ok(r)
             }
             other => other,
@@ -5211,7 +5219,7 @@ impl<'a> SourceReader<'a> {
                     EntryHide::Own
                 }),
                 words: None,
-                is_number: false,
+                whether: None,
             });
             return Some(r);
         }
@@ -5244,7 +5252,7 @@ impl<'a> SourceReader<'a> {
                     hide: true,
                     entry_hide: None,
                     words: None,
-                    is_number: false,
+                    whether: None,
                 });
             }
             return Some(r);
@@ -5275,7 +5283,7 @@ impl<'a> SourceReader<'a> {
                     hide: true,
                     entry_hide: None,
                     words: None,
-                    is_number: false,
+                    whether: None,
                 });
             }
             return Some(r);
@@ -5308,7 +5316,7 @@ impl<'a> SourceReader<'a> {
                     EntryHide::Own
                 }),
                 words: None,
-                is_number: false,
+                whether: None,
             });
             return Some(r);
         }
@@ -5343,7 +5351,7 @@ impl<'a> SourceReader<'a> {
                 hide: true,
                 entry_hide: None,
                 words: None,
-                is_number: false,
+                whether: None,
             });
         }
         Some(r)
@@ -5411,7 +5419,7 @@ impl<'a> SourceReader<'a> {
             hide: false,
             entry_hide: None,
             words: Some(k as u8),
-            is_number: false,
+            whether: None,
         });
         Some(r)
     }
@@ -5495,7 +5503,7 @@ impl<'a> SourceReader<'a> {
                 hide: false,
                 entry_hide: Some(EntryHide::Own),
                 words: None,
-                is_number: false,
+                whether: None,
             });
             return Some(ar.push_ref(plan));
         }
@@ -6164,6 +6172,15 @@ impl<'a> SourceReader<'a> {
             if bare && k != names.len() - 1 {
                 return None;
             }
+            let own = self.text_of_math_value(ar, r, &names[names.len() - k..]);
+            if let Some((of, sel, as_is)) = own {
+                let plan = &mut ar.refs[r.index()];
+                plan.prop = Some(RefProp::of(of, sel));
+                if as_is {
+                    plan.node = m;
+                    return Some(r);
+                }
+            }
             let kind = self
                 .ref_value_kind(ar, t, r)
                 .or_else(|| self.literal_entry_kind(ar, t, r))?;
@@ -6207,7 +6224,7 @@ impl<'a> SourceReader<'a> {
                 hide: false,
                 entry_hide: None,
                 words: None,
-                is_number: false,
+                whether: None,
             };
             let mut text = of_text.then_some(as_text(false));
             for &n in &names[names.len() - k..] {
@@ -6227,7 +6244,7 @@ impl<'a> SourceReader<'a> {
                             hide: false,
                             entry_hide: None,
                             words: None,
-                            is_number: false,
+                            whether: None,
                         })
                     }
                     // Whether a math or a number is one, last (#4176).
@@ -6236,7 +6253,7 @@ impl<'a> SourceReader<'a> {
                             && Some(&n) == names.last() =>
                     {
                         text = Some(ValueText {
-                            is_number: true,
+                            whether: Some(Whether::Number),
                             ..as_text(false)
                         })
                     }
@@ -6254,6 +6271,41 @@ impl<'a> SourceReader<'a> {
             return Some(r);
         }
         None
+    }
+
+    /// What `names`, `text` or `latex` after the `value` that `r` names, are
+    /// of, where that value holds math, which its number doesn't
+    /// (`$m.value.text`): the component's own text or LaTeX (`true`), shown
+    /// by its settings, or, for an input, whose own is what was typed, its
+    /// expression, whose text or LaTeX they are.
+    fn text_of_math_value(
+        &self,
+        ar: &Arenas,
+        r: RefId,
+        names: &[StrId],
+    ) -> Option<(ComponentType, PropSel, bool)> {
+        let plan = &ar.refs[r.index()];
+        let rp = plan.prop.as_ref()?;
+        if !plan.entries.is_empty() || rp.name() != "value" {
+            return None;
+        }
+        let expr = rp.of.resolve_prop("expr")?;
+        let after: Vec<&str> = (names.iter())
+            .map(|&n| self.dast.strings.get(n).trim())
+            .filter(|&n| n != "value")
+            .collect();
+        let own = match after[..] {
+            ["text"] | ["text", "text"] => "text",
+            ["latex"] | ["latex", "text"] => "latex",
+            _ => return None,
+        };
+        let shown = (rp.of.response().is_none())
+            .then(|| rp.of.resolve_prop(own))
+            .flatten();
+        Some(match shown {
+            Some(sel) => (rp.of, sel, true),
+            None => (rp.of, expr, false),
+        })
     }
 
     fn walk_ref_upto(

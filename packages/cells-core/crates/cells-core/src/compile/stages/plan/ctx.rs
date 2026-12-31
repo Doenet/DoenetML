@@ -312,7 +312,7 @@ impl<'a> PlanCtx<'_, 'a> {
                     hide: false,
                     entry_hide: None,
                     words: None,
-                    is_number: false,
+                    whether: None,
                 }),
             ),
             None => {
@@ -338,7 +338,7 @@ impl<'a> PlanCtx<'_, 'a> {
                                 hide: false,
                                 entry_hide: None,
                                 words: None,
-                                is_number: false,
+                                whether: None,
                             }),
                         ),
                         None => return,
@@ -5074,6 +5074,18 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.repeat_object_refs(self.t, p, cap)
     }
 
+    /// What the composite piece `p` of a matrix holds
+    /// ([`super::Planning::placed_lines`]).
+    pub(crate) fn placed_lines(&mut self, p: RefId) -> Result<Option<Vec<super::Placed>>> {
+        self.p.placed_lines(self.t, p)
+    }
+
+    /// The entries of the row or column `p` names in a case or an option
+    /// ([`super::Planning::placed_entries`]).
+    pub(crate) fn placed_entries(&mut self, p: RefId) -> Option<Vec<ListEntry>> {
+        self.p.placed_entries(self.t, p)
+    }
+
     /// The count of the repeat of one component each that reference `p`
     /// names, and a reference to the component of each of its first `n`
     /// iterations, the missing value past its count (#3380). None for
@@ -5483,7 +5495,7 @@ impl<'a> PlanCtx<'_, 'a> {
                     _ => ValueKind::Number,
                 },
                 text: text.trim().to_string(),
-                opts: self.p.rd.list_read_opts(node, NodeId::NONE),
+                opts: self.p.rd.list_read_opts(&[node]),
             })
     }
 
@@ -6763,7 +6775,7 @@ impl<'a> PlanCtx<'_, 'a> {
                             hide: false,
                             entry_hide: Some(EntryHide::Own),
                             words: None,
-                            is_number: false,
+                            whether: None,
                         });
                         self.p.ar.push_ref(one)
                     })

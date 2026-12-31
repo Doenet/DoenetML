@@ -373,9 +373,18 @@ pub(crate) struct ValueText {
     /// texts are the document's (`Plans::entry_words`), so a plan holds a
     /// byte.
     pub(crate) words: Option<u8>,
-    /// Not its value: whether the math or number is a number
-    /// (`$c[2].isNumber`, #4176).
-    pub(crate) is_number: bool,
+    /// Not its value: whether it is something, 1 or 0.
+    pub(crate) whether: Option<Whether>,
+}
+
+/// What a reference asks of the math or number it reaches.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) enum Whether {
+    /// Whether it is a number (`$c[2].isNumber`, #4176).
+    Number,
+    /// Whether it is `true`, of an entry of a math that lists booleans (a
+    /// subset's `$s.pointsClosed[1]`, #5470).
+    True,
 }
 
 /// Which of an ordered list's per-entry hides a reference reads.
@@ -388,11 +397,22 @@ pub(crate) enum EntryHide {
 }
 
 impl ValueText {
+    /// The value's text.
+    pub(crate) const TEXT: ValueText = ValueText {
+        latex: false,
+        boolean: false,
+        number: false,
+        hide: false,
+        entry_hide: None,
+        words: None,
+        whether: None,
+    };
+
     /// The type of what it reads: a boolean for a hide or whether it is a
     /// number, a math for a
     /// number, else a text.
     pub(crate) fn role(&self) -> crate::components::Role {
-        if self.hide || self.entry_hide.is_some() || self.is_number {
+        if self.hide || self.entry_hide.is_some() || self.whether.is_some() {
             crate::components::Role::BooleanValue
         } else if self.number {
             crate::components::Role::MathValue
@@ -403,6 +423,12 @@ impl ValueText {
 }
 
 impl RefPlan {
+    /// Whether what it reads, or lists before its entries, is a math whose
+    /// entries are booleans: a subset's `pointsClosed` (#5470).
+    pub(crate) fn lists_booleans(&self) -> bool {
+        self.then.is_none() && (self.prop.as_ref()).is_some_and(|rp| rp.name() == "pointsClosed")
+    }
+
     /// Whether it names, or reads through, an item a collect gathers
     /// (`$c[2]`), known once the collects have gathered.
     pub(crate) fn names_gathered(&self) -> bool {

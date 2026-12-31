@@ -470,7 +470,9 @@ mod tests {
     // text `<substitute>`) are counted together, so their keys differ.
     #[test]
     fn two_types_of_one_tag_have_different_keys() {
-        let k = keys(r#"<substitute>x</substitute><substitute type="text">a</substitute>"#);
+        let k = keys(
+            r#"<substitute match="x" replacement="y">x</substitute><substitute type="text" match="a" replacement="b">a</substitute>"#,
+        );
         assert!(k.iter().any(|x| x == "substitute#1"), "{k:?}");
         assert!(k.iter().any(|x| x == "substitute#2"), "{k:?}");
     }

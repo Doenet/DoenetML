@@ -14,7 +14,7 @@ use me::{EqOptions, Expr, LatexOpts, Number, TextOpts, TextToAst, TextToAstOptio
 use super::compare::CompareOpts;
 use super::{Connective, Handle, Leaf, Relations, Shape, Tree};
 
-use crate::program::Reduction;
+use crate::program::{MatrixBy, Reduction};
 
 /// The symbolic engine: every math expression a document holds, by handle, and
 /// the operations on them.
@@ -486,6 +486,123 @@ pub enum LineMath {
 /// Whether `e` is the number 0.
 fn is_zero(e: &Expr) -> bool {
     matches!(e, Expr::Num(_)) && evaluate_to_constant(e).is_some_and(|z| z.re == 0.0)
+}
+
+/// What a [`SymKind::MatrixFit`](crate::program::SymKind::MatrixFit) reads:
+/// the entries there, and how large a matrix they make.
+pub struct MatrixFit {
+    by: MatrixBy,
+    /// Which input each line there is of, from 0, by row, or by column.
+    lines: Vec<usize>,
+    /// How many entries a line has inputs for, the first of the first
+    /// line's input `from`.
+    width: usize,
+    from: usize,
+    /// The math read as a matrix, and its entries by row.
+    whole: Option<(Handle, Vec<Expr>)>,
+    /// How many rows and columns that has.
+    held: (u32, u32),
+    /// How many the places filled in on their own make.
+    own: (u32, u32),
+    /// How many the matrix has.
+    size: (u32, u32),
+}
+
+/// Where an entry of a [`MatrixFit`] is from.
+enum Place {
+    /// The operator's input there.
+    Input(usize),
+    /// Entry `.0` of the math read as a matrix.
+    Whole(usize),
+    /// What fills the others.
+    Fill,
+}
+
+/// Input `x` of an operator as math: a missing one the blank.
+fn input_math(engine: &mut Engine, x: f64) -> Handle {
+    if x.is_nan() {
+        engine.blank()
+    } else {
+        Handle::from_value(x)
+    }
+}
+
+impl MatrixFit {
+    /// Of the operator whose inputs `value` gives, by position, for a
+    /// matrix of `asked` rows and columns, each 0 where not written.
+    pub fn of(
+        engine: &mut Engine,
+        by: MatrixBy,
+        asked: (u32, u32),
+        (lines, width): (u32, u32),
+        value: &dyn Fn(usize) -> f64,
+    ) -> MatrixFit {
+        let own = (asked.0.max(1), asked.1.max(1));
+        let mut fit = MatrixFit {
+            by,
+            lines: Vec::new(),
+            width: width as usize,
+            from: 1 + lines as usize,
+            whole: None,
+            held: (0, 0),
+            own,
+            size: (0, 0),
+        };
+        if by == MatrixBy::Whole {
+            let h = input_math(engine, value(1));
+            let m = engine.as_matrix(h);
+            if let Expr::Matrix(m) = &engine.exprs[m.index()] {
+                fit.held = (m.rows(), m.cols());
+                fit.whole = Some((h, m.entries().to_vec()));
+            }
+            fit.from = 2;
+        } else {
+            let mut longest = 0;
+            for k in 0..lines as usize {
+                // How many it has and one more; 0 where it isn't there.
+                let n = value(1 + k);
+                if n >= 1.0 {
+                    longest = longest.max(n as u32 - 1);
+                    fit.lines.push(k);
+                }
+            }
+            let there = fit.lines.len() as u32;
+            fit.held = match by {
+                MatrixBy::Columns => (longest, there),
+                _ => (there, longest),
+            };
+        }
+        let or = |asked: u32, held: u32| if asked == 0 { held } else { asked };
+        let held = fit.held;
+        fit.size = match (or(asked.0, held.0), or(asked.1, held.1)) {
+            // One size written, and nothing for the other: one.
+            (rows, cols) if asked != (0, 0) => (rows.max(1), cols.max(1)),
+            (0, _) | (_, 0) => (0, 0),
+            size => size,
+        };
+        fit
+    }
+
+    /// Where the entry at row `r` and column `c`, from 0, is from.
+    fn place(&self, r: u32, c: u32) -> Place {
+        let (line, i) = match self.by {
+            MatrixBy::Whole => {
+                return if r < self.held.0 && c < self.held.1 {
+                    Place::Whole((r * self.held.1 + c) as usize)
+                } else if r < self.own.0 && c < self.own.1 {
+                    Place::Input(self.from + (r * self.own.1 + c) as usize)
+                } else {
+                    Place::Fill
+                };
+            }
+            MatrixBy::Rows => (r as usize, c as usize),
+            MatrixBy::Columns => (c as usize, r as usize),
+        };
+        match self.lines.get(line) {
+            Some(k) if i < self.width => Place::Input(self.from + k * self.width + i),
+            _ => Place::Fill,
+        }
+    }
 }
 
 impl Engine {
@@ -1476,6 +1593,78 @@ impl Engine {
             .collect();
         let m = self.push(Expr::Matrix(me::Mat::new(r, c, entries?)?));
         self.with_matrix(h, m)
+    }
+
+    /// The matrix `fit` makes of the operator's inputs `value`.
+    pub fn fitted_matrix(&mut self, fit: &MatrixFit, value: &dyn Fn(usize) -> f64) -> Handle {
+        let (rows, cols) = fit.size;
+        if rows as usize * cols as usize > crate::limits::MAX_MATRIX_ENTRIES {
+            return self.blank();
+        }
+        let m = me::Mat::generate(rows, cols, |r, c| self.fitted_entry(fit, value, r, c));
+        self.push(Expr::Matrix(m))
+    }
+
+    /// The entry at row `r` and column `c`, from 0, of the matrix `fit`
+    /// makes.
+    fn fitted_entry(
+        &mut self,
+        fit: &MatrixFit,
+        value: &dyn Fn(usize) -> f64,
+        r: u32,
+        c: u32,
+    ) -> Expr {
+        let k = match (fit.place(r, c), &fit.whole) {
+            (Place::Whole(i), Some((_, entries))) => return entries[i].clone(),
+            (Place::Input(k), _) => k,
+            (Place::Whole(_) | Place::Fill, _) => 0,
+        };
+        let h = input_math(self, value(k));
+        self.exprs[h.index()].clone()
+    }
+
+    /// What makes `fit` the matrix `d`: each of the operator's inputs that
+    /// changes, by position, and its new value. None for a `d` of another
+    /// size, or one that changes an entry nothing holds.
+    pub fn unfitted(
+        &mut self,
+        fit: &MatrixFit,
+        value: &dyn Fn(usize) -> f64,
+        d: Handle,
+    ) -> Option<Vec<(usize, Handle)>> {
+        let (rows, cols) = fit.size;
+        let Expr::Matrix(d) = self.exprs[d.index()].clone() else {
+            return None;
+        };
+        if (d.rows(), d.cols()) != (rows, cols) {
+            return None;
+        }
+        let mut whole: Option<Vec<Expr>> = None;
+        let mut out = Vec::new();
+        for r in 0..rows {
+            for c in 0..cols {
+                let want = d.get(r, c)?;
+                if self.fitted_entry(fit, value, r, c) == *want {
+                    continue;
+                }
+                match (fit.place(r, c), &fit.whole) {
+                    (Place::Whole(i), Some((_, entries))) => {
+                        whole.get_or_insert_with(|| entries.clone())[i] = want.clone();
+                    }
+                    (Place::Input(k), _) => {
+                        let h = self.push(want.clone());
+                        out.push((k, h));
+                    }
+                    (Place::Whole(_) | Place::Fill, _) => return None,
+                }
+            }
+        }
+        if let (Some(entries), Some((h, _))) = (whole, &fit.whole) {
+            let m = me::Mat::new(fit.held.0, fit.held.1, entries)?;
+            let m = self.push(Expr::Matrix(m));
+            out.push((1, self.with_matrix(*h, m)?));
+        }
+        Some(out)
     }
 
     /// The list of `h`'s rows, read as [`Engine::as_matrix`] reads it,

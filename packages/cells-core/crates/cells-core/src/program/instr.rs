@@ -622,6 +622,9 @@ pub enum SymKind {
         /// `isNumeric`, not `isNumber`.
         numeric: bool,
     },
+    /// Whether a math is `true`, 1 or 0; missing where there is none (an
+    /// entry of a subset's `pointsClosed`, #5470).
+    IsTrue,
     // A text answer (ADR 0067).
     /// 1 when the texts of inputs 0 and 1 (string ids) match, as `matching`
     /// says, else 0. Reads the strings and makes none. Two ids are never
@@ -1255,6 +1258,27 @@ pub enum SymKind {
     MatrixLines {
         /// Its columns, not its rows.
         cols: bool,
+    },
+    /// The matrix of the rows, or columns, that are there (PLACEMENT-1.1,
+    /// #5381), or of one math read as a matrix (#5373), cut or filled out
+    /// to `rows` by `cols`, each 0 for as many as those have. Input 0 is
+    /// what fills an entry nothing else gives. Of `lines` rows or columns,
+    /// then how many entries each has and one more, 0 while it isn't there,
+    /// then `width` entries of each, those past its own filled in. Of one
+    /// math, then that math, then an entry for each place of the size
+    /// written, where it is filled in. Its inverse writes each entry that
+    /// changes.
+    MatrixFit {
+        /// What it is of.
+        by: MatrixBy,
+        /// How many rows are asked for.
+        rows: u32,
+        /// How many columns are asked for.
+        cols: u32,
+        /// How many rows or columns there may be.
+        lines: u32,
+        /// How many entries of each it reads.
+        width: u32,
     },
     /// A style's text prop (ADR 0126, decision 2): of
     /// `Program::style_texts[list]`, the words input 0, a `styleNumber`,
@@ -1901,6 +1925,17 @@ fn near_integer(v: f64) -> Option<f64> {
     ((r - v).abs() < 1e-15 * v.abs()).then_some(r)
 }
 
+/// What a matrix is made of ([`SymKind::MatrixFit`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum MatrixBy {
+    /// Its rows, each a list of entries.
+    Rows,
+    /// Its columns, each a list of entries.
+    Columns,
+    /// One math, read as a matrix.
+    Whole,
+}
+
 /// What a symbolic operator does with a value's entries
 /// ([`SymKind::entries`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -2118,6 +2153,11 @@ impl SymKind {
             SymKind::NumberAsMath { writes: true, .. } => 1,
             // Its value, or its formula where the math is no number.
             SymKind::NumberAsWritten { .. } => 0b11,
+            // Never what fills it, nor how many entries a line has.
+            SymKind::MatrixFit { lines, .. } => match lines {
+                0..63 => u64::MAX << (lines + 1),
+                _ => 0,
+            },
             // A `<matrix>` of its entries writes each (ADR 0060).
             SymKind::Instantiate {
                 post: Post::Matrix { .. },
@@ -2396,6 +2436,7 @@ impl SymKind {
                 | SymKind::AsMatrix
                 | SymKind::MatrixSizeList
                 | SymKind::MatrixLines { .. }
+                | SymKind::MatrixFit { .. }
                 | SymKind::Eigen
                 // Its first output, the matches.
                 | SymKind::MatchPattern
@@ -2546,6 +2587,7 @@ impl OpSpec {
                 | SymKind::EntryNumber
                 | SymKind::Derivative
                 | SymKind::Count
+                | SymKind::IsTrue
                 | SymKind::CoordCount
                 | SymKind::ListCount
                 | SymKind::ListAtMost { .. }
@@ -2674,6 +2716,19 @@ impl OpSpec {
             OpSpec::Sym(SymKind::LiveList {
                 n, width, bracket, ..
             }) => 1 + *n as usize * *width as usize + matches!(bracket, Bracketed::Angled) as usize,
+            OpSpec::Sym(SymKind::MatrixFit {
+                by,
+                rows,
+                cols,
+                lines,
+                width,
+            }) => match by {
+                MatrixBy::Whole => {
+                    let (rows, cols) = (*rows as usize, *cols as usize);
+                    2 + (rows + (rows == 0) as usize) * (cols + (cols == 0) as usize)
+                }
+                MatrixBy::Rows | MatrixBy::Columns => 1 + *lines as usize * (1 + *width as usize),
+            },
             OpSpec::Sym(SymKind::LineCoeffs) => 3,
             OpSpec::Sym(SymKind::FitPoints) => 1,
             OpSpec::Sym(SymKind::SequenceTerm) => 3,
@@ -3128,6 +3183,7 @@ mod arity {
             OpSpec::Sym(SymKind::AsWritten),
             OpSpec::Sym(SymKind::NumberAsWritten { symbolic: false }),
             OpSpec::Sym(SymKind::MathIs { numeric: false }),
+            OpSpec::Sym(SymKind::IsTrue),
             OpSpec::Sym(SymKind::MaskList),
             OpSpec::Sym(SymKind::Letters),
             OpSpec::Sym(SymKind::LetterNumber),
@@ -3192,6 +3248,13 @@ mod arity {
             OpSpec::Sym(SymKind::AsMatrix),
             OpSpec::Sym(SymKind::MatrixSizeList),
             OpSpec::Sym(SymKind::MatrixLines { cols: false }),
+            OpSpec::Sym(SymKind::MatrixFit {
+                by: MatrixBy::Rows,
+                rows: 0,
+                cols: 2,
+                lines: 2,
+                width: 2,
+            }),
             OpSpec::Sym(SymKind::StyleText { list: 0 }),
             OpSpec::Sym(SymKind::Eigen),
             OpSpec::Sym(SymKind::MatchPattern),
@@ -3406,6 +3469,7 @@ mod arity {
                     SymKind::MathText { .. } => 94,
                     SymKind::MathNumber => 95,
                     SymKind::MathIs { .. } => 96,
+                    SymKind::IsTrue => 177,
                     SymKind::LiveList { .. } => 97,
                     SymKind::EmptyText => 98,
                     SymKind::TextPlace { .. } => 99,
@@ -3421,6 +3485,7 @@ mod arity {
                     SymKind::SequenceTerm => 108,
                     SymKind::SequenceTermsLeft { .. } => 116,
                     SymKind::MatrixLines { .. } => 110,
+                    SymKind::MatrixFit { .. } => 178,
                     SymKind::StyleText { .. } => 111,
                     SymKind::TextItemsNamed { .. } => 112,
                     SymKind::SheetEvaluated => 115,
@@ -3480,7 +3545,7 @@ mod arity {
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 205;
+    const N_TAGS: usize = 207;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.

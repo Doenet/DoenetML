@@ -121,11 +121,6 @@ expectedFailures:
         reason: "$$ and $& are read as patterns"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#5370"
-        reason: "$$ and $& are read as patterns"
-        fails:
-            - "after the load: shows"
 ```
 
 ### substitute.whole-word: with `matchWholeWord`, only a match that begins and ends at the edge of a word is replaced
@@ -149,11 +144,6 @@ doenetML: |
 expect: { shows: "café Z" }
 expectedFailures:
     js:
-        ref: "#5371"
-        reason: "an accented letter is the edge of a word"
-        fails:
-            - "after the load: shows"
-    cells:
         ref: "#5371"
         reason: "an accented letter is the edge of a word"
         fails:
@@ -330,13 +320,6 @@ expectedFailures:
             - "after step 1 (typeMath): p shows"
             - "after step 2 (typeMath): p shows"
             - "after step 3 (typeMath): p shows"
-    cells:
-        ref: "#5372"
-        reason: "each change is made"
-        fails:
-            - "after step 1 (typeMath): p shows"
-            - "after step 2 (typeMath): p shows"
-            - "after step 3 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -447,14 +430,6 @@ expect:
         - { level: error, marks: '<substitute type="text" replacement="bye">hello</substitute>' }
 expectedFailures:
     js:
-        ref: "#5361"
-        reason: "no error, and its content is shown"
-        fails:
-            - "after the load: shows"
-            - 'no error at "<substitute>x+1</substitute>"'
-            - 'no error at "<substitute match=\"x\">x+1</substitute>"'
-            - 'no error at "<substitute type=\"text\" replacement=\"bye\">hello</substitute>"'
-    cells:
         ref: "#5361"
         reason: "no error, and its content is shown"
         fails:

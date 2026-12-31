@@ -488,12 +488,6 @@ expect:
         [-5, -1, 2] [true, false, true] [(-1,2]] [-5]
         [3] [false] [(-\infty,3), (3,\infty)] []
         [] [] [(-\infty,\infty)] []
-expectedFailures:
-    cells:
-        ref: "#5470"
-        reason: "the booleans of pointsClosed show as maths"
-        fails:
-            - "after the load: shows"
 ```
 
 ## Changing it

@@ -27,9 +27,9 @@ mod vector;
 pub use constrain::Target;
 pub use instr::{
     BEZIER_POINT_CELLS, ChartDatum, DOMAIN_CELLS, Entries, INTERPOLATE_POINT_CELLS, Instr,
-    InstrIdx, MemoIdx, NormalizeFor, ODE_FIXED, OperandIdx, Operands, PIECE_CELLS, Post, SAMPLES,
-    Simplify, SimplifyLevel, SymEntry, SymIdx, SymKind, TapeIdx, TextRead, VecIdx, in_domain,
-    sample_at, simplify_level, substitute_post,
+    InstrIdx, MatrixBy, MemoIdx, NormalizeFor, ODE_FIXED, OperandIdx, Operands, PIECE_CELLS, Post,
+    SAMPLES, Simplify, SimplifyLevel, SymEntry, SymIdx, SymKind, TapeIdx, TextRead, VecIdx,
+    in_domain, sample_at, simplify_level, substitute_post,
 };
 pub use range::Range;
 pub(crate) use scalar::math_pow;
@@ -1425,6 +1425,11 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             };
             out[0] = if yes { 1.0 } else { 0.0 };
         }
+        SymKind::IsTrue => {
+            out[0] = handle(v(0)).map_or(MISSING, |h| {
+                f64::from(matches!(engine.expr(h), math_expressions::Expr::Bool(true)))
+            })
+        }
         SymKind::NumberAsMath { symbolic, .. } => {
             out[0] = if is_missing(v(0)) {
                 MISSING
@@ -1848,6 +1853,17 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 Some(h) => engine.matrix_lines(h, cols).to_value(),
                 None => v(0),
             };
+        }
+        SymKind::MatrixFit {
+            by,
+            rows,
+            cols,
+            lines,
+            width,
+        } => {
+            use crate::sym::engine::MatrixFit;
+            let fit = MatrixFit::of(engine, by, (rows, cols), (lines, width), &v);
+            out[0] = engine.fitted_matrix(&fit, &v).to_value();
         }
         SymKind::MatrixSizeList => {
             let (r, c) = handle(v(0)).map_or((1, 1), |h| engine.columned_size(h));

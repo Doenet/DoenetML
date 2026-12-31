@@ -280,12 +280,6 @@ doenetML: |
     <subsetOfRealsInput name="S" variable="t" prefill="(0,1) union {4}"/>
     <p name="p">$S.points|$S.intervals|$S.isolatedPoints|$S.variable|$S.format|$S.prefill</p><p name="q">$S.pointsClosed</p>
 expect: { showsOf: [{ name: p, shows: "0, 1, 4|(0,1)|4|t|text|(0,1) union {4}" }, { name: q, shows: "false, false, true" }] }
-expectedFailures:
-    cells:
-        ref: "#5470"
-        reason: "the booleans of pointsClosed show as maths"
-        fails:
-            - 'after the load: q shows'
 ```
 
 ### subsetOfRealsInput.answer: an award compares the set it holds
