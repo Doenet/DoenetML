@@ -4306,14 +4306,11 @@ expectedFailures:
         ref: "#4280, #4576, #5255"
         reason: "the comma math's error marks the whole list, the error box of l6 stands among the items and that of l8 in place of the list, and a repeat over l3 or l8 is refused"
         fails:
-            - "after the load: l3p shows"
-            - "after the load: l6p shows"
-            - "after the load: l8p shows"
-            - "after the load: r3 shows"
-            - "after the load: r8 shows"
+            - 'after the load: l3p shows'
+            - 'after the load: l6p shows'
+            - 'after the load: r3 shows'
             - 'after the load: no error at "<math>1, 2</math>"'
             - 'after the load: unexpected error doenet-e0098 at "<list name=\"l3\"><math>1, 2</math> 3</list>"'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$l8\" valueName=\"v\"><math>$v</math></repeat>"'
 ```
 
 ```yaml case

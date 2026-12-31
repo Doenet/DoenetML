@@ -357,11 +357,8 @@ expectedFailures:
         ref: "#4905"
         reason: "an extend or a copy of a fraction input is an error"
         fails:
-            - 'after the load: p shows'
-            - 'after step 1 (typeMath): p shows'
-            - 'after step 2 (typeMath): Error: can''t type into "e": it isn''t drawn'
-            - 'after the load: unexpected error cells-unsupported at "<fractionInput name=\"e\" extend=\"$fr\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<fractionInput name=\"e\" extend=\"$fr\"/>"'
+            - 'after step 4 (setBoolean): $w.text is ["＿"], expected "2/3"'
+            - 'after step 5 (typeMath): $w.text is ["7/＿"], expected "7/3"'
 ```
 
 ### fractionInput.min-component-width: `minComponentWidth` is the least width of each box, a size

@@ -1393,11 +1393,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "displayDigits=\"$dd\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "displayDigits=\"$dd\""'
 ```
 
 ### REFERENCES-1.11: an input you write is shown where you write it

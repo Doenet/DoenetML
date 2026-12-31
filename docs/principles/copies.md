@@ -4929,16 +4929,11 @@ expectedFailures:
         fails:
             - 'after the load: v shows'
             - 'after the load: unexpected error cells-list-of-lists at "$g"'
-            - 'after the load: unexpected error doenet-e0065 at "<list copy=\"$g\" name=\"gc\"/>"'
             - 'after step 1 (setBoolean): v shows'
             - 'after step 1 (setBoolean): unexpected error cells-list-of-lists at "$g"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<list copy=\"$g\" name=\"gc\"/>"'
             - 'after step 2 (setBoolean): unexpected error cells-list-of-lists at "$g"'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0065 at "<list copy=\"$g\" name=\"gc\"/>"'
             - 'after step 3 (setBoolean): unexpected error cells-list-of-lists at "$g"'
-            - 'after step 3 (setBoolean): unexpected error doenet-e0065 at "<list copy=\"$g\" name=\"gc\"/>"'
             - 'after step 4 (setBoolean): unexpected error cells-list-of-lists at "$g"'
-            - 'after step 4 (setBoolean): unexpected error doenet-e0065 at "<list copy=\"$g\" name=\"gc\"/>"'
 ```
 
 ```yaml case
