@@ -622,7 +622,11 @@ impl<'a> Planning<'a> {
 
     /// The element element `e` of template `t` refers to, when the
     /// source says which: its extend's or copy's static target.
-    fn style_referent(&self, t: TemplateId, e: ElemId) -> Option<(TemplateId, ElemId, &'a Elem)> {
+    fn style_referent(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<(TemplateId, ElemId, &'a Elem)> {
         let row = self.rd.own_row(t, e);
         let p = self.tables[t.index()]
             .plans
@@ -632,6 +636,13 @@ impl<'a> Planning<'a> {
         let plan = &self.ar.refs[p.index()];
         if plan.names_nothing() || plan.prop.is_some() {
             return None;
+        }
+        // A copy of an entry of a collect written here is a copy of the
+        // component written there (COPIES-1.9, #5241).
+        if row.copy.unlinked()
+            && let Some(x) = self.collected_written_at(t, p)
+        {
+            return Some((t, x, self.rd.referent_row(t, x)));
         }
         let (rt, re) = self.rd.static_target(&self.ar, t, p)?;
         Some((rt, re, self.rd.referent_row(rt, re)))

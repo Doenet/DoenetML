@@ -4153,13 +4153,78 @@ impl<'a> SourceReader<'a> {
                 .or_else(|| self.walk_entry_words(ar, t, scope, m).map(Ok))
                 .or_else(|| self.walk_entry_prop(ar, t, scope, m).map(Ok))
                 .unwrap_or(Err(e)),
-            Ok(r) if self.entry_reads_itself(ar, t, r, m) => Err(Error::CycleAt {
-                label: format!("${}", self.dast.macro_written(m)),
-                marks: vec![m],
-                boxes: Vec::new(),
-            }),
+            Ok(r)
+                if self.entry_reads_itself(ar, t, r, m)
+                    || self.reads_its_collect(ar, t, r, m)
+                    || self.indexes_its_holder(ar, t, r, m) =>
+            {
+                Err(Error::CycleAt {
+                    label: format!("${}", self.dast.macro_written(m)),
+                    marks: vec![m],
+                    boxes: Vec::new(),
+                })
+            }
             other => other,
         }
+    }
+
+    /// Whether node `m` is written inside element `node`, at any depth.
+    pub(in crate::compile) fn written_within(&self, node: NodeId, m: NodeId) -> bool {
+        node != NodeId::NONE && m != NodeId::NONE && written_within(self.dast, node, m)
+    }
+
+    /// Whether reference `m` (planned as `r`) indexes, by its first name,
+    /// a select, a conditional or a group it is written in (`$s[1]` in
+    /// one of `s`'s options): what it names is among what holds it, so it
+    /// reads itself, an error in every variant and case (NAMES-1.7,
+    /// #5132).
+    fn indexes_its_holder(&self, ar: &Arenas, t: TemplateId, r: RefId, m: NodeId) -> bool {
+        let d = self.dast;
+        let plan = &ar.refs[r.index()];
+        let (Some(Step::Elem(x)), true) = (plan.steps.first(), plan.steps.len() >= 2) else {
+            return false;
+        };
+        if !d
+            .macro_parts(m)
+            .next()
+            .is_some_and(|p| d.part_indices(p).next().is_some())
+        {
+            return false;
+        }
+        let xt = self.template_up(t, plan.hops);
+        let Some(el) = self.outlined(xt).elems.get(x.index()) else {
+            return false;
+        };
+        let holder = matches!(el.body, Body::Choice(_)) || el.component_type.plays(Role::Group);
+        holder && el.node != NodeId::NONE && written_within(d, el.node, m)
+    }
+
+    /// Whether reference `m` (planned as `r`), an item of a collect by an
+    /// index (`$ps[1]`), is written inside one of the components the
+    /// collect gathers: it reads the collect, which reads it, a cycle
+    /// whichever entry it names (NAMES-1.7, #5188).
+    fn reads_its_collect(&self, ar: &mut Arenas, t: TemplateId, r: RefId, m: NodeId) -> bool {
+        let plan = &ar.refs[r.index()];
+        let [.., Step::Elem(c), Step::Item(Collection::Gathered, _)] = &plan.steps[..] else {
+            return false;
+        };
+        let c = *c;
+        let Ok((_, Some((rt, _)))) = self.ref_target(ar, t, r) else {
+            return false;
+        };
+        if !matches!(
+            self.outlined(rt).elems.get(c.index()).map(|el| &el.body),
+            Some(Body::Collect { .. })
+        ) {
+            return false;
+        }
+        let Some(found) = self.gathered_members(ar, rt, c) else {
+            return false;
+        };
+        found.iter().any(|&(ft, f)| {
+            let node = self.elem(ft, f).node;
+            node != NodeId::NONE && written_within(self.dast, node, m)
+        })
     }
 
     /// What an entry of a `<sort>` or `<shuffle>` of bare literals with no
@@ -16083,4 +16148,24 @@ fn shift_cells(ar: &mut Arenas, s: &Step, by: u32) -> Step {
         Step::Item(c, ix) => Step::Item(*c, shift(ix)),
         other => other.clone(),
     }
+}
+
+/// Whether node `m` is written inside element `node`: among its children
+/// or its attributes' contents, at any depth.
+fn written_within(d: &crate::dast::Dast, node: NodeId, m: NodeId) -> bool {
+    let mut inside = d.children(node).to_vec();
+    inside.extend(
+        d.attrs(node)
+            .flat_map(|a| d.attr_children(a).iter().copied()),
+    );
+    while let Some(n) = inside.pop() {
+        if n == m {
+            return true;
+        }
+        if d.kind(n) == NodeKind::Element {
+            inside.extend(d.children(n));
+            inside.extend(d.attrs(n).flat_map(|a| d.attr_children(a).iter().copied()));
+        }
+    }
+    false
 }

@@ -3880,12 +3880,6 @@ doenetML: |
     <p name="p">[<text name="t1" copy="$c[1]"/>] [<text name="t2" copy="$c[2]"/>] [<math name="m1" copy="$m[1]"/>]</p>
     <p name="q">$t1.styleNumber $m1.styleNumber $m1.simplify</p>
 expect: { showsOf: [{ name: p, shows: "[a] [] [2x]" }, { name: q, shows: "3 2 full" }] }
-expectedFailures:
-    cells:
-        ref: "#5241"
-        reason: "the copy has no styleNumber or simplify of its source"
-        fails:
-            - "after the load: q shows"
 ```
 
 ```yaml case

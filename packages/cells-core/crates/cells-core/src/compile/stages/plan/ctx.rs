@@ -8690,6 +8690,57 @@ impl<'a> PlanCtx<'_, 'a> {
             }
             _ => self.node(),
         };
+        // One written inside what it names reads itself: a cycle, an error
+        // at it, before any question of its type (NAMES-1.7, #5134, #5149).
+        if let Some(p) = at
+            && let plan = &self.p.ar.refs[p.index()]
+            && plan.node != NodeId::NONE
+            && let Some((rt, re)) = self.p.rd.static_target(&self.p.ar, self.t, p)
+            && self
+                .p
+                .rd
+                .written_within(self.p.rd.referent_row(rt, re).node, plan.node)
+        {
+            let m = plan.node;
+            let error = Error::CycleAt {
+                label: format!("${}", self.p.rd.dast.macro_written(m)),
+                marks: vec![m],
+                boxes: Vec::new(),
+            };
+            self.p.ar.error_at(m, &error);
+            return Source::constant(crate::program::MISSING);
+        }
+        // So does one whose index reads the element being planned (`$l[$i]`
+        // in `<boolean name="i">`): an error at the index and at the
+        // reference (NAMES-1.7, DIAGNOSTICS-2.4, #5149).
+        if let Some(p) = at
+            && let m = self.p.ar.refs[p.index()].node
+            && m != NodeId::NONE
+            && let own = self.node()
+            && own != NodeId::NONE
+            && let Some(name) = self.p.rd.attr_name_str(own, "name")
+        {
+            let d = self.p.rd.dast;
+            let index = d
+                .macro_parts(m)
+                .flat_map(|part| d.part_indices(part))
+                .find_map(|nodes| {
+                    nodes.iter().copied().find(|&n| {
+                        d.is_macro(n) && d.macro_path(n) == [name] && d.macro_parts(n).count() == 1
+                    })
+                });
+            if let Some(i) = index {
+                for at in [m, i] {
+                    let error = Error::CycleAt {
+                        label: format!("${}", d.macro_written(at)),
+                        marks: vec![at],
+                        boxes: Vec::new(),
+                    };
+                    self.p.ar.error_at(at, &error);
+                }
+                return Source::constant(crate::program::MISSING);
+            }
+        }
         self.p.ar.type_mix(node, message)
     }
 

@@ -5162,12 +5162,6 @@ doenetML: |
 expect:
     showsOf: [{ name: end, shows: end }]
     diagnostics: [{ level: error, marks: "$l[$i]" }, { level: error, marks: $i }]
-expectedFailures:
-    cells:
-        ref: "#5149"
-        reason: "a warning that a number is not a boolean, and no cycle"
-        fails:
-            - 'after the load: no error at "$i"'
 ```
 
 ```yaml case
@@ -5482,15 +5476,6 @@ doenetML: |
 expect:
     showsOf: [{ name: end, shows: end }]
     diagnostics: [{ level: error, marks: "$s[1]" }, { level: error, marks: "$c[1]" }]
-expectedFailures:
-    cells:
-        ref: "#5132"
-        reason: "a blank, with no error"
-        fails:
-            - 'after the load (variant 1): no error at "$s[1]"'
-            - 'after the load (variant 1): no error at "$c[1]"'
-            - 'after the load (variant 2): no error at "$s[1]"'
-            - 'after the load (variant 2): no error at "$c[1]"'
 ```
 
 ```yaml case
@@ -5607,12 +5592,6 @@ expect:
         - { level: error, marks: $b }
         - { level: error, marks: $c }
         - { level: error, marks: $d }
-expectedFailures:
-    cells:
-        ref: "#5134"
-        reason: "a ref and a graph written in themselves are a warning, and the description has a warning beside its error"
-        fails:
-            - 'after the load: unexpected warning doenet-w0107 at "$b"'
 ```
 
 ```yaml case
@@ -5967,13 +5946,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<math>$e</math>"'
             - 'after the load: unexpected warning doenet-w0107 at "<evaluate name=\"e\" function=\"$f\" input=\"1\"><math>$e</math></evaluate>"'
-    cells:
-        ref: "#5189"
-        reason: "the math is a cycle, with an error box, and there is no warning about the child"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no warning at "<math>$e</math>"'
-            - 'after the load: unexpected error doenet-e0005 at "$e"'
 ```
 
 ```yaml case
@@ -6033,11 +6005,6 @@ expectedFailures:
         reason: "a second error, at the collect's from"
         fails:
             - 'after the load: unexpected error doenet-e0005 at "$s"'
-    cells:
-        ref: "#5188"
-        reason: "no error, and the reference shows a math"
-        fails:
-            - 'after the load: no error at "$ps[1]"'
 ```
 
 ```yaml case

@@ -2168,6 +2168,36 @@ impl<'a> Planning<'a> {
                     _ => None,
                 },
             )
+            // An entry of a collect the source alone says is a component
+            // written here: a copy of it keeps all its source wrote
+            // (COPIES-1.9, #5241).
+            .or_else(|| {
+                copy.unlinked()
+                    .then(|| self.collected_written_at(t, p))
+                    .flatten()
+                    .map(Referent::Here)
+            })
+    }
+
+    /// The component written in template `t` that reference `p`, an entry
+    /// of a collect by a literal index (`$c[1]`), names, where the source
+    /// alone says which, no reference itself and holding none: a copy of
+    /// the entry is a copy of it, keeping all it writes (COPIES-1.9,
+    /// #5241). Any other holds its value as made.
+    pub(super) fn collected_written_at(&mut self, t: TemplateId, p: RefId) -> Option<ElemId> {
+        if !self.names_collected(p) {
+            return None;
+        }
+        let x = self.entry_written_at(t, p)?;
+        let row = self.rd.own_row(t, x);
+        // Its content is text alone: one that reads a reference is held
+        // as the value it is when the copy is made (COPIES-1.5).
+        let d = self.rd.dast;
+        let literal = d
+            .children(row.node)
+            .iter()
+            .all(|&n| d.kind(n) == NodeKind::Text);
+        (row.extend.is_none() && !row.cloned && literal).then_some(x)
     }
 
     /// What entry `p` (`$pl[2]`, a literal index) of a list of points or
@@ -2371,6 +2401,7 @@ impl<'a> Planning<'a> {
             || !d.attrs(node).all(|a| shown_or_held(d.attr_name(a)))
             || !d.children(node).iter().all(|&n| self.rd.is_not_content(n))
             || self.extend_referent(t, p).is_some() && !self.made_from_a_value(t, p)
+            || self.collected_written_at(t, p).is_some()
         {
             return None;
         }

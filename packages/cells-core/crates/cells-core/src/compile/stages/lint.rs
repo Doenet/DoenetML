@@ -2431,8 +2431,28 @@ fn stray_labels_and_descriptions(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -
                 .map(|p| (p, "`<shortDescription>`")),
             _ => None,
         };
+        // One written inside the description it names reads itself: that
+        // cycle's error is all there is (DIAGNOSTICS-2.4, #5134).
+        let in_its_own = || {
+            let name = d.macro_path(n).first().map(|&s| d.strings.get(s));
+            let mut p = up(n);
+            while let Some(at) = p {
+                if d.kind(at) == NodeKind::Element
+                    && matches!(d.str(at), "description" | "shortDescription")
+                    && d.attr_peek(at, "name").is_some_and(|a| {
+                        matches!(d.attr_children(a), &[c]
+                            if d.kind(c) == NodeKind::Text && Some(d.str(c).trim()) == name)
+                    })
+                {
+                    return true;
+                }
+                p = up(at);
+            }
+            false
+        };
         if let Some((parent_tag, child)) = stray
             && !within(n, "setup")
+            && !in_its_own()
         {
             found.push(Diagnostic {
                 args: crate::diagnostics::texts(vec![

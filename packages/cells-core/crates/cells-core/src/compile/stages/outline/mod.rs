@@ -2144,7 +2144,13 @@ impl<'a> Outlining<'a> {
                     // extend's error (REFERENCES-1.9).
                     let stray_case =
                         matches!(tag, "case" | "else") && d.attr_peek(n, "extend").is_none();
-                    if (stray_case || self.left_out(t, name_scope, tag))
+                    // An `<evaluate>` takes no children, as the current
+                    // core's: one written in it is no part of it, with a
+                    // warning at it (DIAGNOSTICS-2.1, #5189).
+                    let in_evaluate = owner.is_some_and(|o| {
+                        self.outlined(t).elems[o.index()].component_type.tag() == "evaluate"
+                    }) && !matches!(tag, "label" | "shortDescription" | "setup");
+                    if (stray_case || in_evaluate || self.left_out(t, name_scope, tag))
                         && !self.in_a_member(t, name_scope, n)
                     {
                         // In a `<group>` in its owner, or in a type that

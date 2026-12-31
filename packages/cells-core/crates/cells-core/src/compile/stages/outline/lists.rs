@@ -1154,6 +1154,19 @@ impl Outlining<'_> {
                     if kid.component_type.plays(Role::Refused) {
                         continue;
                     }
+                    // So is a group of only items in error (#5255).
+                    if kid.component_type.plays(Role::Group)
+                        && kid.children.iter().any(|g| matches!(g, Child::Elem(_)))
+                        && kid.children.iter().all(|g| match g {
+                            Child::Elem(x) => rd.outlined(t).elems[x.index()]
+                                .component_type
+                                .plays(Role::Refused),
+                            Child::Text(s) => rd.dast.strings.get(*s).trim().is_empty(),
+                            Child::Macro(_) => false,
+                        })
+                    {
+                        continue;
+                    }
                     // An input written as an item is the value it stands
                     // for, which the list reads as an error at the input
                     // (REFERENCES-1.11), also as the one component of a
