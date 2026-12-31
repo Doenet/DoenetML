@@ -1677,16 +1677,28 @@ impl Reader<'_> {
                 let spaced = self.with_inner_blanks(kids, &content);
                 // A `<number>`'s one reference to a select of several names
                 // it whole, a list where one value is read (LISTS-1.7).
-                let several = matches!(
+                let number = matches!(
                     ComponentType::from_tag(tag).and_then(ComponentType::text_kind),
                     Some(crate::components::TextKind::Number(_))
-                ) && spaced
-                    .iter()
-                    .any(|&n| self.several_picks(ar, t, scope, n).is_some());
+                );
+                let several = number
+                    && spaced
+                        .iter()
+                        .any(|&n| self.several_picks(ar, t, scope, n).is_some());
                 let was = std::mem::replace(&mut ar.whole_select, several);
                 let children = self.parse_value_children(ar, t, scope, spaced);
                 ar.whole_select = was;
-                Content::Value(children?)
+                let mut children = children?;
+                // A reference to a group of what is written in it is read
+                // as that content, as in a `<math>` (REFERENCES-1.3, #5646).
+                if number
+                    && let ChildValue::Reference(p) = children.value
+                    && (self.group_of_text(ar, t, p).is_some()
+                        || self.group_of_several(ar, t, p).is_some())
+                {
+                    children.value = ChildValue::Math;
+                }
+                Content::Value(children)
             }
             // The blank text between two references is kept too: it
             // separates them (`$a $b` is two entries, `$a$b` one, #4885).
