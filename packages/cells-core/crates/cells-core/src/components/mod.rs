@@ -2075,6 +2075,23 @@ impl ComponentType {
         }
     }
 
+    /// Whether a given value of prop `pi`, of an element with `n_props`
+    /// public props, is one that changes to a formula computed from it: the
+    /// element's value (a `<number>`'s), what a renderer asks for (a
+    /// point's coordinate) or an entry of a list. A parameter (a sequence's
+    /// `from`, how often a sample was drawn) is a constant to it.
+    pub(crate) fn is_changeable_value(self, n_props: usize, pi: usize) -> bool {
+        match self.prop_defs().get(pi) {
+            Some(d) => {
+                d.from == PropFrom::Children
+                    || self.default_prop() == Some(d.name)
+                    || self.value_of_expr(pi).is_some()
+                    || self.is_interactive_prop(n_props, pi)
+            }
+            None => pi < n_props,
+        }
+    }
+
     /// The prop a bare `$name` reference resolves to.
     pub fn default_prop(self) -> Option<&'static str> {
         self.def().default_prop

@@ -95,8 +95,12 @@ struct Leads {
     written: bool,
     /// It is a changeable value to a formula that reads it: a request on it
     /// reaches state, or would past the author's operators that have no
-    /// inverse (`$a^2`, `$a + $b`).
+    /// inverse (`$a^2`, `$a + $b`), or it is computed from a value.
     changes: bool,
+    /// It is a value ([`ComponentType::is_changeable_value`]) no constant
+    /// flag holds, or computed from one (`sum($r)`), not a parameter (a
+    /// sequence's `from`).
+    value: bool,
 }
 
 /// A port no stage gave a value, a bug in the core: an error at its
@@ -515,6 +519,13 @@ impl Defined {
                     .map(|&i| At::Later(i)),
             )
         };
+        let mut values = vec![false; n];
+        for comp in g.comps.iter().filter(|c| !c.base.is_none()) {
+            let np = comp.n_public as usize;
+            for pi in (0..np).filter(|&pi| comp.component_type.is_changeable_value(np, pi)) {
+                values[comp.base.offset(pi).index()] = true;
+            }
+        }
         const NEW: u8 = 0;
         const OPEN: u8 = 1;
         const DONE: u8 = 2;
@@ -532,9 +543,10 @@ impl Defined {
                 if expanded {
                     let mut any = Leads::default();
                     for at in sources_of(cell).collect::<Vec<_>>() {
-                        let one = self.orient_source(g, at, &leads, &author);
+                        let one = self.orient_source(g, at, &leads, &author, &values);
                         any.written |= one.written;
                         any.changes |= one.changes;
+                        any.value |= one.value;
                     }
                     leads[i] = any;
                     state[i] = DONE;
@@ -566,6 +578,7 @@ impl Defined {
         at: At,
         leads: &[Leads],
         author: &[bool],
+        values: &[bool],
     ) -> Leads {
         let leads_from = |s: GraphNode| leads[self.cell_of(s).index()].written;
         let changes = |s: GraphNode| leads[self.cell_of(s).index()].changes;
@@ -634,18 +647,27 @@ impl Defined {
             Def::Given(_) => !def.held_always,
             _ => def.request_targets().any(leads_from),
         };
-        // An operator of the author's changes with its inputs, whether or
-        // not a request is written through it: in `$a^2 + $c`, `$c` isn't
-        // the one changeable value.
+        // Computed, it changes with every value it reads, whatever its
+        // inverse writes: in `$a^2 + $c`, or `$s + $c` with `$s` a sum
+        // over a repeat (#5926), `$c` isn't the one changeable value.
+        let reads_one = |of: &dyn Fn(GraphNode) -> bool| {
+            !def.held_always && def.def.reads().iter().any(|&s| of(s))
+        };
+        let value = match def.def {
+            Def::Given(_) => written && values[node.index()],
+            _ => reads_one(&|s| leads[self.cell_of(s).index()].value),
+        };
         let changes = written
+            || value
             || match def.def {
-                Def::Given(_) => false,
-                Def::Op(op) if author[node.index()] => {
-                    !def.held_always && op.inputs().iter().any(|&s| changes(s))
-                }
+                Def::Op(_) if author[node.index()] => reads_one(&changes),
                 _ => def.request_targets().any(changes),
             };
-        Leads { written, changes }
+        Leads {
+            written,
+            changes,
+            value,
+        }
     }
 
     /// Each port's attributes, per template by template slot: writable,

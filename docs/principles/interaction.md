@@ -6933,13 +6933,6 @@ steps:
       to: [80, 40]
       expect:
           references: [{ ref: $n, value: 5 }, { ref: $P, value: "(80,100)" }]
-expectedFailures:
-    cells:
-        ref: "#5926"
-        reason: "the drag writes back through the divisor"
-        fails:
-            - 'after step 1 (drag): $n'
-            - 'after step 1 (drag): $P'
 ```
 
 ```yaml case
