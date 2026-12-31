@@ -609,7 +609,7 @@ credit is a known failure: a duplicate name in the document drops an answer from
 extracted points case reads the table drawn and shows each point list in a paragraph.
 Its point lists are without `removeEmptyArrayEntries`, which 0.8 removed (#3250), so a
 cell that holds no point is a blank in its place. One case is a known failure (#2970): the
-points of one row chosen by an input, where the input is blank or past the end.
+points of one row chosen by an input.
 `prototype/animatefromsequenceTag.cy.js` holds all 18 cases of
 `tagSpecific/animatefromsequence.cy.js`. Each animator's value, selectedIndex and
 animationOn are shown in the document and read from the page, and a slider is dragged

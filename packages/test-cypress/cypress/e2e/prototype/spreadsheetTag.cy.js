@@ -1238,7 +1238,7 @@ describe("Prototype Spreadsheet Tag Tests", { tags: ["@group3"] }, function () {
 
     knownFailure(
         "#2970",
-        "`pointsInRows[$n]` shows a blank for each place of a row, not one, when $n is blank or past the end",
+        "in the list of the points of a row chosen by an input, `pointsInRows[$n]`, a cell with no point shows (＿,＿), not ＿, and only the first item has an id",
         "copy single propIndex of points in rows and columns, dot and array notation",
         () => {
             cy.window().then(async (win) => {
