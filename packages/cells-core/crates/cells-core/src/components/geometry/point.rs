@@ -3,8 +3,8 @@
 //! children; its constraints apply to them in order (ADR 0080).
 
 use crate::compile::api::*;
-use crate::components::ComponentType;
 use crate::components::define::*;
+use crate::components::{ComponentType, Flipped};
 use crate::error::{Error, Result};
 use crate::limits::MAX_POINT_DIMS;
 use crate::program::constrain::code;
@@ -2224,6 +2224,29 @@ fn on_graph(
     } = target
     else {
         return Err(Error::Internal("a place on what is no graph".into()));
+    };
+    // As the curve's `flipFunction` says (#3010): the place on each graph,
+    // the one of what it says.
+    let flipped = match flipped {
+        Flipped::No => false,
+        Flipped::Yes => true,
+        Flipped::AsSaid => {
+            let on = Source::reference(ctx.with_prop(p, "flipFunction")?);
+            let on = wiring.hidden(on);
+            let mut place = |wiring: &mut ElemWiring, flipped: Flipped| {
+                let target = ConstrainTarget::Graph {
+                    expr,
+                    function,
+                    flipped,
+                };
+                on_graph(ctx, wiring, [raw_x, raw_y], p, target, scales)
+            };
+            let across = place(wiring, Flipped::No)?.map(|w| wiring.hidden_wire(w));
+            let along = place(wiring, Flipped::Yes)?.map(|w| wiring.hidden_wire(w));
+            return Ok(
+                [0, 1].map(|j| Wire::own(super::curve::chosen(wiring, on, [across[j], along[j]])))
+            );
+        }
     };
     // What an evaluation of a function reads: its formula, or an
     // interpolated function's pieces (`evalExpr`, ADR 0095).

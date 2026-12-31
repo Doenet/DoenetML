@@ -2238,6 +2238,11 @@ impl Planning<'_> {
         {
             return;
         }
+        // `format` says how the source is read, so a reference there is an
+        // error at it (ATTRIBUTES-1.2), and nothing of it is followed (#3010).
+        if name == "format" {
+            return;
+        }
         let Some(a) = d.attr_peek(node, name) else {
             return;
         };

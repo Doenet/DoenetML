@@ -131,7 +131,7 @@ component! {
         variable: Math,
         splineTension: Scalar,
         splineForm: TextOrRef,
-        flipFunction: LiteralFlag,
+        flipFunction: Flag(false),
         extrapolateBackward: OptFlag,
         extrapolateForward: OptFlag,
         periodic: Flag(false),

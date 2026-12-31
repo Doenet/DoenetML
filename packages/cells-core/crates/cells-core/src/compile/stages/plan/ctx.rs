@@ -3917,7 +3917,7 @@ impl<'a> PlanCtx<'_, 'a> {
             .then_some(ConstrainTarget::Graph {
                 expr: "expr",
                 function: true,
-                flipped: false,
+                flipped: crate::components::Flipped::No,
             });
         let declared = target
             .def()

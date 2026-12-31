@@ -2532,7 +2532,7 @@ macro_rules! component {
             $crate::components::define::has(PROPS, stringify!($expr)),
             concat!("component!: constrain_target names `", stringify!($expr), "`, which is not a prop"),
         );
-        $crate::components::ConstrainTarget::Graph { expr: stringify!($expr), function: false, flipped: false }
+        $crate::components::ConstrainTarget::Graph { expr: stringify!($expr), function: false, flipped: $crate::components::Flipped::No }
     }};
     (@constrain_target function $expr:ident) => {{
         const _: () = assert!(
@@ -2550,7 +2550,7 @@ macro_rules! component {
                 k += 1;
             }
         };
-        $crate::components::ConstrainTarget::Graph { expr: stringify!($expr), function: true, flipped: false }
+        $crate::components::ConstrainTarget::Graph { expr: stringify!($expr), function: true, flipped: $crate::components::Flipped::No }
     }};
     (@constrain_target by_element $f:ident) => {{
         $crate::components::ConstrainTarget::ByElement($crate::components::ByElementTarget($f))

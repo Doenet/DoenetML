@@ -41,7 +41,7 @@ impl Document {
         let Some(ConstrainTarget::Graph {
             expr,
             function: true,
-            flipped: false,
+            flipped: crate::components::Flipped::No,
         }) = ty.def().constrain_target
         else {
             return None;

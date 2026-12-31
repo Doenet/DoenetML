@@ -1858,7 +1858,7 @@ pub(crate) mod evaluate {
                 Some(ConstrainTarget::Graph {
                     expr,
                     function: true,
-                    flipped: false,
+                    flipped: crate::components::Flipped::No,
                 }),
             ) => {
                 let mut fp = Vec::new();

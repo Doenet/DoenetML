@@ -8,7 +8,8 @@ use crate::components::values::curve::{
     self as function, FunctionParts, evaluated_named, first_variable, function_curve, plan_domain,
     read_as_applied, whole_line,
 };
-use crate::components::{ComponentType, ConstrainTarget, OrRef};
+use crate::components::values::math::{live_flag, written_flag};
+use crate::components::{ComponentType, ConstrainTarget, Flipped, OrRef};
 use crate::dast::NodeId;
 use crate::error::{Error, Result};
 use crate::order::InOrder as _;
@@ -50,7 +51,7 @@ component! {
         domainMinClosed: by_planner { rendered },
         domainMaxClosed: by_planner { rendered },
         // 1 when its function's graph is drawn flipped, `x = f(y)` (ADR
-        // 0092): a literal, as written.
+        // 0092).
         flipFunction: by_planner { rendered },
         // The variable it gives its children's functions: `x`, unless
         // `variable` names another (ADR 0092).
@@ -184,7 +185,7 @@ component! {
         variable: Math,
         splineTension: Scalar,
         splineForm: TextOrRef,
-        flipFunction: LiteralFlag,
+        flipFunction: Flag(false),
         extrapolateBackward: OptFlag,
         extrapolateForward: OptFlag,
         periodic: Flag(false),
@@ -1130,7 +1131,7 @@ pub(crate) fn constrain_target(
             expr: "functionExpr",
             function: true,
             // Drawn `x = f(y)`, it is ridden so (ADR 0092).
-            flipped: attrs.flipFunction == Some(Some(true)),
+            flipped: flipped(&attrs.flipFunction),
         }),
         2 => Ok(ConstrainTarget::Parametric),
         _ => Err(Error::Unsupported(
@@ -1302,6 +1303,22 @@ fn table(
     std::array::from_fn(|_| all.next().expect("thirty props"))
 }
 
+/// Whether a curve whose `flipFunction` is `flag` is drawn flipped.
+fn flipped(flag: &Source) -> Flipped {
+    match flag {
+        _ if written_flag(flag) => Flipped::Yes,
+        Source::Flow(_) => Flipped::AsSaid,
+        _ => Flipped::No,
+    }
+}
+
+/// The second of `sides` while `on` is true, else the first.
+pub(super) fn chosen(wiring: &mut ElemWiring, on: Port, sides: [Port; 2]) -> Port {
+    let pick = wiring.hidden(Source::computed_k(OpSpec::Add, on, 1.0));
+    let choose = OpSpec::Vec(VecOp::Choose { n: 2 });
+    wiring.hidden(Source::computed(choose, vec![pick, sides[0], sides[1]]))
+}
+
 /// The graph's y-range, as [`function::graph_range`] its x-range: what a
 /// flipped function's graph is sampled over.
 fn graph_y_range(ctx: &PlanCtx<'_, '_>) -> [Wire; 2] {
@@ -1334,16 +1351,13 @@ pub(crate) fn plan_curve(
     let n = attrs.through.len();
     let mut wiring = ElemWiring::with_list(component_type, n);
     let constant = Wire::constant;
-    let flip = match attrs.flipFunction {
-        None => false,
-        Some(Some(on)) => on,
-        Some(None) => {
-            return Err(Error::Unsupported(
-                "'flipFunction' on a <curve> must be a literal: it decides how the curve is drawn"
-                    .into(),
-            ));
-        }
+    // A value of another type is an error at it, read as not written.
+    let flip = match flipped(&attrs.flipFunction) {
+        Flipped::AsSaid if live_flag(ctx, &attrs.flipFunction).is_none() => Flipped::No,
+        flip => flip,
     };
+    // Whether it is, where a reference says so (#3010).
+    let flips = (flip == Flipped::AsSaid).then(|| wiring.hidden(attrs.flipFunction.clone()));
     let variable = curve_variable(ctx, &attrs)?;
     // A form that is none of a spline's is refused only on a spline.
     told_spline(ctx);
@@ -1360,7 +1374,10 @@ pub(crate) fn plan_curve(
     let tension = spline_tension(&mut wiring, attrs.splineTension.clone());
     let extra = |wiring: &mut ElemWiring| {
         [
-            constant(f64::from(flip)),
+            match flips {
+                Some(on) => Wire::own(on),
+                None => constant(f64::from(flip == Flipped::Yes)),
+            },
             Wire::own(wiring.hidden(variable.clone())),
             match followed {
                 Some([form, _]) => Wire::own(form),
@@ -1526,7 +1543,7 @@ pub(crate) fn plan_curve(
         ));
     }
     let coords = coordinates(ctx, &mut wiring, &attrs, &variable)?;
-    if flip && coords.len() != 1 {
+    if flip != Flipped::No && coords.len() != 1 {
         return Err(Error::Unsupported(
             "'flipFunction' on a <curve> that is not one function's graph".into(),
         ));
@@ -1561,22 +1578,50 @@ pub(crate) fn plan_curve(
                     attrs.parMax.is_some().then_some(at.parMax),
                 ],
             );
-            let first = if flip {
+            let first = if flip != Flipped::No {
                 // Drawn as `x = f(y)` (ADR 0092): sampled as the parametric
                 // curve `(f(t), t)` over the graph's y-range cut to what is
-                // drawn.
-                let [gymin, gymax] = graph_y_range(ctx);
-                let gymin = wiring.hidden_wire(gymin);
-                let gymax = wiring.hidden_wire(gymax);
-                let range = wiring
-                    .hidden_vector(VecOp::DomainRange, vec![gymin, gymax, drawn[0], drawn[1]]);
+                // drawn. Where a reference says whether it is flipped, each
+                // part is the one of what it says: not flipped, `y` is the
+                // function over the x-range.
+                let across = function::graph_range(ctx);
+                let along = graph_y_range(ctx);
+                let [gmin, gmax] = [0, 1].map(|j| match flips {
+                    Some(on) => {
+                        let sides = [&across[j], &along[j]].map(|w| wiring.hidden_wire(w.clone()));
+                        chosen(&mut wiring, on, sides)
+                    }
+                    None => wiring.hidden_wire(along[j].clone()),
+                });
+                let range =
+                    wiring.hidden_vector(VecOp::DomainRange, vec![gmin, gmax, drawn[0], drawn[1]]);
+                let second = match flips {
+                    Some(on) => chosen(&mut wiring, on, [eval, variable]),
+                    None => variable,
+                };
                 let mut sample = |piece: Port| {
                     let mut inputs = vec![at.xmin, at.xmax];
                     inputs.extend(function::one_piece(&mut wiring, piece, variable, drawn));
                     Wire::computed(OpSpec::Sym(SymKind::SampleFunction), inputs)
                 };
-                let (xs, ys) = (sample(eval), sample(variable));
-                let [par_min, par_max] = function_par_range(ctx, &mut wiring, &attrs, true, domain);
+                let (xs, ys) = (sample(eval), sample(second));
+                let along = function_par_range(ctx, &mut wiring, &attrs, true, domain);
+                let [par_min, par_max] = match flips {
+                    Some(on) => {
+                        let across = function_par_range(ctx, &mut wiring, &attrs, false, domain);
+                        // Which one is written is the same whatever is said.
+                        let written = [attrs.parMin.is_some(), attrs.parMax.is_some()];
+                        [0, 1].map(|j| {
+                            if written[j] {
+                                return along[j].clone();
+                            }
+                            let sides =
+                                [&across[j], &along[j]].map(|w| wiring.hidden_wire(w.clone()));
+                            Wire::own(chosen(&mut wiring, on, sides))
+                        })
+                    }
+                    None => along,
+                };
                 [
                     kind_text(ctx, "function"),
                     par_min,
@@ -1584,7 +1629,7 @@ pub(crate) fn plan_curve(
                     Wire::own(range[0]),
                     Wire::own(range[1]),
                     constant(1.0),
-                    constant(1.0),
+                    flips.map_or(constant(1.0), Wire::own),
                     ys,
                     xs,
                 ]

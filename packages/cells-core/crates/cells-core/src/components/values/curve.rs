@@ -1058,7 +1058,7 @@ fn function_named(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<Option<(Source,
         Some(ConstrainTarget::Graph {
             expr,
             function: true,
-            flipped: false,
+            flipped: crate::components::Flipped::No,
         }) => expr,
         // One of several pieces, which no point rides by a formula.
         _ if ty.def().flags.evaluated_numerically => "expr",
@@ -2639,7 +2639,7 @@ fn function_target(
         None => Ok(ConstrainTarget::Graph {
             expr: "expr",
             function: true,
-            flipped: false,
+            flipped: crate::components::Flipped::No,
         }),
         Some(entries) if entries.len() == 2 => Ok(ConstrainTarget::Parametric),
         Some(entries) => Err(Error::Unsupported(format!(

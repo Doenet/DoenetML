@@ -512,6 +512,18 @@ pub enum ChildrenKind {
     Rendered,
 }
 
+/// Whether a function's graph is drawn flipped, `x = f(y)` (ADR 0092).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Flipped {
+    /// It isn't: `y = f(x)`.
+    No,
+    /// It is.
+    Yes,
+    /// As the target's `flipFunction` says as the document runs, one given
+    /// by a reference (#3010).
+    AsSaid,
+}
+
 /// How a `<constrainTo>` naming a component of a type constrains its point.
 #[derive(Debug, Clone, Copy)]
 pub enum ConstrainTarget {
@@ -551,7 +563,7 @@ pub enum ConstrainTarget {
         /// Whether the graph is drawn flipped, `x = f(y)` (a `<curve
         /// flipFunction>`'s, ADR 0092): the point's `y` is what was asked
         /// and its `x` the function there. Only a function's may be.
-        flipped: bool,
+        flipped: Flipped,
     },
     /// The point is held in a region between graphs over an interval (a
     /// `<regionBetweenCurves>`, a `<regionBetweenCurveXAxis>`), by its own
