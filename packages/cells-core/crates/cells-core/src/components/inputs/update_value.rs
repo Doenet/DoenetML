@@ -728,6 +728,21 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             return Err(cannot_act(reason, &why, vec![]));
         }
     }
+    // A blank written (`()`) is no value a `<number>`, an `<integer>` or an
+    // entry of a list of numbers takes (ACTIONS-1.3, #5669); a coordinate
+    // takes one.
+    if kind == Some(ValueKind::Number)
+        && let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
+        && let Some(v) = attrs.newValue.as_ref()
+        && matches!(&v.value, ChildValue::Text { text, .. } if is_blank_tuple(text))
+        && holds_number_alone(ctx, *p)?
+    {
+        return Err(cannot_act(
+            "newValueBlank",
+            "its newValue is a blank, which its number target can't hold. Write a number.",
+            vec![],
+        ));
+    }
     // A newValue that would change a point's or a vector's dimension, both
     // written, can never act (#4120, INTERACTION-1.6): `(4,5,6)` for
     // `<point>(1,2)</point>`.
@@ -1258,6 +1273,23 @@ fn list_new_value(
         }
     };
     crate::components::values::list::entries_op(ctx, wiring, &entries, list)
+}
+
+/// Whether reference `p` names a `<number>`, an `<integer>` or an entry of a
+/// list of numbers, which holds a number and no blank (INTERACTION-1.1).
+fn holds_number_alone(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<bool> {
+    if ctx.is_number_entry(p) {
+        return Ok(true);
+    }
+    let ty = match ctx.ref_prop_of(p) {
+        Some((ty, name)) if name == "value" => Some(ty),
+        None if ctx.ref_prop_is_none(p) => ctx.reference_type(p)?,
+        _ => None,
+    };
+    Ok(matches!(
+        ty,
+        Some(ComponentType::Number | ComponentType::Integer)
+    ))
 }
 
 /// Whether `text` is `()` alone, a blank as a list's content reads it

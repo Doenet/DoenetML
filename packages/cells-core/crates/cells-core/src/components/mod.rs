@@ -4223,7 +4223,9 @@ mod tests {
         // when typed into (spreadsheet.reader-edits).
         // `target_tokens`: what a function or curve a reference names is
         // written as is read where it is written (NAMES-1.6).
-        const PLAN_CTX_METHODS: usize = 427;
+        // `is_number_entry`: an entry of a list of numbers takes no blank an
+        // action writes (ACTIONS-1.3, #5669).
+        const PLAN_CTX_METHODS: usize = 428;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

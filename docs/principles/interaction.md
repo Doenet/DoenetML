@@ -359,11 +359,6 @@ expectedFailures:
         fails:
             - "after step 1 (typeMath): shows"
             - "after step 2 (typeMath): shows"
-    cells:
-        ref: "#5669"
-        reason: "cleared, the entry becomes a blank, and the input stays empty"
-        fails:
-            - "after step 2 (typeMath): shows"
 ```
 
 ```yaml case

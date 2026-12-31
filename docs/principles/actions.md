@@ -3451,12 +3451,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'after the load: no error at "<updateValue name=\"v\" target=\"$l[2]\" newValue=\"()\"/>'
-    cells:
-        ref: "#5669"
-        reason: "a warning, not an error"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "<updateValue name=\"v\" target=\"$l[2]\" newValue=\"()\"/>'
 ```
 
 ```yaml case

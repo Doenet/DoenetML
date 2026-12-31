@@ -3538,6 +3538,18 @@ impl<'a> PlanCtx<'_, 'a> {
         Some((rp.of.entry_row()?, rp.of))
     }
 
+    /// Whether reference `p` names one entry of a list of numbers
+    /// (`$l[2]`), which holds a number alone, no expression (#5669).
+    pub(crate) fn is_number_entry(&self, p: RefId) -> bool {
+        let plan = &self.p.ar.refs[p.index()];
+        plan.entries.len() == 1
+            && plan.prop.is_some_and(|rp| {
+                rp.sel == crate::components::PropSel::At(crate::components::PropAt::List)
+                    && rp.of.shape().entry() == Some(crate::components::EntryKind::Number)
+                    && rp.of.prop_index("expr").is_none()
+            })
+    }
+
     /// Whether the element is a `copy` (COPIES-1.1), which holds its
     /// referent's value as a seed.
     pub(crate) fn is_copy(&self) -> bool {
