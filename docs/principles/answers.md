@@ -942,6 +942,29 @@ steps:
 ```
 
 ```yaml case
+name: a choice answer reached by a path, in a section or a repeat, is the choice submitted
+principle: REFERENCES-1.3
+doenetML: |
+    <section name="s"><answer name="a"><choice credit="1">red</choice><choice>blue</choice></answer></section>
+    <repeatForSequence name="r" from="1" to="2"><answer name="a"><choice credit="1">red</choice><choice>blue</choice></answer></repeatForSequence>
+    <p name="p">$s.a, <text>$s.a</text>, <boolean>$s.a = <text>red</text></boolean></p>
+    <p name="q">$r[1].a, <text>$r[1].a</text>, <boolean>$r[1].a = <text>red</text></boolean></p>
+expect: {}
+steps:
+    - { do: choose, name: s.a, text: red, expect: {} }
+    - { do: submit, name: s.a, expect: { showsOf: [{ name: p, shows: "red, red, true" }] } }
+    - { do: choose, name: "r[1].a", text: red, expect: {} }
+    - { do: submit, name: "r[1].a", expect: { showsOf: [{ name: q, shows: "red, red, true" }] } }
+expectedFailures:
+    cells:
+        ref: "#5928"
+        reason: "read by a path, a choice answer is its credit"
+        fails:
+            - 'after step 2 (submit): p shows'
+            - 'after step 4 (submit): q shows'
+```
+
+```yaml case
 name: a math, a text and a boolean made from an answer hold the response submitted
 principle: REFERENCES-1.3
 doenetML: |

@@ -6919,6 +6919,30 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a quotient of a sum over a repeat by a changeable value doesn't run backward, so a drag leaves the divisor
+doenetML: |
+    <number name="p">60</number><number name="n">5</number>
+    <setup><repeatForSequence name="r" from="1" to="5" valueName="d"><number>floor($p/(25$d))</number></repeatForSequence></setup>
+    <number name="s">sum($r)</number><number name="y">100$s/$n</number>
+    <graph xMin="0" xMax="100" yMin="0" yMax="100"><point name="P">($p,$y)</point></graph>
+expect:
+    references: [{ ref: $P, value: "(60,60)" }]
+steps:
+    - do: drag
+      name: P
+      to: [80, 40]
+      expect:
+          references: [{ ref: $n, value: 5 }, { ref: $P, value: "(80,100)" }]
+expectedFailures:
+    cells:
+        ref: "#5926"
+        reason: "the drag writes back through the divisor"
+        fails:
+            - 'after step 1 (drag): $n'
+            - 'after step 1 (drag): $P'
+```
+
+```yaml case
 name: a text of several pieces doesn't run backward
 doenetML: <text name="t">world</text><text name="h">Hello $t</text><textInput name="ti">$h</textInput><textInput name="free"/>
 expect:

@@ -1673,6 +1673,31 @@ steps:
 ```
 
 ```yaml case
+name: a label or a short description of an input bound to a formula is no part of the formula
+principle: INTERACTION-1.3
+doenetML: |
+    <number name="a">60</number>
+    <mathInput name="m1" bindValueTo="100-$a"><label>b</label></mathInput>
+    <mathInput name="m2" bindValueTo="100-$a"><shortDescription>b</shortDescription></mathInput>
+    <p name="p">$m1.value, $m2.value</p>
+expect:
+    showsOf: [{ name: p, shows: "100 - 60, 100 - 60" }]
+steps:
+    - do: typeMath
+      name: m1
+      value: "30"
+      expect: { references: [{ ref: $a, value: 70 }] }
+expectedFailures:
+    cells:
+        ref: "#5927"
+        reason: "the label or the short description is taken into the value bound to"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: unexpected error'
+            - 'after step 1 (typeMath): $a'
+```
+
+```yaml case
 name: content of text alone takes an entry, and a reload keeps it
 doenetML: <mathInput name="mk">y</mathInput>
 expect: { shows: "[y]" }
