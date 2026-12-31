@@ -16,7 +16,6 @@
  * `doenetml-prototype/test/text-input.test.tsx`.
  */
 import {
-    knownFailure,
     loadPrototype,
     openInlineChoiceMenu,
     setRunnerFlag,
@@ -342,14 +341,10 @@ describe("Prototype textInput UI Tests", { tags: ["@group1"] }, function () {
         expectMatchingStyles();
     });
 
-    knownFailure(
-        "#3344",
-        "the cells core refuses a label that extends $A.label (reference path too deep), so #labelA is an error box",
-        "shadowed textInput's update is not ignored",
-        () => {
-            // Check for a bug where the renderer of a shadowed text input did not update correctly
-            // as its update was incorrectly being ignored.
-            loadPrototype(`
+    it("shadowed textInput's update is not ignored", () => {
+        // Check for a bug where the renderer of a shadowed text input did not update correctly
+        // as its update was incorrectly being ignored.
+        loadPrototype(`
         <graph>
         <point name="A" labelIsName />
         </graph>
@@ -363,36 +358,35 @@ describe("Prototype textInput UI Tests", { tags: ["@group1"] }, function () {
         <label name="labelB" extend="$B.label" />
     `);
 
-            cy.get("#tiA_input").should("have.value", "A");
-            cy.get("#tiB_input").should("have.value", "A");
-            cy.get("#labelA").should("have.text", "A");
-            cy.get("#labelB").should("have.text", "A");
+        cy.get("#tiA_input").should("have.value", "A");
+        cy.get("#tiB_input").should("have.value", "A");
+        cy.get("#labelA").should("have.text", "A");
+        cy.get("#labelB").should("have.text", "A");
 
-            cy.get("#tiA_input").type("B");
-            cy.get("#tiA_input").should("have.value", "AB");
-            cy.get("#tiB_input").should("have.value", "A");
-            cy.get("#labelA").should("have.text", "A");
-            cy.get("#labelB").should("have.text", "A");
+        cy.get("#tiA_input").type("B");
+        cy.get("#tiA_input").should("have.value", "AB");
+        cy.get("#tiB_input").should("have.value", "A");
+        cy.get("#labelA").should("have.text", "A");
+        cy.get("#labelB").should("have.text", "A");
 
-            cy.get("#tiA_input").blur();
-            cy.get("#tiB_input").should("have.value", "AB");
-            cy.get("#tiA_input").should("have.value", "AB");
-            cy.get("#labelA").should("have.text", "AB");
-            cy.get("#labelB").should("have.text", "AB");
+        cy.get("#tiA_input").blur();
+        cy.get("#tiB_input").should("have.value", "AB");
+        cy.get("#tiA_input").should("have.value", "AB");
+        cy.get("#labelA").should("have.text", "AB");
+        cy.get("#labelB").should("have.text", "AB");
 
-            cy.get("#tiB_input").type("C");
-            cy.get("#tiB_input").should("have.value", "ABC");
-            cy.get("#tiA_input").should("have.value", "AB");
-            cy.get("#labelA").should("have.text", "AB");
-            cy.get("#labelB").should("have.text", "AB");
+        cy.get("#tiB_input").type("C");
+        cy.get("#tiB_input").should("have.value", "ABC");
+        cy.get("#tiA_input").should("have.value", "AB");
+        cy.get("#labelA").should("have.text", "AB");
+        cy.get("#labelB").should("have.text", "AB");
 
-            cy.get("#tiB_input").blur();
-            cy.get("#tiA_input").should("have.value", "ABC");
-            cy.get("#tiB_input").should("have.value", "ABC");
-            cy.get("#labelA").should("have.text", "ABC");
-            cy.get("#labelB").should("have.text", "ABC");
-        },
-    );
+        cy.get("#tiB_input").blur();
+        cy.get("#tiA_input").should("have.value", "ABC");
+        cy.get("#tiB_input").should("have.value", "ABC");
+        cy.get("#labelA").should("have.text", "ABC");
+        cy.get("#labelB").should("have.text", "ABC");
+    });
 
     it("with description", () => {
         loadPrototype(`
