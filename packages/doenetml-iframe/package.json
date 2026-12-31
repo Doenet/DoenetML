@@ -2,7 +2,7 @@
     "name": "@doenet/doenetml-iframe",
     "type": "module",
     "description": "A renderer for DoenetML contained in an iframe",
-    "version": "0.7.27",
+    "version": "0.8.0-alpha.0",
     "license": "AGPL-3.0-or-later",
     "homepage": "https://github.com/Doenet/DoenetML#readme",
     "private": true,
@@ -24,7 +24,7 @@
     "//": [
         "`build` is a wireit script, not `npm run a && npm run b && npm run c`.",
         "Chaining npm runs starts a separate wireit invocation per link, and each",
-        "one resolves the shared dependency chain (../doenetml-legacy, and through it",
+        "one resolves the shared dependency chain (../doenetml, and through it",
         "../math and ../utils) on its own. Wireit serialises a given script only",
         "against itself, so one invocation would clean and rebuild",
         "packages/math/dist while a vite build in a sibling invocation was reading",
@@ -66,7 +66,7 @@
                 "`dts()` plugin has no `include` of its own, so it type-checks",
                 "everything `tsconfig.json` includes — which reaches `src/index.tsx`",
                 "and through it `@doenet/doenetml`, `@doenet/utils` and the",
-                "`math-expressions` seam. `../doenetml-legacy:build` has `clean: true` and",
+                "`math-expressions` seam. `../doenetml:build` has `clean: true` and",
                 "transitively rebuilds `packages/math/dist`, so without this edge",
                 "wireit is free to run the two concurrently and this build resolves",
                 "against a dist that is mid-clean. That is the same race the note at",
@@ -75,7 +75,7 @@
                 "in a `dependencies` list run in parallel."
             ],
             "dependencies": [
-                "../doenetml-legacy:build"
+                "../doenetml:build"
             ]
         },
         "build:iframe-editor": {
@@ -89,9 +89,9 @@
             "output": [
                 "dist/iframe-editor/*"
             ],
-            "//": "Ordered against `../doenetml-legacy:build` for the reason given on build:iframe-viewer.",
+            "//": "Ordered against `../doenetml:build` for the reason given on build:iframe-viewer.",
             "dependencies": [
-                "../doenetml-legacy:build"
+                "../doenetml:build"
             ]
         },
         "build:component": {
@@ -109,7 +109,7 @@
                 "dist/component/*"
             ],
             "dependencies": [
-                "../doenetml-legacy:build",
+                "../doenetml:build",
                 "build:iframe-viewer",
                 "build:iframe-editor"
             ]

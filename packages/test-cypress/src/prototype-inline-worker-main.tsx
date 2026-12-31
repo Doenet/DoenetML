@@ -3,8 +3,8 @@ import { createRoot } from "react-dom/client";
 // The single-file entry: the cells core's worker and its WASM are in this
 // script, so nothing is fetched from `/doenetml-worker/`.
 // @ts-ignore
-import { DoenetML } from "@doenet/doenetml-prototype/doenetml-inline-worker.js";
-import "@doenet/doenetml-prototype/style.css";
+import { DoenetML } from "@doenet/doenetml/doenetml-inline-worker.js";
+import "@doenet/doenetml/style.css";
 
 /**
  * Draw the DoenetML a test posts (`{ doenetML }`), as `CypressTest` does,

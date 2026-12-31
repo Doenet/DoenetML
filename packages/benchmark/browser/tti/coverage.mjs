@@ -14,7 +14,7 @@ import {
     repoRoot,
 } from "./common.mjs";
 const DOCS = (process.env.DOCS ?? Object.keys(META).join(",")).split(",");
-const DIST = resolve(repoRoot, "packages/doenetml-prototype/dist-standalone");
+const DIST = resolve(repoRoot, "packages/doenetml/dist-standalone");
 // The entry's one static import is the eager chunk.
 const CHUNK =
     process.env.CHUNK ??

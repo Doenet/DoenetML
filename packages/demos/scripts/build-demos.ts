@@ -48,7 +48,7 @@ async function main() {
 
 /**
  * Read the demos package's wireit dependencies and extract package folders
- * for build:dev demo dependencies like ../doenetml-legacy:build:dev.
+ * for build:dev demo dependencies like ../doenetml:build:dev.
  */
 async function loadTargetPackageFolders(): Promise<string[]> {
     const packageJson = await readJsonFile(demosPackageJsonPath);

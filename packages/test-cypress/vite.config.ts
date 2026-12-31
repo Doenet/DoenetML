@@ -186,7 +186,7 @@ export default defineConfig({
                 {
                     src: path.resolve(
                         __dirname,
-                        "../doenetml-prototype/dist-standalone/*",
+                        "../doenetml/dist-standalone/*",
                     ),
                     dest: "prototype-standalone/",
                     overwrite: false,

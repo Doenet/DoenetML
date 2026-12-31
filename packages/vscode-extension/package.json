@@ -4,7 +4,7 @@
     "description": "A language server for DoenetML",
     "author": "Jason Siefken",
     "license": "AGPL-3.0-or-later",
-    "version": "0.7.27",
+    "version": "0.8.0-alpha.0",
     "repository": {
         "type": "git",
         "url": "https://github.com/Doenet/DoenetML"
@@ -84,7 +84,7 @@
                 }
             },
             "dependencies": [
-                "../doenetml-legacy:build"
+                "../doenetml:build"
             ]
         },
         "build:doenetml-worker": {

@@ -146,7 +146,7 @@ editor-format-as-doenetml = Format as DoenetML
 editor-format-as-xml = Format as XML
 
 
-## The prototype's own editor (`EditorViewer` in @doenet/doenetml-prototype)
+## The prototype's own editor (`EditorViewer` in @doenet/doenetml)
 ##
 ## `$shortcut` is a key combination such as "ctrl+s" and stays as written.
 ## `$format` is the name of a format, "Markdown" or "PreTeXt", and stays as

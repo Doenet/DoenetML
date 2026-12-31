@@ -90,7 +90,7 @@ a freshly loaded document. Only a core with the same
 
 The wasm binding is `crates/cells-wasm/src/lib.rs`; it exposes zero-copy
 views of the cells and the component table (ADR 0001). The renderers are
-the prototype's (`packages/doenetml-prototype/src/renderers/`), and they
+the prototype's (`packages/doenetml/src/renderers/`), and they
 reach the core only through the bridge in
 `packages/doenetml-core/src/cells/bridge/`, which runs in its own worker (ADR
 0020): a type's contract in the core's view (`crates/cells-core/src/view/`,

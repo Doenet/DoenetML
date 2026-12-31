@@ -10,7 +10,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 // `VITE_DOENET_VIEWER=prototype` builds the preview with the prototype
 // viewer in place of `@doenet/doenetml`'s (`src/preview-window/viewer.ts`).
-// Build `@doenet/doenetml-prototype` first.
+// Build `@doenet/doenetml` first.
 const usePrototype = process.env.VITE_DOENET_VIEWER === "prototype";
 
 // https://vitejs.dev/config/

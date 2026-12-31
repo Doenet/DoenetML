@@ -38,7 +38,7 @@ const DoenetEditorOrig = dynamic(
  * With `NEXT_PUBLIC_DOENET_VIEWER=prototype` (`npm run dev:prototype` or
  * `npm run build:prototype`), the prototype viewer on the cells core: the
  * bundle `build:pre-copy-prototype` copies into `public/bundle-prototype/`
- * from `@doenet/doenetml-prototype`'s `dist-standalone/`, which has the API of
+ * from `@doenet/doenetml`'s `dist-standalone/`, which has the API of
  * `@doenet/standalone`, so the iframe wrapper loads it as its
  * `standaloneUrl` (exit criterion 3: the docs site on the cells core).
  *

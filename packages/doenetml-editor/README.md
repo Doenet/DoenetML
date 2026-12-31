@@ -4,7 +4,7 @@ The DoenetML editor (source pane, diagnostics, responses and accessibility
 panels, context help, variant picker), and the parts of a DoenetML viewer that
 the editor uses as well. It holds no viewer and no core.
 
-It is private: `@doenet/doenetml` and `@doenet/doenetml-prototype` each draw it
+It is private: `@doenet/doenetml` and `@doenet/doenetml` each draw it
 around their own viewer, and the published bundles include it.
 
 ## Entries

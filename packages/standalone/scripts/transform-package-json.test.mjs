@@ -217,8 +217,8 @@ describe("createPackageJsonTransformer", () => {
 });
 
 const describeEachPackage = describe.each([
-    "packages/doenetml-legacy",
-    "packages/doenetml-prototype",
+    "packages/doenetml",
+    "packages/doenetml",
 ]);
 
 /**

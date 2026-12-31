@@ -806,7 +806,7 @@ export class CoreWorker implements DoenetCoreWorker {
 
     /**
      * Transform the initial output of the JavaScript core into the flat data structure
-     * produces by the rust core and expected by the `doenetml-prototype`
+     * produces by the rust core and expected by the `doenetml`
      */
     private async returnFlatDastFromJS(variantIndex: number) {
         if (!this.javascriptCore || !this.doenetCore) {

@@ -191,7 +191,7 @@ The marginal from 1 to 4 viewers goes from about 89 to about 67 MB, so about −
 
 - The marginal goes from 75 to about 38 MB per extra viewer. Run 2's 624 at 8 viewers is an outlier.
 - Speech was the same in three iframes with and without it.
-- Its risks are in `packages/doenetml-prototype/docs/criterion-6.md` §4.
+- Its risks are in `packages/doenetml/docs/criterion-6.md` §4.
 - The same machine's JS viewer, run with this harness as it was before 2026-12-22, costs about 194 MB per extra viewer.
 
 **What each iframe repeats at boot; future levers** (2026-12-23, at cc893a7ff; test-cypress pages in 3 or 4 same-origin iframes in Chromium, warm HTTP cache, network logged per frame). Parked with the speech worker above: the 20 MB budget is a goal for later, and both levers change packages the legacy viewer uses too.

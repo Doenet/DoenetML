@@ -10,7 +10,7 @@ import autoprefixer from "autoprefixer";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-const prototype = resolve(__dirname, "../../../doenetml-prototype");
+const prototype = resolve(__dirname, "../../../doenetml");
 const tailwindConfig = (await import(resolve(prototype, "tailwind.config.js")))
     .default;
 const { version } = JSON.parse(

@@ -3,7 +3,7 @@ import React, { useState } from "react";
 import {
     DoenetML,
     DoenetEditor as PrototypeDoenetEditor,
-} from "@doenet/doenetml-prototype";
+} from "@doenet/doenetml";
 // @ts-ignore
 import doenetMLstring from "./testCode.doenet?raw";
 import { Button } from "@doenet/ui-components";

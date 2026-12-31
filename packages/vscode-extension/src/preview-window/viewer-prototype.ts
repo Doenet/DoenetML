@@ -4,5 +4,5 @@
  * built with `VITE_DOENET_VIEWER=prototype`; see `./viewer.ts`.
  */
 // @ts-ignore
-export { DoenetML as PreviewViewer } from "@doenet/doenetml-prototype/doenetml-inline-worker.js";
-import "@doenet/doenetml-prototype/style.css";
+export { DoenetML as PreviewViewer } from "@doenet/doenetml/doenetml-inline-worker.js";
+import "@doenet/doenetml/style.css";

@@ -15,7 +15,7 @@
  * replies before the renderer update", and the same in an answer). They
  * hold back `DoenetViewer`'s Comlink messages (`controlCoreMessages`),
  * which the prototype's cells worker doesn't use; its own races are covered
- * by `doenetml-prototype/test/math-input.test.tsx`.
+ * by `doenetml/test/math-input.test.tsx`.
  */
 import { toMathJaxString } from "../../../src/util/mathDisplay";
 import {

@@ -74,7 +74,7 @@ export function serveDoenetmlWorkerPlugin(): Plugin {
 
 /**
  * Dev-server plugin that serves the prototype viewer's standalone bundle
- * (`@doenet/doenetml-prototype`'s `dist-standalone/`, built by its
+ * (`@doenet/doenetml`'s `dist-standalone/`, built by its
  * `build:standalone`) at `/prototype-standalone/*`, with the cells core's
  * worker beside it, as a host serves it: the component specs load it as
  * `standaloneUrl` (`DoenetViewer.prototypeBundle.cy.tsx`).
@@ -82,7 +82,7 @@ export function serveDoenetmlWorkerPlugin(): Plugin {
 export function servePrototypeStandalonePlugin(): Plugin {
     const bundleDist = path.resolve(
         HERE,
-        "../doenetml-prototype/dist-standalone",
+        "../doenetml/dist-standalone",
     );
     const mime: Record<string, string> = { ...MIME, ".css": "text/css" };
     return {

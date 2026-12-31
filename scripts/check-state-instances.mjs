@@ -87,7 +87,7 @@ const BUNDLES = [
     },
     {
         name: "the prototype's standalone",
-        dir: "packages/doenetml-prototype/dist-standalone",
+        dir: "packages/doenetml/dist-standalone",
         prototype: true,
     },
 ];

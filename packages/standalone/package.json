@@ -2,7 +2,7 @@
     "name": "@doenet/standalone",
     "type": "module",
     "description": "Standalone renderer for DoenetML suitable for being included in a web page",
-    "version": "0.7.27",
+    "version": "0.8.0-alpha.0",
     "license": "AGPL-3.0-or-later",
     "homepage": "https://github.com/Doenet/DoenetML#readme",
     "private": true,
@@ -64,7 +64,7 @@
             ],
             "dependencies": [
                 "build:main",
-                "../doenetml-legacy:build"
+                "../doenetml:build"
             ]
         },
         "build:main": {
@@ -95,7 +95,7 @@
                 "dist/locales/**/*"
             ],
             "dependencies": [
-                "../doenetml-legacy:build"
+                "../doenetml:build"
             ]
         }
     },

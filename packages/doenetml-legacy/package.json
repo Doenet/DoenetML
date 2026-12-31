@@ -1,7 +1,7 @@
 {
-    "name": "@doenet/doenetml",
+    "name": "@doenet/doenetml-legacy",
     "type": "module",
-    "description": "Semantic markup for building interactive web activities",
+    "description": "The viewer and editor of DoenetML 0.7, on the JavaScript core. Not published: for development and comparison only",
     "version": "0.7.27",
     "license": "AGPL-3.0-or-later",
     "homepage": "https://github.com/Doenet/DoenetML#readme",
@@ -30,8 +30,7 @@
         "preview": "vite preview",
         "test": "vitest",
         "test-cypress": "cypress open --component",
-        "test-cypress-all": "cypress run --component -b 'chrome' --config video=false --headless",
-        "publish": "npm run build && node ../../.github/scripts/npm-publish-with-retry.mjs dist"
+        "test-cypress-all": "cypress run --component -b 'chrome' --config video=false --headless"
     },
     "wireit": {
         "build:dev": {

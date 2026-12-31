@@ -99,7 +99,7 @@ shapes' manifests are made by `src/generate.mjs`.
 ## The browser layer
 
 ```bash
-npm run build -w packages/standalone -w packages/doenetml-prototype
+npm run build -w packages/standalone -w packages/doenetml
 npm run build:rust-viewer
 BENCH_MACHINE=<id> BENCH_CORES=javascript,rust,cells-prototype BENCH_FIXTURES=depth,homework npm run browser
 BENCH_MACHINE=<id> npm run bundle
@@ -143,7 +143,7 @@ render took 1.2–2.6 s over the CDN and 1.2–1.4 s from a mirror.
 raw and brotli (quality 11), into the run's `bundle.json`: the JS core's
 eager set, the whole standalone dist for context, the Rust wasm alone, the
 Rust core's page, the cells core's on the same page, and the prototype's
-single-file embed (`npm run build:standalone -w @doenet/doenetml-prototype`)
+single-file embed (`npm run build:standalone -w @doenet/doenetml`)
 with the cells worker it starts. A set whose dist is not built is skipped.
 
 Memory per viewer on a page is `packages/memory-benchmark`

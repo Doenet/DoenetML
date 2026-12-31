@@ -203,7 +203,7 @@ jobs:
             # renderers) back in those chunks, which a static import would
             # quietly do (packages/benchmark/METHOD.md, TTI).
             - name: Check prototype standalone bundle
-              run: npm run check:size -w packages/doenetml-prototype
+              run: npm run check:size -w packages/doenetml
 
             # The language server ships embedded in the code editor as well as
             # in the VS Code extension, so its size is editor startup cost. It
@@ -556,7 +556,7 @@ jobs:
             - name: Build (cached)
               run: |
                   export NODE_OPTIONS="--max_old_space_size=6114"
-                  npm run build -w packages/standalone -w packages/doenetml-prototype
+                  npm run build -w packages/standalone -w packages/doenetml
                   npm run build:rust-viewer -w @doenet/benchmark
               env:
                   WIREIT_CACHE: "local"
@@ -644,13 +644,13 @@ jobs:
             # built by the iframe package itself. Wireit cache restores both
             # quickly here since the upstream Build job already produced them.
             # DoenetViewer.prototypeBundle loads the prototype viewer's
-            # standalone bundle (doenetml-prototype's build:standalone).
+            # standalone bundle (doenetml's build:standalone).
             - name: Build doenetml-iframe deps (cached)
               if: matrix.test-group == 'doenetml-iframe-cypress'
               run: |
                   export NODE_OPTIONS="--max_old_space_size=6114"
                   npm run build --workspace packages/standalone --workspace packages/doenetml-iframe
-                  npm run build:standalone --workspace packages/doenetml-prototype
+                  npm run build:standalone --workspace packages/doenetml
               env:
                   WIREIT_CACHE: "local"
 

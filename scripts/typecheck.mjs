@@ -69,12 +69,12 @@ const KNOWN_UNCLEAN = new Map([
  * type-checks clean. The cells worker (`doenetml-worker/src/cells`) is one
  * too: it imports the core API's source, outside the worker's composite
  * project, so it is checked as a project of its own. So is the prototype's
- * standalone entry (`doenetml-prototype/standalone`), which imports
+ * standalone entry (`doenetml/standalone`), which imports
  * `@doenet/standalone`'s source.
  */
 const TEST_PROJECTS = [
-    "doenetml-prototype/test",
-    "doenetml-prototype/standalone",
+    "doenetml/test",
+    "doenetml/standalone",
     "doenetml-worker/src/cells",
 ];
 

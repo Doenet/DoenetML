@@ -10,7 +10,7 @@
 //   node browser/tti/versus.mjs
 //
 // env: DOCS=a,b  ROUNDS=5  SLOW_ROUNDS=3  SLOW_DOCS=a,b
-//      CELLS_DIR (default packages/doenetml-prototype/dist-standalone)
+//      CELLS_DIR (default packages/doenetml/dist-standalone)
 //      JS_DIR    (default packages/standalone/dist)
 // Fast 4G is visited cold then warm each round, Slow 4G cold only.
 import { spawn, spawnSync } from "node:child_process";
@@ -38,7 +38,7 @@ const BUILDS = [
         name: "cells",
         dir:
             process.env.CELLS_DIR ??
-            resolve(repoRoot, "packages/doenetml-prototype/dist-standalone"),
+            resolve(repoRoot, "packages/doenetml/dist-standalone"),
         port: 4180,
     },
     {

@@ -1,7 +1,7 @@
 /**
  * `tagSpecific/answer.cy.js`, the text-answer cases, ported to the
  * prototype viewer on the cells core (#2934, family 2 of
- * `doenetml-prototype/docs/cypress-specs.md`). Elements are found by
+ * `doenetml/docs/cypress-specs.md`). Elements are found by
  * author name (#3352). An input an answer makes for itself has no name,
  * so it is found inside its answer: `#answer1 input`, and its check-work
  * button `#answer1 button.check-work`. A button's verdict is read from its

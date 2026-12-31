@@ -1,6 +1,6 @@
 /**
  * `tagSpecific/hint.cy.js`, ported to the prototype viewer on the cells
- * core (#2934, family 3 of `doenetml-prototype/docs/cypress-specs.md`).
+ * core (#2934, family 3 of `doenetml/docs/cypress-specs.md`).
  * Elements are found by author name (#3352); a hint's heading is
  * `[data-test=hint-heading]`, as in `DoenetViewer`.
  *

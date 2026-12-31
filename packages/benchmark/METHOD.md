@@ -452,7 +452,7 @@ the bench page and the standalone build `immutable`, everything else
 `no-cache`. It serves the bench page (`browser/rust-viewer/dist`, or
 `PAGE_DIR`), the cells worker (`packages/doenetml-worker/dist-cells`, or
 `WORKER_DIR`, to try another build of the wasm), the prototype's
-standalone build (`packages/doenetml-prototype/dist-standalone`, or
+standalone build (`packages/doenetml/dist-standalone`, or
 `STANDALONE_DIR`, so that two builds can be served side by side on two
 ports and measured in turn), the pages in `browser/tti/`, and the documents of
 `common.mjs` under `/doc/`. MathJax comes from jsDelivr, as in production,
@@ -552,7 +552,7 @@ standalone build (cells) against `@doenet/standalone` (JS), on the same
 embed page, the same documents and server, visits interleaved round by
 round so drift lands on both alike. Rerun, after a fresh release build of
 both in the order of [Builds](#builds) (`npm run build:standalone -w
-@doenet/doenetml-prototype`, `npm run build -w @doenet/standalone`):
+@doenet/doenetml`, `npm run build -w @doenet/standalone`):
 
 ```bash
 cd packages/benchmark

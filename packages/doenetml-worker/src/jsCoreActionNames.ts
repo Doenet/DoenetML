@@ -1,5 +1,5 @@
 /**
- * Reconcile the action names dispatched by `doenetml-prototype` (which uses the
+ * Reconcile the action names dispatched by `doenetml` (which uses the
  * rust core's action names) with the names the JavaScript core registers.
  *
  * The prototype renderers were written against the rust core, so most action

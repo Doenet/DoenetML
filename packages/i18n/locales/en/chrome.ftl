@@ -430,7 +430,7 @@ parsons-reset-done = All blocks returned to the unused blocks
 parsons-remove-empty-row = Empty row (click to remove)
 parsons-empty-row-removed = Empty row removed
 
-## The prototype viewer's controls (`packages/doenetml-prototype`) that the
+## The prototype viewer's controls (`packages/doenetml`) that the
 ## main viewer draws differently or not at all.
 
 # Shown inside a video player by a browser that cannot play it.

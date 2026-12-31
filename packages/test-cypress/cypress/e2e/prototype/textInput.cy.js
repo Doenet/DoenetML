@@ -1,5 +1,5 @@
 /**
- * End-to-end coverage for the `doenetml-prototype` renderers driven through the
+ * End-to-end coverage for the `doenetml` renderers driven through the
  * FlatDast format, on the cells core.
  *
  * The harness in `CypressTest.tsx` renders the prototype `DoenetML` component

@@ -996,7 +996,7 @@ describe("the values `shows` reads", () => {
         const source = readFileSync(
             path.resolve(
                 import.meta.dirname,
-                "../../../../doenetml-prototype/src/renderers/renderers.ts",
+                "../../../../doenetml/src/renderers/renderers.ts",
             ),
             "utf8",
         );

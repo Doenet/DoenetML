@@ -98,7 +98,7 @@ CI's Viewer Perf on `6e0d7bb9e`, as the median of cells over JS across 8 documen
 | Enter | 1.01× | 2 of 3 |
 
 Enter went from 0.90× to 1.01× and is now slower on 2 of the 3 documents; the report flags it (⚠).
-W's fuller evidence is in [criterion-6.md](../../doenetml-prototype/docs/criterion-6.md), on
+W's fuller evidence is in [criterion-6.md](../../doenetml/docs/criterion-6.md), on
 `b05973408`.
 
 ## Speed of a load

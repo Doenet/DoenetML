@@ -1,6 +1,6 @@
 /**
  * `tagSpecific/list.cy.js`, ported whole to the prototype viewer on the
- * cells core (#2934, family 6 of `doenetml-prototype/docs/cypress-specs.md`).
+ * cells core (#2934, family 6 of `doenetml/docs/cypress-specs.md`).
  * The same documents, sent with `usePrototype`, and the same measurements.
  */
 import { cesc } from "@doenet/utils";

@@ -1,7 +1,7 @@
 /**
  * `tagSpecific/problem.cy.js`, the section- and document-wide check work
  * cases, ported to the prototype viewer on the cells core (#2934, family 2
- * of `doenetml-prototype/docs/cypress-specs.md`). Elements are found by
+ * of `doenetml/docs/cypress-specs.md`). Elements are found by
  * author name (#3352). An input an answer makes for itself is found inside
  * its answer, `#twox textarea`, and its button as `#twox button.check-work`;
  * a section's button is `#theProblem_button`. A button's verdict is read

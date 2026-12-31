@@ -9,8 +9,8 @@
 // one another in a cycle that only resolves in that order. Not the entry
 // itself, which also exports the editor, which a page that only views a
 // document does not load.
-import "../../../doenetml-prototype/src/styles/index.css";
-import "../../../doenetml-prototype/src/DoenetML";
+import "../../../doenetml/src/styles/index.css";
+import "../../../doenetml/src/DoenetML";
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { Provider } from "react-redux";
@@ -18,15 +18,15 @@ import { Provider } from "react-redux";
 // version Doenet pins and Doenet's options, as the JS viewer's page has.
 import { MathJaxContext } from "@doenet/utils/mathjax";
 import { mathjaxConfig } from "@doenet/utils";
-import { PageViewer } from "../../../doenetml-prototype/src/viewer/page-viewer";
-import { createDoenetStore } from "../../../doenetml-prototype/src/state/store";
-import { defaultFlags } from "../../../doenetml-prototype/src/DoenetML";
-import { coreThunks } from "../../../doenetml-prototype/src/state/redux-slices/core/thunks";
-import { useAppSelector } from "../../../doenetml-prototype/src/state/hooks";
-import { numberFromSerializedAst } from "../../../doenetml-prototype/src/utils/math/math-expression-utils";
+import { PageViewer } from "../../../doenetml/src/viewer/page-viewer";
+import { createDoenetStore } from "../../../doenetml/src/state/store";
+import { defaultFlags } from "../../../doenetml/src/DoenetML";
+import { coreThunks } from "../../../doenetml/src/state/redux-slices/core/thunks";
+import { useAppSelector } from "../../../doenetml/src/state/hooks";
+import { numberFromSerializedAst } from "../../../doenetml/src/utils/math/math-expression-utils";
 import * as Comlink from "comlink";
 import type { Remote } from "comlink";
-import { doenetGlobalConfig } from "../../../doenetml-prototype/src/global-config";
+import { doenetGlobalConfig } from "../../../doenetml/src/global-config";
 import type { CellsSession } from "../../../doenetml-worker/src/cells/session";
 import { shareSpeechWorkerWithParent } from "./shared-speech";
 

@@ -4,7 +4,7 @@
 //   npm run build -w packages/standalone
 //   npm run build:rust-viewer      (the prototype's page for the Rust and
 //                                   cells cores, after building
-//                                   packages/doenetml-prototype)
+//                                   packages/doenetml)
 //   BENCH_MACHINE=<id> node src/bundle.mjs   (the run's bundle.json)
 // A set whose dist is not built is skipped with a warning.
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
@@ -19,7 +19,7 @@ const coreWorker = resolve(repoRoot, "packages/doenetml-worker/dist");
 const cellsWorker = resolve(repoRoot, "packages/doenetml-worker/dist-cells");
 const prototypeStandalone = resolve(
     repoRoot,
-    "packages/doenetml-prototype/dist-standalone",
+    "packages/doenetml/dist-standalone",
 );
 
 /** Files matched under a dist root; a `*` matches one hashed segment. */
@@ -123,7 +123,7 @@ const SETS = {
         ],
     ],
     // The prototype's build for embedding (`npm run build:standalone -w
-    // @doenet/doenetml-prototype`), as an embed loads it: the script and
+    // @doenet/doenetml`), as an embed loads it: the script and
     // the chunks it imports statically (not the editor's, nor the others
     // it loads on demand), its stylesheet and the cells worker it starts.
     "cells (prototype standalone)": () => [
