@@ -16,8 +16,8 @@ One unit is the price of 1,000 uncached input tokens. On the published price lis
 | Writing new context | 24% | 26% | 28% | 35% | 32% | 39% | 31% |
 | Output | 14% | 17% | 15% | 22% | 19% | 17% | 17% |
 | Median context, tokens | 255k | 246k | 252k | 251k | 222k | 256k | |
-| Commands that wait or poll | under 1% | 5% | 7% | 16% | 12% | 3% | 6% |
-| Commands that read or search files | under 1% | 15% | 15% | 15% | 10% | 36% | 15% |
+| Commands that wait or poll | 1% or less | 5% | 7% | 16% | 12% | 3% | 6% |
+| Commands that read or search files | 1% or less | 15% | 15% | 15% | 10% | 36% | 15% |
 
 Token counts are exact. The split by kind of command is an estimate.
 
@@ -44,7 +44,7 @@ Changes 1 to 5 all touch how the streams work, so they are the maintainer's choi
 - **Avoiding pauses.** I expected long pauses to be costly, because the cache expires after an hour. In these six sessions it never did. Results from the stream blocked on a prompt are still to come.
 - **Fresh sessions in place of long ones.** Replacing a 300k session pays only after some 30 to 50 calls, and it loses what the session has learned. It makes sense at a change of topic, not on a schedule.
 - **Compacting earlier.** Sessions compact near 366k. A limit around 230k to 250k might save the orchestrator 5% to 10%. For streams that read a lot it saves about nothing, and a 200k limit would cost C9 more.
-- **Faster builds, a build cache or running fewer tests.** These save time, not many tokens: test and build commands are about 7% to 15% of a stream's cost. The time is real, though: C9 spent 146 minutes in `cargo test`.
+- **Faster builds, or a build cache.** These save time, not many tokens. Test, lint and build commands are 11% to 20% of a stream's cost, but most of that is the call itself (re-reading and output), which a faster command doesn't change. Running fewer of them would save some. The time is real, though: C9 spent 146 minutes in `cargo test`.
 
 ## Not known
 
