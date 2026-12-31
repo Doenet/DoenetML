@@ -327,6 +327,32 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a slider with a label, bound to a formula, shows its value and writes back through it
+principle: INTERACTION-1.3
+doenetML: |
+    <number name="a">60</number>
+    <slider name="s" from="0" to="100" bindValueTo="100-$a"><label>b</label></slider>
+expect:
+    renders: { s: { value: 40 } }
+    references: [{ ref: $s, value: 40 }]
+steps:
+    - do: slide
+      name: s
+      to: 30
+      expect:
+          renders: { s: { value: 30 } }
+          references: [{ ref: $a, value: 70 }]
+expectedFailures:
+    cells:
+        ref: "#5927"
+        reason: "the label is taken into the value bound to"
+        fails:
+            - 'after the load: renders s'
+            - 'after the load: $s'
+            - 'after step 1 (slide): $a'
+```
+
+```yaml case
 name: a value typed in the input a slider is bound to stays as typed, and one entered in an input bound to the slider reaches both
 principle: INTERACTION-1.2
 doenetML: |

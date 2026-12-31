@@ -1908,6 +1908,45 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a repeat with two points in each iteration, its count following a value, gives a shape both, alone or beside other points
+doenetML: |
+    <mathInput name="mi" prefill="2"/>
+    <setup><repeatForSequence name="r" from="1" to="$mi" valueName="v"><point>($v,0)</point><point>($v,1)</point></repeatForSequence></setup>
+    <graph>
+      <polyline name="a" vertices="$r"/>
+      <polyline name="b" vertices="(2,5) $r (0,6)"/>
+      <polygon name="c" vertices="(2,5) $r (0,6)"/>
+    </graph>
+expect:
+    renders:
+        a: { vertices: [[1, 0], [1, 1], [2, 0], [2, 1]] }
+        b: { vertices: [[2, 5], [1, 0], [1, 1], [2, 0], [2, 1], [0, 6]] }
+        c: { vertices: [[2, 5], [1, 0], [1, 1], [2, 0], [2, 1], [0, 6]] }
+steps:
+    - do: typeMath
+      name: mi
+      value: "1"
+      expect:
+          renders:
+              a: { vertices: [[1, 0], [1, 1]] }
+              b: { vertices: [[2, 5], [1, 0], [1, 1], [0, 6]] }
+              c: { vertices: [[2, 5], [1, 0], [1, 1], [0, 6]] }
+expectedFailures:
+    cells:
+        ref: "#4852"
+        reason: "only a repeat with one point in each iteration is read as points when its count follows a value"
+        fails:
+            - 'after the load: renders a'
+            - 'after the load: renders b'
+            - 'after the load: renders c'
+            - 'after the load: unexpected error cells-arity-mismatch'
+            - 'after step 1 (typeMath): renders a'
+            - 'after step 1 (typeMath): renders b'
+            - 'after step 1 (typeMath): renders c'
+            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch'
+```
+
+```yaml case
 name: a polyline through points a repeat makes from a value, and a spreadsheet's cells, follow the value as a drag or an input changes it
 principle: [INTERACTION-1.2, VALUES-1.1]
 doenetML: |
