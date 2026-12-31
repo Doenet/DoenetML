@@ -89,6 +89,18 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 .iter()
                 .any(|n| crate::compile::name_read(n))
         });
+    // One value, by reference or written in it: typing into the cell changes
+    // that value, as an input bound to it does.
+    let value = match typed && place.is_none() {
+        true => ctx.sole_value_child()?,
+        false => None,
+    };
+    let value = match value {
+        Some(p) => {
+            crate::components::inputs::text_input::text_written_through(ctx, &mut wiring, p)?
+        }
+        None => None,
+    };
     let mut read_text = false;
     let (text, nodes) = if let Some(p) = place {
         (Wire::from(Source::reference(p)), Vec::new())
@@ -110,6 +122,8 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 (Wire::given_text(GivenId::Children(0), id), Vec::new())
             }
         }
+    } else if let Some(text) = value {
+        (text, content)
     } else if !content.is_empty() {
         let text = ctx
             .children_joined(&mut wiring)?

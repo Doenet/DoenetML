@@ -1936,8 +1936,12 @@ impl RequestEngine<'_> {
                         && !d.is_nan()
                         && !self.sym.engine.is_the_blank(Handle::from_value(d))
                         // A tuple, or arithmetic that gives one, is no
-                        // coordinate: refused (INTERACTION-1.6, #4857).
-                        && !self.sym.engine.gives_entries(Handle::from_value(d))
+                        // coordinate: refused (INTERACTION-1.6, #4857). A
+                        // `<math>5</math>` takes it, as any math.
+                        && (matches!(
+                            self.program.syms[s.index()].kind,
+                            SymKind::NumberAsWritten { .. }
+                        ) || !self.sym.engine.gives_entries(Handle::from_value(d)))
                     {
                         // A coordinate takes a math that is no number as a
                         // symbolic number (ADR 0139, #3441).

@@ -601,6 +601,34 @@ fn point_math(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<Option<Source>> {
         .map(|id| Source::Flow(Flow::MathHandle(id, crate::program::Post::None))))
 }
 
+/// The text of the value reference `p` names, which a text written to it
+/// changes, as an input bound to it (a spreadsheet's `<cell>$n</cell>`).
+/// None for a number or a math of a type not told here (a repeat's `$v`).
+pub(crate) fn text_written_through(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    p: RefId,
+) -> Result<Option<Wire>> {
+    use ComponentType::{Integer, Math, Number};
+    if matches!(ctx.ref_kind(p), Some(ValueKind::Number | ValueKind::Math))
+        && !matches!(
+            ctx.reference_type(p).ok().flatten(),
+            Some(Number | Integer | Math)
+        )
+    {
+        return Ok(None);
+    }
+    match lowered_text(ctx, p)? {
+        Some((spec, math, mut args)) => {
+            if let Some(first) = args.first_mut() {
+                *first = Arg::Own(wiring.hidden(math));
+            }
+            Ok(Some(Source::op(spec, args).into()))
+        }
+        None => bound_value(ctx, p).map(Some),
+    }
+}
+
 /// The input's value bound by reference `p` ([`bound`]): a number, an
 /// integer or a math named whole is bound by its text, as its `text`
 /// writes it, which an entry is read back into: as a number's content, or

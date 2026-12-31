@@ -10,8 +10,9 @@ use crate::sym::Shape;
 pub(crate) enum Numbers {
     /// Anything but an input (ADR 0141): the math may still be symbolic.
     Exact,
-    /// Nothing: no reference at all (`<math>2</math>`), a math the build
-    /// lowers whatever else.
+    /// No reference (`<math>2</math>`), or one alone, to a math of the same
+    /// kind (`<math>$m</math>`): a math the build lowers whatever else,
+    /// whose value is a number written in a math.
     Literal,
     /// A number, or a math of the same kind: a math the build lowers to a
     /// chain of numbers.
@@ -143,7 +144,13 @@ impl SourceReader<'_> {
             let row = rd.elem(t, e);
             let ty = row.component_type;
             match numbers {
-                Numbers::Literal => false,
+                Numbers::Literal => {
+                    names.len() == 1
+                        && mt.tokens().len() == 1
+                        && row.node != NodeId::NONE
+                        && d.str(row.node) == "math"
+                        && self.content_one_number(t, e, row.node, numbers, depth - 1)
+                }
                 // An input's value is the expression entered: a math, not a
                 // number.
                 Numbers::Exact => !ty.def().flags.worked,

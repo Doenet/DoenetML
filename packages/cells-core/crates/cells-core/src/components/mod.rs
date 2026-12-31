@@ -4187,7 +4187,9 @@ mod tests {
         // (#4976).
         // `case_text`: the text made in each option of a `<select>`, which the
         // text of the `<p>` or `<choice>` holding it reads.
-        const PLAN_CTX_METHODS: usize = 425;
+        // `sole_value_child`: a spreadsheet's cell of one value changes it
+        // when typed into (spreadsheet.reader-edits).
+        const PLAN_CTX_METHODS: usize = 426;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

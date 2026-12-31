@@ -197,6 +197,49 @@ impl<'a> PlanCtx<'_, 'a> {
         }
     }
 
+    /// The one child of the element that is a value named whole, a number, a
+    /// math, a text or a boolean, by a reference or an element written in
+    /// it, blanks around it aside: what a text typed into it changes. None
+    /// where it is hidden, or may be, or is an input.
+    pub(crate) fn sole_value_child(&mut self) -> Result<Option<RefId>> {
+        let d = self.p.rd.dast;
+        let children = self.elem().children.clone();
+        let mut shown = children
+            .iter()
+            .filter(|c| !matches!(c, Child::Text(s) if d.strings.get(*s).trim().is_empty()));
+        let (Some(child), None) = (shown.next(), shown.next()) else {
+            return Ok(None);
+        };
+        let p = match child {
+            Child::Text(_) => return Ok(None),
+            Child::Macro(id) => self.p.plan_ref_child(self.t, *id)?,
+            &Child::Elem(k) => {
+                let row = self.p.rd.own_row(self.t, k);
+                if !matches!(row.body, Body::Plain)
+                    || row.node != NodeId::NONE && d.attr_peek(row.node, "hide").is_some()
+                {
+                    return Ok(None);
+                }
+                self.p.ar.push_ref(RefPlan::made(
+                    0,
+                    vec![Step::Elem(k)],
+                    None,
+                    RefDisplay::Spelled("(a child)".into()),
+                ))
+            }
+        };
+        let value = matches!(
+            self.entry_kind(&ListEntry::Ref(p)),
+            Some(ValueKind::Number | ValueKind::Math | ValueKind::Text | ValueKind::Boolean)
+        );
+        let named = self.ref_prop_name(p).is_none()
+            && !self.names_hidden(p)
+            && self.bare_ref_hide(p).is_none()
+            && (self.ref_elem_type(p))
+                .is_some_and(|ty| !ty.is_input() && ty.default_prop().is_some());
+        Ok((value && named).then_some(p))
+    }
+
     /// The text of the element's children, as they are built, joined
     /// (ADR 0053, ADR 0075): a text piece as written, a reference's and an
     /// element child's value as `Join` writes it (a number as shown, a
