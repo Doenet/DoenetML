@@ -359,13 +359,6 @@ steps:
       name: l
       to: [[2, 0], [3, 1]]
       expect: { renders: { "i[1]": { coords: [2, 0] }, P: { coords: [2, 0] } } }
-expectedFailures:
-    cells:
-        ref: "#5459"
-        reason: "drawn as one a reader can drag"
-        fails:
-            - "after the load: renders i[1]: movable"
-            - "after the load: renders P: movable"
 ```
 
 ## What is in it

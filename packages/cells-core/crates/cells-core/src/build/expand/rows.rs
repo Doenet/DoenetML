@@ -1031,7 +1031,7 @@ impl<'c> Builder<'c> {
                         let (two, none) = (self.const_slot(2.0), self.missing_slot());
                         let magnitude = OpSpec::Vec(crate::program::VecOp::Magnitude);
                         self.op_source(magnitude, &[two, x, y, none, none])
-                    } else if let Some(v) = row.point_row_default(pi) {
+                    } else if let Some(v) = row.point_row_default(list_ty, pi) {
                         BuiltSource::Const(v)
                     } else if self.graphs && row.anchor_props().is_some_and(|at| at.contains(&pi)) {
                         // Of no component: at the origin (graph.anchor).
