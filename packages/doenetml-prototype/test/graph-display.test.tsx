@@ -9,10 +9,11 @@ import "../src/index";
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { Provider } from "react-redux";
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type * as JSG from "jsxgraph";
 import JXG from "jsxgraph";
 import { Graph } from "../src/renderers/doenet/graph";
+import { coreActions } from "../src/state/redux-slices/core";
 import {
     axisAttributes,
     displayOf,
@@ -275,6 +276,39 @@ describe("a graph's navigation", () => {
         expect(navButtons()).not.toBeNull();
         expect((board as any).attr.pan.enabled).toBe(true);
         expect((board as any).attr.zoom.wheel).toBe(true);
+    });
+});
+
+describe("a graph's bounds", () => {
+    const changes = (sent: { mock: { calls: any[][] } }) =>
+        sent.mock.calls.filter(
+            ([action]) => action.actionName === "changeBoundingBox",
+        );
+
+    test("are sent when the reader changes them, not when the core does", () => {
+        const sent = vi
+            .spyOn(coreActions, "dispatchAction")
+            .mockReturnValue({ type: "test/action" } as any);
+        try {
+            const board = drawGraph({});
+            // jsdom lays nothing out: give the board's box a size.
+            for (const side of ["clientWidth", "clientHeight"]) {
+                Object.defineProperty(board.containerObj, side, { value: 400 });
+            }
+            board.setBoundingBox([-10, 10, 10, -10]);
+            sent.mockClear();
+            redraw({ xMin: 0.5, yMax: 5 });
+            [0.5, 5, 10, -10].forEach((bound, i) =>
+                expect(board.getBoundingBox()[i]).toBeCloseTo(bound, 9),
+            );
+            expect(changes(sent)).toEqual([]);
+            act(() => {
+                board.zoomIn();
+            });
+            expect(changes(sent)).toHaveLength(1);
+        } finally {
+            sent.mockRestore();
+        }
     });
 });
 

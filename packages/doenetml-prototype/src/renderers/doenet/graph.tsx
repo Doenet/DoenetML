@@ -303,11 +303,12 @@ const GraphWithBoard: BasicComponent<GraphData> = ({ node, htmlId }) => {
         (!previousBoundingBox.current ||
             !arrayEq(boundingBox, previousBoundingBox.current))
     ) {
+        // Noted first: the board tells of any change of its bounds, and one the
+        // core made is no pan or zoom to send back to it.
+        previousBoundingBox.current = boundingBox;
         board.setBoundingBox(boundingBox);
         // seem to need to call fullUpdate to get the ticks correct
         board.fullUpdate();
-
-        previousBoundingBox.current = boundingBox;
     }
 
     const props = node.data.props;
