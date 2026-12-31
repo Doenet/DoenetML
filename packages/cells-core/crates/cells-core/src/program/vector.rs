@@ -4296,17 +4296,17 @@ fn bezier_control(first: bool, last: bool, uniform: bool, inp: &[f64]) -> [[f64;
     let next = (!last).then(|| [inp[5], inp[6]]);
     let at = |k: usize| [inp[k], inp[k + 1]];
     let neg = |v: [f64; 2]| [-v[0], -v[1]];
-    // One side alone, from the neighbor on either side, as the current
-    // core's `calculateControlVectorFromSpline`.
-    let one_sided = || super::spline_vector(tension, uniform, prev.or(next), p, None);
+    // One side alone, from the neighbor on that side
+    // (`curve.control-directions`, #5259), or at an end from the other.
+    let toward = |side: Option<[f64; 2]>| super::spline_vector(tension, uniform, side, p, None);
     match inp[7] {
         NONE => {
             let v = super::spline_vector(tension, uniform, prev, p, next);
             [v, neg(v)]
         }
         SYMMETRIC => [at(8), neg(at(8))],
-        PREVIOUS => [at(10), one_sided()],
-        NEXT => [one_sided(), at(12)],
+        PREVIOUS => [at(10), toward(next.or(prev))],
+        NEXT => [toward(prev.or(next)), at(12)],
         BOTH => [at(10), at(14)],
         _ => [[f64::NAN; 2]; 2],
     }

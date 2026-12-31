@@ -1573,12 +1573,6 @@ doenetML: |
     <p name="p">$c.controlVectors</p>
 expect:
     showsOf: [{ name: p, shows: "(7, 8), (-7, -8), (3, 1), (-3, -1), (4, 1), (0, 2)" }]
-expectedFailures:
-    cells:
-        ref: "#5277"
-        reason: "the vectors written alone are taken first"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -1672,12 +1666,6 @@ expect:
     showsOf:
         - { name: p, shows: "(-0.533, -0.533), (5, 3)" }
         - { name: q, shows: "(-1, 5), (-2.13, 0.533)" }
-expectedFailures:
-    cells:
-        ref: "#5259"
-        reason: "it is toward the previous point"
-        fails:
-            - "after the load: q shows"
 ```
 
 ```yaml case

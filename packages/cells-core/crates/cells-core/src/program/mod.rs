@@ -3906,12 +3906,13 @@ pub fn bezier_control_vectors(tension: f64, uniform: bool, pts: &[f64]) -> Vec<[
             let prev = (i > 0).then(|| at(i - 1));
             let next = (i + 1 < n).then(|| at(i + 1));
             let given = [[p[2], p[3]], [p[4], p[5]]];
-            // One side alone, from the neighbor on either side.
-            let one_sided = || spline_vector(tension, uniform, prev.or(next), at(i), None);
+            // One side alone, from the neighbor on that side, or at an end
+            // from the other.
+            let toward = |side| spline_vector(tension, uniform, side, at(i), None);
             match p[6] {
                 bezier_controls::BOTH => given,
-                bezier_controls::PREVIOUS => [given[0], one_sided()],
-                bezier_controls::NEXT => [one_sided(), given[1]],
+                bezier_controls::PREVIOUS => [given[0], toward(next.or(prev))],
+                bezier_controls::NEXT => [toward(prev.or(next)), given[1]],
                 _ => {
                     let v = spline_vector(tension, uniform, prev, at(i), next);
                     [v, [-v[0], -v[1]]]

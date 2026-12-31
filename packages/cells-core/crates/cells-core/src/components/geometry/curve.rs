@@ -868,7 +868,7 @@ fn given_controls(
     // Written as vectors, in text, as a `<vector>` or as a `<math>`, in
     // the order written: each symmetric.
     let mut written: Vec<Written> = Vec::new();
-    if controls_attrs.vectors.is_empty() {
+    if controls_attrs.vectors.is_empty() && controls_attrs.entries.is_empty() {
         if let Some(nodes) = controls_attrs.children.as_deref() {
             let (toks, _) = ctx.math_tokens(nodes)?;
             for v in vectors_in(&toks) {
@@ -877,7 +877,7 @@ fn given_controls(
         }
     } else {
         let member = |n: NodeId| controls_attrs.vectors.iter().find(|m| m.node == n);
-        let entry = |n: NodeId| controls_attrs.entries.iter().any(|m| m.node == n);
+        let entry = |n: NodeId| controls_attrs.entries.iter().find(|m| m.node == n);
         let mut run: Vec<NodeId> = Vec::new();
         let mut stray = false;
         // Siblings are numbered in the order written.
@@ -891,8 +891,9 @@ fn given_controls(
         kids.order();
         for n in kids.into_iter().map(Some).chain([None]) {
             let m = n.and_then(member);
-            if n.is_some_and(|n| m.is_none() && !entry(n)) {
-                run.push(n.expect("a node"));
+            let cv = n.and_then(entry);
+            if let (Some(n), None, None) = (n, m, cv) {
+                run.push(n);
                 continue;
             }
             if !run.is_empty() {
@@ -901,6 +902,10 @@ fn given_controls(
                     written.push((None, None, vec![vector(&v)?], None));
                 }
                 run.clear();
+            }
+            if let Some(cv) = cv {
+                written.push(control_vectors(ctx, cv)?);
+                continue;
             }
             let Some(m) = m else { continue };
             // A point does nothing, a warning at the controls, as the
@@ -933,21 +938,6 @@ fn given_controls(
                 Vec::new(),
             );
         }
-    }
-    for member in &controls_attrs.entries {
-        let cv = control_vectors_tag::Attrs::of(&member.record);
-        let mut vs = Vec::new();
-        if let Some(nodes) = cv.children.as_deref() {
-            let (toks, _) = ctx.math_tokens(nodes)?;
-            for v in vectors_in(&toks) {
-                vs.push(vector(&v)?);
-            }
-        }
-        for v in &cv.vectors {
-            vs.push(vector_element(ctx, &v.record)?);
-        }
-        let k = point_number(ctx, member.node, &cv.pointNumber)?;
-        written.push((k, cv.direction, vs, Some(cv.hide)));
     }
     let mut next = 0;
     for (k, direction, vs, hide) in written {
@@ -987,6 +977,23 @@ fn given_controls(
         }
     }
     Ok(out)
+}
+
+/// What the `<controlVectors>` `member` writes for its point.
+fn control_vectors(ctx: &mut PlanCtx<'_, '_>, member: &Member) -> Result<Written> {
+    let cv = control_vectors_tag::Attrs::of(&member.record);
+    let mut vs = Vec::new();
+    if let Some(nodes) = cv.children.as_deref() {
+        let (toks, _) = ctx.math_tokens(nodes)?;
+        for v in vectors_in(&toks) {
+            vs.push(vector(&v)?);
+        }
+    }
+    for v in &cv.vectors {
+        vs.push(vector_element(ctx, &v.record)?);
+    }
+    let k = point_number(ctx, member.node, &cv.pointNumber)?;
+    Ok((k, cv.direction, vs, Some(cv.hide)))
 }
 
 /// A `<vector>` in a `<controlVectors>` as its two coordinates: its
