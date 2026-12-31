@@ -288,6 +288,7 @@ impl Outlining<'_> {
                     // An item whose type the load can't read: a list of
                     // maths, with a warning suggesting `type` (LISTS-1.8).
                     if self.dast.attr_peek(node, "type").is_none()
+                        && !self.settled.pasted_lists.contains_key(&(t, e))
                         && let Some(at) = self.list_unreadable(t, e, &refs[k])
                     {
                         self.ar.warn(
@@ -809,6 +810,10 @@ impl Outlining<'_> {
     fn add_item_refs(&mut self, t: TemplateId, e: ElemId) {
         let d = self.dast;
         let node = self.outlined(t).elems[e.index()].node;
+        // Its one reference is made its item already (`list_of_a_group`).
+        if self.settled.pasted_lists.contains_key(&(t, e)) {
+            return;
+        }
         let mut elems = self.outlined(t).elems[e.index()]
             .children
             .iter()

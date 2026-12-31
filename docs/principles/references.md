@@ -6968,12 +6968,6 @@ expectedFailures:
         reason: "no error box in the case that isn't shown"
         fails:
             - "after the load: q shows"
-    cells:
-        ref: "#4730"
-        reason: "the error of a repeat made from a name after a pick is at the reference, an unknown reference, and doesn't quote the repeat"
-        fails:
-            - 'no error at "<repeat extend=\"$s2[2].hidden\"/>" quoting ["$s2[2].hidden","<repeat>"]'
-            - 'unexpected error doenet-w0104 at "$s2[2].hidden"'
 ```
 
 ```yaml case
@@ -7609,12 +7603,6 @@ expectedFailures:
             - 'after the load: q shows'
             - 'after the load: unexpected error doenet-e0066 at "<list name=\"l\" extend=\"$g\"/>"'
             - 'after the load: unexpected error doenet-e0066 at "<list name=\"m\" extend=\"$r[1]\"/>"'
-    cells:
-        ref: "#4747, #4586"
-        reason: "a list from a group of several, and one from an iteration of several, are refused"
-        fails:
-            - "after the load: q shows"
-            - 'after the load: unexpected error cells-ambiguous-iteration at "<list name=\"m\" extend=\"$r[1]\"/>"'
 ```
 
 ```yaml case

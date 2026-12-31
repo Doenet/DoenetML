@@ -127,3 +127,35 @@ fn a_copy_of_a_substitute_is_of_the_type_it_writes() {
     type_into(&mut doc, "i", "w");
     assert_eq!(text(&doc, "p"), "w+y+1|w+y+1|y + 1|w+y+1");
 }
+
+/// A list made from an iteration of several components, or holding a group
+/// or an iteration of several by one reference, is of that one item
+/// (LISTS-2.4, #4747).
+#[test]
+fn a_list_from_several_components_is_one_item() {
+    let src = r#"<group name="g"><math name="x">1</math><text>t</text></group><repeat name="r" for="1 2" valueName="v"><math>$v</math><text>a</text></repeat><mathInput name="i" bindValueTo="$g.x"/>
+        <p name="p"><list name="m" extend="$r[1]"/>|$m.numItems|<list copy="$r[2]"/>|<list>$r[2]</list></p>
+        <p name="q"><list name="l">$g</list>|$l.numItems|<list copy="$l"/>|$l[1].x</p>"#;
+    let mut doc = load(src).unwrap();
+    assert!(codes(src).is_empty());
+    assert_eq!(text(&doc, "p"), "1a|1|2a|2a");
+    assert_eq!(text(&doc, "q"), "1t|1|1t|1");
+    type_into(&mut doc, "i", "5");
+    assert_eq!(text(&doc, "q"), "5t|1|1t|5");
+}
+
+/// A repeat made from a property of what a pick holds is the error of a
+/// repeat made from what is no repeat, at the tag (REFERENCES-1.9, #4730);
+/// one made from a name the pick lacks is that name's.
+#[test]
+fn a_repeat_from_a_property_of_a_pick_is_one_error_at_the_tag() {
+    let option =
+        r#"<option><repeat name="r" for="1 2" valueName="v"><math>$v</math></repeat></option>"#;
+    let of = |name: &str| {
+        format!(
+            r#"<select name="s" numToSelect="2">{option}{option}</select><p><repeat extend="$s[2].{name}"/></p>"#
+        )
+    };
+    assert_eq!(codes(&of("hidden")), ["doenet-e0071"]);
+    assert_eq!(codes(&of("nope")), ["doenet-w0104"]);
+}

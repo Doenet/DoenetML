@@ -2980,16 +2980,18 @@ impl Outlining<'_> {
                     || node == NodeId::NONE
                     || d.kind(node) != NodeKind::Element
                     || d.str(node) != "list"
-                    || d.extend_attr_count(node) != 1
                 {
                     continue;
                 }
-                let Some(m) = d
-                    .attr(node, "extend")
-                    .and_then(|a| self.rd().single_macro(a))
-                else {
-                    continue;
+                // Its `extend` or `copy`, or the one reference it holds.
+                let m = match d.extend_attr_count(node) {
+                    0 => self.one_macro_held(d.children(node)),
+                    1 => d
+                        .attr(node, "extend")
+                        .and_then(|a| self.rd().single_macro(a)),
+                    _ => None,
                 };
+                let Some(m) = m else { continue };
                 let planned = self.ar.refs.len();
                 let made = Reader::new(d, &self.settled)
                     .plan_ref_naming(&mut self.ar, t, scope, m)
@@ -3003,9 +3005,25 @@ impl Outlining<'_> {
         }
     }
 
+    /// The one reference among `nodes`, with nothing else but white space.
+    fn one_macro_held(&self, nodes: &[NodeId]) -> Option<NodeId> {
+        let d = self.dast;
+        let mut held = nodes.iter().copied().filter(|&n| match d.kind(n) {
+            NodeKind::Text => !d.str(n).trim().is_empty(),
+            NodeKind::Other => false,
+            _ => true,
+        });
+        match (held.next(), held.next()) {
+            (Some(m), None) if d.kind(m) == NodeKind::Macro => Some(m),
+            _ => None,
+        }
+    }
+
     /// Whether element `e` of template `t` is a `<list>` written with no
     /// content whose `extend`, `copy` or `copyWithState` reference `p`
-    /// names a `<group>` of several: made the list holding that group,
+    /// names a `<group>` or an iteration of several, or one holding that
+    /// reference alone: made the list holding
+    /// that group, or one made from the iteration,
     /// one item (LISTS-2.5, #5160), as `<list><group>…</group></list>` is.
     fn list_of_a_group(&mut self, t: TemplateId, e: ElemId, p: RefId) -> bool {
         let d = self.dast;
@@ -3015,11 +3033,12 @@ impl Outlining<'_> {
         // an error there (COPIES-2.2).
         if el.cloned
             || d.attr_peek(node, "type").is_some()
-            || !d.children(node).iter().all(|&k| match d.kind(k) {
-                NodeKind::Text => d.str(k).trim().is_empty(),
-                NodeKind::Other => true,
-                _ => false,
-            })
+            || d.extend_attr_count(node) > 0
+                && !d.children(node).iter().all(|&k| match d.kind(k) {
+                    NodeKind::Text => d.str(k).trim().is_empty(),
+                    NodeKind::Other => true,
+                    _ => false,
+                })
         {
             return false;
         }
@@ -3027,13 +3046,25 @@ impl Outlining<'_> {
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return false;
         }
-        let Some((gt, ge)) = self.rd().static_target(&self.ar, t, p) else {
-            return false;
+        let ty = if let Some((gt, ge)) = self.rd().static_target(&self.ar, t, p) {
+            if self.outlined(gt).elems[ge.index()].cloned || !self.group_of_several(gt, ge) {
+                return false;
+            }
+            self.outlined(gt).elems[ge.index()].component_type
+        } else {
+            // An iteration of several is one item too (LISTS-2.4, #4747).
+            let Some(it) = self.one_iteration(t, p) else {
+                return false;
+            };
+            let held = |c: &&Child| match c {
+                Child::Text(s) => !self.dast.strings.get(*s).trim().is_empty(),
+                _ => true,
+            };
+            if self.outlined(it).children.iter().filter(held).count() < 2 {
+                return false;
+            }
+            Role::Group.ty()
         };
-        if self.outlined(gt).elems[ge.index()].cloned || !self.group_of_several(gt, ge) {
-            return false;
-        }
-        let ty = self.outlined(gt).elems[ge.index()].component_type;
         let x = self.add_synthetic(t, ty, StrId::NONE);
         {
             let row = &mut self.outlined_mut(t).elems[x.index()];

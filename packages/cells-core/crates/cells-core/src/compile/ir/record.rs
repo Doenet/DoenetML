@@ -1050,7 +1050,9 @@ impl Reader<'_> {
             ));
             // Before what is written in it (COPIES-1.9, #4767).
             match &mut record.children.content {
-                Content::List(pieces) => pieces.insert(0, ListPiece::Element(p)),
+                Content::List(pieces) if self.dast.extend_attr_count(node) > 0 => {
+                    pieces.insert(0, ListPiece::Element(p));
+                }
                 _ => {
                     record.children = Children {
                         content: Content::List(vec![ListPiece::Element(p)]),

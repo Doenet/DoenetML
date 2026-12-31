@@ -636,10 +636,28 @@ impl Outlining<'_> {
                             }
                         )
                 };
+                // A property of what a select's pick holds
+                // (`$s[2].hidden`): it names something, no repeat (#4730).
+                let of_a_pick = {
+                    let path = d.macro_path(m);
+                    path.len() == 2
+                        && d.macro_has_index(m)
+                        && matches!(
+                            self.rd().lookup(t, name_scope, path[0]),
+                            Ok(Some((hops, x))) if matches!(
+                                self.outlined(self.rd().template_up(t, hops)).elems[x.index()].body,
+                                Body::Choice(_)
+                            )
+                        )
+                        && self.outlined(t).elems[e.index()]
+                            .component_type
+                            .resolve_prop(d.strings.get(path[1]))
+                            .is_some()
+                };
                 Reader::new(d, &self.settled)
                     .plan_ref_naming(&mut self.ar, t, name_scope, m)
                     .map_err(|e| {
-                        if past_choice
+                        if (past_choice || of_a_pick)
                             && crate::compile::read::is_names_nothing(&e)
                             && !matches!(
                                 e,
