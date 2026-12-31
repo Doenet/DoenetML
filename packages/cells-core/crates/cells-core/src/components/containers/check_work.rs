@@ -21,6 +21,7 @@ pub(crate) struct Ports {
     pub(crate) num_submissions: Port,
     pub(crate) max_num_attempts: Port,
     pub(crate) suppress: Port,
+    pub(crate) show_correctness: Port,
 }
 
 /// A container's check-work wires.
@@ -32,6 +33,10 @@ pub(crate) struct Wired {
     pub(crate) suppress: Wire,
     pub(crate) create_button: Wire,
     pub(crate) credit_for_check_work: Wire,
+    /// Whether its button says how a submission did
+    /// (answer.show-correctness, #5846): its `showCorrectness`, kept for
+    /// the page only where it may have a button.
+    pub(crate) button_shows_correctness: Wire,
     /// `sectionWideCheckWork` when written as a literal (absent is false);
     /// None for a reference.
     pub(crate) literal: Option<bool>,
@@ -166,6 +171,7 @@ pub(crate) fn plan(
             suppress: under.map_or(Wire::constant(0.0), Wire::own),
             create_button: Wire::constant(0.0),
             credit_for_check_work,
+            button_shows_correctness: Wire::absent(),
             literal,
         };
     }
@@ -213,6 +219,11 @@ pub(crate) fn plan(
         suppress,
         create_button,
         credit_for_check_work,
+        button_shows_correctness: if literal == Some(false) {
+            Wire::absent()
+        } else {
+            Wire::own(ports.show_correctness)
+        },
         literal,
     }
 }
@@ -371,6 +382,7 @@ macro_rules! sectioning_scoring {
                 num_submissions: $at.numSubmissions,
                 max_num_attempts: $at.maxNumAttempts,
                 suppress: $at.suppressAnswerSubmitButtons,
+                show_correctness: $at.showCorrectness,
             },
             $attrs.sectionWideCheckWork.clone(),
             $attrs.maxNumAttempts.clone(),
@@ -452,6 +464,7 @@ macro_rules! scored_container {
                     // answer.color-correctness): its own, else its
                     // container's (INHERITANCE-1.5).
                     showCorrectness: by_planner { boolean },
+                    buttonShowsCorrectness: by_planner { private, rendered, boolean },
                     colorCorrectness: by_planner { boolean },
                     colorCorrectnessWritten: by_planner { private, boolean },
                     // What its check-work button says (answer.submit-label).
@@ -498,6 +511,7 @@ macro_rules! scored_container {
                         num_submissions: at.numSubmissions,
                         max_num_attempts: at.maxNumAttempts,
                         suppress: at.suppressAnswerSubmitButtons,
+                        show_correctness: at.showCorrectness,
                     },
                     attrs.sectionWideCheckWork,
                     attrs.maxNumAttempts,
@@ -533,6 +547,7 @@ let submit_label = crate::components::containers::section::submit_label_if_read(
                     suppressAnswerSubmitButtons: w.suppress,
                     createSubmitAllButton: w.create_button,
                     creditAchievedForCheckWork: w.credit_for_check_work,
+                    buttonShowsCorrectness: w.button_shows_correctness,
                 });
                 Ok(wiring)
             }

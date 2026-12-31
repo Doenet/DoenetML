@@ -79,7 +79,7 @@ const ARGS: Record<string, Record<string, Record<string, unknown>[]>> = {
         focusChanged: [{ focused: true }],
     },
     hint: { toggle: [{ open: true }], revealHint: [{}], closeHint: [{}] },
-    answer: { submitAnswer: [{}] },
+    answer: { submitAnswer: [{}, { ifChanged: true }] },
     triggerSet: { triggerActions: [{}] },
     video: {
         recordVideoReady: [{ duration: 60 }],
@@ -105,8 +105,16 @@ const ARGS: Record<string, Record<string, Record<string, unknown>[]>> = {
         closeSection: [{}],
         submitAllAnswers: [{}],
     },
-    aside: { revealSection: [{}], closeSection: [{}] },
-    proof: { revealSection: [{}], closeSection: [{}] },
+    aside: {
+        revealSection: [{}],
+        closeSection: [{}],
+        submitAllAnswers: [{}],
+    },
+    proof: {
+        revealSection: [{}],
+        closeSection: [{}],
+        submitAllAnswers: [{}],
+    },
     ray: {
         moveRay: [{ endpointcoords: [1, 1], throughcoords: [2, 3] }],
     },

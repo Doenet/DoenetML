@@ -1680,6 +1680,37 @@ describe("step 3 components", () => {
         });
     });
 
+    // A page sends Enter without knowing the verdict it shows is of what the
+    // input holds: an entry may still be on its way. So the core is asked.
+    it("submits an answer pressed again only once its response changed (answer.resubmit)", async () => {
+        const { send, changed } = await open(
+            `<answer maxNumAttempts="5"><mathInput name="mi"/><award><math>x</math></award></answer>`,
+        );
+        const submit = () =>
+            changed(
+                send("answer", "submitAnswer", { ifChanged: true }),
+                "answer",
+            );
+        // One with nothing in it is submitted, once.
+        expect(submit()).toMatchObject({ numSubmissions: 1 });
+        expect(submit()).toBeUndefined();
+        send("mathInput", "updateValue", { text: "y" });
+        expect(submit()).toMatchObject({ numSubmissions: 2 });
+        expect(submit()).toBeUndefined();
+        // Changed and changed back, it is submitted.
+        send("mathInput", "updateValue", { text: "z" });
+        send("mathInput", "updateValue", { text: "y" });
+        expect(submit()).toMatchObject({
+            numSubmissions: 3,
+            numAttemptsLeft: 2,
+        });
+        expect(submit()).toBeUndefined();
+        // A host's submission is one, changed or not.
+        expect(
+            changed(send("answer", "submitAnswer", {}), "answer"),
+        ).toMatchObject({ numSubmissions: 4 });
+    });
+
     it("presses a call action, which submits the answer it names", async () => {
         const { props, send, changed } = await open(`
 <answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer>

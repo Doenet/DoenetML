@@ -143,7 +143,16 @@ export function useSubmitWithPending(submit: () => unknown) {
         };
         Promise.resolve(submit()).then(done, done);
     }, [submit]);
-    return { pending, submitWithPending };
+    // Enter in an input: sent even while another is in flight, as what was
+    // entered may be new since; the worker submits nothing where it isn't.
+    const submitEntry = React.useCallback(() => {
+        if (inFlight.current) {
+            void submit();
+        } else {
+            submitWithPending();
+        }
+    }, [submit, submitWithPending]);
+    return { pending, submitWithPending, submitEntry };
 }
 
 /**
@@ -168,6 +177,7 @@ export function CheckWorkButton({
     numAttemptsLeft,
     creditByAttempt,
     pending,
+    coreChecksChanged = false,
     onSubmit,
 }: {
     /** The button's HTML id. */
@@ -183,6 +193,9 @@ export function CheckWorkButton({
     /** Said after the button when its credit falls by attempt. */
     creditByAttempt?: CreditByAttempt;
     pending: boolean;
+    /** Whether the worker submits nothing where nothing changed: then a press
+     * is sent whatever verdict shows, which may be of an entry before. */
+    coreChecksChanged?: boolean;
     onSubmit: () => void;
 }) {
     // The document's language, not the reader's: the button's resting label
@@ -261,8 +274,13 @@ export function CheckWorkButton({
           : null;
 
     // As `DoenetViewer`'s: the most credit left, then the attempts left,
-    // joined in one parenthesis.
-    const maxPercent = maxCreditPercent(creditByAttempt, creditAchieved);
+    // joined in one parenthesis. The first falls with an incorrect
+    // submission alone, so where correctness is hidden it would tell it
+    // (answer.color-correctness: only that a response was submitted), and
+    // isn't said; `DoenetViewer`'s says it.
+    const maxPercent = showCorrectness
+        ? maxCreditPercent(creditByAttempt, creditAchieved)
+        : null;
     const messages = [
         maxPercent === null
             ? null
@@ -282,7 +300,11 @@ export function CheckWorkButton({
                 tabIndex={buttonDisabled ? -1 : 0}
                 disabled={buttonDisabled}
                 aria-disabled={pending ? true : undefined}
-                onClick={state === "unvalidated" ? onSubmit : undefined}
+                onClick={
+                    coreChecksChanged || state === "unvalidated"
+                        ? onSubmit
+                        : undefined
+                }
             >
                 <span aria-hidden={true}>
                     {icon}

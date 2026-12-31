@@ -432,6 +432,69 @@ fn check_work_turned_off_takes_the_sections_button_away() {
     assert_eq!(button_after(&mut doc, &mut v, 0.0), Value::Bool(false));
 }
 
+/// Each container with a check-work button is sent whether it shows
+/// correctness, its own or the nearest around it, so the button of one that
+/// doesn't says a response was saved, not how it did
+/// (answer.show-correctness, #5846).
+#[test]
+fn a_containers_button_is_told_whether_correctness_is_shown() {
+    const A: &str = r#"<answer>x</answer>"#;
+    let shown = |source: &str, flags: DisplayFlags| {
+        let doc = load(source).unwrap();
+        let (v, root) = view(&doc, flags);
+        let sent = props(element(&root, &v, &doc, "s"));
+        assert!(sent.contains_key("showCorrectness"), "{source}: {sent:?}");
+        sent["showCorrectness"].clone()
+    };
+    for tag in [
+        "section", "problem", "aside", "proof", "p", "div", "span", "ol", "ul",
+    ] {
+        for (written, expected) in [
+            ("", true),
+            (r#" showCorrectness="false""#, false),
+            (r#" showCorrectness="true""#, true),
+        ] {
+            let source = format!(r#"<{tag} name="s" sectionWideCheckWork{written}>{A}</{tag}>"#);
+            assert_eq!(
+                shown(&source, DisplayFlags::default()),
+                Value::Bool(expected),
+                "{source}"
+            );
+        }
+        let around = format!(
+            r#"<section showCorrectness="false"><{tag} name="s" sectionWideCheckWork>{A}</{tag}></section>"#
+        );
+        assert_eq!(
+            shown(&around, DisplayFlags::default()),
+            Value::Bool(false),
+            "{around}"
+        );
+    }
+    assert_eq!(
+        shown(
+            &format!(
+                r#"<document name="s" documentWideCheckWork showCorrectness="false">{A}</document>"#
+            ),
+            DisplayFlags::default()
+        ),
+        Value::Bool(false)
+    );
+    // The host's flag hides it, whatever is written.
+    let hidden = DisplayFlags {
+        show_correctness: false,
+        ..DisplayFlags::default()
+    };
+    assert_eq!(
+        shown(
+            &format!(
+                r#"<section name="s" sectionWideCheckWork showCorrectness="true">{A}</section>"#
+            ),
+            hidden
+        ),
+        Value::Bool(false)
+    );
+}
+
 /// A spreadsheet's row written `fixed` fixes its cells (INHERITANCE-1.1).
 #[test]
 fn a_spreadsheets_fixed_row_fixes_its_cells() {

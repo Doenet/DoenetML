@@ -245,3 +245,24 @@ test("a field follows what is typed into another sharing its state, and a bound 
     // Only the focus: leaving the second, then entering and leaving the first.
     expect(sent).toEqual(["focusChanged", "focusChanged", "focusChanged"]);
 });
+
+test("Enter pressed again on a response already submitted uses no attempt, and an edit entered at once does (answer.resubmit)", async () => {
+    await open(
+        `<answer maxNumAttempts="4"><mathInput name="mi"/><award><math>x</math></award></answer>`,
+    );
+    const left = () =>
+        container.querySelector('[data-test="attempts-remaining"]')!
+            .textContent;
+    const enter = { type: "keystroke", command: "Enter" };
+    await act(async () => writeAndEnter("y"));
+    await settle();
+    expect(left()).toBe("(3 attempts remaining)");
+    await act(async () => keys([enter, enter]));
+    await settle();
+    expect(left()).toBe("(3 attempts remaining)");
+    // Typed and entered with no draw between: the page still shows the last
+    // verdict, but what was typed is a new response.
+    await act(async () => writeAndEnter("z"));
+    await settle();
+    expect(left()).toBe("(2 attempts remaining)");
+});

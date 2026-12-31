@@ -9795,13 +9795,6 @@ steps:
     - { do: typeMath, name: c, value: "2", expect: {} }
     - { do: submit, name: d, expect: { showsOf: [{ name: p, shows: "1" }], renders: { d: { checkWork: { state: submitted } } } } }
     - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: p, shows: "1" }], renders: { d: { checkWork: null }, a: { checkWork: { state: submitted } }, c: { checkWork: { state: submitted } } } } }
-expectedFailures:
-    cells:
-        ref: "#5846"
-        reason: "the document's button says Check Work, and correct once clicked"
-        fails:
-            - "after step 3 (setBoolean): renders d: checkWork.label"
-            - "after step 5 (submit): renders d: checkWork.state"
 ```
 
 ```yaml case

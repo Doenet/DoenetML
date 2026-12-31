@@ -252,6 +252,12 @@ function allows(t: CellsTable, c: number, prop: string): boolean {
     return cell === undefined || t.value(cell) !== 0;
 }
 
+/** Whether `c` has a prop `prop` and it is neither 0 nor missing. */
+function isTrue(t: CellsTable, c: number, prop: string): boolean {
+    const cell = t.cell(c, prop);
+    return cell !== undefined && t.value(cell) > 0;
+}
+
 /** A drag of a shape with one flag (a line's, a ray's, a circle's, a
  * curve's `draggable`, ADR 0070): nothing while the flag is false. */
 function draggable(resolver: Resolver): Resolver {
@@ -676,7 +682,17 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
         }),
     },
     answer: {
-        submitAnswer: (_t, c) => ({ kind: "submit", answer: c }),
+        // A reader's press (`ifChanged`) submits nothing while the answer is
+        // as it was submitted, when there is no button to press
+        // (answer.resubmit). Asked here, where actions come in order, not
+        // of what the page last drew: an entry still on its way is
+        // submitted, not lost. Without it, a host's, it always submits.
+        submitAnswer: (t, c, { ifChanged }) =>
+            ifChanged &&
+            isTrue(t, c, "justSubmitted") &&
+            isTrue(t, c, "numSubmissions")
+                ? { kind: "none" }
+                : { kind: "submit", answer: c },
     },
     solution: {
         revealSolution: (t, c) => ({
@@ -1316,6 +1332,8 @@ for (const type of [
 for (const type of [
     "document",
     "section",
+    "aside",
+    "proof",
     "p",
     "div",
     "span",

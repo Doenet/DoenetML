@@ -94,6 +94,7 @@ component! {
         // inputs (answer.show-correctness, answer.color-correctness): its
         // own, else its container's (INHERITANCE-1.5).
         showCorrectness: by_planner { boolean },
+        buttonShowsCorrectness: by_planner { private, rendered, boolean },
         colorCorrectness: by_planner { boolean },
         colorCorrectnessWritten: by_planner { private, boolean },
         // What its check-work button says (answer.submit-label).
@@ -346,6 +347,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             num_submissions: at.numSubmissions,
             max_num_attempts: at.maxNumAttempts,
             suppress: at.suppressAnswerSubmitButtons,
+            show_correctness: at.showCorrectness,
         },
         attrs.sectionWideCheckWork.clone(),
         attrs.maxNumAttempts.clone(),
@@ -444,6 +446,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         suppressAnswerSubmitButtons: check.suppress,
         createSubmitAllButton: check.create_button,
         creditAchievedForCheckWork: check.credit_for_check_work,
+        buttonShowsCorrectness: check.button_shows_correctness,
     });
     Ok(wiring)
 }
