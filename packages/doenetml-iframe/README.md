@@ -234,8 +234,11 @@ typed work survives the round trip with no user interaction.
   viewer still counts as visible (the `IntersectionObserver` rootMargin).
 - `parkDelayMs` (default 2000) — how long a viewer must stay off-screen
   before it may be parked (debounce against scroll flicker).
-- `flushTimeoutMs` (default 5000) — how long to wait for the pre-park state
-  flush to be acknowledged before parking anyway.
+- `flushTimeoutMs` (default 12000) — how long to wait for the pre-park state
+  flush to be acknowledged before parking anyway. Keep it above 10 seconds
+  if you don't always answer `SPLICE.getState`: until you do, a cells viewer
+  acknowledges only after waiting that long (see
+  [Reports wait for the answer](#reports-wait-for-the-answer)).
 - `maxConcurrentBoots` (default 2) — page-wide cap on how many windowed
   viewers may be booting their iframe realm at once (each boot parses the
   multi-MB standalone bundle and starts a core worker). Additional viewers

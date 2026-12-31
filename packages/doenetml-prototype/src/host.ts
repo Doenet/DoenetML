@@ -235,7 +235,8 @@ async function whenHostAnswered(instance: DoenetInstance): Promise<void> {
 
 /**
  * How long the reports are held for a host that doesn't answer
- * `SPLICE.getState` (#5943).
+ * `SPLICE.getState` (#5943). A flush is acknowledged only then, so what parks
+ * a viewer waits longer (`DEFAULT_FLUSH_TIMEOUT_MS` in the iframe wrapper).
  */
 export const GET_STATE_HOLD_MS = 10_000;
 

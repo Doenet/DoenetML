@@ -14,6 +14,7 @@ import { createDoenetStore } from "../src/state/store";
 import { terminateWorker } from "../src/state/instance";
 import { DoenetMLWithStore } from "../src/DoenetML";
 import { GET_STATE_HOLD_MS } from "../src/host";
+import { DEFAULT_FLUSH_TIMEOUT_MS } from "../../doenetml-iframe/src/viewer-lifecycle-manager";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -343,6 +344,13 @@ describe("saved work and a host slow to answer", () => {
         expect(acknowledged()).toBe(false);
         await pass(1000);
         expect(acknowledged()).toBe(true);
+    });
+
+    it("is not parked before it can acknowledge a flush", () => {
+        // A viewer scrolled away while its host says nothing.
+        expect(DEFAULT_FLUSH_TIMEOUT_MS).toBeGreaterThan(
+            GET_STATE_HOLD_MS + 1000,
+        );
     });
 
     it("holds nothing when the host isn't asked", async () => {
