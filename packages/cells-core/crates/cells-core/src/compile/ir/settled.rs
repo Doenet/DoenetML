@@ -412,6 +412,10 @@ pub(in crate::compile) struct Settled {
     /// of a repeat, or of a list made from one: the copy of the repeat it
     /// holds, its one piece, so it shares nothing with the repeat (#5896).
     pub(in crate::compile) pasted_lists: HashMap<(TemplateId, ElemId), ElemId>,
+    /// Each copy written with a `type` other than its source's, with the
+    /// source: read from that one's DoenetML as its own type (COPIES-1.8,
+    /// #4754).
+    pub(in crate::compile) retyped_copies: HashMap<(TemplateId, ElemId), ElemId>,
     /// The reference each list of [`Self::extend_as_content`] that a plain
     /// extend or copy makes reads, whose own `hide` it takes where it
     /// writes none (INHERITANCE-2.4).

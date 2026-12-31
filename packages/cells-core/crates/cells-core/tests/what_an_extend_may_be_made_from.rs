@@ -114,3 +114,16 @@ fn a_copy_of_a_list_is_of_the_type_it_writes() {
     let no = r#"<list name="b" type="boolean">true</list><list type="number" copy="$b"/>"#;
     assert_eq!(codes(no), ["doenet-e0065"]);
 }
+
+/// A copy of a substitute written with another type is its source's DoenetML
+/// read as that type, under what the copy writes (COPIES-1.8, #4754).
+#[test]
+fn a_copy_of_a_substitute_is_of_the_type_it_writes() {
+    let src = r#"<mathInput name="i" prefill="x"/><substitute name="s" match="x" replacement="y">$i+y+1</substitute><substitute name="t" type="text" match="x" replacement="y">x+1</substitute>
+        <p name="p"><substitute copy="$s" type="text"/>|<substitute name="c" copyWithState="$s" type="text" replacement="z"/>|<substitute copy="$t" type="math"/>|$c</p>"#;
+    let mut doc = load(src).unwrap();
+    assert!(codes(src).is_empty());
+    assert_eq!(text(&doc, "p"), "y+y+1|z+y+1|y + 1|z+y+1");
+    type_into(&mut doc, "i", "w");
+    assert_eq!(text(&doc, "p"), "w+y+1|w+y+1|y + 1|w+y+1");
+}

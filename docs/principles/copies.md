@@ -467,17 +467,6 @@ expectedFailures:
         fails:
             - "after the load: $c2 is"
             - "after the load: $c3 is"
-    cells:
-        ref: "#4754"
-        reason: "a copy of a substitute is refused (e0065)"
-        fails:
-            - "after the load: q shows"
-            - "after the load: $c1 is"
-            - "after the load: $c2 is"
-            - "after the load: $c3 is"
-            - 'after the load: unexpected error doenet-e0065 at "<substitute name=\"c1\" copy=\"$t\" type=\"math\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<substitute name=\"c2\" copy=\"$s\" type=\"text\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<substitute name=\"c3\" copy=\"$s\" type=\"text\" replacement=\"z\"/>"'
 ```
 
 ```yaml case

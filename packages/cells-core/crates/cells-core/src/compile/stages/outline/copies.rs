@@ -5421,6 +5421,58 @@ impl Outlining<'_> {
                 break;
             }
         }
+        self.retype_copies_of_substitutes();
+    }
+
+    /// Each `<substitute>` with no content that copies one of the other
+    /// `type`: its source's DoenetML read as its own type (COPIES-1.8,
+    /// #4754). Where the source is itself a copy or an extend, or holds
+    /// elements, or sits in another template, the copy stays refused.
+    fn retype_copies_of_substitutes(&mut self) {
+        let d = self.dast;
+        let (math, text) = ComponentType::substitutes();
+        let is_one = |ty: ComponentType| ty == math || ty == text;
+        let mut found = Vec::new();
+        for (ti, tpl) in self.settled.templates.iter().enumerate() {
+            for (ei, el) in tpl.elems.iter().enumerate() {
+                if !is_one(el.component_type)
+                    || el.node == NodeId::NONE
+                    || el.cloned
+                    || !el.copy.unlinked()
+                    || !d.children(el.node).is_empty()
+                {
+                    continue;
+                }
+                if let Some(m) = d
+                    .attr_peek(el.node, "extend")
+                    .and_then(|a| self.rd().single_macro(a))
+                {
+                    let (t, e) = (TemplateId::from_index(ti), ElemId::from_index(ei));
+                    found.push((t, e, el.name_scope, m));
+                }
+            }
+        }
+        for (t, e, scope, m) in found {
+            let Some((rt, r)) = self.whole_target(t, scope, m) else {
+                continue;
+            };
+            let of = &self.outlined(rt).elems[r.index()];
+            let ty = self.outlined(t).elems[e.index()].component_type;
+            if rt != t
+                || !is_one(of.component_type)
+                || of.component_type == ty
+                || of.node == NodeId::NONE
+                || of.cloned
+                || d.extend_attr_count(of.node) > 0
+                || (d.children(of.node).iter()).any(|&c| d.kind(c) == NodeKind::Element)
+            {
+                continue;
+            }
+            // Read here, its `copy` is no attribute left over.
+            d.attr(self.outlined(t).elems[e.index()].node, "extend");
+            self.settled.retyped_copies.insert((t, e), r);
+            self.expanded.insert((t, e));
+        }
     }
 
     /// Each `<sequence>` written to extend or copy another, the two of one

@@ -979,6 +979,22 @@ impl Reader<'_> {
         }
         self.one_value_commas(node, self.outlined(t).elems[e.index()].component_type)?;
         let mut record = self.parse_node_record(ar, t, scope, node, planned_as)?;
+        // A copy of one of another `type`: its source's DoenetML read as
+        // its own type, under what the copy writes (COPIES-1.8, #4754).
+        if let Some(&r) = self.settled().retyped_copies.get(&(t, e)) {
+            let Elem {
+                node, name_scope, ..
+            } = self.outlined(t).elems[r.index()];
+            let said = ar.warnings.len();
+            let of = self.parse_node_record(ar, t, name_scope, node, planned_as)?;
+            ar.warnings.truncate(said);
+            record.children = of.children;
+            for (own, of) in record.values.iter_mut().zip(of.values) {
+                if matches!(own, AttrValue::Absent) {
+                    *own = of;
+                }
+            }
+        }
         // A list of a repeat written as its `extend` or `copy` alone: the
         // reference is its content (names.md, #3015).
         if self.settled().extend_as_content.contains(&(t, e))
