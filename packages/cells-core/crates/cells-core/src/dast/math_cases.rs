@@ -82,7 +82,7 @@ impl Dast {
                     && ComponentType::from_tag(self.str(n)).is_some_and(|ty| {
                         matches!(ty.def().settle, Some(Settle::FromMathText(_)))
                             || PropType::Is(ty).is_number()
-                            || ty == ComponentType::Boolean
+                            || PropType::Is(ty).is_boolean()
                     })
             })
             .filter_map(|n| Some((n, self.cases_of_math(n)?)))
