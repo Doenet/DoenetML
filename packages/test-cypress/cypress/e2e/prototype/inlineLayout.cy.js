@@ -27,6 +27,21 @@ const FIELDS = [
     ["#a3", "#mi3 .mq-editable-field"],
 ];
 
+/**
+ * Wait for the fonts of what is drawn. A math field is set in Symbola,
+ * MathQuill's web font, which the browser fetches only when it lays out a
+ * field. Until it arrives, the field is laid out in a fallback font, shorter,
+ * and its center is elsewhere.
+ */
+function waitForFonts() {
+    cy.document().should((doc) => {
+        // Reading a size lays out the page, which starts the fetch of any
+        // font it now needs, so the status then counts it.
+        doc.body.getBoundingClientRect();
+        expect(doc.fonts.status, "the page's fonts").to.equal("loaded");
+    });
+}
+
 /** Load `SOURCE` in a viewer, at `fontSize` if given, and yield how far
  * each answer's check-work button's vertical center is from its field's. */
 function offsets(usePrototype, fontSize) {
@@ -43,6 +58,7 @@ function offsets(usePrototype, fontSize) {
             fontSize,
         );
     }
+    waitForFonts();
     return cy.document().then((doc) =>
         FIELDS.map(([answer, field]) => {
             const f = doc.querySelector(field);
