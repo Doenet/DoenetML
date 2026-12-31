@@ -2066,11 +2066,8 @@ impl Reader<'_> {
     ) -> Result<Vec<ListPiece>> {
         self.split_list_pieces(ar, t, scope, owner, nodes, &mut |ar, n| {
             // A math is one value (LISTS-1.7): one written with a comma
-            // outside brackets is several, which the list itself is
-            // written as.
-            if let Some(items) = self.literal_math_items(n) {
-                return Err(Error::MathListInList(items.join(", ")));
-            }
+            // outside brackets is its own error (`doenet-e0098`, at it),
+            // and a blank entry; the list shows the rest (#4280).
             // A group of one piece of text stands for it (LISTS-2.4,
             // #4443): `<group>[3,4]</group>` is the piece `[3,4]`.
             if let Some(text) = self.group_of_one_piece(n) {
@@ -2100,39 +2097,6 @@ impl Reader<'_> {
             [one] if !one.trim().is_empty() => Some(one.trim().to_string()),
             _ => None,
         }
-    }
-
-    /// The items of `<math>` element `n` when its content is literal text
-    /// that is a list, split at the commas outside any bracket pair
-    /// (`1,2,3` is three); none for anything else, one item included.
-    fn literal_math_items(&self, n: NodeId) -> Option<Vec<String>> {
-        let d = self.dast;
-        if d.str(n) != "math" || d.attrs(n).next().is_some() {
-            return None;
-        }
-        let mut text = String::new();
-        for &c in d.children(n) {
-            match d.kind(c) {
-                NodeKind::Text => text.push_str(d.str(c)),
-                _ if self.is_blank(c) => {}
-                _ => return None,
-            }
-        }
-        let (mut items, mut item, mut depth) = (Vec::new(), String::new(), 0i32);
-        for c in text.chars() {
-            match c {
-                '(' | '[' | '{' => depth += 1,
-                ')' | ']' | '}' => depth -= 1,
-                _ => {}
-            }
-            if c == ',' && depth <= 0 {
-                items.push(std::mem::take(&mut item).trim().to_string());
-            } else {
-                item.push(c);
-            }
-        }
-        items.push(item.trim().to_string());
-        (items.len() > 1 && items.iter().all(|i| !i.is_empty())).then_some(items)
     }
 
     /// A plan naming element child `n` of a list, which outlining made a

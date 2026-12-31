@@ -1359,7 +1359,7 @@ impl Error {
             NoResponse(_) => "doenet-e0101",
             SeveralResponses(_) => "doenet-e0102",
             TypeChainSeveral { .. } => "cells-type-several",
-            MathListInList(_) | MathCommas(_) => "doenet-e0098",
+            MathCommas(_) => "doenet-e0098",
             ListOfLists | CaseOfSeveral | IterationOfSeveral | RepeatOfLists(_)
             | CollectOfLists(..) | SelectOfLists(_) => "cells-list-of-lists",
             InputNotShown { .. } => "doenet-e0100",
