@@ -143,10 +143,10 @@ describe("Graph prefigure renderer slope and vector fields @group4", () => {
         expect(await warningCodes(doenetML)).toEqual([]);
     });
 
-    it("warns about a formula with a symbol that is not a variable, as for a curve", async () => {
+    it("draws nothing, with no warning, for a formula with a symbol that is not a variable", async () => {
         // Undefined everywhere, so the JSXGraph renderer draws nothing; renaming
-        // `t` to `x` must not make PreFigure draw the field of `x + x`. The
-        // formula translation rejects the free `x`, as it does in a curve.
+        // `t` to `x` must not make PreFigure draw the field of `x + x`. It has
+        // no value, so what draws the graph makes no difference to it (#5700).
         const doenetML = prefigureGraph(
             '<slopeField><function variables="t s">x + t</function></slopeField>',
         );
@@ -154,11 +154,7 @@ describe("Graph prefigure renderer slope and vector fields @group4", () => {
 
         expect(prefigureXML).not.toContain("<slope-field");
         expect(prefigureXML).not.toContain("<definition>");
-        const diagnostics = await getWarnings(doenetML);
-        expect(diagnostics.warnings.map((w) => w.code)).toEqual([
-            "doenet-w0170",
-        ]);
-        expect(diagnostics.warnings[0].message).toContain("'x'");
+        expect(await warningCodes(doenetML)).toEqual([]);
     });
 
     it("draws nothing for a hidden field", async () => {

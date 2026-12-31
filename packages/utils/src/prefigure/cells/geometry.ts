@@ -421,10 +421,23 @@ function functionBounds(
 const functionCurve: CellsAdapter = (el, { graph }) => {
     const p = el.data.props;
     const { parMin, parMax } = functionBounds(p.fDefinitions, graph, false);
+    // The view sends none for a function with no formula yet; the JS core
+    // gives a blank one, which has no value to draw.
+    const sent = viewDefinitions(p.fDefinitions);
+    const fDefinitions =
+        sent.length > 0
+            ? sent
+            : [
+                  {
+                      functionType: "formula",
+                      formula: "\uff3f",
+                      variables: ["x"],
+                  },
+              ];
     return descendant(el, "curve", {
         ...labelAndStyle(el),
         curveType: "function",
-        fDefinitions: viewDefinitions(p.fDefinitions),
+        fDefinitions,
         parMin,
         parMax,
         flipFunction: false,

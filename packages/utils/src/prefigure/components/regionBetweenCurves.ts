@@ -1,5 +1,6 @@
-import { asFiniteNumber, escapeXml, pushWarning } from "../common";
+import { asFiniteNumber, emptyGroup, escapeXml, pushWarning } from "../common";
 import {
+    formulaHasNoValue,
     parseFormulaDefinition,
     rewriteExpressionVariable,
 } from "../formulaUtils";
@@ -68,6 +69,15 @@ export function convertRegionBetweenCurvesToPrefigure({
             position: warningPosition,
         });
         return null;
+    }
+
+    // No graph fills a region beside a function with no value (#5700).
+    if (
+        fDefinitions
+            .slice(0, 2)
+            .some((definition) => formulaHasNoValue(definition, "x"))
+    ) {
+        return emptyGroup(handle);
     }
 
     // A formula PreFigure cannot evaluate warns from inside

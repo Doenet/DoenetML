@@ -345,16 +345,23 @@ fn a_formula_prefigure_cannot_evaluate_is_a_warning_at_what_draws_it() {
             .collect()
     };
     let got = w0170(
-        r#"<graph renderer="prefigure" decorative><function name="f">x^2 + a</function><curve name="c"><function>gcd(x, 2)</function></curve><regionBetweenCurves name="r"><function>x</function><function>x + b</function></regionBetweenCurves><slopeField name="s"><function variables="x y">x*y + c</function></slopeField><function name="g">sin(x)^2 + arcsec(x) + log(x, 2)</function></graph>"#,
+        r#"<graph renderer="prefigure" decorative><function name="f">x^2 + sign(x)</function><curve name="c"><function>gcd(x, 2)</function></curve><regionBetweenCurves name="r"><function>x</function><function>x + gcd(x, 3)</function></regionBetweenCurves><slopeField name="s"><function variables="x y">x*y + sign(y)</function></slopeField><function name="g">sin(x)^2 + arcsec(x) + log(x, 2)</function></graph>"#,
     );
     assert_eq!(
         got,
         [
-            "<function> (f): the PreFigure renderer cannot evaluate 'a' in this formula; formula not drawn.",
+            "<function> (f): the PreFigure renderer cannot evaluate 'sign' in this formula; formula not drawn.",
             "<curve> (c): the PreFigure renderer cannot evaluate 'gcd' in this formula; formula not drawn.",
-            "<regionBetweenCurves> (r): the PreFigure renderer cannot evaluate 'b' in this formula; formula not drawn.",
-            "<slopeField> (s): the PreFigure renderer cannot evaluate 'c' in this formula; formula not drawn.",
+            "<regionBetweenCurves> (r): the PreFigure renderer cannot evaluate 'gcd' in this formula; formula not drawn.",
+            "<slopeField> (s): the PreFigure renderer cannot evaluate 'sign' in this formula; formula not drawn.",
         ]
     );
-    assert!(w0170(r#"<graph decorative><function>x^2 + a</function></graph>"#).is_empty());
+    assert!(w0170(r#"<graph decorative><function>sign(x)</function></graph>"#).is_empty());
+    // One with another symbol has no value, so no graph draws it (#5700).
+    assert!(
+        w0170(
+            r#"<graph renderer="prefigure" decorative><function>x^2 + a</function><curve><function>sign(k x)</function></curve><regionBetweenCurves><function>sign(x)</function><function>x + b</function></regionBetweenCurves><slopeField><function variables="x y">x*y + c</function></slopeField><vectorField>(sign(x), k)</vectorField></graph>"#
+        )
+        .is_empty()
+    );
 }

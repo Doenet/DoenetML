@@ -10,6 +10,7 @@ import { snapNumber } from "../chart/scale";
 import { wholePixelThickness, wholePixelThicknessAttributes } from "../style";
 import {
     astToPythonExpression,
+    formulaHasNoValue,
     astToVariableName,
     rewriteExpressionVariables,
 } from "../formulaUtils";
@@ -421,7 +422,8 @@ function fieldStyleAttributes({
  *
  * A field with no usable function draws nothing in the JSXGraph renderer, and
  * whether the function has the wrong number of outputs is already warned about
- * by the component itself.
+ * by the component itself. Nor is there a mark of a formula with no value, such
+ * as `k x` where `k` is no variable (#5700).
  */
 function usableDefinitions(
     sv: PrefigureStateValues,
@@ -433,7 +435,12 @@ function usableDefinitions(
     const definitions = sv.fDefinitions as CurveFunctionDefinition[];
     if (
         definitions.length !== numOutputs ||
-        definitions.some((d) => !d || typeof d !== "object")
+        definitions.some(
+            (d) =>
+                !d ||
+                typeof d !== "object" ||
+                formulaHasNoValue({ ...d, formula: selectedOutputAst(d) }, "x"),
+        )
     ) {
         return null;
     }
@@ -499,9 +506,7 @@ export function convertSlopeFieldToPrefigure({
 
     if (!anyDefined) {
         // The JSXGraph renderer draws no mark either, for a function such as
-        // sqrt(-1 - x^2) that has no real value anywhere. (A formula with a
-        // symbol that is not one of its variables never gets here: the
-        // translation rejects it.)
+        // sqrt(-1 - x^2) that has no real value anywhere.
         return emptyGroup(handle);
     }
 

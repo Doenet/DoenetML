@@ -3,6 +3,7 @@ import { find_effective_domains_piecewise_children } from "../../components/doma
 import { emptyGroup, escapeXml, pushWarning } from "../common";
 import {
     astToVariableName,
+    formulaHasNoValue,
     parseFormulaDefinition,
     rewriteExpressionVariable,
     type ParsedFormulaDefinition,
@@ -28,6 +29,8 @@ interface ParsedFormulaPiece {
 interface ParsedFormulaPiecesResult {
     sourceType: string;
     hasOpenEndpoints: boolean;
+    /** Set when there is no piece as each has no value (`formulaHasNoValue`). */
+    hasNoValue?: boolean;
     pieces: ParsedFormulaPiece[];
 }
 
@@ -936,9 +939,15 @@ function parsedFormulaPiecesFromDefinition({
 
     const pieces: ParsedFormulaPiece[] = [];
     let hasOpenEndpoints = false;
+    let hasNoValue = false;
 
     for (let i = 0; i < childDefinitions.length; i += 1) {
         const childDefinition = childDefinitions[i] as CurveFunctionDefinition;
+        // A piece with no value is drawn by no graph (#5700).
+        if (formulaHasNoValue(childDefinition, fallbackVariableName)) {
+            hasNoValue = true;
+            continue;
+        }
         const childPiecesResult = parsedFormulaPiecesFromDefinition({
             definition: childDefinition,
             fallbackVariableName,
@@ -1023,6 +1032,7 @@ function parsedFormulaPiecesFromDefinition({
     return {
         sourceType: "piecewise",
         hasOpenEndpoints,
+        hasNoValue: hasNoValue && pieces.length === 0,
         pieces,
     };
 }
@@ -1172,7 +1182,7 @@ function convertFunctionCurve({
     // A written range past the function's domain stops at its ends
     // (`curve.function-domain`).
     const curveBounds = boundsWithinDomain(parameterBounds, definition);
-    if (!curveBounds) {
+    if (!curveBounds || formulaHasNoValue(definition, "x")) {
         return emptyGroup(handle);
     }
 
@@ -1185,6 +1195,9 @@ function convertFunctionCurve({
         warningPosition,
         pieceRole: "function",
     });
+    if (result?.hasNoValue) {
+        return emptyGroup(handle);
+    }
 
     if (
         !validatePiecesResult(
@@ -1242,6 +1255,13 @@ function convertParametricCurve({
     if (!curveBounds) {
         return null;
     }
+    if (
+        [xDefinition, yDefinition].some((definition) =>
+            formulaHasNoValue(definition, "t"),
+        )
+    ) {
+        return emptyGroup(handle);
+    }
 
     const xPiecesResult = parsedFormulaPiecesFromDefinition({
         definition: xDefinition,
@@ -1262,6 +1282,9 @@ function convertParametricCurve({
         warningPosition,
         pieceRole: "y",
     });
+    if (xPiecesResult?.hasNoValue || yPiecesResult?.hasNoValue) {
+        return emptyGroup(handle);
+    }
 
     if (
         !validatePiecesResult(

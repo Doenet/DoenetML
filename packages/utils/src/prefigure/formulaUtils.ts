@@ -551,6 +551,45 @@ export function astToVariableName(ast: unknown): string | null {
     return name === null ? null : pythonIdentifier(name);
 }
 
+/**
+ * Whether a formula has no value whatever its variables are, for a symbol in
+ * it that is none of `allowedSymbols` (as `astToVariableName` writes them) and
+ * no constant, or for a blank. No graph draws such a formula, so it isn't
+ * PreFigure that can't evaluate it, and there is no warning to give (#5700).
+ *
+ * The name of an applied function is not such a symbol: one PreFigure
+ * doesn't have, such as `sign`, may have a value. Nor is `i`, the imaginary
+ * unit.
+ */
+export function hasUnknownSymbol(
+    ast: unknown,
+    allowedSymbols: ReadonlySet<string>,
+): boolean {
+    if (ast === "\uff3f") {
+        return true;
+    }
+    const name = symbolName(ast);
+    if (name !== null) {
+        return (
+            !PYTHON_CONSTANTS.has(name) &&
+            name !== "i" &&
+            !allowedSymbols.has(pythonIdentifier(name))
+        );
+    }
+    if (!Array.isArray(ast)) {
+        return false;
+    }
+    let operands = ast.slice(1);
+    if (ast[0] === "apply") {
+        // `sin^2(x)` and `log_b(x)` have an operand beside the name.
+        const [fn, ...args] = operands;
+        operands = Array.isArray(fn) ? [...fn.slice(2), ...args] : args;
+    }
+    return operands.some((operand) =>
+        hasUnknownSymbol(operand, allowedSymbols),
+    );
+}
+
 function escapeRegex(value: string): string {
     return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -628,6 +667,43 @@ export function rewriteExpressionVariables({
     );
 }
 
+/** The variable of a formula definition, and every symbol it may use. */
+function definitionSymbols(
+    definition: CurveFunctionDefinition,
+    fallbackVariableName: string,
+): { variableName: string; allowedSymbols: Set<string> } {
+    const variables = Array.isArray(definition.variables)
+        ? definition.variables
+        : [];
+    const variableNames = variables.map(astToVariableName);
+    const variableName = variableNames[0] || fallbackVariableName;
+    return {
+        variableName,
+        allowedSymbols: new Set([
+            variableName,
+            ...variableNames.filter((name): name is string => name !== null),
+        ]),
+    };
+}
+
+/**
+ * Whether a definition is a formula with no value (`hasUnknownSymbol`), which
+ * no graph draws. Takes what `parseFormulaDefinition` does.
+ */
+export function formulaHasNoValue(
+    definition: unknown,
+    fallbackVariableName: string,
+): boolean {
+    const def = definition as CurveFunctionDefinition | null | undefined;
+    return (
+        def?.functionType === "formula" &&
+        hasUnknownSymbol(
+            def.formula,
+            definitionSymbols(def, fallbackVariableName).allowedSymbols,
+        )
+    );
+}
+
 /**
  * Parse a simple formula-based curve function definition.
  * Extracts the expression and variable name; returns null if the value is
@@ -660,13 +736,10 @@ export function parseFormulaDefinition(
         return null;
     }
 
-    const variables = Array.isArray(def.variables) ? def.variables : [];
-    const variableNames = variables.map(astToVariableName);
-    const variableName = variableNames[0] || fallbackVariableName;
-    const allowedSymbols = new Set([
-        variableName,
-        ...variableNames.filter((name): name is string => name !== null),
-    ]);
+    const { variableName, allowedSymbols } = definitionSymbols(
+        def,
+        fallbackVariableName,
+    );
 
     const result = astToPythonExpression(def.formula, allowedSymbols);
     if (result.unsupportedFeature !== undefined) {

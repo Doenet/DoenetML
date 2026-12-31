@@ -6450,23 +6450,6 @@ doenetML: |
     </graph>
 expect:
     renders: { g: { kind: prefigure, draws: [{ kind: point }] } }
-expectedFailures:
-    js:
-        ref: "#5700"
-        reason: "a warning at each"
-        fails:
-            - 'after the load: unexpected warning doenet-w0170 at "<slopeField>k x</slopeField>"'
-            - 'after the load: unexpected warning doenet-w0170 at "<slopeField><function variables=\"t s\">x + t</function></slopeField>"'
-            - 'after the load: unexpected warning doenet-w0170 at "<curve><function>k x</function></curve>"'
-            - 'after the load: unexpected warning doenet-w0170 at "<function>k x</function>"'
-    cells:
-        ref: "#5700"
-        reason: "a warning at each"
-        fails:
-            - 'after the load: unexpected warning doenet-w0170 at "<slopeField>k x</slopeField>"'
-            - 'after the load: unexpected warning doenet-w0170 at "<slopeField><function variables=\"t s\">x + t</function></slopeField>"'
-            - 'after the load: unexpected warning doenet-w0170 at "<curve><function>k x</function></curve>"'
-            - 'after the load: unexpected warning doenet-w0170 at "<function>k x</function>"'
 ```
 
 ```yaml case

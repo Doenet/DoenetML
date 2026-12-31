@@ -3,6 +3,7 @@ import me from "math-expressions";
 import {
     astToPythonExpression,
     astToVariableName,
+    formulaHasNoValue,
     parseFormulaDefinition,
 } from "../../utils/prefigure/formulaUtils";
 import { textToAst } from "../../utils/math";
@@ -336,6 +337,33 @@ describe("PreFigure formula translation @group4", () => {
         expect(astToVariableName("lambda")).eq("lambda_");
         expect(astToVariableName("theta")).eq("theta");
     });
+
+    it(
+        "tells a formula with no value from one PreFigure cannot evaluate",
+        { tags: ["internal"] },
+        () => {
+            const noValue = (text: string) =>
+                formulaHasNoValue(
+                    {
+                        functionType: "formula",
+                        formula: me.fromText(text).tree,
+                        variables: ["x"],
+                    },
+                    "x",
+                );
+            for (const text of ["k x", "sin(k)", "sin^k(x)", "sign(x) + k_1"]) {
+                expect(noValue(text), text).eq(true);
+            }
+            for (const text of [
+                "sign(x)",
+                "pi x + e",
+                "log_2(x)",
+                "sin^2(x)",
+            ]) {
+                expect(noValue(text), text).eq(false);
+            }
+        },
+    );
 
     it(
         "parseFormulaDefinition warns about a formula it cannot translate",

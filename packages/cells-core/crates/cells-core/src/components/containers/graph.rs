@@ -962,6 +962,13 @@ fn prefigure_warnings(ctx: &mut PlanCtx<'_, '_>) {
         let field = matches!(tag, "slopeField" | "vectorField");
         let functions = &functions[..functions.len().min(if field { 1 } else { 2 })];
         let several = field || (tag == "curve" && functions.len() == 2);
+        // One with no value is drawn by no graph (#5700).
+        if functions
+            .iter()
+            .any(|(text, attrs)| formula_has_no_value(text.as_deref(), attrs, several))
+        {
+            continue;
+        }
         for (text, attrs) in functions {
             let Some(feature) = formula_feature(text.as_deref(), attrs, several, field) else {
                 continue;
@@ -1006,25 +1013,34 @@ fn formula_feature(
     several: bool,
     field: bool,
 ) -> Option<String> {
-    if attrs[2..].iter().any(Option::is_some) {
-        return None;
-    }
-    let text = text?;
-    if text.trim().is_empty() {
-        return None;
-    }
+    let text = formula_text(text, attrs)?;
+    let allowed = formula_symbols(attrs, several);
+    super::prefigure_formula::unsupported_feature(text, allowed.as_deref(), field)
+}
+
+/// The formula of a `<function>` that is given by one written as text.
+fn formula_text<'a>(text: Option<&'a str>, attrs: &[Option<String>]) -> Option<&'a str> {
+    text.filter(|t| !t.trim().is_empty() && attrs[2..].iter().all(Option::is_none))
+}
+
+/// The symbols a function's formula may use: its variables, those written,
+/// else `x`; any, when `several` and none are written.
+fn formula_symbols(attrs: &[Option<String>], several: bool) -> Option<Vec<String>> {
     let written = attrs[0].as_ref().or(attrs[1].as_ref()).map(|v| {
         v.split(|c: char| c.is_whitespace() || c == ',')
             .filter(|s| !s.is_empty())
             .map(str::to_string)
             .collect::<Vec<_>>()
     });
-    let allowed = match written {
-        Some(vs) => Some(vs),
-        None if several => None,
-        None => Some(vec!["x".to_string()]),
-    };
-    super::prefigure_formula::unsupported_feature(text, allowed.as_deref(), field)
+    written.or_else(|| (!several).then(|| vec!["x".to_string()]))
+}
+
+/// Whether a function's formula has no value for a symbol that is none of
+/// its variables ([`super::prefigure_formula::has_no_value`]).
+fn formula_has_no_value(text: Option<&str>, attrs: &[Option<String>], several: bool) -> bool {
+    formula_text(text, attrs)
+        .zip(formula_symbols(attrs, several))
+        .is_some_and(|(text, allowed)| super::prefigure_formula::has_no_value(text, &allowed))
 }
 
 /// PreFigure's warnings about the annotations it walks, those of the
