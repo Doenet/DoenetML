@@ -1174,33 +1174,43 @@ fn vector_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
 }
 
 /// The contracts of the graph types, by tag.
-pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
-    let with = |props: fn(&mut Reader<'_>, CompIdx) -> Props| Contract {
-        props: Some(props),
-        ..Contract::default()
-    };
-    let bare_with = |props: fn(&mut Reader<'_>, CompIdx) -> Props| Contract {
-        props: Some(props),
-        no_children: true,
-        ..Contract::default()
-    };
-    let curve = || Contract {
-        name_of: Some(curve_name),
-        props: Some(curve_props),
-        no_children: true,
-        ..Contract::default()
-    };
-    let line = |props: fn(&mut Reader<'_>, CompIdx) -> Props| Contract {
-        name: Some("line"),
-        props: Some(props),
-        ..Contract::default()
-    };
-    let point_named = |props: fn(&mut Reader<'_>, CompIdx) -> Props| Contract {
-        name: Some("point"),
-        props: Some(props),
-        ..Contract::default()
-    };
-    vec![
+pub(crate) fn contracts() -> &'static [(&'static str, Contract)] {
+    const fn with(props: fn(&mut Reader<'_>, CompIdx) -> Props) -> Contract {
+        Contract {
+            props: Some(props),
+            ..Contract::PLAIN
+        }
+    }
+    const fn bare_with(props: fn(&mut Reader<'_>, CompIdx) -> Props) -> Contract {
+        Contract {
+            props: Some(props),
+            no_children: true,
+            ..Contract::PLAIN
+        }
+    }
+    const fn curve() -> Contract {
+        Contract {
+            name_of: Some(curve_name),
+            props: Some(curve_props),
+            no_children: true,
+            ..Contract::PLAIN
+        }
+    }
+    const fn line(props: fn(&mut Reader<'_>, CompIdx) -> Props) -> Contract {
+        Contract {
+            name: Some("line"),
+            props: Some(props),
+            ..Contract::PLAIN
+        }
+    }
+    const fn point_named(props: fn(&mut Reader<'_>, CompIdx) -> Props) -> Contract {
+        Contract {
+            name: Some("point"),
+            props: Some(props),
+            ..Contract::PLAIN
+        }
+    }
+    static ALL: &[(&str, Contract)] = &[
         (
             "graph",
             Contract {
@@ -1237,7 +1247,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     }
                     out
                 }),
-                ..Contract::default()
+                ..Contract::PLAIN
             },
         ),
         ("point", with(point_props)),
@@ -1352,7 +1362,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     }
                 }),
                 no_children: true,
-                ..Contract::default()
+                ..Contract::PLAIN
             },
         ),
         ("piecewiseFunction", curve()),
@@ -1362,7 +1372,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                 name_of: Some(curve_name),
                 props: Some(plane_curve_props),
                 no_children: true,
-                ..Contract::default()
+                ..Contract::PLAIN
             },
         ),
         (
@@ -1383,7 +1393,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     out
                 }),
                 no_children: true,
-                ..Contract::default()
+                ..Contract::PLAIN
             },
         ),
         (
@@ -1422,7 +1432,8 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                 flagged_point(r, c, open)
             }),
         ),
-    ]
+    ];
+    ALL
 }
 
 /// How a graph is laid out and drawn (#3345), as the bridge's

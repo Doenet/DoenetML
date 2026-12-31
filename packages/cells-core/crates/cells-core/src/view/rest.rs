@@ -962,32 +962,38 @@ fn ref_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
 }
 
 /// The contracts of the rest of the types, by tag.
-pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
-    let with = |props: fn(&mut Reader<'_>, CompIdx) -> Props| Contract {
-        props: Some(props),
-        ..Contract::default()
-    };
-    let bare_with = |props: fn(&mut Reader<'_>, CompIdx) -> Props| Contract {
-        props: Some(props),
-        no_children: true,
-        ..Contract::default()
-    };
+pub(crate) fn contracts() -> &'static [(&'static str, Contract)] {
+    const fn with(props: fn(&mut Reader<'_>, CompIdx) -> Props) -> Contract {
+        Contract {
+            props: Some(props),
+            ..Contract::PLAIN
+        }
+    }
+    const fn bare_with(props: fn(&mut Reader<'_>, CompIdx) -> Props) -> Contract {
+        Contract {
+            props: Some(props),
+            no_children: true,
+            ..Contract::PLAIN
+        }
+    }
     // A chemistry component drawn as math: the LaTeX its `latex` prop
     // holds, which the core makes.
-    let chemistry = || Contract {
-        name: Some("math"),
-        props: Some(|r, c| {
-            props([
-                ("latex", r.text(c, "latex").into()),
-                // As written where it takes one (an electron
-                // configuration's, #2866), else inline.
-                ("renderMode", super::math::render_mode(r, c).into()),
-            ])
-        }),
-        no_children: true,
-        ..Contract::default()
-    };
-    vec![
+    const fn chemistry() -> Contract {
+        Contract {
+            name: Some("math"),
+            props: Some(|r, c| {
+                props([
+                    ("latex", r.text(c, "latex").into()),
+                    // As written where it takes one (an electron
+                    // configuration's, #2866), else inline.
+                    ("renderMode", super::math::render_mode(r, c).into()),
+                ])
+            }),
+            no_children: true,
+            ..Contract::PLAIN
+        }
+    }
+    static ALL: &[(&str, Contract)] = &[
         (
             "image",
             with(|r, c| {
@@ -1084,7 +1090,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     ])
                 }),
                 no_children: true,
-                ..Contract::default()
+                ..Contract::PLAIN
             },
         ),
         ("atom", chemistry()),
@@ -1242,14 +1248,14 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     out
                 }),
                 exclude_child: Some(|doc, k| !is_tag(doc, k, "_matrixInputRow")),
-                ..Contract::default()
+                ..Contract::PLAIN
             },
         ),
         (
             "_matrixInputRow",
             Contract {
                 name: Some("span"),
-                ..Contract::default()
+                ..Contract::PLAIN
             },
         ),
         (
@@ -1269,7 +1275,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     least_box_width(r, c, &mut out);
                     out
                 }),
-                ..Contract::default()
+                ..Contract::PLAIN
             },
         ),
         // A fraction input (ADR 0045): its label, and as its children its
@@ -1284,7 +1290,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     out
                 }),
                 exclude_child: Some(|doc, k| !is_tag(doc, k, "_fractionInputComponent")),
-                ..Contract::default()
+                ..Contract::PLAIN
             },
         ),
         // A box of a fraction input: a math input showing its fraction
@@ -1313,7 +1319,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     );
                     out
                 }),
-                ..Contract::default()
+                ..Contract::PLAIN
             },
         ),
         // A cascade (ADR 0062): a block around the steps it shows, its
@@ -1324,19 +1330,19 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
             Contract {
                 name: Some("div"),
                 exclude_child: Some(|doc, k| is_tag(doc, k, "title")),
-                ..Contract::default()
+                ..Contract::PLAIN
             },
         ),
         (
             "cascadeMessage",
             Contract {
                 name: Some("p"),
-                ..Contract::default()
+                ..Contract::PLAIN
             },
         ),
         ("parsons", bare_with(parsons_props)),
-        ("block", Contract::default()),
-        ("anyOrder", Contract::default()),
+        ("block", Contract::PLAIN),
+        ("anyOrder", Contract::PLAIN),
         ("slopeField", bare_with(field_props)),
         ("vectorField", bare_with(field_props)),
         // A code editor (ADR 0118): the edit in progress, the committed
@@ -1404,7 +1410,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     (is_tag(doc, k, "label") || is_tag(doc, k, "shortDescription"))
                         && up.is_some_and(|g| in_pretzel(doc, g))
                 }),
-                ..Contract::default()
+                ..Contract::PLAIN
             },
         ),
         // A paginator shows its `currentPage`-th child component alone.
@@ -1437,7 +1443,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     let current = r.num(c, "currentPage");
                     index.map_or(-1.0, |i| i as f64) != current - 1.0
                 }),
-                ..Contract::default()
+                ..Contract::PLAIN
             },
         ),
         (
@@ -1587,10 +1593,11 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                 name: Some("text"),
                 props: Some(|r, c| props([("value", r.text(c, "value").into())])),
                 no_children: true,
-                ..Contract::default()
+                ..Contract::PLAIN
             },
         ),
-    ]
+    ];
+    ALL
 }
 
 /// The id of an image in Doenet's media library that a source names: the

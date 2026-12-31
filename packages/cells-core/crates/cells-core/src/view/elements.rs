@@ -27,7 +27,6 @@ pub(crate) type Props = BTreeMap<String, Value>;
 pub(crate) type NameOf = fn(&Document, CompIdx, bool) -> Option<&'static str>;
 
 /// What the viewer is sent of a component type.
-#[derive(Default)]
 pub(crate) struct Contract {
     /// The element's name; the component's tag by default.
     pub(crate) name: Option<&'static str>,
@@ -51,533 +50,553 @@ pub(crate) struct Contract {
     pub(crate) only_children: Option<fn(&Document, CompIdx) -> bool>,
 }
 
+impl Contract {
+    /// A type sent by its tag with its children and no props.
+    pub(crate) const PLAIN: Contract = Contract {
+        name: None,
+        name_of: None,
+        props: None,
+        exclude_child: None,
+        exclude_child_read: None,
+        graph: false,
+        no_children: false,
+        only_children: None,
+    };
+}
+
 /// The contract of type `ty`, if this view has one.
 pub(crate) fn contract(ty: ComponentType) -> Option<&'static Contract> {
-    static BY_TYPE: OnceLock<Vec<Option<usize>>> = OnceLock::new();
+    static BY_TYPE: OnceLock<Vec<Option<&'static Contract>>> = OnceLock::new();
     let by_type = BY_TYPE.get_or_init(|| {
-        let all = contracts();
         ComponentType::ALL
             .iter()
-            .map(|t| all.iter().position(|(tag, _)| *tag == t.tag()))
+            .map(|t| contracts().find(|(tag, _)| *tag == t.tag()).map(|(_, c)| c))
             .collect()
     });
-    let i = (*by_type.get(ty as usize)?)?;
-    contracts().get(i).map(|(_, c)| c)
+    *by_type.get(ty as usize)?
 }
 
 /// The tags of the types this view describes as the bridge does. The
 /// parity check skips a document that shows a type the bridge has a
 /// contract for and this list does not name.
 pub fn ported_tags() -> Vec<&'static str> {
-    contracts().iter().map(|(tag, _)| *tag).collect()
+    contracts().map(|(tag, _)| tag).collect()
 }
 
-fn contracts() -> &'static [(&'static str, Contract)] {
-    static ALL: OnceLock<Vec<(&'static str, Contract)>> = OnceLock::new();
-    ALL.get_or_init(|| {
-        let plain = |tag| (tag, Contract::default());
-        let bare = |tag| {
-            (
-                tag,
-                Contract {
-                    no_children: true,
-                    ..Contract::default()
-                },
-            )
-        };
-        let named = |tag, name| {
-            (
-                tag,
-                Contract {
-                    name: Some(name),
-                    ..Contract::default()
-                },
-            )
-        };
-        let not_title: fn(&Document, CompIdx) -> bool = |doc, k| is_tag(doc, k, "title");
-        let mut all = vec![
-            (
-                "document",
-                Contract {
-                    // Its title (the last `<title>` child, REFERENCES-1.7),
-                    // drawn as the document's heading, as `DoenetViewer`'s
-                    // section renderer draws a document's at level 0.
-                    // One in a group there shows where it is written.
-                    props: Some(|r, c| {
-                        let title = children_of_type(r.doc, c, "title")
-                            .pop()
-                            .and_then(|t| r.id_of(t));
-                        props([("title", title.map_or(Value::Null, Value::from))])
-                    }),
-                    exclude_child: Some(|doc, k| {
-                        is_tag(doc, k, "title")
-                            && doc.parent(k).is_some_and(|p| is_tag(doc, p, "document"))
-                    }),
-                    ..Contract::default()
-                },
-            ),
-            plain("p"),
-            plain("title"),
-            // A `<feedback>` is a box of its own with a heading, as
-            // `DoenetViewer` draws it; a `<conditionalContent>`, the same
-            // type, stands as what it shows.
-            (
-                "conditionalContent",
-                Contract {
-                    name_of: Some(|doc, c, _| is_feedback(doc, c).then_some("feedback")),
-                    props: Some(|r, c| {
-                        if is_feedback(r.doc, c) {
-                            props([("heading", r.word("feedback", "Feedback").into())])
+/// Every contract, by tag: the first of a tag is its own. The tables are
+/// constant data, not code that builds them.
+fn contracts() -> impl Iterator<Item = (&'static str, &'static Contract)> {
+    let listed = |all: &'static [(&'static str, Contract)]| all.iter().map(|(tag, c)| (*tag, c));
+    listed(own_contracts())
+        // Values and math.
+        .chain(listed(super::math::contracts()))
+        .chain(super::math::operator_contracts())
+        // Graphs and what is drawn in them, and the rest.
+        .chain(listed(super::graph::contracts()))
+        .chain(listed(super::rest::contracts()))
+}
+
+/// The contracts of the text, sections, inputs and layout, by tag.
+fn own_contracts() -> &'static [(&'static str, Contract)] {
+    const fn plain(tag: &'static str) -> (&'static str, Contract) {
+        (tag, Contract::PLAIN)
+    }
+    const fn bare(tag: &'static str) -> (&'static str, Contract) {
+        (
+            tag,
+            Contract {
+                no_children: true,
+                ..Contract::PLAIN
+            },
+        )
+    }
+    const fn named(tag: &'static str, name: &'static str) -> (&'static str, Contract) {
+        (
+            tag,
+            Contract {
+                name: Some(name),
+                ..Contract::PLAIN
+            },
+        )
+    }
+    fn not_title(doc: &Document, k: CompIdx) -> bool {
+        is_tag(doc, k, "title")
+    }
+    static ALL: &[(&str, Contract)] = &[
+        (
+            "document",
+            Contract {
+                // Its title (the last `<title>` child, REFERENCES-1.7),
+                // drawn as the document's heading, as `DoenetViewer`'s
+                // section renderer draws a document's at level 0.
+                // One in a group there shows where it is written.
+                props: Some(|r, c| {
+                    let title = children_of_type(r.doc, c, "title")
+                        .pop()
+                        .and_then(|t| r.id_of(t));
+                    props([("title", title.map_or(Value::Null, Value::from))])
+                }),
+                exclude_child: Some(|doc, k| {
+                    is_tag(doc, k, "title")
+                        && doc.parent(k).is_some_and(|p| is_tag(doc, p, "document"))
+                }),
+                ..Contract::PLAIN
+            },
+        ),
+        plain("p"),
+        plain("title"),
+        // A `<feedback>` is a box of its own with a heading, as
+        // `DoenetViewer` draws it; a `<conditionalContent>`, the same
+        // type, stands as what it shows.
+        (
+            "conditionalContent",
+            Contract {
+                name_of: Some(|doc, c, _| is_feedback(doc, c).then_some("feedback")),
+                props: Some(|r, c| {
+                    if is_feedback(r.doc, c) {
+                        props([("heading", r.word("feedback", "Feedback").into())])
+                    } else {
+                        Props::default()
+                    }
+                }),
+                ..Contract::PLAIN
+            },
+        ),
+        // A label drawn in a graph: its text, at its anchor, as a
+        // text is.
+        (
+            "label",
+            Contract {
+                props: Some(|r, c| {
+                    // A label elsewhere is drawn by its children, a
+                    // click target when an action waits on a click on
+                    // it, as the current core's label is (#4019).
+                    if !r.in_graph {
+                        return props([("clickTarget", r.doc.click_target(c).into())]);
+                    }
+                    let value = super::inputs::label_value(r, c);
+                    let mut out = props([
+                        ("hasLatex", super::inputs::label_has_latex(&value).into()),
+                        ("value", value.into()),
+                    ]);
+                    super::graph::insert_text_style(r, c, &mut out);
+                    out
+                }),
+                ..Contract::PLAIN
+            },
+        ),
+        // An element inside a text is a component of it, read by its
+        // value alone (ADR 0053): the text draws no children.
+        (
+            "text",
+            Contract {
+                props: Some(|r, c| match atom_prop_name(r.doc, c) {
+                    // An atom's diagram or configuration referred to
+                    // by prop, drawn as the atom draws it.
+                    Some("orbitalDiagram") => {
+                        props([("value", super::rest::diagram_rows(&r.text(c, "value")))])
+                    }
+                    Some(_) => super::math::electron_configuration(r, c),
+                    None => {
+                        let value = r.text(c, "value");
+                        // The bare `$ci.selectedValue` before a choice
+                        // is the blank (REFERENCES-1.1's exception,
+                        // CORE-REQUESTS row 141; #3722).
+                        let input = selected_value_of(r, c);
+                        let blank = input.is_some() && value == super::read::BLANK;
+                        // So is a bare `$a` of an answer not yet
+                        // submitted (answers.md, CORE-REQUESTS row 201);
+                        // a `$t` of an empty text input is empty.
+                        let answer = unsubmitted_answer_of(r, c);
+                        let blank = blank
+                            || (answer.is_some()
+                                && (value.is_empty() || value == super::read::BLANK));
+                        let value = if blank {
+                            super::read::BLANK.to_string()
                         } else {
-                            Props::default()
-                        }
-                    }),
-                    ..Contract::default()
-                },
-            ),
-            // A label drawn in a graph: its text, at its anchor, as a
-            // text is.
-            (
-                "label",
-                Contract {
-                    props: Some(|r, c| {
-                        // A label elsewhere is drawn by its children, a
-                        // click target when an action waits on a click on
-                        // it, as the current core's label is (#4019).
-                        if !r.in_graph {
-                            return props([("clickTarget", r.doc.click_target(c).into())]);
-                        }
-                        let value = super::inputs::label_value(r, c);
+                            value
+                        };
                         let mut out = props([
-                            ("hasLatex", super::inputs::label_has_latex(&value).into()),
                             ("value", value.into()),
+                            ("clickTarget", r.doc.click_target(c).into()),
                         ]);
+                        // Drawn as the JS viewer's `_blank`, announced as a blank;
+                        // sent either way, since an update merges its props.
+                        if input.is_some() || answer_of(r, c).is_some() {
+                            out.insert("blank".to_string(), blank.into());
+                        }
                         super::graph::insert_text_style(r, c, &mut out);
                         out
-                    }),
-                    ..Contract::default()
-                },
-            ),
-            // An element inside a text is a component of it, read by its
-            // value alone (ADR 0053): the text draws no children.
-            (
-                "text",
-                Contract {
-                    props: Some(|r, c| match atom_prop_name(r.doc, c) {
-                        // An atom's diagram or configuration referred to
-                        // by prop, drawn as the atom draws it.
-                        Some("orbitalDiagram") => {
-                            props([("value", super::rest::diagram_rows(&r.text(c, "value")))])
-                        }
-                        Some(_) => super::math::electron_configuration(r, c),
-                        None => {
-                            let value = r.text(c, "value");
-                            // The bare `$ci.selectedValue` before a choice
-                            // is the blank (REFERENCES-1.1's exception,
-                            // CORE-REQUESTS row 141; #3722).
-                            let input = selected_value_of(r, c);
-                            let blank = input.is_some() && value == super::read::BLANK;
-                            // So is a bare `$a` of an answer not yet
-                            // submitted (answers.md, CORE-REQUESTS row 201);
-                            // a `$t` of an empty text input is empty.
-                            let answer = unsubmitted_answer_of(r, c);
-                            let blank = blank
-                                || (answer.is_some()
-                                    && (value.is_empty() || value == super::read::BLANK));
-                            let value = if blank {
-                                super::read::BLANK.to_string()
-                            } else {
-                                value
-                            };
-                            let mut out = props([
-                                ("value", value.into()),
-                                ("clickTarget", r.doc.click_target(c).into()),
-                            ]);
-                            // Drawn as the JS viewer's `_blank`, announced as a blank;
-                            // sent either way, since an update merges its props.
-                            if input.is_some() || answer_of(r, c).is_some() {
-                                out.insert("blank".to_string(), blank.into());
-                            }
-                            super::graph::insert_text_style(r, c, &mut out);
-                            out
-                        }
-                    }),
-                    name_of: Some(|doc, c, _| atom_prop_name(doc, c)),
-                    no_children: true,
-                    ..Contract::default()
-                },
-            ),
-            (
-                "section",
-                Contract {
-                    name: Some("division"),
-                    props: Some(section_props),
-                    exclude_child: Some(not_title),
-                    ..Contract::default()
-                },
-            ),
-            (
-                "aside",
-                Contract {
-                    props: Some(aside_props),
-                    exclude_child: Some(not_title),
-                    ..Contract::default()
-                },
-            ),
-            (
-                "hint",
-                Contract {
-                    // Whether it is open, and its title (the last `<title>`
-                    // child, drawn in its heading), as a section's; with
-                    // none, the word it is headed with, in the document's
-                    // language, as the current core sends it (#5573).
-                    props: Some(|r, c| {
-                        let title = match shown_title(r, c) {
-                            Some(id) => Value::from(id),
-                            None if title_child(r, c).is_none() => Value::from(r.text(c, "title")),
-                            None => Value::Null,
-                        };
-                        props([("open", (r.num(c, "open") == 1.0).into()), ("title", title)])
-                    }),
-                    // Of several titles, the one it uses is drawn
-                    // (REFERENCES-1.7), as the current core draws a hint.
-                    exclude_child_read: Some(|r, c, k| {
-                        is_tag(r.doc, k, "title") && title_child(r, c) != Some(k)
-                    }),
-                    ..Contract::default()
-                },
-            ),
-            (
-                "ul",
-                Contract {
-                    props: Some(list_props),
-                    ..Contract::default()
-                },
-            ),
-            (
-                "ol",
-                Contract {
-                    props: Some(list_props),
-                    ..Contract::default()
-                },
-            ),
-            (
-                "li",
-                Contract {
-                    props: Some(|r, c| {
-                        props([
-                            ("label", li_label(r, c).into()),
-                            (
-                                "firstChildListItemAlignment",
-                                first_child_list_item_alignment(r.doc, c).into(),
-                            ),
-                        ])
-                    }),
-                    ..Contract::default()
-                },
-            ),
-            // Text markup, characters and plain blocks: no props, each
-            // drawn by its own tag, except where the other cores draw it
-            // as another's.
-            plain("em"),
-            plain("alert"),
-            named("term", "alert"),
-            plain("q"),
-            plain("sq"),
-            plain("c"),
-            plain("attr"),
-            plain("span"),
-            plain("tag"),
-            plain("tagc"),
-            // The prototype has no self-closing tag of its own: a `<tage>`
-            // is a `<tag>` with `selfClosed`.
-            (
-                "tage",
-                Contract {
-                    name: Some("tag"),
-                    props: Some(|_, _| props([("selfClosed", true.into())])),
-                    ..Contract::default()
-                },
-            ),
-            bare("ndash"),
-            bare("mdash"),
-            bare("nbsp"),
-            bare("ellipsis"),
-            bare("lq"),
-            bare("rq"),
-            bare("lsq"),
-            bare("rsq"),
-            bare("br"),
-            bare("hr"),
-            plain("div"),
-            // A page (ADR 0058): on screen a block around its children,
-            // which says it is a page for a printout's layout (PreTeXt
-            // export lays pages out as a worksheet's).
-            (
-                "page",
-                Contract {
-                    name: Some("div"),
-                    props: Some(|_, _| props([("page", true.into())])),
-                    ..Contract::default()
-                },
-            ),
-            plain("pre"),
-            // How it leads a list item, for its top margin.
-            (
-                "blockQuote",
-                Contract {
-                    props: Some(|r, c| props_of(layout::list_item_lead(r.doc, c).into())),
-                    ..Contract::default()
-                },
-            ),
-            (
-                "proof",
-                Contract {
-                    props: Some(proof_props),
-                    exclude_child: Some(not_title),
-                    ..Contract::default()
-                },
-            ),
-            // Revealed by the reader (`revealSolution`), and closed again.
-            (
-                "solution",
-                Contract {
-                    props: Some(|r, c| {
-                        props([
-                            ("open", r.bool(c, "open").into()),
-                            ("canBeClosed", true.into()),
-                            ("sectionName", r.word("solution", "Solution").into()),
-                            ("hide", false.into()),
-                        ])
-                    }),
-                    ..Contract::default()
-                },
-            ),
-            // Inputs, answers and buttons (step 5, PR 2).
-            (
-                "answer",
-                Contract {
-                    props: Some(inputs::answer_props),
-                    ..Contract::default()
-                },
-            ),
-            (
-                "slider",
-                Contract {
-                    props: Some(inputs::slider_props),
-                    // Its numbers or texts are its items, which it draws
-                    // as its ticks, not as children (slider.items).
-                    exclude_child: Some(|doc, k| {
-                        is_tag(doc, k, "number") || is_tag(doc, k, "text")
-                    }),
-                    ..Contract::default()
-                },
-            ),
-            (
-                "numberInput",
-                Contract {
-                    props: Some(inputs::number_input_props),
-                    ..Contract::default()
-                },
-            ),
-            (
-                "mathInput",
-                Contract {
-                    props: Some(inputs::math_input_props),
-                    ..Contract::default()
-                },
-            ),
-            (
-                "textInput",
-                Contract {
-                    props: Some(inputs::text_input_props),
-                    ..Contract::default()
-                },
-            ),
-            (
-                "booleanInput",
-                Contract {
-                    props: Some(inputs::boolean_input_props),
-                    ..Contract::default()
-                },
-            ),
-            // Only its choices: the renderer finds them by position.
-            (
-                "choiceInput",
-                Contract {
-                    props: Some(inputs::choice_input_props),
-                    exclude_child: Some(|doc, k| !is_tag(doc, k, "choice")),
-                    ..Contract::default()
-                },
-            ),
-            // Its premises and responses as shown (`matching::shown_children`):
-            // the renderer finds them by slot.
-            (
-                "matching",
-                Contract {
-                    props: Some(super::matching::matching_props),
-                    exclude_child: Some(|doc, k| {
-                        !is_tag(doc, k, "premise") && !is_tag(doc, k, "matchResponse")
-                    }),
-                    ..Contract::default()
-                },
-            ),
-            // A card sort, drawn by `<matching>`'s renderer in its open
-            // mode, as the current core's; its cards as premises.
-            (
-                "cardSort",
-                Contract {
-                    name: Some("matching"),
-                    props: Some(super::matching::matching_props),
-                    exclude_child: Some(|doc, k| !is_tag(doc, k, "card")),
-                    ..Contract::default()
-                },
-            ),
-            (
-                "card",
-                Contract {
-                    name: Some("premise"),
-                    ..Contract::default()
-                },
-            ),
-            // A matching's response, by the current core's name for it.
-            (
-                "matchResponse",
-                Contract {
-                    name: Some("response"),
-                    ..Contract::default()
-                },
-            ),
-            (
-                "choice",
-                Contract {
-                    props: Some(|_, _| Props::new()),
-                    ..Contract::default()
-                },
-            ),
-            // Buttons; a `<triggerSet>`'s `<updateValue>`s are what it
-            // does, not what it shows.
-            (
-                "triggerSet",
-                Contract {
-                    props: Some(|r, c| inputs::button_props(r, c, "triggerActions")),
-                    no_children: true,
-                    ..Contract::default()
-                },
-            ),
-            (
-                "callAction",
-                Contract {
-                    props: Some(|r, c| inputs::button_props(r, c, "callAction")),
-                    no_children: true,
-                    ..Contract::default()
-                },
-            ),
-            (
-                "updateValue",
-                Contract {
-                    props: Some(|r, c| inputs::button_props(r, c, "updateValue")),
-                    no_children: true,
-                    ..Contract::default()
-                },
-            ),
-            // Layout (ADR 0089): resolved from the literal attributes.
-            (
-                "sideBySide",
-                Contract {
-                    props: Some(|r, c| props_of(layout::side_by_side_props(r, c))),
-                    ..Contract::default()
-                },
-            ),
-            plain("stack"),
-            // Its side-by-sides one above the other; each takes the
-            // group's `widths` when it gives none.
-            named("sbsGroup", "stack"),
-            // Its size, top border and columns; what its cells inherit of
-            // its alignment and borders reaches them.
-            (
-                "tabular",
-                Contract {
-                    props: Some(|r, c| props_of(layout::tabular_props(r, c))),
-                    ..Contract::default()
-                },
-            ),
-            // A spreadsheet sends its grid of cells and settings, as the
-            // current core's spreadsheet does: a renderer draws it as a
-            // grid a reader types into (`onChange`), an exporter prints it.
-            // Its `<cell>`s are drawn only through the grid.
-            (
-                "spreadsheet",
-                Contract {
-                    props: Some(|r, c| props_of(layout::spreadsheet_props(r, c))),
-                    exclude_child: Some(|_, _| true),
-                    // Nor is text in it, which it doesn't use (#4137).
-                    only_children: Some(|_, _| true),
-                    ..Contract::default()
-                },
-            ),
-            (
-                "row",
-                Contract {
-                    props: Some(|r, c| props_of(layout::row_props(r, c))),
-                    ..Contract::default()
-                },
-            ),
-            (
-                "cell",
-                Contract {
-                    props: Some(|r, c| props_of(layout::cell_props(r, c))),
-                    ..Contract::default()
-                },
-            ),
-            (
-                "table",
-                Contract {
-                    props: Some(table_props),
-                    exclude_child: Some(not_title),
-                    ..Contract::default()
-                },
-            ),
-            // The PreTeXt wrappers, drawn as their children.
-            plain("pretext"),
-            plain("article"),
-            plain("book"),
-            plain("introduction"),
-            plain("conclusion"),
-            plain("statement"),
-            (
-                "figure",
-                Contract {
-                    props: Some(figure_props),
-                    exclude_child: Some(|doc, k| is_tag(doc, k, "caption")),
-                    ..Contract::default()
-                },
-            ),
-            plain("caption"),
-            // Its text is the marker's tooltip, and the marker its number
-            // among the document's footnotes (ADR 0044).
-            (
-                "footnote",
-                Contract {
-                    props: Some(|r, c| {
-                        let tag = r.counter(c).map(|n| n.to_string()).unwrap_or_default();
-                        props([
-                            ("footnoteTag", tag.into()),
-                            ("text", r.doc.rendered_text(c).into()),
-                        ])
-                    }),
-                    no_children: true,
-                    ..Contract::default()
-                },
-            ),
-        ];
-        // Values and math (step 5, PR 4).
-        all.extend(super::math::contracts());
-        // Graphs and what is drawn in them, and the rest (step 5, PR 5).
-        all.extend(super::graph::contracts());
-        all.extend(super::rest::contracts());
-        all
-    })
+                    }
+                }),
+                name_of: Some(|doc, c, _| atom_prop_name(doc, c)),
+                no_children: true,
+                ..Contract::PLAIN
+            },
+        ),
+        (
+            "section",
+            Contract {
+                name: Some("division"),
+                props: Some(section_props),
+                exclude_child: Some(not_title),
+                ..Contract::PLAIN
+            },
+        ),
+        (
+            "aside",
+            Contract {
+                props: Some(aside_props),
+                exclude_child: Some(not_title),
+                ..Contract::PLAIN
+            },
+        ),
+        (
+            "hint",
+            Contract {
+                // Whether it is open, and its title (the last `<title>`
+                // child, drawn in its heading), as a section's; with
+                // none, the word it is headed with, in the document's
+                // language, as the current core sends it (#5573).
+                props: Some(|r, c| {
+                    let title = match shown_title(r, c) {
+                        Some(id) => Value::from(id),
+                        None if title_child(r, c).is_none() => Value::from(r.text(c, "title")),
+                        None => Value::Null,
+                    };
+                    props([("open", (r.num(c, "open") == 1.0).into()), ("title", title)])
+                }),
+                // Of several titles, the one it uses is drawn
+                // (REFERENCES-1.7), as the current core draws a hint.
+                exclude_child_read: Some(|r, c, k| {
+                    is_tag(r.doc, k, "title") && title_child(r, c) != Some(k)
+                }),
+                ..Contract::PLAIN
+            },
+        ),
+        (
+            "ul",
+            Contract {
+                props: Some(list_props),
+                ..Contract::PLAIN
+            },
+        ),
+        (
+            "ol",
+            Contract {
+                props: Some(list_props),
+                ..Contract::PLAIN
+            },
+        ),
+        (
+            "li",
+            Contract {
+                props: Some(|r, c| {
+                    props([
+                        ("label", li_label(r, c).into()),
+                        (
+                            "firstChildListItemAlignment",
+                            first_child_list_item_alignment(r.doc, c).into(),
+                        ),
+                    ])
+                }),
+                ..Contract::PLAIN
+            },
+        ),
+        // Text markup, characters and plain blocks: no props, each
+        // drawn by its own tag, except where the other cores draw it
+        // as another's.
+        plain("em"),
+        plain("alert"),
+        named("term", "alert"),
+        plain("q"),
+        plain("sq"),
+        plain("c"),
+        plain("attr"),
+        plain("span"),
+        plain("tag"),
+        plain("tagc"),
+        // The prototype has no self-closing tag of its own: a `<tage>`
+        // is a `<tag>` with `selfClosed`.
+        (
+            "tage",
+            Contract {
+                name: Some("tag"),
+                props: Some(|_, _| props([("selfClosed", true.into())])),
+                ..Contract::PLAIN
+            },
+        ),
+        bare("ndash"),
+        bare("mdash"),
+        bare("nbsp"),
+        bare("ellipsis"),
+        bare("lq"),
+        bare("rq"),
+        bare("lsq"),
+        bare("rsq"),
+        bare("br"),
+        bare("hr"),
+        plain("div"),
+        // A page (ADR 0058): on screen a block around its children,
+        // which says it is a page for a printout's layout (PreTeXt
+        // export lays pages out as a worksheet's).
+        (
+            "page",
+            Contract {
+                name: Some("div"),
+                props: Some(|_, _| props([("page", true.into())])),
+                ..Contract::PLAIN
+            },
+        ),
+        plain("pre"),
+        // How it leads a list item, for its top margin.
+        (
+            "blockQuote",
+            Contract {
+                props: Some(|r, c| props_of(layout::list_item_lead(r.doc, c).into())),
+                ..Contract::PLAIN
+            },
+        ),
+        (
+            "proof",
+            Contract {
+                props: Some(proof_props),
+                exclude_child: Some(not_title),
+                ..Contract::PLAIN
+            },
+        ),
+        // Revealed by the reader (`revealSolution`), and closed again.
+        (
+            "solution",
+            Contract {
+                props: Some(|r, c| {
+                    props([
+                        ("open", r.bool(c, "open").into()),
+                        ("canBeClosed", true.into()),
+                        ("sectionName", r.word("solution", "Solution").into()),
+                        ("hide", false.into()),
+                    ])
+                }),
+                ..Contract::PLAIN
+            },
+        ),
+        // Inputs, answers and buttons (step 5, PR 2).
+        (
+            "answer",
+            Contract {
+                props: Some(inputs::answer_props),
+                ..Contract::PLAIN
+            },
+        ),
+        (
+            "slider",
+            Contract {
+                props: Some(inputs::slider_props),
+                // Its numbers or texts are its items, which it draws
+                // as its ticks, not as children (slider.items).
+                exclude_child: Some(|doc, k| is_tag(doc, k, "number") || is_tag(doc, k, "text")),
+                ..Contract::PLAIN
+            },
+        ),
+        (
+            "numberInput",
+            Contract {
+                props: Some(inputs::number_input_props),
+                ..Contract::PLAIN
+            },
+        ),
+        (
+            "mathInput",
+            Contract {
+                props: Some(inputs::math_input_props),
+                ..Contract::PLAIN
+            },
+        ),
+        (
+            "textInput",
+            Contract {
+                props: Some(inputs::text_input_props),
+                ..Contract::PLAIN
+            },
+        ),
+        (
+            "booleanInput",
+            Contract {
+                props: Some(inputs::boolean_input_props),
+                ..Contract::PLAIN
+            },
+        ),
+        // Only its choices: the renderer finds them by position.
+        (
+            "choiceInput",
+            Contract {
+                props: Some(inputs::choice_input_props),
+                exclude_child: Some(|doc, k| !is_tag(doc, k, "choice")),
+                ..Contract::PLAIN
+            },
+        ),
+        // Its premises and responses as shown (`matching::shown_children`):
+        // the renderer finds them by slot.
+        (
+            "matching",
+            Contract {
+                props: Some(super::matching::matching_props),
+                exclude_child: Some(|doc, k| {
+                    !is_tag(doc, k, "premise") && !is_tag(doc, k, "matchResponse")
+                }),
+                ..Contract::PLAIN
+            },
+        ),
+        // A card sort, drawn by `<matching>`'s renderer in its open
+        // mode, as the current core's; its cards as premises.
+        (
+            "cardSort",
+            Contract {
+                name: Some("matching"),
+                props: Some(super::matching::matching_props),
+                exclude_child: Some(|doc, k| !is_tag(doc, k, "card")),
+                ..Contract::PLAIN
+            },
+        ),
+        (
+            "card",
+            Contract {
+                name: Some("premise"),
+                ..Contract::PLAIN
+            },
+        ),
+        // A matching's response, by the current core's name for it.
+        (
+            "matchResponse",
+            Contract {
+                name: Some("response"),
+                ..Contract::PLAIN
+            },
+        ),
+        (
+            "choice",
+            Contract {
+                props: Some(|_, _| Props::new()),
+                ..Contract::PLAIN
+            },
+        ),
+        // Buttons; a `<triggerSet>`'s `<updateValue>`s are what it
+        // does, not what it shows.
+        (
+            "triggerSet",
+            Contract {
+                props: Some(|r, c| inputs::button_props(r, c, "triggerActions")),
+                no_children: true,
+                ..Contract::PLAIN
+            },
+        ),
+        (
+            "callAction",
+            Contract {
+                props: Some(|r, c| inputs::button_props(r, c, "callAction")),
+                no_children: true,
+                ..Contract::PLAIN
+            },
+        ),
+        (
+            "updateValue",
+            Contract {
+                props: Some(|r, c| inputs::button_props(r, c, "updateValue")),
+                no_children: true,
+                ..Contract::PLAIN
+            },
+        ),
+        // Layout (ADR 0089): resolved from the literal attributes.
+        (
+            "sideBySide",
+            Contract {
+                props: Some(|r, c| props_of(layout::side_by_side_props(r, c))),
+                ..Contract::PLAIN
+            },
+        ),
+        plain("stack"),
+        // Its side-by-sides one above the other; each takes the
+        // group's `widths` when it gives none.
+        named("sbsGroup", "stack"),
+        // Its size, top border and columns; what its cells inherit of
+        // its alignment and borders reaches them.
+        (
+            "tabular",
+            Contract {
+                props: Some(|r, c| props_of(layout::tabular_props(r, c))),
+                ..Contract::PLAIN
+            },
+        ),
+        // A spreadsheet sends its grid of cells and settings, as the
+        // current core's spreadsheet does: a renderer draws it as a
+        // grid a reader types into (`onChange`), an exporter prints it.
+        // Its `<cell>`s are drawn only through the grid.
+        (
+            "spreadsheet",
+            Contract {
+                props: Some(|r, c| props_of(layout::spreadsheet_props(r, c))),
+                exclude_child: Some(|_, _| true),
+                // Nor is text in it, which it doesn't use (#4137).
+                only_children: Some(|_, _| true),
+                ..Contract::PLAIN
+            },
+        ),
+        (
+            "row",
+            Contract {
+                props: Some(|r, c| props_of(layout::row_props(r, c))),
+                ..Contract::PLAIN
+            },
+        ),
+        (
+            "cell",
+            Contract {
+                props: Some(|r, c| props_of(layout::cell_props(r, c))),
+                ..Contract::PLAIN
+            },
+        ),
+        (
+            "table",
+            Contract {
+                props: Some(table_props),
+                exclude_child: Some(not_title),
+                ..Contract::PLAIN
+            },
+        ),
+        // The PreTeXt wrappers, drawn as their children.
+        plain("pretext"),
+        plain("article"),
+        plain("book"),
+        plain("introduction"),
+        plain("conclusion"),
+        plain("statement"),
+        (
+            "figure",
+            Contract {
+                props: Some(figure_props),
+                exclude_child: Some(|doc, k| is_tag(doc, k, "caption")),
+                ..Contract::PLAIN
+            },
+        ),
+        plain("caption"),
+        // Its text is the marker's tooltip, and the marker its number
+        // among the document's footnotes (ADR 0044).
+        (
+            "footnote",
+            Contract {
+                props: Some(|r, c| {
+                    let tag = r.counter(c).map(|n| n.to_string()).unwrap_or_default();
+                    props([
+                        ("footnoteTag", tag.into()),
+                        ("text", r.doc.rendered_text(c).into()),
+                    ])
+                }),
+                no_children: true,
+                ..Contract::PLAIN
+            },
+        ),
+    ];
+    ALL
 }
 
 /// Props from name and value pairs.

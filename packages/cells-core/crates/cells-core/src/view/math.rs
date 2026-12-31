@@ -314,23 +314,29 @@ fn renders_as_math(r: &mut Reader<'_>, c: CompIdx) -> bool {
 }
 
 /// The contracts of the values and math, by tag.
-pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
-    let with = |props: fn(&mut Reader<'_>, CompIdx) -> Props| Contract {
-        props: Some(props),
-        ..Contract::default()
-    };
-    let bare_with = |props: fn(&mut Reader<'_>, CompIdx) -> Props| Contract {
-        props: Some(props),
-        no_children: true,
-        ..Contract::default()
-    };
-    let as_math = |no_children| Contract {
-        name: Some("math"),
-        props: Some(math_props),
-        no_children,
-        ..Contract::default()
-    };
-    let mut out = vec![
+pub(crate) fn contracts() -> &'static [(&'static str, Contract)] {
+    const fn with(props: fn(&mut Reader<'_>, CompIdx) -> Props) -> Contract {
+        Contract {
+            props: Some(props),
+            ..Contract::PLAIN
+        }
+    }
+    const fn bare_with(props: fn(&mut Reader<'_>, CompIdx) -> Props) -> Contract {
+        Contract {
+            props: Some(props),
+            no_children: true,
+            ..Contract::PLAIN
+        }
+    }
+    const fn as_math(no_children: bool) -> Contract {
+        Contract {
+            name: Some("math"),
+            props: Some(math_props),
+            no_children,
+            ..Contract::PLAIN
+        }
+    }
+    static ALL: &[(&str, Contract)] = &[
         // Whether a click on it presses something, as the core says (ADR
         // 0092); fixed by the build, so it reads no cell.
         (
@@ -359,7 +365,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     out
                 }),
                 name_of: Some(|doc, c, _| is_coordinate(doc, c).then_some("math")),
-                ..Contract::default()
+                ..Contract::PLAIN
             },
         ),
         (
@@ -400,7 +406,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     out
                 }),
                 only_children: Some(embedded_input),
-                ..Contract::default()
+                ..Contract::PLAIN
             },
         ),
         (
@@ -438,7 +444,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
             Contract {
                 props: Some(|_, _| props([("typesetByParent", true.into())])),
                 only_children: Some(embedded_input),
-                ..Contract::default()
+                ..Contract::PLAIN
             },
         ),
         // A numbered equation (ADR 0044, amended): `<men>` is drawn
@@ -507,7 +513,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     }
                 }),
                 no_children: true,
-                ..Contract::default()
+                ..Contract::PLAIN
             },
         ),
         (
@@ -585,7 +591,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     insert_text_style(r, c, &mut out);
                     out
                 }),
-                ..Contract::default()
+                ..Contract::PLAIN
             },
         ),
         // Values with entries inside a math (ADR 0041, decision 8): each
@@ -609,7 +615,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     props([("latex", latex.into()), ("renderMode", "inline".into())])
                 }),
                 no_children: true,
-                ..Contract::default()
+                ..Contract::PLAIN
             },
         ),
         // Summary statistics (ADR 0067): the statistics `statisticsShown`
@@ -617,8 +623,8 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
         // (ADR 0071); its operands are never drawn.
         ("summaryStatistics", bare_with(summary_statistics)),
         // Deleted and inserted text: no props, each drawn by its own tag.
-        ("delete", Contract::default()),
-        ("insert", Contract::default()),
+        ("delete", Contract::PLAIN),
+        ("insert", Contract::PLAIN),
         // Placeholder text: its items are texts, each a paragraph, a
         // sentence or a word (`unit` 2, 1 or 0; ADR 0119).
         (
@@ -626,19 +632,27 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
             with(|r, c| props([("paragraphs", (r.num(c, "unit") == 2.0).into())])),
         ),
     ];
-    // The operators (`components/operators` in the core): a number drawn
-    // as math notation, a boolean as `true` or `false`. Their children
-    // are their operands, never drawn.
-    for tag in OPERATORS {
-        out.push((tag, bare_with(operator_props)));
-    }
-    for tag in BOOLEAN_OPERATORS {
-        out.push((
-            tag,
-            bare_with(|r, c| props([("value", bool_value(r, c, "value"))])),
-        ));
-    }
-    out
+    ALL
+}
+
+/// The operators (`components/operators` in the core): a number drawn as
+/// math notation, a boolean as `true` or `false`. Their children are their
+/// operands, never drawn.
+pub(crate) fn operator_contracts() -> impl Iterator<Item = (&'static str, &'static Contract)> {
+    static OPERATOR: Contract = Contract {
+        props: Some(operator_props),
+        no_children: true,
+        ..Contract::PLAIN
+    };
+    static BOOLEAN: Contract = Contract {
+        props: Some(|r, c| props([("value", bool_value(r, c, "value"))])),
+        no_children: true,
+        ..Contract::PLAIN
+    };
+    OPERATORS
+        .iter()
+        .map(|&tag| (tag, &OPERATOR))
+        .chain(BOOLEAN_OPERATORS.iter().map(|&tag| (tag, &BOOLEAN)))
 }
 
 const OPERATORS: [&str; 25] = [
