@@ -144,3 +144,20 @@ fn a_style_number_written_on_an_extend_is_copied() {
     .unwrap();
     assert_eq!(text(&doc, "s2.p"), "3 4");
 }
+
+/// A number or a math that is one reference shows by that one's settings
+/// where it writes none, given by a module's attribute too (VALUES-2.1).
+#[test]
+fn what_one_reference_gives_shows_by_its_settings() {
+    let doc = load(
+        r#"<number name="N" displayDigits="2">9.8765</number><math name="M" displayDecimals="1">3.14159x</math><list name="l" displayDigits="2">7.777 8.888</list>
+        <setup><module name="m"><moduleAttributes><number name="k">1.2345</number><math name="e">x+x</math><number name="j" displayDigits="4">1.23456</number></moduleAttributes><p name="p">$k $e <number extend="$k"/> <math>$e</math> <number copy="$k"/> $k.displayDigits $j</p></module></setup>
+        <module copy="$m" k="$N" e="$M" j="$N" name="a"/><module copy="$m" k="$l[1]" name="b"/><module copy="$m" k="$N+0" j="$N.value" name="d"/>
+        <repeatForSequence name="r" length="1"><module copy="$m" k="$N" name="a"/></repeatForSequence>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "a.p"), "9.9 3.1 x 9.9 3.1 x 9.9 2 9.877");
+    assert!(text(&doc, "b.p").starts_with("7.8 x + x 7.8"));
+    assert_eq!(text(&doc, "d.p"), "9.88 x + x 9.88 x + x 9.88 3 9.877");
+    assert_eq!(text(&doc, "r[1].a.p"), "9.9 x + x 9.9 x + x 9.9 2 1.235");
+}

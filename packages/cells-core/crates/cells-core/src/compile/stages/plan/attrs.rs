@@ -36,8 +36,11 @@ impl<'a> Planning<'a> {
         // (ADR 0056), the chain of referents it stands on, each planned
         // where it sits. An extend reads only its own, and takes the rest
         // as the referent's ports.
+        // One whose referent a module's attribute gives, in a copy of the
+        // module elsewhere, reads that too (`given_upstream`).
+        let reads = self.given_here.is_some_and(|g| !g.pasted);
         let sites = match extend {
-            Some(p) if copy.unlinked() => self.copy_sites(t, e, p),
+            Some(p) if copy.unlinked() && !reads => self.copy_sites(t, e, p),
             _ => None,
         }
         .unwrap_or_else(|| vec![self.own_site(t, e)]);
