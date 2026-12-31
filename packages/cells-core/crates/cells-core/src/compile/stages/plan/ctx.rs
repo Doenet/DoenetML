@@ -1829,7 +1829,7 @@ impl<'a> PlanCtx<'_, 'a> {
             if ty.structure_kind().is_none() {
                 continue;
             }
-            match (&row.body, self.written_hide(k)) {
+            match (&row.body, self.hide_known(self.t, k)) {
                 (_, Some(true)) => {}
                 (Body::Repeat { .. }, Some(false)) => places.push(RowPlace::Repeated(k)),
                 (Body::Plain, Some(false)) if ty.plays(Role::Group) && row.extend.is_none() => {
@@ -1951,7 +1951,7 @@ impl<'a> PlanCtx<'_, 'a> {
             return Ok(None);
         };
         let text = wiring.hidden(text);
-        Ok(match self.written_hide(row) {
+        Ok(match self.hide_known(t, row) {
             Some(false) => Some(text),
             Some(true) => Some(self.literal_port(wiring, "")),
             None => self.with_prop(p, "hide").ok().map(|hide| {
@@ -2069,10 +2069,34 @@ impl<'a> PlanCtx<'_, 'a> {
                     let p = self.p.plan_ref_child(self.t, id)?;
                     self.ref_latex(wiring, p)
                 }
-                Child::Elem(k) => match self.elem_latex(k, wiring) {
-                    Some(source) => source,
-                    None => return Ok(None),
-                },
+                Child::Elem(k) => {
+                    // A display's row takes no part while it is hidden.
+                    let row = self.p.rd.own_row(self.t, k).component_type;
+                    let hide = match row.prop_index("countedTag") {
+                        Some(_) => self.hide_known(self.t, k),
+                        None => Some(false),
+                    };
+                    if hide == Some(true) {
+                        continue;
+                    }
+                    let Some(source) = self.elem_latex(k, wiring) else {
+                        return Ok(None);
+                    };
+                    if hide == Some(false) {
+                        source
+                    } else {
+                        let p = self.p.ar.push_ref(RefPlan::made(
+                            0,
+                            vec![Step::Elem(k)],
+                            RefProp::named(row, "hide"),
+                            RefDisplay::Spelled(format!("<{}>", row.tag()).into()),
+                        ));
+                        let text = wiring.hidden(source);
+                        let hide = wiring.hidden(Source::reference(p));
+                        let gone = wiring.hidden(Source::computed(OpSpec::Truthy, vec![hide]));
+                        Source::Flow(Flow::Alias(Arg::Own(self.row_while(wiring, text, gone))))
+                    }
+                }
             };
             if after_value {
                 parts.push(self.literal_port(wiring, " "));
@@ -2143,6 +2167,31 @@ impl<'a> PlanCtx<'_, 'a> {
     /// none; None when it is a reference, which only a build reads.
     fn written_hide(&self, k: ElemId) -> Option<bool> {
         self.written_flag(k, "hide").map(|on| on.unwrap_or(false))
+    }
+
+    /// Whether a row of a display, or what gives it rows, is hidden, as
+    /// [`Self::written_hide`] tells it, one a copy or an extend of the
+    /// display makes by its original. None where a value decides it, or
+    /// where an extend written there may take it from what it extends.
+    fn hide_known(&self, t: TemplateId, k: ElemId) -> Option<bool> {
+        let rd = &self.p.rd;
+        let row = rd.own_row(t, k);
+        let node = row.attr_node(rd.dast, "hide");
+        if node != NodeId::NONE
+            && let Some(a) = rd.dast.attr_peek(node, "hide")
+        {
+            return match rd.attr_text(a)?.trim() {
+                "" => Some(true),
+                text if text.eq_ignore_ascii_case("true") => Some(true),
+                text if text.eq_ignore_ascii_case("false") => Some(false),
+                _ => None,
+            };
+        }
+        let Some(p) = row.extend else {
+            return Some(false);
+        };
+        let (rt, r) = rd.static_target(&self.p.ar, t, p)?;
+        self.hide_known(rt, r).filter(|&on| row.cloned || !on)
     }
 
     /// The flag `name` element `k` of the template writes, a literal

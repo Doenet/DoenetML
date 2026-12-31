@@ -11,7 +11,7 @@ use crate::program::ValueType;
 use super::elements::{Contract, Props, atom_prop_name, props};
 use super::graph::insert_text_style;
 use super::read::{BLANK, Reader, prop_cell};
-use super::values::{embedded_input, md_rows, number_latex};
+use super::values::{embedded_input, holds_rows, number_latex};
 
 /// Whether the cell of `c`'s prop `name` holds text (the bridge's
 /// `cell_holds(cell) === "text"`).
@@ -428,7 +428,7 @@ pub(crate) fn contracts() -> &'static [(&'static str, Contract)] {
                 ..bare_with(|r, c| {
                     // Rows, one or more, are aligned, those a repeat, a
                     // group or a reference gives too.
-                    let rows = !md_rows(r, c).is_empty();
+                    let rows = holds_rows(r.doc, c);
                     let mut out = props([
                         ("latex", r.md_latex(c).into()),
                         ("renderMode", if rows { "align" } else { "display" }.into()),

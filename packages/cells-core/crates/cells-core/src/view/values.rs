@@ -384,6 +384,15 @@ impl Reader<'_> {
         if tag == "answer" {
             return String::new();
         }
+        // A display's rows, without a hidden one's.
+        if is_display_math(doc, c) && holds_rows(doc, c) {
+            let rows = md_rows(self, c);
+            let rows: Vec<String> = rows
+                .into_iter()
+                .map(|row| self.children_latex(row, " "))
+                .collect();
+            return rows.join(" ");
+        }
         let is_list = match doc.attr_through(c, "asList") {
             Some(a) => !a.trim().eq_ignore_ascii_case("false"),
             None => shows_items(doc.component_type(c)),
@@ -527,7 +536,11 @@ impl Reader<'_> {
     pub(crate) fn md_template(&mut self, c: CompIdx) -> Option<(String, Vec<u32>)> {
         let rows = md_rows(self, c);
         if rows.is_empty() {
-            return self.children_template(c);
+            return if holds_rows(self.doc, c) {
+                None
+            } else {
+                self.children_template(c)
+            };
         }
         let mut ids = Vec::new();
         let parts: Vec<String> = rows
@@ -556,7 +569,13 @@ impl Reader<'_> {
     pub(crate) fn md_latex(&mut self, c: CompIdx) -> String {
         let rows = md_rows(self, c);
         if rows.is_empty() {
-            return self.children_latex(c, " ");
+            // One whose rows are all hidden shows nothing: not its
+            // children, which are those rows.
+            return if holds_rows(self.doc, c) {
+                String::new()
+            } else {
+                self.children_latex(c, " ")
+            };
         }
         let parts: Vec<String> = rows
             .into_iter()
@@ -626,6 +645,18 @@ pub(crate) fn md_rows(r: &mut Reader<'_>, c: CompIdx) -> Vec<CompIdx> {
     let mut rows = Vec::new();
     under(r, c, &mut rows);
     rows
+}
+
+/// Whether an `<md>` holds rows, shown or hidden: written in it, or in what
+/// stands as its children ([`md_rows`]).
+pub(crate) fn holds_rows(doc: &Document, c: CompIdx) -> bool {
+    doc.children(c).any(|child| match child {
+        Child::Text(_) => false,
+        Child::Component(k) => {
+            let ty = doc.component_type(k);
+            ty.tag() == "mrow" || (is(ty, TRANSPARENT) && holds_rows(doc, k))
+        }
+    })
 }
 
 #[cfg(test)]
