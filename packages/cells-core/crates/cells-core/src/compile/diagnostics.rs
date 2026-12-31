@@ -283,12 +283,25 @@ pub(in crate::compile) fn error_at_attr(
     code: &'static str,
     message: &str,
 ) {
+    error_at_attr_with(ar, node, attr, code, message, Vec::new());
+}
+
+/// [`error_at_attr`], with the args its catalog entry reads.
+pub(in crate::compile) fn error_at_attr_with(
+    ar: &mut crate::compile::read::Arenas,
+    node: NodeId,
+    attr: &str,
+    code: &'static str,
+    message: &str,
+    args: Vec<(&'static str, String)>,
+) {
     if node == NodeId::NONE {
         return;
     }
     let mut d = Diagnostic::warning(code, Some(node), message.into());
     d.kind = Kind::Error;
     d.attribute = Some(attr.to_string());
+    d.args = crate::diagnostics::texts(args);
     ar.report(d);
 }
 

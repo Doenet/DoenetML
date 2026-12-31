@@ -355,12 +355,17 @@ impl Outlining<'_> {
             self.ar.report(diagnostic);
         }
         for n in variants_by_reference {
-            crate::compile::diagnostics::error_at_attr(
+            let tag = d.str(n).to_string();
+            crate::compile::diagnostics::error_at_attr_with(
                 &mut self.ar,
                 n,
                 "selectForVariants",
                 "doenet-w0106",
                 "`selectForVariants` can't be written with a reference: variants are chosen when the document loads, before references are read. Write the variants' names as text.",
+                vec![
+                    ("attribute", "selectForVariants".to_string()),
+                    ("componentType", tag),
+                ],
             );
         }
         for n in no_options {
