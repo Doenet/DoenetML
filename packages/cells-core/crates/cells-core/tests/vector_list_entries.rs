@@ -158,3 +158,60 @@ fn a_repeats_value_is_a_vector() {
         "(0, 0) (3, 4) 5, (4, 2) (4, 8) 6, (0, 0) (a, b) sqrt(a² + b²)"
     );
 }
+
+/// A list's constraint puts a point written in it elsewhere: its entry, by
+/// an index or extended, is there, and the point keeps its own coordinates
+/// (point.constraints, #5332). A list's style is its entries' (LISTS-1.5).
+#[test]
+fn an_entry_is_where_the_lists_constraint_puts_it() {
+    let mut doc = load(
+        r#"<graph><list name="pl" type="point"><constrainToGrid/><point name="A">(4.6,2.1)</point> (1.2,3.3)</list></graph>
+        <graph><point name="E" extend="$pl[1]"/></graph><p name="p">$pl | $pl[1] $pl[1].x | $E | $A</p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        text(&doc, "p"),
+        "(5, 2), (1, 3) | (5, 2) 5 | (5, 2) | (4.6, 2.1)"
+    );
+    move_point(&mut doc, "E", 6.9, -0.6);
+    assert_eq!(
+        text(&doc, "p"),
+        "(7, -1), (1, 3) | (7, -1) 7 | (7, -1) | (7, -1)"
+    );
+    let doc = load(
+        r#"<list name="l" type="point" styleNumber="2"><point>(3,4)</point></list>
+        <graph><point name="E" extend="$l[1]"/></graph><p name="p">$E.styleNumber</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "2");
+}
+
+/// The end of a vector computed from the other and a displacement with a
+/// symbol keeps both as math, as does its displacement and its length
+/// (#5322).
+#[test]
+fn an_end_computed_with_a_symbol_is_math() {
+    let doc = load(
+        r#"<graph><vector name="v" head="(1,2,pi)" displacement="(1,1,a)"/><vector name="w" tail="(0,a)" head="(1,pi)"/></graph>
+        <p name="p">$v.tail | $w.displacement $w.magnitude</p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        text(&doc, "p"),
+        "(0, 1, -a + π) | (1, -a + π) sqrt(1 + (-a + π)²)"
+    );
+}
+
+/// A vector written transposed has its coordinates, which a change writes,
+/// still transposed (LISTS-1.3, #5155).
+#[test]
+fn a_transposed_vector_has_coordinates() {
+    let mut doc = load(
+        r#"<mathInput name="i" prefill="(1,2)^T"/><mathInput name="x">$i.x</mathInput>
+        <p name="p">$i $i.x $i.y $i.numDimensions | $i.list</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "(1, 2)^T 1 2 2 | 1, 2");
+    type_into(&mut doc, "x", "7");
+    assert_eq!(text(&doc, "p"), "(7, 2)^T 7 2 2 | 7, 2");
+}

@@ -2239,12 +2239,6 @@ expect: { showsOf: [{ name: p, shows: "⟦⟧" }, { name: q, shows: "1" }], diag
 name: a transposed vector has the vector's coordinates
 doenetML: <math name="m">(1,2)'</math><p name="p">$m.x|$m.y</p>
 expect: { showsOf: [{ name: p, shows: "1|2" }] }
-expectedFailures:
-    cells:
-        ref: "#5155"
-        reason: "x is the whole vector, and y a blank"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case

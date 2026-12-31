@@ -2302,10 +2302,16 @@ impl Engine {
     }
 
     /// How many entries `h` holds: a list's, tuple's, vector's or
-    /// array's; 1 for a scalar or the blank expression, as the current
-    /// core counts a math's dimensions.
+    /// array's, or those of a vector transposed (#5155) or of a matrix of
+    /// one row or column; 1 for a scalar, any other matrix or the blank
+    /// expression, as the current core counts a math's dimensions.
     pub fn count(&self, h: Handle) -> usize {
-        Self::entries_of(&self.exprs[h.index()]).map_or(1, <[_]>::len)
+        let e = &self.exprs[h.index()];
+        match (Self::entries_of(e), grid_of(e)) {
+            (Some(xs), _) | (None, Grid::Row(xs)) => xs.len(),
+            (None, Grid::Matrix(m)) if m.rows() == 1 || m.cols() == 1 => m.entries().len(),
+            _ => 1,
+        }
     }
 
     /// Whether the value `h` holds has entries an author's index names
@@ -2316,14 +2322,33 @@ impl Engine {
         rows_of(e).is_some() || Self::entries_of(e).is_some()
     }
 
-    /// Whether the value `h` holds has coordinates (`.x`): a tuple's or a
-    /// vector's entries (LISTS-1.3).
-    pub fn has_coordinates(&self, h: Handle) -> bool {
-        use me::expr::SeqKind::{AltVector, Tuple, Vector};
-        matches!(
-            self.exprs[h.index()],
-            Expr::Seq(Tuple | Vector | AltVector, _)
-        )
+    /// Coordinate `k` (1-based) of the value `h` holds (`.x`): the
+    /// tuple's or vector's entry, one written transposed (`(1, 2)'`)
+    /// included; no other value has coordinates (LISTS-1.3, #5155).
+    pub fn coordinate(&mut self, h: Handle, k: f64) -> Option<Handle> {
+        let (Grid::Column(xs) | Grid::Row(xs)) = grid_of(&self.exprs[h.index()]) else {
+            return None;
+        };
+        let x = xs[Self::entry_at(k, xs.len())?].clone();
+        Some(self.push(x))
+    }
+
+    /// `h` with coordinate `k` (1-based) replaced by `d`, still transposed
+    /// where it is. None where it has no such coordinate; the blank takes
+    /// `d` as its first entry ([`Engine::with_entry`]).
+    pub fn with_coordinate(&mut self, h: Handle, k: f64, d: Handle) -> Option<Handle> {
+        let e = &self.exprs[h.index()];
+        if matches!(e, Expr::Blank) {
+            return self.with_entry(h, k, d);
+        }
+        let (Grid::Column(xs) | Grid::Row(xs)) = grid_of(e) else {
+            return None;
+        };
+        let mut xs = xs.to_vec();
+        let at = Self::entry_at(k, xs.len())?;
+        xs[at] = self.exprs[d.index()].clone();
+        let e = with_vector_entries(e, xs)?;
+        Some(self.push(e))
     }
 
     /// Whether `h` holds a matrix, read by its rows.

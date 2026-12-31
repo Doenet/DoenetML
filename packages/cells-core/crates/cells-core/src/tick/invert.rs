@@ -1328,6 +1328,7 @@ impl RequestEngine<'_> {
             if at > 0 {
                 h = match kind {
                     SymKind::ListItem => engine.list_item(h, k)?,
+                    SymKind::EntryInside { coordinate: true } => engine.coordinate(h, k)?,
                     _ => engine.entry(h, k)?,
                 };
             }
@@ -1335,21 +1336,26 @@ impl RequestEngine<'_> {
         let mut first = true;
         for (kind, k, h) in held.into_iter().rev() {
             let none = match kind {
-                SymKind::EntryInside { coordinate } => {
-                    engine.is_scalar_value(h) || coordinate && engine.is_a_matrix(h)
-                }
+                // A coordinate of what has none is refused as it is written.
+                SymKind::EntryInside { coordinate } => !coordinate && engine.is_scalar_value(h),
                 SymKind::CoordEntry => !engine.is_coordinates(h),
                 _ => false,
             };
             // Arithmetic on tuples written to an entry that is a tuple
             // is the tuple it gives (#4857).
-            if first && let Some(was) = engine.entry(h, k) {
+            let coordinate = kind == SymKind::EntryInside { coordinate: true };
+            let was = match coordinate {
+                true => engine.coordinate(h, k),
+                false => engine.entry(h, k),
+            };
+            if first && let Some(was) = was {
                 d = engine.tuple_arithmetic_like(d, was);
             }
             first = false;
             d = match kind {
                 _ if none => return None,
                 SymKind::ListItem => engine.with_list_item(h, k, d)?,
+                _ if coordinate => engine.with_coordinate(h, k, d)?,
                 _ => engine.with_entry(h, k, d)?,
             };
         }
