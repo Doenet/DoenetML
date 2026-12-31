@@ -8060,6 +8060,24 @@ impl<'a> SourceReader<'a> {
                                     || for_entries()
                                     || shown())
                             });
+                            // One that draws one value stands for that number
+                            // (CHOICES-1.8): its `value` and its `text` are
+                            // the number's, as it is read itself (#5687).
+                            if sel.is_none()
+                                && matches!(name, "value" | "text")
+                                && (component_type.tag().starts_with("sample")
+                                    || component_type.tag().starts_with("select"))
+                                && matches!(
+                                    component_type.default_sel(),
+                                    Some(PropSel::At(PropAt::List))
+                                )
+                                && self.makes_one_value(ar, cur_t, e, 0)
+                                && self.one_pick(ar, cur_t, e).is_some_and(|kind| {
+                                    kind == Some(crate::components::EntryKind::Number)
+                                })
+                            {
+                                break;
+                            }
                             let Some(sel) = sel else {
                                 // What some branch lacks names nothing
                                 // there, whatever the component of another

@@ -619,18 +619,6 @@ doenetML: |
     <selectRandomNumbers name="s" type="discreteUniform" from="6" to="6"/>
     <p name="p">$w.value $w.text $w.mean $w.variance|$v.value $v.text|$s.value $s.text</p>
 expect: { showsOf: [{ name: p, shows: "4 4 4 0|5 5|6 6" }] }
-expectedFailures:
-    cells:
-        ref: "#5687"
-        reason: "neither property names anything"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error doenet-e0106 at "$w.value"'
-            - 'after the load: unexpected error doenet-e0106 at "$w.text"'
-            - 'after the load: unexpected error doenet-e0106 at "$v.value"'
-            - 'after the load: unexpected error doenet-e0106 at "$v.text"'
-            - 'after the load: unexpected error doenet-e0106 at "$s.value"'
-            - 'after the load: unexpected error doenet-e0106 at "$s.text"'
 ```
 
 ```yaml case
