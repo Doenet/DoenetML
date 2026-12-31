@@ -7906,3 +7906,48 @@ fn a_vector_that_gains_or_loses_a_coordinate_is_sent_again() {
         }
     }
 }
+
+/// A ray whose parts come to have different numbers of coordinates has no
+/// value, so it isn't drawn (`ray.dimensions`, #5458): its endpoint and
+/// its through point are sent as no coordinates, and as numbers again once
+/// the parts agree.
+#[test]
+fn a_ray_whose_parts_disagree_on_their_coordinates_is_not_drawn() {
+    for (ray, through) in [
+        (
+            r#"endpoint="(1,2)" direction="$d""#,
+            serde_json::json!([3.0, 3.0]),
+        ),
+        (
+            r#"endpoint="(1,2)" through="$d""#,
+            serde_json::json!([2.0, 1.0]),
+        ),
+    ] {
+        let mut doc = load(&format!(
+            r#"<mathInput name="d" prefill="(3,4)"/><graph><ray name="r" {ray}/></graph>"#
+        ))
+        .unwrap();
+        let mut ends = |typed: &str| {
+            let d = doc.resolve_path("d").unwrap();
+            let cell = doc.prop_cells(d, "expr").unwrap()[0];
+            let value = doc.parse_math_for(d, typed).unwrap();
+            doc.request(&[Request { cell, value }]);
+            let (v, tree) = view(&doc, DisplayFlags::default());
+            let r = props(element(&tree, &v, &doc, "r"));
+            [
+                r["numericalEndpoint"].clone(),
+                r["numericalThroughpoint"].clone(),
+            ]
+        };
+        assert_eq!(
+            ends("(1,2,3)"),
+            [serde_json::json!([]), serde_json::json!([])],
+            "{ray}"
+        );
+        assert_eq!(
+            ends("(2,1)"),
+            [serde_json::json!([1.0, 2.0]), through],
+            "{ray}"
+        );
+    }
+}

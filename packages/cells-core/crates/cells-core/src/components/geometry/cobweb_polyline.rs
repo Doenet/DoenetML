@@ -22,7 +22,7 @@ component! {
     /// the cobweb of iterating `f` from the initial point, its vertices
     /// draggable and attracted to where they belong.
     tags: ["cobwebPolyline"],
-    flags: [copyable],
+    flags: [copyable, located],
     renders: InGraph,
     props {
         // How many vertices it shows: the live length.

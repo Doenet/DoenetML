@@ -1406,15 +1406,16 @@ pub(crate) fn contracts() -> &'static [(&'static str, Contract)] {
                 if !r.in_graph {
                     return Props::new();
                 }
+                // One whose parts disagree on how many coordinates they
+                // have has no value, and isn't drawn (`ray.dimensions`).
+                let none = prop_cell(r.doc, c, "numDimensions").is_some_and(|n| r.missing_cell(n));
+                let mut end = |x, y| match none {
+                    true => json!([]),
+                    false => json!([r.num(c, x), r.num(c, y)]),
+                };
                 let mut out = props([
-                    (
-                        "numericalEndpoint",
-                        json!([r.num(c, "endpointX"), r.num(c, "endpointY")]),
-                    ),
-                    (
-                        "numericalThroughpoint",
-                        json!([r.num(c, "throughX"), r.num(c, "throughY")]),
-                    ),
+                    ("numericalEndpoint", end("endpointX", "endpointY")),
+                    ("numericalThroughpoint", end("throughX", "throughY")),
                 ]);
                 draggable_prop(r, c, &mut out);
                 out
