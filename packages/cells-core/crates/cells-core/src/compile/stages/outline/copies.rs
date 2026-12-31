@@ -219,6 +219,7 @@ impl Outlining<'_> {
         cid: ChoiceId,
         xs: &[ElemId],
     ) -> Result<()> {
+        let whole = self.ar.refs[p.index()].clone();
         // The reference reads the conditional now, as `follows`.
         self.ar.ref_mut(p).steps.pop();
         let unlinked = self.outlined(t).elems[e.index()].copy.unlinked();
@@ -245,7 +246,7 @@ impl Outlining<'_> {
         let own_children = self.writes_children(t, e);
         if stands && own_children {
             let named: Vec<_> = branches.iter().copied().zip(xs.iter().copied()).collect();
-            self.hold_what_each_holds(t, e, &named)?;
+            self.hold_what_each_holds(t, e, &named, whole)?;
         }
         let ne = self.copy_cases(t, e, p, cid, xs, unlinked)?;
         if stands && !own_children {
@@ -294,6 +295,7 @@ impl Outlining<'_> {
         t: TemplateId,
         e: ElemId,
         named: &[(TemplateId, ElemId)],
+        whole: RefPlan,
     ) -> Result<()> {
         let d = self.dast;
         let (own, ty) = {
@@ -324,6 +326,10 @@ impl Outlining<'_> {
             match written {
                 Some(w) if said.as_ref().is_none_or(|(_, s)| *s == w) => said = Some((node, w)),
                 _ if matches!(ty.tag(), "p" | "div" | "span") => return Ok(()),
+                _ if self.reads_attrs_of_each(t, e, named, &whole) => {
+                    self.settled.holds_contents.insert((t, e));
+                    return Ok(());
+                }
                 _ => {
                     return Err(Error::Unsupported(
                         "content written inside a copy or extend of what cases or options hold, where those write different attributes, or ones read from a reference".into(),
@@ -339,6 +345,69 @@ impl Outlining<'_> {
         }
         self.settled.holds_contents.insert((t, e));
         Ok(())
+    }
+
+    /// Have extend `e` read each attribute that one of `named` writes and it
+    /// doesn't from the component shown, which reference `whole` names: a
+    /// prop of the same name. Whether each is one.
+    fn reads_attrs_of_each(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        named: &[(TemplateId, ElemId)],
+        whole: &RefPlan,
+    ) -> bool {
+        use crate::components::AttrKind;
+        let d = self.dast;
+        let (own, ty, copy) = {
+            let el = &self.outlined(t).elems[e.index()];
+            (el.node, el.component_type, el.copy)
+        };
+        if copy.unlinked() || own == NodeId::NONE {
+            return false;
+        }
+        let mut read: Vec<(String, RefProp)> = Vec::new();
+        for &(b, x) in named {
+            let node = self.outlined(b).elems[x.index()].node;
+            if node == NodeId::NONE {
+                return false;
+            }
+            for a in d.attrs(node) {
+                let written = d.attr_name(a);
+                if written == "name" || d.attr_peek(own, written).is_some() {
+                    continue;
+                }
+                // One made from another has that one's attributes too.
+                if crate::dast::is_extend_attr(written) {
+                    return false;
+                }
+                let decl = (ty.def().attributes.iter()).find(|a| {
+                    a.name.eq_ignore_ascii_case(written)
+                        && matches!(
+                            a.kind,
+                            AttrKind::Scalar | AttrKind::Value | AttrKind::Flag { .. }
+                        )
+                });
+                let Some((decl, prop)) = decl.and_then(|a| Some((a, RefProp::named(ty, a.name)?)))
+                else {
+                    return false;
+                };
+                if !read.iter().any(|(name, _)| name == decl.name) {
+                    read.push((decl.name.to_string(), prop));
+                }
+            }
+        }
+        let attrs = (read.into_iter())
+            .map(|(name, prop)| {
+                let mut plan = whole.clone();
+                plan.prop = Some(prop);
+                let q = self.ar.push_ref(plan);
+                record_read(&mut self.work.reads, t, e, q);
+                (name, q)
+            })
+            .collect();
+        self.settled.attrs_of_cases.insert((t, e), attrs);
+        true
     }
 
     /// Give group `at` of a branch clones of the children of `of`, a
@@ -535,7 +604,7 @@ impl Outlining<'_> {
                 } else {
                     let one = IndexPlan::constant(1);
                     steps.push(Step::Item(Collection::Picks, one));
-                    return self.copy_pick_of_several(t, e, p, (at.0, ne), 1, None);
+                    return self.copy_pick_of_several(t, e, p, (at.0, ne), 1, None, None);
                 }
             }
         }
@@ -562,7 +631,7 @@ impl Outlining<'_> {
         {
             let node = self.outlined(t).elems[e.index()].node;
             self.ar.ref_mut(p).steps.pop();
-            self.copy_pick_of_several(t, e, p, (st, x), k, Some(&xs))?;
+            self.copy_pick_of_several(t, e, p, (st, x), k, Some(&xs), None)?;
             self.write_in_each(t, e, node);
             return Ok(());
         }
@@ -714,7 +783,7 @@ impl Outlining<'_> {
             // when it is that option (#3894).
             None if let Some((st, x, k)) = self.several_options_pick(t, p) => {
                 self.settled.pick_copies.insert((t, e), p);
-                return self.copy_pick_of_several(t, e, p, (st, x), k, None);
+                return self.copy_pick_of_several(t, e, p, (st, x), k, None, None);
             }
             // A name every option of a select holds, read whole through
             // a pick (`<problem extend="$s.problem"/>`): as a pick of
@@ -722,8 +791,9 @@ impl Outlining<'_> {
             // A name in a select is a part of it, shown though the select
             // is hidden (INHERITANCE-2.4): no whole pick's `hide`.
             None if let Some((st, x, k, xs)) = self.named_in_each_option(p, false) => {
+                let whole = self.ar.refs[p.index()].clone();
                 self.ar.ref_mut(p).steps.pop();
-                return self.copy_pick_of_several(t, e, p, (st, x), k, Some(&xs));
+                return self.copy_pick_of_several(t, e, p, (st, x), k, Some(&xs), Some(whole));
             }
             // An interface name of a conditional read whole (`<p
             // copy="$cc.p"/>`): the copy holds a conditional following
@@ -1886,7 +1956,9 @@ impl Outlining<'_> {
     /// `p`), a select picking as that pick does: one option per option of
     /// `sel`, each a copy of that option's element read through the pick
     /// when it is that option ([`Step::InOption`]): its one element, or
-    /// `named[i]` in option `i`.
+    /// `named[i]` in option `i`. `whole` is the reference as written, where
+    /// `p` no longer ends in the name.
+    #[allow(clippy::too_many_arguments)]
     fn copy_pick_of_several(
         &mut self,
         t: TemplateId,
@@ -1895,6 +1967,7 @@ impl Outlining<'_> {
         sel: (TemplateId, ElemId),
         k: u32,
         named: Option<&[ElemId]>,
+        whole: Option<RefPlan>,
     ) -> Result<()> {
         // One that writes children too holds what each option's holds
         // beside them, as a conditional's (`copy_iface_cases`, #5918).
@@ -1915,7 +1988,8 @@ impl Outlining<'_> {
                 && !ty.plays(Role::Group)
                 && !ty.plays(Role::ItemList)
             {
-                self.hold_what_each_holds(t, e, &held)?;
+                let whole = whole.unwrap_or_else(|| self.ar.refs[p.index()].clone());
+                self.hold_what_each_holds(t, e, &held, whole)?;
             }
         }
         let ne = self.follow_pick(t, e, p, sel, k, named)?;
@@ -2171,7 +2245,7 @@ impl Outlining<'_> {
                         let rp = self.ar.push_ref(through);
                         let r = self.add_synthetic(bt, Role::Group.ty(), StrId::NONE);
                         self.outlined_mut(bt).elems[r.index()].copy = copy;
-                        self.copy_pick_of_several(bt, r, rp, (b, x), k, None)?;
+                        self.copy_pick_of_several(bt, r, rp, (b, x), k, None, None)?;
                         r
                     }
                 };

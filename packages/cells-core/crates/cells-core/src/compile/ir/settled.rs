@@ -470,6 +470,12 @@ pub(in crate::compile) struct Settled {
     /// The copies that write children, each holding what each case or option
     /// it names holds beside them (#5918).
     pub(in crate::compile) holds_contents: crate::fx::HashSet<(TemplateId, ElemId)>,
+    /// Of the copies that hold what each case or option holds
+    /// ([`Self::holds_contents`]), the attributes the components there write
+    /// differently, or by a reference, each a reference to that attribute of
+    /// the one shown (#5918).
+    pub(in crate::compile) attrs_of_cases:
+        crate::fx::HashMap<(TemplateId, ElemId), Vec<(String, RefId)>>,
     /// The tags made of a container a conditional's cases or a select's
     /// options each hold (`<table extend="$s.t"/>`), each a group around
     /// the choice that stands for it, by that choice (#5918).

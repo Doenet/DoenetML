@@ -350,6 +350,16 @@ impl<'a> Reader<'a> {
         Reader(SourceReader { dast, settled })
     }
 
+    /// The attributes `e`, which holds what a case or an option holds, reads
+    /// from the component shown (`Settled::attrs_of_cases`).
+    pub(in crate::compile) fn attrs_of_cases(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+    ) -> &'a [(String, RefId)] {
+        (self.settled.attrs_of_cases.get(&(t, e))).map_or(&[], |attrs| &attrs[..])
+    }
+
     /// What outlining settled.
     pub(in crate::compile) fn settled(&self) -> &'a Settled {
         self.0.settled

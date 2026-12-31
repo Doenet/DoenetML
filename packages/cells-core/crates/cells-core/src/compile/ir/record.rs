@@ -633,6 +633,17 @@ impl Record {
         self
     }
 
+    /// The record with attribute `i` (its position among the type's
+    /// declarations) `value`, which the element didn't write, whatever it is
+    /// where none is written.
+    pub(in crate::compile) fn reading_attr(mut self, i: usize, value: AttrValue) -> Record {
+        if self.values.len() <= i {
+            self.values.resize(i + 1, AttrValue::Absent);
+        }
+        self.values[i] = value;
+        self
+    }
+
     /// This record without content that is its value, as though neither the
     /// element nor what it extends wrote any.
     pub(in crate::compile) fn without_content(mut self) -> Record {
