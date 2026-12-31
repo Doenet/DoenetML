@@ -312,6 +312,9 @@ fn component_operands(
             ListPiece::Element(p) if let Some(items) = ctx.gathered_item_refs(*p) => {
                 written.extend(items)
             }
+            // A list of components written in it: its items, as one
+            // given by reference (LISTS-2.5, #5316).
+            ListPiece::Element(p) if let Some(items) = ctx.item_refs(*p) => written.extend(items),
             ListPiece::Element(p) => written.push(*p),
             // A list of components given by reference: its items (LISTS-2.5).
             ListPiece::Reference(p) => match ctx.item_refs(*p) {

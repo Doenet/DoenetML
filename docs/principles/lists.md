@@ -10204,9 +10204,8 @@ expect: { showsOf: [{ name: r, shows: "\\text{H}, \\text{He}, \\text{C}" }, { na
 expectedFailures:
     cells:
         ref: "#5316"
-        reason: "not sorted, and an item is lost"
+        reason: "the list a reference gives, holding a list, isn't sorted with the item beside it (the native core sorts it)"
         fails:
-            - "after the load: r shows"
             - "after the load: q shows"
 ```
 
