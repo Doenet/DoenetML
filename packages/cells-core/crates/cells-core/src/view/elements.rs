@@ -172,7 +172,7 @@ fn own_contracts() -> &'static [(&'static str, Contract)] {
                     // click target when an action waits on a click on
                     // it, as the current core's label is (#4019).
                     if !r.in_graph {
-                        return props([("clickTarget", r.doc.click_target(c).into())]);
+                        return props([("clickTarget", r.click_target(c).into())]);
                     }
                     let value = super::inputs::label_value(r, c);
                     let mut out = props([
@@ -218,7 +218,7 @@ fn own_contracts() -> &'static [(&'static str, Contract)] {
                         };
                         let mut out = props([
                             ("value", value.into()),
-                            ("clickTarget", r.doc.click_target(c).into()),
+                            ("clickTarget", r.click_target(c).into()),
                         ]);
                         // Drawn as the JS viewer's `_blank`, announced as a blank;
                         // sent either way, since an update merges its props.

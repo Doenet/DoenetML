@@ -355,7 +355,7 @@ pub(crate) fn contracts() -> &'static [(&'static str, Contract)] {
                     } else {
                         props([
                             ("text", number_text(r, c).into()),
-                            ("clickTarget", r.doc.click_target(c).into()),
+                            ("clickTarget", r.click_target(c).into()),
                         ])
                     };
                     // With `renderAsMath`, typeset as a math with the same

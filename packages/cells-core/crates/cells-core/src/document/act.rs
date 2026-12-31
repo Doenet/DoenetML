@@ -1611,10 +1611,14 @@ impl Document {
     /// Whether `comp`'s `fixed` is set now (ADR 0087): a click on it or a
     /// focus of it presses nothing (INHERITANCE-1.1).
     fn is_fixed(&self, comp: CompIdx) -> bool {
-        self.component_type(comp)
-            .hold_prop(0)
-            .and_then(|pi| self.comp_cells(comp).get(pi))
-            .is_some_and(|&cell| self.cells[cell.index()] == 1.0)
+        self.fixed_cell(comp)
+            .is_some_and(|cell| self.cells[cell.index()] == 1.0)
+    }
+
+    /// The cell that says whether `comp` is fixed, if its type has one.
+    fn fixed_cell(&self, comp: CompIdx) -> Option<CellIdx> {
+        let pi = self.component_type(comp).hold_prop(0)?;
+        self.comp_cells(comp).get(pi).copied()
     }
 
     /// Whether a click on `comp` presses something: a component the
@@ -1625,20 +1629,43 @@ impl Document {
     /// (INHERITANCE-1.1), nor one only an action in content not shown
     /// names (ACTIONS-1.1, #5809).
     pub fn click_target(&self, comp: CompIdx) -> bool {
+        self.click_target_reading(comp, &mut Vec::new())
+    }
+
+    /// [`Self::click_target`], with the cells the answer was read from put
+    /// in `reads`: when one changes, the answer may.
+    pub(crate) fn click_target_reading(&self, comp: CompIdx, reads: &mut Vec<CellIdx>) -> bool {
+        reads.extend(self.fixed_cell(comp));
         if self.is_fixed(comp) {
             return false;
         }
+        let chosen = &self.components.chosen;
+        let mut names: Vec<CompIdx> = vec![comp];
+        names.extend(self.referents(comp));
+        for named in names.iter().filter_map(|c| chosen.get(c)) {
+            reads.extend(named.index.iter().map(|&(cell, _)| cell));
+        }
         let pressed: HashSet<CompIdx> = self.pressed.iter().copied().collect();
-        let refers: Vec<CompIdx> = self.referents(comp).collect();
-        self.links_now().any(|(c, attr, named)| {
-            (named == comp || refers.contains(&named))
-                && pressed.contains(&c)
-                && self.shown(c)
+        let waits = |c: CompIdx, attr: u16| {
+            pressed.contains(&c)
                 && matches!(
                     self.component_type(c).def().attributes[attr as usize].kind,
                     AttrKind::After(Event::Click)
                 )
-        })
+        };
+        for (c, attr, chosen) in &self.components.chosen_links {
+            if waits(*c, *attr) && chosen.of.iter().flatten().any(|of| names.contains(of)) {
+                reads.extend(chosen.index.iter().map(|&(cell, _)| cell));
+            }
+        }
+        let mut is_one = false;
+        for (c, attr, named) in self.links_now() {
+            if names.contains(&named) && waits(c, attr) {
+                reads.extend(self.gates_around(c));
+                is_one |= self.shown(c);
+            }
+        }
+        is_one
     }
 
     /// Each link: those written to one component, and those through a list

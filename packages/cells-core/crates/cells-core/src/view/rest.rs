@@ -1018,7 +1018,7 @@ pub(crate) fn contracts() -> &'static [(&'static str, Contract)] {
                         ratio.into()
                     },
                 );
-                out.insert("clickTarget".into(), r.doc.click_target(c).into());
+                out.insert("clickTarget".into(), r.click_target(c).into());
                 image_attribution(r.doc, c, &mut out);
                 // In a graph: as wide, in the graph's units, as its width
                 // written in pixels, else that percent of the graph's

@@ -7822,3 +7822,48 @@ fn a_property_that_leaves_an_element_is_sent() {
     assert_eq!(entry(&fresh_lg), Value::Bool(false));
     assert_eq!(after(&before, &diff, &v, &doc, "lg"), fresh_lg, "{diff:?}");
 }
+
+/// What an update says `clickTarget` is now is what a fresh tree says, as
+/// what decides it changes: the case around the action that names the text
+/// (#5809), an index in the trigger (#5801), and the text's own `fixed`
+/// (INHERITANCE-1.1).
+#[test]
+fn an_update_sends_a_click_target_as_what_decides_it_changes() {
+    let action = |named: &str| {
+        format!(
+            r#"<number name="n">0</number><updateValue target="$n" newValue="$n+1" triggerWhenObjectsClicked="{named}"/>"#
+        )
+    };
+    let gated = format!(
+        r#"<booleanInput name="i"/><text name="t">a</text><conditionalContent condition="$i">{}</conditionalContent>"#,
+        action("$t")
+    );
+    let fixed = format!(
+        r#"<booleanInput name="i" prefill="true"/><text name="t" fixed="$i">a</text>{}"#,
+        action("$t")
+    );
+    let indexed = format!(
+        r#"<mathInput name="i" prefill="0"/><repeatForSequence name="r" from="1" to="2"><text name="t">a</text></repeatForSequence>{}"#,
+        action("$r[$i+1].t")
+    );
+    for (source, name) in [(&gated, "t"), (&fixed, "t"), (&indexed, "r[2].t")] {
+        let mut doc = load(source).unwrap();
+        let (mut v, mut before) = view(&doc, DisplayFlags::default());
+        let i = doc.resolve_path("i").unwrap();
+        let cell = doc.prop_cells(i, "value").unwrap()[0];
+        let was = doc.cells[cell.index()];
+        for value in [1.0 - was, was] {
+            let tick = doc.request(&[Request { cell, value }]);
+            let diff = v.after_tick(&doc, &tick);
+            let now = after(&before, &diff, &v, &doc, name);
+            before = view(&doc, DisplayFlags::default()).1;
+            let fresh = props(element(&before, &v, &doc, name));
+            assert_eq!(now["clickTarget"], fresh["clickTarget"], "{source}");
+            assert_eq!(
+                now["clickTarget"],
+                Value::Bool((value == 1.0) == (source != &fixed)),
+                "{source}"
+            );
+        }
+    }
+}

@@ -214,6 +214,18 @@ impl<'d> Reader<'d> {
         self.doc.revealed(c)
     }
 
+    /// Whether a click on `c` presses something; the cells the core read
+    /// are recorded, so an action shown or hidden, an index that names
+    /// another or a `fixed` that turns describes it again (#5809, #5801).
+    pub(crate) fn click_target(&mut self, c: CompIdx) -> bool {
+        let mut reads = Vec::new();
+        let is_one = self.doc.click_target_reading(c, &mut reads);
+        for cell in reads {
+            self.follow(cell);
+        }
+        is_one
+    }
+
     /// The number `c` takes from its document-wide counter (ADR 0044),
     /// none when it takes none; the cells the core read are recorded, so
     /// a case that switches describes it again.
