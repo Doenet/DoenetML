@@ -3720,10 +3720,9 @@ expect: { showsOf: [{ name: o, shows: "⟦⟧" }, { name: p, shows: "＿" }], di
 expectedFailures:
     cells:
         ref: "#5012"
-        reason: "the collect is an error of its own (cells-bad-collect), not a blank"
+        reason: "the collect is a box with no error of its own, not a blank"
         fails:
             - 'after the load: p shows'
-            - 'after the load: unexpected error cells-bad-collect at "<collect copy=\"$bad\"/>"'
 ```
 
 ```yaml case

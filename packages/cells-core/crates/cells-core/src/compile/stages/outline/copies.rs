@@ -3136,6 +3136,24 @@ impl Outlining<'_> {
                     _ => None,
                 });
             let Some(component_type) = of else {
+                // Made from a collect in error (one copied from a boolean):
+                // a blank, that error reported once, at it (DIAGNOSTICS-2.4,
+                // #5012).
+                let of_collect = (plan.prop.is_none() && plan.entries.is_empty())
+                    .then(|| self.rd().static_target(&self.ar, t, p))
+                    .flatten()
+                    .is_some_and(|(rt, x)| {
+                        self.outlined(rt).elems[x.index()]
+                            .component_type
+                            .def()
+                            .machinery
+                            == Some(Machinery::Collect)
+                    });
+                if of_collect {
+                    return Err(Error::BoxedReferent(
+                        self.ar.ref_display(self.dast, p).to_string(),
+                    ));
+                }
                 return Err(Error::BadCollect);
             };
             self.outlined_mut(t).elems[e.index()].body = Body::Collect { component_type };
