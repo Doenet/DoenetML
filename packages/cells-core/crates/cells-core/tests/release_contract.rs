@@ -4,8 +4,9 @@
 //! signature, and the snapshots of sessions generated on it.
 //!
 //! - Keys (step 5, first check): every key the recorded release could store
-//!   exists in this one, an input of the same tag and props with their
-//!   value types, and a domain at least as wide.
+//!   exists in this one, an input of the same tag that has each of its
+//!   props with its value type, and a domain at least as wide. (A patch may
+//!   add props: step 1.)
 //! - Values (step 5, second check): every recorded snapshot restores, no
 //!   request on an input fails, and every input that took a change restored
 //!   under the recorded release takes one restored under this one. (What a
@@ -221,6 +222,13 @@ fn changeable(doc: &Document, src: &str) -> Result<BTreeSet<(String, String)>, S
     Ok(out)
 }
 
+/// Whether an input with the props `now` still has every prop of `was`
+/// (`[name, value type]` each) with its type. It may have more: a patch may
+/// add state keys, which old snapshots simply lack.
+fn keeps_props(was: &Value, now: &[Value]) -> bool {
+    was.as_array().unwrap().iter().all(|p| now.contains(p))
+}
+
 /// What fails ADR 0148's contract for one recorded document.
 fn check(doc: &Value) -> Vec<String> {
     let name = doc["name"].as_str().unwrap();
@@ -241,9 +249,9 @@ fn check(doc: &Value) -> Vec<String> {
                     .iter()
                     .map(|(n, t)| json!([n, format!("{t:?}")]))
                     .collect();
-                if was["tag"] != now.tag || was["props"] != Value::Array(props) {
+                if was["tag"] != now.tag || !keeps_props(&was["props"], &props) {
                     fail(format!(
-                        "input {key} changed its tag, or its props or their types"
+                        "input {key} changed its tag, or lost a prop or changed its type"
                     ));
                 } else if !domain_of(&was["domain"]).within(&now.domain) {
                     fail(format!("input {key} takes fewer values"));
@@ -296,6 +304,22 @@ fn is_patch(release: &str) -> bool {
 fn only_a_patch_follows_a_release() {
     assert!(is_patch("0.8.1+abc") && is_patch("0.8.10-alpha.1"));
     assert!(!is_patch("0.8.0+abc") && !is_patch("0.8.0-alpha.1.dev.5+abc"));
+}
+
+#[test]
+fn a_patch_may_add_a_prop_but_not_remove_rename_or_retype_one() {
+    let was = json!([["value", "Number"], ["open", "Text"]]);
+    let keeps = |now: Value| keeps_props(&was, now.as_array().unwrap());
+    assert!(keeps(was.clone()));
+    assert!(keeps(json!([
+        ["new", "Number"],
+        ["value", "Number"],
+        ["open", "Text"]
+    ])));
+    // Removed, renamed, of another type.
+    assert!(!keeps(json!([["value", "Number"]])));
+    assert!(!keeps(json!([["value", "Number"], ["opened", "Text"]])));
+    assert!(!keeps(json!([["value", "Math"], ["open", "Text"]])));
 }
 
 #[test]
