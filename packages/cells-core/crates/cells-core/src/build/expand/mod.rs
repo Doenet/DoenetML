@@ -3123,6 +3123,7 @@ impl<'c> Builder<'c> {
     fn value_copy_into(&mut self, idx: CompIdx, referent: CompIdx, as_type: ComponentType) {
         self.components.component_type[idx.index()] = as_type;
         self.components.referent[idx.index()] = referent;
+        self.note_answer_value(idx, referent);
         let defs = as_type.prop_defs();
         let rt = self.components.component_type[referent.index()];
         self.n_public[idx.index()] = defs.len() as u32;
@@ -3785,6 +3786,9 @@ impl<'c> Builder<'c> {
             {
                 self.components.holds_input.insert(comp);
             }
+            if prop.is_none() {
+                self.note_answer_value(comp, owner);
+            }
             if let Some(rp) = prop {
                 self.note_response_copy(comp, owner, rp.sel);
                 self.note_entry(comp, owner, rp.sel, p);
@@ -3937,7 +3941,10 @@ impl<'c> Builder<'c> {
                     let row = self.compiled.plans.templates[inst.template.index()].row(inst.elem);
                     // So is the case a copy of a conditional holds, where
                     // it is written in a case of another (COPIES-1.1).
+                    // So is a box of a fraction input, which is made with
+                    // it (`Planning::seed_boxes`, #4905).
                     if row.copy == crate::dast::CopyKind::CopyWithState
+                        || row.component_type.seeded_with_owner()
                         || matches!(row.body, Body::Choice(_)) && self.in_a_case(comp)
                     {
                         self.copy_makes.push((comp, s, from));
@@ -4297,6 +4304,16 @@ fn value_list_type(role: Option<Role>, held: Option<ValueType>) -> ComponentType
 }
 
 impl Builder<'_> {
+    /// Record `copy`, whose value is `owner`'s, as a copy of an answer's
+    /// response where `owner` is an answer or a response (`$a`).
+    fn note_answer_value(&mut self, copy: CompIdx, owner: CompIdx) {
+        use crate::components::{Machinery, Role};
+        let ty = self.components.component_type[owner.index()];
+        if ty.def().machinery == Some(Machinery::Answer) || ty.plays(Role::Response) {
+            self.components.response_digits.insert(copy, owner);
+        }
+    }
+
     /// Record `copy`, a copy of prop `sel` of `owner`, as a copy of an
     /// answer's response when it is one: an answer's own `response` or
     /// `submitted`, or any prop of a `response` it records (kept as the

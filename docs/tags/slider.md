@@ -342,14 +342,6 @@ steps:
       expect:
           renders: { s: { value: 30 } }
           references: [{ ref: $a, value: 70 }]
-expectedFailures:
-    cells:
-        ref: "#5927"
-        reason: "the label is taken into the value bound to"
-        fails:
-            - 'after the load: renders s'
-            - 'after the load: $s'
-            - 'after step 1 (slide): $a'
 ```
 
 ```yaml case

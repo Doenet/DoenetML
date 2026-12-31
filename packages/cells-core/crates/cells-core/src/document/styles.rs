@@ -35,12 +35,14 @@ impl Document {
     pub fn is_drag_refused(&self, comp: CompIdx, prop: &str, item: bool, alone: bool) -> bool {
         // Its own `fixed`, set: a reference fixed where it sits, whose
         // cells are its source's, which that doesn't hold
-        // (INHERITANCE-1.6, #5802).
+        // (INHERITANCE-1.6, #5802). Where the cells asked for are held, the
+        // hold itself refuses the request, and says it is fixed.
         if let Some(pi) = self.component_type(comp).hold_prop(0)
             && let Some(&cell) = self.comp_cells(comp).get(pi)
             && let v = self.cells[cell.index()]
             && v != 0.0
             && !v.is_nan()
+            && !self.all_held(comp, prop)
         {
             return true;
         }
@@ -56,6 +58,24 @@ impl Document {
                     && self.anchored_draggable(comp) == Some(false)
             }
         }
+    }
+
+    /// Whether every cell of prop `prop` of `comp`, and of each prop a
+    /// request on it may write in its place (its drag's, a value's
+    /// expression, a typed edit's value), is held now; false for one with
+    /// none.
+    fn all_held(&self, comp: CompIdx, prop: &str) -> bool {
+        let held = |name: &str| {
+            self.prop_cells(comp, name)
+                .map(|cells| !cells.is_empty() && cells.iter().all(|&c| self.is_held(c)))
+        };
+        let instead: &[&str] = match prop {
+            "value" | "immediateValue" => &["value", "expr"],
+            _ => &[],
+        };
+        held(prop) == Some(true)
+            && held(self.write_prop(comp, prop)) == Some(true)
+            && instead.iter().all(|name| held(name) != Some(false))
     }
 
     /// The `draggable` of a value drawn at its anchor: its echo's, else as

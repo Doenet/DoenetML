@@ -164,6 +164,20 @@ spec! {
         diagnostics["cells-request-lands-nowhere"]
     }
 
+    // Its label and its short description name it; they are no part of what
+    // the expression binds it to (INTERACTION-1.3, #5927).
+    case "bound to an expression, with a label or a short description" {
+        doenet r#"<number name="a">60</number>
+                  <slider name="s" from="0" to="100" bindValueTo="100-$a"/>
+                  <slider name="l" from="0" to="100" bindValueTo="100-$a"><label>b</label></slider>
+                  <slider name="d" from="0" to="100" bindValueTo="100-$a"><shortDescription>b</shortDescription></slider>"#;
+        expect { "s.value" = 40, "l.value" = 40, "d.value" = 40 }
+        request { "l.value" = 30 }
+        expect { "a.value" = 70, "s.value" = 30, "l.value" = 30 }
+        request { "d.value" = 10 }
+        expect { "a.value" = 90, "l.value" = 10 }
+    }
+
     case "a slider bound to a slider with another step" {
         doenet r#"<slider name="fine" from="0" to="10" step="0.5" initialValue="3"/>
                   <slider name="coarse" from="0" to="10" step="2" bindValueTo="$fine"/>"#;

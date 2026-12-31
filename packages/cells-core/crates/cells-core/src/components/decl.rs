@@ -1619,6 +1619,10 @@ pub struct Flags {
     /// vectors, `hiddenControls`), not a setting that hides nothing (a
     /// point's constraint, ADR 0133).
     pub owner_reads_hide: bool,
+    /// Owned, and what a reader works its owner by: a copy with state of
+    /// the owner starts it as the source's is (a fraction input's boxes,
+    /// COPIES-1.2, #4905).
+    pub seeded_with_owner: bool,
     /// What it makes reads its `disabled`, as what is in a container
     /// reads the container's (INHERITANCE-1.4): a repeat's iterations, a
     /// conditional content's case, as the current core's replacements

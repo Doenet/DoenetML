@@ -659,14 +659,6 @@ steps:
                       ],
               },
       }
-expectedFailures:
-    cells:
-        ref: "#4937"
-        reason: "a reference child binds it, but a <math> child is refused"
-        fails:
-            - "after the load: p shows"
-            - 'unexpected error cells-unsupported at "<matrixInput name=\"k\"><math>(c,d)^T</math></matrixInput>"'
-            - "after step 1 (typeMath): p shows"
 ```
 
 ```yaml case

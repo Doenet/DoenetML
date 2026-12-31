@@ -1550,39 +1550,15 @@ impl Dast {
 
     /// Writes the one reference a `<matrixInput>` holds as its child, with
     /// no `bindValueTo` written, as its `bindValueTo`: a child binds the
-    /// input as that attribute does (INTERACTION-1.1, #4937). The version
-    /// hash stays the document's.
+    /// input as that attribute does (INTERACTION-1.1, #4937). One `<math>`
+    /// is written in a `<setup>` before the input, which is bound to it by
+    /// its name, or by one no author can write. The version hash stays the
+    /// document's.
     pub(crate) fn write_matrix_input_children(&mut self) {
         let found = self.matrix_input_children();
         if found.is_empty() {
             return;
         }
-        self.bind_matrix_input_children(found);
-    }
-
-    /// Each `<matrixInput>` with no `bindValueTo` whose one child is a
-    /// reference, with that reference.
-    pub(crate) fn matrix_input_children(&self) -> Vec<(NodeId, NodeId)> {
-        NodeId::below(self.len())
-            .filter(|&n| {
-                self.kind(n) == NodeKind::Element
-                    && self.str(n) == "matrixInput"
-                    && self.attr(n, "bindValueTo").is_none()
-            })
-            .filter_map(|n| {
-                // Its label and descriptions aside.
-                let mut refs = self.children(n).iter().copied().filter(|&c| {
-                    !(self.kind(c) == NodeKind::Text && self.str(c).trim().is_empty())
-                        && !(self.kind(c) == NodeKind::Element
-                            && matches!(self.str(c), "label" | "shortDescription" | "description"))
-                });
-                let m = refs.next()?;
-                (refs.next().is_none() && self.kind(m) == NodeKind::Macro).then_some((n, m))
-            })
-            .collect()
-    }
-
-    fn bind_matrix_input_children(&mut self, found: Vec<(NodeId, NodeId)>) {
         if self.document.is_none() {
             self.document = Some(DocumentPart {
                 nodes: self.len(),
@@ -1592,35 +1568,121 @@ impl Dast {
         }
         let bind = self.intern_late("bindValueTo");
         for (n, m) in found {
-            let i = n.index();
-            let (s, c) = (self.a_start[i] as usize, self.a_count[i] as usize);
-            self.a_start[i] = self.attr_name.len() as u32;
-            self.a_count[i] = (c + 1) as u32;
-            for a in s..s + c {
-                self.attr_name.push(self.attr_name[a]);
-                self.attr_c_start.push(self.attr_c_start[a]);
-                self.attr_c_count.push(self.attr_c_count[a]);
-                self.attr_read.push();
-                if self.attr_read.get(a) {
-                    self.attr_read.mark(self.attr_name.len() - 1);
-                }
-            }
-            self.attr_name.push(bind);
-            self.attr_read.push();
-            self.attr_c_start.push(self.children.len() as u32);
-            self.attr_c_count.push(1);
-            self.children.push(m);
-            // Its other children, the reference left out.
+            let reference = match self.kind(m) {
+                NodeKind::Macro => m,
+                _ => self.write_before_in_setup(n, m),
+            };
+            self.add_attr(n, bind, reference);
+            // Its other children, what binds it left out.
             let kept: Vec<NodeId> = self
                 .children(n)
                 .iter()
                 .copied()
                 .filter(|&c| c != m)
                 .collect();
-            self.c_start[i] = self.children.len() as u32;
-            self.c_count[i] = kept.len() as u32;
-            self.children.extend(kept);
+            self.write_children(n, kept);
         }
+    }
+
+    /// Each `<matrixInput>` with no `bindValueTo` whose one child is a
+    /// reference, or a `<math>` where the input is written among content
+    /// (`write_before_in_setup`), with that child.
+    pub(crate) fn matrix_input_children(&self) -> Vec<(NodeId, NodeId)> {
+        NodeId::below(self.len())
+            .filter(|&n| {
+                self.kind(n) == NodeKind::Element
+                    && self.str(n) == "matrixInput"
+                    && self.attr(n, "bindValueTo").is_none()
+            })
+            .filter_map(|n| {
+                // Its label and descriptions aside.
+                let mut held = self.children(n).iter().copied().filter(|&c| {
+                    !(self.kind(c) == NodeKind::Text && self.str(c).trim().is_empty())
+                        && !(self.kind(c) == NodeKind::Element
+                            && matches!(self.str(c), "label" | "shortDescription" | "description"))
+                });
+                let m = held.next()?;
+                let binds = self.kind(m) == NodeKind::Macro
+                    || self.kind(m) == NodeKind::Element
+                        && self.str(m) == "math"
+                        && self.setup_place(n).is_some();
+                (held.next().is_none() && binds).then_some((n, m))
+            })
+            .collect()
+    }
+
+    /// Where a `<setup>` for what input `n` holds is written: the element
+    /// that holds content, of what is around it, and the child of that
+    /// element it goes before, the input or the answer it is in. None where
+    /// the input is written among other things (a cell of a row).
+    fn setup_place(&self, n: NodeId) -> Option<(NodeId, NodeId)> {
+        let p = NodeId::below(self.len()).find(|&p| self.children(p).contains(&n))?;
+        let tag = self.str(p);
+        if p != Self::ROOT && tag == "answer" {
+            return self.setup_place(p);
+        }
+        (p == Self::ROOT
+            || matches!(
+                tag,
+                "document" | "repeat" | "repeatForSequence" | "case" | "else" | "option"
+            )
+            || crate::components::ComponentType::from_tag(tag).is_some_and(|ty| ty.container()))
+        .then_some((p, n))
+    }
+
+    /// Moves element `m` of input `n` into a `<setup>` written just before
+    /// the input ([`Self::setup_place`]), and gives a reference to it, by its name, or by one given
+    /// to it where it has none.
+    fn write_before_in_setup(&mut self, n: NodeId, m: NodeId) -> NodeId {
+        let own = self.written_name(m).map(str::to_owned);
+        let name = own.clone().unwrap_or_else(|| format!("..={}", m.index()));
+        let mut b = DastWriter::resume(std::mem::take(self));
+        let name = b.intern(&name);
+        let reference = b.macro_(vec![(name, Vec::new())]);
+        let text = own.is_none().then(|| b.push_node(NodeKind::Text, name));
+        let setup = b.intern("setup");
+        let setup = b.element(setup, Vec::new(), &[m]);
+        *self = b.dast;
+        if let Some(text) = text {
+            let named = self.intern_late("name");
+            self.add_attr(m, named, text);
+        }
+        if let Some((p, before)) = self.setup_place(n) {
+            let mut held = self.children(p).to_vec();
+            let at = held.iter().position(|&c| c == before).unwrap_or(0);
+            held.insert(at, setup);
+            self.write_children(p, held);
+        }
+        reference
+    }
+
+    /// Writes `held` as the children of `n`.
+    fn write_children(&mut self, n: NodeId, held: Vec<NodeId>) {
+        self.c_start[n.index()] = self.children.len() as u32;
+        self.c_count[n.index()] = held.len() as u32;
+        self.children.extend(held);
+    }
+
+    /// Writes one more attribute of `n`, `name`, holding `child`.
+    fn add_attr(&mut self, n: NodeId, name: StrId, child: NodeId) {
+        let i = n.index();
+        let (s, c) = (self.a_start[i] as usize, self.a_count[i] as usize);
+        self.a_start[i] = self.attr_name.len() as u32;
+        self.a_count[i] = (c + 1) as u32;
+        for a in s..s + c {
+            self.attr_name.push(self.attr_name[a]);
+            self.attr_c_start.push(self.attr_c_start[a]);
+            self.attr_c_count.push(self.attr_c_count[a]);
+            self.attr_read.push();
+            if self.attr_read.get(a) {
+                self.attr_read.mark(self.attr_name.len() - 1);
+            }
+        }
+        self.attr_name.push(name);
+        self.attr_read.push();
+        self.attr_c_start.push(self.children.len() as u32);
+        self.attr_c_count.push(1);
+        self.children.push(child);
     }
 
     /// Writes each extend of a fraction input that holds nothing of its
@@ -1642,45 +1704,142 @@ impl Dast {
                 hash: self.hash_all(),
             });
         }
+        // A copy of such an extend is a copy of the input it is (COPIES-1.5):
+        // of its source, with what the extend writes, and not one bound to
+        // its source's value.
+        let copies = self.fraction_input_copies_of(&found);
         let bind = self.intern_late("bindValueTo");
-        for (n, extend, source) in found {
-            let own: Vec<StrId> = self.attrs(n).map(|a| self.attr_name[a.index()]).collect();
-            let taken: Vec<usize> = self
-                .attrs(source)
-                .map(|a| a.index())
-                .filter(|&a| {
-                    let name = self.strings.get(self.attr_name[a]);
-                    !own.contains(&self.attr_name[a])
-                        && !crate::dast::is_extend_attr(name)
-                        && !matches!(
-                            name,
-                            "name"
-                                | "bindValueTo"
-                                | "prefill"
-                                | "prefillNumerator"
-                                | "prefillDenominator"
-                        )
-                })
-                .collect();
-            let i = n.index();
-            let (s, c) = (self.a_start[i] as usize, self.a_count[i] as usize);
-            self.a_start[i] = self.attr_name.len() as u32;
-            self.a_count[i] = (c + taken.len()) as u32;
-            for a in (s..s + c).chain(taken.iter().copied()) {
-                let name = if a == extend.index() {
-                    bind
-                } else {
-                    self.attr_name[a]
-                };
-                self.attr_name.push(name);
-                self.attr_c_start.push(self.attr_c_start[a]);
-                self.attr_c_count.push(self.attr_c_count[a]);
-                self.attr_read.push();
-                if a < s + c && self.attr_read.get(a) {
-                    self.attr_read.mark(self.attr_name.len() - 1);
+        // The attribute naming the input the extend at place `at` is: of an
+        // extend of an extend, the one its source names, so that what is
+        // typed in it goes to that input's boxes once.
+        let root = |mut at: usize| {
+            for _ in 0..found.len() {
+                match found.iter().position(|&(e, ..)| e == found[at].2) {
+                    Some(next) => at = next,
+                    None => break,
                 }
             }
+            found[at].1
+        };
+        for (at, &(n, extend, source)) in found.iter().enumerate() {
+            let taken = self.attrs_not_written(source, n);
+            let named = root(at);
+            self.write_attrs(n, &taken, extend, |d| {
+                (
+                    bind,
+                    d.attr_c_start[named.index()],
+                    d.attr_c_count[named.index()],
+                )
+            });
         }
+        for (n, copy, of) in copies {
+            // `of`'s own attributes as written, each `extend` it stands on
+            // written above as a binding, its source's among them.
+            let extend = root(of);
+            let taken = self.attrs_not_written(found[of].0, n);
+            self.write_attrs(n, &taken, copy, |d| {
+                (
+                    d.attr_name[copy.index()],
+                    d.attr_c_start[extend.index()],
+                    d.attr_c_count[extend.index()],
+                )
+            });
+        }
+    }
+
+    /// The attributes `from`, a fraction input, writes and `n`, one made of
+    /// it, doesn't: all but its name, what it is made of and its value.
+    fn attrs_not_written(&self, from: NodeId, n: NodeId) -> Vec<usize> {
+        let own: Vec<StrId> = self.attrs(n).map(|a| self.attr_name[a.index()]).collect();
+        self.attrs(from)
+            .map(|a| a.index())
+            .filter(|&a| {
+                let name = self.strings.get(self.attr_name[a]);
+                !own.contains(&self.attr_name[a])
+                    && !crate::dast::is_extend_attr(name)
+                    && !matches!(
+                        name,
+                        "name"
+                            | "bindValueTo"
+                            | "prefill"
+                            | "prefillNumerator"
+                            | "prefillDenominator"
+                    )
+            })
+            .collect()
+    }
+
+    /// Writes the attributes of `n` again, with those of `taken` after
+    /// them, and `replaced` one of its own as `with` gives it: its name, and
+    /// where its children start and how many they are.
+    fn write_attrs(
+        &mut self,
+        n: NodeId,
+        taken: &[usize],
+        replaced: AttrId,
+        with: impl Fn(&Self) -> (StrId, u32, u32),
+    ) {
+        let i = n.index();
+        let (s, c) = (self.a_start[i] as usize, self.a_count[i] as usize);
+        let new = with(self);
+        self.a_start[i] = self.attr_name.len() as u32;
+        self.a_count[i] = (c + taken.len()) as u32;
+        for a in (s..s + c).chain(taken.iter().copied()) {
+            let (name, start, count) = if a == replaced.index() {
+                new
+            } else {
+                (
+                    self.attr_name[a],
+                    self.attr_c_start[a],
+                    self.attr_c_count[a],
+                )
+            };
+            self.attr_name.push(name);
+            self.attr_c_start.push(start);
+            self.attr_c_count.push(count);
+            self.attr_read.push();
+            if a < s + c && self.attr_read.get(a) {
+                self.attr_read.mark(self.attr_name.len() - 1);
+            }
+        }
+    }
+
+    /// Each `<fractionInput>` that is a `copy` or a `copyWithState`, by one
+    /// bare reference, of an extend of `found`
+    /// ([`Self::fraction_input_extends`]), with that attribute and the
+    /// extend's place in `found`.
+    fn fraction_input_copies_of(
+        &self,
+        found: &[(NodeId, AttrId, NodeId)],
+    ) -> Vec<(NodeId, AttrId, usize)> {
+        NodeId::below(self.len())
+            .filter(|&n| self.kind(n) == NodeKind::Element && self.str(n) == "fractionInput")
+            .filter_map(|n| {
+                let a = self
+                    .attrs(n)
+                    .find(|&a| matches!(self.attr_name(a), "copy" | "copyWithState"))?;
+                let name = self.bare_reference(a)?;
+                let of = found
+                    .iter()
+                    .position(|&(e, ..)| e != n && self.written_name(e) == Some(name))?;
+                Some((n, a, of))
+            })
+            .collect()
+    }
+
+    /// The name attribute `a` holds as one bare reference (`$fr`), if it
+    /// does.
+    fn bare_reference(&self, a: AttrId) -> Option<&str> {
+        let &[m] = self.attr_children(a) else {
+            return None;
+        };
+        if self.kind(m) != NodeKind::Macro || self.macro_has_index(m) {
+            return None;
+        }
+        let [name] = self.macro_path(m) else {
+            return None;
+        };
+        Some(self.strings.get(*name).trim())
     }
 
     /// What [`Self::write_fraction_input_extends`] writes again: each
@@ -1717,16 +1876,7 @@ impl Dast {
             })
             .filter_map(|n| {
                 let a = self.attrs(n).find(|&a| self.attr_name(a) == "extend")?;
-                let &[m] = self.attr_children(a) else {
-                    return None;
-                };
-                if self.kind(m) != NodeKind::Macro || self.macro_has_index(m) {
-                    return None;
-                }
-                let [name] = self.macro_path(m) else {
-                    return None;
-                };
-                match names.get(self.strings.get(*name).trim()) {
+                match names.get(self.bare_reference(a)?) {
                     Some(&(1, source)) if source != n => Some((n, a, source)),
                     _ => None,
                 }

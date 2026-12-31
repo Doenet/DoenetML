@@ -110,7 +110,7 @@ pub(crate) mod part {
         /// A box of a `<fractionInput>`, its numerator or its denominator:
         /// a math input, planned with its fraction input.
         tags: ["_fractionInputComponent"],
-        flags: [owned, worked],
+        flags: [owned, worked, seeded_with_owner],
         props {
             value: by_planner { interactive, rendered, expr_of: expr },
             expr: by_planner { interactive, rendered, expr_of: expr },

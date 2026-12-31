@@ -552,6 +552,7 @@ pub(super) const fn definition(
             internal: false,
             owned: false,
             owner_reads_hide: false,
+            seeded_with_owner: false,
             passes_disabled: false,
             not_extendable: false,
             located: false,
@@ -664,6 +665,11 @@ impl ComponentDef {
     /// `disabled` (ADR 0122).
     pub(super) const fn worked(mut self) -> Self {
         self.flags.worked = true;
+        self
+    }
+    /// A copy with state of its owner starts it as the source's is.
+    pub(super) const fn seeded_with_owner(mut self) -> Self {
+        self.flags.seeded_with_owner = true;
         self
     }
     /// Whether its table ends with `disabled` (ADR 0122): what a reader

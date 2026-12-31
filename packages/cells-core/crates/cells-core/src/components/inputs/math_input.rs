@@ -426,7 +426,7 @@ fn plan_input(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         // One reference alone is a binding the record read (a list's is
         // none), not an expression.
         && !matches!(ctx.math_tokens(&nodes).ok(), Some((toks, _)) if matches!(toks[..], [Token::Cell(_)]))
-        && let Some(id) = ctx.content_math(&nodes)
+        && let Some(id) = ctx.nodes_math(&nodes)
     {
         let (value, expr) = formula(ctx, &mut wiring, id, &nodes);
         planned(&mut wiring, min_width, value, expr, defaults);

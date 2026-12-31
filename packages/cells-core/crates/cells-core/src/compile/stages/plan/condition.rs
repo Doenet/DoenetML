@@ -416,6 +416,26 @@ impl<'a> Planning<'a> {
                     .rd
                     .plan_value_ref(&mut self.ar, t, scope, n, "a condition"))
                 .is_ok_and(|p| self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Text))
+            || self.names_a_group(n)
+                && (self.text_ref(t, scope, n))
+                    .is_ok_and(|p| self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Text))
+    }
+
+    /// Whether the last name of reference `n` is a `<group>`'s.
+    fn names_a_group(&self, n: NodeId) -> bool {
+        let d = self.rd.dast;
+        d.kind(n) == NodeKind::Macro
+            && d.macro_path(n).last().is_some_and(|&name| {
+                let name = d.strings.get(name).trim();
+                d.writes_as("group", name)
+            })
+    }
+
+    /// The reference of node `n`, which reads a text, or that of the one
+    /// text the group it names holds (LISTS-2.4).
+    fn text_ref(&mut self, t: TemplateId, scope: ElemId, n: NodeId) -> Result<RefId> {
+        let p = (self.rd).plan_value_ref(&mut self.ar, t, scope, n, "a condition")?;
+        self.rd.through_groups_of_one(&mut self.ar, t, p)
     }
 
     /// [`plan_text_condition`](Self::plan_text_condition) of `spelled`,
@@ -1133,9 +1153,7 @@ impl<'a> Planning<'a> {
                 .and_then(|k| k.parse::<usize>().ok());
             match lone {
                 Some(k) if cp.reads_text(t, scope, refs[k]) => {
-                    let p = cp
-                        .rd
-                        .plan_value_ref(&mut cp.ar, t, scope, refs[k], "a condition")?;
+                    let p = cp.text_ref(t, scope, refs[k])?;
                     // A conditional of a text in each case: the one shown.
                     let p = cp.rd.through_cases_of_ones(&mut cp.ar, t, p);
                     Ok(wiring.hidden(Source::reference(p)))
@@ -1150,13 +1168,7 @@ impl<'a> Planning<'a> {
                     for (i, piece) in s.split('\u{0}').enumerate() {
                         let source = if i % 2 == 1 {
                             let k: usize = piece.parse().expect("a placeholder's index");
-                            Source::reference(cp.rd.plan_value_ref(
-                                &mut cp.ar,
-                                t,
-                                scope,
-                                refs[k],
-                                "a condition",
-                            )?)
+                            Source::reference(cp.text_ref(t, scope, refs[k])?)
                         } else if piece.is_empty() {
                             continue;
                         } else {

@@ -156,6 +156,13 @@ impl Dast {
         out
     }
 
+    /// Whether an element `tag` writes `name`.
+    #[inline(never)]
+    pub(crate) fn writes_as(&self, tag: &str, name: &str) -> bool {
+        self.elements()
+            .any(|n| self.str(n) == tag && self.written_name(n) == Some(name))
+    }
+
     /// Whether the tree has a `<conditionalContent>`.
     #[inline(never)]
     fn has_conditional(&self) -> bool {

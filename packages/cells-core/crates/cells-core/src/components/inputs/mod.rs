@@ -1177,7 +1177,7 @@ pub(crate) mod slider {
             Some(_) => None,
             None => ctx
                 .written_attr_nodes("bindValueTo")
-                .and_then(|nodes| ctx.content_math(&nodes)),
+                .and_then(|nodes| ctx.nodes_math(&nodes)),
         };
         let preliminary = match (attrs.bindValueTo, expression) {
             (Some(p), _) => super::item_slider::bound(ctx, &mut wiring, p).into(),

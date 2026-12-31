@@ -352,13 +352,6 @@ steps:
     - { do: typeMath, name: c, box: numerator, value: "5", expect: { showsOf: [{ name: p, shows: "2/3 2/3 5/＿" }] } }
     - { do: setBoolean, name: s, value: true, expect: { references: [{ ref: $w.text, value: 2/3 }] } }
     - { do: typeMath, name: w, box: numerator, value: "7", expect: { showsOf: [{ name: p, shows: "2/3 2/3 5/＿" }], references: [{ ref: $w.text, value: 7/3 }] } }
-expectedFailures:
-    cells:
-        ref: "#4905"
-        reason: "an extend or a copy of a fraction input is an error"
-        fails:
-            - 'after step 4 (setBoolean): $w.text is ["＿"], expected "2/3"'
-            - 'after step 5 (typeMath): $w.text is ["7/＿"], expected "7/3"'
 ```
 
 ### fractionInput.min-component-width: `minComponentWidth` is the least width of each box, a size

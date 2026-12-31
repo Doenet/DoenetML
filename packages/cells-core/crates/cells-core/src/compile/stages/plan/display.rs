@@ -1196,6 +1196,16 @@ impl Planning<'_> {
         else {
             return Ok(None);
         };
+        // A response's digits are its answer's to say (#2991).
+        if name == "displayDigits"
+            && entry.is_none()
+            && let Some(digits) = self.response_digits(t, from)
+        {
+            return Ok(Some(match digits {
+                super::lists::Setting::Written(v) => Source::constant(v),
+                super::lists::Setting::Of(q) => Source::reference(q),
+            }));
+        }
         // One nothing in the source writes is given only by a type with
         // defaults of its own.
         let said = self.settings_said[at];
