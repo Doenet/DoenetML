@@ -9579,12 +9579,6 @@ expectedFailures:
             - "after step 2 (drag): p shows"
             - "after step 3 (drag): p shows"
             - "after step 4 (drag): p shows"
-    cells:
-        ref: "#5415"
-        reason: "the vector extending an entry of the list stays where it was"
-        fails:
-            - "after step 3 (drag): p shows"
-            - "after step 4 (drag): p shows"
 ```
 
 ```yaml case

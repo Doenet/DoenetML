@@ -390,6 +390,9 @@ impl<'a> Planning<'a> {
             // blank ([`Self::names_error`]).
             let (mut last, mut held) = (Vec::new(), HashSet::default());
             for &(t, e) in &to_plan {
+                self.extend_the_entry_itself(t, e);
+            }
+            for &(t, e) in &to_plan {
                 let row = self.rd.own_row(t, e);
                 if held.contains(&(t, e))
                     || row.component_type.is_input()
@@ -1053,6 +1056,35 @@ impl<'a> Planning<'a> {
                     } },
                 );
             }
+        }
+    }
+
+    /// An extend of an entry of a list of points or vectors that is a
+    /// component written there (`<vector extend="$vl[1]"/>`) extends that
+    /// component: the entry has its coordinates as numbers alone, so a
+    /// symbol in one was lost, and kept the extend from moving (#5415).
+    fn extend_the_entry_itself(&mut self, t: TemplateId, e: ElemId) {
+        let row = self.rd.own_row(t, e);
+        let (Some(p), CopyKind::Extend, ty) = (row.extend, row.copy, row.component_type) else {
+            return;
+        };
+        if let plan = &self.ar.refs[p.index()]
+            && plan.prop.is_none()
+            && plan.entries.is_empty()
+            && let Some(x) = self.rd.extended_entry(&mut self.ar, t, e)
+            && x != e
+            && !self.tables[t.index()].is_box(x)
+            && self.rd.own_row(t, x).component_type == ty
+        {
+            // Up to the list: the entry is one step on, or an iteration
+            // and what it holds.
+            let steps = &mut self.ar.ref_mut(p).steps;
+            let entry = match steps.last() {
+                Some(Step::Item(..)) => 1,
+                _ => 2,
+            };
+            steps.truncate(steps.len() - entry - 1);
+            steps.push(Step::Elem(x));
         }
     }
 

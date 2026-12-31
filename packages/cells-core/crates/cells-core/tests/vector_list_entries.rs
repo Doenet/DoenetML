@@ -78,3 +78,58 @@ fn the_tail_of_an_entry_takes_a_change() {
     type_into(&mut doc, "mi", "(2,2)");
     assert_eq!(text(&doc, "p"), "(5, 6), (7, 8) | (2, 2)");
 }
+
+/// An extend of an entry that is a vector written in the list extends that
+/// vector: its third coordinate's symbol is kept, and it is dragged whole
+/// (INTERACTION-1.4, #5415). One after an entry written as text, and one
+/// through a list of that list, too.
+#[test]
+fn an_extend_of_a_written_entry_is_dragged_whole() {
+    let t = r#"<vector name="t" tail="(0,0,a)" head="(1,2,pi)"/>"#;
+    for (lists, of) in [
+        (
+            format!(r#"<list name="vl" type="vector">{t}</list>"#),
+            "$vl[1]",
+        ),
+        (
+            format!(r#"<list name="vl" type="vector">(3,4,5) {t} (1,1)</list>"#),
+            "$vl[2]",
+        ),
+        (
+            format!(
+                r#"<list name="vl" type="vector">{t}</list><list name="vm" type="vector">$vl</list>"#
+            ),
+            "$vm[1]",
+        ),
+    ] {
+        let mut doc = load(&format!(
+            r#"<graph>{lists}</graph><graph><vector name="T" extend="{of}"/></graph><p name="p">$t.tail $t.head | $T.tail $T.head</p>"#
+        ))
+        .unwrap();
+        assert_eq!(
+            text(&doc, "p"),
+            "(0, 0, a) (1, 2, π) | (0, 0, a) (1, 2, π)",
+            "{lists}"
+        );
+        let ends = [("tailX", "tailY"), ("headX", "headY")];
+        move_points(&mut doc, "T", &ends, &[(2.0, 2.0), (3.0, 4.0)]);
+        assert_eq!(
+            text(&doc, "p"),
+            "(2, 2, a) (3, 4, π) | (2, 2, a) (3, 4, π)",
+            "{lists}"
+        );
+    }
+}
+
+/// The label of an entry written after one of text is its own, as that of
+/// an extend of it is (LISTS-1.4, #5312).
+#[test]
+fn the_label_of_an_entry_after_a_text_one() {
+    let doc = load(
+        r#"<list name="pl" type="point">(9,9) <point>(1,2)<label>me</label></point> (4,5)</list>
+        <graph><point name="A" extend="$pl[2]"/><point name="B" extend="$pl[3]"/></graph>
+        <p name="p">$pl[2].label|$pl[3].label|$A.label|$B.label|</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "me||me||");
+}

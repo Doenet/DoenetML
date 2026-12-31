@@ -1861,18 +1861,35 @@ impl<'a> SourceReader<'a> {
     /// The component that is the entry of a list of points element `e` of
     /// template `t` extends, by a literal index (`extend="$pl[1]"`), in the
     /// same template.
-    fn extended_entry(&self, ar: &mut Arenas, t: TemplateId, e: ElemId) -> Option<ElemId> {
+    pub(in crate::compile) fn extended_entry(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<ElemId> {
         let plan = &ar.refs[self.elem(t, e).extend?.index()];
-        let [
-            names @ ..,
-            Step::Elem(list),
-            Step::Item(Collection::ListPoints, ip),
-        ] = &plan.steps[..]
-        else {
+        // The steps are of elements of `t` itself.
+        if plan.hops != 0 {
             return None;
+        }
+        let (names, list, ip) = match &plan.steps[..] {
+            [
+                names @ ..,
+                Step::Elem(list),
+                Step::Item(Collection::ListPoints, ip),
+            ] => (names, *list, ip),
+            // A list kept as one value (in a graph, or in space) has an
+            // iteration for each entry (#5415).
+            [names @ .., Step::Elem(list), Step::Iter(ip), Step::Elem(_)]
+                if names.iter().all(|s| matches!(s, Step::Elem(_)))
+                    && self.elem(t, *list).component_type.is_over_value() =>
+            {
+                (names, *list, ip)
+            }
+            _ => return None,
         };
-        let (list, k) = (*list, ip.constant_value()?);
-        (plan.hops == 0 && names.iter().all(|s| matches!(s, Step::Elem(_))))
+        let k = ip.constant_value()?;
+        (names.iter().all(|s| matches!(s, Step::Elem(_))))
             .then(|| self.entry_component(ar, t, list, k))?
     }
 
@@ -1892,7 +1909,7 @@ impl<'a> SourceReader<'a> {
         let k = usize::try_from(k).ok()?.checked_sub(1)?;
         for _ in 0..16 {
             let el = self.elem(t, list);
-            if !el.component_type.holds_list_points()
+            if !(el.component_type.holds_list_points() || el.component_type.is_over_value())
                 || el.cloned
                 || el.copy.unlinked()
                 || el.node == NodeId::NONE
@@ -1910,9 +1927,10 @@ impl<'a> SourceReader<'a> {
                 (None, _) => {
                     let mut items = Vec::new();
                     self.entries_within(t, list, 0, &mut items);
-                    return match items.get(k)? {
-                        &WrittenEntry::Component(x) => Some(x),
-                        WrittenEntry::TextOf(_) => None,
+                    return match items.get(k) {
+                        Some(&WrittenEntry::Component(x)) => Some(x),
+                        Some(WrittenEntry::TextOf(_)) => None,
+                        None => self.component_among_text(t, list, k),
                     };
                 }
                 _ => return None,
@@ -1929,6 +1947,53 @@ impl<'a> SourceReader<'a> {
                 return None;
             }
             list = x;
+        }
+        None
+    }
+
+    /// The `<point>` or `<vector>` written as entry `k` (0 the first) of
+    /// list `list`, among entries written as text (`(1,2) <point/>`), where
+    /// no other tag and no reference comes before it.
+    fn component_among_text(&self, t: TemplateId, list: ElemId, k: usize) -> Option<ElemId> {
+        use crate::components::ExtendValue;
+        let (d, el) = (self.dast, self.elem(t, list));
+        let mut at = 0;
+        for &n in d.children(el.node) {
+            match d.kind(n) {
+                NodeKind::Text => {
+                    let pieces = crate::components::values::list::split_pieces(d.str(n));
+                    let pieces: Vec<&str> = (pieces.iter().map(|p| p.trim()))
+                        .filter(|p| !p.is_empty())
+                        .collect();
+                    let whole = |p: &&str| p.starts_with('(') && p.ends_with(')');
+                    if !pieces.iter().all(whole) {
+                        return None;
+                    }
+                    at += pieces.len();
+                }
+                NodeKind::Element => {
+                    let x = el.children.iter().find_map(|c| match *c {
+                        Child::Elem(x) if self.elem(t, x).node == n => Some(x),
+                        _ => None,
+                    })?;
+                    let one = matches!(
+                        self.elem(t, x).component_type.def().extend_value,
+                        Some(ExtendValue::Point(_) | ExtendValue::Attr("displacement"))
+                    );
+                    if !one {
+                        return None;
+                    }
+                    if at == k {
+                        return Some(x);
+                    }
+                    at += 1;
+                }
+                NodeKind::Other => {}
+                NodeKind::Macro => return None,
+            }
+            if at > k {
+                return None;
+            }
         }
         None
     }
