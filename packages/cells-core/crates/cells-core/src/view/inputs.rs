@@ -977,8 +977,17 @@ fn label_of(r: &mut Reader<'_>, c: CompIdx) -> String {
             .filter(|l| !l.is_empty())
             .unwrap_or_else(|| name_as_label(doc, c));
     }
-    if let Some(referent) = doc.referent(c) {
+    // A list's entry, the label of what it came from (INHERITANCE-1.9,
+    // #5800).
+    if let Some(referent) = doc.referent(c).or_else(|| doc.entry_stands_for(c)) {
         return label_of(r, referent);
+    }
+    // A sort's or a shuffle's entry, the label of the operand it shows.
+    if doc.components.dast_node[c.index()] == NodeId::NONE
+        && let Some((of, _)) = super::read::operand_shown(r, c, 0)
+        && of != c
+    {
+        return label_of(r, of);
     }
     // The input an answer makes (no source of its own) shows the answer's
     // label (ADR 0077).

@@ -256,7 +256,31 @@ fn hold_props(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
         r.num(c, "draggable");
     }
     let held = out.contains_key("fixed") || out.contains_key("fixLocation");
-    out.insert("movable".into(), (!held && r.doc.movable(c)).into());
+    out.insert(
+        "movable".into(),
+        (!held && r.doc.movable(c) && source_movable(r, c)).into(),
+    );
+}
+
+/// Whether what a list's entry `c` came from, if it is one, may be moved,
+/// as the entry then may not (INHERITANCE-1.1, #5800): a copy's row's
+/// flags are not its source's.
+fn source_movable(r: &mut Reader<'_>, c: CompIdx) -> bool {
+    let mut at = c;
+    for _ in 0..16 {
+        let Some(of) = r.doc.entry_stands_for(at) else {
+            return true;
+        };
+        if ["fixed", "fixLocation"]
+            .iter()
+            .any(|name| holds(r, of, name))
+            || !r.doc.movable(of)
+        {
+            return false;
+        }
+        at = of;
+    }
+    true
 }
 
 pub(crate) fn point_props(r: &mut Reader<'_>, c: CompIdx) -> Props {

@@ -593,14 +593,6 @@ doenetML: |
 expect: { renders: { "h/point[1]": { coords: [3, 1], label: A }, "h/point[2]": { coords: [1, 2], movable: false }, "i/point[1]": { coords: [1, 2], movable: false }, "i/point[2]": { coords: [3, 1], label: A }, "j/vector[1]": { tail: [1, 1], head: [2, 3] } } }
 steps:
     - { do: drag, name: A, to: [0, 0], expect: { renders: { "h/point[1]": { coords: [0, 0] }, "i/point[1]": { coords: [0, 0], label: A } } } }
-expectedFailures:
-    cells:
-        ref: "#5800"
-        reason: "a point read by a reference in a sort or a shuffle has no label, and a fixed one is movable"
-        fails:
-            - 'after the load: renders i/point[1]: movable is true, expected false'
-            - 'after the load: renders i/point[2]: label is "", expected "A"'
-            - 'after step 1 (drag): renders i/point[1]: label is "", expected "A"'
 ```
 
 ```yaml case
@@ -630,13 +622,6 @@ steps:
     - { do: drag, name: "e/point[1]", to: [2, 0], expect: { renders: { A: { coords: [2, 0] }, "w/point[1]": { coords: [2, 0] } } } }
     - { do: drag, name: "e/point[2]", to: [9, 9], expect: { renders: { B: { coords: [1, 2] } } } }
     - { do: drag, name: "w/point[2]", to: [4, 4], expect: { renders: { A: { coords: [4, 4] } } } }
-expectedFailures:
-    cells:
-        ref: "#5800"
-        reason: "a point read by a reference in a sort or a shuffle has no label, and a fixed one is movable"
-        fails:
-            - 'after the load: renders w/point[1]: label is "", expected "A"'
-            - 'after the load: renders w/point[2]: label is "", expected "A"'
 ```
 
 ```yaml case
@@ -709,16 +694,6 @@ principle: [LISTS-1.4, INHERITANCE-1.9, INHERITANCE-1.1]
 doenetML: |
     <shuffle name="sh"><point fixed>(1,2)<label><m>x^2</m></label></point></shuffle><graph name="g">$sh[1] <point name="E" extend="$sh[1]"/></graph>
 expect: { renders: { "g/point[1]": { label: '\(x^2\)', labelHasLatex: true, movable: false }, E: { label: '\(x^2\)', labelHasLatex: true, movable: false } } }
-expectedFailures:
-    cells:
-        ref: "#5800"
-        reason: "an entry of a shuffle has no label, and one read by its index is movable"
-        fails:
-            - 'after the load: renders g/point[1]: label is'
-            - 'after the load: renders g/point[1]: labelHasLatex is'
-            - 'after the load: renders g/point[1]: movable is true, expected false'
-            - 'after the load: renders E: label is'
-            - 'after the load: renders E: labelHasLatex is'
 ```
 
 ```yaml case
