@@ -1648,15 +1648,11 @@ describe("Pretext export", async () => {
 
     it("exports nothing for a chart with no type", async () => {
         source = `<chart categories="A B">4 9</chart>`;
-        // On the cells core a chart with no type is an error at the chart,
+        // A chart with no type is an error at the chart,
         // with an error box in its place (docs/tags/chart.md, #5235), which
         // the export reports.
         const out = await coreRunner.processToFlatDastAsFragment(source);
-        if (TEST_CORE === "cells") {
-            expect(out).toMatch(/^Error: DoenetML conversion produced errors/);
-        } else {
-            expect(out).toBe("");
-        }
+        expect(out).toMatch(/^Error: DoenetML conversion produced errors/);
     });
 
     it("renders a cascade", async () => {
