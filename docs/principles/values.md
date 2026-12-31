@@ -426,6 +426,18 @@ expect: { shows: "0.12, 1.2 1.12, 2.23 0.1235, 1.235" }
 ```
 
 ```yaml case
+name: a repeat's value read as a text shows with its list's display settings
+principle: LISTS-1.5
+doenetML: <setup><list name="l" type="number" displayDecimals="2" padZeros>5 6</list></setup><p><repeat for="$l" valueName="v"><text>$v</text></repeat>|<repeat for="$l" valueName="v"><number>$v</number></repeat>|<text>$l[1]</text></p>
+expect: { shows: "5.00, 6.00|5.00, 6.00|5.00" }
+expectedFailures:
+    cells:
+        ref: "#5931"
+        reason: "a repeat's value read as a text has no display settings"
+        fails: ["after the load: shows"]
+```
+
+```yaml case
 name: each list entry's own display settings follow it through a repeat's value and an index
 principle: LISTS-1.4
 doenetML: <list name="l"><math displayDigits="2">1.23456</math><math displayDigits="5">1.23456</math></list><p><repeat name="r" for="$l" valueName="x"><math>$x</math></repeat></p><p><repeatForSequence from="1" to="2" indexName="i"><math>$l[$i]</math></repeatForSequence></p><p><repeat for="$l" valueName="x"><math displayDecimals="1">$x</math></repeat></p><p>$r[1] $r[2]</p>
