@@ -1464,12 +1464,6 @@ expect:
     showsOf:
         - { name: p, shows: "(3, 4) 5 5 (4, 5) 5 1 3" }
         - { name: q, shows: "(3, 4), (3, 4), (a, b) | 5, 5, \\sqrt{a^{2} + b^{2}} | (0, 0), (1, 1), (0, 0) | 3, 4, a" }
-expectedFailures:
-    cells:
-        ref: "#5307"
-        reason: "a repeat's value has no head, tail or magnitude"
-        fails:
-            - "after the load: q shows"
 ```
 
 ```yaml case

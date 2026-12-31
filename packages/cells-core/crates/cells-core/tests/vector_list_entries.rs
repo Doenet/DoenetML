@@ -133,3 +133,28 @@ fn the_label_of_an_entry_after_a_text_one() {
     .unwrap();
     assert_eq!(text(&doc, "p"), "me||me||");
 }
+
+/// A repeat's value over a list of vectors is a vector: it has the entry's
+/// tail, head and magnitude, and a change to one goes to the entry
+/// (LISTS-2.3, #5307).
+#[test]
+fn a_repeats_value_is_a_vector() {
+    let mut doc = load(
+        r#"<list name="vl" type="vector">(3,4) <vector name="v" tail="(1,1)" head="(4,5)"/> (a,b)</list>
+        <repeat name="r" for="$vl" valueName="w"><mathInput name="mt" bindValueTo="$w.tail"/><mathInput name="mh" bindValueTo="$w.head"/></repeat>
+        <p name="p"><repeat for="$vl" valueName="w">$w.tail $w.head $w.magnitude</repeat></p><p name="q">$vl[1].tail $vl[1].head | $v.tail $v.head</p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        text(&doc, "p"),
+        "(0, 0) (3, 4) 5, (1, 1) (4, 5) 5, (0, 0) (a, b) sqrt(a² + b²)"
+    );
+    assert!(type_into(&mut doc, "r[2].mt", "(4,2)").dropped.is_empty());
+    assert_eq!(text(&doc, "q"), "(0, 0) (3, 4) | (4, 2) (4, 5)");
+    assert!(type_into(&mut doc, "r[2].mh", "(4,8)").dropped.is_empty());
+    assert_eq!(text(&doc, "q"), "(0, 0) (3, 4) | (4, 2) (4, 8)");
+    assert_eq!(
+        text(&doc, "p"),
+        "(0, 0) (3, 4) 5, (4, 2) (4, 8) 6, (0, 0) (a, b) sqrt(a² + b²)"
+    );
+}

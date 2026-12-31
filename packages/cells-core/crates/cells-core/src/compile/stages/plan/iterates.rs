@@ -1691,6 +1691,25 @@ impl<'a> Planning<'a> {
             let space = shapes
                 .then(|| self.rd.vertex_in_space(&mut self.ar, t, fp, at))
                 .flatten();
+            // A vector's ends and its length are those of entry `i`, as
+            // `$vl[$i].tail` reads them (#5307).
+            let names = ["tailX", "tailY", "headX", "headY", "magnitude"];
+            let ends: Vec<(usize, Source)> = (names.iter())
+                .filter(|_| ty.holds_list_points() && base.prop.is_none())
+                .filter_map(|name| it.prop_index(name))
+                .map(|pi| {
+                    let mut plan = self.ar.one_down(&base);
+                    let at = IndexPlan {
+                        terms: vec![IndexTerm::Cell(index, false)],
+                    };
+                    plan.steps.push(Step::Item(Collection::ListPoints, at));
+                    plan.prop = Some(RefProp::of(it, PropSel::At(PropAt::Position(pi))));
+                    let name = it.prop_defs()[pi].name;
+                    plan.display = RefDisplay::Spelled(format!("{spelled}[i].{name}").into());
+                    plan.node = NodeId::NONE;
+                    (pi, Source::reference(self.ar.push_ref(plan)))
+                })
+                .collect();
             // Of two coordinates, the third the blank; shown, and not
             // dragged where it stands for an entry.
             let fixed = |name: &str| match name {
@@ -1711,6 +1730,7 @@ impl<'a> Planning<'a> {
                 .map(|(i, d)| match i {
                     _ if i == x => cx.clone(),
                     _ if i == y => cy.clone(),
+                    _ if let Some((_, end)) = ends.iter().find(|&&(pi, _)| pi == i) => end.clone(),
                     _ => fixed(d.name).unwrap_or_else(Source::absent),
                 })
                 .collect();
