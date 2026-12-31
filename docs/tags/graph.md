@@ -5914,21 +5914,6 @@ doenetML: |
 expect:
     renders:
         g: { kind: prefigure, draws: [{ passesThrough: [[2, 4]] }, { marks: [[2, 3, 6]] }] }
-expectedFailures:
-    js:
-        ref: "#5703"
-        reason: "neither is drawn, with a warning at each"
-        fails:
-            - 'after the load: renders g: draws: 0 drawn (), expected 2'
-            - 'after the load: unexpected warning doenet-w0170 at "<slopeField><function variables=\"lambda y\">lambda y</function></slopeField>"'
-            - 'after the load: unexpected warning doenet-w0170 at "<function variable=\"lambda\">lambda^2</function>"'
-    cells:
-        ref: "#5703"
-        reason: "neither is drawn, with a warning at each"
-        fails:
-            - 'after the load: renders g: draws: 0 drawn (), expected 2'
-            - 'after the load: unexpected warning doenet-w0170 at "<function variable=\"lambda\">lambda^2</function>"'
-            - 'after the load: unexpected warning doenet-w0170 at "<slopeField><function variables=\"lambda y\">lambda y</function></slopeField>"'
 ```
 
 ```yaml case

@@ -179,7 +179,7 @@ const INVERSE_FUNCTIONS: Record<string, string> = {
     coth: "arccoth",
 };
 
-/** Names Python rejects as identifiers, so they cannot be variable names. */
+/** Names Python rejects as identifiers. */
 const PYTHON_KEYWORDS = new Set([
     "False",
     "None",
@@ -255,9 +255,15 @@ function symbolName(ast: unknown): string | null {
     return null;
 }
 
-/** The Python identifier for a variable or other free symbol `name`. */
+/**
+ * The Python identifier for a variable or other free symbol `name`: itself,
+ * or with a trailing underscore for a word of Python's, such as `lambda`, and
+ * for the name of a function an expression can call.
+ */
 function pythonIdentifier(name: string): string {
-    return EMITTED_FUNCTION_NAMES.has(name) ? `${name}_` : name;
+    return EMITTED_FUNCTION_NAMES.has(name) || PYTHON_KEYWORDS.has(name)
+        ? `${name}_`
+        : name;
 }
 
 function emitNumber(value: number): Emitted {
@@ -424,10 +430,7 @@ function emit(
             return { text: name, prec: PREC_ATOM };
         }
         const identifier = pythonIdentifier(name);
-        if (
-            PYTHON_KEYWORDS.has(name) ||
-            (allowedSymbols && !allowedSymbols.has(identifier))
-        ) {
+        if (allowedSymbols && !allowedSymbols.has(identifier)) {
             throw new UnsupportedFormulaError(name);
         }
         return { text: identifier, prec: PREC_ATOM };
@@ -545,10 +548,7 @@ export function astToPythonExpression(
  */
 export function astToVariableName(ast: unknown): string | null {
     const name = symbolName(ast);
-    if (name === null || PYTHON_KEYWORDS.has(name)) {
-        return null;
-    }
-    return pythonIdentifier(name);
+    return name === null ? null : pythonIdentifier(name);
 }
 
 function escapeRegex(value: string): string {

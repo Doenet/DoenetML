@@ -68,14 +68,6 @@ const INVERSES: &[(&str, &str)] = &[
     ("coth", "arccoth"),
 ];
 
-/// Names Python rejects as identifiers.
-const KEYWORDS: &[&str] = &[
-    "False", "None", "True", "and", "as", "assert", "async", "await", "break", "class", "continue",
-    "def", "del", "elif", "else", "except", "finally", "for", "from", "global", "if", "import",
-    "in", "is", "lambda", "nonlocal", "not", "or", "pass", "raise", "return", "try", "while",
-    "with", "yield",
-];
-
 /// What in `text`, a formula written as text, PreFigure can't evaluate,
 /// named as the JavaScript converter names it; None when it can, or when
 /// the text doesn't parse (an error of its own). `allowed`, when given,
@@ -145,7 +137,7 @@ fn check(ast: &Value, allowed: Option<&[String]>) -> Check {
         if name == "pi" || name == "e" {
             return Ok(());
         }
-        if KEYWORDS.contains(&name.as_str()) || allowed.is_some_and(|a| !a.contains(&name)) {
+        if allowed.is_some_and(|a| !a.contains(&name)) {
             return Err(name);
         }
         return Ok(());

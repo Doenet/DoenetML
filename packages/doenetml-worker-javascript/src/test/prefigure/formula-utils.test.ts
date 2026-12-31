@@ -331,9 +331,9 @@ describe("PreFigure formula translation @group4", () => {
         },
     );
 
-    it("rejects Python keywords as names", { tags: ["internal"] }, () => {
-        expect(fromText("lambda^2").unsupportedFeature).eq("lambda");
-        expect(astToVariableName("lambda")).eq(null);
+    it("gives Python keywords another name", { tags: ["internal"] }, () => {
+        expect(fromText("lambda^2").expression).eq("lambda_^2");
+        expect(astToVariableName("lambda")).eq("lambda_");
         expect(astToVariableName("theta")).eq("theta");
     });
 
