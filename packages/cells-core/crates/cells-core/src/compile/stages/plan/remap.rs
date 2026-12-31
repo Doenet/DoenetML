@@ -833,13 +833,18 @@ impl Planning<'_> {
         }
         // An owned element its owner leaves to plan itself (a bare
         // `<when>` in an answer, read as a boolean, #4591) is planned
-        // here too, so its clone has a plan.
+        // here too, so its clone has a plan. Not one whose clone has its
+        // own already: the award of an answer deeper in `w`, which the
+        // answer's clone planned.
         for &x in &under[1..] {
             let row = self.rd.own_row(wt, x);
             if r.is_ok()
                 && row.node != NodeId::NONE
                 && row.planned_as.def().flags.owned
                 && self.tables[wt.index()].plans[x.index()].props.is_empty()
+                && remap
+                    .elem(&mut self.ar, x)
+                    .is_none_or(|y| self.tables[t.index()].plans[y.index()].props.is_empty())
             {
                 r = self.plan_elem_body(wt, x);
             }
