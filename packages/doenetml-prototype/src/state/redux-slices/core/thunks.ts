@@ -27,6 +27,7 @@ import { _coreReducerActions, selfSelector } from "./slice";
 import { _dastReducerActions } from "../dast";
 import { DoenetMLFlags, defaultFlags } from "../../../DoenetML";
 import {
+    endLoadingHold,
     holdStateSaves,
     receiveStateReport,
     releaseStateSaveHold,
@@ -248,9 +249,23 @@ export const coreThunks = {
                 // back before it; a new mirror replaces the last. Both are
                 // kept back while the saves are held (`receiveStateReport`).
                 instance.pendingStateReport = undefined;
+                // While they are held, a report of a document another load
+                // has replaced is not this one's to hand over (#5943).
+                const receive = (
+                    report: ScoreAndStateReport,
+                    options?: { pending: boolean },
+                ) => {
+                    if (
+                        instance.stateSaveHold &&
+                        isStaleLoad(instance, generation)
+                    ) {
+                        return;
+                    }
+                    receiveStateReport(instance, withCid(report, cid), options);
+                };
                 await worker.setStateReporter(
                     Comlink.proxy((report: ScoreAndStateReport) =>
-                        receiveStateReport(instance, withCid(report, cid)),
+                        receive(report),
                     ),
                 );
                 // The cells worker has it (the prototype runs no other).
@@ -260,9 +275,7 @@ export const coreThunks = {
                     >
                 ).setPendingStateReporter?.(
                     Comlink.proxy((report: ScoreAndStateReport) =>
-                        receiveStateReport(instance, withCid(report, cid), {
-                            pending: true,
-                        }),
+                        receive(report, { pending: true }),
                     ),
                 );
                 await worker.setEventSender(
@@ -343,6 +356,8 @@ export const coreThunks = {
                     }),
                 );
             }
+            // The state the host answered with is restored (#5943).
+            endLoadingHold(instance);
             dispatch(_dastReducerActions._setFlatDastRoot(flatDast));
             await dispatch(
                 coreThunks._reportLoad({

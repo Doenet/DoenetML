@@ -12,6 +12,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createDoenetStore } from "../src/state/store";
 import { DoenetMLWithStore } from "../src/DoenetML";
+import { endAskingHold } from "../src/host";
 import { cidFromText } from "@doenet/utils";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
@@ -112,6 +113,12 @@ async function answer(data: Record<string, unknown>) {
             }),
         );
     });
+}
+
+/** Let the hold for an answer that doesn't come run out (#5943). */
+async function holdRunsOut(store: ReturnType<typeof createDoenetStore>) {
+    expect(store.instance.stateSaveHold?.reason).toBe("asking");
+    await act(async () => endAskingHold(store.instance));
 }
 
 /** A state saved for `<p>a</p>`, the source every case loads. */
@@ -382,10 +389,12 @@ describe("a failed restore", () => {
             { code: "unauthorized", message: "not a SPLICE host" },
             { code: 500 },
         ]) {
-            const { worker, posted, container } = await mountAnswered(error);
+            const { worker, posted, container, store } =
+                await mountAnswered(error);
             expect(
                 container.querySelector("[role='status']")!.textContent,
             ).toBe("");
+            await holdRunsOut(store);
             reporters(worker).report({ score: 0, state: {} });
             expect(reports(posted), JSON.stringify(error)).toHaveLength(1);
             for (const c of cleanups.splice(0)) await c();
@@ -425,6 +434,7 @@ describe("a failed restore", () => {
                 1,
             ),
         );
+        await holdRunsOut(store);
         reporters(worker).report({ score: 0, state: {} });
         expect(reports(posted)).toHaveLength(1);
     });
@@ -676,12 +686,13 @@ describe("the answers a getState request heeds", () => {
     });
 
     it("ignores an error that quotes a different request", async () => {
-        const { worker, posted, container } = await asked();
+        const { worker, posted, container, store } = await asked();
         await answer({
             message_id: "another request",
             error: { code: 500, message: "not mine" },
         });
         expect(notice(container)).not.toContain("not mine");
+        await holdRunsOut(store);
         report(worker, "work");
         expect(reports(posted)).toHaveLength(1);
     });
@@ -737,6 +748,7 @@ describe("the answers a getState request heeds", () => {
                 1,
             ),
         );
+        await holdRunsOut(store);
         report(worker, "work");
         expect(reports(posted)).toHaveLength(1);
     });
@@ -758,12 +770,13 @@ describe("the answers a getState request heeds", () => {
                 "wrong_origin",
                 "bad_request",
             ]) {
-                const { worker, posted, container, id } = await asked();
+                const { worker, posted, container, store, id } = await asked();
                 await answer({
                     message_id: id,
                     error: { code, message: `a ${code} page` },
                 });
                 expect(notice(container), code).toBe("");
+                await holdRunsOut(store);
                 report(worker, "work");
                 expect(reports(posted), code).toHaveLength(1);
                 for (const c of cleanups.splice(0)) await c();
@@ -841,9 +854,10 @@ describe("the answers a getState request heeds", () => {
 
     it("leaves a working document and the reader's work alone on a late error, and tells the host nothing went wrong", async () => {
         const setIsInErrorState = vi.fn();
-        const { worker, posted, container, id } = await asked({
+        const { worker, posted, container, store, id } = await asked({
             setIsInErrorState,
         });
+        await holdRunsOut(store);
         // The reader has worked, and it was saved.
         report(worker, "work before");
         expect(reports(posted)).toHaveLength(1);

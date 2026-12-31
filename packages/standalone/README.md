@@ -381,8 +381,22 @@ second attempt at the same document, or that document opened twice on a
 page, carries the identical `cid`. An unaddressed answer would be restored
 by all of them.
 
-If there is no saved state, no response is needed. To surface a load
-failure to the student instead, respond with
+**Always answer.** If there is no saved state, respond with `state: null`:
+
+```js
+{ subject: "SPLICE.getState.response", message_id, state: null }
+```
+
+Until you answer, the cells viewer holds back its reports of score and
+state, so that the fresh document isn't stored over saved work you have yet
+to read. The hold ends when the restored document has loaded, or at once
+with `state: null`; what was held is then reported. With no answer it ends
+after about 10 seconds, so an answer later than that can still lose work.
+While it is up, `SPLICE.flushState` is acknowledged but sends nothing, and
+nothing is sent when the page is hidden or closed: a student who leaves
+before an answer comes loses what they did in that time.
+
+To surface a load failure to the student instead, respond with
 `{ subject: "SPLICE.getState.response", error: { code, message } }`,
 either quoting the request's `message_id` or leaving it out — an error is
 the one reply the viewer will take unaddressed, since it puts no one's work

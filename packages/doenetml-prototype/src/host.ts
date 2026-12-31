@@ -195,9 +195,47 @@ export function holdStateSaves(
     instance: DoenetInstance,
     reason: StateSaveHoldReason = "host",
 ) {
-    if (instance.stateSaveHold) return;
+    const hold = instance.stateSaveHold;
+    if (hold) {
+        // One that lasts takes over from one that ends by itself.
+        if (hold.reason === "loading" || hold.reason === "asking") {
+            hold.reason = reason;
+        }
+        return;
+    }
     instance.stateSaveHold = { held: instance.pendingStateReport, reason };
     instance.pendingStateReport = undefined;
+}
+
+/**
+ * How long the reports are held for a host that doesn't answer
+ * `SPLICE.getState` (#5943).
+ */
+export const GET_STATE_HOLD_MS = 10_000;
+
+/**
+ * Hold the reports of a document whose saved work the host is being asked
+ * for (`"asking"`) or has given (`"loading"`, until it is restored): what
+ * was reported before is another document's, and is dropped.
+ */
+export function holdForSavedState(
+    instance: DoenetInstance,
+    reason: "asking" | "loading",
+) {
+    instance.stateSaveHold = { reason };
+    instance.pendingStateReport = undefined;
+}
+
+/**
+ * End the hold for the host's answer, which says that nothing is saved or
+ * hasn't come, and hand the host what it kept back. A hold raised for
+ * another reason stays.
+ */
+export function endAskingHold(instance: DoenetInstance) {
+    const hold = instance.stateSaveHold;
+    if (hold?.reason !== "asking") return;
+    instance.stateSaveHold = undefined;
+    if (hold.held) receiveStateReport(instance, hold.held);
 }
 
 /**
@@ -212,6 +250,17 @@ export function releaseStateSaveHold(
     if (reason === undefined || instance.stateSaveHold?.reason === reason) {
         instance.stateSaveHold = undefined;
     }
+}
+
+/**
+ * End the hold a load had up until its saved state was restored, and hand
+ * the host what it kept back. A hold raised for another reason stays.
+ */
+export function endLoadingHold(instance: DoenetInstance) {
+    const hold = instance.stateSaveHold;
+    if (hold?.reason !== "loading") return;
+    instance.stateSaveHold = undefined;
+    if (hold.held) receiveStateReport(instance, hold.held);
 }
 
 /**
