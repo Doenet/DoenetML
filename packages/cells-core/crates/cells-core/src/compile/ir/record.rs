@@ -919,11 +919,23 @@ impl Reader<'_> {
                         "case" | "else" | "conditionalContent" | "group"
                     ))
         {
+            // The parser puts what a case holds in a `<group>`: it stands for
+            // its content (PLACEMENT-1.1), so a `$ref` or a literal alone
+            // there is read as one, and a write reaches it.
+            let mut kids = self.dast.children(source);
+            while planned_as.tag() == "boolean"
+                && let &[group] = kids
+                && self.dast.kind(group) == NodeKind::Element
+                && self.dast.str(group) == "group"
+                && self.dast.attrs(group).next().is_none()
+            {
+                kids = self.dast.children(group);
+            }
             let children = self.parse_children(
                 ar,
                 t,
                 scope,
-                self.dast.children(source),
+                kids,
                 &planned_as.def().children,
                 planned_as.tag(),
             )?;

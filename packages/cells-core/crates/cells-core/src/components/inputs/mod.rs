@@ -350,11 +350,12 @@ pub mod boolean_input {
             )?,
         };
         // A conditional written in it is false while it shows nothing: a
-        // boolean is never blank (VALUES-1.3, CHOICES-1.8, #5217).
+        // boolean is never blank (VALUES-1.3, CHOICES-1.8, #5217). A check
+        // reaches the case shown (INTERACTION-1.1).
         let value = match ctx.lone_element(&attrs.children.nodes).as_deref() {
             Some("conditionalContent") => {
                 let port = wiring.hidden(value.source);
-                Wire::computed(crate::program::OpSpec::Truthy, vec![port])
+                Source::computed_k(crate::program::OpSpec::BlankTo, port, 0.0).into()
             }
             _ => value,
         };

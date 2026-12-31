@@ -728,6 +728,14 @@ impl<'a> PlanCtx<'_, 'a> {
             };
             parts.push(wiring.hidden(source));
         }
+        // A conditional alone is the text of the case it shows, which a
+        // change reaches (INTERACTION-1.1).
+        if let &[only] = &parts[..]
+            && sep == crate::program::texts::Sep::Empty
+            && self.lone_element(&v.nodes).as_deref() == Some("conditionalContent")
+        {
+            return Ok(Some(Source::own(only)));
+        }
         Ok(self.joined_parts_by(parts, sep))
     }
 
@@ -1472,10 +1480,12 @@ impl<'a> PlanCtx<'_, 'a> {
         use crate::components::TextKind;
         let def = self.p.rd.choice(cid);
         let d = self.p.rd.dast;
+        // Shown while no case is, a constant: a change then lands nowhere.
         let empty = self.p.ar.intern_literal(d, "");
-        let mut texts = vec![wiring.hidden(Source::Leaf(Leaf::GivenText(Some(empty))))];
+        let mut texts = vec![wiring.hidden(Source::constant(empty.to_value()))];
         for &b in &def.branches {
             let mut parts = Vec::new();
+            let mut may_be_missing = false;
             for ch in self.p.rd.template_children(b).to_vec() {
                 let source = match ch {
                     Child::Text(s) => {
@@ -1492,6 +1502,7 @@ impl<'a> PlanCtx<'_, 'a> {
                         let Some(p) = self.lifted(p, whole.hops) else {
                             return Ok(None);
                         };
+                        may_be_missing |= self.may_be_missing(p);
                         if drawn {
                             match self.ref_unless_hidden(p, wiring, show) {
                                 Some(source) => source,
@@ -1528,6 +1539,15 @@ impl<'a> PlanCtx<'_, 'a> {
                     }
                 };
                 parts.push(wiring.hidden(source));
+            }
+            // A case of one text is that text, which a change reaches
+            // (INTERACTION-1.1); one that may be missing is joined, to be
+            // the empty text then.
+            if let &[only] = &parts[..]
+                && !may_be_missing
+            {
+                texts.push(only);
+                continue;
             }
             let Some(joined) = self.joined_parts(parts) else {
                 return Ok(None);

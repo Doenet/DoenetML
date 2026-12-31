@@ -2049,6 +2049,13 @@ impl SymKind {
             // The value written, to what is shown where it isn't blank
             // (VALUES-2.5, #4492).
             SymKind::MathOnBlank | SymKind::TextOnBlank => 1,
+            // A `<text>`'s content of one text is that text
+            // (INTERACTION-2.2).
+            SymKind::JoinWith {
+                n: 1,
+                kinds: 0,
+                sep: crate::program::texts::Sep::Spaced,
+            } => 1,
             // The text the number written shows as (#4452).
             SymKind::TextAsNumber { .. } => 1,
             // A math's text or LaTeX writes its expression (#2987).

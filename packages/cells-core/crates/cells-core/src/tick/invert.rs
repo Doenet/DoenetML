@@ -2412,8 +2412,9 @@ impl RequestEngine<'_> {
                     }
                 }
                 // A simplified math's expression (`SymKind::Normalize`), or a
-                // value showing its `valueOnBlank` where it is blank (#4492):
-                // the value written, to the state it reads.
+                // value showing its `valueOnBlank` where it is blank (#4492),
+                // or a `<text>`'s content of one text: the value written, to
+                // the state it reads.
                 Op::Sym(_, _, s, start)
                     if matches!(
                         self.program.syms[s.index()].kind,
@@ -2421,6 +2422,7 @@ impl RequestEngine<'_> {
                             | SymKind::NormalizeBy { .. }
                             | SymKind::MathOnBlank
                             | SymKind::TextOnBlank
+                            | SymKind::JoinWith { n: 1, .. }
                     ) =>
                 {
                     let inputs = self.program.operands_at(start, 1);
