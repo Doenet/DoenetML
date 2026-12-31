@@ -72,12 +72,6 @@ expectedFailures:
         fails:
             - 'shows'
             - 'no error at "<lorem/>"'
-    cells:
-        ref: "#5557"
-        reason: "nothing is written, with no error and no box"
-        fails:
-            - 'shows'
-            - 'no error at "<lorem/>"'
 ```
 
 ```yaml case

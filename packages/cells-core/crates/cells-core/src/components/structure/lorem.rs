@@ -85,6 +85,16 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             });
         }
     }
+    // Told no count, it writes nothing: an attribute it can't work
+    // without, an error at it, boxing it (DIAGNOSTICS-2.1, #5557).
+    let counts = ["generateParagraphs", "generateSentences", "generateWords"];
+    if !ctx.extends() && counts.iter().all(|&n| ctx.written_attr_nodes(n).is_none()) {
+        return Err(Error::MissingAttribute {
+            tag: "lorem".into(),
+            attr: "generateParagraphs, generateSentences or generateWords".into(),
+            why: "told how many of none, it writes nothing".into(),
+        });
+    }
     let at = Props::PORTS;
     let mut wiring = ElemWiring::of(ctx.component_type());
     // The text depends on the parameters the table gives, and on nothing

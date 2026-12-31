@@ -34,9 +34,14 @@ spec! {
     }
 
     case "a count that is no whole number from 1 makes none" {
-        doenet r#"<lorem name="a" generateWords="2.5"/><lorem name="b" generateWords="-1"/>
-                  <lorem name="c"/>"#;
-        expect { "a.count" = 0, "b.count" = 0, "c.count" = 0 }
+        doenet r#"<lorem name="a" generateWords="2.5"/><lorem name="b" generateWords="-1"/>"#;
+        expect { "a.count" = 0, "b.count" = 0 }
+    }
+
+    // Told no count, an error at it, boxing it (DIAGNOSTICS-2.1, #5557).
+    case "told nothing is an error" {
+        doenet r#"<lorem name="c"/>"#;
+        diagnostics["cells-missing-attribute"]
     }
 
     case "a sentence has as many words as its bounds allow" {

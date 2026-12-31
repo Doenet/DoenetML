@@ -38,12 +38,6 @@ expectedFailures:
         fails:
             - 'no error at "<paginatorControls/>"'
             - 'no error at "paginator=\"$s\""'
-    cells:
-        ref: "#5557"
-        reason: "no diagnostic"
-        fails:
-            - 'no error at "<paginatorControls/>"'
-            - 'no error at "paginator=\"$s\""'
 ```
 
 ### paginatorControls.labels: its three labels are as written, or "Previous", "Next" and "Page"

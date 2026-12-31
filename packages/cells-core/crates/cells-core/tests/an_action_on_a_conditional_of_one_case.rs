@@ -30,6 +30,10 @@ fn a_click_changes_the_math_only_while_it_is_shown() {
 #[test]
 fn it_has_an_info_at_load() {
     let doc = load(&DOC.replace("TARGET", "$cc")).unwrap();
-    let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code.to_string()).collect();
+    let codes: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .map(|d| d.code.to_string())
+        .collect();
     assert!(codes.iter().any(|c| c.starts_with("doenet-i")), "{codes:?}");
 }
