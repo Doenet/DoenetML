@@ -269,7 +269,7 @@ methods. Rules for planners:
   [`PRESENTATION_ATTRS`](crate::components::PRESENTATION_ATTRS) (`components/mod.rs`).
 
 The renderer for the new type is the prototype's
-(`packages/doenetml-prototype/src/renderers/`), fed by a contract for the
+(`packages/doenetml/src/renderers/`), fed by a contract for the
 type in the core's view (`crates/cells-core/src/view/`, ADR 0120) and its
 actions in the bridge's `actions.ts`
 (`packages/doenetml-core/src/cells/bridge/`).

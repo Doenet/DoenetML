@@ -9,12 +9,13 @@
 // the dragged point on screen, which is not timed, has 120 s. This layer
 // answers the budgets (METHOD.md), not the comparison between cores.
 //
-//   BENCH_MACHINE=<id> BENCH_CORES=javascript,rust,cells-prototype BENCH_FIXTURES=depth npm run browser
+//   BENCH_MACHINE=<id> BENCH_CORES=javascript,cells-prototype BENCH_FIXTURES=depth npm run browser
 //
 // `cells-prototype` is the cells core behind the prototype's renderers,
 // through its bridge in its own worker (ADR 0020 in packages/cells-core).
 // Runs before December 2026 also have `cells`, the cells core in its own
-// viewer, since removed.
+// viewer, and `rust`, the Rust core behind these renderers, both since
+// removed.
 import { test, type Page } from "@playwright/test";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -41,22 +42,15 @@ const DRAG_STEPS = 60;
 const ROUNDS = 10;
 const PAGE: Record<string, string> = {
     javascript: "http://localhost:4174/js.html",
-    rust: "http://localhost:4175/rust/",
-    "cells-prototype": "http://localhost:4175/rust/?core=cells",
+    "cells-prototype": "http://localhost:4175/rust/",
 };
-/** Each core's adapter; the prototype's page has one for both its cores. */
-const adapters: Record<string, string> = Object.fromEntries(
-    [
-        ["rust", "rust"],
-        ["cells-prototype", "rust"],
-    ].map(([core, adapter]) => [
-        core,
-        readFileSync(
-            resolve(packageRoot, `browser/${adapter}-adapter.js`),
-            "utf8",
-        ),
-    ]),
-);
+/** The adapter of a page that isn't `js.html`, which has its own. */
+const adapters: Record<string, string> = {
+    "cells-prototype": readFileSync(
+        resolve(packageRoot, "browser/rust-adapter.js"),
+        "utf8",
+    ),
+};
 /** The cores whose adapters split each tick (`breakdown`): the cells core
  * behind the prototype's renderers (ADR 0020). */
 const BREAKDOWN = new Set(["cells-prototype"]);

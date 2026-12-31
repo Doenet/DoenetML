@@ -57,9 +57,7 @@ describe(
                 const pinnedWasm = requested.filter(
                     (p) =>
                         EXACT_VERSION_PATH.test(p) &&
-                        p.endsWith(
-                            "/doenetml-worker/lib_doenetml_worker_bg.wasm",
-                        ),
+                        p.endsWith("/doenetml-worker/cells_wasm_bg.wasm"),
                 );
                 // The floating tag served the entry and nothing else.
                 expect(

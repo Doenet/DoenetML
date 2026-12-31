@@ -19,10 +19,10 @@ const SOURCE = `
 const TITLES = ["plain", "nested", "inProblem", "boxed"];
 
 /** Each title's heading tag, font size and line height. */
-function headings(usePrototype) {
-    cy.visit("/");
+function headings(page) {
+    cy.visit(page);
     cy.window().then((win) => {
-        win.postMessage({ doenetML: SOURCE, usePrototype }, "*");
+        win.postMessage({ doenetML: SOURCE }, "*");
     });
     cy.get("#paras").should("be.visible");
     return cy.window().then((win) =>
@@ -42,8 +42,8 @@ function headings(usePrototype) {
 
 describe("Prototype heading levels", { tags: ["@group1"] }, function () {
     it("draws each division's title in DoenetViewer's heading, at its size", () => {
-        headings(false).then((legacy) => {
-            headings(true).then((prototype) => {
+        headings("/legacy.html").then((legacy) => {
+            headings("/").then((prototype) => {
                 expect(prototype).to.deep.equal(legacy);
             });
         });

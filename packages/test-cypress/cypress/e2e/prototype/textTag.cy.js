@@ -20,7 +20,6 @@ describe("Prototype Text Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <setup>
         <styleDefinition styleNumber="2" textColor="green" />
@@ -170,7 +169,6 @@ describe("Prototype Text Tag Tests", { tags: ["@group3"] }, function () {
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <setup>
         <styleDefinition styleNumber="2" textColor="green" />
@@ -342,7 +340,6 @@ describe("Prototype Text Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then((win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <setup><styleDefinition styleNumber="3" textColor="green" backgroundColor="yellow"/></setup>
     <graph name="g" styleNumber="2">
@@ -395,7 +392,6 @@ describe("Prototype Text Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then((win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <mathInput name="lay" prefill="1" />
     <graph>

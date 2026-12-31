@@ -120,7 +120,7 @@ describe("collectDistScripts", () => {
     it("looks at dist only, not a dev or test build beside it", () => {
         const root = packagesTree({
             "doenetml-print/dist-dev/index.js": `x=${MARKER}${MARKER};`,
-            "doenetml-prototype/test/utils/dist/run/run.js": `x=${MARKER}${MARKER};`,
+            "doenetml/test/utils/dist/run/run.js": `x=${MARKER}${MARKER};`,
         });
         expect(collectDistScripts(MARKER, root)).toEqual([]);
     });
@@ -172,7 +172,7 @@ describe("instanceProblems", () => {
         const problems = instanceProblems(
             scanned({
                 [SINGLE_INSTANCE_SCRIPT]: 1,
-                "packages/doenetml-prototype/dist/index.js": 2,
+                "packages/doenetml/dist/index.js": 2,
                 "packages/doenetml-print/dist/index.js": 3,
             }),
         );

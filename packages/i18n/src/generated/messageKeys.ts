@@ -138,6 +138,7 @@ export type MessageKey =
     | "core-start-retry"
     | "saved-state-unavailable"
     | "saved-state-from-older-version"
+    | "saved-state-started-fresh"
     | "saved-state-held"
     | "saved-state-replace"
     | "parsons-source-heading"
@@ -1227,6 +1228,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "core-start-retry",
     "saved-state-unavailable",
     "saved-state-from-older-version",
+    "saved-state-started-fresh",
     "saved-state-held",
     "saved-state-replace",
     "parsons-source-heading",

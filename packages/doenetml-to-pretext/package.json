@@ -93,6 +93,7 @@
                 "src/**/*.css",
                 "tsconfig.json",
                 "vite.config.ts",
+                "../../scripts/published-build-guard.ts",
                 "../doenetml-core/src/**/*.ts"
             ],
             "output": [

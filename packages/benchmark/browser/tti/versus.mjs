@@ -1,5 +1,5 @@
-// The prototype viewer (cells core) against the JS viewer, each from its own
-// standalone build on the same host page (embed.html, as PreTeXt loads it):
+// The prototype viewer (cells core) against the JS viewer, each as a
+// bundle on the same host page (embed.html, as PreTeXt loads it):
 // the evidence for "not slower than the JS viewer". One server per build
 // (serve.mjs, STANDALONE_DIR), and tti.mjs's visits interleaved round by
 // round, cells then JS, so that drift lands on both alike. Writes each
@@ -10,8 +10,8 @@
 //   node browser/tti/versus.mjs
 //
 // env: DOCS=a,b  ROUNDS=5  SLOW_ROUNDS=3  SLOW_DOCS=a,b
-//      CELLS_DIR (default packages/doenetml-prototype/dist-standalone)
-//      JS_DIR    (default packages/standalone/dist)
+//      CELLS_DIR (default packages/standalone/dist)
+//      JS_DIR    (default browser/legacy-viewer/dist)
 // Fast 4G is visited cold then warm each round, Slow 4G cold only.
 import { spawn, spawnSync } from "node:child_process";
 import {
@@ -38,13 +38,14 @@ const BUILDS = [
         name: "cells",
         dir:
             process.env.CELLS_DIR ??
-            resolve(repoRoot, "packages/doenetml-prototype/dist-standalone"),
+            resolve(repoRoot, "packages/standalone/dist"),
         port: 4180,
     },
     {
         name: "js",
         dir:
-            process.env.JS_DIR ?? resolve(repoRoot, "packages/standalone/dist"),
+            process.env.JS_DIR ??
+            resolve(packageRoot, "browser/legacy-viewer/dist"),
         port: 4181,
     },
 ];
@@ -184,7 +185,7 @@ for (const [doc, net, kind] of groups) {
 }
 const n = (name) => runs[name].filter((r) => r.error).length;
 const table = [
-    `Cells (prototype standalone) against JS (\`@doenet/standalone\`), embed page, seconds: median (min–max) of ${ROUNDS} interleaved rounds on Fast 4G, ${SLOW_ROUNDS} on Slow 4G. ΔTTI is cells − JS.`,
+    `Cells (\`@doenet/standalone\`) against JS (\`browser/legacy-viewer\`), embed page, seconds: median (min–max) of ${ROUNDS} interleaved rounds on Fast 4G, ${SLOW_ROUNDS} on Slow 4G. ΔTTI is cells − JS.`,
     "",
     "| document | network | FCP cells | FCP JS | math1 cells | math1 JS | TTI cells | TTI JS | ΔTTI | |",
     "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",

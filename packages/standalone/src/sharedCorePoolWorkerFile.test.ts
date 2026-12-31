@@ -8,9 +8,8 @@ import {
 } from "../../doenetml-iframe/src/shared-core-pool";
 
 // The coordinator's pool (shared with @doenet/doenetml-iframe) starts the
-// worker a child's core asks for: the JavaScript core's `index.js` by
-// default, or the cells core's `cells-worker.js`, each beside the child's
-// standalone bundle.
+// worker beside each child's standalone bundle, whose name is the same in
+// every version.
 
 class RecordingWorker {
     static urls: string[] = [];
@@ -31,32 +30,26 @@ afterAll(() => {
     (globalThis as any).Worker = originalWorker;
 });
 
-const standaloneUrl = `${window.location.origin}/pkg/doenet-standalone.js`;
-
-function create(viewerId: string, coreId: string, workerFile?: unknown) {
+function create(viewerId: string, coreId: string, version: string) {
     const { port2 } = new MessageChannel();
     handleCreateSharedCore({
         viewerId,
         coreId,
-        standaloneUrl,
-        workerFile,
+        standaloneUrl: `${window.location.origin}/${version}/doenet-standalone.js`,
         port: port2,
     });
 }
 
 describe("the shared core pool's worker file", () => {
-    it("hosts each core on the worker its child names, beside the bundle", () => {
-        create("a", "a-1");
-        create("a", "a-2", "cells-worker.js");
-        create("b", "b-1", "cells-worker.js");
-        // Not on the allowlist: the default.
-        create("b", "b-2", "../../elsewhere.js");
+    it("is index.js beside each child's bundle, one host for each bundle", () => {
+        create("a", "a-1", "0.7");
+        create("a", "a-2", "0.8");
+        create("b", "b-1", "0.8");
         expect(RecordingWorker.urls).toEqual([
-            `${window.location.origin}/pkg/doenetml-worker/index.js`,
-            `${window.location.origin}/pkg/doenetml-worker/cells-worker.js`,
+            `${window.location.origin}/0.7/doenetml-worker/index.js`,
+            `${window.location.origin}/0.8/doenetml-worker/index.js`,
         ]);
-        // Two hosts, one per worker file, holding all four cores.
-        expect(getSharedCorePoolStats()).toEqual({ hosts: 2, liveCores: 4 });
+        expect(getSharedCorePoolStats()).toEqual({ hosts: 2, liveCores: 3 });
         destroySharedCoresForViewer("a");
         destroySharedCoresForViewer("b");
         expect(getSharedCorePoolStats().liveCores).toBe(0);

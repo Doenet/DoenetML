@@ -1,7 +1,7 @@
 /**
  * `packages/doenetml-legacy/test/cypress/component/DoenetEditor.diagnosticHoverLocale.cy.tsx`
  * ported to the prototype's `DoenetEditor` (#2934): the legacy editor with
- * the prototype's viewer, mounted by the test app (`usePrototype`). A
+ * the prototype's viewer, mounted by the test app. A
  * language picked once the editor is up is posted to the test app, which
  * hands it to the editor in place of the original's switch button.
  */

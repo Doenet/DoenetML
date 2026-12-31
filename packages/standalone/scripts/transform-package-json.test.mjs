@@ -216,17 +216,11 @@ describe("createPackageJsonTransformer", () => {
     });
 });
 
-const describeEachPackage = describe.each([
-    "packages/doenetml-legacy",
-    "packages/doenetml-prototype",
-]);
-
 /**
- * The tests above pin the transformer; these pin the two configurations that
- * have to reach it: `@doenet/doenetml`'s, and the prototype's, which takes that
- * name at 0.8. `math-expressions` must stay in the package's externalized list
+ * The tests above pin the transformer; these pin the configuration that
+ * has to reach it, `@doenet/doenetml`'s. `math-expressions` must stay in the package's externalized list
  * and must carry a declared range, because that pair is what puts it into the
- * published manifest's `peerDependencies`. The first config once passed a
+ * published manifest's `peerDependencies`. The 0.7 package's once passed a
  * *filtered* copy of the list with `math-expressions` removed, which dropped
  * the seam out of the published manifest entirely — the tarball kept the bare
  * import and told nobody about it.
@@ -234,7 +228,8 @@ const describeEachPackage = describe.each([
  * Read from source rather than from a build, so the assertion holds without
  * building the package first.
  */
-describeEachPackage("%s externalizes the math seam and declares it", (dir) => {
+describe("packages/doenetml externalizes the math seam and declares it", () => {
+    const dir = "packages/doenetml";
     const configSource = readFileSync(
         path.join(REPO_ROOT, dir, "vite.config.ts"),
         "utf8",

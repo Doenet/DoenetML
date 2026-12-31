@@ -17,7 +17,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <text name="a">a</text>
     <setup>
@@ -70,7 +69,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <text name="a">a</text>
     <setup>

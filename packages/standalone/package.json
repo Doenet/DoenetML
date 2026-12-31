@@ -2,7 +2,7 @@
     "name": "@doenet/standalone",
     "type": "module",
     "description": "Standalone renderer for DoenetML suitable for being included in a web page",
-    "version": "0.7.27",
+    "version": "0.8.0-alpha.0",
     "license": "AGPL-3.0-or-later",
     "homepage": "https://github.com/Doenet/DoenetML#readme",
     "private": true,
@@ -53,9 +53,12 @@
             "files": [
                 "src/**/*.ts",
                 "src/**/*.tsx",
+                "src/**/*.css",
                 "tsconfig.json",
                 "vite.config-inline.ts",
                 "../../scripts/vite-plugins.ts",
+                "../../scripts/published-build-guard.ts",
+                "scripts/fonts-as-files-plugin.ts",
                 "package.json",
                 "../i18n/locales/**/*.ftl"
             ],
@@ -64,7 +67,7 @@
             ],
             "dependencies": [
                 "build:main",
-                "../doenetml-legacy:build"
+                "../doenetml:build"
             ]
         },
         "build:main": {
@@ -72,10 +75,14 @@
             "files": [
                 "src/**/*.ts",
                 "src/**/*.tsx",
+                "src/**/*.css",
                 "tsconfig.json",
                 "vite.config.ts",
                 "../../scripts/transform-package-json.ts",
                 "../../scripts/vite-plugins.ts",
+                "../../scripts/published-build-guard.ts",
+                "../../scripts/worker-files.ts",
+                "scripts/fonts-as-files-plugin.ts",
                 "scripts/pin-chunk-urls-plugin.ts",
                 "package.json",
                 "../i18n/locales/**/*.ftl"
@@ -95,7 +102,7 @@
                 "dist/locales/**/*"
             ],
             "dependencies": [
-                "../doenetml-legacy:build"
+                "../doenetml:build"
             ]
         }
     },

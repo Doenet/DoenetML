@@ -1,6 +1,6 @@
 /**
  * `accessibility/darkModeEditorAccessibility.cy.js` ported to the prototype viewer on the cells core (#2934):
- * each load is sent to the prototype (`usePrototype`).
+ * each load is drawn by the new viewer (`/`).
  */
 import { expectNoColorContrastViolations } from "../../support/colorContrast";
 
@@ -38,10 +38,7 @@ describe(
          */
         function loadEditorInDarkMode(doenetML, settleSelector) {
             cy.window().then((win) => {
-                win.postMessage(
-                    { usePrototype: true, doenetML, darkMode: "dark" },
-                    "*",
-                );
+                win.postMessage({ doenetML, darkMode: "dark" }, "*");
             });
             cy.get('[data-theme="dark"]').should("exist");
             if (settleSelector) {

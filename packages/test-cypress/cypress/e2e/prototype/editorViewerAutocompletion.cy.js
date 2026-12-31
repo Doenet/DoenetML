@@ -1,6 +1,6 @@
 /**
  * `EditorViewer/autocompletion.cy.js` ported to the prototype viewer on the cells core (#2934):
- * each load is sent to the prototype (`usePrototype`).
+ * each load is drawn by the new viewer (`/`).
  */
 describe(
     "Prototype Autocompletion via $ref.member",
@@ -20,7 +20,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `<section name="s1"><p name="innerP">hello</p></section>\n`,
                     },
                     "*",
@@ -78,7 +77,7 @@ describe(
             const doenetML = `<section name="sec"><repeat name="rep"><math name="inside">x</math>\n</repeat></section>\n`;
 
             cy.window().then(async (win) => {
-                win.postMessage({ usePrototype: true, doenetML }, "*");
+                win.postMessage({ doenetML }, "*");
             });
 
             // Wait for the viewer to render; avoid fixed LSP startup sleeps.

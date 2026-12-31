@@ -45,7 +45,7 @@ working development environment in your web browser.
 
 Type `npm run dev` into a terminal;
 this will run a development server using the Doenet activity located at
-`/packages/doenetml-legacy/dev/testCode.doenet`.
+`/packages/doenetml/dev/testCode.doenet`.
 
 To access this server, open `http://localhost:8012` in your web
 browser. When using Codespaces, you must click this link within the Codespace
@@ -70,8 +70,8 @@ In root directory, run `npm install && npm run build` to install
 dependencies and build packages.
 
 Note: `npm install` alone does not download generated PreFigure runtime assets.
-Those are fetched automatically during `npm run build` (via workspace build
-dependencies), including wheel/lib files needed by `@doenet/prefigure`.
+`npm run build -w @doenet/prefigure` and `npm run build:all-no-docs` fetch them,
+including the wheel/lib files `@doenet/prefigure` needs; `npm run build` doesn't.
 
 Note for Windows users: There are currently some
 [issues](https://github.com/Doenet/DoenetML/pull/326)
@@ -235,7 +235,7 @@ from a package's directory to have `wireit` manage rebuilding of dependencies. F
 `doenetml` on any change and have that reflected in `test-viewer`, you could run
 
 ```bash
-cd packages/doenetml-legacy
+cd packages/doenetml
 npm run build --watch &
 cd ../test-viewer
 npm run dev

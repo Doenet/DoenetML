@@ -48,11 +48,11 @@ So `@doenet/i18n`, `@doenet/utils`, `@doenet/parser`, `@doenet/ui-components`, `
 
 Don't infer "never published" from `"private": true` alone, and don't infer "published" from its absence. Most packages in this repo — including every published npm one (`@doenet/doenetml`, `@doenet/standalone`, `@doenet/doenetml-iframe`, `@doenet/doenetml-headless`, `@doenet/prefigure`) — carry `"private": true` at the root and are published anyway, because their Vite build runs `scripts/transform-package-json.ts` to emit a `dist/package.json` with no `private` flag at all.
 
-**The reliable signal** is where the package is published from. It appears in the publish targets in `.github/workflows/publish.yml` (`npm run build -w packages/doenetml-legacy -w packages/standalone -w packages/doenetml-iframe -w packages/doenetml-headless`, plus `@doenet/vscode-extension`, which publishes `doenet-vscode-extension`), or has a publish workflow of its own (`publish-prefigure.yml`).
+**The reliable signal** is where the package is published from. It appears in the publish targets in `.github/workflows/publish.yml` (`npm run build -w packages/doenetml -w packages/standalone -w packages/doenetml-iframe -w packages/doenetml-headless`, plus `@doenet/vscode-extension`, which publishes `doenet-vscode-extension`), or has a publish workflow of its own (`publish-prefigure.yml`).
 
 `publish-doenetml-to-pretext-python.yml` is the exception. It publishes a Python wheel to PyPI, versioned from `@doenet/doenetml`, so `doenetml-to-pretext-python` is never listed.
 
-A build step isn't a signal. Every published npm package's `vite.config.ts` runs `scripts/transform-package-json.ts`, but so do those of `@doenet/v06-to-v07`, which `main` no longer publishes, and `@doenet/doenetml-prototype`, which nothing publishes yet.
+A build step isn't a signal. Every published npm package's `vite.config.ts` runs `scripts/transform-package-json.ts`, but so does that of `@doenet/v06-to-v07`, which `main` no longer publishes.
 
 Check the workflows before adding an unfamiliar package to a changeset — the enumeration above is a convenience, and new packages land as internal by default.
 
@@ -63,7 +63,7 @@ Check the workflows before adding an unfamiliar package to a changeset — the e
 Propagation is **one-directional — forward to consumers that re-bundle or re-render the change, never back to dependencies of the changed package.** Include a package iff:
 
 1. Its own source changed in this branch (and the package is published), OR
-2. It bundles, re-exports, or embeds the changed source, and the change is something that package's users will notice. Example: a change in `packages/doenetml-legacy/src` is visible to `@doenet/standalone` (bundles `@doenet/doenetml`), `@doenet/doenetml-iframe` (bundles `@doenet/standalone`), and `@doenet/vscode-extension` / `doenet-vscode-extension` (embed the editor) — list those alongside `@doenet/doenetml`. Look at recent changesets in the same area for the conventional set.
+2. It bundles, re-exports, or embeds the changed source, and the change is something that package's users will notice. Example: a change in `packages/doenetml/src` is visible to `@doenet/standalone` (bundles `@doenet/doenetml`), `@doenet/doenetml-iframe` (bundles `@doenet/standalone`), and `@doenet/vscode-extension` / `doenet-vscode-extension` (embed the editor) — list those alongside `@doenet/doenetml`. Look at recent changesets in the same area for the conventional set.
 
 ### The doenetml → standalone → doenetml-iframe chain (always propagate)
 
@@ -72,7 +72,7 @@ Propagation is **one-directional — forward to consumers that re-bundle or re-r
 - A changeset listing **`@doenet/doenetml`** must also list **`@doenet/standalone`** and **`@doenet/doenetml-iframe`**.
 - A changeset listing **`@doenet/standalone`** must also list **`@doenet/doenetml-iframe`**.
 
-This applies whether the change is to `packages/doenetml-legacy/src` directly or to something `@doenet/doenetml` bundles — if it surfaces in `@doenet/doenetml`, it surfaces in `@doenet/standalone` and `@doenet/doenetml-iframe` too.
+This applies whether the change is to `packages/doenetml/src` directly or to something `@doenet/doenetml` bundles — if it surfaces in `@doenet/doenetml`, it surfaces in `@doenet/standalone` and `@doenet/doenetml-iframe` too.
 
 Do **not** include a package just because the changed code imports from it. `@doenet/doenetml` depends on `@doenet/lsp-tools` and `@doenet/static-assets`, which makes them tempting to add to an editor changeset — but they're covered by the rule above: never listed.
 

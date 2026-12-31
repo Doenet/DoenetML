@@ -36,7 +36,7 @@ release built from the commit this page is in.
 
 ## Today's path from the core to the prototype
 
-The prototype viewer (`packages/doenetml-prototype`) does not read the
+The prototype viewer (`packages/doenetml`) does not read the
 core's tree directly yet. The cells worker
 (`packages/doenetml-worker/src/cells/`) loads the document through the core
 API and gives the prototype:

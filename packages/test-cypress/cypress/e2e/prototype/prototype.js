@@ -6,7 +6,7 @@
 /** Load `doenetML` into the prototype viewer. */
 export function loadPrototype(doenetML) {
     cy.window().then((win) => {
-        win.postMessage({ doenetML, usePrototype: true }, "*");
+        win.postMessage({ doenetML }, "*");
     });
 }
 

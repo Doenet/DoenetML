@@ -1,6 +1,6 @@
 /**
  * `prefigure/prefigureWinner.cy.js` ported to the prototype viewer on the cells core (#2934):
- * each load is sent to the prototype (`usePrototype`).
+ * each load is drawn by the new viewer (`/`).
  *
  * The prototype draws a graph with `renderer="prefigure"`, and a chart,
  * through PreFigure (`doenet/prefigure.tsx`, #2925), its diagram XML made
@@ -40,7 +40,7 @@ describe(
             });
 
             visitWithMockPrefigureModule(modulePath);
-            postDebounceTestDoenetML({ usePrototype: true });
+            postDebounceTestDoenetML();
 
             cy.get("#prefig", { timeout: 1400 }).should(
                 "contain.text",
@@ -69,7 +69,7 @@ describe(
             });
 
             visitWithMockPrefigureModule(modulePath);
-            postDebounceTestDoenetML({ usePrototype: true });
+            postDebounceTestDoenetML();
 
             cy.get("#prefig", { timeout: 2000 }).should(
                 "contain.text",
@@ -98,14 +98,13 @@ describe(
             });
 
             visitWithMockPrefigureModule(modulePath);
-            postDebounceTestDoenetML({ usePrototype: true });
+            postDebounceTestDoenetML();
 
             // Trigger a new payload while the first local compile is still in
             // flight, which should abort and suppress the stale result.
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
 <text name="ready">ready</text>
 <graph name="g2">

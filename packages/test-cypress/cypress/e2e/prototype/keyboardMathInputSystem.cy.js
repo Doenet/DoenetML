@@ -1,6 +1,6 @@
 /**
  * `accessibility/mathInputSystemKeyboard.cy.js` ported to the prototype viewer on the cells core (#2934):
- * each load is sent to the prototype (`usePrototype`).
+ * each load is drawn by the new viewer (`/`).
  *
  * Which on-screen keyboard a math input lets a touch device raise.
  *
@@ -42,7 +42,6 @@ describe("Prototype Math input system keyboard", { tags: ["@group3"] }, () => {
         cy.window().then((win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `<p><mathInput name="mi" /></p>`,
                     ...message,
                 },

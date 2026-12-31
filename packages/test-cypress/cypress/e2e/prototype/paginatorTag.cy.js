@@ -79,7 +79,6 @@ describe("Prototype Paginator Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML,
                 },
                 "*",
@@ -268,7 +267,6 @@ describe("Prototype Paginator Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML,
                 },
                 "*",
@@ -489,7 +487,6 @@ describe("Prototype Paginator Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML,
                 },
                 "*",
@@ -600,7 +597,6 @@ describe("Prototype Paginator Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML,
                 },
                 "*",
@@ -697,7 +693,6 @@ describe("Prototype Paginator Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML,
                 },
                 "*",
@@ -742,7 +737,6 @@ describe("Prototype Paginator Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML,
                 },
                 "*",

@@ -27,7 +27,7 @@ export default defineConfig({
                     "./src/components/mathInputFunctionNames.ts",
                 mathjax: "./src/math/MathJaxContext.tsx",
                 // The PreFigure conversion of a graph (#2925), shared by the
-                // JS core, the prototype and the PreTeXt export.
+                // JS core, the viewer and the PreTeXt export.
                 prefigure: "./src/prefigure/index.ts",
                 // The PreFigure runtime loader, sanitizing and diagcess, for
                 // every viewer that draws a diagram. An entry apart from

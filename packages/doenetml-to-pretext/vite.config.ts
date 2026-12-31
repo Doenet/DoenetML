@@ -6,6 +6,7 @@ import {
     cellsWasmNotInlinedPlugin,
     ignoreWireitCachesPlugin,
 } from "../../scripts/vite-plugins";
+import { noJsCorePlugin } from "../../scripts/published-build-guard";
 
 // These are the dependencies that will not be bundled into the library.
 const EXTERNAL_DEPS = ["react", "react-dom"];
@@ -13,7 +14,7 @@ const EXTERNAL_DEPS = ["react", "react-dom"];
 /**
  * Whether the `pretext-xml` build (`--mode pretext-xml`) leaves an import
  * to its consumer: every package it imports by a bare name, so a consumer
- * that bundles it, such as the prototype's standalone viewer, takes the
+ * that bundles it, such as `@doenet/doenetml`, takes the
  * parser, Redux and the xast tools once, not once of its own and once
  * again inside this library's chunk. An asset import (`?raw`,
  * `?url&inline`) stays bundled. The main build keeps `index` whole, as the
@@ -45,6 +46,8 @@ export default defineConfig(({ mode }) => {
             // The cells glue's own default URL for its WASM would inline it
             // a second time; `src/cells-core.ts` always hands it the bytes.
             cellsWasmNotInlinedPlugin(),
+            // The Python package publishes this build to PyPI.
+            noJsCorePlugin(),
             ...(pretextXmlBuild ? [] : [dts({ rollupTypes: true })]),
         ],
         server: {

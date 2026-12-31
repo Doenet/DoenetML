@@ -35,3 +35,6 @@ packages/cells-core/crates/cells-gate/perf-gate-counts/
 # packages/cells-core/scripts/fuzz-seeds.sh, regressions kept as found).
 packages/cells-core/fuzz/seeds
 packages/cells-core/fuzz/regressions
+
+# Written by Changesets in prerelease mode, in a style of its own.
+.changeset/pre.json

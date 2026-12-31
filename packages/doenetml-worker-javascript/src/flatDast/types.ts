@@ -1,6 +1,6 @@
 /**
  * The flat DAST the JavaScript core's renderer instructions are converted
- * to: the shape the Rust core produces and `doenetml-prototype`'s renderers
+ * to: the shape the Rust core produces and `doenetml`'s renderers
  * draw, with each element's renderer state values as its `props`.
  */
 import type {

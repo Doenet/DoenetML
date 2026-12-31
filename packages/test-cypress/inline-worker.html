@@ -1,0 +1,15 @@
+<!doctype html>
+<!-- A page that draws documents with the single-file build
+     (@doenet/doenetml/doenetml-inline-worker.js), whose worker and WASM come
+     inlined in its script, as in the VS Code extension's preview. Driven by e2e/prototype/inlineWorker.cy.js. -->
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>DoenetML, single-file build</title>
+    </head>
+    <body>
+        <main role="main" id="root"></main>
+        <script type="module" src="/src/inline-worker-main.tsx"></script>
+    </body>
+</html>

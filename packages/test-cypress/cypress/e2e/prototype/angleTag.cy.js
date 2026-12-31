@@ -11,7 +11,6 @@ describe("Prototype Angle Tag Tests", { tags: ["@group1"] }, function () {
         cy.window().then((win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <text name="a">a</text>
     <graph>

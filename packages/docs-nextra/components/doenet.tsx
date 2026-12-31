@@ -35,33 +35,24 @@ const DoenetEditorOrig = dynamic(
 /**
  * Which standalone DoenetML build the embedded examples load.
  *
- * With `NEXT_PUBLIC_DOENET_VIEWER=prototype` (`npm run dev:prototype` or
- * `npm run build:prototype`), the prototype viewer on the cells core: the
- * bundle `build:pre-copy-prototype` copies into `public/bundle-prototype/`
- * from `@doenet/doenetml-prototype`'s `dist-standalone/`, which has the API of
- * `@doenet/standalone`, so the iframe wrapper loads it as its
- * `standaloneUrl` (exit criterion 3: the docs site on the cells core).
- *
- * Otherwise, in development (`next dev`), load the locally-built standalone
+ * In development (`next dev`), load the locally-built standalone
  * bundle that the `build:pre-copy` task copies into `public/bundle/`. This
  * lets doc examples exercise features that are new in the current PR,
  * instead of the version published off `main`.
  *
  * In a production build (`next build`, used for the published docs), keep
- * using the `dev` version from the CDN.
+ * using the `dev` version from the CDN, unless it was made with
+ * `npm run build:local-bundle`, which checks this checkout's bundle on the
+ * built site (`packages/docs-cypress`).
  */
 export const versionProps =
-    process.env.NEXT_PUBLIC_DOENET_VIEWER === "prototype"
+    process.env.NODE_ENV === "development" ||
+    process.env.NEXT_PUBLIC_DOENET_BUNDLE === "local"
         ? {
-              standaloneUrl: "/bundle-prototype/doenet-standalone.js",
-              cssUrl: "/bundle-prototype/style.css",
+              standaloneUrl: "/bundle/doenet-standalone.js",
+              cssUrl: "/bundle/style.css",
           }
-        : process.env.NODE_ENV === "development"
-          ? {
-                standaloneUrl: "/bundle/doenet-standalone.js",
-                cssUrl: "/bundle/style.css",
-            }
-          : { doenetmlVersion: "dev" };
+        : { doenetmlVersion: "dev" };
 
 /**
  * Windowed mounting for viewer examples (#1441 stream B, docs host): reuse the

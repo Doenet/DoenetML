@@ -66,6 +66,11 @@ PURGE_PATHS=(
     # version and no longer rely on this; keep it for the ones already cached
     # from before that.
     "doenetml-worker/index.js"
+    # And the WASM that worker fetches from beside itself. With
+    # `useSharedCoreWorker`, `@doenet/doenetml-iframe` starts the worker at the
+    # floating URL, so its WASM comes from there too, and the two must be of one
+    # build.
+    "doenetml-worker/cells_wasm_bg.wasm"
     # Host pages load the activity coordinator directly by URL, so it is stale
     # on a floating tag until purged too.
     "coordinator.js"
@@ -83,9 +88,10 @@ VERIFY_PATHS=(
     "doenet-standalone.js"
     "style.css"
     "coordinator.js"
-    # `doenetml-worker/index.js` is purged but not verified: it is ~6 MB, which
-    # this would fetch twice per attempt, and a modern bundle resolves it at a
-    # pinned URL rather than through the tag.
+    # `doenetml-worker/` is purged but not verified: its WASM is ~10 MB, which
+    # this would fetch twice per attempt, and a modern bundle resolves the worker
+    # at a pinned URL rather than through the tag, but for the iframe's shared
+    # workers.
 )
 
 # Both waits are about the release itself rather than any one floating URL, so

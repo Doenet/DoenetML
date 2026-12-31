@@ -74,7 +74,7 @@ describe(
         function load(doenetML, settleSelector) {
             cy.get("#testRunner_toggleControls").should("exist");
             cy.window().then((win) => {
-                win.postMessage({ usePrototype: true, doenetML }, "*");
+                win.postMessage({ doenetML }, "*");
             });
             cy.get(settleSelector).should("exist");
         }

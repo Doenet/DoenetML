@@ -44,7 +44,7 @@ describe(
 
         function renderDoenetML(doenetML) {
             cy.window().then((win) => {
-                win.postMessage({ doenetML, usePrototype: true }, "*");
+                win.postMessage({ doenetML }, "*");
             });
         }
 

@@ -24,7 +24,6 @@ describe("Prototype input credit for forAnswer", { tags: ["@group3"] }, () => {
         cy.window().then((win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <p><mathInput name="mi" forAnswer="$a"/></p>
     <p><answer name="a"><award><when>$mi=x</when></award></answer></p>

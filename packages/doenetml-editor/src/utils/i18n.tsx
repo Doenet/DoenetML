@@ -28,7 +28,7 @@ import {
  * language to format it in, and a `Translator` alone cannot say.
  *
  * Defaults to English rather than to a throwing or empty translator:
- * `@doenet/doenetml` exports its renderers individually, so one can be mounted
+ * `@doenet/doenetml-legacy` exports its renderers individually, so one can be mounted
  * by a host that never set up a locale. Those hosts should keep seeing exactly
  * what they see today.
  */

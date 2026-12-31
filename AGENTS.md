@@ -10,23 +10,22 @@ DoenetML is a semantic markup language for building interactive web activities. 
 The **parser** (`packages/parser`) converts DoenetML XML into a **DAST** (Document Abstract Syntax Tree). It handles XML parsing, validation, and normalization. Key exports: `stringToLezer()`, `lezerToDast()`, `normalizeDocumentDast()`.
 
 ### Layer 2: Computation (Worker)
-The **worker** (`packages/doenetml-worker`) runs in a Web Worker and manages document state and computation. It combines:
-- **JavaScript logic** (`packages/doenetml-worker-javascript`) for component evaluation, dependency tracking, and state updates
-- **Rust/WASM logic** (`packages/doenetml-worker-rust/lib-js-wasm-binding`). Reference-resolution paths run in Rust today; the rest of the worker is slowly being transitioned over.
-- **Cells core** (`packages/cells-core`, behind the prototype's renderers as its `"cells"` core type, through the core API (`packages/doenetml-core`, its bridge in `src/cells/bridge`), which runs in a worker of its own, `cells-worker.js`, built into `packages/doenetml-worker/dist-cells/` so the published packages do not carry it): a candidate replacement core organized around a flat array of cells, Rust compiled to wasm. Its own `ARCHITECTURE.md`, `GLOSSARY.md` and `docs/adr/` describe it; `npm run adr-index -w @doenet/cells-core` prints the ADRs with their statuses.
+The **worker** (`packages/doenetml-worker`) runs in a Web Worker and manages document state and computation. There are two cores:
+- **Cells core** (`packages/cells-core`), Rust compiled to wasm and organized around a flat array of cells: the core the published packages run. The viewer reaches it through the core API (`packages/doenetml-core`, its bridge in `src/cells/bridge`). It runs in a worker of its own, built as `packages/doenetml-worker/dist-cells/cells-worker.js` and shipped as `doenetml-worker/index.js`. Its own `ARCHITECTURE.md`, `GLOSSARY.md` and `docs/adr/` describe it; `npm run adr-index -w @doenet/cells-core` prints the ADRs with their statuses.
+- **JavaScript core** (`packages/doenetml-worker-javascript`, with reference resolution in Rust, `packages/doenetml-worker-rust/lib-js-wasm-binding`), the 0.7 core: component evaluation, dependency tracking and state updates. Nothing published from `main` holds it (`npm run check:published-files` checks). It runs in development, under the 0.7 viewer, and as the core the specs are compared against.
 
 Communication between main thread and worker uses structured messages. The worker is responsible for evaluating components, tracking dependencies (DAG), and managing variants.
 
 ### Layer 3: UI (Viewer/Editor)
-The **main component** (`packages/doenetml-legacy/src/doenetml.tsx`) exports two top-level React components:
-- **`DoenetViewer`** — read-only rendering of DoenetML
-- **`DoenetEditor`** — editor UI with live preview
+**`packages/doenetml`** (`@doenet/doenetml`) exports two top-level React components:
+- **`DoenetViewer`** (`src/DoenetML.tsx`) — read-only rendering of DoenetML
+- **`DoenetEditor`** (`src/doenet-editor.tsx`) — editor UI with live preview
 
-This is `@doenet/doenetml`: the directory says legacy because the prototype takes that name at 0.8 ([`docs/cells-cutover-plan.md`](docs/cells-cutover-plan.md)).
+It draws the cells core's flat DAST, one renderer per element type (`src/renderers/`), and keeps it in a Redux store (`src/state/`).
 
-Both use Redux for state management (`packages/doenetml-legacy/src/state/`) and share a Web Worker instance.
+**`packages/doenetml-legacy`** (`@doenet/doenetml-legacy`, private) holds the 0.7 viewer and editor on the JavaScript core. Only private development packages may depend on it. [`docs/cells-cutover-plan.md`](docs/cells-cutover-plan.md) says how the two came to be. Older comments and docs call `packages/doenetml` "the prototype".
 
-The editor itself is **`packages/doenetml-editor`** (`@doenet/doenetml-editor`, internal), which `DoenetEditor` draws around `DocViewer`, and the prototype's `DoenetEditor` around its own viewer. It holds no viewer and no core. Click-to-navigate and the renderers' shared stylesheets (`src/styles/`) live there too, and a change to those reaches both viewers. So do the chrome's language (`utils/i18n.tsx`) and theme, which `DocViewer` shares with the editor; the prototype's viewer has its own. See [`packages/doenetml-editor/README.md`](packages/doenetml-editor/README.md).
+The editor itself is **`packages/doenetml-editor`** (`@doenet/doenetml-editor`, internal), which each viewer package's `DoenetEditor` draws around its own viewer. It holds no viewer and no core. Click-to-navigate and the renderers' shared stylesheets (`src/styles/`) live there too, and a change to those reaches both viewers. So do the chrome's language (`utils/i18n.tsx`) and theme, which the 0.7 `DocViewer` shares with the editor; `packages/doenetml`'s viewer has its own. See [`packages/doenetml-editor/README.md`](packages/doenetml-editor/README.md).
 
 ### Connected Packages
 - **`@doenet/prefigure`** — backend for executing Python/computation-heavy activities
@@ -80,7 +79,7 @@ Builds prerequisites and serves docs (Nextra-based) at `http://localhost:3000`.
 
 **After editing a package's `src/`, build that package before running tests in any other package:** `npm run build -w @doenet/<edited-package>`.
 
-Every `@doenet/*` package's `exports` point at `dist/`, and no vitest config aliases them back to `src/`. So a test in package B that imports `@doenet/A` gets A's last build. Almost no `test` script rebuilds anything — most are a bare `vitest` — so neither `npm run test -w B` nor `npx vitest` rebuilds A, and an edit-then-test loop across a package boundary reads stale code. Eight `test` scripts run a Wireit build first: `doenetml-to-pretext` rebuilds `parser`, `doenetml-worker` and the cells core's WASM, `doenetml-worker-rust` and `cells-core` rebuild `parser`, `doenetml-worker` and `doenetml-core` rebuild the cells core's test WASM, `doenetml-worker-javascript` rebuilds its own dependencies plus the Rust WASM (see below), `doenetml-headless` rebuilds itself and its dependencies, and `math` rebuilds only itself. `doenetml-prototype`'s is a bare `vitest`, though its tests run the cells core: after a change to the cells core or to a package they import, build it first (`npm run build -w @doenet/doenetml-worker` builds that WASM too).
+Every `@doenet/*` package's `exports` point at `dist/`, and no vitest config aliases them back to `src/`. So a test in package B that imports `@doenet/A` gets A's last build. Almost no `test` script rebuilds anything — most are a bare `vitest` — so neither `npm run test -w B` nor `npx vitest` rebuilds A, and an edit-then-test loop across a package boundary reads stale code. Eight `test` scripts run a Wireit build first: `doenetml-to-pretext` rebuilds `parser`, `doenetml-worker` and the cells core's WASM, `doenetml-worker-rust` and `cells-core` rebuild `parser`, `doenetml-worker` and `doenetml-core` rebuild the cells core's test WASM, `doenetml-worker-javascript` rebuilds its own dependencies plus the Rust WASM (see below), `doenetml-headless` rebuilds itself and its dependencies, and `math` rebuilds only itself. `doenetml`'s is a bare `vitest`, though its tests run the cells core: after a change to the cells core or to a package they import, build it first (`npm run build -w @doenet/doenetml-worker` builds that WASM too).
 
 A *relative* path is the exception, because it bypasses `exports` and resolves to whatever it points at. Where that is a sibling's `src/`, an edit is picked up with no rebuild: `packages/static-assets/scripts/get-schema.ts` and `check-docs-coverage.ts` read `doenetml-worker-javascript/src`, which is why the schema is generated from component source, and `doenetml-worker-javascript/src/test/utils/test-core.ts` — the harness under every worker test — reads `doenetml-legacy/src/flags`. It is not only tests and scripts; `packages/standalone/src/coordinator.ts` imports `doenetml-iframe/src` the same way. Where a relative path points at a `dist/` instead, the build is still needed: `doenetml-worker-rust/lib-doenetml-core/tests/parse-dast.ts` reads `parser/dist`.
 
@@ -106,7 +105,7 @@ Commonly edited packages that others consume: `utils`, `parser`, `i18n`, `static
 ### Running the tests
 
 Read [TEST_RUN_INSTRUCTIONS_FOR_AGENTS.md](TEST_RUN_INSTRUCTIONS_FOR_AGENTS.md) before running tests. Highlights:
-- For `@doenet/test-cypress`, rebuild before Cypress runs after code changes.
+- For `@doenet/test-cypress`, rebuild before Cypress runs after code changes. The same built pages serve the 0.7 viewer's e2e specs, which live in `packages/doenetml-legacy/test/cypress/e2e`.
 - Follow the required sequence: `build -> preview -> cypress run`.
 - Run Cypress with `test-cypress-fast-fail` or `test-cypress-all`. **`npm run test-cypress`
   is `cypress open`** — it opens a GUI and never exits; so is
@@ -198,7 +197,7 @@ npm run test:e2e-group5
 npm run test:codemirror-cypress
 
 # Run a single Cypress spec (fast-fail mode)
-npm run test-cypress-fast-fail -w @doenet/test-cypress -- --config specPattern=cypress/e2e/tagSpecific/choiceinput.cy.js
+npm run test-cypress-fast-fail -w @doenet/test-cypress -- --config specPattern=cypress/e2e/prototype/choiceInputTag.cy.js
 ```
 
 ## Coding Conventions
@@ -212,10 +211,10 @@ npm run test-cypress-fast-fail -w @doenet/test-cypress -- --config specPattern=c
 
 - Format changed files with Prettier before committing: `npm run prettier:format`
 - Files that should never be staged or committed (local development / planning notes):
-  - `packages/doenetml-legacy/dev/testCode.doenet`
+  - `packages/doenetml/dev/testCode.doenet` and `packages/doenetml-legacy/dev/testCode.doenet`
   - Untracked `*.md` files in the repository root
 
-If you edit these during development they will show as modified, but should not be staged. (`packages/doenetml-legacy/dev/main.tsx` is shared dev-harness infrastructure: intentional changes to it may be committed, but avoid committing throwaway local edits such as the `USE_LOCAL_PREFIGURE` toggle.)
+If you edit these during development they will show as modified, but should not be staged. (Each package's `dev/main.tsx` is shared dev-harness infrastructure: intentional changes to it may be committed, but avoid committing throwaway local edits such as the legacy one's `USE_LOCAL_PREFIGURE` toggle.)
 
 ### Agent attribution on commits
 
@@ -270,7 +269,9 @@ The repo uses Changesets for version management. Configuration is in `.changeset
 ## Key State & Data Flow
 
 ### Redux Store Structure
-Located in `packages/doenetml-legacy/src/state/`:
+`packages/doenetml/src/state/` holds the viewer's store: the document's elements, the worker's state and the errors, with thunks that call the core.
+
+The 0.7 viewer's, in `packages/doenetml-legacy/src/state/`:
 - **`main` slice** — document state, component data, update queue
 - **`keyboard` slice** — virtual keyboard focus tracking
 
@@ -282,11 +283,10 @@ The worker receives serialized updates and returns rendered component states. Re
 ## Common Tasks
 
 ### Add a new component type
-1. Implement the **worker logic** in `packages/doenetml-worker-javascript` (component class, attributes, state variables, actions)
-2. Implement the **UI renderer** in `packages/doenetml-legacy/src/Viewer/renderers` or similar
-3. Register the component in `componentInfoObjects` so the worker knows about it; if the component appears in the DAST/normalized-DAST schema, update the relevant schema definitions too
-4. Add **tests** in both Vitest and Cypress
-5. Add a **changeset** if user-facing (see the [`changesets`](.claude/skills/changesets/SKILL.md) skill for which packages to list)
+1. Implement the **component** in `packages/cells-core`, as [`docs/guide/component.md`](packages/cells-core/docs/guide/component.md) walks through; if it appears in the DAST/normalized-DAST schema, update the relevant schema definitions too
+2. Implement the **UI renderer** in `packages/doenetml/src/renderers/doenet` ([`docs/guide/renderer.md`](packages/cells-core/docs/guide/renderer.md))
+3. Add **tests**: a component spec in `cells-core`, and Vitest or Cypress for the renderer
+4. Add a **changeset** if user-facing (see the [`changesets`](.claude/skills/changesets/SKILL.md) skill for which packages to list)
 
 ### Debug a rendering issue
 1. Start `npm run dev` and inspect the browser console

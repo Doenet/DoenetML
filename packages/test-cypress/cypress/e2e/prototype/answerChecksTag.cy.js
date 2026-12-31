@@ -1,6 +1,6 @@
 /**
  * More of `tagSpecific/answer.cy.js`, ported to the prototype viewer on the
- * cells core (#2934, family 2 of `doenetml-prototype/docs/cypress-specs.md`):
+ * cells core (#2934, family 2 of `doenetml/docs/cypress-specs.md`):
  * the cases whose selectors already name what they read (`#ans1_button`,
  * `#mi textarea`), so they run as written, loaded into the prototype. A
  * case that fails for a recorded reason is a known failure naming its issue.

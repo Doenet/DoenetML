@@ -6,36 +6,50 @@ import type { Plugin } from "vite";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
 const MIME: Record<string, string> = {
+    ".css": "text/css",
     ".js": "text/javascript",
     ".mjs": "text/javascript",
     ".map": "application/json",
     ".wasm": "application/wasm",
 };
 
-/**
- * `rel` in the first of `roots` that has it as a file, kept inside that root;
- * `null` if none does.
- */
-function workerFile(rel: string, roots: string[]): string | null {
-    for (const root of roots) {
-        const file = path.join(root, rel);
-        if (
-            file.startsWith(root + path.sep) &&
-            fs.existsSync(file) &&
-            !fs.statSync(file).isDirectory()
-        ) {
-            return file;
-        }
-    }
-    return null;
+/** Serve `root`'s files at `at` on the dev server, with those in `names`
+ * under another name. */
+function serveDirectory(
+    at: string,
+    root: string,
+    names: Record<string, string> = {},
+): Plugin {
+    return {
+        name: `serve${at.replace(/\//g, "-")}`,
+        configureServer(server) {
+            server.middlewares.use(at, (req, res, next) => {
+                const rel = (req.url ?? "")
+                    .replace(/[?#].*$/, "")
+                    .replace(/^\/+/, "");
+                const file = path.join(root, names[rel] ?? rel);
+                if (
+                    !file.startsWith(root + path.sep) ||
+                    !fs.existsSync(file) ||
+                    fs.statSync(file).isDirectory()
+                ) {
+                    return next();
+                }
+                res.setHeader(
+                    "content-type",
+                    MIME[path.extname(file)] ?? "application/octet-stream",
+                );
+                fs.createReadStream(file).pipe(res);
+            });
+        },
+    };
 }
 
 /**
  * Dev-server plugin that serves the externalized core worker at
- * `/doenetml-worker/*`, and the cells core's worker beside it
- * (`cells-worker.js` and `cells_wasm_bg.wasm`, from
- * `@doenet/doenetml-worker`'s `dist-cells/`), as a bundle built on the
- * prototype viewer ships them.
+ * `/doenetml-worker/*`, as `@doenet/standalone` ships it: `index.js` is
+ * `@doenet/doenetml-worker`'s `dist-cells/cells-worker.js`, with
+ * `cells_wasm_bg.wasm` beside it.
  *
  * The `@doenet/standalone` bundle no longer embeds the core worker — it loads
  * it from a URL. Both the dev harness (`src/test-main.tsx`) and the Cypress
@@ -48,67 +62,21 @@ function workerFile(rel: string, roots: string[]): string | null {
  * served next to the bundle and resolved relative to the bundle URL.
  */
 export function serveDoenetmlWorkerPlugin(): Plugin {
-    const workerDist = path.resolve(HERE, "../doenetml-worker/dist");
-    const cellsDist = path.resolve(HERE, "../doenetml-worker/dist-cells");
-    return {
-        name: "serve-doenetml-worker",
-        configureServer(server) {
-            server.middlewares.use("/doenetml-worker", (req, res, next) => {
-                const rel = (req.url ?? "")
-                    .replace(/[?#].*$/, "")
-                    .replace(/^\/+/, "");
-                const file = workerFile(rel || "index.js", [
-                    workerDist,
-                    cellsDist,
-                ]);
-                if (file === null) return next();
-                res.setHeader(
-                    "content-type",
-                    MIME[path.extname(file)] ?? "application/octet-stream",
-                );
-                fs.createReadStream(file).pipe(res);
-            });
-        },
-    };
+    return serveDirectory(
+        "/doenetml-worker",
+        path.resolve(HERE, "../doenetml-worker/dist-cells"),
+        { "index.js": "cells-worker.js" },
+    );
 }
 
 /**
- * Dev-server plugin that serves the prototype viewer's standalone bundle
- * (`@doenet/doenetml-prototype`'s `dist-standalone/`, built by its
- * `build:standalone`) at `/prototype-standalone/*`, with the cells core's
- * worker beside it, as a host serves it: the component specs load it as
- * `standaloneUrl` (`DoenetViewer.prototypeBundle.cy.tsx`).
+ * Dev-server plugin that serves `@doenet/standalone`'s `dist/` at
+ * `/standalone/*`, as a host does: the code-split bundle, with its chunks and
+ * its worker beside it.
  */
-export function servePrototypeStandalonePlugin(): Plugin {
-    const bundleDist = path.resolve(
-        HERE,
-        "../doenetml-prototype/dist-standalone",
+export function serveStandalonePlugin(): Plugin {
+    return serveDirectory(
+        "/standalone",
+        path.resolve(HERE, "../standalone/dist"),
     );
-    const mime: Record<string, string> = { ...MIME, ".css": "text/css" };
-    return {
-        name: "serve-prototype-standalone",
-        configureServer(server) {
-            server.middlewares.use(
-                "/prototype-standalone",
-                (req, res, next) => {
-                    const rel = (req.url ?? "")
-                        .replace(/[?#].*$/, "")
-                        .replace(/^\/+/, "");
-                    const file = path.join(bundleDist, rel);
-                    if (
-                        !file.startsWith(bundleDist) ||
-                        !fs.existsSync(file) ||
-                        fs.statSync(file).isDirectory()
-                    ) {
-                        return next();
-                    }
-                    res.setHeader(
-                        "content-type",
-                        mime[path.extname(file)] ?? "application/octet-stream",
-                    );
-                    fs.createReadStream(file).pipe(res);
-                },
-            );
-        },
-    };
 }
