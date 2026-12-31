@@ -547,6 +547,53 @@ fn a_fraction_inputs_boxes_say_which_part_they_are() {
 
 /// An answer written `inline` says so, as the current core's does, so
 /// it flows with the sentence whatever input it holds.
+/// With `colorInputsSeparately` each box of a fraction input shows the
+/// credit of the awards that read it or the fraction, the answer's where
+/// none does, and none with nothing entered (#5821).
+#[test]
+fn a_fraction_inputs_boxes_show_their_own_credit() {
+    let credits = |awards: &str, typed: [&str; 2]| {
+        let of = |pruned: bool| {
+            let load = if pruned { load } else { load_unpruned };
+            let mut doc = load(&format!(
+                r#"<answer name="a" numAwardsCredited="2" colorInputsSeparately><fractionInput name="f"/>{awards}</answer>"#
+            ))
+            .unwrap();
+            let boxes: Vec<_> = (0..doc.n_components())
+                .map(|i| cells_core::CompIdx::new(i as u32))
+                .filter(|&c| doc.component_type(c).tag() == "_fractionInputComponent")
+                .collect();
+            for (&c, text) in boxes.iter().zip(typed).filter(|(_, text)| !text.is_empty()) {
+                let h = doc.parse_math_for(c, text).unwrap();
+                doc.act(c, "updateImmediateValue", &[h]);
+                doc.act(c, "updateValue", &[]);
+            }
+            doc.submit(doc.resolve_path("a").unwrap());
+            let (v, root) = view(&doc, DisplayFlags::default());
+            let credit = |c| {
+                props(&root.elements[&v.id_of(c).unwrap()])["creditAchieved"]
+                    .as_f64()
+                    .unwrap()
+            };
+            [credit(boxes[0]), credit(boxes[1])]
+        };
+        let shown = of(true);
+        assert_eq!(shown, of(false), "{awards}");
+        shown
+    };
+    let num = r#"<award credit="0.5"><when>$f.numerator = 2</when></award>"#;
+    let den = r#"<award credit="0.5"><when>$f.denominator = 3</when></award>"#;
+    let whole = r#"<award credit="0.5"><when>$f = 2/3</when></award>"#;
+    let not = r#"<award><when>$f.numerator != 5</when></award>"#;
+    let both = format!("{num}{den}");
+    assert_eq!(credits(&both, ["2", "5"]), [1.0, 0.0]);
+    assert_eq!(credits(&both, ["4", "3"]), [0.0, 1.0]);
+    assert_eq!(credits(num, ["2", "5"]), [1.0, 0.5]);
+    assert_eq!(credits(&format!("{num}{whole}"), ["2", "5"]), [1.0, 0.0]);
+    assert_eq!(credits(whole, ["2", "3"]), [1.0, 1.0]);
+    assert_eq!(credits(not, ["", ""]), [0.0, 0.0]);
+}
+
 #[test]
 fn an_inline_answer_says_it_is_inline() {
     let doc = load(

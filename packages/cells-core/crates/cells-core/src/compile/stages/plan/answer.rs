@@ -1048,12 +1048,19 @@ impl<'a> Planning<'a> {
         // each too, after those (ANSWERS-1.2).
         let read = responses.len();
         self.plan_written_responses(t, e, &mut responses);
+        let apart = self.rd.color_inputs_separately(el)?;
+        // Its one input, a fraction input made a response to hold its boxes'
+        // credits, is its response all the same (#5821).
+        let read = match responses[..] {
+            [(_, r)] if apart && read == 0 && self.digits_kind(t, r) == Some(ValueKind::Math) => 1,
+            _ => read,
+        };
         self.plan_iteration_responses(t, e);
         // The values it records (ADR 0098), after its inputs.
         let records_values = !self.rd.value_responses_of(t, e).is_empty();
         self.plan_considered(t, e, &considered, &responses)?;
-        if self.rd.color_inputs_separately(el)? {
-            self.plan_input_credits(t, e, &awards, &reads, &responses, credited)?;
+        if apart {
+            self.plan_input_credits(t, (e, el), &awards, &reads, &responses, credited)?;
         }
         let best = match lone_when {
             Some((w, w_el)) => {
@@ -3895,9 +3902,9 @@ impl<'a> Planning<'a> {
         (never, several): (bool, bool),
         responses: &mut Vec<((u32, ElemId), ElemId)>,
         (awards, j, credited): (&[ElemId], usize, u8),
-    ) -> Result<Vec<(u32, ElemId)>> {
+    ) -> Result<Vec<ReadInput>> {
         let mut wiring = ElemWiring::of(Role::Award.ty());
-        let mut reads = Vec::new();
+        let mut reads: Vec<ReadInput> = Vec::new();
         let credit = self.award_credit(t, form.e, &form.attr_els(), &mut wiring)?;
         let (written, credit) = clamp_credit(&mut wiring, credit);
         // The nearest setting holds: the `<when>`'s own, then the award's,
@@ -3923,9 +3930,21 @@ impl<'a> Planning<'a> {
                     // input's too, #3879).
                     let Some((key, input_type)) = self.rd.for_answer_input(&self.ar, t, p) else {
                         // An input read through its `immediateValue` is one
-                        // the award reads, for its own credit (#4453).
+                        // the award reads, for its own credit (#4453); so is
+                        // a fraction input's box by its name (#5821).
                         let r = &self.ar.refs[p.index()];
-                        if r.prop.is_some_and(|q| q.is("immediateValue"))
+                        let boxes = r.prop.and_then(|q| {
+                            if q.is("immediateValue") {
+                                Some(WHOLE)
+                            } else {
+                                ["numerator", "denominator"]
+                                    .map(|name| q.is(name))
+                                    .into_iter()
+                                    .position(|is| is)
+                                    .map(|k| 1 << k)
+                            }
+                        });
+                        if let Some(boxes) = boxes
                             && let Some((rt, x)) = self.rd.static_target(&self.ar, t, p)
                             && rt == t
                             && self
@@ -3935,16 +3954,11 @@ impl<'a> Planning<'a> {
                                 .response()
                                 .is_some()
                         {
-                            let key = (r.hops, x);
-                            if !reads.contains(&key) {
-                                reads.push(key);
-                            }
+                            add_read(&mut reads, (r.hops, x), boxes);
                         }
                         continue;
                     };
-                    if !reads.contains(&key) {
-                        reads.push(key);
-                    }
+                    add_read(&mut reads, key, WHOLE);
                     if !responses.iter().any(|(k, _)| *k == key)
                         && let Some(r) = self.rd.answer_response(t, answer_e, key)
                     {
@@ -4196,13 +4210,15 @@ impl<'a> Planning<'a> {
     /// that the awards reading it which the answer credits earn
     /// (`Reduction::AwardCredited`) over the most they give, in its
     /// `creditAchieved`. A response no award reads keeps none, as does one
-    /// whose awards give nothing (a renderer then shows the answer's).
+    /// whose awards give nothing (a renderer then shows the answer's). A
+    /// fraction input's is its numerator's, by the awards that read that or
+    /// the fraction, its denominator's in `denominatorCredit` (#5821).
     fn plan_input_credits(
         &mut self,
         t: TemplateId,
-        answer_e: ElemId,
+        (answer_e, answer_el): (ElemId, NodeId),
         awards: &[ElemId],
-        reads: &[Vec<(u32, ElemId)>],
+        reads: &[Vec<ReadInput>],
         responses: &[((u32, ElemId), ElemId)],
         credited: u8,
     ) -> Result<()> {
@@ -4214,11 +4230,27 @@ impl<'a> Planning<'a> {
             )));
         }
         let at = award::Props::PORTS;
+        let matching = self.awards_matching_blanks(t, answer_e, answer_el, awards);
         for &(key, r) in responses {
-            let reading: Vec<usize> = (0..m).filter(|&j| reads[j].contains(&key)).collect();
-            if reading.is_empty() {
+            // The awards that read a box of it: its one, or its numerator
+            // and its denominator.
+            let reading = |of: u8| -> Vec<usize> {
+                (0..m)
+                    .filter(|&j| {
+                        reads[j]
+                            .iter()
+                            .any(|&(k, boxes)| k == key && boxes & of != 0)
+                    })
+                    .collect()
+            };
+            if reading(WHOLE).is_empty() {
                 continue;
             }
+            // Told apart only where an award reads one of the two.
+            let apart = reads
+                .iter()
+                .flatten()
+                .any(|&(k, boxes)| k == key && boxes != WHOLE);
             let planned = std::mem::take(&mut self.tables[t.index()].plans[r.index()].props);
             let mut w = ElemWiring::of(Role::Response.ty());
             let mut every = Vec::with_capacity(2 * m + 1);
@@ -4231,40 +4263,61 @@ impl<'a> Planning<'a> {
             for &a in awards {
                 every.push(w.hidden(Source::alias(Arg::Elem(a, at.fractionSatisfiedIfSubmit))));
             }
-            let (mut earned, mut most) = (None, None);
-            for j in reading {
-                let credited_j = w.hidden(Source::computed(
-                    OpSpec::Vec(VecOp::Reduce {
-                        op: crate::program::Reduction::AwardCredited {
-                            k: credited,
-                            j: byte(j),
-                        },
-                        n: byte(every.len()),
-                    }),
-                    every.clone(),
-                ));
-                let gives = w.hidden(Source::alias(Arg::Elem(awards[j], at.credit)));
-                let mut fold = |acc: Option<Port>, p: Port| {
-                    Some(match acc {
-                        None => p,
-                        Some(b) => w.hidden(Source::computed(OpSpec::Max, vec![b, p])),
-                    })
-                };
-                earned = fold(earned, credited_j);
-                most = fold(most, gives);
-            }
-            let (Some(earned), Some(most)) = (earned, most) else {
-                unreachable!("a response some award reads");
+            let mut credit_of = |reading: Vec<usize>| -> Source {
+                let (mut earned, mut most) = (None, None);
+                for j in reading {
+                    let credited_j = w.hidden(Source::computed(
+                        OpSpec::Vec(VecOp::Reduce {
+                            op: crate::program::Reduction::AwardCredited {
+                                k: credited,
+                                j: byte(j),
+                            },
+                            n: byte(every.len()),
+                        }),
+                        every.clone(),
+                    ));
+                    // Nothing entered earns nothing (ANSWERS-1.9).
+                    let credited_j = if matching.contains(&awards[j]) {
+                        credited_j
+                    } else {
+                        let entered = Arg::Elem(answer_e, answer::Props::PORTS.entered);
+                        let entered = w.hidden(Source::alias(entered));
+                        w.hidden(Source::computed(OpSpec::Mul, vec![credited_j, entered]))
+                    };
+                    let gives = w.hidden(Source::alias(Arg::Elem(awards[j], at.credit)));
+                    let mut fold = |acc: Option<Port>, p: Port| {
+                        Some(match acc {
+                            None => p,
+                            Some(b) => w.hidden(Source::computed(OpSpec::Max, vec![b, p])),
+                        })
+                    };
+                    earned = fold(earned, credited_j);
+                    most = fold(most, gives);
+                }
+                match (earned, most) {
+                    (Some(earned), Some(most)) => Source::computed(OpSpec::Div, vec![earned, most]),
+                    // No award reads it: the answer's.
+                    _ => Source::absent(),
+                }
+            };
+            let (credit, denominator) = if apart {
+                (credit_of(reading(1)), credit_of(reading(2)))
+            } else {
+                let both = Source::own(response::Props::PORTS.creditAchieved);
+                (credit_of(reading(WHOLE)), both)
             };
             let mut planned = planned.into_iter();
             let mut next = || planned.next().unwrap_or_else(Source::absent);
             let (response, submitted, value) = (next(), next(), next());
-            let recorded = planned.nth(1).unwrap_or_else(Source::absent);
+            let recorded = planned
+                .nth(response::Props::AT.recorded - response::Props::AT.creditAchieved)
+                .unwrap_or_else(Source::absent);
             w.set_public_sources(response::Props {
                 response,
                 submitted,
                 value,
-                creditAchieved: Source::computed(OpSpec::Div, vec![earned, most]),
+                creditAchieved: credit,
+                denominatorCredit: denominator,
                 recorded,
             });
             self.tables[t.index()].plans[r.index()].props = w.finish().0;
@@ -4597,6 +4650,33 @@ impl<'a> Planning<'a> {
         }
     }
 
+    /// Whether the answer or the award at `node` has `matchBlanks`, where it
+    /// writes it.
+    fn matches_blanks(&self, node: NodeId) -> Option<bool> {
+        (node != NodeId::NONE && self.rd.dast.attr(node, "matchBlanks").is_some())
+            .then(|| self.rd.attr_on(node, "matchBlanks"))
+    }
+
+    /// Those of `awards`, of answer `e` (written at `el`), with
+    /// `matchBlanks`, their own or else the answer's.
+    fn awards_matching_blanks(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+        el: NodeId,
+        awards: &[ElemId],
+    ) -> Vec<ElemId> {
+        let answers = self.matches_blanks(el).unwrap_or(false);
+        awards
+            .iter()
+            .copied()
+            .filter(|&a| {
+                self.matches_blanks(self.rd.owned_row(t, e, a).node)
+                    .unwrap_or(answers)
+            })
+            .collect()
+    }
+
     /// The credit `awards`, of answer `e` (written at `el`), earn with
     /// nothing entered: that of those with `matchBlanks`, their own or else
     /// the answer's (ANSWERS-1.9). None where they are as the answer says.
@@ -4609,16 +4689,8 @@ impl<'a> Planning<'a> {
         awards: &[ElemId],
         credited: u8,
     ) -> Option<Port> {
-        let own = |node: NodeId| {
-            (node != NodeId::NONE && self.rd.dast.attr(node, "matchBlanks").is_some())
-                .then(|| self.rd.attr_on(node, "matchBlanks"))
-        };
-        let answers = own(el).unwrap_or(false);
-        let matching: Vec<ElemId> = awards
-            .iter()
-            .copied()
-            .filter(|&a| own(self.rd.owned_row(t, e, a).node).unwrap_or(answers))
-            .collect();
+        let answers = self.matches_blanks(el).unwrap_or(false);
+        let matching = self.awards_matching_blanks(t, e, el, awards);
         if matching.len() == if answers { awards.len() } else { 0 } {
             return None;
         }
@@ -4765,6 +4837,7 @@ impl<'a> Planning<'a> {
                 submitted: Source::Leaf(Leaf::missing_text()),
                 value: Source::Leaf(Leaf::missing_text()),
                 creditAchieved: Source::absent(),
+                denominatorCredit: Source::absent(),
                 recorded: Source::Leaf(Leaf::GivenText(Some(untold))),
             }
             .into_vec();
@@ -4822,6 +4895,7 @@ impl<'a> Planning<'a> {
                 submitted: Source::given(crate::program::MISSING),
                 value: Source::own(at.submitted),
                 creditAchieved: Source::absent(),
+                denominatorCredit: Source::absent(),
                 recorded: recorded.clone(),
             },
             // A list (`<list isResponse>`), one math holding its values
@@ -4840,6 +4914,7 @@ impl<'a> Planning<'a> {
                     submitted: Source::Leaf(Leaf::given_math(None)),
                     value: Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![at.submitted]),
                     creditAchieved: Source::absent(),
+                    denominatorCredit: Source::absent(),
                     recorded: recorded.clone(),
                 }
             }
@@ -4871,6 +4946,7 @@ impl<'a> Planning<'a> {
                 submitted: Source::Leaf(Leaf::missing_text()),
                 value: Source::own(at.submitted),
                 creditAchieved: Source::absent(),
+                denominatorCredit: Source::absent(),
                 recorded: recorded.clone(),
             },
             _ => {
@@ -5003,6 +5079,7 @@ impl<'a> Planning<'a> {
             submitted: submitted_joined,
             value: Source::own(at.submitted),
             creditAchieved: Source::absent(),
+            denominatorCredit: Source::absent(),
             recorded: Source::Leaf(Leaf::GivenText(Some(told))),
         });
         let (props, list) = w.finish();
@@ -5100,6 +5177,7 @@ impl<'a> Planning<'a> {
             submitted,
             value,
             creditAchieved: Source::absent(),
+            denominatorCredit: Source::absent(),
             recorded: match marked {
                 Some(told) => Source::Leaf(Leaf::GivenText(Some(told))),
                 None => Source::absent(),
@@ -6013,6 +6091,21 @@ fn best_award(wiring: &mut ElemWiring, awards: &[ElemId]) -> Port {
         });
     }
     best.expect("an award")
+}
+
+/// An input an award reads, and which of its boxes, by bit: a fraction
+/// input's numerator and denominator, or [`WHOLE`].
+type ReadInput = ((u32, ElemId), u8);
+
+/// All of an input's boxes.
+const WHOLE: u8 = 3;
+
+/// Adds that an award reads `boxes` of input `key` to `reads`.
+fn add_read(reads: &mut Vec<ReadInput>, key: (u32, ElemId), boxes: u8) {
+    match reads.iter_mut().find(|(k, _)| *k == key) {
+        Some((_, read)) => *read |= boxes,
+        None => reads.push((key, boxes)),
+    }
 }
 
 /// Whether response `r` (reading its input as `kind`) holds something

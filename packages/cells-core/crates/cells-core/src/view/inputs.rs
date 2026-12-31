@@ -476,7 +476,7 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         out.insert("effectiveFunctionNames".into(), names.into());
     }
     presentation(r, c, &mut out);
-    input_credit(r, c, &mut out);
+    input_credit(r, c, false, &mut out);
     out
 }
 
@@ -503,7 +503,7 @@ pub(crate) fn text_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         }
     }
     out.insert("validationState".into(), "unvalidated".into());
-    input_credit(r, c, &mut out);
+    input_credit(r, c, false, &mut out);
     out
 }
 
@@ -516,7 +516,7 @@ pub(crate) fn boolean_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         ),
     ]);
     presentation(r, c, &mut out);
-    input_credit(r, c, &mut out);
+    input_credit(r, c, false, &mut out);
     out
 }
 
@@ -574,7 +574,7 @@ pub(crate) fn choice_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     // A choice its `hide` hides is not drawn (CORE-REQUESTS row 15).
     let hidden: Vec<bool> = shown.iter().map(|&k| hidden_by_hide(r, k)).collect();
     out.insert("choicesHidden".into(), hidden.into());
-    input_credit(r, c, &mut out);
+    input_credit(r, c, false, &mut out);
     out
 }
 
@@ -626,8 +626,9 @@ fn places(
 /// The credit an input shows of the answer that reads it: its own when
 /// the answer colors its inputs separately and gives one (ADR 0077), else
 /// the answer's; and whether that answer was just submitted, so an input
-/// outside it (`forAnswer`) is colored as one inside it is (#3879).
-pub(crate) fn input_credit(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
+/// outside it (`forAnswer`) is colored as one inside it is (#3879). Of a
+/// fraction input, what its numerator shows, or its `denominator`.
+pub(crate) fn input_credit(r: &mut Reader<'_>, c: CompIdx, denominator: bool, out: &mut Props) {
     let doc = r.doc;
     let Some(a) = doc.input_answer(c) else {
         return;
@@ -666,9 +667,12 @@ pub(crate) fn input_credit(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
         );
         return;
     }
-    let own = doc
-        .answer_input_credit(a, c)
-        .map_or(f64::NAN, |cell| r.cell(cell));
+    let own = if denominator {
+        doc.answer_denominator_credit(a, c)
+    } else {
+        doc.answer_input_credit(a, c)
+    };
+    let own = own.map_or(f64::NAN, |cell| r.cell(cell));
     let credit = if own.is_nan() {
         r.num(a, "credit")
     } else {

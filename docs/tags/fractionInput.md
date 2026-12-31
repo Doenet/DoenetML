@@ -263,10 +263,8 @@ steps:
 expectedFailures:
     cells:
         ref: "#5821"
-        reason: "both boxes are colored by the answer's credit"
+        reason: "a credit above 1 is an error at it (answer.credit-formula), which the case doesn't expect"
         fails:
-            - 'after step 3 (submit): renders f: boxCorrectness'
-            - 'after step 6 (submit): renders g: boxCorrectness'
             - 'after the load: unexpected error doenet-e0111 at "credit=\"2\""'
             - 'after step 1 (typeMath): unexpected error doenet-e0111 at "credit=\"2\""'
             - 'after step 2 (typeMath): unexpected error doenet-e0111 at "credit=\"2\""'

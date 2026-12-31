@@ -2178,6 +2178,9 @@ pub mod response {
             value: by_planner { expr_of: submitted },
             // A score: what a renderer colors its input by.
             creditAchieved: by_planner { score },
+            // A fraction input's denominator's, where an award reads one of
+            // its boxes: `creditAchieved` is its numerator's then (#5821).
+            denominatorCredit: by_planner { score, private },
             // Of a value the answer records, no input's: the type a host
             // is told it is, and the name of the component it is the value
             // of, a space between.

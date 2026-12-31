@@ -243,7 +243,17 @@ impl Outlining<'_> {
         // Several inputs are a response each, though its awards read none
         // of them (`<when>true</when>`): it reads one input itself, never
         // two (#3706).
-        if self.rd().answer_responses_of(t, e).is_empty() && !choice_by_whens && inputs.len() < 2 {
+        // A fraction input is a response where the answer colors its inputs
+        // separately, which holds each box's own credit (#5821).
+        let boxes_apart = matches!(&inputs[..], [x] if row(*x).component_type.tag() == "fractionInput")
+            && (self.rd())
+                .color_inputs_separately(self.outlined(t).elems[e.index()].node)
+                .unwrap_or(false);
+        if self.rd().answer_responses_of(t, e).is_empty()
+            && !choice_by_whens
+            && !boxes_apart
+            && inputs.len() < 2
+        {
             return;
         }
         for x in inputs {

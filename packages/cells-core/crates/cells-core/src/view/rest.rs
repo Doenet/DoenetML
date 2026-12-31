@@ -1238,7 +1238,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                             ("minComponentWidth", width.into()),
                         ],
                     );
-                    input_credit(r, c, &mut out);
+                    input_credit(r, c, false, &mut out);
                     out
                 }),
                 exclude_child: Some(|doc, k| !is_tag(doc, k, "_matrixInputRow")),
@@ -1280,7 +1280,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                 props: Some(|r, c| {
                     let width = box_width(r, c);
                     let mut out = input_with(r, c, [("minComponentWidth", width.into())]);
-                    input_credit(r, c, &mut out);
+                    input_credit(r, c, false, &mut out);
                     out
                 }),
                 exclude_child: Some(|doc, k| !is_tag(doc, k, "_fractionInputComponent")),
@@ -1296,7 +1296,13 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                 props: Some(|r, c| {
                     let mut out = math_input_props(r, c);
                     if let Some(parent) = r.doc.parent(c) {
-                        input_credit(r, parent, &mut out);
+                        // Its second box is its denominator.
+                        let mut boxes = r.doc.children(parent).filter(|k| {
+                            matches!(*k, Child::Component(k) if is_tag(r.doc, k, "_fractionInputComponent"))
+                        });
+                        let denominator =
+                            matches!(boxes.nth(1), Some(Child::Component(k)) if k == c);
+                        input_credit(r, parent, denominator, &mut out);
                     }
                     least_box_width(r, c, &mut out);
                     // Its fraction input says the credit; the box's own

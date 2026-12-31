@@ -187,14 +187,30 @@ impl Document {
     /// (`colorInputsSeparately`, ADR 0077) and an award of it reads the
     /// input and gives anything; NaN otherwise, and the input then shows
     /// the answer's credit. None when no response of the answer reads
-    /// the input.
+    /// the input. Of a fraction input, its numerator's.
     pub fn answer_input_credit(&self, answer: CompIdx, input: CompIdx) -> Option<CellIdx> {
+        self.response_credit(answer, input, "creditAchieved")
+    }
+
+    /// As [`Self::answer_input_credit`], a fraction input's denominator's
+    /// (#5821).
+    pub(crate) fn answer_denominator_credit(
+        &self,
+        answer: CompIdx,
+        input: CompIdx,
+    ) -> Option<CellIdx> {
+        self.response_credit(answer, input, "denominatorCredit")
+    }
+
+    /// The cell of prop `name` of the response of `answer` that reads
+    /// `input`.
+    fn response_credit(&self, answer: CompIdx, input: CompIdx, name: &str) -> Option<CellIdx> {
         self.component_type(input).response()?;
         self.response_components(answer).into_iter().find_map(|r| {
             let ty = self.component_type(r);
             let cells = self.comp_cells(r);
             self.is_response_cell(input, cells[ty.def().submit?.response])
-                .then(|| ty.prop_index("creditAchieved").map(|k| cells[k]))
+                .then(|| ty.prop_index(name).map(|k| cells[k]))
                 .flatten()
         })
     }
