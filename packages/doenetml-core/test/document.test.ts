@@ -405,6 +405,52 @@ describe("property requests", () => {
         doc.dispose();
     });
 
+    it("says what is fixed is, where its cells are another's: a reference in a fixed graph, a polygon over a repeat (#5802)", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<graph>
+                <point name="q">(3,4)</point><point name="d" draggable="false">(1,1)</point>
+                <repeat name="r" for="0 1 2" valueName="v"><point x="$v" y="$v^2"/></repeat>
+                <polygon name="pg" fixed vertices="$r"/>
+                <text name="t" anchor="(1,2)">a</text>
+            </graph>
+            <graph name="held" fixed>$q$t</graph>`,
+        });
+        const at = (path: string) => idOf(doc, path);
+        const reasons = (
+            changes: { component: number; property: string; value: unknown }[],
+        ) =>
+            changes.map(
+                (change) =>
+                    doc.request([change] as any).refusedRequests[0]?.reason,
+            );
+        const moves = (q: number, pg: number, t: number) => [
+            { component: q, property: "coords", value: [5, 6] },
+            {
+                component: pg,
+                property: "vertices",
+                value: [
+                    [1, 0],
+                    [2, 1],
+                    [3, 4],
+                ],
+            },
+            { component: t, property: "anchor", value: [5, 6] },
+        ];
+        expect(reasons(moves(at("held[1]"), at("pg"), at("held[2]")))).toEqual([
+            "fixed",
+            "fixed",
+            "fixed",
+        ]);
+        // One that its `draggable` alone holds is no fixed one.
+        expect(
+            reasons([
+                { component: at("d"), property: "coords", value: [5, 6] },
+            ]),
+        ).toEqual(["notEditable"]);
+        doc.dispose();
+    });
+
     it("moves a point", () => {
         const doc = core.createDocument();
         doc.load({ source: `<graph><point name="q">(3,4)</point></graph>` });

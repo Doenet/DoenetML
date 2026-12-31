@@ -1539,10 +1539,12 @@ export class CellsDocument implements DoenetDocument {
         const navigation = this._readOnly() && this._navigation(type, prop);
         if (
             !core.is_writable_prop(c, target) ||
-            (core.comp_disabled(c) && !navigation) ||
-            core.is_drag_refused(c, prop, item !== undefined, alone)
+            (core.comp_disabled(c) && !navigation)
         ) {
             return { reason: "notEditable" };
+        }
+        if (core.is_drag_refused(c, prop, item !== undefined, alone)) {
+            return { reason: this._dragRefusal(bridge, c) };
         }
         const cells = Array.from(core.prop_cells(c, target) as Uint32Array);
         // An edit typed into an input is held until it is entered, whatever
@@ -1673,12 +1675,11 @@ export class CellsDocument implements DoenetDocument {
                 : over[index - 1] !== undefined
                   ? [over[index - 1]]
                   : [];
-        if (
-            moved.length === 0 ||
-            core.comp_disabled(c) ||
-            core.is_drag_refused(c, "vertices", index !== undefined, alone)
-        ) {
+        if (moved.length === 0 || core.comp_disabled(c)) {
             return { reason: "notEditable" };
+        }
+        if (core.is_drag_refused(c, "vertices", index !== undefined, alone)) {
+            return { reason: this._dragRefusal(bridge, c) };
         }
         const cells = moved.flat();
         if (cells.some((k) => core.is_held(k))) {
@@ -1717,7 +1718,7 @@ export class CellsDocument implements DoenetDocument {
             guard === "anchorX" &&
             core.is_drag_refused(c, "anchor", false, true)
         ) {
-            return "notEditable";
+            return this._dragRefusal(bridge, c);
         }
         const cells = Array.from(core.prop_cells(c, guard) as Uint32Array);
         if (cells.some((k) => core.is_held(k))) {
@@ -1728,6 +1729,14 @@ export class CellsDocument implements DoenetDocument {
                 : "fixLocation";
         }
         return undefined;
+    }
+
+    /** Why the core refuses a drag of component `c` (`is_drag_refused`): it
+     * is fixed where it sits, as a reference in a fixed graph is, whose
+     * cells its source, not fixed, still moves (#5802); else its drag flags
+     * forbid it. */
+    _dragRefusal(bridge: CellsBridge, c: number): RefusalReason {
+        return this._isFixed(bridge, c) ? "fixed" : "notEditable";
     }
 
     /** Whether component `c`'s `fixed` holds it, rather than its
