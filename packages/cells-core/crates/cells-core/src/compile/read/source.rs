@@ -294,12 +294,44 @@ impl SourceReader<'_> {
         out
     }
 
-    /// How many of the children of element `e` of template `t` are text
-    /// that isn't blank.
-    pub(in crate::compile) fn texts_written(&self, t: TemplateId, e: ElemId) -> usize {
-        (self.outlined(t).elems[e.index()].children.iter())
-            .filter(|c| matches!(c, Child::Text(s) if !self.dast.strings.get(*s).trim().is_empty()))
-            .count()
+    /// The panels element `e` of template `t`, a `<sideBySide>`, holds, as
+    /// the view counts them (`num_panels`); None where the compile doesn't
+    /// know how many one of its children gives.
+    pub(in crate::compile) fn panels_of(&self, t: TemplateId, e: ElemId) -> Option<usize> {
+        self.panels_among(t, &self.outlined(t).elems[e.index()].children)
+    }
+
+    fn panels_among(&self, t: TemplateId, children: &[Child]) -> Option<usize> {
+        let mut n = 0;
+        for c in children {
+            let Child::Elem(k) = c else {
+                let blank =
+                    matches!(c, Child::Text(s) if self.dast.strings.get(*s).trim().is_empty());
+                n += usize::from(!blank);
+                continue;
+            };
+            let row = &self.outlined(t).elems[k.index()];
+            let ty = row.component_type;
+            n += match (&row.body, ty.tag()) {
+                _ if ty.def().renders == crate::components::Renders::Never => 0,
+                (Body::Repeat { template }, "repeat" | "repeatForSequence") => {
+                    let times = usize::try_from(self.written_iterations(t, *k)?).ok()?;
+                    times * self.panels_among(*template, &self.outlined(*template).children)?
+                }
+                (Body::Plain, "group" | "module" | "stickyGroup") => {
+                    self.panels_among(t, &row.children)?
+                }
+                // One box, shown or not.
+                (Body::Choice(_), _)
+                    if row.node != NodeId::NONE && self.dast.str(row.node) == "feedback" =>
+                {
+                    1
+                }
+                _ if ty.structure_kind().is_some() || ty.def().machinery.is_some() => return None,
+                _ => 1,
+            };
+        }
+        Some(n)
     }
 
     /// The list of components that is all branch `b` of a choice holds.

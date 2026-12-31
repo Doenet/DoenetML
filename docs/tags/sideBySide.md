@@ -99,14 +99,6 @@ expect:
         - { name: q, shows: "50, 50 | top, top" }
         - { name: r, shows: "50, 50 | top, top" }
         - { name: t, shows: "50, 50 | top, top" }
-expectedFailures:
-    cells:
-        ref: "#5540, #5553"
-        reason: "a setup counts as a panel, and the properties show nothing where a group, a module or a repeat gives one"
-        fails:
-            - "after the load: q shows"
-            - "after the load: r shows"
-            - "after the load: t shows"
 ```
 
 ```yaml case

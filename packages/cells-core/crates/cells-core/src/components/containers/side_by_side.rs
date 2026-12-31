@@ -44,8 +44,8 @@ component! {
 
 /// Its layout from its attributes as written, else its `<sbsGroup>`'s, as
 /// the view resolves it (`view/layout.rs`): one width and alignment per
-/// panel, the margins and the gap. Panels it can't count here (a group
-/// or a repeat among its children) leave each absent.
+/// panel, the margins and the gap. Panels it can't count here (a repeat
+/// with no written count, a case among its children) leave each absent.
 fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // One read from what a reader enters may be no value it takes, read
     // as not written, whole: an info at it, at load (DIAGNOSTICS-2.9,

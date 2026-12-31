@@ -10863,13 +10863,16 @@ impl<'a> PlanCtx<'_, 'a> {
     /// structure (a group, a repeat, a choice), whose count is not the
     /// compile's.
     pub(crate) fn child_count(&self) -> Option<usize> {
-        self.child_count_of(self.e, false)
+        self.child_count_of(self.e)
     }
 
-    /// How many panels a `<sideBySide>` has: [`Self::child_count`], and
-    /// each text among them that isn't blank (sideBySide.panels).
+    /// How many panels a `<sideBySide>` has (sideBySide.panels): its
+    /// children that are drawn and its texts that aren't blank, a group's or
+    /// a module's as its own, and a repeat's as many times as the DoenetML
+    /// says it repeats (#5553). None where one of them holds a number the
+    /// compile doesn't know.
     pub(crate) fn panel_count(&self) -> Option<usize> {
-        self.child_count_of(self.e, true)
+        self.p.rd.panels_of(self.t, self.e)
     }
 
     /// The most panels a `held_by` among the element's children holds, an
@@ -10883,7 +10886,7 @@ impl<'a> PlanCtx<'_, 'a> {
                 Child::Elem(k) => {
                     let ty = self.p.rd.owned_row(self.t, self.e, k).component_type;
                     if ty == held_by {
-                        most = most.max(self.child_count_of(k, true)?);
+                        most = most.max(self.p.rd.panels_of(self.t, k)?);
                     } else if ty.structure_kind().is_some() || ty.def().machinery.is_some() {
                         return None;
                     }
@@ -10894,14 +10897,9 @@ impl<'a> PlanCtx<'_, 'a> {
         Some(most)
     }
 
-    /// [`Self::child_count`] of the element `e` beside it in its template,
-    /// with its texts that aren't blank where `texts` is set.
-    fn child_count_of(&self, e: ElemId, texts: bool) -> Option<usize> {
-        let mut n = if texts {
-            self.p.rd.texts_written(self.t, e)
-        } else {
-            0
-        };
+    /// [`Self::child_count`] of the element `e` beside it in its template.
+    fn child_count_of(&self, e: ElemId) -> Option<usize> {
+        let mut n = 0;
         for c in self.p.rd.list_items(self.t, e) {
             match c {
                 Child::Text(_) => {}

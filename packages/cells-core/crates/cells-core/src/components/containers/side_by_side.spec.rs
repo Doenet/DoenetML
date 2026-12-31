@@ -105,6 +105,18 @@ spec! {
         expect { "a.widths" = [50, 50] }
     }
 
+    // The widths and alignments read have an entry for each panel a group, a
+    // module or a repeat gives, as those drawn do (PROPERTIES-1.1, #5553).
+    case "the layout read counts the panels in a group, a module, a repeat and a copy" {
+        doenet r#"<module name="m"><setup><number>1</number></setup><p>a</p><p>b</p></module>
+                  <sideBySide name="g"><group><p>c</p></group><p>d</p></sideBySide>
+                  <sideBySide name="r"><repeat for="1 2" valueName="v"><setup><number>1</number></setup><p>$v</p></repeat></sideBySide>
+                  <sideBySide name="c" widths="10% 20% 30%"><module copy="$m"/>$m</sideBySide>
+                  <sideBySide name="f"><p>e</p><feedback condition="false"><p>f</p></feedback></sideBySide>
+                  <text name="t">$g.widths | $g.vAligns | $r.widths | $c.widths | $f.widths</text>"#;
+        expect { "t.value" = "50, 50 | top, top | 50, 50 | 10, 20, 30, 40 | 50, 50" }
+    }
+
     // A reader's change to the layout is refused (ATTRIBUTES-2.1).
     case "a change to its layout is refused" {
         doenet r#"<sideBySide name="s" widths="30% 50%"><p>l</p><p>r</p></sideBySide>
