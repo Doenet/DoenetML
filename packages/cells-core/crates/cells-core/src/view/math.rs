@@ -64,6 +64,15 @@ fn is_coordinate(doc: &Document, c: CompIdx) -> bool {
         return false;
     }
     let ty = doc.component_type(owner);
+    // A measure that is a math (`$v.magnitude`), which may hold a symbol
+    // (`sqrt(a^2 + b^2)`).
+    if let Some(name) = doc.components.prop_of.get(&c)
+        && crate::components::types::MEASURES_AS_MATH
+            .iter()
+            .any(|&(of, prop)| of == ty && prop == &**name)
+    {
+        return true;
+    }
     // A prop of its own that is no part of a point (`$q.a` of a
     // parabola) is no coordinate, though its cell may be one a point of
     // the owner shares (a constant, as NaN where the parabola has none).

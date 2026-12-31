@@ -3380,6 +3380,10 @@ impl<'a> Planning<'a> {
         let Some(row) = self.rd.own_row(t, e).component_type.entry_row() else {
             return;
         };
+        // A point written in a list with a constraint keeps its own
+        // coordinates, and the entry is where the list puts it: a row of
+        // its own, as a reference's is (point.constraints, #5332).
+        let constrained = self.rd.constrains_its_points(t, e);
         let children = self.rd.elem_children(t, e);
         let capped = self.rd.own_row(t, e).component_type.live_len().is_some();
         let mut rows = Vec::new();
@@ -3475,7 +3479,8 @@ impl<'a> Planning<'a> {
                                 &plan.steps[..],
                                 plan.prop,
                                 plan.entries.is_empty(),
-                            ) && children.contains(x)
+                            ) && !constrained
+                                && children.contains(x)
                                 && stands_as_row(self.rd.owned_row(t, e, *x).component_type, row)
                                 && k < n
                             {

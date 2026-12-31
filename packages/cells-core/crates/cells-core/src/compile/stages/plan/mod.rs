@@ -1062,7 +1062,9 @@ impl<'a> Planning<'a> {
     /// An extend of an entry of a list of points or vectors that is a
     /// component written there (`<vector extend="$vl[1]"/>`) extends that
     /// component: the entry has its coordinates as numbers alone, so a
-    /// symbol in one was lost, and kept the extend from moving (#5415).
+    /// symbol in one was lost, and kept the extend from moving (#5415). Not
+    /// where the list says more of its entries than the component does: a
+    /// constraint, which puts them elsewhere (#5332), or a style (LISTS-1.5).
     fn extend_the_entry_itself(&mut self, t: TemplateId, e: ElemId) {
         let row = self.rd.own_row(t, e);
         let (Some(p), CopyKind::Extend, ty) = (row.extend, row.copy, row.component_type) else {
@@ -1071,7 +1073,7 @@ impl<'a> Planning<'a> {
         if let plan = &self.ar.refs[p.index()]
             && plan.prop.is_none()
             && plan.entries.is_empty()
-            && let Some(x) = self.rd.extended_entry(&mut self.ar, t, e)
+            && let Some(x) = self.rd.extended_entry(&mut self.ar, t, e, true)
             && x != e
             && !self.tables[t.index()].is_box(x)
             && self.rd.own_row(t, x).component_type == ty

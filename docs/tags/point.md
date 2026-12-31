@@ -2097,13 +2097,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "(5, 2) | (5, 2) 5 | (5, 2)" }] }
 steps:
     - { do: drag, name: E, to: [6.9, -0.6], expect: { showsOf: [{ name: p, shows: "(7, -1) | (7, -1) 7 | (7, -1)" }] } }
-expectedFailures:
-    cells:
-        ref: "#5332"
-        reason: "neither the entry by its index nor the extend is constrained"
-        fails:
-            - "after the load: p shows"
-            - "after step 1 (drag): p shows"
 ```
 
 ```yaml case
@@ -2123,12 +2116,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "dx=\"$d\""'
-    cells:
-        ref: "#5332"
-        reason: "a drag through an extend writes the drop point, not where the constraint puts it"
-        fails:
-            - 'after step 3 (drag): p shows'
-            - 'after step 4 (typeMath): p shows'
 ```
 
 ```yaml case

@@ -2918,6 +2918,12 @@ impl ComponentType {
         )
     }
 
+    /// Whether an element of the type constrains the point, or each point
+    /// of the list, it is written in (point.constraints).
+    pub fn is_a_constraint(self) -> bool {
+        self.def().owner == Some(ComponentType::Point)
+    }
+
     /// Whether the type is a subset of the reals read from math, which a
     /// comparison reads as a set (#5542).
     pub fn is_subset_of_reals(self) -> bool {

@@ -1822,7 +1822,7 @@ impl<'a> SourceReader<'a> {
                 Some(original) => original,
                 // An entry of a list of points stands for the point it
                 // comes from (LISTS-1.4, #5312).
-                None => (t, self.extended_entry(ar, t, e)?),
+                None => (t, self.extended_entry(ar, t, e, false)?),
             };
             if ot != t {
                 return None;
@@ -1860,12 +1860,15 @@ impl<'a> SourceReader<'a> {
 
     /// The component that is the entry of a list of points element `e` of
     /// template `t` extends, by a literal index (`extend="$pl[1]"`), in the
-    /// same template.
+    /// same template. With `alike`, only where the lists it is read
+    /// through say nothing of their entries that the component doesn't
+    /// ([`Self::entry_component`]).
     pub(in crate::compile) fn extended_entry(
         &self,
         ar: &mut Arenas,
         t: TemplateId,
         e: ElemId,
+        alike: bool,
     ) -> Option<ElemId> {
         let plan = &ar.refs[self.elem(t, e).extend?.index()];
         // The steps are of elements of `t` itself.
@@ -1889,21 +1892,36 @@ impl<'a> SourceReader<'a> {
             _ => return None,
         };
         let k = ip.constant_value()?;
-        (names.iter().all(|s| matches!(s, Step::Elem(_))))
-            .then(|| self.entry_component(ar, t, list, k))?
+        if !names.iter().all(|s| matches!(s, Step::Elem(_))) {
+            return None;
+        }
+        self.entry_component(ar, t, list, k, alike)
+    }
+
+    /// Whether list of points `e` of template `t` holds a constraint, which
+    /// constrains each of its points (point.constraints).
+    pub(in crate::compile) fn constrains_its_points(&self, t: TemplateId, e: ElemId) -> bool {
+        let (d, node) = (self.dast, self.elem(t, e).node);
+        node != NodeId::NONE
+            && d.children(node).iter().any(|&n| {
+                d.kind(n) == NodeKind::Element
+                    && ComponentType::from_tag(d.str(n)).is_some_and(ComponentType::is_a_constraint)
+            })
     }
 
     /// The component written in template `t` that is entry `k` (1 the
     /// first) of its list of points `list`: one written in it, or, where
     /// its content is one reference to a list there or it extends one and
     /// has no content, that list's. None where the source alone doesn't
-    /// say.
+    /// say, and, with `alike`, where a list holds a constraint, which puts
+    /// its entries elsewhere, or writes a style, which they are drawn in.
     fn entry_component(
         &self,
         ar: &mut Arenas,
         t: TemplateId,
         mut list: ElemId,
         k: i64,
+        alike: bool,
     ) -> Option<ElemId> {
         let d = self.dast;
         let k = usize::try_from(k).ok()?.checked_sub(1)?;
@@ -1913,6 +1931,9 @@ impl<'a> SourceReader<'a> {
                 || el.cloned
                 || el.copy.unlinked()
                 || el.node == NodeId::NONE
+                || alike
+                    && (self.constrains_its_points(t, list)
+                        || d.attr_peek(el.node, "styleNumber").is_some())
             {
                 return None;
             }
@@ -8009,7 +8030,7 @@ impl<'a> SourceReader<'a> {
                             &steps[..]
                         && *l == e
                         && let Some(k) = ip.constant_value()
-                        && let Some(x) = self.entry_component(ar, cur_t, e, k)
+                        && let Some(x) = self.entry_component(ar, cur_t, e, k, false)
                     {
                         steps.truncate(steps.len() - 2);
                         steps.push(Step::Elem(x));
