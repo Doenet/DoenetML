@@ -1124,6 +1124,20 @@ impl<'a> Planning<'a> {
                 "a text value in a condition that is not one `=` or `!=`",
             ));
         };
+        // Compared with what a reference that names nothing gives, it is
+        // never met, and `!=` always: the error stays at the reference
+        // (DIAGNOSTICS-2.7).
+        let sides = [&lhs, &rhs];
+        let mut nothing = false;
+        for k in sides.into_iter().flat_map(|s| placeholders(s)) {
+            nothing |= !self.reads_text(t, scope, refs[k])
+                && (self.rd)
+                    .plan_value_ref(&mut self.ar, t, scope, refs[k], "a condition")
+                    .is_ok_and(|p| self.ar.refs[p.index()].names_nothing());
+        }
+        if nothing {
+            return Ok(wiring.hidden(Source::constant(f64::from(u8::from(negate)))));
+        }
         // A text never equals a number or a math, not even one that shows
         // the same (`$mi = $t`), as the current core compares them.
         let mixed = [&lhs, &rhs].into_iter().any(|s| {
