@@ -18,44 +18,53 @@ given variant. It is not evidence of what the student did.** The saved state
 comes from the student's browser, and everything in it can be changed there:
 the input values, the random selections that made the variant, and any other
 state the credit depends on. Nothing run in a student's browser can be made
-tamper-proof, and this package does not make it so. What recomputing on a
-server does buy is that the server no longer takes the browser's word for the
-credit itself.
+tamper-proof, and this package does not make it so. What it recomputes is the
+credit of an answer that could be submitted now; for any other, it reports the
+credit the state holds, as `credit` below says.
 
 So, in a result:
 
-- `credit` is the answer's `creditAchievedIfSubmit`, recomputed when the state
-  is loaded, from the inputs as the state holds them. It ignores attempt
-  limits (an answer whose attempts are used up is still graded) and it is not
-  reduced by `creditByAttempt`.
+- `credit` is the credit the answer would have if it were submitted now, with
+  the inputs as the state holds them. It counts `creditByAttempt`, and ignores
+  the `maxNumAttempts` flag. **An answer that would not take a submission now
+  keeps the credit the state says it has**: one submitted and not changed
+  since, one whose attempts are used up (by its own `maxNumAttempts` or, in a
+  section with `sectionWideCheckWork`, by the section's), and a disabled one.
+  For those, `credit` is `stored.creditAchieved`, the browser's claim, and is
+  not checked against the inputs.
 - `stored.creditAchieved` and `stored.numSubmissions` are what the state
   itself says. They are restored exactly as stored, so they are the browser's
-  claim, shown beside the recomputed credit for comparison and nothing more.
-- `document.credit` is the document's own `creditAchievedIfSubmit`. The
-  document weighs its parts itself, by their weights, and a section with
-  `sectionWideCheckWork` counts as the one part it is; read this, do not add
-  up the answers. A document that weighs nothing (no answers, or every
-  weight 0) gets full credit, as it does in `creditAchieved`. A `<problem>`
-  or other aggregating section that weighs nothing has full credit of its
-  own, but carries no weight in the document, so it adds nothing to
-  `document.credit`.
+  claim, shown beside `credit` for comparison and nothing more.
+- `document.credit` is the credit the document would have if every answer were
+  submitted now, on the same terms. The document weighs its parts itself, by
+  their weights, and a section with `sectionWideCheckWork` counts as the one
+  part it is; read this, do not add up the answers. A document that weighs
+  nothing (no answers, or every weight 0) gets full credit, as it does in
+  `creditAchieved`. A `<problem>` or other aggregating section that weighs
+  nothing has full credit of its own, but carries no weight in the document, so
+  it adds nothing to `document.credit`.
 
 `answers` are the document's scored parts in the order a reader meets them (a
 repeat's iteration by iteration, a select's in the order selected): each
 `<answer>`, and each component scored as a whole, such as a `<pretzel>`
-(`componentType: "pretzel"`, with no `inputs`). A copy of an answer is not
-reported beside it, an answer inside an unopened `<solution>` does not exist
-yet, and the `<answer>` that gives each of a pretzel's problems' answer is not
-among them, since the pretzel turns it into text.
+(`componentType: "pretzel"`, with no `inputs`). A reference to an answer
+(`$ans`) is not reported beside it, but the answers in a section or other
+container that a reference shows again are, and they count in `document.credit`
+too. Each has a stable key only if a path reaches it there: `t.ans` for `$s`
+written in `<section name="t">`, and none for `$s` written outside any named
+container. An answer inside a `<solution>` is among them, opened or not, and
+counts in `document.credit`. The `<answer>` that gives each of a pretzel's
+problems' answer is not among them, since the pretzel turns it into text.
 
-**Snapshot the state at the moment of submission.** `creditAchievedIfSubmit`
-reflects the inputs as they were when the state was saved, not as they were
-when the student last submitted. A state saved after the student changed an
-input grades work they never submitted. The viewer reports a state in the same
-update as each submission, marked `onSubmission: true` inside the payload; a
-host that stores those reports as the snapshots of its checks, and treats the
-other reports as the running state only, grades what was submitted. A graded
-result carries `savedState.onSubmission` so a host can tell which it has.
+**Snapshot the state at the moment of submission.** `credit` reflects the
+inputs as they were when the state was saved, not as they were when the student
+last submitted. A state saved after the student changed an input grades work
+they never submitted. The viewer reports a state in the same update as each
+submission, marked `onSubmission: true` inside the payload; a host that stores
+those reports as the snapshots of its checks, and treats the other reports as
+the running state only, grades what was submitted. In such a snapshot the
+answer just submitted has the credit the state says it has. A graded result
+carries `savedState.onSubmission` so a host can tell which it has.
 
 **There is no grading from events.** The `response` in a `submitted` event is
 what the author chose to show an instructor, and need not determine the
@@ -83,34 +92,33 @@ const result = await gradeState(doenetML, variantIndex, savedState);
 
 `savedState` is the payload the viewer reports to its host, stored as it came,
 as an object or as its JSON text: the `state` of `reportScoreAndState` (the
-`SPLICE.reportScoreAndState` message's `state`, for the iframe). It carries
-`data_format_version`, `cid`, `coreInfo`, `coreState`, `attemptNumber` and
-`onSubmission`, among others.
+`SPLICE.reportScoreAndState` message's `state`, for the iframe). The viewer
+must run the cells core, as this package does: a state the JavaScript core
+saved is refused. What `serializeState()` of a core made here returns is graded
+too.
 
-Each grade runs a fresh core: the JavaScript core applies a saved state only
-when it is created.
+Each grade runs a fresh core: a saved state is applied when a core is created.
 
 `gradeState` refuses, with a `HeadlessError` whose `code` says why:
 
 | `code`              | when                                                                                      |
 | ------------------- | ----------------------------------------------------------------------------------------- |
 | `invalidState`      | the state is not such a payload                                                           |
-| `dataFormatVersion` | its `data_format_version` is not the one the core reads; the error names both             |
+| `dataFormatVersion` | another core, or another release of the core, wrote it; the error names both              |
 | `documentMismatch`  | it was written for a different document source (its `cid`, a hash of the source, differs) |
 | `variantMismatch`   | it was written for a different variant than `variantIndex`                                |
 | `attemptMismatch`   | with the `attemptNumber` option, it was written for a different attempt                   |
 
-`data_format_version` marks the format of the saved state. It changes only
-when an older state would no longer be read correctly, and states are never
-converted between formats, so a state in another format is refused rather
-than misapplied. It is not a runtime version: many releases share one format
-version, so a match does not mean the same release wrote the state. Whether to
-grade each state with the release that wrote it is the host's decision.
+A state is read only by the release of the cells core that wrote it, and is
+never converted. A core's release names the commit it was built from, so each
+version of this package has its own: grade a state with the version published
+with the viewer that reported it. A state with no `cid` is not checked against
+the source.
 
 Options: `flags` (viewer flags, as `DoenetViewer` takes them; none of them
-changes the credit, and `allowLoadState` is not consulted, since the state is
-always applied), `attemptNumber` (a state that records no attempt is not
-checked), and `coreFactory` (see [Cores](#cores)).
+changes how the credit is worked out, and `allowLoadState` is not consulted,
+since the state is always applied), `attemptNumber` (a state that records no
+attempt is not checked), and `coreFactory` (see [Cores](#cores)).
 
 ## Checking a document
 
@@ -203,25 +211,23 @@ Two cases are not caught:
   bound to a `<math simplify>`, or `2.50` into a `<textInput>` bound to a
   `<number>` that is 2.5. Reading the value back cannot tell this from a fixed
   source.
-- A point whose coordinates come from a fixed point (`<point>$A</point>` or
-  `coords="$A"` with `A` fixed) stays where it is, and `setValue` returns
-  normally. The document reports nothing for it, and a point is not read
-  back, since one that a constraint or attractor keeps in place has taken the
-  value.
+- A point whose coordinates come from a fixed `<math>` or `<number>`
+  (`<point>$m</point>` with `m` fixed, or `x="$n"` with `n` fixed) keeps those
+  coordinates, and `setValue` returns normally. A point is not read back, since
+  one that a constraint or attractor keeps in place has taken the value.
 
-`submit(core, path)` submits an `<answer>` or a `<pretzel>`, or, for any other
-component (a section with `sectionWideCheckWork`, the document), all the
-answers under it, as its check-work button does.
+`submit(core, path)` submits an `<answer>` or a `<pretzel>`, or all the answers
+under a section or other container with `sectionWideCheckWork`, as its
+check-work button does, or under the document. Any other component is an error.
 
 ## Command line
 
 ```bash
-doenet-headless check <file> [--variant <n>] [--core cells|javascript] [--json]
-doenet-headless grade <file> --variant <n> --state <state.json> [--attempt <n>] [--core cells|javascript] [--json]
+doenet-headless check <file> [--variant <n>] [--json]
+doenet-headless grade <file> --variant <n> --state <state.json> [--attempt <n>] [--json]
 ```
 
-`--core` picks the core (see [Cores](#cores)): `cells`, the default, or
-`javascript`. Human-readable by default, JSON with `--json`. Standard output carries only
+Human-readable by default, JSON with `--json`. Standard output carries only
 that report: anything the core logs while it runs (with `console.log`,
 `console.info`, `console.debug` or `console.warn`) goes to standard error, as
 do refusals and errors. Exit codes: 0 when the
@@ -245,9 +251,10 @@ cannot grade says so with `capabilities.grading` false, and its `getAnswers`
 and `getDocumentCredit` reject. A core can also say what a reference shows and
 is, written where the document doesn't have it (`showReference(ref, at)`),
 without changing the document; one that cannot says so with
-`capabilities.showReference` false, and its `showReference` rejects. A core
-with a clock (`capabilities.clock`) has `advanceTime(ms)`, which lets that much
-time pass for the document, so its running animations take the steps due in it;
+`capabilities.showReference` false, and its `showReference` rejects. The cells
+core shows only the references declared when it is made (the `references`
+option). A core with a clock (`capabilities.clock`) has `advanceTime(ms)`, which
+lets that much time pass for the document, so its running animations take the steps due in it;
 time passes only then, so an animation stands still in a core whose caller never
 calls it. A core that draws a reader's style overrides
 (`capabilities.styleOverrides`) takes them when it is made (`styleOverrides`, as
@@ -257,7 +264,7 @@ them; they are the host's, not in the state it saves. A
 which `data_format_version` they read, so a state is checked before a core is
 made from it.
 
-The default is the cells core, through the core API
+The core the package runs is the cells core, through the core API
 (`createCellsApiHeadlessCoreFactory` in `@doenet/doenetml-worker`,
 `src/cells/headless.ts`), over its WASM, which ships in this package beside its
 code (`cells_wasm_bg.wasm`, read from disk and instantiated once per process,
@@ -265,41 +272,16 @@ when the first core is made; `loadDefaultCoreFactory()` gives that factory). A
 host that keeps that file elsewhere names it with the
 `DOENET_HEADLESS_CELLS_WASM` environment variable.
 
-The JavaScript core stays available until it is retired:
-pass `javascriptCoreFactory` as the `coreFactory` option of
-`createHeadlessCore`, `gradeState` or `check`, run the CLI with
-`--core javascript`, or set `DOENET_HEADLESS_CORE=javascript` to make it the
-default for a whole process. It runs over the resolver WASM that also ships
-beside the code (`lib_doenetml_worker_bg.wasm`; elsewhere, named with
-`DOENET_HEADLESS_RESOLVER_WASM`). A state is graded by the core that saved
-it: the two cores write different `data_format_version`s, and each refuses
-the other's. Any other core plugs in by passing its factory as `coreFactory`;
-which core is the default is decided in one file, `src/defaultCore.ts`.
+Any other core plugs in by passing its factory as the `coreFactory` option of
+`createHeadlessCore`, `gradeState` or `check`. A state is graded by the core
+that saved it: each core writes its own `data_format_version`, and refuses
+another's.
 
-The package's tests run on both cores. A test the cells core fails today is
-marked with `failsOnCells` (`test/knownFailures.ts`), which names the issue
-the difference is listed under (#3163 for most, #3075 for diagnostics); the
-JavaScript core passes it.
+`gradeState` and `check` run a document in English, whatever its `lang`: the
+words the core writes (a boolean's text, a problem's label) are the English
+ones. `createHeadlessCore` takes the message catalogs of other languages, as
+its `localeData` option.
 
-On the cells core, answers' stable keys are their names where a name reaches one answer
-and nothing else; a key through a repeat or a named container is not formed
-yet, so such an answer has none. `gradeState` reads the variant of a saved state from
-`coreInfo`, where the JavaScript core records it in
-`generatedVariantString` and the cells core as `variantIndex`. `setValue` sends the JavaScript core's
-actions, which the adapter translates into requests, except a point's
-`movePoint` (the adapter takes the renderer's `move`); it refuses a disabled
-input or choice by reading what the cells core does not have (an input's
-`disabled` property, a `<choice disabled>` drawn disabled in its flat DAST).
-On the cells core it sets a text, math, boolean or choice input, and does not
-refuse a disabled one.
-
-The JavaScript core computes in English, even for a document that declares
-another language with `lang` or that a viewer shows with a non-English
-`documentLocale`, where the viewer computes the words the core writes into the
-content (a boolean's text, for one) in that language; an answer that compares a
-response with such words is graded here against the English ones. It has no
-host to fetch external DoenetML from (a `copy="doenet:..."` reference is reported as an error, and
-the document is graded without the content it names, where a viewer whose host
-fetches it shows that content and its answers), and
-runs with the viewer's default flags except that it sends no events (as the
-viewer does by default, it keeps no local state and does not auto-submit).
+A document's external DoenetML is not fetched: a `copy="doenet:..."` reference
+is reported as an error, and the document is graded without the content it
+names, where a viewer whose host fetches it shows that content and its answers.

@@ -1,5 +1,5 @@
 /* The legacy viewer's base styles (DoenetML.css without its fonts, which
-   the host loads): its theme variables (on `html` and `[data-theme="dark"]`),
+   the package's entry and the standalone bundle's each import): its theme variables (on `html` and `[data-theme="dark"]`),
    the `.doenet-viewer` rules (headings, paragraphs, inputs) and JSXGraph's
    styles, so the document is drawn on the same base as in `DoenetViewer` and
    the old renderers' CSS files (scoped `.doenet-viewer …`) apply unchanged. */
@@ -15,7 +15,7 @@
     padding-inline: 20px;
     background-color: var(--canvas);
     container-type: inline-size;
-    /* A sans-serif while the host hasn't loaded Open Sans. */
+    /* A sans-serif until Open Sans has loaded. */
     font-family: "Open Sans", sans-serif !important;
 }
 

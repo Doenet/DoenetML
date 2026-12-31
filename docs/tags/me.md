@@ -51,7 +51,7 @@ expect: { shows: "2 x2 y2 z{2 x} {2 x} {2 y} {2 y} {2 z} {2 z} {1}" }
 (a `<men>`, an `<mdn>`'s rows, an `<mrow number>`), across the whole document, not per section, in
 the order written; an equation not in the document (in a `<conditionalContent>` whose condition is
 false) takes no number, and the ones after it are renumbered when it appears; a hidden one keeps its
-number (INHERITANCE-1.12). An equation or a display's row shown again, by an `extend`, a `copy` or a
+number (INHERITANCE-1.12), and one in a `<setup>` takes none (PROPERTIES-2.4). An equation or a display's row shown again, by an `extend`, a `copy` or a
 reference, is numbered where it is shown, as a section is (PROPERTIES-2.2), so no two equations have
 one number, and a `<ref>` to it shows its own. `$e.equationTag` is its number, and a `<ref>` to it with no content shows
 "(1)" (`ref.text`).

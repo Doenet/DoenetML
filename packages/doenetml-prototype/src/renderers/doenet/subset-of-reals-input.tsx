@@ -1,6 +1,6 @@
 import React from "react";
 import { BasicComponent } from "../types";
-import { InputLabelProps, processLabelWithMath } from "./_labeled-input";
+import { InputLabelProps, ownLabel, useGroupProps } from "./_labeled-input";
 import {
     ActionButton,
     ActionButtonGroup,
@@ -72,7 +72,7 @@ export const SubsetOfRealsInput: BasicComponent<SubsetOfRealsInputData> = ({
 }) => {
     const t = useT();
     const send = useCoreAction("subsetOfRealsInput", node.data.id);
-    const { label, labelHasLatex, fixed } = node.data.props;
+    const { label, labelHasLatex, labelElementId, fixed } = node.data.props;
     const pointsDisplayed = asArray<PointDisplayed>(
         node.data.props.pointsDisplayed,
     );
@@ -91,6 +91,7 @@ export const SubsetOfRealsInput: BasicComponent<SubsetOfRealsInputData> = ({
     const svgRef = React.useRef<SVGSVGElement | null>(null);
     const labelId = htmlId ? `${htmlId}-label` : undefined;
     const hasLabel = !!asText(label)?.trim();
+    const groupProps = useGroupProps(node.data.props, labelId);
 
     const toPosition = (x: number) =>
         FIRST_TICK + ((x - xMin) / (xMax - xMin)) * (LAST_TICK - FIRST_TICK);
@@ -278,14 +279,12 @@ export const SubsetOfRealsInput: BasicComponent<SubsetOfRealsInputData> = ({
         <>
             {hasLabel ? (
                 <div id={labelId}>
-                    {processLabelWithMath(label, labelHasLatex)}
+                    {ownLabel({ label, labelHasLatex, labelElementId })}
                 </div>
             ) : null}
             <div
                 id={htmlId}
-                {...(hasLabel
-                    ? { role: "group", "aria-labelledby": labelId }
-                    : {})}
+                {...groupProps}
                 dir="ltr"
                 style={{ width: "fit-content", maxWidth: "100%" }}
             >

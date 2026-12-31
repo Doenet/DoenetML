@@ -219,7 +219,10 @@ export async function renderOne(context, base, doc, viewer) {
         // drawn: MathJax scales each expression to the surrounding text's
         // ex-height when it typesets it, so an expression typeset before the
         // text's web font arrives is scaled to the fallback font's (16.6px
-        // instead of 19.4px), in either viewer, as a race.
+        // instead of 19.4px), in either viewer, as a race. The prototype's
+        // stylesheet isn't loaded yet, and declares faces of its own:
+        // `loadPrototypeRenderer` in `src/CypressTest.tsx` loads those before
+        // it draws the document.
         await page.evaluate(async () => {
             await Promise.allSettled([...document.fonts].map((f) => f.load()));
             await document.fonts.ready;

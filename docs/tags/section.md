@@ -14,7 +14,7 @@ here names the principle:
 - sections are numbered among themselves, and titled blocks on a counter of their own
   (PROPERTIES-2.2); `sectionNumber` is the number shown, a text, and `ownNumber` a section's own
   place, a number (PROPERTIES-1.4);
-- a hidden section keeps its number (INHERITANCE-1.12);
+- a hidden section keeps its number (INHERITANCE-1.12), and one in a `<setup>` takes none (PROPERTIES-2.4);
 - the last of several `<title>`s is the title (REFERENCES-1.7);
 - a section's credit, and its check work, are the `<answer>` spec's and ANSWERS-1.5's;
 - a reload restores what the reader opened (SAVING-2.1).

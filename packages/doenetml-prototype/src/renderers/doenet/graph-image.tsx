@@ -14,6 +14,7 @@ import {
 import { useCoreAction } from "./_core-action";
 import { useAppStore } from "../../state/hooks";
 import { doenetImageUrl } from "../../host";
+import { boardLayer, isHeld } from "./jsxgraph/style";
 
 type ImageInGraphData = {
     props: {
@@ -27,6 +28,11 @@ type ImageInGraphData = {
         /** Its turn about its center, in radians. */
         rotate?: number;
         draggable?: boolean;
+        /** Held in place, whatever `draggable` says. */
+        fixed?: boolean;
+        fixLocation?: boolean;
+        /** One of a larger layer is drawn over what is on a smaller. */
+        layer?: number;
         hidden?: boolean;
         source?: string | null;
         imageId?: string | null;
@@ -68,6 +74,16 @@ function sizeOf(props: ImageInGraphData["props"]): [number, number] {
     const width = props.widthForGraph?.size || 1;
     const height = width / (props.aspectRatio || 1);
     return finite(width, height) ? [width, height] : [0, 0];
+}
+
+/** Whether a drag moves it. */
+function canDrag(props: ImageInGraphData["props"]): boolean {
+    return !isHeld(props) && props.draggable !== false;
+}
+
+/** The board's layer it is drawn on, as DoenetViewer's. */
+function layerOf({ layer }: ImageInGraphData["props"]): number {
+    return boardLayer(10 * (layer ?? 0) + LAYER_OFFSETS.image);
 }
 
 /** JSXGraph's image, with the methods its typings leave out. */
@@ -124,14 +140,14 @@ export const ImageInGraph: BasicComponent<ImageInGraphData> = ({
             const size = sizeOf(props);
             const offset = offsetOf(props.positionFromAnchor, ...size);
             const [x, y] = props.numericalAnchor;
-            const draggable = props.draggable !== false;
+            const draggable = canDrag(props);
             const image = board.create(
                 "image",
                 [url, [x + offset[0], y + offset[1]], size],
                 {
                     fixed: !draggable,
                     highlight: draggable,
-                    layer: LAYER_OFFSETS.image,
+                    layer: layerOf(props),
                 },
             ) as BoardImage;
             // Turned about its center, as DoenetViewer's (from JSXGraph's
@@ -197,7 +213,10 @@ export const ImageInGraph: BasicComponent<ImageInGraphData> = ({
                 x + made.offset[0],
                 y + made.offset[1],
             ]);
-            setFixed(made.image, props.draggable === false);
+            setFixed(made.image, !canDrag(props));
+            if (made.image.getAttribute("layer") !== layerOf(props)) {
+                made.image.setAttribute({ layer: layerOf(props) });
+            }
             setVisible(made.image, !props.hidden && finite(x, y));
             refresh(made.image);
         },

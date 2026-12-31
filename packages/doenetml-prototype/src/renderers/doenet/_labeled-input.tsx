@@ -8,6 +8,7 @@ import { AnswerSubmitContext, useDelegatedCheckWork } from "./_input-credit";
 import { suffixedId } from "../utils";
 import { useMathJaxOutOfTabOrder } from "@doenet/doenetml-editor/mathjax-tab-order.js";
 import { asText } from "./_view-values";
+import { useElementHtmlId } from "./ref";
 
 /** The fields every input renderer takes for its label and Aria state. */
 export type InputLabelProps = {
@@ -78,6 +79,41 @@ export function ariaProps(props: InputLabelProps) {
         "aria-label": name,
         "aria-description": description,
     };
+}
+
+/**
+ * The Aria attributes of a widget of several controls (a number line, an
+ * orbital diagram): a group named by its own label (`ownLabelId`, the id
+ * that is drawn with) and by a `<label for>` written apart from it, else
+ * by its short description, which describes it when it has a name. None
+ * when it has no name.
+ */
+export function useGroupProps(
+    {
+        label,
+        shortDescription,
+        externalLabel,
+        externalLabelElementId,
+    }: InputLabelProps,
+    ownLabelId: string | undefined,
+) {
+    const externalId = useElementHtmlId(externalLabelElementId);
+    const ownId = asText(label)?.trim() ? ownLabelId : undefined;
+    const labelledBy = [ownId, externalId].filter(Boolean).join(" ");
+    if (labelledBy) {
+        return {
+            role: "group",
+            "aria-labelledby": labelledBy,
+            "aria-description": asText(shortDescription)?.trim() || undefined,
+        };
+    }
+    const { name } = accessibleName({
+        label: "",
+        shortDescription,
+        externalLabel,
+        externalLabelElementId,
+    });
+    return name ? { role: "group", "aria-label": name } : {};
 }
 
 /**

@@ -9,12 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { cidFromText } from "@doenet/utils";
 import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
-import {
-    gradeState,
-    HeadlessError,
-    javascriptCoreFactory,
-    loadDefaultCoreFactory,
-} from "../src";
+import { gradeState, HeadlessError, loadDefaultCoreFactory } from "../src";
 
 vi.hoisted(() => {
     // The worker exposes itself over Comlink as it loads, which in a worker
@@ -119,7 +114,7 @@ describe("gradeState, given what a cells viewer reported", () => {
         ).toBe("attemptMismatch");
     });
 
-    it("refuses it from another release of the cells core, or on the JavaScript core", async () => {
+    it("refuses it from another release of the cells core, or on another core", async () => {
         const state = await reportedState();
         expect(
             (
@@ -132,7 +127,10 @@ describe("gradeState, given what a cells viewer reported", () => {
             (
                 await refusal(
                     gradeState(SOURCE, 1, state, {
-                        coreFactory: javascriptCoreFactory,
+                        coreFactory: {
+                            ...(await loadDefaultCoreFactory()),
+                            dataFormatVersion: "another-core",
+                        },
                     }),
                 )
             ).code,

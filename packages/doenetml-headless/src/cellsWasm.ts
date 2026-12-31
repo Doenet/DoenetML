@@ -10,9 +10,9 @@ export const CELLS_WASM_ENV = "DOENET_HEADLESS_CELLS_WASM";
 /**
  * Read the cells core's WASM (`cells_wasm_bg.wasm`), the default core's.
  *
- * As the resolver WASM (`resolverWasm.ts`): the build copies it beside the
- * bundled code in `dist/`, so the published package finds it relative to
- * this module in plain Node. `DOENET_HEADLESS_CELLS_WASM` names another file
+ * The build copies it beside the bundled code in `dist/`, so the published
+ * package finds it relative to this module in plain Node, without a bundler
+ * and without base64 in the code. `DOENET_HEADLESS_CELLS_WASM` names another file
  * instead; the package's own tests, which run from `src/`, use it to point at
  * the build in the repository.
  */

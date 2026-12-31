@@ -521,7 +521,6 @@ not necessarily with the same numbers.
 The features of the case format a row may name, as `open: needs a format feature`:
 
 - `theme`: loading a document in the dark theme.
-- `a step that focuses a point`: a focus, which `triggerWhenObjectsFocused` counts.
 - `a step that focuses an input`: a focus and a blur of an input, which its `focused` reports.
 - `the "submitted" event`: the event a host receives when an answer, a pretzel or a container's
   check work is submitted, with its credit and attempts.
@@ -586,11 +585,11 @@ The features of the case format a row may name, as `open: needs a format feature
   made `readOnly` after the reader worked in it); a case's `flags` are the same at every load.
 - `a drag of a <boolean> in a graph`: a drag of a `<boolean>` drawn in a graph, by its anchor,
   which the `drag` step doesn't take.
-- `a click on a text, or on a bare reference`: a click on a math, an interval or a vector, which the `click`
-  step doesn't take; or on what a bare reference draws outside a graph, which has no name for a step to give
+- `a click on a text, or on a bare reference`: a click, or a focus, on a math, an interval or a vector, which the `click`
+  and `focus` steps don't take; or on what a bare reference draws outside a graph, which has no name for a step to give
   (in a graph, `g/point[2]` names it).
 - `one click that reaches two objects`: one gesture of a reader over two objects drawn at one place, which
-  sends a click to each; the `click` step clicks one.
+  sends a click, or a focus, to each; the `click` step clicks one, and the `focus` step focuses one.
 - `the whitespace between a container's children`: a space written between two children of a
   container that has no `text` to read (a `<blockQuote>`), which the core sends the renderer as a
   string between them; `shows` reads whitespace alike, space or none, and no `renders` field

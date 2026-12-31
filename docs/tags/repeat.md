@@ -919,6 +919,28 @@ expectedFailures:
 ```
 
 ```yaml case
+name: an iteration holding one point is a target of a focus, a legend's label and a link as the point is
+doenetML: |
+    <graph name="g"><repeatForSequence name="Ps" length="3" valueName="v"><point name="P">($v, 1)</point></repeatForSequence>
+      <legend name="lg"><label forObject="$Ps[2].P">second</label><label forObject="$Ps[1]">first</label></legend></graph>
+    <p name="p"><number name="nP">0</number> <number name="nIteration">0</number></p>
+    <updateValue target="$nP" newValue="$nP+1" triggerWhenObjectsFocused="$Ps[1].P"/><updateValue target="$nIteration" newValue="$nIteration+1" triggerWhenObjectsFocused="$Ps[1]"/>
+    <p><ref name="r1" to="$Ps[2].P">second</ref> <ref name="r2" to="$Ps[2]">second</ref></p>
+expect:
+    showsOf: [{ name: p, shows: 0 0 }]
+    renders: { lg: { entries: [{ swatch: marker, label: second }, { swatch: marker, label: first }] }, r1: { link: "#Ps:2" }, r2: { link: "#Ps:2" } }
+steps:
+    - { do: focus, name: "g/point[2]", expect: { showsOf: [{ name: p, shows: 0 0 }] } }
+    - { do: focus, name: "g/point[1]", expect: { showsOf: [{ name: p, shows: 1 1 }] } }
+expectedFailures:
+    cells:
+        ref: "#5903"
+        reason: "a focus isn't translated: the action throws"
+        fails:
+            - "after step 1 (focus): Error: the cells bridge has no renderer action point.pointFocused"
+```
+
+```yaml case
 name: an iteration holding one labelled point is a target of a trigger as the point is
 doenetML: |
     <graph><repeatForSequence name="Ps" length="3" valueName="v"><point name="P">($v, 1)<label>L</label></point></repeatForSequence></graph>

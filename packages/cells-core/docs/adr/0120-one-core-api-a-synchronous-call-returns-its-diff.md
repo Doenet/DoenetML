@@ -1126,7 +1126,8 @@ step 6, once the API is ready.
 10. **PreTeXt export and printing.** Call the cells API in process, with
    source and the `graphRenderer` and `revealCascades` flags, when the cells
    core's props meet the PreTeXt renderers' contract (#2952). Remove
-   `preprocessDastForPretext` and its two rewrites.
+   `preprocessDastForPretext` and its two rewrites. Done 2026-12-30: only the
+   test that compares the two cores' exports still has them.
 11. **Language server.** Add `analyze` to the cells core: whole source,
     stopping after outlining and the reference walk (Decision 7). Done:
     `cells_core::Analysis`, the binding's `Analysis` and the API's

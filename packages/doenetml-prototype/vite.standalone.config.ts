@@ -21,6 +21,8 @@ const cellsDist = path.dirname(
     require.resolve("@doenet/doenetml-worker/dist-cells/cells-worker.js"),
 );
 
+const editorDist = path.dirname(require.resolve("@doenet/doenetml-editor"));
+
 const CELLS_FILES = ["cells-worker.js", "cells_wasm_bg.wasm"];
 
 /**
@@ -79,6 +81,11 @@ export default defineConfig({
                           },
                       ]
                     : []),
+                // Open Sans, which `style.css` loads from beside itself.
+                {
+                    src: path.join(editorDist, "fonts/files/*.woff2"),
+                    dest: "fonts/files/",
+                },
             ],
         }),
         suppressLogPlugin(),

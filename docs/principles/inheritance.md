@@ -45,7 +45,8 @@ attributes. What `fixed` refuses is every change pushed into it from outside:
 - an `<updateValue>` aimed at it (an error at load, ACTIONS-1.2, when the DoenetML writes the
   `fixed`);
 - the reader dragging it, or typing into it;
-- a click that would trigger an action from it.
+- a click or a focus that would trigger an action from it (`triggerWhenObjectsClicked`,
+  `triggerWhenObjectsFocused`).
 
 A change that would pass *through* a fixed component to what it is defined from stops there.
 `fixed` itself is not fixed: a change to it, by the reader or an action, goes through, and from
@@ -60,6 +61,7 @@ then on the component takes changes. The word suggests a constant, which is not 
 | `<graph><point name="P">(1,2)</point><point name="Q" fixed>$P</point></graph><p>$P $Q</p>` | shows `[graph] (1, 2) (1, 2)`. Drag `Q` to (3, 4): the same. Drag `P` to (5, 6): `[graph] (5, 6) (5, 6)` |
 | `<graph><point name="P" fixed>(1,2)</point></graph><booleanInput name="b">$P.fixed</booleanInput><p>$P</p>` | shows `[graph] [true] (1, 2)`. Uncheck `b`: `[graph] [false] (1, 2)`. Drag `P` to (3, 4): `[graph] [false] (3, 4)` |
 | `<graph><point name="P" fixed>(1,2)</point></graph><number name="n">0</number><updateValue triggerWhenObjectsClicked="$P" target="$n" newValue="$n+1"/>` | shows `[graph] 0`. Click `P`: the same |
+| the same, with `triggerWhenObjectsFocused` | focus `P`: the same |
 
 **Exceptions.** Position only: INHERITANCE-1.2. The reader's drag only: INHERITANCE-1.3. Inputs and
 buttons: INHERITANCE-1.4. Where `fixed` comes from: INHERITANCE-1.5, INHERITANCE-1.6,
@@ -73,7 +75,8 @@ component is the author's own, so it always applies.
 ATTRIBUTES-2.4.
 
 **Status.** Known violations: #3204 (a write through a `<math>` extend written `fixed="false"`
-reaches its fixed source).
+reaches its fixed source), #5903 (the cells core: no focus fires a `triggerWhenObjectsFocused`, so
+none on an object that isn't fixed).
 
 **Cases.**
 
@@ -141,6 +144,28 @@ steps:
 ```
 
 ```yaml case
+name: draggable, fixLocation and fixed changed by inputs bound to them hold a point, and while it is fixed the other two take no change
+principle: [INHERITANCE-1.2, INHERITANCE-1.3]
+doenetML: |
+    <graph><point name="P">(0,0)</point></graph><mathInput name="mi" bindValueTo="$P"/>
+    <booleanInput name="bd" bindValueTo="$P.draggable"/><booleanInput name="bl" bindValueTo="$P.fixLocation"/><booleanInput name="bf" bindValueTo="$P.fixed"/>
+expect: { renders: { P: { coords: [0, 0] } }, references: [{ ref: $P.draggable, value: true }, { ref: $P.fixLocation, value: false }, { ref: $P.fixed, value: false }] }
+steps:
+    - { do: drag, name: P, to: [3, 5], expect: { renders: { P: { coords: [3, 5] } }, references: [{ ref: $P.draggable, value: true }, { ref: $P.fixLocation, value: false }, { ref: $P.fixed, value: false }] } }
+    - { do: setBoolean, name: bd, value: false, expect: { renders: { P: { coords: [3, 5] } }, references: [{ ref: $P.draggable, value: false }, { ref: $P.fixLocation, value: false }, { ref: $P.fixed, value: false }] } }
+    - { do: drag, name: P, to: [9, 0], expect: { renders: { P: { coords: [3, 5] } }, references: [{ ref: $P.draggable, value: false }, { ref: $P.fixLocation, value: false }, { ref: $P.fixed, value: false }] } }
+    - { do: typeMath, name: mi, value: "(8,7)", expect: { renders: { P: { coords: [8, 7] } }, references: [{ ref: $P.draggable, value: false }, { ref: $P.fixLocation, value: false }, { ref: $P.fixed, value: false }] } }
+    - { do: setBoolean, name: bl, value: true, expect: { renders: { P: { coords: [8, 7] } }, references: [{ ref: $P.draggable, value: false }, { ref: $P.fixLocation, value: true }, { ref: $P.fixed, value: false }] } }
+    - { do: setBoolean, name: bd, value: true, expect: { renders: { P: { coords: [8, 7] } }, references: [{ ref: $P.draggable, value: true }, { ref: $P.fixLocation, value: true }, { ref: $P.fixed, value: false }] } }
+    - { do: drag, name: P, to: [-4, 10], expect: { renders: { P: { coords: [8, 7] } }, references: [{ ref: $P.draggable, value: true }, { ref: $P.fixLocation, value: true }, { ref: $P.fixed, value: false }] } }
+    - { do: typeMath, name: mi, value: "(-5,-9)", expect: { renders: { P: { coords: [8, 7] } }, references: [{ ref: $P.draggable, value: true }, { ref: $P.fixLocation, value: true }, { ref: $P.fixed, value: false }] } }
+    - { do: setBoolean, name: bf, value: true, expect: { renders: { P: { coords: [8, 7] } }, references: [{ ref: $P.draggable, value: true }, { ref: $P.fixLocation, value: true }, { ref: $P.fixed, value: true }] } }
+    - { do: setBoolean, name: bl, value: false, expect: { renders: { P: { coords: [8, 7] } }, references: [{ ref: $P.draggable, value: true }, { ref: $P.fixLocation, value: true }, { ref: $P.fixed, value: true }] } }
+    - { do: setBoolean, name: bd, value: false, expect: { renders: { P: { coords: [8, 7] } }, references: [{ ref: $P.draggable, value: true }, { ref: $P.fixLocation, value: true }, { ref: $P.fixed, value: true }] } }
+    - { do: setBoolean, name: bf, value: false, expect: { renders: { P: { coords: [8, 7] } }, references: [{ ref: $P.draggable, value: true }, { ref: $P.fixLocation, value: true }, { ref: $P.fixed, value: false }] } }
+```
+
+```yaml case
 name: a click on a fixed point triggers nothing
 doenetML: <graph><point name="P" fixed>(1,2)</point><point name="free">(3,4)</point></graph><number name="n">0</number><updateValue triggerWhenObjectsClicked="$P" target="$n" newValue="$n+1"/><number name="m">0</number><updateValue triggerWhenObjectsClicked="$free" target="$m" newValue="$m+1"/>
 expect: { shows: "[graph] 0 0" }
@@ -151,6 +176,47 @@ steps:
     - do: click
       name: free
       expect: { shows: "[graph] 0 1" }
+```
+
+```yaml case
+name: a focus on a fixed point, segment or text in a graph triggers nothing, and one on a point with fixLocation or draggable="false" does, as on a point no longer fixed
+doenetML: |
+    <booleanInput name="fx" prefill="true"/>
+    <graph>
+      <point name="P" fixed="$fx">(1,2)</point><lineSegment name="s" fixed/><text name="t" fixed anchor="(4,4)">a</text>
+      <point name="L" fixLocation>(3,4)</point><point name="D" draggable="false">(5,6)</point>
+    </graph>
+    <p name="p"><number name="n">0</number></p><updateValue triggerWhenObjectsFocused="$P $s $t $L $D" target="$n" newValue="$n+1"/>
+expect: { showsOf: [{ name: p, shows: "0" }] }
+steps:
+    - { do: focus, name: P, expect: { showsOf: [{ name: p, shows: "0" }] } }
+    - { do: focus, name: s, expect: { showsOf: [{ name: p, shows: "0" }] } }
+    - { do: focus, name: t, expect: { showsOf: [{ name: p, shows: "0" }] } }
+    - { do: focus, name: L, expect: { showsOf: [{ name: p, shows: "1" }] } }
+    - { do: focus, name: D, expect: { showsOf: [{ name: p, shows: "2" }] } }
+    - { do: setBoolean, name: fx, value: false, expect: { showsOf: [{ name: p, shows: "2" }] } }
+    - { do: focus, name: P, expect: { showsOf: [{ name: p, shows: "3" }] } }
+expectedFailures:
+    cells:
+        ref: "#5903"
+        reason: "a focus isn't translated: the action throws"
+        fails:
+            - "after step 1 (focus): Error: the cells bridge has no renderer action point.pointFocused"
+```
+
+```yaml case
+name: a click on a point with fixLocation or draggable="false" triggers what names it, as one on a point no longer fixed does
+doenetML: |
+    <booleanInput name="fx" prefill="true"/>
+    <graph><point name="P" fixed="$fx">(1,2)</point><point name="L" fixLocation>(3,4)</point><point name="D" draggable="false">(5,6)</point></graph>
+    <p name="p"><number name="n">0</number></p><updateValue triggerWhenObjectsClicked="$P $L $D" target="$n" newValue="$n+1"/>
+expect: { showsOf: [{ name: p, shows: "0" }] }
+steps:
+    - { do: click, name: P, expect: { showsOf: [{ name: p, shows: "0" }] } }
+    - { do: click, name: L, expect: { showsOf: [{ name: p, shows: "1" }] } }
+    - { do: click, name: D, expect: { showsOf: [{ name: p, shows: "2" }] } }
+    - { do: setBoolean, name: fx, value: false, expect: { showsOf: [{ name: p, shows: "2" }] } }
+    - { do: click, name: P, expect: { showsOf: [{ name: p, shows: "3" }] } }
 ```
 
 ```yaml case

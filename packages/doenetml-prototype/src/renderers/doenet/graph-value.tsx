@@ -16,6 +16,7 @@ import { labelMaskCss } from "./jsxgraph/label";
 import type { ResolvedStyleDefinition } from "@doenet/utils";
 import { useAppSelector } from "../../state/hooks";
 import { darkModeSelector } from "../../state/redux-slices/global";
+import { boardLayer, isHeld } from "./jsxgraph/style";
 
 /** A value's text color: its style's, else the canvas's. JSXGraph writes a
  * text's `strokeColor` over the `color` of its CSS, so it is given both. */
@@ -28,7 +29,8 @@ function textColor(props: ValueData["props"], darkMode: boolean): string {
 }
 
 /** A value's CSS: its style's text color, else the canvas's; a `<label>`'s
- * mask; and its style's background color, behind it, as DoenetViewer's
+ * mask; its place among the board's texts; and its style's background
+ * color, behind it, as DoenetViewer's
  * `text.tsx` draws a text in a graph (#4227; INHERITANCE-1.13). */
 function css(props: ValueData["props"], darkMode: boolean): string {
     const style = props.selectedStyle;
@@ -36,9 +38,21 @@ function css(props: ValueData["props"], darkMode: boolean): string {
         ? style?.backgroundColorDarkMode
         : style?.backgroundColor;
     return (
-        `color: ${textColor(props, darkMode)}; ${labelMaskCss(props)}` +
+        `color: ${textColor(props, darkMode)}; ${labelMaskCss(props)} ${stackingCss(props)}` +
         (background ? ` background-color: ${background};` : "")
     );
+}
+
+/**
+ * Where a value is stacked among the texts at an anchor: one of a larger
+ * `layer` over one of a smaller (graph.painting-order). A z-index, as the
+ * texts are HTML over the board, and not the text's JSXGraph `layer`,
+ * which JSXGraph can't change on an HTML text once it is made. A masked
+ * `<label>` is over the other texts of its layer.
+ */
+function stackingCss({ layer, maskLabel }: ValueData["props"]): string {
+    const offset = maskLabel ? LAYER_OFFSETS.overText : LAYER_OFFSETS.text;
+    return `z-index: ${boardLayer(10 * (layer ?? 0) + offset)};`;
 }
 
 type ValueData = {
@@ -67,7 +81,11 @@ type ValueData = {
         hasLatex?: boolean;
         /** An opaque background behind it (a `<label>`'s `maskLabel`). */
         maskLabel?: boolean;
+        /** One of a larger layer is drawn over one of a smaller. */
         layer?: number;
+        /** Held in place, whatever `draggable` says. */
+        fixed?: boolean;
+        fixLocation?: boolean;
     };
 };
 
@@ -172,17 +190,17 @@ export const ValueInGraph: BasicComponent<ValueData> = ({ node, htmlId }) => {
     const send = useCoreAction(node.name, node.data.id);
     const id = node.data.id;
     const name = node.name;
-    // Fixed on the board when a drag could not move it: `draggable="false"`,
-    // or its anchor not writable (a `fixed` or `fixLocation` one, which the
-    // core sends with no writable anchor). A fixed text takes no press, so
-    // a point under it is dragged, as in `DoenetViewer`, where `fixed`
-    // makes the text JSXGraph-fixed.
+    // Fixed on the board when a drag could not move it: `fixed`,
+    // `fixLocation`, `draggable="false"`, or its anchor not writable. A
+    // fixed text takes no press, so a point under it is dragged, as in
+    // `DoenetViewer`, where `fixed` makes the text JSXGraph-fixed.
     const held = React.useRef(false);
     // Read where it is drawn: a change of theme draws it again.
     const darkMode = useAppSelector(darkModeSelector);
     const dark = React.useRef(darkMode);
     dark.current = darkMode;
     held.current =
+        isHeld(node.data.props) ||
         node.data.props.draggable === false ||
         !anchorIsWritable((node.data as { writable?: unknown }).writable);
 

@@ -14,7 +14,7 @@ function cssColor(win, name) {
     return color;
 }
 
-describe("Prototype input credit for forAnswer", () => {
+describe("Prototype input credit for forAnswer", { tags: ["@group3"] }, () => {
     beforeEach(() => {
         cy.clearIndexedDB();
         cy.visit("/");
