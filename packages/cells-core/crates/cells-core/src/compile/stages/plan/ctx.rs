@@ -8946,24 +8946,8 @@ impl<'a> PlanCtx<'_, 'a> {
     /// `i`): a cycle, an error at each such reference (NAMES-1.7,
     /// #5175), and the attribute is then as not written.
     pub(crate) fn reads_itself(&mut self, source: &Source) -> bool {
-        let mut refs = Vec::new();
-        let mut of = |a: &Arg| {
-            if let Arg::Ref(p, _) = *a {
-                refs.push(p);
-            }
-        };
-        match source {
-            Source::Flow(Flow::Alias(a)) => of(a),
-            Source::Flow(Flow::Op(_, args)) => args.iter().for_each(of),
-            Source::Flow(Flow::Math(id) | Flow::MathHandle(id, _) | Flow::SymExpr(id, _)) => {
-                self.p.ar.arena.cell_leaves(*id, &mut refs);
-            }
-            _ => {}
-        }
-        let own: Vec<RefId> = refs
-            .into_iter()
-            .filter(|&p| self.target_elem(p) == Some(self.e))
-            .collect();
+        let mut own = self.refs_in(source);
+        own.retain(|&p| self.target_elem(p) == Some(self.e));
         for &p in &own {
             let m = self.p.ar.refs[p.index()].node;
             if m == NodeId::NONE {
@@ -8978,6 +8962,34 @@ impl<'a> PlanCtx<'_, 'a> {
             self.p.ar.error_at(m, &error);
         }
         !own.is_empty()
+    }
+
+    /// Whether `source` reads a prop of the element itself, or an entry of
+    /// one: no error here, where another part of it may be what is read.
+    pub(crate) fn names_itself(&self, source: &Source) -> bool {
+        self.refs_in(source).into_iter().any(|p| {
+            let plan = &self.p.ar.refs[p.index()];
+            plan.hops == 0 && matches!(plan.steps[..], [super::Step::Elem(e)] if e == self.e)
+        })
+    }
+
+    /// The references `source` reads.
+    fn refs_in(&self, source: &Source) -> Vec<RefId> {
+        let mut refs = Vec::new();
+        let mut of = |a: &Arg| {
+            if let Arg::Ref(p, _) = *a {
+                refs.push(p);
+            }
+        };
+        match source {
+            Source::Flow(Flow::Alias(a)) => of(a),
+            Source::Flow(Flow::Op(_, args)) => args.iter().for_each(of),
+            Source::Flow(Flow::Math(id) | Flow::MathHandle(id, _) | Flow::SymExpr(id, _)) => {
+                self.p.ar.arena.cell_leaves(*id, &mut refs);
+            }
+            _ => {}
+        }
+        refs
     }
 
     /// The element of the element's own template that reference `p`

@@ -1981,15 +1981,6 @@ steps:
       part: [2, 2]
       to: [4, 3]
       expect: { showsOf: [{ name: q, shows: "(-4, 4); (4, -4)" }] }
-expectedFailures:
-    cells:
-        ref: "#5260"
-        reason: "a formula in a coordinate is refused"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - 'after the load: unexpected error cells-unsupported at "<curve name=\"a\" through=\"(1,2) (3,4) (-5,6) (3,5)\"><bezierControls><controlVectors direction=\"both\">(3,4) (-$a.controlVectors[1][1][2],$a.controlVectors[1][1][1])</controlVectors><controlVectors>($a.controlVectors[2][2][2],5)</controlVectors><controlVectors>($a.controlVectors[4][1][2],4)</controlVectors><controlVectors>($a.controlVectors[3][1][2],-2)</controlVectors></bezierControls></curve>"'
-            - "after step 1 (drag): Error: a <_error> has no part"
 ```
 
 ```yaml case
@@ -2031,15 +2022,6 @@ expect:
     showsOf: [{ name: p, shows: "(-2, 4) (4, -2)" }]
 steps:
     - { do: drag, name: c, part: [2, 1], to: [5, 7], expect: { showsOf: [{ name: p, shows: "(5, 7) (7, 5)" }] } }
-expectedFailures:
-    cells:
-        ref: "#5278"
-        reason: "refused as a cycle"
-        fails:
-            - 'after the load: p shows'
-            - 'after step 1 (drag): Error: a <_error> has no part'
-            - 'after the load: unexpected error doenet-e0005 at "$c.controlVectors[3][1][2]"'
-            - 'after the load: unexpected error doenet-e0005 at "$c.controlVectors[2][1][2]"'
 ```
 
 ```yaml case

@@ -67,6 +67,9 @@
 //! | `BezierControl{..}`      | (τ, the point and its neighbors, the  | as its direction says: the symmetric vector (one side negated), the  | S, A, N, B        |
 //! |                          | direction, S, A, N, B) → its control  | previous side's A, the next side's N or B; none from the spline      |                   |
 //! |                          | vectors, by its direction             |                                                                      |                   |
+//! | `BezierCoordinate{..}`   | (τ, the point and its neighbors, the  | as `BezierControl`'s: the one coordinate that gives it               | S, first, second  |
+//! |                          | direction, S, first, second) → one    |                                                                      |                   |
+//! |                          | coordinate of one of its vectors      |                                                                      |                   |
 //! | `Scan{op, n}`            | n inputs → running sums, products,    | none: an operator component's result is not set by a request         | none              |
 //! |                          | minima, maxima, or differences        |                                                                      |                   |
 //! | `Sort{n}`                | n inputs → them in order              | none                                                                 | none              |
@@ -486,6 +489,22 @@ pub enum VecOp {
         last: bool,
         /// Its tangents are uniform, not centripetal (`splineForm`).
         uniform: bool,
+    },
+    /// Inputs (τ, px−, py−, px, py, px+, py+, dir, S, a, b); output
+    /// coordinate `part` of [`VecOp::BezierControl`]'s (0 and 1 toward the
+    /// previous point, 2 and 3 toward the next), from that coordinate alone
+    /// of the vectors given: `S`, then `A` twice on the previous side, or
+    /// `N` and `B` on the next. For controls whose coordinates read others
+    /// of the same curve, where the whole vector would read itself (#5278).
+    BezierCoordinate {
+        /// The point is the spline's first.
+        first: bool,
+        /// The point is the spline's last.
+        last: bool,
+        /// Its tangents are uniform, not centripetal (`splineForm`).
+        uniform: bool,
+        /// Which output of [`VecOp::BezierControl`] it is.
+        part: u8,
     },
     /// `n` inputs to a list of values over their prefixes ([`Scan`]): an
     /// operator component's running sum, product, minimum or maximum (`n`
@@ -2716,6 +2735,7 @@ impl VecOp {
             VecOp::RegularVertex => 6,
             VecOp::RegularSizes | VecOp::RegularRadius { .. } => 2,
             VecOp::BezierControl { .. } => 16,
+            VecOp::BezierCoordinate { .. } => 11,
             VecOp::Extent | VecOp::Span => 2,
             VecOp::AngleAt { .. } => 6,
             VecOp::PolygonMeasures { n, .. } => 2 * n as usize,
@@ -2792,6 +2812,7 @@ impl VecOp {
             VecOp::RegularVertex => 0b1100,
             VecOp::RegularSizes | VecOp::RegularRadius { .. } => 1,
             VecOp::BezierControl { .. } => 0xff00,
+            VecOp::BezierCoordinate { .. } => 0b111 << 8,
             VecOp::Extent | VecOp::Span => first(2),
             VecOp::AngleAt { .. }
             | VecOp::PolygonMeasures { .. }
@@ -2954,7 +2975,7 @@ impl VecOp {
             VecOp::Pair { dim, .. } => 2 * dim as usize,
             VecOp::RegularFrame { .. } | VecOp::RegularSizes | VecOp::BezierControl { .. } => 4,
             VecOp::RegularVertex => 2,
-            VecOp::RegularRadius { .. } => 1,
+            VecOp::RegularRadius { .. } | VecOp::BezierCoordinate { .. } => 1,
             VecOp::Scan {
                 op: Scan::Differences,
                 n,
@@ -3371,6 +3392,22 @@ impl VecOp {
             } => {
                 let [c0, c1] = bezier_control(first, last, uniform, inp);
                 out[..4].copy_from_slice(&[c0[0], c0[1], c1[0], c1[1]]);
+            }
+            VecOp::BezierCoordinate {
+                first,
+                last,
+                uniform,
+                part,
+            } => {
+                let (part, next) = (part as usize, part >= 2);
+                // The one coordinate, in its place among the vectors'.
+                let mut all = [f64::NAN; 16];
+                all[..8].copy_from_slice(&inp[..8]);
+                let j = part % 2;
+                all[8 + j] = inp[8];
+                all[if next { 12 } else { 10 } + j] = inp[9];
+                all[14 + j] = inp[10];
+                out[0] = bezier_control(first, last, uniform, &all)[part / 2][j];
             }
             VecOp::Scan { op, n } => scan(op, &inp[..n as usize], out),
             VecOp::Sort { n, decreasing } => {
@@ -4112,6 +4149,19 @@ impl VecOp {
                             write(b, next);
                         }
                     }
+                    _ => return false,
+                }
+                true
+            }
+            VecOp::BezierCoordinate { part, .. } => {
+                use super::bezier_controls::{BOTH, NEXT, PREVIOUS, SYMMETRIC};
+                let next = part >= 2;
+                match inp[7] {
+                    SYMMETRIC if next => out.write(inputs[8], -want(0)),
+                    SYMMETRIC => out.write(inputs[8], want(0)),
+                    PREVIOUS if !next => out.write(inputs[9], want(0)),
+                    NEXT if next => out.write(inputs[9], want(0)),
+                    BOTH => out.write(inputs[if next { 10 } else { 9 }], want(0)),
                     _ => return false,
                 }
                 true
@@ -5371,6 +5421,18 @@ mod writes {
                 last: false,
                 uniform: true,
             },
+            VecOp::BezierCoordinate {
+                first: false,
+                last: false,
+                uniform: false,
+                part: 1,
+            },
+            VecOp::BezierCoordinate {
+                first: true,
+                last: false,
+                uniform: true,
+                part: 2,
+            },
             VecOp::Scan {
                 op: Scan::Sum,
                 n: 3,
@@ -5614,6 +5676,7 @@ mod writes {
             VecOp::RegularFrame { .. } => points(2).collect(),
             VecOp::RegularVertex => points(1).collect(),
             VecOp::BezierControl { .. } => points(2).collect(),
+            VecOp::BezierCoordinate { .. } => vec![vec![0]],
             VecOp::RegularSizes | VecOp::RegularRadius { .. } => {
                 (0..op.n_out()).map(|k| vec![k]).collect()
             }

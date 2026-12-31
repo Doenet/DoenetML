@@ -837,6 +837,10 @@ struct PointControls {
     second: [Port; 2],
     /// Whether they are hidden: none where nothing hides them.
     hide: Option<Port>,
+    /// Whether a coordinate written for one reads the curve itself, as
+    /// another control's (`($c.controlVectors[3][1][2],4)`): each
+    /// coordinate is then found alone (#5278).
+    alone: bool,
 }
 
 /// The controls `<bezierControls>` gives each of `n` through points (ADR
@@ -878,6 +882,7 @@ fn given_controls(
             next,
             second: next,
             hide: None,
+            alone: false,
         });
     }
     let Some(controls) = have else {
@@ -976,7 +981,9 @@ fn given_controls(
                 Source::computed(OpSpec::Sym(SymKind::DirectionCode), vec![text])
             }
         };
+        let alone = vs.iter().flatten().any(|c| ctx.names_itself(c));
         let point = &mut out[k];
+        point.alone = alone;
         // What is written as a value is saved by its place.
         let id = |j: u32| GivenId::ParamAt(param::WRITTEN, 6 * k as u32 + j);
         point.dir = wiring.hidden_wire(Wire::scalar(dir, id(0)));
@@ -1470,13 +1477,34 @@ pub(crate) fn plan_curve(
             args.extend(c.prev);
             args.extend(c.next);
             args.extend(c.second);
+            let (first, last) = (k == 0, k + 1 == n);
             let mut vectors = |uniform: bool| {
-                let op = VecOp::BezierControl {
-                    first: k == 0,
-                    last: k + 1 == n,
-                    uniform,
-                };
-                wiring.hidden_vector(op, args.clone())
+                if !c.alone {
+                    let op = VecOp::BezierControl {
+                        first,
+                        last,
+                        uniform,
+                    };
+                    return wiring.hidden_vector(op, args.clone());
+                }
+                (0..4)
+                    .map(|part| {
+                        let j = part % 2;
+                        let given = if part < 2 {
+                            [c.sym[j], c.prev[j], c.prev[j]]
+                        } else {
+                            [c.sym[j], c.next[j], c.second[j]]
+                        };
+                        let op = VecOp::BezierCoordinate {
+                            first,
+                            last,
+                            uniform,
+                            part: part as u8,
+                        };
+                        let args = args[..8].iter().copied().chain(given).collect();
+                        wiring.hidden(Source::vector(op, args))
+                    })
+                    .collect()
             };
             let cv: Vec<Port> = match followed {
                 None => vectors(uniform).to_vec(),

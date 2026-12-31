@@ -191,3 +191,76 @@ fn a_dragged_control_and_a_direction_are_kept_through_a_reload() {
     }
     assert_eq!(get(&reloaded, "g.c", "vectorControlDirections", 3), NEXT);
 }
+
+/// A control's coordinate that reads another control's, of the same curve
+/// or of its own point, reads that coordinate alone, so nothing reads
+/// itself, and a drag writes the one that gives it (#5278, #5260).
+#[test]
+fn a_controls_coordinate_reads_another_of_the_same_curve() {
+    let mut doc = load(
+        r#"<graph><curve name="a" through="(1,2) (3,4) (-5,6) (3,5)"><bezierControls>
+             <controlVectors direction="both">(3,4) (-$a.controlVectors[1][1][2],$a.controlVectors[1][1][1])</controlVectors>
+             <controlVectors>($a.controlVectors[2][2][2],5)</controlVectors>
+             <controlVectors>($a.controlVectors[4][1][2],4)</controlVectors>
+             <controlVectors>($a.controlVectors[3][1][2],-2)</controlVectors>
+           </bezierControls></curve></graph>"#,
+    )
+    .unwrap();
+    assert_eq!(vector(&doc, "a", 1, 0), (3., 4.));
+    assert_eq!(vector(&doc, "a", 1, 1), (-4., 3.));
+    assert_eq!(vector(&doc, "a", 2, 0), (-5., 5.));
+    assert_eq!(vector(&doc, "a", 2, 1), (5., -5.));
+    assert_eq!(vector(&doc, "a", 3, 0), (-2., 4.));
+    assert_eq!(vector(&doc, "a", 4, 0), (4., -2.));
+    assert!(drag(&mut doc, "a", 1, 1, (5., 6.)));
+    assert_eq!(vector(&doc, "a", 1, 0), (6., -5.));
+    assert_eq!(vector(&doc, "a", 1, 1), (5., 6.));
+    assert!(drag(&mut doc, "a", 3, 0, (7., 1.)));
+    assert_eq!(vector(&doc, "a", 3, 0), (7., 1.));
+    assert_eq!(vector(&doc, "a", 4, 0), (1., 7.));
+    // Both coordinates go to the one that is written, the second: the
+    // first's change wins.
+    assert!(drag(&mut doc, "a", 2, 1, (4., 3.)));
+    assert_eq!(vector(&doc, "a", 2, 0), (-4., 4.));
+    // One that is itself is still a cycle.
+    let doc = load(
+        r#"<graph><curve name="c" through="(1,2) (3,4)"><bezierControls>($c.controlVectors[1][1][1],4)</bezierControls></curve></graph>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().iter().any(|d| d.code == "doenet-e0005"));
+}
+
+/// Coordinates found alone are the whole vector's, in every direction and
+/// form of the spline.
+#[test]
+fn coordinates_found_alone_are_the_whole_vectors() {
+    for form in ["uniform", "centripetal"] {
+        for d in ["none", "both", "previous", "next", "symmetric"] {
+            let curve = |name: &str, v: &str| {
+                format!(
+                    r#"<curve name="{name}" splineForm="{form}" through="(1,2) (3,4) (-5,6)"><bezierControls><controlVectors direction="{d}">{v} (7,8)</controlVectors><controlVectors direction="{d}">(5,4) {v}</controlVectors><controlVectors direction="{d}">{v}</controlVectors></bezierControls></curve>"#
+                )
+            };
+            // The 3 is read of the curve itself: its second point's x.
+            let own = "($e.throughPoints[2][1],2)";
+            let doc = load(&format!(
+                "<graph>{}{}</graph>",
+                curve("c", "(3,2)"),
+                curve("e", own),
+            ))
+            .unwrap();
+            let mut said = doc.diagnostics().iter();
+            let error = said.find(|d| d.kind == cells_core::DiagnosticKind::Error);
+            assert!(error.is_none(), "{form} {d} {error:?}");
+            for k in 1..=3 {
+                for side in 0..2 {
+                    assert_eq!(
+                        vector(&doc, "c", k, side),
+                        vector(&doc, "e", k, side),
+                        "{form} {d} {k} {side}"
+                    );
+                }
+            }
+        }
+    }
+}

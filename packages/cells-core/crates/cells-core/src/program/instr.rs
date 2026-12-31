@@ -3368,6 +3368,12 @@ mod arity {
                 last: true,
                 uniform: false,
             }),
+            OpSpec::Vec(VecOp::BezierCoordinate {
+                first: false,
+                last: true,
+                uniform: false,
+                part: 3,
+            }),
             OpSpec::Sym(SymKind::OdeSolution {
                 n: 1,
                 k: 0,
@@ -3454,6 +3460,7 @@ mod arity {
                 VecOp::RegularSizes => 87,
                 VecOp::RegularRadius { .. } => 88,
                 VecOp::BezierControl { .. } => 89,
+                VecOp::BezierCoordinate { .. } => 209,
                 VecOp::PolygonMeasures { .. } => 137,
             },
             OpSpec::Sym(k) => {

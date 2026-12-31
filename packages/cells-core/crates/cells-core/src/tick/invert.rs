@@ -427,10 +427,15 @@ impl RequestEngine<'_> {
         // write an inverse derives for it from another cell asked (a
         // point's y reading its own x under a constraint, #3444): the
         // drag's x wins, as the current core's. Writes derived for one
-        // cell otherwise follow one another, the last kept.
+        // cell otherwise follow one another, the last kept. One derived from
+        // what comes first in the change (a control vector's x, which is its
+        // own y's) is the first write, and wins (INTERACTION-2.4, #5260).
         if self.asking {
             self.asked_cells.insert(cell);
-        } else if self.asked_cells.contains(&cell) && self.pending.contains_key(&cell) {
+        } else if self.asked_cells.contains(&cell)
+            && self.pending.contains_key(&cell)
+            && !(self.pending_rank.get(&cell)).is_some_and(|&r| r > self.rank)
+        {
             let rank = self.pending_rank.entry(cell).or_insert(self.rank);
             *rank = (*rank).min(self.rank);
             return;
