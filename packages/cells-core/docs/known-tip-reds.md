@@ -21,9 +21,9 @@ A regression is not re-recorded to keep the tip clean. These fail until their ow
 
 | Test or case | Since | Owner | Status | Confirmed |
 | --- | --- | --- | --- | --- |
-| doenetml-core `document.test.ts` "refuses what may not be written, with why", and doenetml-worker `headless.test.ts` "says what refuses a switch or a drag of an equilibrium object…": what its own `fixed` holds is refused as "notEditable", or with no reason, in place of "fixed" | 5224814b6 (#5802), the block at the top of `is_drag_refused`; both pass without it | 019Xq7C4yXFaEzHELbHUKxNs | routed | 2026-12-31 16:42, ed13cdae2 |
-| principles matrixInput.md "what a reader types in a box of an input bound to a matrix…": no warning at `<matrix name="N">` | not traced | C3 | routed | 2026-12-31 16:34, ed13cdae2 |
-| principles `visibility.test.ts`, copies.md "a copy of a name in a conditional nested in another's case…": two branches sent at once after step 1 | not traced | C10 | owned | 2026-12-31 15:59, 7687fd9e7 |
+| doenetml-core `document.test.ts` "refuses what may not be written, with why", and doenetml-worker `headless.test.ts` "says what refuses a switch or a drag of an equilibrium object…": what its own `fixed` holds is refused as "notEditable", or with no reason, in place of "fixed" | 5224814b6 (#5802), the block at the top of `is_drag_refused`; both pass without it | 019Xq7C4yXFaEzHELbHUKxNs | routed | 2026-12-31 16:37, ed13cdae2 |
+| principles matrixInput.md "what a reader types in a box of an input bound to a matrix…": no warning at `<matrix name="N">`. Cells gives the info REFERENCES-1.7 asks for; the case still expects the old warning | fedce0629 | the maintainer (a spec case) | the case's correction waits for the maintainer | 2026-12-31 16:34, ed13cdae2 |
+| principles `visibility.test.ts`, copies.md "a copy of a name in a conditional nested in another's case…": two branches sent at once after step 1. The test is wrong, not cells | not traced | C10 | fixing | 2026-12-31 15:59, 7687fd9e7 |
 | nightly fuzz on main (094083628, 12-31, the 12th red night; before the checkpoint 799033a26): `load_binary`, `load_and_tick` and `load_json` panic at `compile/stages/plan/copies.rs:1317`; `math_text` passes. The inputs are only in the run's artifacts, which a cloud session can't download | 12-20 onward | C4 | owned | 2026-12-31 06:49, 094083628 (main) |
 
 ### Regressions under a marker

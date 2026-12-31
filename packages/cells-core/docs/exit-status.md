@@ -28,9 +28,10 @@ Stream T (tip health) replaces this file at each six-hourly re-check. Reds on th
 ## 1. The specification holds: fail
 
 - **Cells cases:** on `ed13cdae2`, 9,207 of 9,208 pass their test, where a marked case passes by failing. The one red is
-  matrixInput.md (a warning lost at `<matrix name="N">`), with C3. Two drifts are held as regressions
+  matrixInput.md, which still expects a warning where cells gives the info REFERENCES-1.7 asks for; its
+  correction waits for the maintainer. Two drifts are held as regressions
   (choices.md and diagnostics.md, from #5401).
-- **Other principle tests:** `visibility.test.ts` has one red (copies.md, with C10); every other file in the
+- **Other principle tests:** `visibility.test.ts` has one red (copies.md: the test is wrong, and C10 is fixing it); every other file in the
   directory passes, `inputBoxes.test.ts` included, which was red at the last status. The JavaScript core's
   spec cases were not run in this pass.
 - **Markers:** 925 of 9,210 on `c20d1026c`, down from 1,128 of 9,169 at the last status (the baseline after
