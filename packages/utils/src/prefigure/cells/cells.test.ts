@@ -166,6 +166,46 @@ describe("graphToPrefigure on the cells view", () => {
         );
     });
 
+    // PreFigure leaves out grid lines and functions' graphs on an axis that
+    // goes down (#5649).
+    it("draws a function and a grid between reversed bounds", () => {
+        const drawing = (graph: Record<string, unknown>) => {
+            const f = el("polyline", {
+                componentType: "curve",
+                curveType: "function",
+                numericalVertices: [],
+                selectedStyle: STYLE,
+                fDefinitions: [
+                    {
+                        functionType: "formula",
+                        formula: ["^", "x", 2],
+                        variables: ["x"],
+                        domain: [
+                            [
+                                "interval",
+                                ["tuple", -1, 50],
+                                ["tuple", false, false],
+                            ],
+                        ],
+                    },
+                ],
+            });
+            return graphToPrefigure(viewOf([f], graph)).xml;
+        };
+        const across = drawing({ xMin: 8, xMax: -2, grid: [3, 5] });
+        expect(across).toContain(
+            '<coordinates bbox="(-8,-10,2,10)"><grid spacings="((-6,3,0),(-10,5,10))" /></coordinates>',
+        );
+        expect(across).toMatch(/<graph [^>]*=x\^2" domain="\(-1,9\)"/);
+        const up = drawing({ yMin: 10, yMax: -4, grid: "medium" });
+        expect(up).toContain(
+            '<coordinates bbox="(-10,-10,10,4)"><grid /></coordinates>',
+        );
+        expect(up).toMatch(
+            /<coordinates bbox="\(-10,-10,10,4\)"><graph [^>]*=-\(x\^2\)" domain="\(-1,12\)"[^>]*><\/coordinates>/,
+        );
+    });
+
     it("draws a spline from its through points and control points", () => {
         const { xml } = graphToPrefigure(
             viewOf([

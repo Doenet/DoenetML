@@ -393,8 +393,12 @@ function functionBounds(
     flip: boolean,
 ): { parMin: number; parMax: number } {
     const g = graph.data.props;
-    const min = viewNumber(flip ? g.yMin : g.xMin);
-    const max = viewNumber(flip ? g.yMax : g.xMax);
+    const ends = [
+        viewNumber(flip ? g.yMin : g.xMin),
+        viewNumber(flip ? g.yMax : g.xMax),
+    ];
+    // An axis may go down (`graph.crossed-bounds`).
+    const [min, max] = [Math.min(...ends), Math.max(...ends)];
     const domain = (
         (fDefinitions as { domain?: unknown }[] | undefined)?.[0]?.domain as
             unknown[] | null | undefined

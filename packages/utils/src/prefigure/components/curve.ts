@@ -1,6 +1,12 @@
 import me from "math-expressions";
 import { find_effective_domains_piecewise_children } from "../../components/domain";
-import { domainText, emptyGroup, escapeXml, pushWarning } from "../common";
+import {
+    domainText,
+    emptyGroup,
+    escapeXml,
+    inMirroredCoordinates,
+    pushWarning,
+} from "../common";
 import {
     astToVariableName,
     formulaHasNoValue,
@@ -820,21 +826,23 @@ function graphDomains(
     { values, interval }: ParsedFormulaPiece,
     { graphBounds }: PrefigureStateValues,
 ): string[] {
+    if (!graphBounds) {
+        return [domainFromIntervalPiece(interval)];
+    }
     // With no end, it goes to the graph's.
-    const sections =
-        values && graphBounds
-            ? graphSections(values, {
-                  min:
-                      interval.min === -Infinity
-                          ? graphBounds[0]
-                          : interval.min,
-                  max:
-                      interval.max === Infinity ? graphBounds[2] : interval.max,
-              })
-            : null;
+    const [xFrom, , xTo] = graphBounds;
+    const inGraph = {
+        ...interval,
+        min: interval.min === -Infinity ? Math.min(xFrom, xTo) : interval.min,
+        max: interval.max === Infinity ? Math.max(xFrom, xTo) : interval.max,
+    };
+    const sections = values ? graphSections(values, inGraph) : null;
+    // PreFigure takes `-inf` for the graph's first bound, the larger of the
+    // two on a reversed axis (`graph.crossed-bounds`).
+    const whole = xFrom > xTo ? inGraph : interval;
     return (
         sections?.map((section) => domainText(section, false)) ?? [
-            domainFromIntervalPiece(interval),
+            domainFromIntervalPiece(whole),
         ]
     );
 }
@@ -1291,6 +1299,11 @@ function convertFunctionCurve({
     const validResult = result as ParsedFormulaPiecesResult;
 
     const isParametric = Boolean(sv.flipFunction);
+    // PreFigure draws nothing of a graph up an axis from a larger number to a
+    // smaller one: it is given the function's negative on the axis turned over.
+    const bounds = sv.graphBounds;
+    const isTurnedOver =
+        !isParametric && bounds !== undefined && bounds[1] > bounds[3];
     const drawn: { parsed: ParsedFormulaDefinition; domain: string }[] = [];
     for (const piece of validResult.pieces) {
         const { parsed, interval } = piece;
@@ -1311,13 +1324,18 @@ function convertFunctionCurve({
         emitCurveElement({
             handle: makePieceHandle(handle, i, reserveBaseHandle),
             styleAttrs,
-            parsed,
+            parsed: isTurnedOver
+                ? { ...parsed, expression: `-(${parsed.expression})` }
+                : parsed,
             domain,
             isParametric,
         }),
     );
 
-    return wrapCurvePieces({ handle, pieces });
+    const xml = wrapCurvePieces({ handle, pieces });
+    return xml !== null && isTurnedOver
+        ? inMirroredCoordinates(xml, bounds, { y: true })
+        : xml;
 }
 
 /**

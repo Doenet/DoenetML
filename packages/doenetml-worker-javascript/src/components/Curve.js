@@ -608,6 +608,11 @@ export default class Curve extends GraphicalComponent {
                         graphMin = dependencyValues.graphXmin;
                     }
                     if (graphMax !== null && graphMin !== null) {
+                        // An axis may go down (`graph.crossed-bounds`).
+                        [graphMin, graphMax] = [
+                            Math.min(graphMin, graphMax),
+                            Math.max(graphMin, graphMax),
+                        ];
                         if (parMax === undefined) {
                             parMax = graphMax + 0.1 * (graphMax - graphMin);
                         } else {
@@ -725,6 +730,11 @@ export default class Curve extends GraphicalComponent {
                         graphMin = dependencyValues.graphXmin;
                     }
                     if (graphMax !== null && graphMin !== null) {
+                        // An axis may go down (`graph.crossed-bounds`).
+                        [graphMin, graphMax] = [
+                            Math.min(graphMin, graphMax),
+                            Math.max(graphMin, graphMax),
+                        ];
                         if (parMin === undefined) {
                             parMin = graphMin + 0.1 * (graphMin - graphMax);
                         } else {

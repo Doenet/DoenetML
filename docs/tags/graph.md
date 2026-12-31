@@ -6078,16 +6078,10 @@ expect:
         - { level: info, marks: '<graph name="g" renderer="prefigure" yMin="10" yMax="-10"><function>x^2</function></graph>' }
 expectedFailures:
     js:
-        ref: "#5649, #4079"
-        reason: "PreFigure draws no curve, and there is no info"
+        ref: "#4079"
+        reason: "no info"
         fails:
-            - 'after the load: renders g: draws[1].passesThrough: it isn''t drawn at x = 2, expected 4'
             - 'after the load: no info at "<graph name=\"g\" renderer=\"prefigure\" yMin=\"10\" yMax=\"-10\"><function>x^2</function></graph>"'
-    cells:
-        ref: "#5649, #4079"
-        reason: "PreFigure draws no curve, and there is a warning, not an info"
-        fails:
-            - 'after the load: renders g: draws[1].passesThrough: it isn''t drawn at x = 2, expected 4'
 ```
 
 ```yaml case

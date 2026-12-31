@@ -35,6 +35,22 @@ export function formatNumber(value: unknown): string | null {
 }
 
 /**
+ * `xml` in coordinates of its own over the whole graph, with the axes in
+ * `mirrored` turned over: a number there is at the place of its negative in
+ * the graph. PreFigure leaves out grid lines and functions' graphs on an axis
+ * from a larger number to a smaller one; turned over, it goes up.
+ */
+export function inMirroredCoordinates(
+    xml: string,
+    [xFrom, yFrom, xTo, yTo]: GraphBounds,
+    mirrored: { x?: boolean; y?: boolean },
+): string {
+    const [x, y] = [mirrored.x ? -1 : 1, mirrored.y ? -1 : 1];
+    const bbox = [x * xFrom, y * yFrom, x * xTo, y * yTo].map(formatNumber);
+    return `<coordinates bbox="(${bbox.join(",")})">${xml}</coordinates>`;
+}
+
+/**
  * Converts a 2D point-like value to a PreFigure coordinate string `(x,y)`.
  * Returns null when coordinates are missing or non-finite.
  */

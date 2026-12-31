@@ -1,4 +1,9 @@
-import { asFiniteNumber, escapeXml, pushWarning } from "./common";
+import {
+    asFiniteNumber,
+    escapeXml,
+    inMirroredCoordinates,
+    pushWarning,
+} from "./common";
 import type { GraphBounds } from "./types";
 import type { DiagnosticRecord } from "../diagnostics/types";
 
@@ -234,8 +239,15 @@ export function gridElementFromGrid({
     }
 
     const [xFrom, yFrom, xTo, yTo] = graphBounds;
-    const [xMin, xMax] = [Math.min(xFrom, xTo), Math.max(xFrom, xTo)];
-    const [yMin, yMax] = [Math.min(yFrom, yTo), Math.max(yFrom, yTo)];
+    // PreFigure leaves out the lines across an axis from a larger number to a
+    // smaller one, so that axis is turned over for the grid.
+    const mirrored = { x: xFrom > xTo, y: yFrom > yTo };
+    const [xMin, xMax] = mirrored.x ? [-xFrom, -xTo] : [xFrom, xTo];
+    const [yMin, yMax] = mirrored.y ? [-yFrom, -yTo] : [yFrom, yTo];
+    const inGraph = (xml: string) =>
+        mirrored.x || mirrored.y
+            ? inMirroredCoordinates(xml, graphBounds, mirrored)
+            : xml;
 
     if (!isDrawableRange(xMin, xMax) || !isDrawableRange(yMin, yMax)) {
         // An empty or overflowing axis range has no grid to draw,
@@ -249,7 +261,7 @@ export function gridElementFromGrid({
     const strokeAttr = darkMode ? ` stroke="${PREFIGURE_DARK_GRID_COLOR}"` : "";
 
     if (grid === "medium") {
-        return `<grid${strokeAttr} />`;
+        return inGraph(`<grid${strokeAttr} />`);
     }
 
     let xSpacing: number | null;
@@ -286,5 +298,5 @@ export function gridElementFromGrid({
     // the triples that are not — so default number formatting is enough.
     const spacings = `((${xTriple.join(",")}),(${yTriple.join(",")}))`;
 
-    return `<grid spacings="${escapeXml(spacings)}"${strokeAttr} />`;
+    return inGraph(`<grid spacings="${escapeXml(spacings)}"${strokeAttr} />`);
 }

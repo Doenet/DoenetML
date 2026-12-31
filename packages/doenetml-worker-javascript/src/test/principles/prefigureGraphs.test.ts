@@ -77,13 +77,24 @@ describe("what a graph's diagram draws", () => {
         expect(
             grid("((0.3,0.1,0.6),(0,1,1))", "(0.30000000000000004,0,0.6,1)"),
         ).toEqual([0.1, 1]);
-        // Between reversed bounds, the same multiples.
-        const reversed = describeOf(
-            `<grid spacings="((-4,2,4),(-10,2,10))" />`,
-            "",
-            "(5,-10,-5,10)",
-        );
-        expect(reversed).toMatchObject({ grid: [2, 2], xRange: [5, -5] });
+        // PreFigure draws no lines across a reversed axis, but in coordinates
+        // that turn that axis over.
+        const lines = `<grid spacings="((-4,2,8),(-10,2,10))" />`;
+        const reversed = "(5,-10,-8,10)";
+        expect(grid("((-8,2,4),(-10,2,10))", reversed)).toEqual([null, 2]);
+        expect(() => describeOf("<grid />", "", reversed)).toThrow(/reversed/);
+        const turnedOver = (xml: string, bbox = "(-5,-10,8,10)") =>
+            describeOf(
+                `<coordinates bbox="${bbox}">${xml}</coordinates>`,
+                "",
+                reversed,
+            );
+        expect(turnedOver(lines)).toMatchObject({
+            grid: [2, 2],
+            xRange: [5, -8],
+        });
+        expect(turnedOver("<grid />").grid).toBe("medium");
+        expect(() => turnedOver(lines, "(-5,-9,8,10)")).toThrow(/coordinates/);
     });
 
     it.each([
@@ -457,6 +468,17 @@ describe("what a graph's diagram draws", () => {
             prefigureDifferences(
                 { draws: [{ passesThrough: [[1, null]] }] },
                 describeOf(curve("c", "x^2", "(-1,1)"), "", "(-10,10,10,-10)"),
+            ),
+        ).toEqual([]);
+        // In coordinates that turn it over, it draws a curve's negative.
+        expect(
+            prefigureDifferences(
+                { draws: [{ passesThrough: [[1, 1]] }] },
+                describeOf(
+                    `<coordinates bbox="(-10,-10,10,10)">${curve("c", "-(x^2)", "(-1,1)")}</coordinates>`,
+                    "",
+                    "(-10,10,10,-10)",
+                ),
             ),
         ).toEqual([]);
         const inGraph = (bbox: string, f: string, passesThrough: unknown[]) =>

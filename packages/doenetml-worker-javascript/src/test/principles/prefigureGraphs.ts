@@ -233,6 +233,32 @@ const PATTERNS: Record<string, string> = { dot: "dots", diamond: "diamonds" };
 const colorIn = (color: string | undefined) =>
     color === "currentColor" ? "black" : color;
 
+/** A tag of the drawing taken out of coordinates of its own, and which of the
+ * graph's axes those turn over. */
+type Placed = { tag: Tag; mirrored: [boolean, boolean] };
+
+/** `tag`, or the one tag in it where it is coordinates over the whole of a
+ * graph with `bounds`, with an axis of the graph turned over or both. */
+function placedIn(tag: Tag, bounds: number[]): Placed {
+    if (tag.name !== "coordinates") return { tag, mirrored: [false, false] };
+    const own = numbersIn(tag.attributes.bbox);
+    const mirrored = [0, 1].map((i) => {
+        const [from, to, first, last] = [bounds, own].flatMap((box) => [
+            box[i],
+            box[i + 2],
+        ]);
+        const turned = first === -from && last === -to;
+        if (!turned && (first !== from || last !== to)) {
+            throw Error(`coordinates ${written(own)} in ${written(bounds)}`);
+        }
+        return turned;
+    }) as Placed["mirrored"];
+    const [inside, ...others] = tagsOf(tag);
+    if (!inside || others.length > 0 || Object.keys(tag.attributes).length > 1)
+        throw Error("coordinates of more than one tag");
+    return { tag: inside, mirrored };
+}
+
 /** One spacing of a grid between `ends`, from its `(first,step,last)`, the
  * multiples of the step that are within the ends; `null` when none is. Lines
  * anywhere else are an error. */
@@ -371,7 +397,7 @@ const stops = (what: string, at: number | string) =>
  * that aren't functions of `x`, the points along them. */
 function wayOf(
     pieces: Piece[],
-    { xRange: [left, right], yRange }: Drawing,
+    { xRange: [left, right], yRange, turnedUp }: Drawing,
 ): CurveHeights | CurvePath {
     if (!pieces[0].isPath) {
         // One that comes to a complex number is lost from there on, so that
@@ -391,8 +417,9 @@ function wayOf(
             return { from, to: lost < 0 ? to : steps[lost - 1], at };
         });
         return (x) => {
-            // Up an axis with its bounds reversed, PreFigure 0.7.6 draws none.
-            if (yRange[0] > yRange[1]) return null;
+            // Up an axis with its bounds reversed, PreFigure 0.7.6 draws none,
+            // unless its coordinates turn that axis over.
+            if (yRange[0] > yRange[1] !== Boolean(turnedUp)) return null;
             if (x < Math.min(left, right) || x > Math.max(left, right)) {
                 return null;
             }
@@ -400,12 +427,13 @@ function wayOf(
                 // One of no length draws nothing.
                 if (from < to && from <= x && x <= to) {
                     const y = valueOr(() => at(x)) as number;
-                    if (Number.isFinite(y)) return y;
+                    if (Number.isFinite(y)) return turnedUp ? -y : y;
                 }
             }
             return null;
         };
     }
+    if (turnedUp) throw Error("a <parametric-curve> in coordinates of its own");
     return pieces.flatMap(({ from, to, at }) => {
         // It adds up its steps, so that the last may be past the end.
         let t = from;
@@ -537,6 +565,8 @@ type Drawing = {
     defined: Map<string, DefinedFunction>;
     xRange: Pair;
     yRange: Pair;
+    /** Whether the tag is read in coordinates with the y-axis turned over. */
+    turnedUp?: boolean;
     /** Pixels to the right and up for a unit of each axis. */
     unit: Pair;
 };
@@ -818,16 +848,36 @@ export function describePrefigureDiagram(xml: string): PrefigureDescription {
 
     // What is drawn later is painted over what is before it: the grid is
     // behind the axes, and both behind every object.
-    const tags = tagsOf(drawing);
-    const gridTag = tags[0]?.name === "grid" ? tags.shift() : undefined;
-    const axes = tags[0]?.name === "axes" ? tags.shift() : undefined;
-    if (tags.some(({ name }) => name === "grid" || name === "axes")) {
+    const tags = tagsOf(drawing).map((tag) =>
+        placedIn(tag, [xMin, yMin, xMax, yMax]),
+    );
+    const grid = tags[0]?.tag.name === "grid" ? tags.shift() : undefined;
+    const gridTag = grid?.tag;
+    const axes = tags[0]?.tag.name === "axes" ? tags.shift()!.tag : undefined;
+    if (tags.some(({ tag }) => tag.name === "grid" || tag.name === "axes")) {
         throw Error("the grid or the axes are drawn over something");
     }
     const shown = axes?.attributes.axes;
     const xAxis = shown === "all" || shown === "horizontal";
     const yAxis = shown === "all" || shown === "vertical";
     const spacings = numbersIn(gridTag?.attributes.spacings);
+    /** The grid's spacing on an axis, by its place. */
+    const spacingOn = (i: 0 | 1) => {
+        const [first, step, last] = spacings.slice(3 * i, 3 * i + 3);
+        const range = i === 0 ? xRange : yRange;
+        // PreFigure draws no line across an axis that goes down.
+        if (range[0] > range[1] !== grid!.mirrored[i]) return null;
+        return spacingOf(
+            grid!.mirrored[i] ? [-last, step, -first] : [first, step, last],
+            range,
+        );
+    };
+    const isUp = [xRange, yRange].every(
+        ([from, to], i) => from > to === grid?.mirrored[i],
+    );
+    if (grid && spacings.length === 0 && !isUp) {
+        throw Error("PreFigure leaves out lines of a grid on a reversed axis");
+    }
 
     const draws: PrefigureObject[] = [];
     /** Each name's object, by its number, `null` for one that draws nothing. */
@@ -836,7 +886,7 @@ export function describePrefigureDiagram(xml: string): PrefigureDescription {
     const defined: Drawing["defined"] = new Map();
     const unit: Pair = [across / (xMax - xMin), up / (yMax - yMin)];
     const drawn: Drawing = { defined, xRange, yRange, unit };
-    for (const tag of tags) {
+    for (const { tag, mirrored } of tags) {
         if (tag.name === "definition") {
             const { name, at } = readFunction(textOf(tag), defined);
             defined.set(name, at);
@@ -856,7 +906,11 @@ export function describePrefigureDiagram(xml: string): PrefigureDescription {
             addLabel(last, tag, drawn);
             continue;
         }
-        const object = objectOf(tag, drawn);
+        const [turnedOver, turnedUp] = mirrored;
+        const object = objectOf(tag, { ...drawn, turnedUp });
+        if (turnedOver || (turnedUp && object?.kind !== "curve")) {
+            throw Error(`a <${tag.name}> in coordinates of its own`);
+        }
         if (object) draws.push(object);
         lastIsEmpty = object === null;
         if (handle === undefined) continue;
@@ -900,10 +954,7 @@ export function describePrefigureDiagram(xml: string): PrefigureDescription {
                 ? "none"
                 : spacings.length === 0
                   ? "medium"
-                  : [
-                        spacingOf(spacings.slice(0, 3), xRange),
-                        spacingOf(spacings.slice(3), yRange),
-                    ],
+                  : [spacingOn(0), spacingOn(1)],
         draws,
         spoken: first ?? null,
     };
