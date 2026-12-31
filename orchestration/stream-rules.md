@@ -62,6 +62,10 @@ Each tool call reads the whole context again, and that is about half of what a s
 - If you must wait in the foreground, wait once, for the whole job, with a condition that ends it.
 - Put commands that don't depend on each other in one call, and print only the lines you need.
 
+## The count of planning methods
+
+`PLAN_CTX_METHODS` in `components/mod.rs` is a limit with room since 34da334b4 (the maintainer's decision of 2026-12-31). Don't change it, and don't add a note to the comment above it: say what a method is for in the method's own comment. If the test fails, ask stream T, who raises it at a checkpoint.
+
 ## Working with the orchestrator
 
 - Work unattended. Don't stop to ask: if something needs the maintainer's decision, report it and take the next item.
