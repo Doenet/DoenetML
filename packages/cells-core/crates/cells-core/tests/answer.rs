@@ -2371,3 +2371,24 @@ fn an_answer_with_no_response_shows_a_blank() {
         assert_eq!(common::text(&doc, "p"), "＿ ＿ ＿", "{answer}");
     }
 }
+
+/// An entry of a response of a fixed count, `<list isResponse>$m1 $m2</list>`,
+/// is there whatever a reader enters: no info at it. One in a list a reader
+/// enters may not be (DIAGNOSTICS-2.9).
+#[test]
+fn an_entry_every_submission_fills_has_no_info() {
+    let infos = |inputs: &str, list: &str, read: &str| {
+        let src = format!(
+            r#"{inputs}<answer name="a"><award><when><list isResponse>{list}</list> = <list>1 2</list></when></award></answer><p>{read}</p>"#
+        );
+        let doc = cells_core::testing::test_utils::load(&src).unwrap();
+        (doc.diagnostics().iter())
+            .filter(|d| d.code == "doenet-i0054")
+            .count()
+    };
+    let two = r#"<mathInput name="m1"/><mathInput name="m2"/>"#;
+    let read = "$a.submittedResponse[1] $a.submittedResponse[2]";
+    assert_eq!(infos(two, "$m1 $m2", read), 0);
+    let one_a_list = r#"<mathInput name="m1"/><mathInput name="m2" list/>"#;
+    assert_eq!(infos(one_a_list, "$m1 $m2", read), 2);
+}

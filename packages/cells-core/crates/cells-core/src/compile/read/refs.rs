@@ -3001,6 +3001,7 @@ impl<'a> SourceReader<'a> {
                                 e.index.constant_value().is_none_or(|k| {
                                     self.most_entered(rt, *x)
                                         .is_none_or(|most| k <= most as i64)
+                                        && !self.always_entered(rt, plan, k)
                                 })
                             }) =>
                     {
@@ -3899,6 +3900,65 @@ impl<'a> SourceReader<'a> {
                                 .is_some()
                     })
         })
+    }
+
+    /// Whether entry `k` of the response `plan` (in template `t`) reads is
+    /// there whatever a reader enters: the answer's one response is a
+    /// `<list isResponse>` of references, each to an input of one value
+    /// (DIAGNOSTICS-2.9). It is a blank before a submission, as the
+    /// response is (ANSWERS-1.2).
+    fn always_entered(&self, t: TemplateId, plan: &RefPlan, k: i64) -> bool {
+        let d = self.dast;
+        let answer = plan.steps.iter().find_map(|s| match s {
+            Step::Elem(x) if self.elem(t, *x).component_type.tag() == "answer" => {
+                Some(self.elem(t, *x))
+            }
+            _ => None,
+        });
+        let Some(answer) = answer.filter(|a| a.node != NodeId::NONE) else {
+            return false;
+        };
+        let (mut todo, mut lists) = (vec![answer.node], Vec::new());
+        while let Some(n) = todo.pop() {
+            for &c in d.children(n) {
+                if d.kind(c) != NodeKind::Element {
+                    continue;
+                }
+                match d.attr_peek(c, "isResponse") {
+                    Some(_) => lists.push(c),
+                    None => todo.push(c),
+                }
+            }
+        }
+        let &[list] = lists.as_slice() else {
+            return false;
+        };
+        let one_value = |c: NodeId| {
+            let &[name] = d.macro_path(c) else {
+                return false;
+            };
+            !d.macro_has_index(c)
+                && (self
+                    .lookup_in_doc(t, answer.name_scope, name, 0, c)
+                    .ok()
+                    .flatten())
+                .is_some_and(|(hops, e)| {
+                    let up = self.template_up(t, hops);
+                    matches!(
+                        self.elem(up, e).component_type.tag(),
+                        "mathInput" | "numberInput" | "textInput" | "booleanInput"
+                    ) && !self.is_list_input(up, e)
+                })
+        };
+        let mut entries = 0;
+        for &c in d.children(list) {
+            match d.kind(c) {
+                NodeKind::Macro if one_value(c) => entries += 1,
+                NodeKind::Text if d.str(c).trim().is_empty() => {}
+                _ => return false,
+            }
+        }
+        d.str(list) == "list" && (1..=entries).contains(&k)
     }
 
     /// The most entries a response or the feedbacks of element `x` of
