@@ -22,6 +22,36 @@ pub(crate) fn snap(value: f64) -> f64 {
     format!("{value:.11e}").parse().unwrap_or(value)
 }
 
+/// `value` as [`snap`] rounds it, or, where that doesn't reach a tenth of
+/// `beside`, how far its neighbors are, to two digits below `beside`
+/// (`snapNumber(value, beside)`); beside nothing, as it is.
+fn snap_beside(value: f64, beside: f64) -> f64 {
+    if !value.is_finite() || beside == 0.0 {
+        return value;
+    }
+    if !beside.is_finite() {
+        return snap(value);
+    }
+    let apart = decimal_exponent(value) - decimal_exponent(beside);
+    if apart <= 10 {
+        return snap(value);
+    }
+    let after_the_first = (apart + 2).min(16) as usize;
+    format!("{value:.after_the_first$e}")
+        .parse()
+        .unwrap_or(value)
+}
+
+/// The power of ten of `value`'s first digit, read off its text as the
+/// current core reads it.
+fn decimal_exponent(value: f64) -> i32 {
+    let text = format!("{value:e}");
+    text.split('e')
+        .nth(1)
+        .and_then(|e| e.parse().ok())
+        .unwrap_or(0)
+}
+
 /// A step off the 1, 2, 5 ladder dividing `span` into about `intervals`,
 /// at least `min_step` (`niceTickStep`).
 pub(crate) fn nice_tick_step(span: f64, min_step: f64, intervals: f64) -> f64 {
@@ -32,14 +62,7 @@ pub(crate) fn nice_tick_step(span: f64, min_step: f64, intervals: f64) -> f64 {
         return min_step.max(snap(f64::MAX / intervals));
     }
     let rough = span / intervals;
-    // The power of ten read off the decimal exponent, as the current core
-    // reads it.
-    let text = format!("{rough:e}");
-    let exponent: i32 = text
-        .split('e')
-        .nth(1)
-        .and_then(|e| e.parse().ok())
-        .unwrap_or(0);
+    let exponent = decimal_exponent(rough);
     let magnitude: f64 = format!("1e{exponent}").parse().unwrap_or(0.0);
     if !(rough > 0.0 && magnitude > 0.0) {
         let v = min_step.max(rough);
@@ -61,17 +84,17 @@ pub(crate) fn nice_tick_step(span: f64, min_step: f64, intervals: f64) -> f64 {
 /// The first multiple of `step` at or beyond `value` in `direction`
 /// (`tickAtOrBeyond`).
 pub(crate) fn tick_at_or_beyond(value: f64, step: f64, up: bool) -> f64 {
-    let ratio = snap(value / step);
+    let ratio = snap_beside(value / step, 1.0);
     let index = if up { ratio.ceil() } else { ratio.floor() };
-    snap(index * step)
+    snap_beside(index * step, step)
 }
 
 /// The first multiple of `step` strictly beyond `value` (`nextTickBeyond`).
 fn next_tick_beyond(value: f64, step: f64, up: bool) -> f64 {
     let rounded = tick_at_or_beyond(value, step, up);
     let direction = if up { 1.0 } else { -1.0 };
-    let beyond = if rounded == snap(value) {
-        snap(rounded + direction * step)
+    let beyond = if rounded == snap_beside(value, step) {
+        snap_beside(rounded + direction * step, step)
     } else {
         rounded
     };
@@ -95,8 +118,8 @@ pub(crate) fn auto_axis_bounds(
                     let magnitude = if low.abs() == 0.0 { 1.0 } else { low.abs() };
                     step.max(nice_tick_step(magnitude, min_step, TARGET_TICK_INTERVALS))
                 };
-                let lo = snap(low - spread);
-                let hi = snap(high + spread);
+                let lo = snap_beside(low - spread, spread);
+                let hi = snap_beside(high + spread, spread);
                 (
                     if lo.is_finite() { lo } else { low },
                     if hi.is_finite() { hi } else { high },
@@ -156,10 +179,10 @@ fn sturges_bin_count(count: usize) -> f64 {
 /// The cut points from `lowest`, each `width` on, `count` bins at most
 /// (`edgesFrom`).
 fn edges_from(lowest: f64, width: f64, count: f64) -> Vec<f64> {
-    let mut edges = vec![snap(lowest)];
+    let mut edges = vec![snap_beside(lowest, width)];
     let mut ind = 1.0;
     while ind <= count {
-        let edge = snap(lowest + ind * width);
+        let edge = snap_beside(lowest + ind * width, width);
         if !edge.is_finite() || edge <= *edges.last().expect("one edge") {
             break;
         }
@@ -229,9 +252,10 @@ fn requested_edges(observations: &[f64], count: f64, min_step: f64) -> Vec<f64> 
     }
     let mut edges = vec![low];
     let n = count as usize;
+    let width = high / count - low / count;
     for ind in 1..n {
         let fraction = ind as f64 / count;
-        edges.push(snap(low * (1.0 - fraction) + high * fraction));
+        edges.push(snap_beside(low * (1.0 - fraction) + high * fraction, width));
     }
     edges.push(high);
     if edges.windows(2).all(|w| w[1] > w[0]) {
@@ -538,6 +562,17 @@ mod tests {
     #[test]
     fn snapping_and_steps() {
         assert_eq!(snap(0.1 * 3.0), 0.3);
+        assert_eq!(snap_beside(0.1 * 3.0, 0.1), 0.3);
+        // Numbers their first twelve digits don't tell apart (#5623).
+        let (low, high) = (1_000_000_000_000_001.0, 1_000_000_000_000_003.0);
+        assert_eq!(
+            auto_axis_bounds(low, high, 1.0, None),
+            (low - 1.0, high + 1.0)
+        );
+        assert_eq!(
+            automatic_edges(&[low, low + 1.0, high], 1.0),
+            [low, low + 1.0, high]
+        );
         assert_eq!(nice_tick_step(42.0, 1.0, 6.0), 10.0);
         assert_eq!(nice_tick_step(0.00025, 0.0, 5.0), 0.00005);
         assert_eq!(auto_axis_bounds(0.0, 7.0, 1.0, Some(0.0)), (0.0, 8.0));

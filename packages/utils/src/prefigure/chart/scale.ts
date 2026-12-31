@@ -43,9 +43,27 @@ export function midpoint(low: number, high: number): number {
  *
  * Twelve significant digits is far more than any tick a reader will look at and
  * far fewer than the seventeen it takes to expose binary rounding.
+ *
+ * Not for a number whose neighbors are nearer than that: `beside` is how far
+ * away they are, such as the step of the axis a tick is on. Where twelve
+ * digits don't reach a tenth of it, the number keeps two digits below it. An
+ * axis from 1000000000000000 to 1000000000000004 is otherwise one of no length
+ * (#5623). Beside nothing, a number is itself.
  */
-export function snapNumber(value: number): number {
-    return Number.isFinite(value) ? Number(value.toPrecision(12)) : value;
+export function snapNumber(value: number, beside?: number): number {
+    if (!Number.isFinite(value) || beside === 0) {
+        return value;
+    }
+    let digits = 12;
+    if (beside !== undefined && Number.isFinite(beside)) {
+        // Read off the decimal exponents, for the reason `niceTickStep` gives.
+        const exponent = (n: number) => Number(n.toExponential().split("e")[1]);
+        const apart = exponent(value) - exponent(beside);
+        if (apart > 10) {
+            digits = Math.min(17, apart + 3);
+        }
+    }
+    return Number(value.toPrecision(digits));
 }
 
 /**
@@ -151,9 +169,9 @@ export function niceTickStep(
  * the step came out in binary.
  */
 export function tickAtOrBeyond(value: number, step: number, direction: 1 | -1) {
-    const ratio = snapNumber(value / step);
+    const ratio = snapNumber(value / step, 1);
     const index = direction === 1 ? Math.ceil(ratio) : Math.floor(ratio);
-    return snapNumber(index * step);
+    return snapNumber(index * step, step);
 }
 
 /**
@@ -170,8 +188,8 @@ function nextTickBeyond(value: number, step: number, direction: 1 | -1) {
     // the 0.3 tick it was rounded onto. The bound would then be 0.3 — below the
     // value — and the bar would poke out of the top of the box.
     const beyond =
-        rounded === snapNumber(value)
-            ? snapNumber(rounded + direction * step)
+        rounded === snapNumber(value, step)
+            ? snapNumber(rounded + direction * step, step)
             : rounded;
     // Adding a step to a value near the top of the double range overflows to
     // `Infinity`, which `formatNumber` writes as `null` — so a bar of
@@ -232,8 +250,8 @@ export function autoAxisBounds({
                               step,
                               niceTickStep(Math.abs(low) || 1, minStep),
                           );
-                const lowBound = snapNumber(low - spread);
-                const highBound = snapNumber(high + spread);
+                const lowBound = snapNumber(low - spread, spread);
+                const highBound = snapNumber(high + spread, spread);
                 // Widening past the top of the double range overflows to
                 // `Infinity`, which `formatNumber` writes as `null`. Staying at
                 // the value leaves the data on the frame, and the other bound

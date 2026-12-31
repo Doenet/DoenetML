@@ -155,9 +155,9 @@ function sturgesBinCount(count: number): number {
  * check what came back.
  */
 function edgesFrom(lowest: number, width: number, count: number): number[] {
-    const edges = [snapNumber(lowest)];
+    const edges = [snapNumber(lowest, width)];
     for (let ind = 1; ind <= count; ind++) {
-        const edge = snapNumber(lowest + ind * width);
+        const edge = snapNumber(lowest + ind * width, width);
         if (!Number.isFinite(edge) || edge <= edges[edges.length - 1]) {
             break;
         }
@@ -299,13 +299,14 @@ function requestedEdges(
     // came from, which then falls in no bin. The interior cut points are
     // interpolated and do carry dust, so those are snapped.
     const edges = [low];
+    const width = high / binCount - low / binCount;
     for (let ind = 1; ind < binCount; ind++) {
         // Interpolated from both ends rather than stepped by a width, so that
         // the edges stay inside the range however the division rounds, and so
         // that a span too wide for a double to hold — a column reaching both
         // ends of the range — does not overflow on the way.
         const fraction = ind / binCount;
-        edges.push(snapNumber(low * (1 - fraction) + high * fraction));
+        edges.push(snapNumber(low * (1 - fraction) + high * fraction, width));
     }
     edges.push(high);
 
@@ -404,7 +405,13 @@ function edgeTicks(
         (largest, edge) => Math.max(largest, Math.abs(edge)),
         0,
     );
-    const slackPerWidth = scale * (edgesChosenByChart ? 1e-11 : 1e-14);
+    // Less where the bins are too narrow for twelve digits, which keep more.
+    const slackPerWidth = edgesChosenByChart
+        ? Math.max(
+              scale * 1e-14,
+              Math.min(scale * 1e-11, Math.abs(exactWidth) * 1e-1),
+          )
+        : scale * 1e-14;
     const uniform = edges.every(
         (edge, ind) =>
             ind === 0 ||
@@ -479,7 +486,7 @@ function edgeTicks(
         const edgeIndex = index * stride;
         return edgeIndex >= 0 && edgeIndex < edges.length
             ? edges[edgeIndex]
-            : snapNumber(edges[0] + index * step);
+            : snapNumber(edges[0] + index * step, step);
     };
 
     return {
@@ -819,7 +826,7 @@ export function createHistogramChartPrefigureXML({
             // value labels take, and for the same reason: at the far end of
             // what is being measured, outside it. A count is never negative, so
             // there is no bar hanging below the baseline to label underneath.
-            const anchor = `(${formatNumber(snapNumber(bin.lower + width / 2))},${formatNumber(bin.count)})`;
+            const anchor = `(${formatNumber(snapNumber(bin.lower + width / 2, width))},${formatNumber(bin.count)})`;
             valueLabelElements.push(
                 `<label anchor="${escapeXml(anchor)}" alignment="north" ${THEME_AWARE_LABEL_COLOR_ATTR}>${escapeXml(formatNumber(bin.count) ?? "")}</label>`,
             );

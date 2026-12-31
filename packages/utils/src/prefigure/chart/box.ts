@@ -176,15 +176,18 @@ export function computeBoxChartGeometry({
             wholeValues = wholeValues && Number.isInteger(observation);
         }
 
+        const spread =
+            observations.reduce((a, c) => (c > a ? c : a)) -
+            observations.reduce((a, c) => (c < a ? c : a));
         boxes.push({
             seriesIndex,
             slot,
             label,
             summary: {
                 ...exact,
-                quartile1: snapNumber(exact.quartile1),
-                median: snapNumber(exact.median),
-                quartile3: snapNumber(exact.quartile3),
+                quartile1: snapNumber(exact.quartile1, spread),
+                median: snapNumber(exact.median, spread),
+                quartile3: snapNumber(exact.quartile3, spread),
             },
             halfWidth,
         });

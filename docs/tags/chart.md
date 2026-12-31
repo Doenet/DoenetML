@@ -952,9 +952,6 @@ doenetML: |
     <chart name="a" type="scatter">1000000000000001 1000000000000002 1000000000000003</chart>
     <chart name="b" type="box">1000000000000001 1000000000000002 1000000000000003</chart>
 expect: { renders: { a: { kind: chart, points: [{}, {}, {}] }, b: { kind: chart, boxes: [{}] } } }
-expectedFailures:
-    js: { ref: "#5623", reason: "both ends of the axis are the same number", fails: ['after the load: renders a', 'after the load: renders b'] }
-    cells: { ref: "#5623", reason: "both ends of the axis are the same number", fails: ['after the load: renders a', 'after the load: renders b'] }
 ```
 
 ```yaml case
