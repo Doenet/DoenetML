@@ -284,17 +284,6 @@ expect:
             kind: prefigure
             draws: [{ kind: vector }, { kind: angle }, { kind: regionBetweenCurves }]
             spoken: { parts: [{ about: 1 }, { about: 2 }, { about: 3 }] }
-expectedFailures:
-    js:
-        ref: "#5667"
-        reason: "the annotation of the angle names nothing in the drawing"
-        fails:
-            - 'after the load: renders g: its drawing can''t be read: an annotation of angle_1, which isn''t drawn'
-    cells:
-        ref: "#5667"
-        reason: "the annotation of the angle names nothing in the drawing"
-        fails:
-            - 'after the load: renders g: its drawing can''t be read: an annotation of angle_1, which isn''t drawn'
 ```
 
 ```yaml case
