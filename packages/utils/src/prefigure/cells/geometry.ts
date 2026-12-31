@@ -686,14 +686,9 @@ const angle: CellsAdapter = (el) => {
 function graphText(textType: string): CellsAdapter {
     return (el) => {
         const p = el.data.props;
-        // An entry a list makes has no anchor in the view yet, neither
-        // coordinate a number (#5799): it is drawn at the origin, where one
-        // that writes none is. So is an anchor written with neither.
-        const written = viewPoint(p.numericalAnchor);
-        const anchor =
-            written === undefined || written.every(Number.isNaN)
-                ? [0, 0]
-                : written;
+        // At the origin where it sends none; one with a coordinate that is no
+        // number isn't drawn (`graph.anchor`).
+        const anchor = viewPoint(p.numericalAnchor) ?? [0, 0];
         const sv: PrefigureStateValues = {
             anchor: me.fromAst(["tuple", ...anchor]),
             positionFromAnchor: p.positionFromAnchor,

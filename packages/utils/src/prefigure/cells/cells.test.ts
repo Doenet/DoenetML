@@ -214,6 +214,7 @@ describe("graphToPrefigure on the cells view", () => {
         expect(anchorsDrawn([1, 2])).toEqual([' anchor="(1,2)"']);
         expect(anchorsDrawn()).toEqual([' anchor="(0,0)"']);
         expect(anchorsDrawn([null, 2])).toBeNull();
+        expect(anchorsDrawn([null, null])).toBeNull();
     });
 
     it("draws a boolean as its word, and an operator's math", () => {
