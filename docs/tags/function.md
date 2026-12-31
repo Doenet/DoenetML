@@ -2954,10 +2954,11 @@ expectedFailures:
 
 **Statement.** On a domain with two ends, `$f.globalMaximum` is the point `(x, y)` where the
 function's value is greatest, and `$f.globalMinimum` where it is least, an end the domain includes
-among the points. When there is none, because the value nears a bound only at an end the domain
-leaves out, it is a blank (VALUES-2.3), and all four are one of a function with no value on its
-domain. `$f.globalSupremum` and `$f.globalInfimum` are the bounds themselves: the greatest and least
-values where there are such, and otherwise that end and the value neared there.
+among the points. When there is none, it is a blank (VALUES-2.3), whatever the reason: the value
+nears a bound only at an end the domain leaves out, or as `x` grows, or it has no bound, as `x^2`
+has no greatest value. All four are a blank for a function with no value on its domain.
+`$f.globalSupremum` and `$f.globalInfimum` are the bounds themselves: the greatest and least values
+where there are such, and otherwise that end and the value neared there.
 `$f.globalMaximum[1]` is its `x` and `$f.globalMaximum[2]` its `y`. A function through points,
 defined for every number, may go on without a bound: its bound is then `(∞, ∞)` or the like, the
 direction and the infinity. So may a formula, on a domain with no end on one side or on both: a
@@ -3108,12 +3109,27 @@ expect:
 
 ```yaml case
 name: a minimum gives way to a maximum, and comes back, as an input changes the function
-principle: VALUES-1.1
+principle: [VALUES-1.1, VALUES-2.3]
 doenetML: <mathInput name="mi" prefill="1"/><function name="f">$mi x^2</function><p name="p">[$f.globalMinimum] [$f.globalMaximum]</p>
-expect: { showsOf: [{ name: p, shows: "[( 0, 0 )] []" }] }
+expect: { showsOf: [{ name: p, shows: "[( 0, 0 )] [＿]" }] }
 steps:
-    - { do: typeMath, name: mi, value: "-1", expect: { showsOf: [{ name: p, shows: "[] [( 0, 0 )]" }] } }
-    - { do: typeMath, name: mi, value: "2", expect: { showsOf: [{ name: p, shows: "[( 0, 0 )] []" }] } }
+    - { do: typeMath, name: mi, value: "-1", expect: { showsOf: [{ name: p, shows: "[＿] [( 0, 0 )]" }] } }
+    - { do: typeMath, name: mi, value: "2", expect: { showsOf: [{ name: p, shows: "[( 0, 0 )] [＿]" }] } }
+expectedFailures:
+    js:
+        ref: "#5198"
+        reason: "nothing is shown, not a blank"
+        fails:
+            - "after the load: p shows"
+            - "after step 1 (typeMath): p shows"
+            - "after step 2 (typeMath): p shows"
+    cells:
+        ref: "#5198"
+        reason: "nothing is shown, not a blank"
+        fails:
+            - "after the load: p shows"
+            - "after step 1 (typeMath): p shows"
+            - "after step 2 (typeMath): p shows"
 ```
 
 ```yaml case

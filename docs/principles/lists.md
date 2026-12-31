@@ -1918,6 +1918,7 @@ doenetML: |
       <polygon name="c" vertices="(2,5) $r (0,6)"/>
     </graph>
 expect:
+    diagnostics: [{ level: info, marks: 'to="$mi"' }]
     renders:
         a: { vertices: [[1, 0], [1, 1], [2, 0], [2, 1]] }
         b: { vertices: [[2, 5], [1, 0], [1, 1], [2, 0], [2, 1], [0, 6]] }
@@ -1932,6 +1933,11 @@ steps:
               b: { vertices: [[2, 5], [1, 0], [1, 1], [0, 6]] }
               c: { vertices: [[2, 5], [1, 0], [1, 1], [0, 6]] }
 expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "to=\"$mi\""'
     cells:
         ref: "#4852"
         reason: "only a repeat with one point in each iteration is read as points when its count follows a value"
@@ -16967,6 +16973,7 @@ doenetML: |
     <mathInput name="n" prefill="2"/><p name="a"><list type="math" styleNumber="2" name="l"><math styleNumber="3">x</math> y</list></p><p name="b"><list type="math"><math styleNumber="3">x</math> y</list></p>
     <p name="c"><list type="number" styleNumber="$n"><number styleNumber="3">5</number> 6</list></p><p name="d">$l[1] $l[2] <math extend="$l[1]"/> <math extend="$l[2]"/></p>
 expect:
+    diagnostics: [{ level: info, marks: 'styleNumber="$n"' }]
     renders:
         a: { values: [{ textColor: green }, { textColor: red }] }
         b: { values: [{ textColor: green }, { textColor: black }] }
@@ -16975,14 +16982,17 @@ expect:
 steps:
     - { do: typeMath, name: n, value: "0", expect: { renders: { c: { values: [{ textColor: green }, { textColor: black }] } } } }
 expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "styleNumber=\"$n\""'
     cells:
         ref: "#5811, #5172"
         reason: "the list's color isn't its entries', and a reference to one has none"
         fails:
             - 'after the load: renders a: values'
             - 'after the load: renders d: values'
-            - 'after the load: unexpected info cells-setting-default at "styleNumber=\"$n\""'
-            - 'after step 1 (typeMath): unexpected info cells-setting-default at "styleNumber=\"$n\""'
 ```
 
 ```yaml case
