@@ -7,12 +7,13 @@ cells core. `packages/doenetml-prototype` becomes `@doenet/doenetml`.
 and the legacy viewer ship in nothing, and still run locally.
 
 **Status.** The five [decisions](#decisions) were made on 2026-12-29. PR 1
-(#5641), PR 2 (#5642), PR 3 (#5702), PR 4 (#5880), PR 5 (#5893), PR 6 (#5889) and
-PR 8 (#5895) are merged. PR 7 is under way.
+(#5641), PR 2 (#5642), PR 3 (#5702), PR 4 (#5880), PR 5 (#5893), PR 6 (#5889),
+PR 7 (#5929) and PR 8 (#5895) are merged. PR 9 is the change that updated this
+line; after it comes [the release](#the-release-080-alpha1).
 
 **Starting points.** Issues #2862, #2875, #2868, #2953 and #1962;
 [ADR 0147](../packages/cells-core/docs/adr/0147-the-prototype-viewer-is-the-product-viewer.md);
-and [`switch-plan.md`](../packages/doenetml-prototype/docs/switch-plan.md),
+and [`switch-plan.md`](../packages/doenetml/docs/switch-plan.md),
 which stays the detailed reference for API parity and each consumer's opt-in.
 Where the two pages differ, this one is the plan. They differ mainly on
 these points:

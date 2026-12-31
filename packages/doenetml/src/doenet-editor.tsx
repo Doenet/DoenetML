@@ -12,7 +12,7 @@ declare const DOENETML_VERSION: string;
 
 /**
  * The props of `@doenet/doenetml-legacy`'s `DoenetEditor`, but the viewer, which
- * is always the prototype's `DoenetML`.
+ * is always this package's `DoenetML`.
  */
 export type DoenetEditorProps = Omit<
     EditorProps,
@@ -29,13 +29,12 @@ const getLanguageServerCore = () => ({
 /**
  * The editor both viewers share (`@doenet/doenetml-editor`: source editor,
  * diagnostics, responses and accessibility panels, context help, variant
- * picker) around the prototype's `DoenetML`, which runs the document on
+ * picker) around this package's `DoenetML`, which runs the document on
  * the cells core. It takes every prop of `@doenet/doenetml-legacy`'s `DoenetEditor`
  * but `viewerComponent`, and its ref (`DoenetEditorHandle`).
  *
- * This is the stopgap from #3967, in place of a full editor of the
- * prototype's own (`EditorViewer`). It is called `DoenetEditor` because,
- * when the prototype becomes `@doenet/doenetml-legacy` (0.8), this is the name
+ * This is the stopgap from #3967, in place of the full editor in
+ * this package (`EditorViewer`), which nothing exports. It keeps the name
  * hosts (`@doenet/standalone`'s `renderDoenetEditorToContainer`) call.
  *
  * The editor's stylesheet is not imported here, but in `index.ts`, which says
@@ -52,7 +51,7 @@ export const DoenetEditor = React.forwardRef<
     },
     ref,
 ) {
-    // One virtual keyboard, the prototype viewer's, which its math inputs
+    // One virtual keyboard, the viewer's, which its math inputs
     // type with. The editor draws none of its own: it has a keyboard only
     // in a `frame`, and is given none here, because two would share the
     // page's one tray. The one drawn second would take it over, and the

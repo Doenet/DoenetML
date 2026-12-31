@@ -45,7 +45,7 @@ working development environment in your web browser.
 
 Type `npm run dev` into a terminal;
 this will run a development server using the Doenet activity located at
-`/packages/doenetml-legacy/dev/testCode.doenet`.
+`/packages/doenetml/dev/testCode.doenet`.
 
 To access this server, open `http://localhost:8012` in your web
 browser. When using Codespaces, you must click this link within the Codespace
@@ -235,7 +235,7 @@ from a package's directory to have `wireit` manage rebuilding of dependencies. F
 `doenetml` on any change and have that reflected in `test-viewer`, you could run
 
 ```bash
-cd packages/doenetml-legacy
+cd packages/doenetml
 npm run build --watch &
 cd ../test-viewer
 npm run dev

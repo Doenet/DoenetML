@@ -43,7 +43,7 @@ export const SINGLE_INSTANCE_INLINE_SCRIPT =
 
 /**
  * The app's own chunks in the development apps that draw the legacy viewer and
- * the prototype on one page. Each viewer's package holds a copy of this
+ * the new one on one page. Each viewer's package holds a copy of this
  * package, so a chunk that Rollup puts both in holds two. The apps install no
  * locale loaders, so there is no registry for a viewer to miss, and neither is
  * published. The bundles they copy into their `dist/` are not in `assets/`.

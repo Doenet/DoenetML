@@ -4,18 +4,18 @@ if (typeof window === "undefined") {
 }
 
 /**
- * The keys of the page-wide `window.doenetGlobalConfig` that the prototype
- * reads. The object is shared: `@doenet/doenetml-legacy` keeps its own keys on it
- * (`packages/doenetml-legacy/src/global-config.ts`), and a page can hold both. The
- * prototype neither reads nor writes `doenetWorkerUrl`, the JavaScript core's
- * worker: a copy of `@doenet/doenetml-legacy` on the page may have set it for itself,
+ * The keys of the page-wide `window.doenetGlobalConfig` that this
+ * viewer reads. The object is shared: the 0.7 viewer keeps its own keys on it
+ * (`packages/doenetml-legacy/src/global-config.ts`), and a page can hold both.
+ * This one neither reads nor writes `doenetWorkerUrl`, the JavaScript core's
+ * worker: a copy of the 0.7 viewer on the page may have set it for itself,
  * and takes a URL already there as the host's choice.
  */
 type SharedGlobalConfig = {
     doenetCellsWorkerUrl?: string | null;
     /**
      * The cells wasm recorded with a cells worker (`recordCellsWasmUrl`).
-     * Here, not in this module, for another copy of the prototype on the
+     * Here, not in this module, for another copy of this package on the
      * page: it takes the worker the first one chose, and can't tell the wasm
      * from a `blob:` URL.
      */
@@ -42,7 +42,7 @@ const sharedConfig: SharedGlobalConfig = (() => {
 
 /**
  * Whether the cells worker's URL was chosen before this module evaluated: by
- * the host page, or by an earlier copy of the prototype on the page. A
+ * the host page, or by an earlier copy of this package on the page. A
  * bundle that re-points the worker (as `@doenet/standalone` re-points the
  * JavaScript core's to a version-pinned copy beside itself) should leave
  * that choice in force, as it does for `@doenet/doenetml-legacy`'s
@@ -55,7 +55,7 @@ if (!hostProvidedCellsWorkerUrl) {
 }
 
 /**
- * Global configuration for the prototype, read through to the page-wide
+ * Global configuration for the viewer, read through to the page-wide
  * `window.doenetGlobalConfig`.
  */
 export const doenetGlobalConfig = {

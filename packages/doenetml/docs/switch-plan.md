@@ -1,9 +1,11 @@
 # Switching `@doenet/doenetml` to the prototype viewer
 
-> The order of work for 0.8.0-alpha.1, with the JavaScript core left
-> out of every published package, is in
-> [`docs/cells-cutover-plan.md`](../../../docs/cells-cutover-plan.md). Where the
-> two pages differ, that one is the newer plan.
+> **The switch is made** (December 2026), as
+> [`docs/cells-cutover-plan.md`](../../../docs/cells-cutover-plan.md) describes,
+> which differs from this page in places. This page is kept as a record, except
+> for [§2, API parity](#2-api-parity), which is still the reference for what
+> differs from 0.7's viewer. The opt-ins of §1 are gone, and `packages/doenetml`
+> was `packages/doenetml-prototype` when the rest was written.
 
 The decision: the prototype viewer (this package, on the cells core)
 replaces the current viewer under the same name, `@doenet/doenetml`

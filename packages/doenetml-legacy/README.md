@@ -1,4 +1,10 @@
-# DoenetML
+# `@doenet/doenetml-legacy`
+
+The 0.7 viewer and editor on the JavaScript core. Nothing publishes it: 0.8's
+`@doenet/doenetml` is [`packages/doenetml`](../doenetml), on the cells core,
+and the 0.7 releases come from the `0.7` branch. It stays here to run and test
+the JavaScript core (`npm run dev -w @doenet/doenetml-legacy`), and to compare
+the two viewers.
 
 Semantic markup for building interactive web activities.
 [Read more about Doenet](https://www.doenet.org)

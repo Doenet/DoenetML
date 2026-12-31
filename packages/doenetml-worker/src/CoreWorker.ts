@@ -366,7 +366,7 @@ export class CoreWorker implements DoenetCoreWorker {
     setCoreType(core_type: CoreType) {
         if (core_type === "cells") {
             throw Error(
-                "The cells core runs in its own worker (cells-worker.js)",
+                "The cells core runs in its own worker (dist-cells/cells-worker.js)",
             );
         }
         this.core_type = core_type;
