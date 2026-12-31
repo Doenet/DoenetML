@@ -146,6 +146,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         super::section::IncludeParent::of(&include, at.includeParentNumber),
     );
     let title = title(ctx, &mut wiring, words);
+    let submit_label = super::section::submit_label_if_read(ctx, &mut wiring);
     wiring.set_planned(Planned {
         sectionNumber: section_number.into(),
         weightWritten: weight_written,
@@ -153,7 +154,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         showCorrectness: correctness.show.into(),
         colorCorrectness: correctness.color.into(),
         colorCorrectnessWritten: correctness.color_written.into(),
-        submitLabel: super::section::submit_label_if_read(ctx),
+        submitLabel: submit_label,
         completedColorRequiresCredit: super::section::completed_color_requires_credit(ctx),
         sectionWideCheckWork: w.section_wide,
         numSubmissions: w.num_submissions,

@@ -1978,7 +1978,7 @@ impl<'a> Planning<'a> {
             };
             self.tables[t.index()].plans[e.index()].props[show] = source;
             if let Some(label) = at("submitLabel").filter(|_| !wrote_label) {
-                let source = self.submit_label(t, e, false);
+                let source = self.submit_label(t, e, false, None);
                 self.tables[t.index()].plans[e.index()].props[label] = source;
             }
         }

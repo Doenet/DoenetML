@@ -184,6 +184,9 @@ component! {
     // renderer reads (the current core's answer attributes).
     presentation {
         colorInputsSeparately,
+        // Read by its planner (answer.submit-label), references and all: no
+        // literal of its record.
+        submitLabel,
         submitLabelNoCorrectness,
         // A text answer's input taking several lines.
         expanded,
@@ -195,13 +198,11 @@ component! {
     attributes {
         showCorrectness: OptFlag,
         colorCorrectness: OptFlag,
-        // Read by its planner as its `submitLabel` (answer.submit-label).
-        submitLabel: Text,
         // The factor of each attempt (#3760), read by its planner.
-        creditByAttempt: Text,
+        creditByAttempt: Written,
         // The digits its credit shows where it is referenced (#3760), read
         // through its echo.
-        displayDigitsForCreditAchieved: Text,
+        displayDigitsForCreditAchieved: Written,
         // Whether a choice submitted for less than full credit is disabled
         // (#3760), read by its submit.
         disableWrongChoices: Written,

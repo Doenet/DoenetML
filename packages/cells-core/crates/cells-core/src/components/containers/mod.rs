@@ -223,13 +223,15 @@ pub mod document {
         } else {
             super::title::of_child(ctx, "").into()
         };
+        let submit_label =
+            crate::components::containers::section::submit_label_if_read(ctx, &mut wiring);
         wiring.set_planned(Planned {
             locale,
             title,
             showCorrectness: correctness.show.into(),
             colorCorrectness: correctness.color.into(),
             colorCorrectnessWritten: correctness.color_written.into(),
-            submitLabel: crate::components::containers::section::submit_label_if_read(ctx),
+            submitLabel: submit_label,
             sectionWideCheckWork: check.section_wide,
             numSubmissions: check.num_submissions,
             maxNumAttempts: check.max_num_attempts,

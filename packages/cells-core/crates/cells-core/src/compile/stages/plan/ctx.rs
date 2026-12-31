@@ -11187,8 +11187,8 @@ impl PlanCtx<'_, '_> {
 
     /// What the element's check-work button says
     /// ([`Planning::submit_label`]).
-    pub(crate) fn submit_label(&mut self) -> Source {
-        self.p.submit_label(self.t, self.e, false)
+    pub(crate) fn submit_label(&mut self, wiring: &mut ElemWiring) -> Source {
+        self.p.submit_label(self.t, self.e, false, Some(wiring))
     }
 
     /// Flag attribute `name` as it applies to the element: as written on
@@ -11648,15 +11648,19 @@ impl Planning<'_> {
     /// Work` where correctness is shown and `Submit Response` where it
     /// isn't, as the literal `showCorrectness` nearest it (or a hand-graded
     /// answer's) says.
-    pub(super) fn submit_label(&mut self, t: TemplateId, e: ElemId, hand_graded: bool) -> Source {
+    ///
+    /// One written with references, text beside them or not, is the text
+    /// they make, followed: joined in hidden ports of `wiring`, where the
+    /// caller has one.
+    pub(super) fn submit_label(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        hand_graded: bool,
+        wiring: Option<&mut ElemWiring>,
+    ) -> Source {
         let d = self.rd.dast;
         let node = self.rd.own_row(t, e).node;
-        let written = |name: &str| {
-            (node != NodeId::NONE)
-                .then(|| d.attr(node, name))
-                .flatten()
-                .and_then(|a| self.rd.attr_text(a))
-        };
         // Written with a reference to a text, that text, followed.
         if let Some(m) = (node != NodeId::NONE)
             .then(|| d.attr(node, "submitLabel"))
@@ -11671,6 +11675,12 @@ impl Planning<'_> {
             {
                 return Source::reference(p);
             }
+            let nodes = d.attr(node, "submitLabel").map(|a| d.attr_children(a));
+            if let (Some(wiring), Some(nodes)) = (wiring, nodes)
+                && let Ok(port) = self.plan_text_of(t, e, scope, wiring, nodes, true)
+            {
+                return Source::own(port);
+            }
             self.ar.error_at(
                 node,
                 &Error::AttributeWrittenAsReference {
@@ -11678,6 +11688,12 @@ impl Planning<'_> {
                 },
             );
         }
+        let written = |name: &str| {
+            (node != NodeId::NONE)
+                .then(|| d.attr(node, name))
+                .flatten()
+                .and_then(|a| self.rd.attr_text(a))
+        };
         let text = if let Some(text) = written("submitLabel") {
             text
         } else if let Some(text) = written("submitLabelNoCorrectness") {

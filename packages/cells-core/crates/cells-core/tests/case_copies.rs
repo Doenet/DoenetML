@@ -1,8 +1,7 @@
 //! A copy of a name every case of a conditional writes (`<p
 //! copy="$cc.p"/>`, #3840): each case's element is made as the one
 //! written is, so a copy's input is its own; a collect through a
-//! container several cases name is refused at its reference, not at the
-//! conditional.
+//! container several cases name gathers from the case shown.
 
 mod common;
 
@@ -34,26 +33,23 @@ fn a_copy_of_a_name_in_a_case_has_inputs_of_its_own() {
     assert_eq!(shown(&doc, "cp"), "m: 7");
 }
 
-/// A collect through the container of a conditional's only case follows it
-/// (tests/choice.rs); of one every case names it is refused, at its
-/// reference.
+/// A collect from a container each case names gathers from the one shown
+/// (#5295), reached through a graph here; `a_collect_from_a_name_in_a_branch.rs`
+/// has the rest.
 #[test]
-fn a_collect_through_a_container_of_several_cases_is_refused_at_its_reference() {
-    let cc = r#"<booleanInput name="bi"/><conditionalContent name="c"><case condition="$bi"><graph name="g"><point>(1,2)</point></graph></case><else><graph name="g"><point>(3,4)</point></graph></else></conditionalContent>"#;
-    let refused = |doc: &Document| {
-        doc.diagnostics()
-            .iter()
-            .filter(|d| d.code == "cells-unsupported")
-            .count()
-    };
-    // The conditional alone is no refusal; the collect's reference is one.
-    assert_eq!(refused(&load(cc).unwrap()), 0);
-    let doc = load(&format!(
-        r#"{cc}<p name="o"><collect from="$c.g" componentType="point"/></p>"#
-    ))
+fn a_collect_through_a_container_of_several_cases_follows_the_case_shown() {
+    let mut doc = load(
+        r#"<booleanInput name="bi"/><conditionalContent name="c"><case condition="$bi"><graph name="g"><point>(1,2)</point></graph></case><else><graph name="g"><point>(3,4)</point></graph></else></conditionalContent><p name="o"><collect from="$c.g" componentType="point"/></p>"#,
+    )
     .unwrap();
-    assert_eq!(refused(&doc), 1);
-    assert_eq!(shown(&doc, "o"), "");
+    assert!(
+        !doc.diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-unsupported")
+    );
+    assert_eq!(shown(&doc, "o"), "(3, 4)");
+    set(&mut doc, "bi", "value", 1.0);
+    assert_eq!(shown(&doc, "o"), "(1, 2)");
 }
 
 /// A copy of such a name written in a case of another conditional is made

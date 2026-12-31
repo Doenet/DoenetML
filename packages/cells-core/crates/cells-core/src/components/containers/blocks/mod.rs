@@ -431,6 +431,8 @@ pub(crate) mod proof {
         {
             wiring.replace(Props::PORTS.boxed, Source::constant(boxed));
         }
+        let submit_label =
+            crate::components::containers::section::submit_label_if_read(ctx, &mut wiring);
         wiring.set_planned(Planned {
             collapsible: Wire::scalar(attrs.collapsible, GivenId::Attr(attr::collapsible, 0)),
             openState: Wire::scalar(attrs.startOpen, GivenId::Attr(attr::startOpen, 0)),
@@ -441,7 +443,7 @@ pub(crate) mod proof {
             showCorrectness: correctness.show.into(),
             colorCorrectness: correctness.color.into(),
             colorCorrectnessWritten: correctness.color_written.into(),
-            submitLabel: crate::components::containers::section::submit_label_if_read(ctx),
+            submitLabel: submit_label,
             completedColorRequiresCredit:
                 crate::components::containers::section::completed_color_requires_credit(ctx),
             sectionWideCheckWork: w.section_wide,

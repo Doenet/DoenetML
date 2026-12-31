@@ -517,6 +517,7 @@ macro_rules! scored_container {
                 let (aggregate, weight_written) =
                     aggregating.wires(&mut wiring, at.aggregateScores, attrs.weight);
                 $(let text = super::$text(ctx, &mut wiring)?;)?
+let submit_label = crate::components::containers::section::submit_label_if_read(ctx, &mut wiring);
                 wiring.set_planned(Planned {
                     $(text: { let _ = stringify!($text); text },)?
                     weightWritten: weight_written,
@@ -524,7 +525,7 @@ macro_rules! scored_container {
                     showCorrectness: correctness.show.into(),
                     colorCorrectness: correctness.color.into(),
                     colorCorrectnessWritten: correctness.color_written.into(),
-                    submitLabel: crate::components::containers::section::submit_label_if_read(ctx),
+                    submitLabel: submit_label,
                     sectionWideCheckWork: w.section_wide,
                     numSubmissions: w.num_submissions,
                     maxNumAttempts: w.max_num_attempts,

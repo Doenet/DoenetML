@@ -1878,6 +1878,7 @@ impl<'a> Planning<'a> {
             hand,
             (ports.showCorrectness, ports.colorCorrectnessWritten),
         );
+        let submit_label = self.submit_label(t, e, hand, Some(wiring));
         Ok(answer::Props {
             response,
             correct,
@@ -1934,7 +1935,7 @@ impl<'a> Planning<'a> {
                 OpSpec::Mul,
                 vec![ports.responseHasBeenSubmitted, ports.numResponses],
             ),
-            submitLabel: self.submit_label(t, e, hand),
+            submitLabel: submit_label,
             numResponses: num_responses,
             currentResponses: listed.0,
             submittedResponses: listed.1,

@@ -176,9 +176,9 @@ fn submit_all(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
 /// What its check-work button says (`submitLabel`) where a reference reads
 /// it, else not made (ADR 0127): a container's whose button the renderer
 /// labels from the attribute itself.
-pub(crate) fn submit_label_if_read(ctx: &mut PlanCtx<'_, '_>) -> Wire {
+pub(crate) fn submit_label_if_read(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring) -> Wire {
     if ctx.reads_prop("submitLabel") {
-        ctx.submit_label().into()
+        ctx.submit_label(wiring).into()
     } else {
         Wire::absent()
     }
@@ -425,6 +425,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // count on their own (ANSWERS-1.5).
     let (aggregate, weight_written) =
         aggregating.wires(&mut wiring, at.aggregateScores, attrs.weight.clone());
+    let submit_label = ctx.submit_label(&mut wiring);
     wiring.set_planned(Planned {
         weightWritten: weight_written,
         aggregateScores: aggregate,
@@ -439,7 +440,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         showCorrectness: correctness.show.into(),
         colorCorrectness: correctness.color.into(),
         colorCorrectnessWritten: correctness.color_written.into(),
-        submitLabel: ctx.submit_label().into(),
+        submitLabel: submit_label.into(),
         completedColorRequiresCredit: completed_color_requires_credit(ctx),
         sectionWideCheckWork: check.section_wide,
         numSubmissions: check.num_submissions,

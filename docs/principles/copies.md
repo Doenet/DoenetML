@@ -467,6 +467,13 @@ expectedFailures:
         fails:
             - "after the load: $c2 is"
             - "after the load: $c3 is"
+    cells:
+        ref: "#4754"
+        reason: "each copy shows its value, but the core's API gives no value for a substitute, copied or not"
+        fails:
+            - "after the load: $c1 is"
+            - "after the load: $c2 is"
+            - "after the load: $c3 is"
 ```
 
 ```yaml case
@@ -4898,16 +4905,11 @@ steps:
     - { do: setBoolean, name: bl, value: true, expect: { showsOf: [{ name: u, shows: "true false true true false|true true" }] } }
 expectedFailures:
     cells:
-        ref: "#2982, #4597, #4747, #4749, #4766"
-        reason: "a list has no hidden or styleNumber property, nor a math hidden; a list made from a group is refused (e0065, cells-list-of-lists), and a copy of one is boxed; the extend of a copy of a copy of the list shows 0, 1"
+        ref: "#2982, #4597, #4749, #4766"
+        reason: "a list has no hidden or styleNumber property, nor a math hidden; the extend of a copy of a copy of the list shows 0, 1"
         fails:
             - 'after the load: v shows'
-            - 'after the load: unexpected error cells-list-of-lists at "$g"'
             - 'after step 1 (setBoolean): v shows'
-            - 'after step 1 (setBoolean): unexpected error cells-list-of-lists at "$g"'
-            - 'after step 2 (setBoolean): unexpected error cells-list-of-lists at "$g"'
-            - 'after step 3 (setBoolean): unexpected error cells-list-of-lists at "$g"'
-            - 'after step 4 (setBoolean): unexpected error cells-list-of-lists at "$g"'
 ```
 
 ```yaml case
