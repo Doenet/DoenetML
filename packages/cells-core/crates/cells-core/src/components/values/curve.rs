@@ -191,6 +191,12 @@ component! {
         // graph, rather than the one over it.
         nearestPointAsCurve: LiteralFlag,
     }
+    // Drawn in a graph, a click or a focus changes nothing of it; a button
+    // may wait on one (`triggerWhenObjectsClicked`, #3346).
+    actions {
+        curveClicked: crate::components::geometry::point::nothing [Click],
+        curveFocused: crate::components::geometry::point::nothing [Focus],
+    }
     children: Math,
     planner: Plan(plan),
 }

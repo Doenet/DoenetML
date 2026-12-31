@@ -7,7 +7,9 @@
 //! `triggerWhen` went from false to true, and each whose `triggerWith`
 //! (or `triggerWhenObjectsClicked`, `...Focused`) names a component that
 //! acted in the tick, is pressed as a tick of its own, in document order,
-//! and so on from those, at most [`MAX_FOLLOW_UPS`] in all.
+//! and so on from those, at most [`MAX_FOLLOW_UPS`] in all. A click or a
+//! focus of one gesture on several objects presses each once
+//! ([`Gesture`]).
 
 use crate::fx::{HashMap, HashSet};
 use crate::order::InOrder as _;
@@ -31,6 +33,21 @@ use math_expressions::Expr;
 /// the compile made (a list's row, ADR 0041; a `$ref` child), its place
 /// under the nearest component that has an element (0 for one that has).
 pub(crate) type Key = (NodeId, ScopeId, u64);
+
+/// The reader's latest gesture (#3346). A viewer hands one pointer event to
+/// every object under the pointer, so a click on a label lying over a
+/// polygon arrives as a click on each; both carry the gesture's id, and
+/// what waits on both is pressed for the first alone. Gestures come one
+/// after another, so only the latest is remembered.
+#[derive(Debug, Clone, Default)]
+pub(super) struct Gesture {
+    id: Option<f64>,
+    /// What it pressed, and by which event of it.
+    pressed: RefCell<HashSet<(Key, Event)>>,
+    /// Whether the event being carried out is of it: what a button it
+    /// pressed sets off is not.
+    now: bool,
+}
 
 /// How deep one action may call another's (`<callAction>` naming a
 /// `<triggerSet>` naming a `<callAction>`...): a chain that deep is a
@@ -568,7 +585,9 @@ impl Document {
         // components anew.
         let warns = self.component_type(comp).def().flags.warns_when_dropped;
         let node = self.components.dast_node[comp.index()];
+        self.in_gesture(comp, name, args);
         let mut out = self.tick_and_follow(&requests, &[], false, &fired);
+        self.gesture.now = false;
         out.refusals.extend(refusals);
         // An `<updateValue>` whose write its target can't take changes
         // nothing, which the call's update says (ACTIONS-1.4,
@@ -595,6 +614,32 @@ impl Document {
             });
         }
         out
+    }
+
+    /// Note the gesture `comp`'s action `name` is of: a click or a focus
+    /// takes its id as its argument, and one with none (a key's) is of no
+    /// gesture.
+    fn in_gesture(&mut self, comp: CompIdx, name: &str, args: &[f64]) {
+        let event = self.action(comp, name).map(|a| a.event);
+        let id = match (event, args) {
+            (Some(Event::Click | Event::Focus), [id, ..]) if !id.is_nan() => *id,
+            _ => return,
+        };
+        if self.gesture.id != Some(id) {
+            self.gesture = Gesture {
+                id: Some(id),
+                ..Gesture::default()
+            };
+        }
+        self.gesture.now = true;
+    }
+
+    /// Whether the gesture an `event` is of, if any, pressed `c` by such an
+    /// event already; if not, it has now.
+    fn pressed_by_gesture(&self, c: CompIdx, event: Event) -> bool {
+        self.gesture.now
+            && matches!(event, Event::Click | Event::Focus)
+            && !(self.gesture.pressed.borrow_mut()).insert((self.key(c), event))
     }
 
     /// The first entry, its count of coordinates and the new value's, of a
@@ -857,6 +902,7 @@ impl Document {
         // (ADR 0056), so a button reads the copies it revealed.
         self.make_shown_copies(&mut out);
         let mut queue: VecDeque<Key> = self.follow_ups(&before, &fired).into();
+        self.gesture.now = false;
         while let Some(key) = queue.pop_front() {
             if out.follow_ups == MAX_FOLLOW_UPS {
                 break;
@@ -1157,6 +1203,7 @@ impl Document {
                 if let AttrKind::After(event) = kind
                     && fired.contains(&(self.key(named), event))
                     && !(matches!(event, Event::Click | Event::Focus) && self.is_fixed(named))
+                    && !self.pressed_by_gesture(c, event)
                 {
                     out.push(c);
                 }

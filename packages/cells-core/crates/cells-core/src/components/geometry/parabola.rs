@@ -93,6 +93,12 @@ component! {
         extrapolateForward: Text,
         nearestPointAsCurve: Text,
     }
+    // Drawn in a graph, a click or a focus changes nothing of it; a button
+    // may wait on one (`triggerWhenObjectsClicked`, #3346).
+    actions {
+        curveClicked: super::point::nothing [Click],
+        curveFocused: super::point::nothing [Focus],
+    }
     params {
         // The leading coefficient where the points leave it free, and,
         // through no point, the other two.
