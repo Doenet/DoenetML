@@ -3510,7 +3510,9 @@ impl<'a> PlanCtx<'_, 'a> {
         // formula, which a number is not.
         let reads_a_number = matches!(what, "number" | "integer");
         let label = matches!(what, "math" | "number" | "integer")
-            && crate::components::values::boolean::shows_its_text(ty);
+            && (self.p.rd)
+                .names_what_shows_its_text(&self.p.ar, self.t, p)
+                .is_some();
         let function = reads_a_number && ty.plays(crate::components::Role::Function);
         if !crate::components::values::boolean::valueless_in_math(ty) && !label && !function {
             return;

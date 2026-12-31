@@ -21,6 +21,15 @@ pub(crate) enum Numbers {
 /// Reading the source, math text: tokenized, its `$ref`s planned, parsed. Run
 /// by outlining (tokenizing), parsing, and the planners that read math
 /// themselves; writes only the reference and expression arenas.
+/// The message of a component of type `ty`, written where math is read,
+/// that has no value it reads.
+pub(in crate::compile) fn no_value_in_math(ty: ComponentType) -> String {
+    format!(
+        "a <{}> has no value math can read. To read one of its properties, name it and write $name.prop",
+        ty.tag()
+    )
+}
+
 impl SourceReader<'_> {
     /// Tokenize math text with `$ref` children as cell leaves holding plan
     /// ids; with where the text came from, for an error.
@@ -287,6 +296,36 @@ impl SourceReader<'_> {
         Ok((toks, macros))
     }
 
+    /// The type of what reference `p` of math text names whole, where it is
+    /// content that shows its text (a `<label>`, a `<title>`) and the text
+    /// is no condition's, which compares texts. Not one named as a part of
+    /// what it labels (`$P.label`), which is a property, a text.
+    pub(in crate::compile) fn names_what_shows_its_text(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<ComponentType> {
+        let plan = &ar.refs[p.index()];
+        if ar.booleans_in_math
+            || plan.prop.is_some()
+            || plan.then.is_some()
+            || !plan.entries.is_empty()
+        {
+            return None;
+        }
+        (self.ref_target_type(ar, t, p).ok().flatten())
+            .filter(|&ty| crate::components::values::boolean::shows_its_text(ty))
+            .filter(|ty| {
+                let d = self.dast;
+                let path = match plan.node {
+                    NodeId::NONE => &[][..],
+                    n => d.macro_path(n),
+                };
+                !matches!(path, [_, .., last] if d.strings.get(*last) == ty.tag())
+            })
+    }
+
     /// The brackets, commas and references of LaTeX `nodes`, as
     /// [`Around`] reads where a reference sits (#4768): `\{` and
     /// `\langle` brackets, `\left` and spacing nothing, a grouping `{` and
@@ -495,16 +534,12 @@ impl SourceReader<'_> {
             if self.dast.kind(m) == NodeKind::Element
                 && self.value_elem(t, m).is_none()
                 && let Some(ty) = crate::components::ComponentType::from_tag(self.dast.str(m))
-                && ty.def().default_prop.is_none()
-                && crate::components::values::boolean::valueless(ty.tag())
+                && ((ty.def().default_prop.is_none()
+                    && crate::components::values::boolean::valueless(ty.tag()))
+                    // A label alone, its text no math's (#4976).
+                    || self.settled.content_labels.contains(&m))
             {
-                ar.type_mix(
-                    m,
-                    &format!(
-                        "a <{}> has no value math can read. To read one of its properties, name it and write $name.prop",
-                        ty.tag()
-                    ),
-                );
+                ar.type_mix(m, &no_value_in_math(ty));
                 // Its attributes are read, as it is: they make nothing here.
                 for a in self.dast.attrs(m) {
                     self.dast.attr(m, self.dast.attr_name(a));
@@ -658,6 +693,20 @@ impl SourceReader<'_> {
             {
                 let display = self.dast.macro_display(m);
                 ar.mix_ref(p, &boolean_as_number(&display))
+            } else if let Some(ty) = self.names_what_shows_its_text(ar, t, p) {
+                // A label's text is a text's where a text is read and
+                // nowhere else: no value math reads (REFERENCES-2.2, #4976).
+                let message = if self.dast.is_macro(m) {
+                    let reader = self.read_in(m).map_or("math", |n| self.dast.str(n));
+                    let shown = format!("${}", self.dast.macro_display(m));
+                    format!(
+                        "{shown} is a <{}>, which has no value a <{reader}> can read. To read one of its properties, name it, as {shown}.prop",
+                        ty.tag()
+                    )
+                } else {
+                    no_value_in_math(ty)
+                };
+                ar.mix_ref(p, &message)
             } else if let Some(p) = ar.own_hide_as_number(p) {
                 p
             } else if one_value

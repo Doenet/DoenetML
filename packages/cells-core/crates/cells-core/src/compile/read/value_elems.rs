@@ -625,8 +625,18 @@ impl SourceReader<'_> {
     pub(in crate::compile) fn input_in_value(&self, n: NodeId) -> Option<Error> {
         let d = self.dast;
         let input = ComponentType::from_tag(d.str(n)).filter(|c| c.is_input())?;
-        // The tag that reads values: a `<group>` around the input is read
-        // as what it holds.
+        let parent = self.read_in(n).map_or("", |p| d.str(p));
+        Some(Error::InputNotShown {
+            input: input.tag().into(),
+            tag: parent.into(),
+        })
+    }
+
+    /// The element that reads the value of `n`, which is written in it: a
+    /// `<group>` around `n` is read as what it holds. None for what is
+    /// written in an attribute. A scan, for a message.
+    pub(in crate::compile) fn read_in(&self, n: NodeId) -> Option<NodeId> {
+        let d = self.dast;
         let holding = |n: NodeId| {
             NodeId::below(d.len())
                 .find(|&p| d.kind(p) == NodeKind::Element && d.children(p).contains(&n))
@@ -635,11 +645,7 @@ impl SourceReader<'_> {
         while let Some(p) = parent.filter(|&p| d.str(p) == "group") {
             parent = holding(p);
         }
-        let parent = parent.map_or("", |p| d.str(p));
-        Some(Error::InputNotShown {
-            input: input.tag().into(),
-            tag: parent.into(),
-        })
+        parent
     }
 
     /// Whether node `n` (a `$ref`, or an element in a value position)

@@ -249,6 +249,22 @@ pub(in crate::compile) fn outline<'a>(
     (settled, tables, ar, boxes, work)
 }
 
+/// Whether element `n` reads its content as math and holds a label and nothing
+/// else to read: the label is its content, no value it reads (#4976). Beside
+/// other content, or on what takes its value from a source, it is its label.
+fn label_alone_in_math(dast: &Dast, n: NodeId) -> bool {
+    matches!(dast.str(n), "number" | "integer" | "math")
+        && !dast
+            .attrs(n)
+            .any(|a| crate::dast::is_extend_attr(dast.attr_name(a)))
+        && dast.children(n).iter().all(|&c| match dast.kind(c) {
+            NodeKind::Text => dast.str(c).trim().is_empty(),
+            NodeKind::Element => dast.str(c) == "label",
+            NodeKind::Macro => false,
+            NodeKind::Other => true,
+        })
+}
+
 /// Outlining: elements, templates and names from the DAST, and what a reference
 /// reads of each; plans nothing (ADR 0030). Writes what it settles
 /// ([`Settled`]) and the work for the stages after it ([`Outline`]).
@@ -281,6 +297,7 @@ impl<'a> Outlining<'a> {
                     (ty.def().flags.joins_elements || ty.resolve_prop("componentOrder").is_some())
                         && ty.prop_index("label").is_none()
                 })
+                || label_alone_in_math(dast, n)
             {
                 for &c in dast.children(n) {
                     if dast.kind(c) == NodeKind::Element && dast.str(c) == "label" {
