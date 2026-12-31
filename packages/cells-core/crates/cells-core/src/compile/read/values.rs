@@ -203,7 +203,41 @@ impl<'a> SourceReader<'a> {
         let Some((cur_t, e)) = self.static_target(ar, t, p) else {
             return false;
         };
-        let el = &self.outlined(cur_t).elems[e.index()];
+        self.is_one_draw(cur_t, e)
+    }
+
+    /// [`Self::draws_one`] of what `p`, whose path is read to `(rt, x)`,
+    /// names in an iteration, or in a case or an option of the choice `x`:
+    /// one draw in one of them is one value.
+    pub(in crate::compile) fn draws_one_within(
+        &self,
+        ar: &Arenas,
+        p: RefId,
+        (rt, x): (TemplateId, ElemId),
+    ) -> bool {
+        let (cid, path): (_, &[NameId]) = match ar.refs[p.index()].steps.last() {
+            Some(Step::Iface(cid, path)) => (*cid, path),
+            Some(Step::Item(Collection::Picks, _)) => {
+                match self.outlined(rt).elems[x.index()].body {
+                    Body::Choice(cid) => (cid, &[]),
+                    _ => return false,
+                }
+            }
+            _ => return self.is_one_draw(rt, x),
+        };
+        self.choice(cid).branches.iter().any(|&b| {
+            let held = match path {
+                [] => self.one_elem(b),
+                path => self.iface_member(b, path),
+            };
+            held.is_some_and(|x| self.is_one_draw(b, self.stands_in_element(b, x).unwrap_or(x)))
+        })
+    }
+
+    /// Whether element `e` of template `t` is a sampler or a selection that
+    /// draws one.
+    fn is_one_draw(&self, t: TemplateId, e: ElemId) -> bool {
+        let el = &self.outlined(t).elems[e.index()];
         let Some(attr) = crate::components::structure::one_draw_count_attr(el.component_type)
         else {
             return false;

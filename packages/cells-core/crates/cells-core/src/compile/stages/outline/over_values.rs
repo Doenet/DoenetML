@@ -366,28 +366,46 @@ impl Outlining<'_> {
                     continue;
                 }
                 let plan = &self.ar.refs[p.index()];
+                // One in an iteration or a case too (`$r[2].q`, `$cc.l`,
+                // #5359), read through its path.
+                let reached = |s: &Step| {
+                    matches!(
+                        s,
+                        Step::Elem(_)
+                            | Step::Iter(_)
+                            | Step::Iface(..)
+                            | Step::Item(Collection::Picks, _)
+                    )
+                };
                 if plan.prop.is_some()
                     || !plan.entries.is_empty()
-                    || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+                    || !plan.steps.iter().all(reached)
                 {
                     continue;
                 }
-                let Some(&Step::Elem(x)) = plan.steps.last() else {
+                let whole = matches!(plan.steps.last(), Some(Step::Elem(_)));
+                let Ok((read, Some((rt, x)))) = self.rd().ref_target(&self.ar, t, p) else {
                     continue;
                 };
-                let rt = self.rd().template_up(t, plan.hops);
-                let ty = self.outlined(rt).elems[x.index()].component_type;
+                // What a name in a case or a pick reads is no element of its
+                // own: `x` is the choice.
+                let ty = match read {
+                    Some(ty) if !whole => ty,
+                    _ => self.outlined(rt).elems[x.index()].component_type,
+                };
                 // A list of values, or a repeat (a structural sequence
                 // among them) or a collect, whose items are a capped list
                 // of targets (ADR 0129, amended).
-                let collection = matches!(
-                    self.outlined(rt).elems[x.index()].body,
-                    Body::Repeat { .. } | Body::Collect { .. }
-                );
+                let collection = whole
+                    && matches!(
+                        self.outlined(rt).elems[x.index()].body,
+                        Body::Repeat { .. } | Body::Collect { .. }
+                    );
                 // A sampler or a selection that draws one is one value.
                 let one = ty.list_entry().is_none() || ty.lists_items();
                 if !collection && one && !self.names_list_input(rt, x)
                     || self.rd().draws_one(&self.ar, t, p)
+                    || self.rd().draws_one_within(&self.ar, p, (rt, x))
                 {
                     continue;
                 }

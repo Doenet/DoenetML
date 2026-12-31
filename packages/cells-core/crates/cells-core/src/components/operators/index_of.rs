@@ -808,9 +808,12 @@ pub(crate) mod list {
                 "<{tag} target>: a collection whose count a value gives, beside targets after it or another such collection: write one, last"
             )));
         }
-        for entry in target {
+        // Those of a live count are one entry each already, past the end some
+        // of them until the list grows.
+        let fixed = (target.len()).saturating_sub(counts.len() * ctx.live_cap());
+        for (k, entry) in target.into_iter().enumerate() {
             match entry {
-                ListEntry::Ref(p) => match ctx.reference_entries(p) {
+                ListEntry::Ref(p) if k < fixed => match ctx.reference_entries(p) {
                     Some(entries) => targets.extend(entries),
                     None => targets.push(ListEntry::Ref(p)),
                 },
