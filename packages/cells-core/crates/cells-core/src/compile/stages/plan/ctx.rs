@@ -11031,11 +11031,13 @@ impl<'a> PlanCtx<'_, 'a> {
 
     /// The functions among the element's children, those a `<group>` there
     /// holds among them, in order: the pieces of a piecewise function (ADR
-    /// 0049). Those a repeat, a conditional or a select there would make,
-    /// written or named, are refused, not left out.
-    pub(crate) fn functions_held(&mut self) -> Result<Vec<Reached>> {
+    /// 0049). Those the cases of a conditional, the options of a select and
+    /// a repeat of a count the DoenetML tells hold are each in its place,
+    /// the missing value where it is not there (PLACEMENT-1.1, #5210).
+    /// Those of a repeat of any other count are refused, not left out.
+    pub(crate) fn functions_held(&mut self) -> Result<Vec<HeldFunction>> {
         let mut out = Vec::new();
-        self.functions_in(self.e, 0, &mut out)?;
+        self.functions_in(self.e, &mut out)?;
         Ok(out)
     }
 
@@ -11044,10 +11046,10 @@ impl<'a> PlanCtx<'_, 'a> {
     /// letter and none reads a value (#5272).
     pub(crate) fn letters_of_domain(
         &mut self,
-        piece: &Reached,
+        piece: &HeldFunction,
     ) -> Option<([ExprId; 2], [bool; 2])> {
         let d = self.p.rd.dast;
-        let (mut t, mut e) = (self.t, piece.inner.elem());
+        let (mut t, mut e) = piece.at;
         let mut seen = Vec::new();
         let written = loop {
             // One that extends itself is an error of its own.
@@ -11131,12 +11133,67 @@ impl<'a> PlanCtx<'_, 'a> {
         );
     }
 
-    fn functions_in(&mut self, at: ElemId, depth: usize, out: &mut Vec<Reached>) -> Result<()> {
+    /// Prop `name` of the function `piece`; None if its type has none.
+    pub(crate) fn held_prop(
+        &mut self,
+        piece: &HeldFunction,
+        name: &'static str,
+    ) -> Result<Option<Source>> {
+        let Some(at) = piece.ty.prop_index(name) else {
+            return Ok(None);
+        };
+        Ok(Some(match piece.placed {
+            None => Inner(piece.at.1).port(Port::table(at)),
+            Some(p) => Source::reference(self.with_prop(p, name)?),
+        }))
+    }
+
+    /// [`Self::functions_held`] of what composite child `x` holds, adding
+    /// each to `out`. False where some of it can't be placed.
+    fn functions_placed(&mut self, x: ElemId, out: &mut Vec<HeldFunction>) -> bool {
+        use crate::components::Role;
+        let p = self.p.ar.push_ref(RefPlan::made(
+            0,
+            vec![Step::Elem(x)],
+            None,
+            RefDisplay::Spelled("(a child)".into()),
+        ));
+        let mut placed = Vec::new();
+        if !self
+            .p
+            .place_within(self.t, p, (self.t, x), &[], &mut placed)
+        {
+            return false;
+        }
+        for one in placed {
+            let row = self.p.rd.own_row(one.at.0, one.at.1);
+            let (ty, node) = (row.component_type, row.node);
+            if ty.is_function() {
+                out.push(HeldFunction {
+                    ty,
+                    at: one.at,
+                    placed: Some(one.piece),
+                    cases: one.cases,
+                    picked: one.picked,
+                });
+            } else if ty.structure_kind().is_some() {
+                return false;
+            } else if self.component_type().plays(Role::PiecewiseFunction)
+                && ty.tag() != "label"
+                && !self.p.rd.is_not_content(node)
+            {
+                self.no_piece(node, format!("<{}>", ty.tag()));
+            }
+        }
+        true
+    }
+
+    fn functions_in(&mut self, at: ElemId, out: &mut Vec<HeldFunction>) -> Result<()> {
         use crate::components::Role;
         let tag = self.component_type().tag();
         let refused = |what: &str| {
             Err(Error::Unsupported(format!(
-                "`{what}` among a <{tag}>'s pieces: only functions written there, in a <group> or by a name of their own are"
+                "`{what}` among a <{tag}>'s pieces: only functions written there, in a group, a select, a conditional or a repeat of a fixed length, or by a name of their own are"
             )))
         };
         let scope = self.p.rd.child_scope(self.t, at);
@@ -11153,16 +11210,18 @@ impl<'a> PlanCtx<'_, 'a> {
                     let ty = row.component_type;
                     let plain = matches!(row.body, Body::Plain);
                     if !plain {
-                        return refused(ty.tag());
+                        if !self.functions_placed(x, out) {
+                            return refused(ty.tag());
+                        }
                     } else if ty.plays(Role::Group) {
-                        self.functions_in(x, depth + 1, out)?;
+                        self.functions_in(x, out)?;
                     } else if ty.is_function() {
-                        out.push(Reached {
-                            inner: Inner(x),
+                        out.push(HeldFunction {
                             ty,
-                            record: None,
-                            within: None,
-                            depth,
+                            at: (self.t, x),
+                            placed: None,
+                            cases: Vec::new(),
+                            picked: false,
                         });
                     } else if self.component_type().plays(Role::PiecewiseFunction)
                         && ty.tag() != "label"
@@ -11800,6 +11859,30 @@ pub(crate) enum Written {
     Text,
 }
 
+/// A function a piecewise function holds ([`PlanCtx::functions_held`]).
+#[derive(Debug, Clone)]
+pub(crate) struct HeldFunction {
+    /// Its type.
+    pub(crate) ty: ComponentType,
+    /// Where it is written.
+    at: (TemplateId, ElemId),
+    /// For one in a composite, the reference that reads it.
+    placed: Option<RefId>,
+    /// The conditionals it is in: the prop that says which case each
+    /// shows, and the one that holds it.
+    pub(crate) cases: Vec<(RefId, usize)>,
+    /// Whether it is in a select's option, all it gives then missing where
+    /// that isn't picked.
+    picked: bool,
+}
+
+impl HeldFunction {
+    /// Whether it may not be there.
+    pub(crate) fn comes_and_goes(&self) -> bool {
+        self.picked || !self.cases.is_empty()
+    }
+}
+
 /// A child [`PlanCtx::children_through`] reaches: the child, its type, its
 /// record as parsed (none for one that failed to parse), the place (from
 /// 1, in document order) of the innermost child looked through that it
@@ -11816,13 +11899,6 @@ pub(crate) struct Reached {
     pub(crate) within: Option<usize>,
     /// How many children looked through hold it.
     pub(crate) depth: usize,
-}
-
-impl Reached {
-    /// Its prop `name`, read by the owner, if its type has one.
-    pub(crate) fn prop(&self, name: &str) -> Option<Source> {
-        Some(self.inner.port(Port::table(self.ty.prop_index(name)?)))
-    }
 }
 
 impl Inner {

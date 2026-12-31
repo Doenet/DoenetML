@@ -56,11 +56,14 @@ fn a_function_any_tag_makes_is_a_piece() {
 
 #[test]
 fn what_is_no_piece_is_refused_or_left_out() {
+    // A repeat of a length a value gives, or one that may hold none (#5210).
     for pieces in [
-        r#"<repeat for="1 2" valueName="v"><function domain="[$v,$v+1)">$v</function></repeat>"#,
-        r#"<select><option><function>7</function></option></select>"#,
+        r#"<repeatForSequence length="$k" valueName="v"><function domain="[$v,$v+1)">$v</function></repeatForSequence>"#,
+        r#"<repeat for="1 2" valueName="v"><conditionalContent condition="$v=2"><function>$v</function></conditionalContent></repeat>"#,
     ] {
-        let source = format!(r#"<piecewiseFunction name="pf">{pieces}</piecewiseFunction>"#);
+        let source = format!(
+            r#"<mathInput name="k" prefill="2"/><piecewiseFunction name="pf">{pieces}</piecewiseFunction>"#
+        );
         let doc = load(&source).unwrap();
         assert!(
             (doc.diagnostics().iter()).any(|d| d.message.contains("'s pieces")),

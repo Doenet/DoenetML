@@ -130,6 +130,63 @@ component! {
     planner: Plan(plan),
 }
 
+/// Prop `name` of `piece`, the missing value while a conditional it is in
+/// shows another case (#5210); None if its type has none.
+fn prop_there(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    piece: &HeldFunction,
+    name: &'static str,
+) -> Result<Option<Source>> {
+    let Some(mut own) = ctx.held_prop(piece, name)? else {
+        return Ok(None);
+    };
+    for &(shown, case) in &piece.cases {
+        let shown = wiring.hidden(Source::reference(shown));
+        let there = wiring.hidden(Source::computed_k(OpSpec::Eq, shown, case as f64));
+        let port = wiring.hidden(own);
+        own = super::typed_sequence::choose(wiring, there, &[port]);
+    }
+    // An end that is no number leaves its piece out of the least interval
+    // holding them all; the missing value would leave that missing.
+    if piece.comes_and_goes() && name.starts_with("domain") {
+        let ports = vec![
+            wiring.hidden(own),
+            wiring.hidden(Source::constant(NO_VALUE)),
+        ];
+        own = Source::computed(OpSpec::BlankTo, ports);
+    }
+    Ok(Some(own))
+}
+
+/// Prop `name` of the first of `pieces` that is there: the first, unless
+/// it may not be (one in a case, #5210).
+fn first_there(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    pieces: &[HeldFunction],
+    name: &'static str,
+) -> Result<Option<Source>> {
+    let n = match pieces.iter().position(|piece| !piece.comes_and_goes()) {
+        Some(k) => k + 1,
+        None => pieces.len(),
+    };
+    let mut first: Option<Source> = None;
+    for piece in pieces[..n].iter().rev() {
+        let Some(own) = prop_there(ctx, wiring, piece, name)? else {
+            continue;
+        };
+        first = Some(match first {
+            Some(next) => {
+                let ports = vec![wiring.hidden(own), wiring.hidden(next)];
+                Source::computed(OpSpec::NanTo, ports)
+            }
+            None => own,
+        });
+    }
+    Ok(first)
+}
+
 /// Its domain, its own or its pieces' hull, and its curve sampled from
 /// its pieces' expressions, variables and domains.
 fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
@@ -153,12 +210,12 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         .into_iter()
         .next()
         .flatten();
-    let of_first = |name: &str| children.first().and_then(|f| f.prop(name));
-    let num_outputs = match of_first("numOutputs") {
+    let num_outputs = match first_there(ctx, &mut wiring, &children, "numOutputs")? {
         Some(n) => Wire::from(n),
         None => Wire::constant(1.0),
     };
-    let variable = match (written, of_first("variable")) {
+    let first_variable = first_there(ctx, &mut wiring, &children, "variable")?;
+    let variable = match (written, first_variable) {
         (Some(v), _) => Some(v.wire),
         (None, Some(first)) => Some(Wire::from(first)),
         (None, None) => None,
@@ -184,8 +241,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }));
         nested.push(piece.ty == ComponentType::PiecewiseFunction);
         for name in std::iter::once("evalExpr").chain(crate::components::FUNCTION_PROPS) {
-            let port = piece
-                .prop(name)
+            let port = prop_there(ctx, &mut wiring, piece, name)?
                 .ok_or_else(|| Error::Unsupported(format!("a <{}> as a piece", piece.ty.tag())))?;
             pieces.push(wiring.hidden(port));
         }
