@@ -12,8 +12,6 @@ export const KNOWN_MISSED: Record<string, string[]> = {
     "principles/choices.md: with no else, a list made from a name in the case is one blank entry while no case is shown, and the case's items while it is":
         ["children", "new element"],
     // A vector that goes from one coordinate to two.
-    "principles/values.md: a vector's content whose value may have one coordinate is an info at load: x overrides it then, and it gives y when it has two":
-        ["numericalEndpoints"],
     "principles/values.md: a vector's content from an input is an info at load beside an x, which overrides it when it has one coordinate; of two, it gives y":
         ["numericalEndpoints"],
     // An item whose first child is hidden or shown.
