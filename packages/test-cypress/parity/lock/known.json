@@ -151,7 +151,7 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "dom:number",
+                    "diff": "dom:text",
                     "issue": 3960
                 }
             ]

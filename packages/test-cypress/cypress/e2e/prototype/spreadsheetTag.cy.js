@@ -550,12 +550,8 @@ describe("Prototype Spreadsheet Tag Tests", { tags: ["@group3"] }, function () {
         // })
     });
 
-    knownFailure(
-        "#2970",
-        "a list of one cell's point has its coordinates as two items, which a <p> refuses",
-        "list of the point of one cell",
-        () => {
-            loadPrototype(`
+    it("list of the point of one cell", () => {
+        loadPrototype(`
   <spreadsheet minNumRows="4" minNumColumns="4" name="spreadsheet1">
   <cell>(1,2)</cell>
   <cell>hello</cell>
@@ -566,22 +562,17 @@ describe("Prototype Spreadsheet Tag Tests", { tags: ["@group3"] }, function () {
   </graph>
   <p name="p_inCellB3">$pl_inCellB3</p>
   `);
-            cy.get("#p_inCellB3").should("have.text", "＿");
+        cy.get("#p_inCellB3").should("have.text", "＿");
 
-            enterSpreadsheetText({ row: 3, column: 2, text: "(5,4)" });
-            cy.get("#p_inCellB3").should("have.text", "(5,4)");
+        enterSpreadsheetText({ row: 3, column: 2, text: "(5,4)" });
+        cy.get("#p_inCellB3").should("have.text", "(5,4)");
 
-            enterSpreadsheetText({ row: 1, column: 1, text: "(7,3)" });
-            cy.get("#p_inCellB3").should("have.text", "(5,4)");
-        },
-    );
+        enterSpreadsheetText({ row: 1, column: 1, text: "(7,3)" });
+        cy.get("#p_inCellB3").should("have.text", "(5,4)");
+    });
 
-    knownFailure(
-        "#2970",
-        "a cell whose coordinates are letters, (x,q), reads as the point (NaN,NaN)",
-        "extracted point with coordinates that aren't numbers",
-        () => {
-            loadPrototype(`
+    it("extracted point with coordinates that aren't numbers", () => {
+        loadPrototype(`
   <spreadsheet minNumRows="4" minNumColumns="4" name="spreadsheet1">
   <cell>(7,3)</cell>
   </spreadsheet>
@@ -594,20 +585,19 @@ describe("Prototype Spreadsheet Tag Tests", { tags: ["@group3"] }, function () {
   </graph>
   <p name="p_inRow2">$pl_inRow2</p>
   `);
-            const shows = (id, text) =>
-                cy.get(id).should(($p) => {
-                    expect(normalizeMathTextForComparison($p.text())).eq(
-                        normalizeMathTextForComparison(text),
-                    );
-                });
-            shows("#p_inAllCells", places(16, { 1: "(7,3)" }));
-            shows("#p_inRow2", places(4, {}));
+        const shows = (id, text) =>
+            cy.get(id).should(($p) => {
+                expect(normalizeMathTextForComparison($p.text())).eq(
+                    normalizeMathTextForComparison(text),
+                );
+            });
+        shows("#p_inAllCells", places(16, { 1: "(7,3)" }));
+        shows("#p_inRow2", places(4, {}));
 
-            enterSpreadsheetText({ row: 2, column: 4, text: "(x,q)" });
-            shows("#p_inAllCells", places(16, { 1: "(7,3)", 8: "(x,q)" }));
-            shows("#p_inRow2", places(4, { 4: "(x,q)" }));
-        },
-    );
+        enterSpreadsheetText({ row: 2, column: 4, text: "(x,q)" });
+        shows("#p_inAllCells", places(16, { 1: "(7,3)", 8: "(x,q)" }));
+        shows("#p_inRow2", places(4, { 4: "(x,q)" }));
+    });
 
     it("copy propIndex of evaluated cells", () => {
         cy.window().then(async (win) => {
@@ -1011,16 +1001,12 @@ describe("Prototype Spreadsheet Tag Tests", { tags: ["@group3"] }, function () {
         cy.get("#C3").should("have.text", "＿");
     });
 
-    knownFailure(
-        "#2970",
-        "a list of one cell's point shows its coordinates as two items",
-        "copy propIndex of points in cells, dot and array notation",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    it("copy propIndex of points in cells, dot and array notation", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
     <text name="a">a</text>
 
 
@@ -1036,75 +1022,70 @@ describe("Prototype Spreadsheet Tag Tests", { tags: ["@group3"] }, function () {
 
     <p><pointList extend="$spreadsheet1.pointsInColumn2[$n]" name="P46" /></p>
     `,
-                    },
-                    "*",
-                );
-            });
+                },
+                "*",
+            );
+        });
 
-            cy.get("#a").should("have.text", "a"); // to wait for page to load
+        cy.get("#a").should("have.text", "a"); // to wait for page to load
 
-            let c1 = "(1,2)";
-            let c2 = "(3,4)";
-            let c3 = "(5,6)";
-            let c4 = "(7,8)";
+        let c1 = "(1,2)";
+        let c2 = "(3,4)";
+        let c3 = "(5,6)";
+        let c4 = "(7,8)";
 
-            cy.get(cesc("#P13:1")).should("contain.text", "＿");
-            cy.get(cesc("#P13:2")).should("not.exist");
-            cy.get(cesc("#P13:3")).should("not.exist");
-            cy.get(cesc("#P46:1")).should("contain.text", "＿");
-            cy.get(cesc("#P46:2")).should("not.exist");
-            cy.get(cesc("#P46:3")).should("not.exist");
+        cy.get(cesc("#P13:1")).should("contain.text", "＿");
+        cy.get(cesc("#P13:2")).should("not.exist");
+        cy.get(cesc("#P13:3")).should("not.exist");
+        cy.get(cesc("#P46:1")).should("contain.text", "＿");
+        cy.get(cesc("#P46:2")).should("not.exist");
+        cy.get(cesc("#P46:3")).should("not.exist");
 
-            cy.get("#n" + " textarea").type("1{enter}", { force: true });
-            cy.get(cesc("#P13:1")).should("contain.text", c1);
-            cy.get(cesc("#P13:2")).should("not.exist");
-            cy.get(cesc("#P13:3")).should("not.exist");
-            cy.get(cesc("#P46:1")).should("contain.text", "＿");
-            cy.get(cesc("#P46:2")).should("not.exist");
-            cy.get(cesc("#P46:3")).should("not.exist");
+        cy.get("#n" + " textarea").type("1{enter}", { force: true });
+        cy.get(cesc("#P13:1")).should("contain.text", c1);
+        cy.get(cesc("#P13:2")).should("not.exist");
+        cy.get(cesc("#P13:3")).should("not.exist");
+        cy.get(cesc("#P46:1")).should("contain.text", "＿");
+        cy.get(cesc("#P46:2")).should("not.exist");
+        cy.get(cesc("#P46:3")).should("not.exist");
 
-            cy.get("#n" + " textarea").type("{end}{backspace}2{enter}", {
-                force: true,
-            });
-            cy.get(cesc("#P13:1")).should("contain.text", "＿");
-            cy.get(cesc("#P13:2")).should("not.exist");
-            cy.get(cesc("#P13:3")).should("not.exist");
-            cy.get(cesc("#P46:1")).should("contain.text", c3);
-            cy.get(cesc("#P46:2")).should("not.exist");
-            cy.get(cesc("#P46:3")).should("not.exist");
+        cy.get("#n" + " textarea").type("{end}{backspace}2{enter}", {
+            force: true,
+        });
+        cy.get(cesc("#P13:1")).should("contain.text", "＿");
+        cy.get(cesc("#P13:2")).should("not.exist");
+        cy.get(cesc("#P13:3")).should("not.exist");
+        cy.get(cesc("#P46:1")).should("contain.text", c3);
+        cy.get(cesc("#P46:2")).should("not.exist");
+        cy.get(cesc("#P46:3")).should("not.exist");
 
-            cy.get("#n" + " textarea").type("{end}{backspace}3{enter}", {
-                force: true,
-            });
-            cy.get(cesc("#P13:1")).should("contain.text", c2);
-            cy.get(cesc("#P13:2")).should("not.exist");
-            cy.get(cesc("#P13:3")).should("not.exist");
-            cy.get(cesc("#P46:1")).should("contain.text", c4);
-            cy.get(cesc("#P46:2")).should("not.exist");
-            cy.get(cesc("#P46:3")).should("not.exist");
+        cy.get("#n" + " textarea").type("{end}{backspace}3{enter}", {
+            force: true,
+        });
+        cy.get(cesc("#P13:1")).should("contain.text", c2);
+        cy.get(cesc("#P13:2")).should("not.exist");
+        cy.get(cesc("#P13:3")).should("not.exist");
+        cy.get(cesc("#P46:1")).should("contain.text", c4);
+        cy.get(cesc("#P46:2")).should("not.exist");
+        cy.get(cesc("#P46:3")).should("not.exist");
 
-            cy.get("#n" + " textarea").type("{end}{backspace}4{enter}", {
-                force: true,
-            });
-            cy.get(cesc("#P13:1")).should("contain.text", "＿");
-            cy.get(cesc("#P13:2")).should("not.exist");
-            cy.get(cesc("#P13:3")).should("not.exist");
-            cy.get(cesc("#P46:1")).should("contain.text", "＿");
-            cy.get(cesc("#P46:2")).should("not.exist");
-            cy.get(cesc("#P46:3")).should("not.exist");
-        },
-    );
+        cy.get("#n" + " textarea").type("{end}{backspace}4{enter}", {
+            force: true,
+        });
+        cy.get(cesc("#P13:1")).should("contain.text", "＿");
+        cy.get(cesc("#P13:2")).should("not.exist");
+        cy.get(cesc("#P13:3")).should("not.exist");
+        cy.get(cesc("#P46:1")).should("contain.text", "＿");
+        cy.get(cesc("#P46:2")).should("not.exist");
+        cy.get(cesc("#P46:3")).should("not.exist");
+    });
 
-    knownFailure(
-        "#2970",
-        "a list of one cell's point shows its coordinates as two items",
-        "copy multidimensional propIndex of points in cells, dot and array notation",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    it("copy multidimensional propIndex of points in cells, dot and array notation", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
     <text name="a">a</text>
 
     <spreadsheet name="spreadsheet1" minNumRows="3" minNumColumns="3">
@@ -1119,75 +1100,70 @@ describe("Prototype Spreadsheet Tag Tests", { tags: ["@group3"] }, function () {
 
     <p><pointList extend="$spreadsheet1.pointsInCells[$n][2]" name="P46" /></p>
     `,
-                    },
-                    "*",
-                );
-            });
+                },
+                "*",
+            );
+        });
 
-            cy.get("#a").should("have.text", "a"); // to wait for page to load
+        cy.get("#a").should("have.text", "a"); // to wait for page to load
 
-            let c1 = "(1,2)";
-            let c2 = "(3,4)";
-            let c3 = "(5,6)";
-            let c4 = "(7,8)";
+        let c1 = "(1,2)";
+        let c2 = "(3,4)";
+        let c3 = "(5,6)";
+        let c4 = "(7,8)";
 
-            cy.get(cesc("#P13:1")).should("contain.text", "＿");
-            cy.get(cesc("#P13:2")).should("not.exist");
-            cy.get(cesc("#P13:3")).should("not.exist");
-            cy.get(cesc("#P46:1")).should("contain.text", "＿");
-            cy.get(cesc("#P46:2")).should("not.exist");
-            cy.get(cesc("#P46:3")).should("not.exist");
+        cy.get(cesc("#P13:1")).should("contain.text", "＿");
+        cy.get(cesc("#P13:2")).should("not.exist");
+        cy.get(cesc("#P13:3")).should("not.exist");
+        cy.get(cesc("#P46:1")).should("contain.text", "＿");
+        cy.get(cesc("#P46:2")).should("not.exist");
+        cy.get(cesc("#P46:3")).should("not.exist");
 
-            cy.get("#n" + " textarea").type("1{enter}", { force: true });
-            cy.get(cesc("#P13:1")).should("contain.text", c1);
-            cy.get(cesc("#P13:2")).should("not.exist");
-            cy.get(cesc("#P13:3")).should("not.exist");
-            cy.get(cesc("#P46:1")).should("contain.text", "＿");
-            cy.get(cesc("#P46:2")).should("not.exist");
-            cy.get(cesc("#P46:3")).should("not.exist");
+        cy.get("#n" + " textarea").type("1{enter}", { force: true });
+        cy.get(cesc("#P13:1")).should("contain.text", c1);
+        cy.get(cesc("#P13:2")).should("not.exist");
+        cy.get(cesc("#P13:3")).should("not.exist");
+        cy.get(cesc("#P46:1")).should("contain.text", "＿");
+        cy.get(cesc("#P46:2")).should("not.exist");
+        cy.get(cesc("#P46:3")).should("not.exist");
 
-            cy.get("#n" + " textarea").type("{end}{backspace}2{enter}", {
-                force: true,
-            });
-            cy.get(cesc("#P13:1")).should("contain.text", "＿");
-            cy.get(cesc("#P13:2")).should("not.exist");
-            cy.get(cesc("#P13:3")).should("not.exist");
-            cy.get(cesc("#P46:1")).should("contain.text", c3);
-            cy.get(cesc("#P46:2")).should("not.exist");
-            cy.get(cesc("#P46:3")).should("not.exist");
+        cy.get("#n" + " textarea").type("{end}{backspace}2{enter}", {
+            force: true,
+        });
+        cy.get(cesc("#P13:1")).should("contain.text", "＿");
+        cy.get(cesc("#P13:2")).should("not.exist");
+        cy.get(cesc("#P13:3")).should("not.exist");
+        cy.get(cesc("#P46:1")).should("contain.text", c3);
+        cy.get(cesc("#P46:2")).should("not.exist");
+        cy.get(cesc("#P46:3")).should("not.exist");
 
-            cy.get("#n" + " textarea").type("{end}{backspace}3{enter}", {
-                force: true,
-            });
-            cy.get(cesc("#P13:1")).should("contain.text", c2);
-            cy.get(cesc("#P13:2")).should("not.exist");
-            cy.get(cesc("#P13:3")).should("not.exist");
-            cy.get(cesc("#P46:1")).should("contain.text", c4);
-            cy.get(cesc("#P46:2")).should("not.exist");
-            cy.get(cesc("#P46:3")).should("not.exist");
+        cy.get("#n" + " textarea").type("{end}{backspace}3{enter}", {
+            force: true,
+        });
+        cy.get(cesc("#P13:1")).should("contain.text", c2);
+        cy.get(cesc("#P13:2")).should("not.exist");
+        cy.get(cesc("#P13:3")).should("not.exist");
+        cy.get(cesc("#P46:1")).should("contain.text", c4);
+        cy.get(cesc("#P46:2")).should("not.exist");
+        cy.get(cesc("#P46:3")).should("not.exist");
 
-            cy.get("#n" + " textarea").type("{end}{backspace}4{enter}", {
-                force: true,
-            });
-            cy.get(cesc("#P13:1")).should("contain.text", "＿");
-            cy.get(cesc("#P13:2")).should("not.exist");
-            cy.get(cesc("#P13:3")).should("not.exist");
-            cy.get(cesc("#P46:1")).should("contain.text", "＿");
-            cy.get(cesc("#P46:2")).should("not.exist");
-            cy.get(cesc("#P46:3")).should("not.exist");
-        },
-    );
+        cy.get("#n" + " textarea").type("{end}{backspace}4{enter}", {
+            force: true,
+        });
+        cy.get(cesc("#P13:1")).should("contain.text", "＿");
+        cy.get(cesc("#P13:2")).should("not.exist");
+        cy.get(cesc("#P13:3")).should("not.exist");
+        cy.get(cesc("#P46:1")).should("contain.text", "＿");
+        cy.get(cesc("#P46:2")).should("not.exist");
+        cy.get(cesc("#P46:3")).should("not.exist");
+    });
 
-    knownFailure(
-        "#2970",
-        "a list of one cell's point shows its coordinates as two items",
-        "copy multidimensional propIndex of points in rows and columns, dot and array notation",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    it("copy multidimensional propIndex of points in rows and columns, dot and array notation", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
     <text name="a">a</text>
 
     <spreadsheet name="spreadsheet1" minNumRows="3" minNumColumns="3">
@@ -1202,68 +1178,67 @@ describe("Prototype Spreadsheet Tag Tests", { tags: ["@group3"] }, function () {
 
     <p><pointList extend="$spreadsheet1.pointsInColumns[2][$n]" name="P46" /></p>
     `,
-                    },
-                    "*",
-                );
-            });
+                },
+                "*",
+            );
+        });
 
-            cy.get("#a").should("have.text", "a"); // to wait for page to load
+        cy.get("#a").should("have.text", "a"); // to wait for page to load
 
-            let c1 = "(1,2)";
-            let c2 = "(3,4)";
-            let c3 = "(5,6)";
-            let c4 = "(7,8)";
+        let c1 = "(1,2)";
+        let c2 = "(3,4)";
+        let c3 = "(5,6)";
+        let c4 = "(7,8)";
 
-            cy.get(cesc("#P13:1")).should("contain.text", "＿");
-            cy.get(cesc("#P13:2")).should("not.exist");
-            cy.get(cesc("#P13:3")).should("not.exist");
-            cy.get(cesc("#P46:1")).should("contain.text", "＿");
-            cy.get(cesc("#P46:2")).should("not.exist");
-            cy.get(cesc("#P46:3")).should("not.exist");
+        cy.get(cesc("#P13:1")).should("contain.text", "＿");
+        cy.get(cesc("#P13:2")).should("not.exist");
+        cy.get(cesc("#P13:3")).should("not.exist");
+        cy.get(cesc("#P46:1")).should("contain.text", "＿");
+        cy.get(cesc("#P46:2")).should("not.exist");
+        cy.get(cesc("#P46:3")).should("not.exist");
 
-            cy.get("#n" + " textarea").type("1{enter}", { force: true });
-            cy.get(cesc("#P13:1")).should("contain.text", c1);
-            cy.get(cesc("#P13:2")).should("not.exist");
-            cy.get(cesc("#P13:3")).should("not.exist");
-            cy.get(cesc("#P46:1")).should("contain.text", "＿");
-            cy.get(cesc("#P46:2")).should("not.exist");
-            cy.get(cesc("#P46:3")).should("not.exist");
+        cy.get("#n" + " textarea").type("1{enter}", { force: true });
+        cy.get(cesc("#P13:1")).should("contain.text", c1);
+        cy.get(cesc("#P13:2")).should("not.exist");
+        cy.get(cesc("#P13:3")).should("not.exist");
+        cy.get(cesc("#P46:1")).should("contain.text", "＿");
+        cy.get(cesc("#P46:2")).should("not.exist");
+        cy.get(cesc("#P46:3")).should("not.exist");
 
-            cy.get("#n" + " textarea").type("{end}{backspace}2{enter}", {
-                force: true,
-            });
-            cy.get(cesc("#P13:1")).should("contain.text", "＿");
-            cy.get(cesc("#P13:2")).should("not.exist");
-            cy.get(cesc("#P13:3")).should("not.exist");
-            cy.get(cesc("#P46:1")).should("contain.text", c3);
-            cy.get(cesc("#P46:2")).should("not.exist");
-            cy.get(cesc("#P46:3")).should("not.exist");
+        cy.get("#n" + " textarea").type("{end}{backspace}2{enter}", {
+            force: true,
+        });
+        cy.get(cesc("#P13:1")).should("contain.text", "＿");
+        cy.get(cesc("#P13:2")).should("not.exist");
+        cy.get(cesc("#P13:3")).should("not.exist");
+        cy.get(cesc("#P46:1")).should("contain.text", c3);
+        cy.get(cesc("#P46:2")).should("not.exist");
+        cy.get(cesc("#P46:3")).should("not.exist");
 
-            cy.get("#n" + " textarea").type("{end}{backspace}3{enter}", {
-                force: true,
-            });
-            cy.get(cesc("#P13:1")).should("contain.text", c2);
-            cy.get(cesc("#P13:2")).should("not.exist");
-            cy.get(cesc("#P13:3")).should("not.exist");
-            cy.get(cesc("#P46:1")).should("contain.text", c4);
-            cy.get(cesc("#P46:2")).should("not.exist");
-            cy.get(cesc("#P46:3")).should("not.exist");
+        cy.get("#n" + " textarea").type("{end}{backspace}3{enter}", {
+            force: true,
+        });
+        cy.get(cesc("#P13:1")).should("contain.text", c2);
+        cy.get(cesc("#P13:2")).should("not.exist");
+        cy.get(cesc("#P13:3")).should("not.exist");
+        cy.get(cesc("#P46:1")).should("contain.text", c4);
+        cy.get(cesc("#P46:2")).should("not.exist");
+        cy.get(cesc("#P46:3")).should("not.exist");
 
-            cy.get("#n" + " textarea").type("{end}{backspace}4{enter}", {
-                force: true,
-            });
-            cy.get(cesc("#P13:1")).should("contain.text", "＿");
-            cy.get(cesc("#P13:2")).should("not.exist");
-            cy.get(cesc("#P13:3")).should("not.exist");
-            cy.get(cesc("#P46:1")).should("contain.text", "＿");
-            cy.get(cesc("#P46:2")).should("not.exist");
-            cy.get(cesc("#P46:3")).should("not.exist");
-        },
-    );
+        cy.get("#n" + " textarea").type("{end}{backspace}4{enter}", {
+            force: true,
+        });
+        cy.get(cesc("#P13:1")).should("contain.text", "＿");
+        cy.get(cesc("#P13:2")).should("not.exist");
+        cy.get(cesc("#P13:3")).should("not.exist");
+        cy.get(cesc("#P46:1")).should("contain.text", "＿");
+        cy.get(cesc("#P46:2")).should("not.exist");
+        cy.get(cesc("#P46:3")).should("not.exist");
+    });
 
     knownFailure(
         "#2970",
-        "a list of the points of one row chosen by an input, `pointsInRows[$n]`, is refused",
+        "`pointsInRows[$n]` shows a blank for each place of a row, not one, when $n is blank or past the end",
         "copy single propIndex of points in rows and columns, dot and array notation",
         () => {
             cy.window().then(async (win) => {
