@@ -170,7 +170,8 @@ pub use tick::invert::PointRequest;
 pub use tick::{Failure, Refusal, RefusalReason, Request, TickOutcome};
 pub use words::Words;
 
-/// This build's release id: the crate version and the source revision.
+/// This build's release id: the DoenetML release's version, which the npm
+/// packages share, and the source revision (`build.rs`).
 /// Saved state records it in full, and a core of the same minor release
 /// and no earlier patch restores it (ADR 0148).
 pub const RELEASE: &str = env!("CELLS_CORE_RELEASE");

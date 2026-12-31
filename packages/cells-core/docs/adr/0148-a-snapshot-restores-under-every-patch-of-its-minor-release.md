@@ -4,8 +4,8 @@ Status: accepted 2026-12-30. Every decision is the maintainer's, made in
 the core-API discussion of 2026-12-29 and 2026-12-30. Migration steps 1
 and 3 are done; step 2's checks are `tests/release_contract.rs`, against
 `tests/release-baseline.json`, run with every test. Step 4, the core
-taking its version from the DoenetML release (decided 2026-12-31), is not
-done; see Migration. It supersedes ADR 0017's step 6 ("State
+taking its version from the DoenetML release (decided 2026-12-31), is done;
+see Migration. It supersedes ADR 0017's step 6 ("State
 never crosses core releases") and corrects ADR 0017's statement that an
 answer's credit is derived. It leaves the rest of ADR 0017 as it is:
 what a *document edit* may change, starting values included, is not
@@ -203,8 +203,7 @@ Both run before a patch is released, against the patch it follows.
   meet it waits for a minor release.
 - The release's version says whether it is a patch, for DoenetML and for
   stored state alike. A new minor release refuses every snapshot of the one
-  before, also when nothing stored changed. Until step 4 of the migration
-  is done, the crate stays at `0.1.0` and every build passes the check.
+  before, also when nothing stored changed.
 - ADR 0120's promise that "the same core release, the same load input and
   the same calls give the same results" holds per build. Replaying a
   recorded history under a later patch can differ, as any fix does. A
@@ -241,4 +240,6 @@ None.
    are updated.
 4. **The version.** The release id's version (`build.rs`) is the DoenetML
    release's, from its npm packages, in place of the crate's `0.1.0`; the
-   source revision stays after it. Not done.
+   source revision stays after it. Done. The baseline is recorded once each
+   release is out (`docs/RELEASING.md`); until a new minor release is, there
+   is none for it to follow, and the check passes.

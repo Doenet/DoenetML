@@ -58,7 +58,7 @@ fn state_from_another_minor_release_or_format_is_refused() {
     for patch in [
         own.to_string(),
         format!("{own}+elsewhere"),
-        format!("{major}.{minor}.0-alpha.1+elsewhere"),
+        format!("{major}.{minor}.0-0+elsewhere"),
     ] {
         let mut fresh = load(DOC).unwrap();
         fresh

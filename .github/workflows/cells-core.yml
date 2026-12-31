@@ -11,6 +11,9 @@ on:
         paths:
             - "packages/cells-core/**"
             - "packages/parser/**"
+            # The release's version, which the core's release id takes and
+            # tests/release_contract.rs reads (ADR 0148).
+            - "packages/standalone/package.json"
             # The current core's schema, which tests/schema.rs diffs the
             # cells core's against (#2956, #2876).
             - "packages/static-assets/src/generated/doenet-schema.json"
@@ -22,6 +25,9 @@ on:
         paths:
             - "packages/cells-core/**"
             - "packages/parser/**"
+            # The release's version, which the core's release id takes and
+            # tests/release_contract.rs reads (ADR 0148).
+            - "packages/standalone/package.json"
             # The current core's schema, which tests/schema.rs diffs the
             # cells core's against (#2956, #2876).
             - "packages/static-assets/src/generated/doenet-schema.json"

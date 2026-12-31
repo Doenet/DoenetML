@@ -13,9 +13,10 @@
 //!   they collapsed, is no more changeable under either.)
 //!
 //! The baseline is the release a patch follows. `RELEASE_BASELINE=1` records
-//! it anew from this build: when a release is cut, and when a new minor
-//! release starts (the test refuses a baseline of another minor release,
-//! whose snapshots this one never restores).
+//! it anew from this build, once each release is out (`docs/RELEASING.md`).
+//! A baseline of an earlier minor release, whose snapshots this one never
+//! restores, checks nothing. That is right until the new minor release is
+//! out (`0.8.0` and its prereleases follow nothing); a patch refuses it.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -284,6 +285,19 @@ fn check(doc: &Value) -> Vec<String> {
     failures
 }
 
+/// Whether release id `release` is a patch (`0.8.1`), which follows a
+/// release of its own minor version, as `0.8.0-alpha.1` and `0.8.0` don't.
+fn is_patch(release: &str) -> bool {
+    let version = release.split(['+', '-']).next().unwrap();
+    version.split('.').nth(2) != Some("0")
+}
+
+#[test]
+fn only_a_patch_follows_a_release() {
+    assert!(is_patch("0.8.1+abc") && is_patch("0.8.10-alpha.1"));
+    assert!(!is_patch("0.8.0+abc") && !is_patch("0.8.0-alpha.1.dev.5+abc"));
+}
+
 #[test]
 fn a_snapshot_restores_under_every_patch_of_its_minor_release() {
     if std::env::var_os("RELEASE_BASELINE").is_some() {
@@ -293,11 +307,13 @@ fn a_snapshot_restores_under_every_patch_of_its_minor_release() {
     let baseline: Value =
         serde_json::from_str(&std::fs::read_to_string(baseline_path()).unwrap()).unwrap();
     let recorded = baseline["release"].as_str().unwrap();
-    assert_eq!(
-        release_minor(recorded),
-        release_minor(RELEASE),
-        "the baseline is of release {recorded}, another minor release than {RELEASE}: record it anew with RELEASE_BASELINE=1"
-    );
+    if release_minor(recorded) != release_minor(RELEASE) {
+        assert!(
+            release_minor(recorded) < release_minor(RELEASE) && !is_patch(RELEASE),
+            "the baseline is of release {recorded}, another minor release than {RELEASE}: record it anew with RELEASE_BASELINE=1"
+        );
+        return;
+    }
     let docs = baseline["docs"].as_array().unwrap();
     assert!(!docs.is_empty());
     let failures: Vec<String> = par_map(docs, check).into_iter().flatten().collect();
