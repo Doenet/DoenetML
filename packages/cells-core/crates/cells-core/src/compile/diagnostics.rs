@@ -1066,6 +1066,11 @@ impl Error {
                 ("componentType", tag.clone()),
                 ("part", part.clone()),
             ]),
+            // The referent as a reference names it (#4730).
+            Error::ExtendModuleAttribute { referent, attr } => Vec::from([
+                ("source", shown_label(referent)),
+                ("attribute", attr.clone()),
+            ]),
             Error::ExtendPresentationNotTaken {
                 referent,
                 tag,
