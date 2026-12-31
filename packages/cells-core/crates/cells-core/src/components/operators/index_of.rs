@@ -264,7 +264,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &find: &Find) -> Result<ElemWiring> {
         )));
     }
     if find == Find::Place && !unsorted {
-        warn_unless_sorted(ctx, ty.tag(), &pieces, as_text);
+        warn_unless_sorted(ctx, ty.tag(), &pieces, as_text, as_math);
     }
     if find == Find::Place
         && !as_text
@@ -480,36 +480,55 @@ fn side_and_unsorted(side: Option<&str>, allow: Option<Option<bool>>) -> Result<
 /// The warning of a `<searchSorted>` (written `tag`) whose values the
 /// DoenetML writes, in it or in a list it names, not in increasing order
 /// (#4352, #4179).
-fn warn_unless_sorted(ctx: &mut PlanCtx<'_, '_>, tag: &str, pieces: &[ListEntry], as_text: bool) {
+fn warn_unless_sorted(
+    ctx: &mut PlanCtx<'_, '_>,
+    tag: &str,
+    pieces: &[ListEntry],
+    as_text: bool,
+    as_math: bool,
+) {
     // Judged by the comparison the search uses: `2 10` is out of
     // order as text.
-    let texts: Option<Vec<String>> = pieces
+    // A number written as none (`x` in a list of numbers) has no value,
+    // which goes after every other among numbers (LISTS-2.5, VALUES-1.1,
+    // #5772): None. Among maths it is NaN, ordered by that text.
+    let texts: Option<Vec<Option<String>>> = pieces
         .iter()
         .map(|e| {
             let text = ctx.entry_written(e)?;
-            // A number written as none is NaN, which the search skips.
-            let skipped =
-                ctx.entry_kind(e) == Some(ValueKind::Number) && real_number(&text).is_none();
-            (!skipped).then_some(text)
+            let none = ctx.entry_kind(e) == Some(ValueKind::Number) && real_number(&text).is_none();
+            Some(match none {
+                true if as_math => Some("NaN".to_string()),
+                true => None,
+                false => Some(text),
+            })
         })
         .collect();
     let out_of_order = texts.is_some_and(|t| {
         if as_text {
-            return t.windows(2).any(|w| w[1] < w[0]);
+            // As text, a number of no value is passed over, as before.
+            let t: Option<Vec<String>> = t.into_iter().collect();
+            return t.is_some_and(|t| t.windows(2).any(|w| w[1] < w[0]));
         }
         // As maths, as a sort orders them: by value, those with none
-        // after them by their text (#4535).
+        // after them by their text (#4535), a number of no value last.
         let mut engine = crate::sym::Engine::new();
-        let keys: Option<Vec<FindKey>> = t
+        let keys: Option<Vec<(bool, Option<FindKey>)>> = t
             .iter()
             .map(|x| {
+                let Some(x) = x else {
+                    return Some((true, None));
+                };
                 let h = engine.parse(x).ok()?;
                 let v = engine.evaluate(h, None);
-                Some(if v.is_nan() {
-                    FindKey::Word(engine.text(h))
-                } else {
-                    FindKey::Value(v)
-                })
+                Some((
+                    false,
+                    Some(if v.is_nan() {
+                        FindKey::Word(engine.text(h))
+                    } else {
+                        FindKey::Value(v)
+                    }),
+                ))
             })
             .collect();
         keys.is_some_and(|v| v.windows(2).any(|w| w[1] < w[0]))
@@ -743,7 +762,7 @@ pub(crate) mod list {
             )));
         }
         if place && !unsorted {
-            warn_unless_sorted(ctx, &tag, &pieces, as_text);
+            warn_unless_sorted(ctx, &tag, &pieces, as_text, as_math);
         }
         if place && !as_text && !as_boolean {
             for target in &targets {
