@@ -4227,10 +4227,10 @@ slider-reader-can-empty =
     A reader can make this `<slider>`'s `from` greater than its `to`: while it is, the slider takes no other value and stays at its `from`.
 
 clamp-number-range-empty =
-    No value is in the range of this `<clampNumber>`: its `lowerValue`, { $lower }, is above its `upperValue`, { $upper }.
+    No value is in the range of this `<{ $componentType }>`: its `lowerValue`, { $lower }, is above its `upperValue`, { $upper }.
 
 wrap-number-range-empty =
-    This `<wrapNumberPeriodic>` has nothing to wrap into: its `lowerValue`, { $lower }, is not below its `upperValue`, { $upper }.
+    This `<{ $componentType }>` has nothing to wrap into: its `lowerValue`, { $lower }, is not below its `upperValue`, { $upper }.
 
 random-numbers-range-empty =
     This `<{ $componentType }>` has no value to draw: its `from`, `step`, `to` and `exclude` leave none.

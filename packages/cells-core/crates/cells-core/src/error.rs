@@ -488,26 +488,30 @@ pub enum Error {
         /// The keywords it takes.
         allowed: String,
     },
-    /// A `<clampNumber>` whose `lowerValue` is above its `upperValue`, as
-    /// the DoenetML shows them (written as numbers, or their defaults 0
-    /// and 1): no value is between them, so it is not made
-    /// (clampNumber.impossible, DIAGNOSTICS-1.2).
-    #[error(
-        "<clampNumber> lowerValue={lower} is above upperValue={upper}, so no value is between them"
-    )]
+    /// A `<clampNumber>` or `<clampFunction>` whose `lowerValue` is above its
+    /// `upperValue`, as the DoenetML shows them (written as numbers, or their
+    /// defaults 0 and 1): no value is between them, so it is not made
+    /// (clampNumber.impossible, clampFunction.impossible, DIAGNOSTICS-1.2).
+    #[error("<{tag}> lowerValue={lower} is above upperValue={upper}, so no value is between them")]
     ClampEmptyRange {
+        /// Its tag.
+        tag: &'static str,
         /// Its lower bound, as a number.
         lower: String,
         /// Its upper bound, as a number.
         upper: String,
     },
-    /// A `<wrapNumberPeriodic>` whose `lowerValue` is not below its
-    /// `upperValue`, as the DoenetML shows them: no period to wrap into, so
-    /// it is not made (wrapNumberPeriodic.impossible, DIAGNOSTICS-1.2).
+    /// A `<wrapNumberPeriodic>` or `<wrapFunctionPeriodic>` whose
+    /// `lowerValue` is not below its `upperValue`, as the DoenetML shows
+    /// them: no period to wrap into, so it is not made
+    /// (wrapNumberPeriodic.impossible, wrapFunctionPeriodic.impossible,
+    /// DIAGNOSTICS-1.2).
     #[error(
-        "<wrapNumberPeriodic> lowerValue={lower} is not below upperValue={upper}, so nothing can be wrapped between them"
+        "<{tag}> lowerValue={lower} is not below upperValue={upper}, so nothing can be wrapped between them"
     )]
     WrapEmptyRange {
+        /// Its tag.
+        tag: &'static str,
         /// Its lower bound, as a number.
         lower: String,
         /// Its upper bound, as a number.

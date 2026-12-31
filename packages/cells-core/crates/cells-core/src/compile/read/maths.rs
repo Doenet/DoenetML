@@ -1148,6 +1148,29 @@ impl SourceReader<'_> {
             );
             return Ok((vec![Token::Cell(q)], vec![q]));
         }
+        // Too few or too many, each one input whatever it is worth: a blank
+        // there, with the count's diagnostic at the evaluation (LISTS-1.7,
+        // DIAGNOSTICS-2.5, #5353). An input that may be a list or a
+        // conditional gives a count this can't say.
+        if entries.len() != vars.len()
+            && !entries.is_empty()
+            && entries.iter().flatten().all(|tok| match tok {
+                Token::Cell(p) => self.one_input(ar, t, *p),
+                _ => true,
+            })
+        {
+            self.miscounted_evaluation(ar, ev, &entries, vars.len());
+            let nothing = ar.push_ref(RefPlan {
+                then: None,
+                hops: 0,
+                steps: vec![Step::Nothing],
+                prop: None,
+                entries: Vec::new(),
+                display: RefDisplay::Spelled(format!("$${}", d.macro_display(m)).into()),
+                node: ev,
+            });
+            return Ok((vec![Token::Cell(nothing)], vec![nothing]));
+        }
         if entries.len() != vars.len() {
             return Err(refuse(format!(
                 "of {named} at {} inputs, where it takes {}",
@@ -1176,6 +1199,38 @@ impl SourceReader<'_> {
             })
             .collect();
         Ok((out, plans))
+    }
+
+    /// Whether reference `p`, in an evaluation's input, is one input
+    /// whatever its value is: no list, and nothing that may be none.
+    fn one_input(&self, ar: &Arenas, t: TemplateId, p: RefId) -> bool {
+        matches!(
+            self.ref_value_kind(ar, t, p),
+            Some(ValueKind::Number | ValueKind::Math)
+        ) && !self.names_a_list_value(ar, t, p)
+    }
+
+    /// `doenet-w0249` (LISTS-1.7) for evaluation `ev`, inlined in math,
+    /// given `entries` where its function takes `takes`: a warning at a
+    /// call, an error at the `input` an `<evaluate>` writes, as for one
+    /// that is not inlined.
+    fn miscounted_evaluation(
+        &self,
+        ar: &mut Arenas,
+        ev: NodeId,
+        entries: &[Vec<Token>],
+        takes: usize,
+    ) {
+        let tuple = entries.len() == 1 && expr::tuple_entries(&entries[0]).is_some();
+        let (message, args) =
+            crate::components::values::evaluate::argument_count_words(entries.len(), takes, tuple);
+        let mut d = crate::diagnostics::Diagnostic::warning("doenet-w0249", Some(ev), message);
+        d.args = crate::diagnostics::texts(args.to_vec());
+        if !self.dast.is_from_function_macro(ev) {
+            d.kind = crate::diagnostics::Kind::Error;
+            d.attribute = Some("input".into());
+        }
+        ar.report(d);
     }
 
     /// The inputs evaluation `ev`, inlined in math, writes (`nodes`, its

@@ -1678,9 +1678,31 @@ pub(crate) mod evaluate {
     /// whatever it is (LISTS-1.7), so an error at a written `input`, else
     /// a warning, at compile.
     fn argument_count(ctx: &mut PlanCtx<'_, '_>, given: usize, takes: usize, count: &Count) {
+        let (message, args) = argument_count_words(given, takes, count.tuple);
+        if count.by_value {
+            ctx.info_at_attribute(None, "doenet-w0249", &message, &[]);
+        } else if !ctx.written_as_call()
+            && (count.tuple || ctx.written_attr_text("input").is_some())
+        {
+            // Inputs written in an `<evaluate>`'s `input`, as text or a
+            // tuple: an error at it (DIAGNOSTICS-2.8, #5234); in a call
+            // (`$$f(…)`), or where a reference gives the count, a warning.
+            ctx.error_at_attribute("input", "doenet-w0249", &message, &args);
+        } else {
+            ctx.warn_decided("doenet-w0249", &message, &args);
+        }
+    }
+
+    /// What `doenet-w0249` says, and its values: `given` inputs, one of them
+    /// alone a tuple where `tuple`, for a function that takes `takes`.
+    pub(crate) fn argument_count_words(
+        given: usize,
+        takes: usize,
+        tuple: bool,
+    ) -> (String, [(&'static str, String); 4]) {
         let plural =
             |n: usize, one: &str, many: &str| format!("{n} {}", if n == 1 { one } else { many });
-        let advice = if count.tuple {
+        let advice = if tuple {
             "A tuple is one input. To give its entries, write them separately in `input`, or give a list of them.".to_string()
         } else if takes == 0 {
             "Give `input` no values.".to_string()
@@ -1703,23 +1725,9 @@ pub(crate) mod evaluate {
             ("form", "tag".to_string()),
             ("given", given.to_string()),
             ("count", takes.to_string()),
-            (
-                "kind",
-                if count.tuple { "tuple" } else { "other" }.to_string(),
-            ),
+            ("kind", if tuple { "tuple" } else { "other" }.to_string()),
         ];
-        if count.by_value {
-            ctx.info_at_attribute(None, "doenet-w0249", &message, &[]);
-        } else if !ctx.written_as_call()
-            && (count.tuple || ctx.written_attr_text("input").is_some())
-        {
-            // Inputs written in an `<evaluate>`'s `input`, as text or a
-            // tuple: an error at it (DIAGNOSTICS-2.8, #5234); in a call
-            // (`$$f(…)`), or where a reference gives the count, a warning.
-            ctx.error_at_attribute("input", "doenet-w0249", &message, &args);
-        } else {
-            ctx.warn_decided("doenet-w0249", &message, &args);
-        }
+        (message, args)
     }
 
     /// The inputs as math cells, and the evaluation two ways (ADR 0081):
@@ -2262,8 +2270,34 @@ pub(crate) mod clamp_number {
         d: &crate::dast::Dast,
         node: crate::dast::NodeId,
     ) -> Option<crate::error::Error> {
+        empty_range(d, node, "clampNumber")
+    }
+
+    /// The error of a clamp `tag` at `node` whose written bounds hold no
+    /// value: the lower above the upper.
+    pub(crate) fn empty_range(
+        d: &crate::dast::Dast,
+        node: crate::dast::NodeId,
+        tag: &'static str,
+    ) -> Option<crate::error::Error> {
         let (lower, upper) = written_bounds(d, node)?;
         (lower > upper).then(|| crate::error::Error::ClampEmptyRange {
+            tag,
+            lower: crate::program::texts::js_number_text(lower),
+            upper: crate::program::texts::js_number_text(upper),
+        })
+    }
+
+    /// The error of a wrap `tag` at `node` whose written bounds leave no
+    /// period: the lower not below the upper.
+    pub(crate) fn no_period(
+        d: &crate::dast::Dast,
+        node: crate::dast::NodeId,
+        tag: &'static str,
+    ) -> Option<crate::error::Error> {
+        let (lower, upper) = written_bounds(d, node)?;
+        (lower >= upper).then(|| crate::error::Error::WrapEmptyRange {
+            tag,
             lower: crate::program::texts::js_number_text(lower),
             upper: crate::program::texts::js_number_text(upper),
         })
@@ -2272,10 +2306,7 @@ pub(crate) mod clamp_number {
     /// The `lowerValue` and `upperValue` element `node` shows, each written
     /// as a number, or not written, its default (0 and 1); none where one
     /// is read from elsewhere, or is an extend's or a copy's.
-    pub(crate) fn written_bounds(
-        d: &crate::dast::Dast,
-        node: crate::dast::NodeId,
-    ) -> Option<(f64, f64)> {
+    fn written_bounds(d: &crate::dast::Dast, node: crate::dast::NodeId) -> Option<(f64, f64)> {
         if ["extend", "copy"]
             .iter()
             .any(|a| d.attr_peek(node, a).is_some())

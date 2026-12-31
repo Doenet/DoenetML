@@ -1171,9 +1171,12 @@ impl Error {
             Error::SliderEmptyRange { from, to } => {
                 Vec::from([("from", from.clone()), ("to", to.clone())])
             }
-            Error::ClampEmptyRange { lower, upper } | Error::WrapEmptyRange { lower, upper } => {
-                Vec::from([("lower", lower.clone()), ("upper", upper.clone())])
-            }
+            Error::ClampEmptyRange { tag, lower, upper }
+            | Error::WrapEmptyRange { tag, lower, upper } => Vec::from([
+                ("componentType", tag.to_string()),
+                ("lower", lower.clone()),
+                ("upper", upper.clone()),
+            ]),
             Error::UnsupportedAttribute { tag, attr } => {
                 // What describes it, which the tag takes as a child.
                 let ty = crate::components::ComponentType::from_tag(tag);

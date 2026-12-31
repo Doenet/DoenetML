@@ -129,8 +129,21 @@ component! {
         // graph, rather than the one over it.
         nearestPointAsCurve: LiteralFlag,
     }
+    refuses: impossible,
     children: Math,
     planner: Plan(plan),
+}
+
+/// The error of one whose bounds, as the DoenetML shows them, hold no value
+/// (clampFunction.impossible) or leave no period
+/// (wrapFunctionPeriodic.impossible, #5195).
+fn impossible(d: &crate::dast::Dast, node: crate::dast::NodeId) -> Option<Error> {
+    use crate::components::values::clamp_number::{empty_range, no_period};
+    if d.str(node) == "clampFunction" {
+        empty_range(d, node, "clampFunction")
+    } else {
+        no_period(d, node, "wrapFunctionPeriodic")
+    }
 }
 
 /// The children's expression, the bounds (literal or computed, else 0 and

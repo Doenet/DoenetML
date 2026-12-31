@@ -114,14 +114,6 @@ expectedFailures:
             - 'after the load: no error at "<wrapFunctionPeriodic lowerValue=\"5\" upperValue=\"1\">$f</wrapFunctionPeriodic>"'
             - 'after the load: no error at "<wrapFunctionPeriodic lowerValue=\"3\" upperValue=\"3\">$f</wrapFunctionPeriodic>"'
             - 'after the load: no error at "<wrapFunctionPeriodic lowerValue=\"1\">$f</wrapFunctionPeriodic>"'
-    cells:
-        ref: "#5195"
-        reason: "no error; a blank is shown"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<wrapFunctionPeriodic lowerValue=\"5\" upperValue=\"1\">$f</wrapFunctionPeriodic>"'
-            - 'after the load: no error at "<wrapFunctionPeriodic lowerValue=\"3\" upperValue=\"3\">$f</wrapFunctionPeriodic>"'
-            - 'after the load: no error at "<wrapFunctionPeriodic lowerValue=\"1\">$f</wrapFunctionPeriodic>"'
 ```
 
 ## Open items

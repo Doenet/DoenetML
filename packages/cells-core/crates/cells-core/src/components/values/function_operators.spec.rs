@@ -77,24 +77,36 @@ spec! {
         expect { "a.value" = 0.7279999999999998, "b.value" = 0 }
     }
 
-    case "wrap: into given bounds, in either order" {
+    case "wrap: into given bounds" {
         doenet r#"<function name="f">x^3</function>
                   <wrapFunctionPeriodic name="w" lowerValue="-2" upperValue="3">$f</wrapFunctionPeriodic>
-                  <wrapFunctionPeriodic name="v" lowerValue="3" upperValue="-2">$f</wrapFunctionPeriodic>
                   <evaluate forceNumeric name="a" function="$w" input="1.6"/>
                   <evaluate forceNumeric name="b" function="$w" input="-1.2"/>
-                  <evaluate forceNumeric name="d" function="$w" input="2"/>
-                  <evaluate forceNumeric name="e" function="$v" input="1.6"/>"#;
+                  <evaluate forceNumeric name="d" function="$w" input="2"/>"#;
         expect {
             "a.value" = -0.903999999999999, "b.value" = -1.728, "d.value" = -2,
-            "e.value" = -0.903999999999999,
         }
     }
 
-    case "wrap: equal bounds hold every value there" {
-        doenet r#"<wrapFunctionPeriodic name="w" lowerValue="2" upperValue="2">x</wrapFunctionPeriodic>
-                  <evaluate forceNumeric name="a" function="$w" input="7"/>"#;
-        expect { "a.value" = 2 }
+    // As the DoenetML shows them, reversed or equal bounds leave no period
+    // (wrapFunctionPeriodic.impossible, #5195), and reversed ones hold no
+    // value (clampFunction.impossible); ones that a value gives may.
+    case "bounds that can't work are an error; bounds read from elsewhere are not" {
+        doenet r#"<wrapFunctionPeriodic lowerValue="2" upperValue="2">x</wrapFunctionPeriodic>
+                  <wrapFunctionPeriodic lowerValue="3" upperValue="-2">x</wrapFunctionPeriodic>
+                  <wrapFunctionPeriodic lowerValue="1">x</wrapFunctionPeriodic>
+                  <clampFunction lowerValue="5" upperValue="1">x</clampFunction>
+                  <clampFunction lowerValue="10">x</clampFunction>
+                  <clampFunction name="c" lowerValue="3" upperValue="3">x</clampFunction>
+                  <number name="two">2</number>
+                  <wrapFunctionPeriodic name="w" lowerValue="$two" upperValue="2">x</wrapFunctionPeriodic>
+                  <evaluate forceNumeric name="a" function="$c" input="7"/>
+                  <evaluate forceNumeric name="b" function="$w" input="7"/>"#;
+        expect { "a.value" = 3, "b.value" = 2 }
+        diagnostics [
+            "cells-wrap-empty-range", "cells-wrap-empty-range", "cells-wrap-empty-range",
+            "cells-clamp-empty-range", "cells-clamp-empty-range",
+        ]
     }
 
     // How its function evaluates, as the current core's: its function

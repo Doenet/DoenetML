@@ -5597,13 +5597,6 @@ doenetML: |
     <setup><function name="f" variables="x y">10x+y</function><list type="math" name="ml">1 2</list><group name="g"><list type="math">1 2</list></group><group name="gr">$ml</group><group name="gn"><group><list type="math">1 2</list></group></group></setup>
     <p name="p">$$f($g)|$$f($gr)|$$f($gn)</p>
 expect: { showsOf: [{ name: p, shows: "12|12|12" }] }
-expectedFailures:
-    cells:
-        ref: "#5355"
-        reason: "a group holding a reference to a list is refused"
-        fails:
-            - "after the load: p shows"
-            - 'unexpected error cells-unsupported at "$$f($gr)"'
 ```
 
 ```yaml case
@@ -9394,17 +9387,6 @@ expect:
     diagnostics:
         - { level: warning, marks: "$$f((x, y))", code: doenet-w0249 }
         - { level: warning, marks: "$$f(1)", code: doenet-w0249 }
-expectedFailures:
-    cells:
-        ref: "#5353"
-        reason: "the point and the function are refused"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - 'no warning at "$$f((x, y))"'
-            - 'no warning at "$$f(1)"'
-            - 'unexpected error cells-unsupported at "<function name=\"g\" variables=\"x y\">$$f((x, y))</function>"'
-            - 'unexpected error cells-unsupported at "<point name=\"Q\">($$f(1), 2)</point>"'
 ```
 
 ```yaml case

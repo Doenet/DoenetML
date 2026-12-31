@@ -2253,6 +2253,18 @@ impl<'a> Planning<'a> {
         // entries as it makes, known only when built, among entries the
         // list fixes (#4176). Refused, not read as one entry.
         let mut pieces = pieces;
+        // Where values are computed over, a group holding one reference to a
+        // list is that list, as a group with the list written in it is
+        // (LISTS-2.4, LISTS-1.7, #5355).
+        if !lists {
+            for piece in pieces.iter_mut() {
+                if let ListPiece::Reference(p) | ListPiece::Element(p) = *piece
+                    && let Some(q) = self.list_a_group_names(t, p)
+                {
+                    *piece = ListPiece::Reference(q);
+                }
+            }
+        }
         for piece in pieces.iter_mut() {
             if let ListPiece::Reference(p) | ListPiece::Element(p) = *piece {
                 if matches!(piece, ListPiece::Reference(_)) {
@@ -2837,6 +2849,22 @@ impl<'a> Planning<'a> {
             return false;
         };
         !row.component_type.is_input() && self.rd.holds_text_beside(template)
+    }
+
+    /// The list, the repeat or the collect that reference `p`, planned from
+    /// template `t`, names through a group holding one reference to it and
+    /// nothing else, as deep as such groups go (LISTS-2.4, #5355): as
+    /// written in the group. None for any other reference.
+    pub(super) fn list_a_group_names(&mut self, t: TemplateId, p: RefId) -> Option<RefId> {
+        let q = (self.rd)
+            .through_groups_of_a_ref(&mut self.ar, t, p)
+            .ok()
+            .filter(|q| *q != p)?;
+        let (rd, ar) = (&self.rd, &self.ar);
+        (rd.names_a_list_value(ar, t, q)
+            || rd.names_iterations(ar, t, q, false)
+            || rd.names_a_collect(ar, t, q))
+        .then_some(q)
     }
 
     /// What the `<group>` reference `p`, planned from template `t`, names

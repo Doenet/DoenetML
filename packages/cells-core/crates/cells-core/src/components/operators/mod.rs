@@ -489,6 +489,13 @@ pub(crate) mod abs {
         let at = Props::PORTS;
         let attrs = Attrs::of(ctx.record());
         let simplify = over_math::simplify_of(ctx, attrs.simplify.as_deref());
+        // With nothing in it, the blank and no brackets (`abs.value`,
+        // `floor.value`, `ceil.value`, #5197, #5273); of a blank there, the
+        // operator of it (`|＿|`).
+        let post = match (&attrs.children.value, &attrs.children.element) {
+            (ChildValue::Blank, None) if post != Post::Sign => Post::None,
+            _ => post,
+        };
         over_math::plan_one_input(
             ctx,
             &attrs.children,
@@ -685,11 +692,7 @@ pub(crate) mod wrap_number_periodic {
     /// The error of a `<wrapNumberPeriodic>` whose bounds, as the DoenetML
     /// shows them, leave no period (wrapNumberPeriodic.impossible).
     fn impossible(d: &crate::dast::Dast, node: crate::dast::NodeId) -> Option<crate::error::Error> {
-        let (lower, upper) = crate::components::values::clamp_number::written_bounds(d, node)?;
-        (lower >= upper).then(|| crate::error::Error::WrapEmptyRange {
-            lower: crate::program::texts::js_number_text(lower),
-            upper: crate::program::texts::js_number_text(upper),
-        })
+        crate::components::values::clamp_number::no_period(d, node, "wrapNumberPeriodic")
     }
 }
 

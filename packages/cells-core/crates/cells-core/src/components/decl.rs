@@ -107,13 +107,11 @@ pub struct ComponentDef {
     /// children contributes its entries; None for a record it cannot
     /// count.
     pub(crate) static_count: Option<fn(&crate::compile::api::Record) -> Option<usize>>,
-    /// An element of a table-planned type ([`Planner::Props`]) whose
-    /// written attributes can't work together, which it refuses before it
-    /// is planned, boxed (DIAGNOSTICS-1.2): a `<clampNumber>` whose bounds,
-    /// as the DoenetML shows them, are the wrong way round. Given the
-    /// document and the element's node; None where it can be made.
-    ///
-    /// [`Planner::Props`]: crate::compile::api::Planner::Props
+    /// An element whose written attributes can't work together, which it
+    /// refuses before it is planned, boxed (DIAGNOSTICS-1.2): a
+    /// `<clampNumber>` whose bounds, as the DoenetML shows them, are the
+    /// wrong way round. Given the document and the element's node; None
+    /// where it can be made.
     pub(crate) refuses:
         Option<fn(&crate::dast::Dast, crate::dast::NodeId) -> Option<crate::error::Error>>,
     /// How many entries a static sequence counted from an attribute has

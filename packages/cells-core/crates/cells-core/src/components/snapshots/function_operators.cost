@@ -5,8 +5,8 @@ clamp: of math in x, not a function: cells 18 · essential 0 · constant 18 · i
 clamp: its derivative, where the clamp lets the function through: cells 15 · essential 0 · constant 15 · instrs 0 · components 5
 clamp: a point constrained to it rides its graph: cells 438 · essential 6 · constant 24 · instrs 8 · components 5
 wrap: into [0, 1) by default: cells 17 · essential 0 · constant 17 · instrs 0 · components 5
-wrap: into given bounds, in either order: cells 24 · essential 0 · constant 24 · instrs 0 · components 8
-wrap: equal bounds hold every value there: cells 13 · essential 0 · constant 13 · instrs 0 · components 3
+wrap: into given bounds: cells 21 · essential 0 · constant 21 · instrs 0 · components 6
+bounds that can't work are an error; bounds read from elsewhere are not: cells 17 · essential 0 · constant 17 · instrs 0 · components 11
 it says how its function evaluates: cells 28 · essential 0 · constant 28 · instrs 0 · components 7
 formula, label and applyStyleToLabel read as a function's: cells 439 · essential 6 · constant 29 · instrs 6 · components 6
 its extrema leave out the stretches held at a bound: cells 62 · essential 0 · constant 62 · instrs 0 · components 12
