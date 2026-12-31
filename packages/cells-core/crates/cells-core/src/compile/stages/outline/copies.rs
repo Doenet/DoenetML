@@ -2306,11 +2306,18 @@ impl Outlining<'_> {
         // The copy being made, at the head of the originals cloned so far.
         let root = copied[0].1;
         let path = self.work.clones.maps[&(t, root)].path;
-        let kids = if from == ROOT_SCOPE {
+        let mut kids = if from == ROOT_SCOPE {
             self.outlined(ft).children.clone()
         } else {
             self.outlined(ft).elems[from.index()].children.clone()
         };
+        // One in an iteration or a case shown again holds what is written
+        // inside it already, outlined there and linked: the last of its
+        // original's children (REFERENCES-1.6, #5513).
+        if owner == root && self.work.clones.linked.get(&(t, root)) == Some(&(ft, from)) {
+            let own = self.outlined(t).elems[root.index()].children.len();
+            kids.truncate(kids.len().saturating_sub(own));
+        }
         let mut out = Vec::with_capacity(kids.len());
         for ch in kids {
             // A reference that waits for a copy is made first, and so
@@ -4963,8 +4970,16 @@ impl Outlining<'_> {
                 .then_some((p, Role::Group.ty()));
             }
             let (rt, r) = if through_iteration {
-                match self.rd().ref_target(&self.ar, t, p).ok()? {
-                    (Some(_), Some(at)) => at,
+                match self.rd().ref_target(&self.ar, t, p) {
+                    Ok((Some(_), Some(at))) => at,
+                    // A copy itself, its clones made before this one's
+                    // (#5513).
+                    Err(Error::AwaitsClones { template, elem })
+                        if self.ar.refs[p.index()].steps.last()
+                            == Some(&Step::Elem(ElemId::new(elem))) =>
+                    {
+                        (TemplateId::new(template), ElemId::new(elem))
+                    }
                     _ => return None,
                 }
             } else {

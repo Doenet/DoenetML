@@ -1545,6 +1545,15 @@ impl Outlining<'_> {
         if row.extend.is_some() {
             return Copied::Unknown;
         }
+        // What is written inside an extend comes after what the group it
+        // extends holds (REFERENCES-1.6): no one component (#5513).
+        if row.node != NodeId::NONE
+            && ["extend", "copy", "copyWithState"]
+                .iter()
+                .any(|k| d.attr_peek(row.node, k).is_some())
+        {
+            return Copied::Several;
+        }
         // A group's own `hide` is kept by showing it whole.
         if row.node != NodeId::NONE && d.attr_peek(row.node, "hide").is_some() {
             return Copied::Several;

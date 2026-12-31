@@ -3190,12 +3190,6 @@ doenetML: |
     <section name="s"><p name="a">x</p><repeatForSequence to="1"><p copy="$a">y</p></repeatForSequence><conditionalContent condition="true"><p copy="$a">z</p></conditionalContent></section>
     <section name="e" extend="$s"/><group name="g"><p name="b">x</p><repeat for="1"><p copyWithState="$b">y</p></repeat></group><group extend="$g"/>
 expect: { shows: "x xy xz x xy xz x xy x xy" }
-expectedFailures:
-    cells:
-        ref: "#5033"
-        reason: "the child written in the copy shows twice in the extend"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -3415,14 +3409,6 @@ doenetML: |
     <p name="q"><select name="t"><option><group><group extend="$g"><number>5</number></group></group></option></select></p>
     <p name="r"><repeat name="u" for="1"><group extend="$g"><math>5</math></group></repeat></p><p name="v">$u</p>
 expect: { showsOf: [{ name: p, shows: "1 5|1 5" }, { name: q, shows: 1 5 }, { name: r, shows: 1 5 }, { name: v, shows: 1 5 }] }
-expectedFailures:
-    cells:
-        ref: "#5513"
-        reason: "a reference to the select is refused, and one to the repeat has the child twice"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: v shows'
-            - 'unexpected error cells-uncopyable-type at "$s"'
 ```
 
 ### REFERENCES-1.7: of a child a tag uses only one of, the last written wins
