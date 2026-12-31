@@ -1272,7 +1272,12 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &differentiated: &Differentiated) -> Result<E
     }
     let binds = formula_binds(&attrs);
     let was = ctx.set_formula_binds(Some(binds));
-    let planned = plan_formula(ctx, differentiated);
+    // A function's formula is one value: a list outside brackets in it is
+    // a type mismatch, a blank there (LISTS-1.7, #5208).
+    let planned = match differentiated {
+        Differentiated::No => ctx.reading_one_value(|ctx| plan_formula(ctx, differentiated)),
+        _ => plan_formula(ctx, differentiated),
+    };
     ctx.set_formula_binds(was);
     planned
 }
