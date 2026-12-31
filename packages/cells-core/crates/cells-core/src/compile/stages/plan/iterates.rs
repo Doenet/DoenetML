@@ -755,13 +755,9 @@ impl<'a> Planning<'a> {
             for v in [f64::NEG_INFINITY, f64::INFINITY, 0.0, 0.0] {
                 f.push(constant(&mut wiring, v));
             }
-            let numeric = wiring.hidden(Source::computed(OpSpec::Sym(SymKind::EvalFunction), f));
-            // No number there is a blank (VALUES-1.2).
-            let numeric = wiring.hidden(Source::computed_k(
-                OpSpec::NanTo,
-                numeric,
-                crate::program::MISSING,
-            ));
+            // A blank where the function isn't defined (VALUES-1.2), NaN where a
+            // symbol is left in it (evaluate.symbolic, #5841).
+            let numeric = wiring.hidden(Source::computed(OpSpec::Sym(SymKind::EvalIterate), f));
             let as_math = wiring.hidden(Source::computed(
                 OpSpec::Sym(SymKind::NumberAsMath {
                     writes: false,
