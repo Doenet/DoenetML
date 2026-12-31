@@ -2429,8 +2429,10 @@ impl<'a> Planning<'a> {
 
     /// What copy `e` copies, where that is a clone in this template
     /// (`<number copy="$h.n"/>`, `h` a copied paragraph) and `e` writes
-    /// nothing of its own: the clone.
-    pub(super) fn copied_clone(&self, t: TemplateId, e: ElemId) -> Option<ElemId> {
+    /// nothing of its own: the clone. None for one a module's attribute
+    /// gives content, itself or in what it extends, which its original
+    /// doesn't write.
+    pub(super) fn copied_clone(&mut self, t: TemplateId, e: ElemId) -> Option<ElemId> {
         let own = self.rd.own_row(t, e);
         if !own.copy.unlinked()
             || own.cloned
@@ -2445,7 +2447,9 @@ impl<'a> Planning<'a> {
         (row.node == NodeId::NONE
             && row.cloned
             && row.planned_as == own.planned_as
-            && self.clones.origin(t, r).is_some())
+            && self.clones.origin(t, r).is_some()
+            && self.rd.module_attr(&self.ar, t, r).is_none()
+            && self.given_upstream(t, r).is_none())
         .then_some(r)
     }
 
@@ -3019,6 +3023,8 @@ impl<'a> Planning<'a> {
         }
         let reads_apart = inherited.reads_apart;
         let outer = std::mem::replace(&mut self.ar.written_at, inherited.written);
+        let outer_given = self.given_here;
+        self.given_here = inherited.given.or(outer_given);
         let wiring = plan(&mut PlanCtx::new(
             self,
             t,
@@ -3028,6 +3034,7 @@ impl<'a> Planning<'a> {
             inherited.math,
         ));
         self.ar.written_at = outer;
+        self.given_here = outer_given;
         let mut wiring = wiring?;
         let node = self.rd.own_row(t, e).node;
         if node != NodeId::NONE && !inherited.maps.is_empty() {
@@ -3485,6 +3492,8 @@ impl<'a> Planning<'a> {
         let mut seen = HashSet::from_iter([(t, e)]);
         // Whether a link so far is a copy.
         let mut copied = false;
+        // What a module's attribute gives of what a link so far names.
+        let mut upstream = None;
         let (mut link_t, mut link) = (t, first);
         loop {
             links.push(CopyLink::of(from, link));
@@ -3495,6 +3504,7 @@ impl<'a> Planning<'a> {
                     (rt, re)
                 }
             };
+            let from_link = from;
             from = (rt, re);
             if !seen.insert((rt, re)) {
                 break;
@@ -3506,10 +3516,52 @@ impl<'a> Planning<'a> {
             if record.tag().is_empty() {
                 record = record.tagged_as(&theirs);
             }
+            // What a module's attribute gives of it, where that is planned:
+            // its content, or a reference to it, as read where the link
+            // before is, whose steps alone it is read through.
+            // One that is itself such a component in a module's copy
+            // (`copy="$c.k"`) has the content that copy gives it.
+            let given = match out.content_given {
+                true => None,
+                false => self.given_of_link((rt, re), &paths, &mut upstream),
+            };
+            let mut leaf = None;
+            let mut content = None;
+            if given.is_some() || out.content_given {
+                theirs = (theirs.without(ty, ty.def().value_attributes)).without_content();
+            }
+            if let Some((g, paths)) = &given {
+                out.content_given = true;
+                if g.pasted {
+                    let mut given =
+                        (self.parsed.record(g.clone.0, g.clone.1)).map_err(|_| boxed(self))?;
+                    for &path in paths.iter().rev() {
+                        (given, _) = self.rd.rebase_record(&mut self.ar, path, given);
+                    }
+                    content = Some(given);
+                    out.given = Some(*g);
+                    if !paths.is_empty() {
+                        let at = WrittenAt {
+                            t: g.clone.0,
+                            scope: self.rd.module_attr_scope(&self.ar, g.clone.0, g.clone.1),
+                            paths: paths.as_slice().into(),
+                        };
+                        let d = self.rd.dast;
+                        out.written.extend(
+                            (d.attr_children(g.attr).iter())
+                                .filter(|&&n| d.kind(n) == NodeKind::Macro)
+                                .map(|&n| (n, at.clone())),
+                        );
+                    }
+                } else {
+                    leaf = self.rd.own_row(from_link.0, from_link.1).extend;
+                }
+            }
             // A list made from a property holds its entries, then its own.
             let row = self.rd.own_row(rt, re);
             copied |= row.copy.unlinked();
-            if row.component_type.lists_entries()
+            if out.content_given {
+            } else if row.component_type.lists_entries()
                 && row.component_type.def().children.kind == ChildrenKind::List
                 && let Some(q) = row
                     .extend
@@ -3557,6 +3609,17 @@ impl<'a> Planning<'a> {
                 };
                 out.lost.content |= lost.content;
                 out.lost.members |= lost.members;
+            }
+            if let Some(q) = leaf {
+                let node = self.ar.refs[q.index()].node;
+                theirs = match whole_value(ty, &theirs, q) {
+                    Some((i, value)) => theirs.given_attr(i, value),
+                    None if wants_math => theirs,
+                    None => (theirs.given_child_reference(q, node, ty.def().children.kind))
+                        .ok_or_else(|| boxed(self))?,
+                };
+            } else if let Some(content) = content {
+                theirs = content.replacing_over(&theirs);
             }
             // Content of its own replaces its coordinates, however they
             // are written (COPIES-1.5).
@@ -3661,6 +3724,24 @@ impl<'a> Planning<'a> {
             if wants_math && out.math.is_none() {
                 let own_text = row.node != NodeId::NONE && self.writes_content(row.node);
                 let math = match (own_text, next, row.extend) {
+                    // What the module's attribute gives: read as a value, or
+                    // its text, read where the attribute is.
+                    _ if let Some(q) = leaf => {
+                        let id = self.ar.arena.push(Expr::Cell(q));
+                        self.ar.sym_text.insert(id, SymText::Leaf(q));
+                        Some(ParsedMath::Expr(id))
+                    }
+                    _ if let Some((g, paths)) = &given => {
+                        match self.parsed.math(g.clone.0, g.clone.1) {
+                            Some(Ok(math)) => {
+                                Some(paths.iter().rev().fold(math.clone(), |math, &path| {
+                                    self.rd.rebase_math(&mut self.ar, path, math)
+                                }))
+                            }
+                            Some(Err(error)) => return Err(error.clone()),
+                            None => return Err(boxed(self)),
+                        }
+                    }
                     // The link's text, or its blank one when it extends
                     // nothing.
                     (true, ..) | (false, None, None) => match self.parsed.math(rt, re) {
@@ -3687,6 +3768,9 @@ impl<'a> Planning<'a> {
                     (false, Some(_), _) => None,
                 };
                 out.math = math.map(|mut math| {
+                    if given.is_some() {
+                        return math;
+                    }
                     for (k, l) in links.iter().enumerate().rev() {
                         math = match (self.link_map(&links, k), l.path) {
                             (Some(map), _) => {
@@ -3832,6 +3916,43 @@ impl Planning<'_> {
         }
     }
 
+    /// The content a module's attribute gives in place of what link `at` of
+    /// a chain of extends, reached through `paths`, writes: of what the
+    /// element being planned names (`given_here`), of the link itself, or
+    /// of what a clone before it in the chain names (`upstream`). And the
+    /// paths to where that content is.
+    fn given_of_link(
+        &mut self,
+        at: (TemplateId, ElemId),
+        paths: &[RefId],
+        upstream: &mut Option<(super::GivenHere, Vec<RefId>)>,
+    ) -> Option<(super::GivenHere, Vec<RefId>)> {
+        let given = (self.given_here)
+            .filter(|g| g.declared == at)
+            .or_else(|| self.given_itself(at.0, at.1))
+            .map(|g| (g, paths.to_vec()))
+            .or_else(|| upstream.clone().filter(|(g, _)| g.declared == at));
+        if given.is_none() && upstream.is_none() && self.rd.own_row(at.0, at.1).cloned {
+            *upstream = (self.given_upstream(at.0, at.1)).map(|g| {
+                let g = super::GivenHere { pasted: true, ..g };
+                (g, paths.to_vec())
+            });
+        }
+        given
+    }
+
+    /// The content a module's attribute gives `(t, e)` itself, a component
+    /// of a copy of the module.
+    fn given_itself(&self, t: TemplateId, e: ElemId) -> Option<super::GivenHere> {
+        let (_, attr) = self.rd.module_attr(&self.ar, t, e)?;
+        Some(super::GivenHere {
+            declared: (t, e),
+            clone: (t, e),
+            attr,
+            pasted: true,
+        })
+    }
+
     /// The map of the unlinked copy that made `(t, e)`, itself one or in
     /// one: what is written on its source and names what was copied with
     /// it names the copy's (COPIES-1.4).
@@ -3882,6 +4003,7 @@ impl Planning<'_> {
     ) -> Option<Vec<AttrSite>> {
         let (ty, copy) = (self.rd.own_row(t, e).planned_as, self.rd.own_row(t, e).copy);
         let mut sites = vec![self.own_site(t, e)];
+        let mut upstream = None;
         let first = self.copied_referent(t, copy, p)?;
         let mut paths: Vec<RefId> = Vec::new();
         let mut links = Vec::new();
@@ -3902,6 +4024,14 @@ impl Planning<'_> {
                 break;
             }
             let row = self.rd.referent_row(rt, re);
+            // The content a module's attribute gives of it comes first.
+            let given = self.given_of_link((rt, re), &paths, &mut upstream);
+            if let Some((g, paths)) = given {
+                sites.push(AttrSite {
+                    paths,
+                    ..self.own_site(g.clone.0, g.clone.1)
+                });
+            }
             // A clone writes nothing: what it was cloned from does.
             if row.node != NodeId::NONE {
                 sites.push(AttrSite {
@@ -4009,6 +4139,12 @@ pub(super) struct Inherited {
     /// The references whose values a copy holds, of properties the lists it
     /// copies extend.
     held: Vec<NodeId>,
+    /// Whether a link so far has the content a module's attribute gives:
+    /// what the links after it write as content is not taken.
+    content_given: bool,
+    /// The attribute whose nodes are that content, where it is taken as
+    /// written.
+    given: Option<super::GivenHere>,
 }
 
 /// The attributes that say what an input starts from.

@@ -796,6 +796,13 @@ impl Planning<'_> {
         {
             remap.graph = Some((from, to));
         }
+        // What a module's attribute gives names what it names where the
+        // attribute is written, in the clone's template.
+        if let Some(g) = self.given_here.filter(|g| g.pasted) {
+            for &n in self.rd.dast.attr_children(g.attr) {
+                super::ctx::nodes_under(self.rd.dast, n, &mut remap.own);
+            }
+        }
         // `w` and what is under it: the rows `w`'s planning may write.
         let mut under = vec![w];
         let mut i = 0;
@@ -905,7 +912,9 @@ impl Planning<'_> {
             if plan.extend.is_none() {
                 plan.extend = self.rd.own_row(t, to).extend;
             }
-            if self.rd.own_row(t, to).copy == CopyKind::CopyWithState {
+            if self.rd.own_row(t, to).copy == CopyKind::CopyWithState
+                && !self.given_here.is_some_and(|g| g.pasted)
+            {
                 self.seed_from_source(t, to, &mut plan);
             }
             self.tables[t.index()].plans[to.index()] = plan;

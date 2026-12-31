@@ -130,6 +130,11 @@ impl<'a> PlanCtx<'_, 'a> {
             return b.scope;
         }
         let d = self.p.rd.dast;
+        if let Some(g) = (self.p.given_here).filter(|g| g.pasted && g.clone.0 == self.t)
+            && d.attr_children(g.attr).contains(&first)
+        {
+            return (self.p.rd).module_attr_scope(&self.p.ar, g.clone.0, g.clone.1);
+        }
         match self.p.rd.module_attr(&self.p.ar, self.t, self.e) {
             Some((_, a)) if d.attr_children(a).contains(&first) => {
                 self.p.rd.module_attr_scope(&self.p.ar, self.t, self.e)

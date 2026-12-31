@@ -320,8 +320,18 @@ impl Planning<'_> {
         } else {
             node
         };
+        // What it holds, and where that is read: what a module's attribute
+        // gives in place of what is written in it (ADR 0117).
+        let content = match self.rd.module_attr(&self.ar, t, e) {
+            Some((_, a)) => (
+                d.attr_children(a),
+                self.rd.module_attr_scope(&self.ar, t, e),
+            ),
+            None if node == NodeId::NONE => return Ok(()),
+            None => (d.children(node), scope),
+        };
         if node == NodeId::NONE {
-            return Ok(());
+            return self.plan_given_display(t, e, content);
         }
         if let Some(whole) = self.extends_by_index(t, e) {
             let holds = crate::components::HOLD_PROPS;
@@ -377,7 +387,7 @@ impl Planning<'_> {
             && !for_entries
             && self.tables[t.index()].plans[e.index()].settings().is_none()
             && let Some((owner, entry)) =
-                self.sole_entry_owner(t, scope, node, shows_one_value(component_type))?
+                self.sole_entry_owner(t, content.1, content.0, shows_one_value(component_type))?
         {
             let plan = &mut self.tables[t.index()].plans[e.index()];
             plan.set_settings(Some(SettingsOf { from: owner, entry }));
@@ -443,7 +453,8 @@ impl Planning<'_> {
                 } else if !coupled
                     && !component_type.def().flags.shows_rounded_digits
                     && !component_type.def().flags.own_display_settings
-                    && let Some(source) = self.sole_child_setting(t, e, scope, node, def.name)?
+                    && let Some(source) =
+                        self.sole_child_setting(t, e, content.1, content.0, def.name)?
                 {
                     self.tables[t.index()].plans[e.index()].props[pi] = source;
                 } else if !coupled
@@ -650,13 +661,13 @@ impl Planning<'_> {
         &mut self,
         t: TemplateId,
         scope: ElemId,
-        node: NodeId,
+        nodes: &[NodeId],
         shows_one: bool,
     ) -> Result<Option<(RefId, Option<RefId>)>> {
         // One planned through a choice's names to find no owner would have
         // them built, though nothing reads it.
         let n = self.ar.refs.len();
-        let owner = self.entry_owner(t, scope, node, shows_one)?;
+        let owner = self.entry_owner(t, scope, nodes, shows_one)?;
         let named = |plan: &RefPlan| plan.steps.iter().any(|s| matches!(s, Step::Iface(..)));
         if owner.is_none() && self.ar.refs[n..].iter().any(named) {
             self.ar.truncate_refs(n);
@@ -669,12 +680,12 @@ impl Planning<'_> {
         &mut self,
         t: TemplateId,
         scope: ElemId,
-        node: NodeId,
+        nodes: &[NodeId],
         shows_one: bool,
     ) -> Result<Option<(RefId, Option<RefId>)>> {
         let d = self.rd.dast;
         let mut sole = None;
-        for &n in d.children(node) {
+        for &n in nodes {
             match d.kind(n) {
                 NodeKind::Text if d.str(n).trim().is_empty() => {}
                 NodeKind::Macro if sole.is_none() => sole = Some(n),
@@ -1582,17 +1593,70 @@ impl Planning<'_> {
         }
     }
 
+    /// The display settings of clone `e`, a component of a module's copy
+    /// whose content that copy's attribute gives, `content` and the scope it
+    /// is read in: those of what is the whole attribute (`k="$n"`), as of
+    /// one written in it (VALUES-2.1), where the component as the module
+    /// declares it, or what that extends, writes none.
+    fn plan_given_display(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        (nodes, scope): (&[NodeId], ElemId),
+    ) -> Result<()> {
+        let ty = self.rd.own_row(t, e).component_type;
+        if ty.def().flags.shows_rounded_digits
+            || ty.def().flags.own_display_settings
+            || (ty.prop_index("displayDigits")).is_none_or(|pi| ty.prop_defs()[pi].unnamed)
+        {
+            return Ok(());
+        }
+        let Some(p) = self.rd.own_row(t, e).extend else {
+            return Ok(());
+        };
+        let sites = self.copy_sites(t, e, p).unwrap_or_default();
+        let d = self.rd.dast;
+        let writes = |name: &str| super::copies::site_attr(d, &sites, name).is_some();
+        if self.tables[t.index()].plans[e.index()].settings().is_none()
+            && let Some((from, entry)) =
+                self.sole_entry_owner(t, scope, nodes, shows_one_value(ty))?
+        {
+            let plan = &mut self.tables[t.index()].plans[e.index()];
+            plan.set_settings(Some(SettingsOf { from, entry }));
+        }
+        for (pi, def) in ty.prop_defs().iter().enumerate() {
+            if def.from != PropFrom::Display
+                || !crate::document::DISPLAY_SETTINGS.contains(&def.name)
+                || !(self.tables[t.index()].plans[e.index()].props.get(pi)).is_some_and(is_absent)
+                || writes(def.name)
+                || match def.name {
+                    "displayDigits" => writes("displayDecimals"),
+                    "displayDecimals" => writes("displayDigits"),
+                    _ => false,
+                }
+            {
+                continue;
+            }
+            if let Some(source) = self.sole_child_setting(t, e, scope, nodes, def.name)? {
+                self.tables[t.index()].plans[e.index()].props[pi] = source;
+            }
+        }
+        Ok(())
+    }
+
+    /// Setting `name` of what is the whole content of element `e`, `nodes`
+    /// read in `scope`, when that is one reference or one element.
     fn sole_child_setting(
         &mut self,
         t: TemplateId,
         e: ElemId,
         scope: ElemId,
-        node: NodeId,
+        nodes: &[NodeId],
         name: &'static str,
     ) -> Result<Option<Source>> {
         let d = self.rd.dast;
         let mut sole = None;
-        for &n in d.children(node) {
+        for &n in nodes {
             match d.kind(n) {
                 NodeKind::Text if d.str(n).trim().is_empty() => {}
                 NodeKind::Macro | NodeKind::Element if sole.is_none() => sole = Some(n),
