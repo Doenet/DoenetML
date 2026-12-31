@@ -5176,6 +5176,14 @@ impl<'a> PlanCtx<'_, 'a> {
             .is_some_and(|n| self.p.rd.attr_flag(n, name))
     }
 
+    /// The nodes of attribute `name` as the element's parent writes it.
+    pub(crate) fn parent_attr_nodes(&self, name: &str) -> Option<Vec<NodeId>> {
+        let (_, _, row) = self.p.rd.enclosing_row(self.t, self.e)?;
+        let d = self.p.rd.dast;
+        let node = Some(row.node).filter(|&n| n != NodeId::NONE)?;
+        Some(d.attr_children(d.attr(node, name)?).to_vec())
+    }
+
     /// Whether an element above the element, in its template or around
     /// it, is of a type `which` accepts: where it sits as written, no
     /// dependency (a `<cell>` in a `<spreadsheet>`, ADR 0134).
@@ -12342,7 +12350,7 @@ impl Planning<'_> {
         t: TemplateId,
         e: ElemId,
         hand_graded: bool,
-        wiring: Option<&mut ElemWiring>,
+        mut wiring: Option<&mut ElemWiring>,
     ) -> Source {
         let d = self.rd.dast;
         let node = self.rd.own_row(t, e).node;
@@ -12361,7 +12369,7 @@ impl Planning<'_> {
                 return Source::reference(p);
             }
             let nodes = d.attr(node, "submitLabel").map(|a| d.attr_children(a));
-            if let (Some(wiring), Some(nodes)) = (wiring, nodes)
+            if let (Some(wiring), Some(nodes)) = (wiring.as_deref_mut(), nodes)
                 && let Ok(port) = self.plan_text_of(t, e, scope, wiring, nodes, true)
             {
                 return Source::own(port);
@@ -12396,6 +12404,38 @@ impl Planning<'_> {
             let own = (node != NodeId::NONE)
                 .then(|| d.attr_peek(node, "showCorrectness"))
                 .flatten();
+            // Decided by a reference, its own or that of what is around
+            // it: the label follows it, as `showCorrectness` does.
+            let decides = match own {
+                Some(a) => Some(a),
+                None if hand_graded => None,
+                None => self
+                    .nearest_setting(t, e, "showCorrectness")
+                    .and_then(|node| d.attr_peek(node, "showCorrectness")),
+            };
+            let port = (self.rd.own_row(t, e).component_type)
+                .prop_index("showCorrectness")
+                .map(Port::table);
+            if decides.is_some_and(|a| self.rd.attr_text(a).is_none())
+                && self.host.show_correctness
+                && let (Some(wiring), Some(port)) = (wiring, port)
+            {
+                let [hidden, shown] = [
+                    ("answer-submit-label-no-correctness", "Submit Response"),
+                    ("answer-submit-label", "Check Work"),
+                ]
+                .map(|(id, english)| {
+                    let word = self.host.words.get(id).unwrap_or(english).to_string();
+                    let id = self.ar.intern_literal(d, &word);
+                    wiring.hidden(Source::Leaf(Leaf::GivenText(Some(id))))
+                });
+                let one = wiring.hidden(Source::constant(1.0));
+                let pick = wiring.hidden(Source::computed(OpSpec::Add, vec![one, port]));
+                return Source::vector(
+                    crate::program::VecOp::Choose { n: 2 },
+                    vec![pick, hidden, shown],
+                );
+            }
             let shown = match own {
                 Some(_) => self.rd.attr_flag(node, "showCorrectness"),
                 None if hand_graded => false,

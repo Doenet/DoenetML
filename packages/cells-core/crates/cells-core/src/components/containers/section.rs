@@ -629,8 +629,7 @@ pub(super) fn section_number(
 /// A section's title as the current core's `title` reads it: its last
 /// `<title>` child's text, else its automatic title, `word` and its number
 /// as its heading flags ask ("Section 2.1"), in English. A title child
-/// that holds more than literal text, or a flag given by a reference,
-/// makes no text here (the missing value), which ADR 0058 leaves open.
+/// that holds more than literal text has its text joined in the tick.
 fn title(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, attrs: &Attrs, word: &str) -> Source {
     let at = Props::PORTS;
     let text =
@@ -647,41 +646,135 @@ fn title(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, attrs: &Attrs, word
         }
         None => {}
     }
-    let flags = [
-        attrs.includeAutoName,
-        attrs.includeAutoNumber,
-        attrs.includeAutoNameIfNoTitle,
-        attrs.includeAutoNumberIfNoTitle,
-        attrs.noAutoTitle,
-    ];
-    if flags.contains(&Some(None)) {
-        return Source::absent();
-    }
-    let flag = |f: Option<Option<bool>>, default: bool| f.flatten().unwrap_or(default);
-    let no_auto = flag(attrs.noAutoTitle, false);
-    let with_name = (flag(attrs.includeAutoName, false)
-        || (flag(attrs.includeAutoNameIfNoTitle, true) && !no_auto))
-        && !word.is_empty();
-    let with_number = flag(attrs.includeAutoNumber, false)
-        || (flag(attrs.includeAutoNumberIfNoTitle, true) && !no_auto);
-    // In another language the host's template orders and punctuates the
-    // name and the number (`section-title-prefix`, `crate::words`).
-    let parts = match (with_name, with_number) {
-        (false, false) => None,
-        (true, false) => Some("section-title-prefix[name]"),
-        (false, true) => Some("section-title-prefix[number]"),
-        (true, true) => Some("section-title-prefix[name-number]"),
+    auto_title(
+        ctx,
+        wiring,
+        word,
+        [
+            (attrs.includeAutoName, at.includeAutoName, false),
+            (
+                attrs.includeAutoNameIfNoTitle,
+                at.includeAutoNameIfNoTitle,
+                true,
+            ),
+            (attrs.noAutoTitle, at.noAutoTitle, false),
+        ],
+        Some((
+            at.sectionNumber,
+            [
+                (attrs.includeAutoNumber, at.includeAutoNumber, false),
+                (
+                    attrs.includeAutoNumberIfNoTitle,
+                    at.includeAutoNumberIfNoTitle,
+                    true,
+                ),
+            ],
+        )),
+    )
+}
+
+/// A flag of a division's automatic title: as written (`LiteralFlag`), the
+/// port that holds what it is as the document runs, and its default.
+pub(super) type TitleFlag = (Option<Option<bool>>, Port, bool);
+
+/// The automatic title of an untitled division: `word`, unless it is empty
+/// or its flags `names` (`includeAutoName`, `includeAutoNameIfNoTitle`,
+/// `noAutoTitle`) leave it out, and its `number`, where it takes one, by
+/// its own two flags and `noAutoTitle`, in the order and with the
+/// punctuation of the document's language (`section-title-prefix`,
+/// `crate::words`). One a flag written with a reference decides is
+/// followed (ATTRIBUTES-1.2).
+pub(super) fn auto_title(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    word: &str,
+    names: [TitleFlag; 3],
+    number: Option<(Port, [TitleFlag; 2])>,
+) -> Source {
+    let written = |(written, port, default): TitleFlag| match written {
+        None => Arg::Const(f64::from(default)),
+        Some(Some(on)) => Arg::Const(f64::from(on)),
+        Some(None) => Arg::Own(port),
     };
-    if let Some(template) = parts.and_then(|id| ctx.host_word(id)) {
-        return from_template(ctx, wiring, &template, word, at.sectionNumber);
+    // Whether a word shows: told to, or by default, unless `off`.
+    let shows = |wiring: &mut ElemWiring, told: Arg, by_default: Arg, off: Arg| {
+        if let (Arg::Const(told), Arg::Const(by_default), Arg::Const(off)) = (told, by_default, off)
+        {
+            return Arg::Const(f64::from(told == 1.0 || by_default == 1.0 && off == 0.0));
+        }
+        let on = wiring.hidden(Source::op(OpSpec::Not, vec![off]));
+        let by_default = wiring.hidden(Source::op(OpSpec::Mul, vec![by_default, Arg::Own(on)]));
+        Arg::Own(wiring.hidden(Source::op(OpSpec::Max, vec![told, Arg::Own(by_default)])))
+    };
+    let [told, by_default, off] = names.map(written);
+    let named = match word {
+        "" => Arg::Const(0.0),
+        _ => shows(wiring, told, by_default, off),
+    };
+    let numbered = match number {
+        Some((_, flags)) => {
+            let [told, by_default] = flags.map(written);
+            shows(wiring, told, by_default, off)
+        }
+        None => Arg::Const(0.0),
+    };
+    let port = number.map(|(port, _)| port);
+    // One that takes no number (a proof) is called by its word alone.
+    let templated = number.is_some();
+    if let (Arg::Const(named), Arg::Const(numbered)) = (named, numbered) {
+        return titled(
+            ctx,
+            wiring,
+            (word, templated),
+            named == 1.0,
+            port.filter(|_| numbered == 1.0),
+        );
     }
-    match (with_name, with_number) {
-        (false, false) => text(ctx, ""),
-        (true, false) => text(ctx, word),
-        (false, true) => Source::own(at.sectionNumber),
-        (true, true) => {
+    // Of the four titles, by place: 1, one more where named, two more
+    // where numbered.
+    let place = wiring.hidden(Source::op(OpSpec::Add, vec![Arg::Const(1.0), named]));
+    let twice = wiring.hidden(Source::op(OpSpec::Add, vec![numbered, numbered]));
+    let place = Source::op(OpSpec::Add, vec![Arg::Own(place), Arg::Own(twice)]);
+    let mut args = vec![wiring.hidden(place)];
+    for (named, numbered) in [(false, false), (true, false), (false, true), (true, true)] {
+        let title = titled(
+            ctx,
+            wiring,
+            (word, templated),
+            named,
+            port.filter(|_| numbered),
+        );
+        args.push(wiring.hidden(title));
+    }
+    Source::vector(VecOp::Choose { n: 4 }, args)
+}
+
+/// An automatic title of `word`, where `named`, and `number`, as the host's
+/// template puts them where it is `templated`.
+fn titled(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    (word, templated): (&str, bool),
+    named: bool,
+    number: Option<Port>,
+) -> Source {
+    let text =
+        |ctx: &mut PlanCtx<'_, '_>, s: &str| Source::Leaf(Leaf::GivenText(Some(ctx.intern(s))));
+    let (id, port) = match (named, number) {
+        (false, None) => return text(ctx, ""),
+        (true, None) => ("section-title-prefix[name]", Props::PORTS.sectionNumber),
+        (false, Some(port)) => ("section-title-prefix[number]", port),
+        (true, Some(port)) => ("section-title-prefix[name-number]", port),
+    };
+    if let Some(template) = ctx.host_word(id).filter(|_| templated) {
+        return from_template(ctx, wiring, &template, word, port);
+    }
+    match (named, number) {
+        (_, None) => text(ctx, word),
+        (false, Some(port)) => Source::own(port),
+        (true, Some(port)) => {
             let word = wiring.hidden(text(ctx, word));
-            Source::computed(join_with(2, Sep::Space), vec![word, at.sectionNumber])
+            Source::computed(join_with(2, Sep::Space), vec![word, port])
         }
     }
 }

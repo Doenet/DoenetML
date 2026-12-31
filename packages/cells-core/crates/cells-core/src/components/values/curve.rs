@@ -283,6 +283,49 @@ fn live_inputs(
     )
 }
 
+/// How many intervals `domain` writes, as a function whose count a value
+/// gives reads them ([`live_domains`]); one where it writes none.
+fn intervals_written(
+    ctx: &mut PlanCtx<'_, '_>,
+    domain: Option<&[crate::dast::NodeId]>,
+) -> Result<usize> {
+    let intervals = match domain {
+        Some(nodes) => ctx.intervals(nodes)?,
+        None => None,
+    };
+    let count = intervals.map_or(1, |v| v.len());
+    Ok(match count {
+        1..=LIVE_INPUTS_MOST => count,
+        _ => 1,
+    })
+}
+
+/// The `domain` of a function whose `count` a value gives (its
+/// `numInputs`): an interval for each input it takes, those of `ports`,
+/// four a variable, and the whole line for any past them.
+fn live_domain(wiring: &mut ElemWiring, count: Port, ports: &[Port]) -> Wire {
+    let whole = whole_line().map(|w| wiring.hidden_wire(w));
+    let mut args = vec![count];
+    for j in 1..=LIVE_INPUTS_MOST {
+        // One interval is a function of one variable's alone.
+        let own = if ports.len() == 4 && j > 1 {
+            &[]
+        } else {
+            ports
+        };
+        let of = (own.chunks(4).chain(std::iter::repeat(&whole[..])))
+            .take(j)
+            .flatten()
+            .copied()
+            .collect();
+        args.push(wiring.hidden_wire(domain_of(of)));
+    }
+    let choose = OpSpec::Vec(crate::program::VecOp::Choose {
+        n: LIVE_INPUTS_MOST as u8,
+    });
+    Wire::from(Source::computed(choose, args))
+}
+
 /// How many variables the math `list` holds: a list's or a tuple's entries,
 /// one for any other (#5835).
 fn variables_held(wiring: &mut ElemWiring, list: Wire) -> Wire {
@@ -1798,7 +1841,13 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
             .ok()
             .map(crate::program::js_round)
             .filter(|n| (1.0..=LIVE_INPUTS_MOST as f64).contains(n))
-            .map_or(written.len().max(1), |n| n as usize),
+            // Not known, at as many as it writes intervals of its domain.
+            .map_or(
+                written
+                    .len()
+                    .max(intervals_written(ctx, attrs.domain.as_deref())?),
+                |n| n as usize,
+            ),
         None if of_formula && written.is_empty() && !deriv.is_empty() => {
             num_inputs(ctx, &attrs, distinct(&deriv).len())?
         }
@@ -2000,6 +2049,10 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
             ev.num_inputs = variables_held(&mut wiring, list);
         }
         wiring.set_sequence("variables", vars.iter().map(|v| v.wire.clone()).collect());
+        let domain = match live_port.filter(|_| ctx.reads_prop("domain")) {
+            Some(_) => live_domain(&mut wiring, at.numInputs, &all),
+            None => domain_of(all.clone()),
+        };
         wiring.set_planned(Planned {
             expr,
             variable: vars.remove(0).wire,
@@ -2043,7 +2096,7 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
             numOutputs: ev.num_outputs,
             variablesExpr: variables,
             multiExpr: Wire::own(at.expr),
-            domain: domain_of(all.clone()),
+            domain,
             domainsExpr: domains_expr(all),
         });
         return Ok(wiring);
@@ -2225,6 +2278,16 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
     let [knots, coefficients] = spline;
     wiring.set_sequence("variables", vec![Wire::own(at.variable)]);
     let mut single_variables = Wire::own(at.variable);
+    let own_domain = [
+        at.domainMin,
+        at.domainMax,
+        at.domainMinClosed,
+        at.domainMaxClosed,
+    ];
+    let domain = match live.is_some() && ctx.reads_prop("domain") {
+        true => live_domain(&mut wiring, at.numInputs, &own_domain),
+        false => domain_of(own_domain.to_vec()),
+    };
     if let (Some(count), Some(written)) = (live, live_written) {
         let count = wiring.hidden(count);
         let (num, vars) = live_inputs(ctx, &mut wiring, count, written);
@@ -2274,12 +2337,7 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         numOutputs: ev.num_outputs,
         variablesExpr: single_variables,
         multiExpr: Wire::absent(),
-        domain: domain_of(vec![
-            at.domainMin,
-            at.domainMax,
-            at.domainMinClosed,
-            at.domainMaxClosed,
-        ]),
+        domain,
         domainsExpr: Wire::absent(),
     });
     Ok(wiring)

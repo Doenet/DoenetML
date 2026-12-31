@@ -306,7 +306,7 @@ fn display_input_or_row(doc: &Document, k: CompIdx) -> bool {
 /// Whether number `c` is typeset as a math (`renderAsMath`): its prop,
 /// where something reads it and so it has a cell, else the attribute
 /// written on it, or on what it was made from (`$n` is typeset as `n`
-/// is), a flag written bare or `true`.
+/// is), a flag written bare or `true`, or a reference that is.
 fn renders_as_math(r: &mut Reader<'_>, c: CompIdx) -> bool {
     if prop_cell(r.doc, c, "renderAsMath").is_some() {
         return r.bool(c, "renderAsMath");
@@ -314,7 +314,7 @@ fn renders_as_math(r: &mut Reader<'_>, c: CompIdx) -> bool {
     let mut k = Some(c);
     for _ in 0..32 {
         let Some(at) = k else { break };
-        if let Some(text) = r.doc.attr_text(at, "renderAsMath") {
+        if let Some(text) = r.doc.setting_written(at, "renderAsMath") {
             let text = text.trim();
             return text.is_empty() || text.eq_ignore_ascii_case("true");
         }

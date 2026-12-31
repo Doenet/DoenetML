@@ -1688,6 +1688,15 @@ impl<'a> Planning<'a> {
         // last submitted is not blank: a math, an expression; a text, one
         // not all white space; anything else, a submit (ADR 0098).
         let hand = self.rd.hand_graded(el)?;
+        // Read when the document loads (ANSWERS, `handGraded`): a
+        // reference is an error at it, and it is read as not written.
+        if d.attr(el, "handGraded")
+            .is_some_and(|a| self.rd.attr_text(a).is_none())
+        {
+            let attr = "handGraded".into();
+            self.ar
+                .error_at(el, &Error::AttributeWrittenAsReference { attr });
+        }
         // Its responses, read from it, show the digits it asks (#2991):
         // read where the document shows them (`Document::display_settings`).
         self.rd.dast.attr(el, "displayDigitsForResponses");
@@ -6052,9 +6061,19 @@ impl<'a> Planning<'a> {
         let value = Source::Leaf(Leaf::GivenText(Some(empty)));
         // An expanded answer's input is expanded (textInput.expanded), at
         // the default sizes.
-        use crate::components::inputs::text_input::{Sizes, default_size, wiring_of};
+        use crate::components::inputs::text_input::{
+            Sizes, default_size, follow_expanded, wiring_of,
+        };
         let node = self.rd.own_row(t, e).written();
-        let expanded = node != NodeId::NONE && self.rd.attr_flag(node, "expanded");
+        let written = (node != NodeId::NONE)
+            .then(|| self.rd.dast.attr(node, "expanded"))
+            .flatten();
+        // Written with a reference, followed.
+        let follows = written
+            .filter(|&a| self.rd.attr_text(a).is_none())
+            .map(|a| self.rd.dast.attr_children(a).to_vec());
+        let expanded =
+            follows.is_some() || written.is_some() && self.rd.attr_flag(node, "expanded");
         let sizes = Sizes {
             expanded,
             width: self
@@ -6064,8 +6083,16 @@ impl<'a> Planning<'a> {
                 .ar
                 .intern_literal(self.rd.dast, default_size("height", expanded)),
         };
-        self.tables[t.index()].plans[ti.index()].props =
-            wiring_of(value.into(), empty, sizes).finish().0;
+        let width = Source::Leaf(Leaf::GivenText(Some(sizes.width)));
+        let mut wiring = wiring_of(value.into(), empty, sizes);
+        if let Some(nodes) = follows {
+            let record = self.parsed.record(t, ti)?;
+            let mut ctx = super::ctx::PlanCtx::new(self, t, ti, record, Vec::new(), None);
+            follow_expanded(&mut ctx, &mut wiring, &nodes, width, None)?;
+            self.store_wiring(t, ti, wiring);
+        } else {
+            self.tables[t.index()].plans[ti.index()].props = wiring.finish().0;
+        }
         self.hold_made_input(t, ti)?;
         Ok(ti)
     }

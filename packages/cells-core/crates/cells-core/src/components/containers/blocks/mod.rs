@@ -326,6 +326,12 @@ pub(crate) mod proof {
             // Whether its heading bar shows its credit rather than its
             // progress.
             completedColorRequiresCredit,
+            completedColor,
+            inProgressColor,
+            notStartedColor,
+            completedColorDarkMode,
+            inProgressColorDarkMode,
+            notStartedColorDarkMode,
             colorAnswersSeparately,
             submitLabel,
             submitLabelNoCorrectness,
@@ -369,7 +375,7 @@ pub(crate) mod proof {
     }
 
     /// Its title, where the document reads it (ADR 0127).
-    fn title(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs) -> Source {
+    fn title(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, attrs: &Attrs) -> Source {
         if !ctx.reads_prop("title") {
             return Source::absent();
         }
@@ -385,27 +391,28 @@ pub(crate) mod proof {
             }
             None => {}
         }
-        let flags = [
-            attrs.includeAutoName,
-            attrs.includeAutoNameIfNoTitle,
-            attrs.noAutoTitle,
-        ];
-        if flags.contains(&Some(None)) {
-            return Source::absent();
-        }
-        let flag = |f: Option<Option<bool>>, default: bool| f.flatten().unwrap_or(default);
-        let with_name = flag(attrs.includeAutoName, false)
-            || (flag(attrs.includeAutoNameIfNoTitle, true) && !flag(attrs.noAutoTitle, false));
-        if !with_name {
-            return text(ctx, "");
-        }
         let word = match attrs.renameTo.as_deref().map(str::trim) {
             Some(name) => name.to_string(),
             None => ctx
                 .host_word("section-name.proof")
                 .unwrap_or_else(|| "Proof".to_string()),
         };
-        text(ctx, &word)
+        let at = Props::PORTS;
+        crate::components::containers::section::auto_title(
+            ctx,
+            wiring,
+            &word,
+            [
+                (attrs.includeAutoName, at.includeAutoName, false),
+                (
+                    attrs.includeAutoNameIfNoTitle,
+                    at.includeAutoNameIfNoTitle,
+                    true,
+                ),
+                (attrs.noAutoTitle, at.noAutoTitle, false),
+            ],
+            None,
+        )
     }
 
     /// Its `collapsible` and its open state, from `startOpen`.
@@ -420,7 +427,7 @@ pub(crate) mod proof {
             attrs,
             at
         );
-        let title = title(ctx, &attrs);
+        let title = title(ctx, &mut wiring, &attrs);
         let section_number = crate::components::containers::section::section_number(
             ctx,
             &mut wiring,

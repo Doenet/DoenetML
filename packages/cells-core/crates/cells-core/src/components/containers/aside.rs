@@ -2,12 +2,10 @@
 //! as the current core numbers it ("Aside 2"; `Sectioning.js`, an aside is a
 //! division numbered with its siblings).
 
-use super::section::join_with;
 use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
 use crate::error::Result;
-use crate::program::texts::Sep;
 
 component! {
     /// `<aside>`: a collapsible block whose `<title>` is the summary,
@@ -78,6 +76,12 @@ component! {
         postponeRendering,
         // Whether its heading bar shows its credit rather than its progress.
         completedColorRequiresCredit,
+        completedColor,
+        inProgressColor,
+        notStartedColor,
+        completedColorDarkMode,
+        inProgressColorDarkMode,
+        notStartedColorDarkMode,
         colorAnswersSeparately,
         submitLabel,
         submitLabelNoCorrectness,
@@ -200,38 +204,29 @@ fn title(
         }
         None => {}
     }
-    // A flag written with a reference decides nothing here: no title.
-    if words.contains(&Some(None)) {
-        return Source::absent();
-    }
     // Its name and its number unless its flags say otherwise, as a
     // section's untitled heading (`includeAutoNameIfNoTitle`, ...).
-    let [name, number_on, name_if, number_if, no_auto] = words;
-    let flag = |f: Option<Option<bool>>, default: bool| f.flatten().unwrap_or(default);
-    let no_auto = flag(no_auto, false);
-    let with_name = flag(name, false) || (flag(name_if, true) && !no_auto);
-    let with_number = flag(number_on, false) || (flag(number_if, true) && !no_auto);
-    let number = at.sectionNumber;
+    let [name, number, name_if, number_if, no_auto] = words;
     let word = ctx
         .host_word("section-name.aside")
         .unwrap_or_else(|| "Aside".to_string());
-    let parts = match (with_name, with_number) {
-        (false, false) => return text(ctx, ""),
-        (true, false) => "section-title-prefix[name]",
-        (false, true) => "section-title-prefix[number]",
-        (true, true) => "section-title-prefix[name-number]",
-    };
-    if let Some(template) = ctx.host_word(parts) {
-        return super::section::from_template(ctx, wiring, &template, &word, number);
-    }
-    match (with_name, with_number) {
-        (true, false) => text(ctx, &word),
-        (false, true) => Source::own(number),
-        _ => {
-            let word = wiring.hidden(text(ctx, &word));
-            Source::computed(join_with(2, Sep::Space), vec![word, number])
-        }
-    }
+    super::section::auto_title(
+        ctx,
+        wiring,
+        &word,
+        [
+            (name, at.includeAutoName, false),
+            (name_if, at.includeAutoNameIfNoTitle, true),
+            (no_auto, at.noAutoTitle, false),
+        ],
+        Some((
+            at.sectionNumber,
+            [
+                (number, at.includeAutoNumber, false),
+                (number_if, at.includeAutoNumberIfNoTitle, true),
+            ],
+        )),
+    )
 }
 
 #[cfg(all(test, feature = "testing"))]
