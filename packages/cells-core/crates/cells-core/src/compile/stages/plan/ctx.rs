@@ -746,6 +746,22 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.rd.group_of_several(&self.p.ar, self.t, p).is_some()
     }
 
+    /// The text of the group reference `p` names, when it holds text alone:
+    /// its content, where a value reads it (REFERENCES-1.3, #5646).
+    pub(crate) fn text_of_group(&self, p: RefId) -> Option<String> {
+        let (gt, ge) = self.p.rd.group_of_text(&self.p.ar, self.t, p)?;
+        let strings = &self.p.rd.dast.strings;
+        let children = &self.p.rd.own_row(gt, ge).children;
+        Some(
+            (children.iter())
+                .filter_map(|c| match c {
+                    Child::Text(s) => Some(strings.get(*s)),
+                    _ => None,
+                })
+                .collect(),
+        )
+    }
+
     /// Reference `p`, when it names a group of several
     /// ([`Self::group_of_several`]), pushed onto `parts` as its content:
     /// its text as written, each element as `show` shows it read through
@@ -757,7 +773,10 @@ impl<'a> PlanCtx<'_, 'a> {
         show: &dyn Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
         parts: &mut Vec<Port>,
     ) -> bool {
-        let Some((gt, ge)) = self.p.rd.group_of_several(&self.p.ar, self.t, p) else {
+        let rd = &self.p.rd;
+        let Some((gt, ge)) = (rd.group_of_several(&self.p.ar, self.t, p))
+            .or_else(|| rd.group_of_text(&self.p.ar, self.t, p))
+        else {
             return false;
         };
         let plan = self.p.ar.refs[p.index()].clone();

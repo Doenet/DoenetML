@@ -4137,13 +4137,13 @@ mod tests {
         // `called_by_an_action`: a component an action calls can change though
         // no graph draws it (#5341).
         // `half_expression`: an operand that is half an expression keeps its
-        // blank, with a warning at it (#5724).
         // blank, with a warning at it (#5724); `warn_of_half_expression`: so
-        // is an entry of a list or a sort (#4704).
         // is an entry of a list or a sort (#4704). `letters_of_domain`: a
         // piece's domain with a letter for an end, which the cases show as
         // written (#5272).
-        const PLAN_CTX_METHODS: usize = 416;
+        // written (#5272). `text_of_group`: a reference to a group of text
+        // alone is that text (#5646).
+        const PLAN_CTX_METHODS: usize = 417;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

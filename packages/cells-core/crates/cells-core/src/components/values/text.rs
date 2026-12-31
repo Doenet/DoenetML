@@ -248,6 +248,11 @@ pub(crate) fn text_of_children(
                 // A group of one that stands in as none: a conditional or a
                 // pick, or one component beside a setup (LISTS-2.4, #5350).
                 None if ctx.through_groups_of_one(p) != p => text_of(ctx, wiring, p).into(),
+                // A group of text alone: that text.
+                None if let Some(text) = ctx.text_of_group(p) => {
+                    let text = one_space_each(&text).unwrap_or(text);
+                    literal(ctx.intern(&text))
+                }
                 // A group of several: its content (PLACEMENT-1.1).
                 None if ctx.group_of_several(p) => ctx
                     .content_joined(children, wiring, text_of)?
