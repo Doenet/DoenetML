@@ -1587,6 +1587,59 @@ expect:
         g: { label: g, passesThrough: [[-2, -8], [2, 8]], style: { lineColor: "#D4042D" } }
 ```
 
+### function.jumps: where its value jumps, a function's curve breaks
+
+**Statement.** Where the value of a function jumps, nothing is drawn between its values on the two sides: the
+curve goes up to the jump at the one value, and on from it at the other. That holds where two pieces of a
+`<piecewiseFunction>` meet and where a formula jumps, as `floor(x/2)` does. Where the pieces leave a gap,
+each is drawn to its end and nothing in the gap. A line across a jump would show values the function
+doesn't have. Whether the end of a piece is marked as in it or not, by a filled or an open circle, is not stated.
+
+```yaml case
+name: the curve of a piecewiseFunction breaks where its pieces meet at different values
+doenetML: |
+    <graph xMin="-1" xMax="10" yMin="-1" yMax="7">
+      <piecewiseFunction name="f"><function domain="[0,3)">2</function><function domain="[3,8]">5</function></piecewiseFunction>
+    </graph>
+expect: { renders: { f: { passesThrough: [[1, 2], [2.99, 2], [2.999, 2], [3.001, 5], [3.01, 5], [6, 5]] } } }
+expectedFailures:
+    cells:
+        ref: "#5921"
+        reason: "a nearly vertical line joins the pieces"
+        fails:
+            - "after the load: renders f: passesThrough"
+```
+
+```yaml case
+name: the curve of a formula breaks where it jumps
+doenetML: |
+    <graph xMin="-1" xMax="10" yMin="-1" yMax="7">
+      <function name="f" domain="[0,9]">floor(x/2)</function>
+    </graph>
+expect: { renders: { f: { passesThrough: [[1, 0], [1.999, 0], [2.001, 1], [5.999, 2], [6.001, 3], [7, 3]] } } }
+expectedFailures:
+    cells:
+        ref: "#5921"
+        reason: "a nearly vertical line joins the steps"
+        fails:
+            - "after the load: renders f: passesThrough"
+```
+
+```yaml case
+name: pieces with a gap between them are each drawn to their end, and nothing in the gap
+doenetML: |
+    <graph xMin="-1" xMax="10" yMin="-1" yMax="7">
+      <piecewiseFunction name="f"><function domain="[0,3]">2</function><function domain="[4,8]">5</function></piecewiseFunction>
+    </graph>
+expect: { renders: { f: { passesThrough: [[1, 2], [2.99, 2], [3.01, null], [3.5, null], [3.99, null], [4.01, 5], [6, 5]] } } }
+expectedFailures:
+    cells:
+        ref: "#5921"
+        reason: "each piece stops at its last sample"
+        fails:
+            - "after the load: renders f: passesThrough"
+```
+
 ### function.text: outside a graph a function is drawn as its formula
 
 **Statement.** Outside a graph a function is drawn as its formula, in the text around it, and so is
