@@ -349,3 +349,30 @@ export function darkModeAxisStrokeAttr(darkMode: boolean): string {
 export function emptyGroup(handle: string): string {
     return `<group at="${escapeXml(handle)}" />`;
 }
+
+/**
+ * A finite number as Python reads a float. PreFigure reads a list of numbers
+ * into a numpy array, which is of whole numbers when each is written as one,
+ * and so is what it takes from there, on which a negative power such as
+ * `x^(-1)` raises rather than giving a number.
+ */
+export function pythonFloat(value: number): string {
+    const text = `${value}`;
+    return /[.eE]/.test(text) ? text : `${text}.0`;
+}
+
+/** A domain as PreFigure reads it, its ends as floats where `asFloats`. */
+export function domainText(
+    { min, max }: { min: number; max: number },
+    asFloats: boolean,
+): string {
+    const end = (value: number) =>
+        Number.isFinite(value)
+            ? asFloats
+                ? pythonFloat(value)
+                : `${value}`
+            : value > 0
+              ? "inf"
+              : "-inf";
+    return `(${end(min)},${end(max)})`;
+}

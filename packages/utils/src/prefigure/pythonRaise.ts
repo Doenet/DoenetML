@@ -1,5 +1,7 @@
 import me from "math-expressions";
 import { oddRootNumerator, resolveAppliedFunctionName } from "./formulaUtils";
+import type { SampledFunction } from "./sections";
+import type { CurveFunctionDefinition } from "./types";
 
 /**
  * Where PreFigure raises while evaluating a formula written by
@@ -606,4 +608,54 @@ export function pythonOutcomes(
             return e.raise;
         }
     };
+}
+
+/**
+ * The values PreFigure comes to for a formula of one variable, called
+ * `fallbackVariableName` where the definition names none.
+ */
+export function pythonValues(
+    { formula, variables }: CurveFunctionDefinition,
+    fallbackVariableName: string,
+): SampledFunction {
+    const variable = Array.isArray(variables) ? variables[0] : undefined;
+    const name =
+        variable === undefined || variable === null
+            ? fallbackVariableName
+            : String(me.fromAst(variable).subscripts_to_strings().tree);
+    const evaluate = compile(formula, [name]);
+    let numeric: ((bindings: Record<string, number>) => unknown) | null = null;
+    return (t) => {
+        try {
+            const { value, kind } = evaluate(t, 0);
+            if (kind !== "unknown") return value;
+            // The real part of what comes of a complex number, or its size.
+            numeric ??= me
+                .fromAst(formula as never)
+                .subscripts_to_strings()
+                .f() as unknown as typeof numeric;
+            return realOrNaN(numeric!({ [name]: t }));
+        } catch (e) {
+            if (e instanceof Raised) return null;
+            throw e;
+        }
+    };
+}
+
+/**
+ * Whether a formula can come to something else at a whole number than at the
+ * same number as a float. PreFigure reads a domain of whole numbers as numpy's,
+ * and evaluates a region or a curve of two functions at its first end as it
+ * is. A whole number to a negative power raises, and one too large for 64 bits
+ * comes out as another number.
+ */
+export function differsAtWholeNumbers(
+    { formula }: CurveFunctionDefinition,
+    ends: number[],
+): boolean {
+    const hasOtherPower = (ast: unknown): boolean =>
+        Array.isArray(ast) &&
+        ((ast[0] === "^" && ![0, 1, 2, 3].includes(ast[2])) ||
+            ast.some(hasOtherPower));
+    return ends.some((end) => Math.abs(end) > 1000) || hasOtherPower(formula);
 }

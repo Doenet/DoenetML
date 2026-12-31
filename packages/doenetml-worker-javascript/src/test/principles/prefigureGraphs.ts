@@ -656,6 +656,18 @@ function objectOf(tag: Tag, drawing: Drawing): PrefigureObject | null {
                         ),
                 };
             }
+            if (kind === "area-between-curves") {
+                // A region in parts, one beside another.
+                const parts = pieces.map((piece) => objectOf(piece, drawing)!);
+                return {
+                    ...parts[0],
+                    covers: (x) =>
+                        parts.reduce<Pair | null>(
+                            (covered, part) => covered ?? part.covers!(x),
+                            null,
+                        ),
+                };
+            }
             if (kind !== "graph" && kind !== "parametric-curve") {
                 throw Error(`a group of <${kind}>s`);
             }

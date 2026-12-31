@@ -6056,21 +6056,6 @@ expect:
         g1: { kind: prefigure, draws: [{ kind: regionBetweenCurves, covers: [[0.25, 0.25, 0.5]] }, { kind: point }] }
         g2: { kind: prefigure, draws: [{ kind: regionBetweenCurves, covers: [[0, 0, 1]] }, { kind: point }] }
         g3: { kind: prefigure, draws: [{ kind: curve, passesThrough: [[2, 4]] }, { kind: curve, passesThrough: [[0, -5]] }] }
-expectedFailures:
-    js:
-        ref: "#5673"
-        reason: "PreFigure stops at the region or the curve"
-        fails:
-            - 'after the load: renders g1: its drawing can''t be read: PreFigure draws nothing from a region on: no value at -1'
-            - 'after the load: renders g2: its drawing can''t be read: PreFigure draws nothing from a region on: no value at 1.000000000000001'
-            - 'after the load: renders g3: its drawing can''t be read: PreFigure draws nothing from a curve on: no value at -10'
-    cells:
-        ref: "#5673"
-        reason: "PreFigure stops at the region or the curve"
-        fails:
-            - 'after the load: renders g1: its drawing can''t be read: PreFigure draws nothing from a region on: no value at -1'
-            - 'after the load: renders g2: its drawing can''t be read: PreFigure draws nothing from a region on: no value at 1.000000000000001'
-            - 'after the load: renders g3: its drawing can''t be read: PreFigure draws nothing from a curve on: no value at -10'
 ```
 
 ```yaml case

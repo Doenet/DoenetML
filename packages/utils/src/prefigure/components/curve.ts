@@ -1,6 +1,6 @@
 import me from "math-expressions";
 import { find_effective_domains_piecewise_children } from "../../components/domain";
-import { emptyGroup, escapeXml, pushWarning } from "../common";
+import { domainText, emptyGroup, escapeXml, pushWarning } from "../common";
 import {
     astToVariableName,
     formulaHasNoValue,
@@ -9,7 +9,13 @@ import {
     type ParsedFormulaDefinition,
 } from "../formulaUtils";
 import { labelMarkup } from "../label";
-import type { ConverterArgs, CurveFunctionDefinition } from "../types";
+import { differsAtWholeNumbers, pythonValues } from "../pythonRaise";
+import { parametricSections, type SampledFunction } from "../sections";
+import type {
+    ConverterArgs,
+    CurveFunctionDefinition,
+    PrefigureStateValues,
+} from "../types";
 
 /** An interval with explicit open/closed endpoint flags. */
 interface IntervalPiece {
@@ -23,6 +29,11 @@ interface IntervalPiece {
 interface ParsedFormulaPiece {
     parsed: ParsedFormulaDefinition;
     interval: IntervalPiece;
+    /** Its values as PreFigure comes to them; none for the polynomials of an
+     * interpolated function or a Bezier curve, which have one everywhere. */
+    values?: SampledFunction;
+    /** Its definition, beside its values. */
+    definition?: CurveFunctionDefinition;
 }
 
 /** Result of parsing a function definition into pieces. */
@@ -797,6 +808,37 @@ function domainFromIntervalPiece(interval: IntervalPiece): string {
 }
 
 /**
+ * The domains to give PreFigure a curve of two functions on: all of
+ * `interval`, or where it would stop at a value they don't have or never
+ * finish (#5673, #5678), the parts it can draw. Null where some of the curve
+ * that is in the graph can't be drawn.
+ */
+function parametricDomains(
+    [x, y]: Pick<ParsedFormulaPiece, "values" | "definition">[],
+    { min, max }: IntervalPiece,
+    { graphBounds, graphDimensions }: PrefigureStateValues,
+): string[] | null {
+    const cut =
+        x.values && y.values && graphBounds && graphDimensions
+            ? parametricSections(
+                  [x.values, y.values],
+                  { min, max },
+                  { bounds: graphBounds, dimensions: graphDimensions },
+              )
+            : null;
+    if (cut && !cut.isWhole) {
+        return null;
+    }
+    const asFloats = [x, y].some(
+        ({ definition }) =>
+            definition && differsAtWholeNumbers(definition, [min, max]),
+    );
+    return (cut?.sections ?? [{ min, max }]).map((section) =>
+        domainText(section, asFloats),
+    );
+}
+
+/**
  * Find the intersection of two intervals, preserving open/closed semantics.
  * When both intervals share an endpoint, that endpoint inherits both openness
  * flags (open if either is open). Otherwise, the endpoint's openness comes
@@ -888,6 +930,8 @@ function parsedFormulaPiecesFromDefinition({
             pieces: [
                 {
                     parsed,
+                    values: pythonValues(definition, fallbackVariableName),
+                    definition,
                     interval: {
                         min: curveBounds.min,
                         max: curveBounds.max,
@@ -1022,7 +1066,7 @@ function parsedFormulaPiecesFromDefinition({
                     hasOpenEndpoints = true;
                 }
                 pieces.push({
-                    parsed: childPiece.parsed,
+                    ...childPiece,
                     interval: overlap,
                 });
             }
@@ -1214,14 +1258,30 @@ function convertFunctionCurve({
     // After validation check, result is guaranteed to be non-null
     const validResult = result as ParsedFormulaPiecesResult;
 
-    const reserveBaseHandle = validResult.pieces.length > 1;
-    const pieces = validResult.pieces.map(({ parsed, interval }, i) =>
+    const isParametric = Boolean(sv.flipFunction);
+    const drawn: { parsed: ParsedFormulaDefinition; domain: string }[] = [];
+    for (const piece of validResult.pieces) {
+        const { parsed, interval } = piece;
+        const domains = isParametric
+            ? parametricDomains([piece, { values: (t) => t }], interval, sv)
+            : [domainFromIntervalPiece(interval)];
+        if (!domains) {
+            return null;
+        }
+        drawn.push(...domains.map((domain) => ({ parsed, domain })));
+    }
+    if (drawn.length === 0) {
+        return emptyGroup(handle);
+    }
+
+    const reserveBaseHandle = drawn.length > 1;
+    const pieces = drawn.map(({ parsed, domain }, i) =>
         emitCurveElement({
             handle: makePieceHandle(handle, i, reserveBaseHandle),
             styleAttrs,
             parsed,
-            domain: domainFromIntervalPiece(interval),
-            isParametric: Boolean(sv.flipFunction),
+            domain,
+            isParametric,
         }),
     );
 
@@ -1329,6 +1389,7 @@ function convertParametricCurve({
     const pieceDefinitions: ParametricCurvePieceDefinition[] = [];
     let xIndex = 0;
     let yIndex = 0;
+    let overlaps = false;
 
     // Sweep both sorted piece lists to emit only overlapping interval pairs.
     while (xIndex < xPieces.length && yIndex < yPieces.length) {
@@ -1348,12 +1409,19 @@ function convertParametricCurve({
                 fromVariable: yPiece.parsed.variableName,
                 toVariable: parameterVariable,
             });
-            pieceDefinitions.push({
-                parameterVariable,
-                xExpression,
-                yExpression,
-                domain: domainFromIntervalPiece(overlap),
-            });
+            const domains = parametricDomains([xPiece, yPiece], overlap, sv);
+            if (!domains) {
+                return null;
+            }
+            overlaps = true;
+            pieceDefinitions.push(
+                ...domains.map((domain) => ({
+                    parameterVariable,
+                    xExpression,
+                    yExpression,
+                    domain,
+                })),
+            );
         }
 
         if (xPiece.interval.max < yPiece.interval.max) {
@@ -1367,7 +1435,8 @@ function convertParametricCurve({
     }
 
     if (pieceDefinitions.length === 0) {
-        return null;
+        // With no value anywhere in the graph, there is nothing to draw.
+        return overlaps ? emptyGroup(handle) : null;
     }
 
     const reserveBaseHandle = pieceDefinitions.length > 1;

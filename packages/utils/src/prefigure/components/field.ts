@@ -5,7 +5,13 @@ import {
 } from "../../components/fieldLattice";
 import { find_effective_domain } from "../../components/domain";
 import { vectorOperators } from "../../math/mathexpressions";
-import { asFiniteNumber, emptyGroup, escapeXml, pushWarning } from "../common";
+import {
+    asFiniteNumber,
+    emptyGroup,
+    escapeXml,
+    pushWarning,
+    pythonFloat,
+} from "../common";
 import { wholePixelThickness, wholePixelThicknessAttributes } from "../style";
 import {
     astToPythonExpression,
@@ -76,17 +82,6 @@ function inInterval(x: number, interval: DomainInterval): boolean {
         (interval.openMin && x === interval.minx) ||
         (interval.openMax && x === interval.maxx)
     );
-}
-
-/**
- * A number as Python reads a float. `spacings` is evaluated into a numpy
- * array, which is an integer array when every entry is written as an integer,
- * and a lattice coordinate taken from one is then an integer too — on which a
- * negative power such as `x^(-1)` raises rather than giving a number.
- */
-function pythonFloat(value: number): string {
-    const text = `${value}`;
-    return /[.eE]/.test(text) ? text : `${text}.0`;
 }
 
 /**
