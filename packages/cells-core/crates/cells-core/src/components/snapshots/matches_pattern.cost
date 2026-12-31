@@ -3,4 +3,5 @@ named parameters: cells 34 · essential 7 · constant 21 · instrs 5 · componen
 parameters written empty: no placeholders, its blanks matched as written (#5246): cells 16 · essential 0 · constant 16 · instrs 0 · components 4
 no pattern, a math with a blank: cells 20 · essential 0 · constant 20 · instrs 0 · components 5
 the most excluded matches, and one more: cells 76 · essential 0 · constant 76 · instrs 0 · components 3
+an equation matches either way round: cells 27 · essential 7 · constant 12 · instrs 6 · components 4
 its excludeMatches reads back, and the compare attributes change nothing: cells 31 · essential 0 · constant 31 · instrs 0 · components 4
