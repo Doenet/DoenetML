@@ -1748,6 +1748,7 @@ impl<'a> Planning<'a> {
         self.hide_with_choice(t, e);
         self.plan_entry_numbers(t, e);
         self.plan_label(t, e)?;
+        self.missing_with_its_component(t, e);
         self.plan_links(t, e)?;
         let hold = crate::trace::tally("hold").run(|| self.plan_hold(t, e))?;
         self.tables[t.index()].plans[e.index()].hold = hold;

@@ -550,6 +550,9 @@ impl View {
             }
             return;
         }
+        if let Some(cell) = doc.component_missing(k) {
+            r.follow(cell);
+        }
         if doc.extends_none(k) {
             for cell in doc.setting_reads(k) {
                 r.follow(cell);

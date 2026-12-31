@@ -454,14 +454,32 @@ impl Document {
     /// names, which is nothing now: missing, whatever it adds
     /// (REFERENCES-1.1). One that is a value is a blank of its own.
     pub(crate) fn extends_none(&self, c: CompIdx) -> bool {
-        !self.components.chosen.is_empty()
-            && (self.components.referent(c))
-                .and_then(|r| self.components.chosen.get(&r))
-                .is_some_and(|chosen| {
-                    let ty = self.component_type(c);
-                    (ty.is_input() || !crate::components::types::chosen_by_index(ty))
-                        && self.chosen_now(chosen).is_none()
-                })
+        self.labels_none(c)
+            || !self.components.chosen.is_empty()
+                && (self.components.referent(c))
+                    .and_then(|r| self.components.chosen.get(&r))
+                    .is_some_and(|chosen| {
+                        let ty = self.component_type(c);
+                        (ty.is_input() || !crate::components::types::chosen_by_index(ty))
+                            && self.chosen_now(chosen).is_none()
+                    })
+    }
+
+    /// Whether `c` is the `<label>` of a component made from what an index
+    /// picks, or extends that label, while the index picks nothing: missing
+    /// as its component is (REFERENCES-1.1, #4902), whatever it holds.
+    fn labels_none(&self, c: CompIdx) -> bool {
+        self.component_missing(c)
+            .is_some_and(|cell| self.cells[cell.index()] == 1.0)
+    }
+
+    /// The cell that says whether the component of a `<label>` is missing,
+    /// where it may be ([`Self::labels_none`]).
+    pub(crate) fn component_missing(&self, c: CompIdx) -> Option<CellIdx> {
+        let ty = self.component_type(c);
+        let pi = ty.prop_index("componentMissing")?;
+        let cell = *self.comp_cells(c).get(pi)?;
+        self.is_live(cell).then_some(cell)
     }
 
     /// Where entry `row` of a list is an item of a list or a sequence

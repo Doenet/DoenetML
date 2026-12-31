@@ -3254,11 +3254,6 @@ expectedFailures:
             - 'after step 2 (typeMath): p shows'
             - 'after step 2 (typeMath): unexpected info doenet-i0054 at "<point name=\"P\" extend=\"$r.vertices[$i]\"><label><m>V_$i</m></label></point>"'
             - 'no info at "<point name=\"P\" extend=\"$r.vertices[$i]\"><label><m>V_$i</m></label></point>"'
-    cells:
-        ref: "#4902"
-        reason: "a label made from a missing point's is that point's label"
-        fails:
-            - 'after step 2 (typeMath): p shows'
 ```
 
 ```yaml case

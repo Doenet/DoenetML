@@ -1911,6 +1911,9 @@ impl ComponentType {
         {
             return Some(SentIfGiven::Unless(0.0));
         }
+        if self.prop_index("componentMissing") == Some(pi) {
+            return Some(SentIfGiven::Unless(0.0));
+        }
         self.anchor_props()?;
         if (0..DISABLED).any(|k| self.hold_prop(k) == Some(pi)) {
             return Some(SentIfGiven::Unless(0.0));
