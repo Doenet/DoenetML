@@ -2329,14 +2329,6 @@ expectedFailures:
             - 'unexpected error doenet-e0075 at "<selectRandomNumbers numToSelect=\"x\"/>"'
             - 'unexpected error doenet-e0075 at "<selectRandomNumbers type=\"uniform\" from=\"x\" to=\"1\"/>"'
             - 'unexpected error doenet-e0075 at "<selectRandomNumbers type=\"discreteUniform\" from=\"1\" to=\"5\" step=\"x\"/>"'
-    cells:
-        ref: "#5401"
-        reason: "the error for the step is at the whole tag, and a selectRandomNumbers shows a blank beside its box"
-        fails:
-            - "after the load (variant 1): shows"
-            - 'no error at "step=\"x\""'
-            - 'unexpected error doenet-e0074 at "<selectFromSequence step=\"x\" length=\"3\"/>"'
-            - "after the load (variant 2): shows"
 ```
 
 ```yaml case

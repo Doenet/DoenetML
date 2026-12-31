@@ -1310,13 +1310,33 @@ fn not_analysable(c: CompiledRef<'_>, node: NodeId, tag: &str, attr: &str) -> Er
         return Error::BoxedReferent(shown);
     }
     let text = attr_text(c, node, attr);
+    let written = !node.is_none() && c.dast.attr(node, attr).is_some();
+    // Text with no reference that is no number is no parameter at all: an
+    // error at it, as any value that is no number is (DIAGNOSTICS-2.8,
+    // #5401).
+    if written && not_a_number(&text) {
+        return Error::BadValue {
+            attr: attr.into(),
+            text,
+        }
+        .at_attr(attr);
+    }
     let error = Error::ChoiceNotAnalysable {
         tag: tag.into(),
         attr: attr.into(),
         part: unanalysable_part(&text),
     };
-    let written = !node.is_none() && c.dast.attr(node, attr).is_some();
     if written { error.at_attr(attr) } else { error }
+}
+
+/// Whether parameter text `text` holds no reference and is no number,
+/// nor constant math.
+fn not_a_number(text: &str) -> bool {
+    let text = text.trim();
+    !text.is_empty()
+        && !text.contains('$')
+        && crate::compile::ir::expr::number_as_math(text).is_none()
+        && crate::compile::stages::plan::display::constant_math(text).is_none()
 }
 
 /// The first reference in attribute `attr` of `node`, as written, whose
@@ -1876,6 +1896,17 @@ fn check_sequence(
     };
     for (i, (name, r)) in names.iter().zip([from, step, to]).enumerate() {
         if r == Range::Top {
+            // One worked out from the others (a `from` a `length` gives) is
+            // no number for one written that isn't: the error is there
+            // (DIAGNOSTICS-2.8, #5401).
+            let writes = |n: &str| !node.is_none() && c.dast.attr_peek(node, n).is_some();
+            let name = match ["from", "step", "to", "length"]
+                .into_iter()
+                .find(|&n| writes(n) && !writes(name) && not_a_number(&attr_text(c, node, n)))
+            {
+                Some(written) => written,
+                None => name,
+            };
             return Err(unbounded(k, c, tag, node, name, ports[1 + i]));
         }
     }

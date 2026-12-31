@@ -7448,14 +7448,6 @@ expectedFailures:
             - 'unexpected error doenet-e0073 at "<selectFromSequence from=\"1\" to=\"$a1*\"/>"'
             - 'unexpected error doenet-e0073 at "<selectFromSequence from=\"1\" to=\"($a2\"/>"'
             - 'unexpected error doenet-e0073 at "<select numToSelect=\"$a3+\"><option>x</option><option>y</option></select>"'
-    cells:
-        ref: "#5401"
-        reason: "the errors for the select and the exclude are at the whole tags"
-        fails:
-            - 'no error at "numToSelect=\"$a3+\""'
-            - 'no error at "exclude=\"$a4+\""'
-            - 'unexpected error cells-bad-math at "<selectFromSequence from=\"1\" to=\"4\" exclude=\"$a4+\"/>"'
-            - 'unexpected error cells-bad-math at "<select numToSelect=\"$a3+\"><option>x</option><option>y</option></select>"'
 ```
 
 ```yaml case

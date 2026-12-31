@@ -459,7 +459,12 @@ fn avoid_numbers(
 /// 0041, decision 9), or math of references (`2$n`). Math without one
 /// (`2+1`, `2,`) is refused.
 fn exclude_sources(ctx: &mut PlanCtx<'_, '_>, pieces: Vec<ListPiece>) -> Result<Vec<Source>> {
-    ctx.list_entries(pieces, f64::INFINITY)?
+    ctx.list_entries(pieces, f64::INFINITY)
+        // Marked at the attribute (#5401).
+        .map_err(|e| match e {
+            Error::BadMath { .. } => e.at_attr("exclude"),
+            e => e,
+        })?
         .into_iter()
         .map(|entry| match entry {
             ListEntry::Ref(p) => Ok(Source::reference(p)),
