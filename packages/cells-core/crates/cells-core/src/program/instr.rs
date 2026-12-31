@@ -3405,7 +3405,7 @@ mod arity {
             OpSpec::Vec(v) => match v {
                 VecOp::Shape { .. } => 0,
                 VecOp::CircleCenterPoint => 1,
-                VecOp::Magnitude => 208,
+                VecOp::Magnitude => 210,
                 VecOp::CirclePoints { .. } => 2,
                 VecOp::CircleTwoPointsRadius => 3,
                 VecOp::PolarSlope => 4,
@@ -3641,7 +3641,7 @@ mod arity {
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 210;
+    const N_TAGS: usize = 211;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.
