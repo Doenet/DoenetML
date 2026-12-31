@@ -2410,18 +2410,13 @@ expectedFailures:
             - 'unexpected info doenet-i0014 at "<selectFromSequence to=\"$k\"/>"'
             - 'unexpected error doenet-e0036 at "<selectFromSequence to=\"$k\"/>"'
     cells:
-        ref: "#5398"
-        reason: "where the selection checks a parameter apart from its range, the error is at the tag or the attribute, and a selection reading a number in error has one of its own"
+        ref: "#5347"
+        reason: "a withReplacement written with a reference is refused"
         fails:
-            - 'no error at "$n6"'
-            - 'no error at "$n7"'
-            - 'no error at "$n9"'
-            - 'no error at "$n10"'
-            - 'unexpected error cells-unsupported at "<selectFromSequence type=\"letters\" to=\"$n6\"/>"'
-            - 'unexpected error doenet-e0073 at "<selectFromSequence to=\"5\" numToSelect=\"$n7\"/>"'
-            - 'unexpected error doenet-e0073 at "<select numToSelect=\"$n9\">a b</select>"'
-            - 'unexpected error doenet-e0090 at "withReplacement=\"$n10\""'
-            - 'unexpected error doenet-e0074 at "to=\"$k\""'
+            - 'after the load (variant 1): no error at "$n10"'
+            - 'after the load (variant 1): unexpected error doenet-e0090 at "withReplacement=\"$n10\""'
+            - 'after the load (variant 2): no error at "$n10"'
+            - 'after the load (variant 2): unexpected error doenet-e0090 at "withReplacement=\"$n10\""'
 ```
 
 ```yaml case

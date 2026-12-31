@@ -3001,6 +3001,25 @@ pub(crate) fn attr_takes_one_value(tag: &str, attr: &str, quoted: bool) -> bool 
         return matches!(t.value_kind(), Some(K::Number))
             || (quoted && t.value_kind() == Some(K::Boolean));
     }
+    // A random selection's count and the range it selects from, numbers
+    // it reads at load: written empty, read as not written, with a
+    // warning at it (DIAGNOSTICS-2.8, #5400).
+    let selection = ty == ComponentType::Select
+        || ty.tag().starts_with("select")
+        || ty.tag().starts_with("sample");
+    if selection
+        && ["numToSelect", "numSamples", "from", "to", "step", "length"]
+            .iter()
+            .any(|n| n.eq_ignore_ascii_case(attr))
+        && (ty == ComponentType::Select && attr.eq_ignore_ascii_case("numToSelect")
+            || ty
+                .def()
+                .attributes
+                .iter()
+                .any(|a| a.name.eq_ignore_ascii_case(attr)))
+    {
+        return true;
+    }
     // The prop the attribute gives, or the props it combines (a circle's
     // `center`): one a display setting reads, or a style, has its own
     // reading of a bare attribute (a flag's on).

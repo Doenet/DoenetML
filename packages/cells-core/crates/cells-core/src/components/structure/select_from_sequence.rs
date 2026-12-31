@@ -499,10 +499,23 @@ fn plan_typed(
         Some(s) => (ctx.source_text(s))
             .or_else(|| ctx.known_text(reference_of(s)?))
             .map(Some)
-            .ok_or_else(|| {
-                Error::Unsupported(format!(
+            .ok_or_else(|| match reference_of(s) {
+                // A reference that names nothing is the mistake: its error,
+                // at it (DIAGNOSTICS-2.7, #5398).
+                Some(p)
+                    if ctx.is_nothing(p)
+                        && let (Some(mark), shown) = ctx.ref_mark(p) =>
+                {
+                    Error::AtNode {
+                        mark,
+                        error: Box::new(Error::UnknownName(
+                            shown.trim_start_matches('$').to_string(),
+                        )),
+                    }
+                }
+                _ => Error::Unsupported(format!(
                     "<{tag} type=\"{written}\"> whose `{name}` is no literal"
-                ))
+                )),
             }),
     };
     let length = match &attrs.length {

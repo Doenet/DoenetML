@@ -724,6 +724,14 @@ impl<'a> SourceReader<'a> {
             {
                 self.choice(cid).num_to_select == Some(1)
             }
+            // One written empty, read as not written, still writes a count:
+            // it counts its pick (#5400).
+            None if self.dast.emptied().iter().any(|&(n, a)| {
+                n == el.node && self.dast.attr_name(a).eq_ignore_ascii_case("numToSelect")
+            }) =>
+            {
+                false
+            }
             None => true,
             Some(a) => self.attr_text(a).is_some_and(|v| v.trim() == "1"),
         }

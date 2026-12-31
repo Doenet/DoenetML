@@ -1304,6 +1304,11 @@ fn not_analysable(c: CompiledRef<'_>, node: NodeId, tag: &str, attr: &str) -> Er
     if let Some(error) = names_nothing_in(c, node, attr) {
         return error;
     }
+    // One that reads a selection boxed by an error of its own says nothing
+    // more: that error says why (CHOICES-2.5, #5398).
+    if let Some(shown) = boxed_read_in(c, node, attr) {
+        return Error::BoxedReferent(shown);
+    }
     let text = attr_text(c, node, attr);
     let error = Error::ChoiceNotAnalysable {
         tag: tag.into(),
@@ -1312,6 +1317,60 @@ fn not_analysable(c: CompiledRef<'_>, node: NodeId, tag: &str, attr: &str) -> Er
     };
     let written = !node.is_none() && c.dast.attr(node, attr).is_some();
     if written { error.at_attr(attr) } else { error }
+}
+
+/// The first reference in attribute `attr` of `node`, as written, whose
+/// name is an element boxed by an error, or one holding a reference that
+/// names nothing, whose own error says why (#5398).
+fn boxed_read_in(c: CompiledRef<'_>, node: NodeId, attr: &str) -> Option<String> {
+    let d = c.dast;
+    let holds_nothing = |n: NodeId| {
+        let mut stack: Vec<NodeId> = d.children(n).to_vec();
+        while let Some(m) = stack.pop() {
+            match d.kind(m) {
+                crate::dast::NodeKind::Macro => {
+                    if c.plans
+                        .refs
+                        .iter()
+                        .any(|p| p.node == m && p.names_nothing())
+                    {
+                        return true;
+                    }
+                }
+                crate::dast::NodeKind::Element => stack.extend(d.children(m).iter().copied()),
+                _ => {}
+            }
+        }
+        false
+    };
+    let a = (!node.is_none()).then(|| d.attr(node, attr)).flatten()?;
+    let mut stack: Vec<NodeId> = d.attr_children(a).to_vec();
+    while let Some(m) = stack.pop() {
+        if d.kind(m) != crate::dast::NodeKind::Macro {
+            stack.extend(d.children(m).iter().copied());
+            continue;
+        }
+        let Some(&name) = d.macro_path(m).first() else {
+            continue;
+        };
+        let name = d.strings.get(name).trim();
+        let boxed = c.plans.templates.iter().any(|t| {
+            t.outlined.elems.iter().enumerate().any(|(i, el)| {
+                !el.node.is_none()
+                    && d.attr(el.node, "name").is_some_and(|a| {
+                        let kids = d.attr_children(a);
+                        kids.len() == 1
+                            && d.kind(kids[0]) == crate::dast::NodeKind::Text
+                            && d.str(kids[0]).trim() == name
+                    })
+                    && (t.tables.is_box(ElemId::from_index(i)) || holds_nothing(el.node))
+            })
+        });
+        if boxed {
+            return Some(format!("${}", d.macro_written(m)));
+        }
+    }
+    None
 }
 
 /// The error of the first reference in attribute `attr` of `node` that
@@ -1341,8 +1400,25 @@ fn names_nothing_in(c: CompiledRef<'_>, node: NodeId, attr: &str) -> Option<Erro
     // A name no attribute in the document gives (`name`, `valueName`, ...):
     // one made to name nothing for another reason (a boolean read as a
     // number) has its own diagnostic.
-    let given = |name: &str| {
-        crate::dast::NodeId::below(d.len()).any(|n| {
+    // A name given only inside a repeat the reference is outside of names
+    // nothing there either (#5398).
+    let repeats: Vec<Vec<NodeId>> = NodeId::below(d.len())
+        .filter(|&n| d.kind(n) == crate::dast::NodeKind::Element && d.str(n).starts_with("repeat"))
+        .map(|r| {
+            let mut inside = Vec::new();
+            let mut stack = vec![r];
+            while let Some(n) = stack.pop() {
+                inside.push(n);
+                if d.kind(n) == crate::dast::NodeKind::Element {
+                    stack.extend(d.children(n));
+                    stack.extend(d.attrs(n).flat_map(|a| d.attr_children(a).iter().copied()));
+                }
+            }
+            inside
+        })
+        .collect();
+    let given = |name: &str, m: NodeId| {
+        NodeId::below(d.len()).any(|n| {
             d.kind(n) == crate::dast::NodeKind::Element
                 && d.attrs(n).any(|a| {
                     let kids = d.attr_children(a);
@@ -1350,11 +1426,14 @@ fn names_nothing_in(c: CompiledRef<'_>, node: NodeId, attr: &str) -> Option<Erro
                         && d.kind(kids[0]) == crate::dast::NodeKind::Text
                         && d.str(kids[0]).trim() == name
                 })
+                && !repeats
+                    .iter()
+                    .any(|inside| inside[1..].contains(&n) && !inside.contains(&m))
         })
     };
     macros.into_iter().find_map(|m| {
         let name = d.macro_path(m).first().map(|&s| d.strings.get(s))?;
-        (!given(name)
+        (!given(name, m)
             && c.plans
                 .refs
                 .iter()
@@ -1642,6 +1721,11 @@ fn check_sequence(
                 // A range a little wide of whole numbers, as an operator's
                 // round-off makes it, holds the whole numbers in it.
                 Range::Span(lo, hi) if lo > -1e-6 && hi < n as f64 + 1e-6 => (hi + 1e-6).floor(),
+                // A reference there that names nothing is the mistake: its
+                // error, at it, says so (DIAGNOSTICS-2.7, #5398).
+                _ if let Some(error) = names_nothing_in(c, node, "numToSelect") => {
+                    return Err(error);
+                }
                 _ => {
                     return Err(Error::ChoiceDomain {
                         tag: tag.into(),
@@ -2340,6 +2424,9 @@ fn check_select(
         // draws with replacement whatever it is.
         Range::Span(lo, hi) if lo >= 0.0 && varies => hi.ceil().min(f64::from(u32::MAX)),
         Range::Span(lo, _) if !varies => lo,
+        // A reference there that names nothing is the mistake: its error,
+        // at it, says so (DIAGNOSTICS-2.7, #5398).
+        _ if let Some(error) = names_nothing_in(c, node, "numToSelect") => return Err(error),
         _ => {
             return Err(domain(
                 format!(
