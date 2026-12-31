@@ -22,3 +22,15 @@ fn a_cell_is_its_text_in_a_text_and_its_math_in_a_math() {
     assert!(warnings.is_empty(), "{warnings:?}");
     assert_eq!(shown(&doc, "p"), "7 7 + 1 8 x² | x | 2 | 7");
 }
+
+/// A cell holding notation is its text with the notation's, where no
+/// reference names a `text`: it dropped the `<m>` (" and y").
+#[test]
+fn a_cell_of_notation_in_a_text_keeps_the_notation() {
+    let doc = load(
+        r#"<tabular><row><cell name="f"><m>x^2</m> and <em>y</em></cell></row></tabular>
+<p name="p"><text>$f</text></p><p>$f</p>"#,
+    )
+    .unwrap();
+    assert_eq!(shown(&doc, "p"), "x² and y");
+}
