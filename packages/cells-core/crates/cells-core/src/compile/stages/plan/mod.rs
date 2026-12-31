@@ -2397,12 +2397,16 @@ impl<'a> Planning<'a> {
                 (p, max)
             }
             _ => {
-                let m = self
-                    .rd
-                    .dast
-                    .attr(node, attr)
-                    .and_then(|a| self.rd.single_macro(a))
-                    .ok_or(Error::BadCollect)?;
+                // Written with other than one reference (`from="$v $w"`),
+                // it is the attribute's error (DIAGNOSTICS-2.8, #5519).
+                let written = self.rd.dast.attr(node, attr);
+                let m =
+                    written
+                        .and_then(|a| self.rd.single_macro(a))
+                        .ok_or_else(|| match written {
+                            Some(a) => Error::BadCollect.at_attr(self.rd.dast.attr_name(a)),
+                            None => Error::BadCollect,
+                        })?;
                 let p = match self.container_in_one_case(t, scope, m) {
                     Some(p) => p,
                     None => self.rd.plan_ref(&mut self.ar, t, scope, m)?,
