@@ -40,6 +40,9 @@ impl Planning<'_> {
             if !plan.props.get(pi).is_some_and(is_absent) {
                 continue;
             }
+            // Read from what a reader enters: an info at it, at load
+            // (DIAGNOSTICS-2.9, #4210).
+            self.info_setting_from_input(t, e, def.name, choices, choice_value(choices[0]));
             let written = if node == NodeId::NONE {
                 None
             } else {
@@ -2067,14 +2070,16 @@ impl Planning<'_> {
         if self.rd.attr_text(a).is_some() {
             return;
         }
-        let Some((reference, ty)) = self.rd.attr_input_of(t, name_scope, a) else {
+        let Some((reference, ty, input)) = self.rd.attr_input_elem_of(t, name_scope, a) else {
             return;
         };
-        if !matches!(
-            ty.response(),
-            Some(crate::components::ResponseKind::Text(_))
-        ) {
-            return;
+        match ty.response() {
+            Some(crate::components::ResponseKind::Text(_)) => {}
+            // A choice input holds none until a choice is made (#4210),
+            // unless one is chosen from the start, each of its settings.
+            Some(crate::components::ResponseKind::Index(_))
+                if !self.choice_input_holds_a_setting(input, choices) => {}
+            _ => return,
         }
         let attr = d.attr_name(a).to_string();
         let default = pick_choice(choices, default).unwrap_or(default).to_string();
@@ -2089,6 +2094,37 @@ impl Planning<'_> {
             crate::diagnostics::texts(crate::diagnostics::setting_default(&attr, Some(default)));
         info.attribute = Some(attr);
         self.ar.report(info);
+    }
+
+    /// Whether the choice input written at `node` holds one of `choices`
+    /// from the start and for good: a choice chosen from the start, no
+    /// `bindValueTo`, and each choice the literal text of a setting.
+    fn choice_input_holds_a_setting(&self, node: NodeId, choices: &'static [&'static str]) -> bool {
+        let d = self.rd.dast;
+        if node == NodeId::NONE || d.kind(node) != NodeKind::Element {
+            return false;
+        }
+        let kids: Vec<NodeId> = d
+            .children(node)
+            .iter()
+            .copied()
+            .filter(|&k| d.kind(k) == NodeKind::Element)
+            .collect();
+        let chosen = d.attr_peek(node, "preselectChoice").is_some()
+            || kids.iter().any(|&k| d.attr_peek(k, "preSelect").is_some());
+        let setting = |k: NodeId| {
+            d.str(k).eq_ignore_ascii_case("choice")
+                && d.children(k).iter().all(|&c| d.kind(c) == NodeKind::Text)
+                && pick_choice(
+                    choices,
+                    &d.children(k).iter().map(|&c| d.str(c)).collect::<String>(),
+                )
+                .is_some()
+        };
+        chosen
+            && d.attr_peek(node, "bindValueTo").is_none()
+            && !kids.is_empty()
+            && kids.iter().all(|&k| setting(k))
     }
 
     /// A `displayDigits` or `displayDecimals` that node `node` writes as a

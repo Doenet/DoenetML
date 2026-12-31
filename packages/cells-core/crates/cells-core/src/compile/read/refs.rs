@@ -3867,14 +3867,14 @@ impl<'a> SourceReader<'a> {
 
     /// The first reference written in attribute `a` of an element of
     /// template `t` in scope `scope` that names an input, as written
-    /// (`horizontalAlign="$t"`), with the input's type: what a reader
-    /// enters reaches the attribute (DIAGNOSTICS-2.9).
-    pub(in crate::compile) fn attr_input_of(
+    /// (`horizontalAlign="$t"`), with the input's type and its node: what
+    /// a reader enters reaches the attribute (DIAGNOSTICS-2.9).
+    pub(in crate::compile) fn attr_input_elem_of(
         &self,
         t: TemplateId,
         scope: ElemId,
         a: AttrId,
-    ) -> Option<(String, ComponentType)> {
+    ) -> Option<(String, ComponentType, NodeId)> {
         let d = self.dast;
         d.attr_children(a)
             .iter()
@@ -3886,9 +3886,10 @@ impl<'a> SourceReader<'a> {
                     .lookup_in_doc(t, scope, names[0], 0, k)
                     .ok()
                     .flatten()?;
-                let ty = self.elem(self.template_up(t, hops), e).component_type;
+                let el = self.elem(self.template_up(t, hops), e);
+                let ty = el.component_type;
                 ty.is_input()
-                    .then(|| (format!("${}", d.macro_written(k)), ty))
+                    .then(|| (format!("${}", d.macro_written(k)), ty, el.node))
             })
     }
 

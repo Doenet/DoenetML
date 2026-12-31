@@ -1417,11 +1417,6 @@ expectedFailures:
         fails:
             - 'no info at "labelPosition=\"$ci\""'
             - 'unexpected info doenet-i0048 at "<line name=\"l\" through=\"(0,0) (1,1)\" labelPosition=\"$ci\"><label>L</label></line>"'
-    cells:
-        ref: "#4210"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "labelPosition=\"$ci\""'
 ```
 
 ```yaml case
