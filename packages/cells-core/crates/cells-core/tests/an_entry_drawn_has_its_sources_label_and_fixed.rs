@@ -78,3 +78,37 @@ fn a_shuffles_entry_and_its_extend_have_its_latex_label() {
     let x2 = (r"\(x^2\)".to_string(), false);
     assert_eq!(points(src), [x2.clone(), x2]);
 }
+
+/// A reference a fixed graph holds has its source's cells, which nothing
+/// holds, so its drag is refused as one (INHERITANCE-1.6, #5802). What is
+/// fixed itself has cells the hold refuses, which says it is fixed: no
+/// drag flag refuses it.
+#[test]
+fn a_drag_of_what_is_fixed_is_refused_by_its_hold_where_that_holds_its_cells() {
+    let doc = load(
+        r#"<graph><point name="A">(1,2)</point></graph><graph name="g" fixed>$A</graph><graph><point name="p" fixed>(1,2)</point><equilibriumPoint name="e" switchable fixed>(1,2)</equilibriumPoint></graph><mathInput name="i" fixed/>"#,
+    )
+    .unwrap();
+    let at = |name: &str| doc.resolve_path(name).unwrap();
+    let held = |name: &str, prop: &str| {
+        let cells = doc.prop_cells(at(name), prop).unwrap();
+        cells.iter().all(|&c| doc.is_held(c))
+    };
+    for (name, prop) in [
+        ("p", "x"),
+        ("p", "coords"),
+        ("e", "coords"),
+        ("e", "stable"),
+        ("i", "value"),
+    ] {
+        assert!(
+            !doc.is_drag_refused(at(name), prop, false, true),
+            "{name}.{prop}"
+        );
+        assert!(held(name, prop), "{name}.{prop}");
+    }
+    assert!(!held("A", "coords"));
+    assert!(!doc.is_drag_refused(at("A"), "coords", false, true));
+    let placed = at("g[1]");
+    assert!(doc.is_drag_refused(placed, "coords", false, true));
+}
