@@ -184,7 +184,7 @@ component! {
         parMax: Scalar,
         variable: Math,
         splineTension: Scalar,
-        splineForm: TextOrRef,
+        splineForm: ChoiceOrRef(&FORMS),
         flipFunction: Flag(false),
         extrapolateBackward: OptFlag,
         extrapolateForward: OptFlag,
@@ -454,7 +454,7 @@ fn followed_form(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -
 }
 
 /// The forms of a spline (`splineForm`), the default first.
-const FORMS: [&str; 2] = ["centripetal", "uniform"];
+pub(super) const FORMS: [&str; 2] = ["centripetal", "uniform"];
 
 /// An info at load at a `splineForm` or a `splineTension` read from what a
 /// reader enters, which can be none it takes (DIAGNOSTICS-2.9, #3010).
@@ -1145,11 +1145,7 @@ pub(crate) fn constrain_target(
         let uniform = match &attrs.splineForm {
             // Its control vectors say it (`plan_curve`), whichever it is.
             None | Some(OrRef::Ref(_)) => false,
-            Some(OrRef::Literal(form)) => match form.trim() {
-                "centripetal" => false,
-                "uniform" => true,
-                other => return Err(Error::Unsupported(format!("splineForm=\"{other}\""))),
-            },
+            Some(OrRef::Literal(form)) => *form == FORMS[1],
         };
         return Ok(ConstrainTarget::Spline {
             n: attrs.through.len(),
@@ -1417,16 +1413,12 @@ pub(crate) fn plan_curve(
     let variable = curve_variable(ctx, &attrs)?;
     // A form that is none of a spline's is refused only on a spline.
     told_spline(ctx);
-    let (followed, written) = match attrs.splineForm.take() {
-        Some(OrRef::Ref(p)) => (Some(followed_form(ctx, &mut wiring, p)), None),
-        Some(OrRef::Literal(form)) => (None, Some(form.trim().to_string())),
-        None => (None, None),
+    let (followed, form) = match attrs.splineForm.take() {
+        Some(OrRef::Ref(p)) => (Some(followed_form(ctx, &mut wiring, p)), FORMS[0]),
+        Some(OrRef::Literal(form)) => (None, form),
+        None => (None, FORMS[0]),
     };
-    let form = match written.as_deref() {
-        None => Some(FORMS[0]),
-        Some(f) => FORMS.into_iter().find(|&k| k == f),
-    };
-    let form_text = ctx.intern(form.unwrap_or(FORMS[0]));
+    let form_text = ctx.intern(form);
     let tension = spline_tension(&mut wiring, attrs.splineTension.clone());
     let extra = |wiring: &mut ElemWiring| {
         [
@@ -1453,13 +1445,7 @@ pub(crate) fn plan_curve(
             .enumerate()
             .map(|(k, p)| Wire::point(p, attr::through, k))
             .collect();
-        let uniform = match form {
-            Some(f) => f == "uniform",
-            None => {
-                let other = written.as_deref().unwrap_or_default();
-                return Err(Error::Unsupported(format!("splineForm=\"{other}\"")));
-            }
-        };
+        let uniform = form == FORMS[1];
         let controls = given_controls(ctx, &mut wiring, &attrs, n)?;
         let both = wiring.hidden_wire(constant(bezier_controls::BOTH));
         let mut inputs = vec![tension];

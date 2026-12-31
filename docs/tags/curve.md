@@ -1000,15 +1000,6 @@ expectedFailures:
         fails:
             - 'no error at "splineForm=\"bad\""'
             - 'unexpected info doenet-i0048 at "<curve name=\"b\" through=\"(0,0) (1,2) (3,1)\" splineForm=\"bad\"/>"'
-    cells:
-        ref: "#5287"
-        reason: "the curve is refused"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - 'no error at "splineForm=\"bad\""'
-            - 'unexpected error cells-unsupported at "<curve name=\"a\" through=\"(0,0) (1,2) (3,1)\" splineForm=\"Uniform\"/>"'
-            - 'unexpected error cells-unsupported at "<curve name=\"b\" through=\"(0,0) (1,2) (3,1)\" splineForm=\"bad\"/>"'
 ```
 
 ### curve.extrapolate: `extrapolateBackward` and `extrapolateForward` draw a curve on past its ends

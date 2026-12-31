@@ -129,7 +129,7 @@ component! {
         parMax: Scalar,
         variable: Math,
         splineTension: Scalar,
-        splineForm: TextOrRef,
+        splineForm: ChoiceOrRef(&super::curve::FORMS),
         flipFunction: Flag(false),
         extrapolateBackward: OptFlag,
         extrapolateForward: OptFlag,
