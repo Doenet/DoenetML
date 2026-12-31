@@ -78,3 +78,35 @@ fn values_a_collect_draws_in_a_graph_are_at_their_anchors() {
         [json!([1.0, 3.0])]
     );
 }
+
+/// An entry of a list a graph draws is at the anchor of what it names,
+/// written outside every graph too, the origin for one with none (#5799).
+#[test]
+fn an_entry_names_a_value_written_outside_the_graph() {
+    let m = r#"<math name="m" anchor="(1,2)">z</math><math name="o">y</math>"#;
+    let (at, origin) = (json!([1.0, 2.0]), json!([0.0, 0.0]));
+    for (list, want) in [
+        (r#"<graph><list type="math">$m</list></graph>"#, vec![&at]),
+        (
+            r#"<graph><list type="math">x $o $m</list></graph>"#,
+            vec![&origin, &origin, &at],
+        ),
+        (r#"<graph><sort>$m 3</sort></graph>"#, vec![&origin, &at]),
+        (
+            r#"<list name="l" type="math">$m x</list><graph>$l</graph>"#,
+            vec![&at, &origin],
+        ),
+        (
+            r#"<list name="l" type="math">$m x</list><graph><list extend="$l"/></graph>"#,
+            vec![&at, &origin],
+        ),
+    ] {
+        let found = anchors(&format!("{m}{list}"), "math");
+        assert_eq!(found.iter().collect::<Vec<_>>(), want, "{list}");
+    }
+    let number = r#"<number name="n" anchor="(5,6)">4</number><graph><list>$n 2</list></graph>"#;
+    assert_eq!(
+        anchors(number, "number"),
+        [json!([5.0, 6.0]), json!([0.0, 0.0])]
+    );
+}
