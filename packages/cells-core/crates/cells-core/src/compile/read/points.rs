@@ -1175,6 +1175,16 @@ impl<'a> SourceReader<'a> {
                     }
                     let (rt, re) = self.static_target(ar, t, p)?;
                     let named = &self.outlined(rt).elems[re.index()];
+                    // An input stands for its value, which the build
+                    // gathers when it is of the type (REFERENCES-1.3,
+                    // #5038): no element here to count.
+                    let value_of_type = named.component_type.is_input()
+                        && named.component_type.typing().and_then(|t| t.stands_in).is_some_and(
+                            |s| matches!(s, crate::components::types::StandsIn::IsItsValue { ty: v, .. } if v == ty || crate::components::types::is_a(v, ty)),
+                        );
+                    if value_of_type {
+                        return None;
+                    }
                     if named.component_type == ty {
                         found.push((rt, re));
                     } else if !matches!(named.body, Body::Plain)
