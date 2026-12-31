@@ -664,7 +664,23 @@ fn is_content(ty: ComponentType) -> bool {
 /// `type` (#3163).
 fn holds_components_of(ty: ComponentType) -> bool {
     use crate::components::types::TypeKind;
-    ty.response().is_none() && ty.typing().is_some_and(|t| t.kind == TypeKind::Object)
+    // Objects a list holds whole though another kind here, as the current
+    // core takes them (#5595).
+    const OBJECTS: [ComponentType; 5] = [
+        ComponentType::Matrix,
+        ComponentType::PeriodicSet,
+        ComponentType::SubsetOfReals,
+        ComponentType::Spreadsheet,
+        ComponentType::OrbitalDiagram,
+    ];
+    if OBJECTS.contains(&ty) {
+        return true;
+    }
+    // Nothing a reader enters something in (an input, which is its
+    // value), nor a list of vectors (#5595).
+    !crate::components::containers::label::takes_a_label_for(ty)
+        && ty != ComponentType::ControlVectors
+        && ty.typing().is_some_and(|t| t.kind == TypeKind::Object)
 }
 
 /// The capped list of typed list `ty` (ADR 0129, amended): a typed list

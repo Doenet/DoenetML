@@ -11264,16 +11264,6 @@ doenetML: |
     <list name="c" type="subsetOfReals"><subsetOfReals>(1,2)</subsetOfReals></list><list name="d" type="spreadsheet"><spreadsheet minNumRows="1" minNumColumns="1"/></list><list name="e" type="orbitalDiagram"><orbitalDiagram/></list>
     <p name="p">$a.numItems $b.numItems $b[2].period $c.numItems $d.numItems $e.numItems</p>
 expect: { showsOf: [{ name: p, shows: "2 2 2 1 1 1" }] }
-expectedFailures:
-    cells:
-        ref: "#5595"
-        reason: "an error at each type"
-        fails:
-            - 'after the load: unexpected error doenet-e0099 at "type=\"matrix\""'
-            - 'after the load: unexpected error doenet-e0099 at "type=\"periodicSet\""'
-            - 'after the load: unexpected error doenet-e0099 at "type=\"subsetOfReals\""'
-            - 'after the load: unexpected error doenet-e0099 at "type=\"spreadsheet\""'
-            - 'after the load: unexpected error doenet-e0099 at "type=\"orbitalDiagram\""'
 ```
 
 ```yaml case
@@ -11294,21 +11284,6 @@ expectedFailures:
         reason: "the attributes' errors show no box"
         fails:
             - 'after the load: p shows'
-    cells:
-        ref: "#5595"
-        reason: "each is taken as a type, so the list is an error"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "type=\"slider\""'
-            - 'after the load: no error at "type=\"codeEditor\""'
-            - 'after the load: no error at "type=\"subsetOfRealsInput\""'
-            - 'after the load: no error at "type=\"orbitalDiagramInput\""'
-            - 'after the load: no error at "type=\"controlVectors\""'
-            - 'after the load: unexpected error doenet-e0076 at "<list type=\"slider\">1 2</list>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list type=\"codeEditor\">1 2</list>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list type=\"subsetOfRealsInput\">1 2</list>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list type=\"orbitalDiagramInput\">1 2</list>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list type=\"controlVectors\">1 2</list>"'
 ```
 
 ```yaml case
