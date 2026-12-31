@@ -4,7 +4,7 @@
 //! can write, which a reference reads as an interface name.
 
 use super::*;
-use crate::compile::read::{Typed, Written, response_names};
+use crate::compile::read::{Description, Typed, Written, description_name, response_names};
 use crate::compile::{BranchItem, BranchProp, OrderedList};
 use crate::components::PropType;
 
@@ -260,6 +260,31 @@ impl Outlining<'_> {
             let id = self.made_name(".=math".into());
             self.make_in_branches(&branches, &given, math, id, m);
             self.settled.case_maths.insert(cid, id);
+        }
+    }
+
+    /// Name, in each case or option of the choices from `from` on, the title,
+    /// caption or short description it gives what holds the choice, where
+    /// each gives one: `$s.title` reads that of the one shown through it
+    /// (REFERENCES-1.7, PLACEMENT-1.1).
+    pub(super) fn name_case_descriptions(&mut self, from: usize) {
+        for c in from..self.settled.choices.len() {
+            let branches = self.settled.choices[c].branches.clone();
+            for &ty in crate::components::DESCRIBED_THROUGH {
+                let rd = self.rd();
+                let found: Option<Vec<ElemId>> = (branches.iter())
+                    .map(|&b| match rd.description(b, &rd.outlined(b).children, ty) {
+                        Description::Written(x) => Some(x),
+                        _ => None,
+                    })
+                    .collect();
+                let Some(found) = found else { continue };
+                let id = self.made_name(description_name(ty));
+                for (&b, x) in branches.iter().zip(found) {
+                    let by_scope = &mut self.settled.names.by_scope;
+                    by_scope.insert((b, ROOT_SCOPE, id), x);
+                }
+            }
         }
     }
 

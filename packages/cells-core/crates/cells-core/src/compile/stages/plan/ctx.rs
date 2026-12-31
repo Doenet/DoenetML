@@ -1038,10 +1038,16 @@ impl<'a> PlanCtx<'_, 'a> {
         // One the core makes, written nowhere (an answer's input): no
         // reference reads it here. What a reference shows again (`$g`, and
         // what the group holds) is written where its original is.
+        // What is made to show one of several things (`$fig.caption`, where
+        // each option of a select writes it), a choice among copies of them
+        // and the group around it, shows that one.
+        let around = ty.plays(crate::components::Role::Group) && !row.children.is_empty()
+            || matches!(row.body, Body::Choice(_));
         if row.node == NodeId::NONE
             && row.source() == NodeId::NONE
             && row.extend.is_none()
             && !row.cloned
+            && !around
         {
             return Ok(None);
         }

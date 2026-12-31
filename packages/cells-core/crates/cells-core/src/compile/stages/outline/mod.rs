@@ -431,6 +431,7 @@ impl<'a> Outlining<'a> {
         crate::trace::span("repeat copies").run(|| self.rebuild_repeat_copies());
         self.rebuild_choice_extends();
         self.make_case_lists(0);
+        self.name_case_descriptions(0);
         self.type_copies_of_substitutes();
         self.repeat_computed_picks();
         self.wrap_indexed_refs(true);
@@ -480,6 +481,7 @@ impl<'a> Outlining<'a> {
                 self.expand_container_copies();
             }
         }
+        self.name_case_descriptions(with_props);
         self.repeat_computed_picks();
         // The lists a copied choice's options hold settle now, as the
         // source's did, those made of what its cases hold among them.

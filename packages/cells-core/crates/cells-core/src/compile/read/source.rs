@@ -222,16 +222,80 @@ impl SourceReader<'_> {
         })
     }
 
+    /// What describes the element that holds `kids` of template `t`, as one
+    /// of type `ty` (REFERENCES-1.7): the last there, one in a group or a
+    /// module as if written in its place, one in every case or option of a
+    /// choice read through that.
+    pub(in crate::compile) fn description(
+        &self,
+        t: TemplateId,
+        kids: &[Child],
+        ty: ComponentType,
+    ) -> Description {
+        for c in kids.iter().rev() {
+            let Child::Elem(x) = *c else { continue };
+            let el = &self.outlined(t).elems[x.index()];
+            if el.component_type == ty {
+                return Description::Written(x);
+            }
+            let found = match el.body {
+                Body::Plain if stands_as_written(el) => self.description(t, &el.children, ty),
+                Body::Choice(cid) => self.described_in_each(cid, x, ty),
+                Body::Repeat { template }
+                    if self.may_describe(template, &self.outlined(template).children, ty, true) =>
+                {
+                    Description::Unknown
+                }
+                _ => Description::Nothing,
+            };
+            if !matches!(found, Description::Nothing) {
+                return found;
+            }
+        }
+        Description::Nothing
+    }
+
+    /// [`Self::description`], of choice `cid`, element `x`: known where it
+    /// always shows one case or option, and each writes one.
+    fn described_in_each(&self, cid: ChoiceId, x: ElemId, ty: ComponentType) -> Description {
+        let def = self.choice(cid);
+        let mut written = 0;
+        let mut any = false;
+        for &b in &def.branches {
+            match self.description(b, &self.outlined(b).children, ty) {
+                Description::Written(_) => written += 1,
+                Description::Nothing => continue,
+                Description::InEach(..) | Description::Unknown => {}
+            }
+            any = true;
+        }
+        let one = match def.reactive {
+            true => !def.may_show_none(),
+            false => def.num_to_select == Some(1),
+        };
+        if !any {
+            Description::Nothing
+        } else if one && written == def.branches.len() {
+            Description::InEach(cid, x)
+        } else {
+            Description::Unknown
+        }
+    }
+
     /// Whether a repeat, a select or a conditional among the children of
     /// element `e` of template `t` may give it a child of type `ty` that
-    /// describes it: which one it is, the run decides.
+    /// describes it, the last there: which one it is, the run decides.
     pub(in crate::compile) fn may_be_described_by(
         &self,
         t: TemplateId,
         e: ElemId,
         ty: ComponentType,
     ) -> bool {
-        self.may_describe(t, &self.outlined(t).elems[e.index()].children, ty, false)
+        let kids = &self.outlined(t).elems[e.index()].children;
+        matches!(
+            self.description(t, kids, ty),
+            Description::InEach(..) | Description::Unknown
+        )
     }
 
     fn may_describe(&self, t: TemplateId, kids: &[Child], ty: ComponentType, made: bool) -> bool {
@@ -560,4 +624,24 @@ pub(in crate::compile) fn read_as_entries(ty: ComponentType) -> bool {
 fn stands_as_written(el: &Elem) -> bool {
     matches!(el.body, Body::Plain)
         && (el.component_type.plays(Role::Group) || el.component_type.plays(Role::Module))
+}
+
+/// What describes an element ([`SourceReader::description`]).
+#[derive(Debug, Clone, Copy)]
+pub(in crate::compile) enum Description {
+    /// One written in its template.
+    Written(ElemId),
+    /// One in each case or option of a choice in its template, the element
+    /// given.
+    InEach(ChoiceId, ElemId),
+    /// None.
+    Nothing,
+    /// Whether there is one, or which it is, only the run says.
+    Unknown,
+}
+
+/// The name, one no author can write, that what describes a component as
+/// one of type `ty` bears in each case or option of a choice.
+pub(in crate::compile) fn description_name(ty: ComponentType) -> String {
+    format!(".={}", ty.tag())
 }
