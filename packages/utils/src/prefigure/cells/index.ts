@@ -118,6 +118,8 @@ function graphDependencyValues(
         grid: p.grid,
         displayXAxis: p.displayXAxis,
         displayYAxis: p.displayYAxis,
+        xAxisPortion: p.xAxisPortion,
+        yAxisPortion: p.yAxisPortion,
         xLabel: p.xLabel ?? "",
         xLabelHasLatex: p.xLabelHasLatex ?? false,
         xLabelPosition: p.xLabelPosition ?? "right",

@@ -259,6 +259,79 @@ function placedIn(tag: Tag, bounds: number[]): Placed {
     return { tag: inside, mirrored };
 }
 
+/** What is drawn of a graph's two axes: how much of each, `null` for none, and
+ * their labels. */
+type Axes = { portions: (string | null)[]; labels: string[] };
+
+/** Take the tags that draw the axes of a graph with `bounds` off the front of
+ * `tags`. Half of an axis is all of the one of coordinates over that half. */
+function takeAxes(tags: Tag[], bounds: number[]): Axes {
+    const names = ["horizontal", "vertical"];
+    const axes: Axes = { portions: [null, null], labels: ["", ""] };
+    const add = (i: number, portion: string, tag: Tag) => {
+        if (axes.portions[i] !== null) throw Error("an axis drawn twice");
+        axes.portions[i] = portion;
+        axes.labels[i] = textOf(childNamed(tag, ["xlabel", "ylabel"][i]));
+    };
+    const numbered = new Set<string>();
+    for (; ; tags.shift()) {
+        const tag = tags[0];
+        if (tag?.name === "axes") {
+            const { axes: shown } = tag.attributes;
+            names.forEach((name, i) => {
+                if (shown === "all" || shown === name) add(i, "full", tag);
+            });
+        } else if (
+            tag?.name === "coordinates" &&
+            tagsOf(tag)[0]?.name === "axes"
+        ) {
+            const [own, over] = [
+                tag.attributes.bbox,
+                tag.attributes.destination,
+            ].map(numbersIn);
+            const inside = tagsOf(tag)[0];
+            const i = names.indexOf(inside.attributes.axes);
+            const [from, to] = [bounds[i], bounds[i + 2]];
+            const boxOf = (ends: number[]) =>
+                written(bounds.map((n, j) => (j % 2 === i ? ends[j >> 1] : n)));
+            const portion = [
+                ["full", (n: number) => n] as const,
+                ["positiveOnly", (n: number) => Math.max(n, 0)] as const,
+                ["negativeOnly", (n: number) => Math.min(n, 0)] as const,
+            ].find(([, cut]) => boxOf([cut(from), cut(to)]) === written(own));
+            if (
+                !portion ||
+                written(own) !== written(over) ||
+                tagsOf(tag).length > 1
+            ) {
+                throw Error(`an axis over ${written(own)}`);
+            }
+            add(i, portion[0], inside);
+        } else if (tag?.name === "tick-mark") {
+            // A number is on its axis, at its place.
+            const i = names.indexOf(tag.attributes.axis);
+            const at = numbersIn(tag.attributes.location)[0];
+            const text = /^\\\(\\text\{(.*)\}\\\)$/.exec(textOf(tag))?.[1];
+            const ends = [bounds[i], bounds[i + 2]];
+            const portion = axes.portions[i];
+            if (
+                !portion ||
+                Number(text?.replaceAll(",", "")) !== at ||
+                at < Math.min(...ends) ||
+                at > Math.max(...ends) ||
+                (portion === "positiveOnly" && at < 0) ||
+                (portion === "negativeOnly" && at > 0) ||
+                numbered.has(`${i} ${at}`)
+            ) {
+                throw Error(`the number ${text} at ${at} of an axis`);
+            }
+            numbered.add(`${i} ${at}`);
+        } else {
+            return axes;
+        }
+    }
+}
+
 /** One spacing of a grid between `ends`, from its `(first,step,last)`, the
  * multiples of the step that are within the ends; `null` when none is. Lines
  * anywhere else are an error. */
@@ -848,18 +921,19 @@ export function describePrefigureDiagram(xml: string): PrefigureDescription {
 
     // What is drawn later is painted over what is before it: the grid is
     // behind the axes, and both behind every object.
-    const tags = tagsOf(drawing).map((tag) =>
-        placedIn(tag, [xMin, yMin, xMax, yMax]),
-    );
-    const grid = tags[0]?.tag.name === "grid" ? tags.shift() : undefined;
+    const bounds = [xMin, yMin, xMax, yMax];
+    const all = tagsOf(drawing);
+    const isGrid = (tag: Tag | undefined) =>
+        tag?.name === "grid" ||
+        (tag?.name === "coordinates" && tagsOf(tag)[0]?.name === "grid");
+    const grid = isGrid(all[0]) ? placedIn(all.shift()!, bounds) : undefined;
     const gridTag = grid?.tag;
-    const axes = tags[0]?.tag.name === "axes" ? tags.shift()!.tag : undefined;
+    const axes = takeAxes(all, bounds);
+    const tags = all.map((tag) => placedIn(tag, bounds));
     if (tags.some(({ tag }) => tag.name === "grid" || tag.name === "axes")) {
         throw Error("the grid or the axes are drawn over something");
     }
-    const shown = axes?.attributes.axes;
-    const xAxis = shown === "all" || shown === "horizontal";
-    const yAxis = shown === "all" || shown === "vertical";
+    const [xPortion, yPortion] = axes.portions;
     const spacings = numbersIn(gridTag?.attributes.spacings);
     /** The grid's spacing on an axis, by its place. */
     const spacingOn = (i: 0 | 1) => {
@@ -943,12 +1017,12 @@ export function describePrefigureDiagram(xml: string): PrefigureDescription {
         aspectRatio: across / up,
         xRange,
         yRange,
-        xAxis,
-        yAxis,
-        ...(xAxis ? { xAxisPortion: "full" } : {}),
-        ...(yAxis ? { yAxisPortion: "full" } : {}),
-        xLabel: textOf(childNamed(axes, "xlabel")),
-        yLabel: textOf(childNamed(axes, "ylabel")),
+        xAxis: xPortion !== null,
+        yAxis: yPortion !== null,
+        ...(xPortion ? { xAxisPortion: xPortion } : {}),
+        ...(yPortion ? { yAxisPortion: yPortion } : {}),
+        xLabel: axes.labels[0],
+        yLabel: axes.labels[1],
         grid:
             gridTag === undefined
                 ? "none"

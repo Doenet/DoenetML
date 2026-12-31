@@ -1,12 +1,11 @@
 import {
     asFiniteNumber,
-    darkModeAxisStrokeAttr,
     escapeXml,
     formatNumber,
     pushWarning,
     warningSubjectForDescendant,
 } from "./common";
-import { labelMarkup, THEME_AWARE_LABEL_COLOR_ATTR } from "./label";
+import { axesElementFromGraph } from "./axes";
 import { gridElementFromGrid } from "./grid";
 import { convertGraphicalDescendantToPrefigure } from "./descendant";
 import { convertDoenetMLAnnotationsToPreFigureXml } from "./annotations";
@@ -19,25 +18,6 @@ import type {
 } from "./types";
 import type { DiagnosticRecord } from "../diagnostics/types";
 import { codedDiagnostic } from "../diagnostics/coded";
-
-function axisModeFromVisibility({
-    displayXAxis,
-    displayYAxis,
-}: GraphDependencyValues): "all" | "horizontal" | "vertical" | null {
-    const showXAxis = Boolean(displayXAxis);
-    const showYAxis = Boolean(displayYAxis);
-
-    if (showXAxis && showYAxis) {
-        return "all";
-    }
-    if (showXAxis) {
-        return "horizontal";
-    }
-    if (showYAxis) {
-        return "vertical";
-    }
-    return null;
-}
 
 function pushUnsupportedAxisPositionWarnings({
     dependencyValues,
@@ -63,45 +43,6 @@ function pushUnsupportedAxisPositionWarnings({
             }),
         );
     }
-}
-
-function axesElementFromLabels({
-    dependencyValues,
-    axesMode,
-    darkMode,
-}: {
-    dependencyValues: GraphDependencyValues;
-    axesMode: "all" | "horizontal" | "vertical";
-    darkMode: boolean;
-}): string {
-    const axisLabelElements = [];
-
-    const xLabel = labelMarkup({
-        label: dependencyValues.xLabel,
-        labelHasLatex: dependencyValues.xLabelHasLatex,
-    });
-    if (xLabel && dependencyValues.displayXAxis) {
-        axisLabelElements.push(
-            `<xlabel alignment="nw" ${THEME_AWARE_LABEL_COLOR_ATTR}>${xLabel}</xlabel>`,
-        );
-    }
-
-    const yLabel = labelMarkup({
-        label: dependencyValues.yLabel,
-        labelHasLatex: dependencyValues.yLabelHasLatex,
-    });
-    if (yLabel && dependencyValues.displayYAxis) {
-        axisLabelElements.push(
-            `<ylabel alignment="se" ${THEME_AWARE_LABEL_COLOR_ATTR}>${yLabel}</ylabel>`,
-        );
-    }
-
-    const strokeAttr = darkModeAxisStrokeAttr(darkMode);
-
-    if (axisLabelElements.length > 0) {
-        return `<axes axes="${axesMode}"${strokeAttr}>${axisLabelElements.join("")}</axes>`;
-    }
-    return `<axes axes="${axesMode}"${strokeAttr} />`;
 }
 
 /** The types painted as points, over the lines and shapes of their layer. */
@@ -271,16 +212,13 @@ export function createPrefigureXML({
         diagnostics,
     });
 
-    let axesElement = "";
-    const axesMode = axisModeFromVisibility(dependencyValues);
-
-    if (axesMode) {
+    const axesElement = axesElementFromGraph({
+        dependencyValues,
+        graphBounds,
+        darkMode,
+    });
+    if (axesElement !== "") {
         pushUnsupportedAxisPositionWarnings({ dependencyValues, diagnostics });
-        axesElement = axesElementFromLabels({
-            dependencyValues,
-            axesMode,
-            darkMode,
-        });
     }
 
     const annotationsElement = convertDoenetMLAnnotationsToPreFigureXml({

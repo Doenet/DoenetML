@@ -295,6 +295,14 @@ function prefigureBaseDependencies() {
             dependencyType: "stateVariable",
             variableName: "displayYAxis",
         },
+        xAxisPortion: {
+            dependencyType: "stateVariable",
+            variableName: "xAxisPortion",
+        },
+        yAxisPortion: {
+            dependencyType: "stateVariable",
+            variableName: "yAxisPortion",
+        },
         xLabel: {
             dependencyType: "stateVariable",
             variableName: "xLabel",

@@ -5125,19 +5125,6 @@ doenetML: <graph name="g" renderer="prefigure" displayXAxis="positiveOnly" displ
 expect:
     renders:
         g: { kind: prefigure, xAxis: true, xAxisPortion: positiveOnly, yAxis: true, yAxisPortion: negativeOnly }
-expectedFailures:
-    js:
-        ref: "#5652"
-        reason: "the whole axis is drawn"
-        fails:
-            - 'after the load: renders g: xAxisPortion is "full", expected "positiveOnly"'
-            - 'after the load: renders g: yAxisPortion is "full", expected "negativeOnly"'
-    cells:
-        ref: "#5652"
-        reason: "the PreFigure conversion draws the whole axis"
-        fails:
-            - 'after the load: renders g: xAxisPortion is "full", expected "positiveOnly"'
-            - 'after the load: renders g: yAxisPortion is "full", expected "negativeOnly"'
 ```
 
 ```yaml case

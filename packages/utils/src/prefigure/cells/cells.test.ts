@@ -206,6 +206,81 @@ describe("graphToPrefigure on the cells view", () => {
         );
     });
 
+    /** The axes of a graph, and the numbers on each. */
+    const axesOf = (graph: Record<string, unknown>) => {
+        const { xml } = graphToPrefigure(viewOf([], graph));
+        const numbers = (axis: string) =>
+            [
+                ...xml.matchAll(
+                    new RegExp(
+                        `axis="${axis}" location="([^"]*)"[^>]*><m>\\\\text\\{([^}]*)\\}</m>`,
+                        "g",
+                    ),
+                ),
+            ].map(([, at, text]) => [at, text]);
+        return {
+            axes: xml.match(
+                /<coordinates [^>]* destination[^>]*><axes [^>]*>|<axes [^>]*>/g,
+            ),
+            across: numbers("horizontal"),
+            up: numbers("vertical"),
+        };
+    };
+
+    it("draws half of an axis, with its numbers", () => {
+        const box = (ends: string) => `bbox="${ends}" destination="${ends}"`;
+        expect(
+            axesOf({
+                xAxisPortion: "positiveOnly",
+                yAxisPortion: "negativeOnly",
+                xMax: 16000,
+            }),
+        ).toEqual({
+            axes: [
+                `<coordinates ${box("(0,-10,16000,10)")}><axes axes="horizontal" decorations="no" />`,
+                `<coordinates ${box("(-10,-10,16000,0)")}><axes axes="vertical" decorations="no" />`,
+            ],
+            across: [
+                ["5000", "5,000"],
+                ["10000", "10,000"],
+                ["15000", "15,000"],
+            ],
+            up: [["-5", "-5"]],
+        });
+        // The other axis off, 0 is on it; the half out of the graph isn't
+        // drawn; a half that is all of the axis in the graph is drawn whole.
+        expect(
+            axesOf({ xAxisPortion: "negativeOnly", displayYAxis: false })
+                .across,
+        ).toEqual([
+            ["-5", "-5"],
+            ["0", "0"],
+        ]);
+        expect(
+            axesOf({
+                xMin: 2,
+                xAxisPortion: "negativeOnly",
+                yMin: 0,
+                yAxisPortion: "positiveOnly",
+            }),
+        ).toEqual({ axes: ['<axes axes="vertical" />'], across: [], up: [] });
+    });
+
+    it("numbers a reversed axis, as PreFigure doesn't (#5649)", () => {
+        expect(axesOf({ xMin: 8, xMax: -6 })).toEqual({
+            axes: ['<axes axes="all" />'],
+            across: [
+                ["-5", "-5"],
+                ["5", "5"],
+            ],
+            up: [],
+        });
+        // Bounds too large and close for a step between them to be a number.
+        expect(
+            axesOf({ xMin: 1.0000000000000002e300, xMax: 1e300 }).across.length,
+        ).toBeLessThan(21);
+    });
+
     it("draws a spline from its through points and control points", () => {
         const { xml } = graphToPrefigure(
             viewOf([
