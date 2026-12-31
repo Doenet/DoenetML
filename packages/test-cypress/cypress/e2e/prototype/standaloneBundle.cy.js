@@ -46,6 +46,13 @@ describe(
             });
             cy.get("#viewer .doenet-viewer").should("contain.text", "10.6");
 
+            // The text is in Open Sans, which the bundle brings: a face the
+            // page uses is fetched from beside the stylesheet (#5910).
+            cy.document().then(async (doc) => {
+                const faces = await doc.fonts.load('16px "Open Sans"');
+                expect(faces.map((face) => face.status)).to.eql(["loaded"]);
+            });
+
             // The host page's own elements keep the browser's styles.
             cy.get("#host-heading").should(($h) => {
                 expect(getComputedStyle($h[0]).fontSize).to.eq("32px");

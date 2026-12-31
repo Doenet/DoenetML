@@ -16,7 +16,7 @@ around their own viewer, and the published bundles include it.
 | `source-navigation.js` | Click-to-navigate between the source and the rendering                                                                   |
 | `mathjax-tab-order.js` | `useMathJaxOutOfTabOrder`                                                                                                |
 | `style.css`            | The editor's stylesheet, complete: the base styles, `@doenet/ui-components`' and the editor's own. Its fonts are in `fonts/` |
-| `styles/*`             | The stylesheets' sources: `DoenetML.css` (fonts and base), `viewer.css` (base), `editor.css` (the editor's own), and `renderers/` (the ones both viewers' renderers use) |
+| `styles/*`             | The stylesheets' sources: `DoenetML.css` (fonts and base), `viewer.css` (base), `fonts.css` (Open Sans), `editor.css` (the editor's own), and `renderers/` (the ones both viewers' renderers use) |
 
 ## What the package that draws it supplies
 

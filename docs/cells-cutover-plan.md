@@ -384,10 +384,14 @@ doesn't undo what was published ([Rolling back](#rolling-back)).
    `index-external-worker.ts` and `README.npm.md`, and the pool requests in `coordinated-mode.ts` and
    the iframe's `iframe-viewer-index.ts`. Any left out gets a 404. Keep
    `packages/standalone` as the shipped bundle, since it has the version pinning,
-   shared pool and locale handling. Delete the prototype's own `standalone/`
-   build afterwards, and update what uses it: `ci.yml`,
-   `scripts/typecheck.mjs`, `benchmark`, `docs-nextra`, `docs-cypress`,
-   `test-cypress` and the iframe's tests. Update the size budgets.
+   shared pool and locale handling. Its entry has to import
+   `@doenet/doenetml-editor/styles/fonts.css` and its build put the font files
+   in `fonts/files/`, as the prototype's `standalone/` does (#5910); move that
+   build's font check (`check-standalone-size.mjs`) along. Delete the
+   prototype's own `standalone/` build afterwards, and update what uses it:
+   `ci.yml`, `scripts/typecheck.mjs`, `benchmark`, `docs-nextra`,
+   `docs-cypress`, `test-cypress` and the iframe's tests. Update the size
+   budgets.
    In `check:state-instances`, drop that build, and require the modules marked
    `legacyOnly` of the legacy package only: `standalone` and the new
    `packages/doenetml` won't hold them.

@@ -17,6 +17,10 @@ import { getStylePalette, getStylePalettes } from "@doenet/utils";
 // CodeMirror with it. The editor is `./editor`'s chunk.
 import "../src/styles/index.css";
 import "@doenet/ui-components/style.css";
+// Open Sans, from files in `fonts/files/` beside the stylesheet
+// (`vite.standalone.config.ts`): a browser fetches the faces a page uses, and
+// the stylesheet, which holds up the first drawing, stays small.
+import "@doenet/doenetml-editor/styles/fonts.css";
 import "./portals.css";
 import { DoenetML } from "../src/DoenetML";
 import type { DoenetEditorHandle } from "../src/doenet-editor";
