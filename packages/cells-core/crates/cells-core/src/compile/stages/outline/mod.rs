@@ -128,6 +128,11 @@ struct Outlining<'a> {
     /// (`$a.submittedResponses.L`, ADR 0098): planned again once the
     /// answers' responses are made.
     response_extends: Vec<(TemplateId, ElemId)>,
+    /// The copies of a repeat's item named from outside the repeat
+    /// (`<group extend="$r[1].v"/>`), which wait for the repeats' items.
+    item_copies: Vec<(TemplateId, ElemId)>,
+    /// The repeats' items are typed.
+    items_settled: bool,
     /// The extends of an answer that write what they can't, with the error.
     answer_errors: Vec<(TemplateId, ElemId, Error)>,
     /// The lists that read as one reference, each a list over a math
@@ -355,6 +360,8 @@ impl<'a> Outlining<'a> {
             answer_extends: Vec::new(),
             answer_extend_clones: HashMap::default(),
             response_extends: Vec::new(),
+            item_copies: Vec::new(),
+            items_settled: false,
             answer_errors: Vec::new(),
             over_values: Vec::new(),
             uncapped_lists: Vec::new(),
@@ -498,6 +505,11 @@ impl<'a> Outlining<'a> {
         // extend of one (`<math extend="$x">`) plans against the type its
         // sequence gives it, not the untyped item (#3413).
         crate::trace::span("repeat items").run(|| self.settle_repeat_items());
+        self.items_settled = true;
+        for (t, e) in std::mem::take(&mut self.item_copies) {
+            // A failure is boxed in place, as the spreadsheets' below.
+            let _ = self.expand_container_copy(t, e);
+        }
         self.make_record_item_refs();
         for (t, scope, m) in std::mem::take(&mut self.unnamed_refs) {
             let n = self.ar.refs.len();

@@ -148,6 +148,10 @@ impl Outlining<'_> {
             self.grid_copies.push(key);
             return Ok(());
         }
+        // One of a repeat's item waits for the item.
+        if self.item_copies.last() == Some(&key) {
+            return Ok(());
+        }
         self.expanded.insert(key);
         // Its clones are made, or it is boxed and has none to read.
         self.outlined_mut(t).elems[e.index()].clones_pending = false;
@@ -572,6 +576,20 @@ impl Outlining<'_> {
         if self.ar.refs[p.index()].prop.is_some() {
             return Ok(());
         }
+        // A repeat's item named from outside the repeat: what the item
+        // extends, once the items are made (#4732).
+        if !self.items_settled && self.names_item_from_outside(t, p) {
+            self.item_copies.push((t, e));
+            return Ok(());
+        }
+        let p = match self.item_named(t, p) {
+            Some(q) => {
+                self.outlined_mut(t).elems[e.index()].extend = Some(q);
+                record_read(&mut self.work.reads, t, e, q);
+                q
+            }
+            None => p,
+        };
         // A spreadsheet's whole range, row, column or grid: its places,
         // each a `<cell>` that extends one (ADR 0134).
         if let Some(lines) = self.rd().grid_lines(&self.ar, t, p) {
@@ -935,6 +953,66 @@ impl Outlining<'_> {
             && el.node != NodeId::NONE
             && self.dast.kind(el.node) == NodeKind::Element
             && self.dast.str(el.node) == "group"
+    }
+
+    /// The repeat's body and the iteration, from 1, whose item reference
+    /// `p` of template `t` names whole from outside the repeat, by a
+    /// literal index: `$r[2].v`.
+    fn item_outside(&self, t: TemplateId, p: RefId) -> Option<(TemplateId, usize)> {
+        let plan = &self.ar.refs[p.index()];
+        let [Step::Elem(x), Step::Iter(ip), Step::Elem(it)] = &plan.steps[..] else {
+            return None;
+        };
+        if plan.prop.is_some() || !plan.entries.is_empty() || it.index() != 0 {
+            return None;
+        }
+        let k = usize::try_from(ip.constant_value()?).ok()?;
+        let st = self.rd().template_up(t, plan.hops);
+        match self.outlined(st).elems[x.index()].body {
+            Body::Repeat { template } => Some((template, k)),
+            _ => None,
+        }
+    }
+
+    /// Whether reference `p` of template `t` names from outside its repeat
+    /// an item not typed yet.
+    fn names_item_from_outside(&self, t: TemplateId, p: RefId) -> bool {
+        self.item_outside(t, p)
+            .and_then(|(sub, _)| self.outlined(sub).elems.first())
+            .is_some_and(|x| x.node == NodeId::NONE && x.component_type.plays(Role::Item))
+    }
+
+    /// Reference `p` of template `t`, `$r[2].v` naming from outside its
+    /// repeat an item that is content (ADR 0144), as one to what the item
+    /// of that iteration extends, which it shows as it is (#4732). None
+    /// for any other, and past the repeat's items.
+    fn item_named(&mut self, t: TemplateId, p: RefId) -> Option<RefId> {
+        let (sub, k) = self.item_outside(t, p)?;
+        let Body::Choice(cid) = self.outlined(sub).elems[0].body else {
+            return None;
+        };
+        let def = &self.settled.choices[cid.index()];
+        if !def.by_iteration {
+            return None;
+        }
+        let b = *def.branches.get(k.checked_sub(1)?)?;
+        let [Child::Elem(x)] = self.outlined(b).children[..] else {
+            return None;
+        };
+        let q = self.outlined(b).elems[x.index()].extend?;
+        let mut via = self.ar.refs[q.index()].clone();
+        if via.prop.is_some()
+            || !via.entries.is_empty()
+            || !via.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+        {
+            return None;
+        }
+        let plan = &self.ar.refs[p.index()];
+        // The item's is read from its branch, in the repeat's body.
+        via.hops = via.hops.checked_sub(2)? + plan.hops;
+        via.display = plan.display.clone();
+        via.node = plan.node;
+        Some(self.ar.push_ref(via))
     }
 
     /// Reference `p`, planned in template `from`, as read from template
@@ -4807,9 +4885,12 @@ impl Outlining<'_> {
     /// whose iterations hold several components (a record, CHOICES-1.5),
     /// and each `$r[2].d` that names it from outside, a group copying the
     /// iteration it stands for (#3825), once the repeats' items are
-    /// settled; then give the copies their clones.
+    /// settled; then give the copies their clones. So is one that names
+    /// an item that is content (`$r[2].v`, ADR 0144, #4732).
     pub(super) fn make_record_item_refs(&mut self) {
-        if self.settled.records.is_empty() {
+        if self.settled.records.is_empty()
+            && !self.settled.choices.iter().any(|def| def.by_iteration)
+        {
             return;
         }
         let macros = std::mem::take(&mut self.work.macros);
@@ -4836,8 +4917,8 @@ impl Outlining<'_> {
     }
 
     /// Whether `$ref` child `id`, a path ending in a name, names a whole
-    /// iteration: only an item that is a record (`$r[2].d`) makes a name
-    /// end at one.
+    /// iteration, or an item that is content: only an item that is a record
+    /// (`$r[2].d`) makes a name end at one.
     fn names_record_from_outside(&mut self, t: TemplateId, id: RefChildId) -> bool {
         let RefChild { node: m, owner, .. } = self.outlined(t).ref_children[id.index()];
         let scope = owner.map_or(ROOT_SCOPE, |e| self.rd().child_scope(t, e));
@@ -4847,6 +4928,7 @@ impl Outlining<'_> {
             .is_ok_and(|p| {
                 let plan = &self.ar.refs[p.index()];
                 plan.prop.is_none() && matches!(plan.steps.last(), Some(Step::Iter(_)))
+                    || self.item_named(t, p).is_some()
             });
         self.ar.truncate_refs(n);
         whole
@@ -5032,7 +5114,7 @@ impl Outlining<'_> {
             Reader::new(self.dast, &self.settled).plan_ref_naming(&mut self.ar, t, scope, m);
         self.ar.case_copy = false;
         let p = match planned {
-            Ok(p) => Some(p),
+            Ok(p) => Some(self.item_named(t, p).unwrap_or(p)),
             // One that reads through a container copy (`$m2.cc.w` of a
             // copied module) waits for its clones.
             Err(Error::AwaitsClones { .. }) if !late => {

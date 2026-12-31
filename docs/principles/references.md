@@ -6575,14 +6575,6 @@ expectedFailures:
             - 'after step 1 (reload): no error at "<group copyWithState=\"$mod\"/>" quoting ["$mod","<group>","<module>"]'
             - 'after step 1 (reload): no error at "<group extend=\"$sub\"/>" quoting ["$sub","<group>"]'
             - 'after step 1 (reload): no error at "<group copy=\"$sub\"/>" quoting ["$sub","<group>"]'
-    cells:
-        ref: "#4732, #3825"
-        reason: "a group of several in a repeat's for is refused at the repeat, so the group made from its value is a box"
-        fails:
-            - "after the load: ok shows"
-            - "after step 1 (reload): ok shows"
-            - 'after the load: unexpected error doenet-e0065 at "<group extend=\"$r[1].v\"/>"'
-            - 'after step 1 (reload): unexpected error doenet-e0065 at "<group extend=\"$r[1].v\"/>"'
 ```
 
 ```yaml case

@@ -1345,13 +1345,6 @@ doenetML: |
     <p><repeat for="$h $k" valueName="d">[$d.R]</repeat></p>
     <p>$r[1].d</p>
 expect: { shows: "[abc] [c], [x] abc" }
-expectedFailures:
-    cells:
-        ref: "#4732"
-        reason: "a bare reference to an iteration's group item outside the repeat is refused (cells-banned): the item is held as a case, which this core can't copy whole yet"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "$r[1].d"'
 ```
 
 ```yaml case
