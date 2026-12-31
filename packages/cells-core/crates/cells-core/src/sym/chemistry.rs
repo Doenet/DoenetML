@@ -227,6 +227,18 @@ pub enum Chem {
         /// The rows from the top, as drawn.
         reversed: bool,
     },
+    /// How many rows an orbital diagram input shows of a diagram (input 0,
+    /// its JSON): one where it is no diagram.
+    RowCount,
+    /// Cell `cell` of row `row` of the diagram input 0 is, as an orbital
+    /// diagram input's grid holds it ([`ROW_CELLS`]); its label the word of
+    /// input 1 in that place, where there is one.
+    GridCell {
+        /// The row, from 0.
+        row: u8,
+        /// The cell in it; 0 is its label.
+        cell: u8,
+    },
 }
 
 /// What of an ion [`Chem::Ion`] computes.
@@ -258,7 +270,8 @@ impl Chem {
     pub const fn arity(self) -> usize {
         match self {
             Chem::NumberOfSymbol | Chem::Datum(_) | Chem::ConfigLatex | Chem::ConfigText => 1,
-            Chem::Ion(_) => 2,
+            Chem::RowCount => 1,
+            Chem::Ion(_) | Chem::GridCell { .. } => 2,
             Chem::Compound(_) => 4,
             Chem::DiagramRow => ROW_CELLS,
             Chem::Diagram { .. } => 1 + MAX_ROWS,
@@ -282,7 +295,8 @@ impl Chem {
             Chem::Ion(p) => !matches!(p, IonPart::Math),
             Chem::Compound(p) => !matches!(p, CompoundPart::Math),
             Chem::ConfigLatex | Chem::ConfigText | Chem::DiagramRow | Chem::Diagram { .. } => true,
-            Chem::NumberOfSymbol => false,
+            Chem::GridCell { cell, .. } => cell == 0,
+            Chem::NumberOfSymbol | Chem::RowCount => false,
         }
     }
 
@@ -349,6 +363,25 @@ pub(crate) fn run(f: Chem, engine: &mut Engine, texts: Option<&mut Texts>, v: &[
                 rows.reverse();
             }
             Made::Text(Some(format!("[{}]", rows.join(","))))
+        }
+        Chem::RowCount => Made::Number(grid_rows(text_of(&texts, v[0]).as_deref()).len() as f64),
+        Chem::GridCell { row, cell } => {
+            let rows = grid_rows(text_of(&texts, v[0]).as_deref());
+            let (row, cell) = (usize::from(row), usize::from(cell));
+            let found = rows.get(row);
+            if cell == 0 {
+                let named = text_of(&texts, v[1]).unwrap_or_default();
+                let label = found.map(|(own, _)| named.split_whitespace().nth(row).unwrap_or(own));
+                Made::Text(Some(label.unwrap_or_default().to_string()))
+            } else {
+                let codes: Vec<f64> = found
+                    .map(|(_, boxes)| boxes.iter().map(|b| box_code(b)).collect())
+                    .unwrap_or_default();
+                Made::Number(match cell {
+                    1 => codes.len() as f64,
+                    k => pack(&codes)[k - 2],
+                })
+            }
         }
     };
     match made {
@@ -572,6 +605,24 @@ pub(crate) fn diagram_rows(text: &str) -> Option<Vec<(String, Vec<String>)>> {
             Some((label, boxes))
         })
         .collect()
+}
+
+/// The rows an orbital diagram input's grid holds of a diagram: rows,
+/// boxes and arrows past the grid's dropped, and one empty row for what is
+/// no diagram.
+pub(crate) fn grid_rows(diagram: Option<&str>) -> Vec<(String, Vec<String>)> {
+    let mut rows = diagram.and_then(diagram_rows).unwrap_or_default();
+    if rows.is_empty() {
+        rows.push((String::new(), Vec::new()));
+    }
+    rows.truncate(MAX_ROWS);
+    for (_, boxes) in &mut rows {
+        boxes.truncate(MAX_BOXES);
+        for b in boxes.iter_mut() {
+            b.truncate(MAX_ARROWS);
+        }
+    }
+    rows
 }
 
 /// The diagram of rows written as the current core's sugar for an

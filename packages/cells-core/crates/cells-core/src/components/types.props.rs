@@ -1631,6 +1631,7 @@ impl ComponentType {
                 ("rows", Is(OrbitalDiagram)),
                 ("selectedRowIndex", Is(Integer)),
                 ("selectedBoxIndex", Is(Integer)),
+                ("entered", Is(Boolean)),
                 // What it holds, rows of a label and packed boxes.
                 ("grid", Code),
             ],

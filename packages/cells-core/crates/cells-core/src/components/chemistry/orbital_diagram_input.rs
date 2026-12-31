@@ -15,13 +15,13 @@
 use super::chem;
 use crate::ActionView;
 use crate::compile::api::*;
-use crate::components::ComponentType;
 use crate::components::define::*;
+use crate::components::{ComponentType, OrRef};
 use crate::error::Result;
-use crate::program::MISSING;
+use crate::program::{MISSING, VecOp};
 use crate::sym::Chem;
 use crate::sym::chemistry::{
-    MAX_ARROWS, MAX_BOXES, MAX_ROWS, ROW_CELLS, arrows, box_code, diagram_of_sugar, diagram_rows,
+    MAX_ARROWS, MAX_BOXES, MAX_ROWS, ROW_CELLS, arrows, box_code, diagram_of_sugar, grid_rows,
     pack, sugar_pieces, unpack,
 };
 use crate::tick::Request;
@@ -49,6 +49,9 @@ component! {
         selectedRowIndex: by_planner { written_by_action, rendered, read_by_action },
         // From 1 in the selected row; 0 for none.
         selectedBoxIndex: by_planner { written_by_action, rendered, read_by_action },
+        // Whether the grid is its own: 0 while it follows a prefill that
+        // can change, 1 once a reader changed it.
+        entered: by_planner { read_by_action, unnamed },
         // Where its label sits (ADR 0089).
         labelPosition: choice(crate::components::INPUT_LABEL_POSITIONS) { rendered },
         // Its label as text (INHERITANCE-1.9): planned after its planner
@@ -59,9 +62,9 @@ component! {
     }
     attributes {
         // Rows of boxes, as an `<orbitalDiagram>`'s text writes them, or a
-        // reference to a diagram known at load (`known_diagram`).
+        // reference to a diagram, followed until a reader changes it.
         prefill: Content,
-        prefillLabel: Text,
+        prefillLabel: TextOrRef,
     }
     actions {
         addRow: add_row,
@@ -75,7 +78,7 @@ component! {
         selectRow: select_row,
         selectBox: select_box,
     }
-    params { NUM_ROWS, SELECTED_ROW, SELECTED_BOX }
+    params { NUM_ROWS, SELECTED_ROW, SELECTED_BOX, ENTERED }
     children: None,
     planner: Plan(plan),
 }
@@ -119,13 +122,21 @@ impl Row {
     }
 }
 
-/// The rows it starts with: its `prefill` (rows of boxes as an
-/// `<orbitalDiagram>`'s text writes them, each named by its
-/// `prefillLabel` where that names it, or the diagram it names), one empty
-/// row without one. Rows, boxes and arrows past the grid's are dropped.
-fn prefilled(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs) -> Result<Vec<(String, Vec<String>)>> {
-    let diagram = match attrs.prefill.as_ref().map(|v| &v.value) {
-        None | Some(ChildValue::Blank) => diagram_of_sugar(&[], attrs.prefillLabel.as_deref()),
+/// The diagram it starts with.
+enum Prefill {
+    /// One the load knows.
+    Known(String),
+    /// One it reads, whose text this is.
+    Read(Source),
+}
+
+/// The diagram it starts with: its `prefill` (rows of boxes as an
+/// `<orbitalDiagram>`'s text writes them, or the diagram it names), one
+/// empty row without one.
+fn prefilled(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs) -> Result<Prefill> {
+    let nothing = || Prefill::Known(diagram_of_sugar(&[], None));
+    Ok(match attrs.prefill.as_ref().map(|v| &v.value) {
+        None | Some(ChildValue::Blank) => nothing(),
         Some(ChildValue::Text { text, .. }) => {
             let pieces = sugar_pieces(text);
             // An entry that is no box: an error at the prefill, read as
@@ -141,32 +152,63 @@ fn prefilled(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs) -> Result<Vec<(String, Ve
                         ("wanted", "orbitalBox".to_string()),
                     ];
                     ctx.error_at_attribute("prefill", "cells-bad-attribute-value", &message, &args);
-                    diagram_of_sugar(&[], attrs.prefillLabel.as_deref())
+                    nothing()
                 }
-                None => diagram_of_sugar(&pieces, attrs.prefillLabel.as_deref()),
+                None => Prefill::Known(diagram_of_sugar(&pieces, None)),
             }
         }
-        Some(ChildValue::Reference(p)) => known_diagram(ctx, *p).ok_or_else(unsupported_prefill)?,
-        Some(ChildValue::Math) => return Err(unsupported_prefill()),
-    };
-    let mut rows = diagram_rows(&diagram).unwrap_or_default();
-    rows.truncate(MAX_ROWS);
-    for (_, boxes) in &mut rows {
-        boxes.truncate(MAX_BOXES);
-        for b in boxes.iter_mut() {
-            b.truncate(MAX_ARROWS);
+        Some(ChildValue::Reference(p)) => {
+            let p = *p;
+            match known_diagram(ctx, p) {
+                Some(diagram) => Prefill::Known(diagram),
+                None => Prefill::Read(read_diagram(ctx, p)?),
+            }
         }
+        Some(ChildValue::Math) => return Err(unsupported_prefill()),
+    })
+}
+
+/// The text of the diagram reference `p` names, which may change: another
+/// diagram's or orbital diagram input's, or an atom's `orbitalDiagram`.
+fn read_diagram(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<Source> {
+    match ctx.reference_type(p)? {
+        Some(ComponentType::OrbitalDiagram | ComponentType::OrbitalDiagramInput) => {
+            Ok(Source::Flow(Flow::Alias(ctx.reference_prop(p, "value")?)))
+        }
+        _ if ctx
+            .ref_prop_name(p)
+            .is_some_and(|name| name.eq_ignore_ascii_case("orbitalDiagram")) =>
+        {
+            Ok(Source::reference(p))
+        }
+        _ => Err(unsupported_prefill()),
     }
-    Ok(rows)
+}
+
+/// The names of its rows a reference `p` gives (`prefillLabel="$t"`,
+/// #3010): a text's. From another type, a type mix, read as not written
+/// (VALUES-1.4).
+fn read_labels(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Option<Source> {
+    if ctx.is_nothing(p) {
+        return None;
+    }
+    if ctx.ref_kind(p) == Some(ValueKind::Text) {
+        return Some(Source::reference(p));
+    }
+    let message = format!(
+        "`{}` isn't a text, so `prefillLabel` is read as not written. Write the labels, or name a text that holds them.",
+        ctx.ref_written(p)
+    );
+    let _ = ctx.type_mix(Some(p), &message);
+    None
 }
 
 /// The diagram reference `p` names where the load knows it, as an
 /// `<orbitalDiagram>` holds it: an `<atom>`'s `orbitalDiagram`, the atom
 /// written with a literal `symbol` or `atomicNumber` (`$boron.orbitalDiagram`,
 /// as the docs write it), or an `<orbitalDiagram>` of rows written as text.
-/// None for any other, which a reader's change could move: the grid starts
-/// from its prefill once, at the load.
-fn known_diagram(ctx: &mut PlanCtx<'_, '_>, p: crate::compile::api::RefId) -> Option<String> {
+/// None for any other, which a reader's change could move ([`read_diagram`]).
+fn known_diagram(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Option<String> {
     let prop = ctx.ref_prop_name(p);
     let e = ctx.ref_of_elem(p)?;
     if !ctx.ref_written_alone(e) {
@@ -192,56 +234,109 @@ fn known_diagram(ctx: &mut PlanCtx<'_, '_>, p: crate::compile::api::RefId) -> Op
 
 fn unsupported_prefill() -> crate::error::Error {
     crate::error::Error::Unsupported(
-        "<orbitalDiagramInput> with a prefill other than rows of boxes or a diagram known at load (an <atom>'s orbitalDiagram, the atom written with a literal symbol or atomicNumber)".into(),
+        "<orbitalDiagramInput> with a prefill other than rows of boxes or a diagram (an <atom>'s orbitalDiagram, an <orbitalDiagram>, another <orbitalDiagramInput>)".into(),
     )
 }
 
-/// The grid's essential cells, its prefill in them; `value` and `rows`
-/// the diagram of the live rows.
+/// The grid's essential cells, its prefill in them, or following it until
+/// a reader changes one (INTERACTION-1.1, #3010); `value` and `rows` the
+/// diagram of the live rows.
 fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
-    let attrs = Attrs::of(ctx.record());
-    let rows = prefilled(ctx, &attrs)?;
-    super::warn_labels_past_rows(
-        ctx,
-        "prefillLabel",
-        attrs.prefillLabel.as_deref(),
-        rows.len(),
-    );
+    let mut attrs = Attrs::of(ctx.record());
+    let prefill = prefilled(ctx, &attrs)?;
+    let (labels, read_labels) = match attrs.prefillLabel.take() {
+        Some(OrRef::Literal(labels)) => (Some(labels), None),
+        Some(OrRef::Ref(p)) => (None, read_labels(ctx, p)),
+        None => (None, None),
+    };
+    let mut rows = grid_rows(match &prefill {
+        Prefill::Known(diagram) => Some(diagram),
+        Prefill::Read(_) => None,
+    });
+    if let Prefill::Known(_) = prefill {
+        super::warn_labels_past_rows(ctx, "prefillLabel", labels.as_deref(), rows.len());
+    }
+    let mut wiring = ElemWiring::with_list(ComponentType::OrbitalDiagramInput, GRID);
+    let at = Props::PORTS;
+    let followed = match (prefill, read_labels) {
+        (Prefill::Known(_), None) => None,
+        (prefill, read_labels) => {
+            let diagram = match prefill {
+                Prefill::Read(diagram) => diagram,
+                Prefill::Known(diagram) => {
+                    Source::Leaf(Leaf::GivenText(Some(ctx.intern(&diagram))))
+                }
+            };
+            let labels = read_labels.unwrap_or_else(|| {
+                let id = ctx.intern(labels.as_deref().unwrap_or(""));
+                Source::Leaf(Leaf::GivenText(Some(id)))
+            });
+            // The rows a reader changes are written whole, over these.
+            rows.clear();
+            Some([wiring.hidden(diagram), wiring.hidden(labels)])
+        }
+    };
+    let words: Vec<&str> = labels.as_deref().unwrap_or("").split_whitespace().collect();
     let mut cells = Vec::with_capacity(GRID);
     for r in 0..MAX_ROWS {
-        let at = |j: usize| GivenId::Attr(attr::prefill, (r * ROW_CELLS + j) as u32);
+        let id = |j: usize| GivenId::Attr(attr::prefill, (r * ROW_CELLS + j) as u32);
         let (label, row) = match rows.get(r) {
             Some((label, boxes)) => {
                 let row = Row {
                     label: MISSING,
                     boxes: boxes.iter().map(|a| box_code(a)).collect(),
                 };
-                (label.as_str(), row)
+                (words.get(r).copied().unwrap_or(label), row)
             }
             None => ("", Row::empty()),
         };
         for (j, v) in row.cells().into_iter().enumerate() {
-            cells.push(if j == 0 && !label.is_empty() {
-                Wire::given_text(at(0), ctx.intern(label))
+            let own = if j == 0 && (!label.is_empty() || followed.is_some()) {
+                Wire::given_text(id(0), ctx.intern(label))
             } else {
-                Wire::given(at(j), v)
+                Wire::given(id(j), v)
+            };
+            cells.push(match followed {
+                None => own,
+                Some([diagram, labels]) => {
+                    let cell = Chem::GridCell {
+                        row: r as u8,
+                        cell: j as u8,
+                    };
+                    let from = wiring.hidden(Source::computed(chem(cell), vec![diagram, labels]));
+                    let own = wiring.hidden_wire(own);
+                    Source::vector(VecOp::Follow, vec![at.entered, from, own]).into()
+                }
             });
         }
     }
-    let mut wiring = ElemWiring::with_list(ComponentType::OrbitalDiagramInput, GRID);
     wiring.set_sequence("grid", cells);
     let grid = wiring.sequence_ports("grid");
-    let at = Props::PORTS;
     let mut args = vec![at.numRows];
     for row in grid.chunks(ROW_CELLS) {
         args.push(wiring.hidden(Source::computed(chem(Chem::DiagramRow), row.to_vec())));
     }
+    let (num_rows, entered) = match followed {
+        None => (
+            Wire::param(param::NUM_ROWS, rows.len() as f64),
+            Wire::constant(1.0),
+        ),
+        Some([diagram, _]) => {
+            let from = wiring.hidden(Source::computed(chem(Chem::RowCount), vec![diagram]));
+            let own = wiring.param(param::NUM_ROWS, 1.0);
+            (
+                Source::vector(VecOp::Follow, vec![at.entered, from, own]).into(),
+                Wire::param(param::ENTERED, 0.0),
+            )
+        }
+    };
     wiring.set_planned(Planned {
         value: Wire::computed(chem(Chem::Diagram { reversed: false }), args.clone()),
         rows: Wire::computed(chem(Chem::Diagram { reversed: true }), args),
-        numRows: Wire::param(param::NUM_ROWS, rows.len() as f64),
+        numRows: num_rows,
         selectedRowIndex: Wire::param(param::SELECTED_ROW, 0.0),
         selectedBoxIndex: Wire::param(param::SELECTED_BOX, 0.0),
+        entered,
     });
     Ok(wiring)
 }
@@ -300,14 +395,21 @@ impl State {
 }
 
 /// Requests writing `new`, the live rows after an action, over `old`,
-/// those before: each grid cell that changes, and how many rows are live.
+/// those before: each grid cell that changes, and how many rows are live;
+/// none where they are the same.
 fn write_rows(view: &ActionView<'_>, old: &[Row], new: &[Row]) -> Vec<Request> {
     let ty = ComponentType::OrbitalDiagramInput;
     let n_props = ty.prop_defs().len() + ty.shape().list_props(GRID);
     let start = ty.sequence_slots(n_props, 0).start;
     let mut out = Vec::new();
+    if new == old {
+        return out;
+    }
+    // The first change of a grid that follows its prefill writes every row:
+    // what it held is no longer what the prefill gives.
+    let first = view.value(Props::AT.entered) == 0.0;
     for (r, row) in new.iter().enumerate() {
-        let before = old.get(r).map(Row::cells);
+        let before = old.get(r).filter(|_| !first).map(Row::cells);
         for (j, v) in row.cells().into_iter().enumerate() {
             let same = before
                 .as_ref()
@@ -317,7 +419,7 @@ fn write_rows(view: &ActionView<'_>, old: &[Row], new: &[Row]) -> Vec<Request> {
             }
         }
     }
-    if new.len() != old.len() {
+    if first || new.len() != old.len() {
         out.push(view.request(Props::AT.numRows, new.len() as f64));
     }
     out
