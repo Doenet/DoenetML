@@ -3380,6 +3380,9 @@ impl Outlining<'_> {
             self.settle_lists();
             return Ok(Some(p));
         }
+        if component_type.container() {
+            self.name_gathered_container(t, p);
+        }
         // The item of a repeat whose `for` names nothing: no iteration is
         // made, so it extends nothing, unchecked (DIAGNOSTICS-2.4).
         if let Ok((_, Some((rt_t, re)))) = self.rd().ref_target(&self.ar, t, p)
@@ -4440,6 +4443,51 @@ impl Outlining<'_> {
                 && ty.def().machinery.is_none())
     }
 
+    /// Make reference `p` of template `t`, a literal index into a collect
+    /// whose source says it gathers a container there (`$c[1]`, a `<p>`),
+    /// name that container where it is written, so it is copied as one
+    /// named by its own name is (REFERENCES-1.3, #5547). Any other
+    /// reference is left as it is.
+    fn name_gathered_container(&mut self, t: TemplateId, p: RefId) {
+        let plan = &self.ar.refs[p.index()];
+        let [
+            names @ ..,
+            Step::Elem(c),
+            Step::Item(Collection::Gathered, ip),
+        ] = &plan.steps[..]
+        else {
+            return;
+        };
+        let Some(k) = ip.constant_value().and_then(|k| usize::try_from(k).ok()) else {
+            return;
+        };
+        if plan.prop.is_some()
+            || !plan.entries.is_empty()
+            || !names.iter().all(|s| matches!(s, Step::Elem(_)))
+        {
+            return;
+        }
+        let (c, at) = (*c, self.rd().template_up(t, plan.hops));
+        let rd = Reader::new(self.dast, &self.settled);
+        let Some(&(mt, x)) = rd
+            .gathered_members(&mut self.ar, at, c)
+            .as_ref()
+            .and_then(|found| found.get(k.checked_sub(1)?))
+        else {
+            return;
+        };
+        let ty = self.outlined(mt).elems[x.index()].component_type;
+        if !ty.container() || ty.copyable() {
+            return;
+        }
+        let Some(hops) = self.rd().hops_to(t, mt) else {
+            return;
+        };
+        let r = self.ar.ref_mut(p);
+        r.steps = vec![Step::Elem(x)];
+        r.hops = hops;
+    }
+
     /// The container copy made for `$ref` child `id`, if it names a
     /// container element of its template.
     fn container_ref(&mut self, t: TemplateId, id: RefChildId, late: bool) -> Option<ElemId> {
@@ -4476,6 +4524,9 @@ impl Outlining<'_> {
                 None
             }
         };
+        if let Some(p) = p {
+            self.name_gathered_container(t, p);
+        }
         let target = p.and_then(|p| {
             let plan = &self.ar.refs[p.index()];
             // An index into collections every case declares: read in each

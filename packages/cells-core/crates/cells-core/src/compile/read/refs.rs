@@ -1704,7 +1704,7 @@ impl<'a> SourceReader<'a> {
 
     /// How many templates up from `t` template `up` is, when it is `t` or
     /// one `t` is nested in.
-    fn hops_to(&self, mut t: TemplateId, up: TemplateId) -> Option<u32> {
+    pub(in crate::compile) fn hops_to(&self, mut t: TemplateId, up: TemplateId) -> Option<u32> {
         let mut hops = 0;
         loop {
             if t == up {
