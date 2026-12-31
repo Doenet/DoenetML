@@ -724,7 +724,11 @@ impl<'c> Stamp<'c> {
                 }
                 // A list over a value in an iteration or a pick is its value
                 // too, as the build has it (#4531).
-                let through_iteration = through_iteration && rt.def().item.is_none();
+                // Only what a reader works is itself through an iteration:
+                // a label there reads as its text still (#5817).
+                let through_iteration = through_iteration
+                    && rt.def().item.is_none()
+                    && (reads_as.is_none() || rt.reader_works());
                 // A type a bare reference reads as a value is no copy of it.
                 if !rt.copyable() && !rt.gathers() && (through_iteration || reads_as.is_none()) {
                     self.fail(Error::UncopyableType(rt.tag().into()));

@@ -2768,7 +2768,12 @@ impl<'c> Builder<'c> {
                 // So is a list over a value in an iteration or a pick: its
                 // items are made from its count, which a copy has none of
                 // (#4531).
-                let through_iteration = through_iteration && component_type.def().item.is_none();
+                // Only what a reader works is itself through an iteration:
+                // a label there reads as its text still (INHERITANCE-1.9,
+                // #5817).
+                let through_iteration = through_iteration
+                    && component_type.def().item.is_none()
+                    && (reads_as.is_none() || component_type.reader_works());
                 let read_as_value = !through_iteration && reads_as.is_some();
                 // A bare `$c` of a collect shows copies of what it gathers,
                 // made once the collect is expanded (CORE-REQUESTS row 97).
