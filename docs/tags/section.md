@@ -497,12 +497,6 @@ expectedFailures:
         fails:
             - 'p shows'
             - 'renders w: heading'
-    cells:
-        ref: "#5683, #4091"
-        reason: "the proof is not drawn, and an item has no number"
-        fails:
-            - "p shows"
-            - "renders w"
 ```
 
 ```yaml case
