@@ -1,5 +1,6 @@
 import React from "react";
 import { MathJax, MathJaxBaseContext } from "better-react-mathjax";
+import { elementFontsReady } from "@doenet/utils/mathjax";
 
 /**
  * The page's MathJax contexts whose MathJax has started: math drawn under
@@ -136,6 +137,9 @@ const batches = new WeakMap<StartedMathJax, Batch>();
  * after another, each waiting for the last one's speech, so math typeset
  * one call each, as `<MathJax>` does, was drawn and read out one
  * expression at a time.
+ *
+ * Math in a font that is still loading, as the first bold text's, waits for
+ * it for a limited time: MathJax sizes math to the text it is typeset in.
  */
 function typesetSoon(
     mathJax: StartedMathJax,
@@ -147,7 +151,18 @@ function typesetSoon(
         const done = new Promise<unknown>((resolve) =>
             queueMicrotask(() => {
                 batches.delete(mathJax);
-                resolve(mathJax.typesetPromise([...elements]));
+                const fonts = elementFontsReady(elements);
+                resolve(
+                    fonts
+                        ? fonts.then(() =>
+                              // Without what was taken away meanwhile, whose
+                              // record nothing would clear.
+                              mathJax.typesetPromise(
+                                  [...elements].filter((e) => e.isConnected),
+                              ),
+                          )
+                        : mathJax.typesetPromise([...elements]),
+                );
             }),
         );
         batch = { elements, done };
