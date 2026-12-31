@@ -1,3 +1,5 @@
+import { textFontReady } from "./text-font";
+
 /**
  * How an unfilled input embedded in typeset math appears in the expression's
  * `latex`.
@@ -51,6 +53,20 @@ export const MATH_INPUT_SLOT_PATTERN = /\\doenetInputSlot\{(\d+)\}/g;
  * so e.g. long displayed equations do not line-break on a host engine.
  */
 export const mathjaxConfig = {
+    startup: {
+        // MathJax typesets what is on the page as it starts, and its
+        // `startup.promise`, which all other typesetting waits for, settles
+        // after this. Math typeset before the text's font has loaded is the
+        // wrong size for good.
+        pageReady: (): Promise<unknown> =>
+            textFontReady().then(() =>
+                (
+                    window.MathJax as {
+                        startup: { defaultPageReady(): Promise<unknown> };
+                    }
+                ).startup.defaultPageReady(),
+            ),
+    },
     loader: {
         // The `units` package is neither bundled into the combined component
         // we load nor reachable through `autoload`, so it has to be requested

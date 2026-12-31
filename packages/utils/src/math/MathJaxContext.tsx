@@ -6,6 +6,7 @@ import type { LoadMathJaxOptions } from "./mathjax-loader";
 
 export type { LoadMathJaxOptions } from "./mathjax-loader";
 export { loadMathJax, DEFAULT_MATHJAX_SRC } from "./mathjax-loader";
+export { elementFontsReady } from "./text-font";
 
 export interface MathJaxContextProps extends LoadMathJaxOptions {
     /**

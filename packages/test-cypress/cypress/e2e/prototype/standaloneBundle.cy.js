@@ -88,6 +88,52 @@ describe(
             cy.get("link[data-doenet-editor-stylesheet]").should("not.exist");
         });
 
+        it("sizes math to its text's font, though the font arrives after MathJax", () => {
+            // Held until MathJax has loaded, and then a little longer, but
+            // for less than math waits for its font (`text-font.ts`).
+            let mathJaxLoaded = () => {};
+            const held = new Promise((resolve) => {
+                mathJaxLoaded = () => setTimeout(resolve, 400);
+            });
+            cy.intercept("**/fonts/files/open-sans-*.woff2", async (req) => {
+                await held;
+                req.continue();
+            }).as("font");
+
+            const source = `<section><title>About <m>t^2</m></title>
+<p>text <m>x^2</m> <alert>bold <m>b^2</m></alert></p></section>`;
+            const draw = (id) =>
+                cy.window().then((win) => {
+                    const container = win.document.createElement("div");
+                    container.id = id;
+                    win.document.body.append(container);
+                    win.renderDoenetViewerToContainer(container, source, id);
+                });
+            const mathSizes = (id) =>
+                cy
+                    .get(`#${id} mjx-container`)
+                    .should("have.length", 3)
+                    .then(($math) =>
+                        [...$math].map((m) => getComputedStyle(m).fontSize),
+                    );
+
+            draw("early");
+            cy.window()
+                .should((win) => {
+                    expect(win.MathJax?.typesetPromise).to.be.a("function");
+                })
+                .then(() => mathJaxLoaded());
+            cy.wait("@font");
+            mathSizes("early").then((early) => {
+                cy.document().then((doc) => doc.fonts.ready);
+                // Drawn again with the fonts there: the sizes that are right.
+                draw("late");
+                mathSizes("late").then((late) => {
+                    expect(early).to.eql(late);
+                });
+            });
+        });
+
         it("draws a docs example in the editor, with its viewer beside it", () => {
             cy.window().then((win) => {
                 win.renderDoenetEditorToContainer(
