@@ -1640,6 +1640,24 @@ impl Planning<'_> {
         else {
             return Ok(None);
         };
+        // A function that is a component's property (`$ode.numericalSolution`,
+        // `$ode.numericalSolutions[1]`) shows as that component says
+        // (PROPERTIES-1.1, #5537).
+        let d = self.rd.dast;
+        if d.macro_path(m).len() == 2 && self.rd.several_picks(&mut self.ar, t, scope, m).is_none()
+        {
+            let p = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
+            let plan = &self.ar.refs[p.index()];
+            // `.math` is the referent's own value (`ref_setting`).
+            if plan.prop.is_some_and(|rp| rp.name() != "math") {
+                let mut owner = plan.clone();
+                owner.prop = None;
+                owner.entries.clear();
+                owner.then = None;
+                let q = self.ar.push_ref(owner);
+                return self.setting_of(t, q, name, false, false);
+            }
+        }
         self.ref_setting(t, scope, m, name, false, false)
     }
 

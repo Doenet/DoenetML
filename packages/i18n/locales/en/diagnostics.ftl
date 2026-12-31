@@ -4622,6 +4622,9 @@ larger-than-can-be-built =
 attribute-needed-missing =
     `<{ $componentType }>` can't work without `{ $attribute }`, so it is an error. Write the attribute.
 
+ode-system-no-equation =
+    This `<odeSystem>` has no `<rightHandSide>`, so it has no equation to show or solve. Write each equation's right-hand side in a `<rightHandSide>` inside it.
+
 # $count is how many functions the region is given: 0 or 1.
 region-between-curves-needs-two-functions =
     a `<regionBetweenCurves>` is between two functions, and this one has { $count }: nothing is drawn

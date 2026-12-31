@@ -340,6 +340,9 @@ impl Inputs<'_> {
             decimals: self.vals[7],
             small_as_zero: self.vals[8],
             pad_zeros: self.vals[9] == 1.0,
+            // Written bare or true, numbers positionally (INHERITANCE-1.8,
+            // #5537).
+            avoid_scientific_notation: self.vals[10] == 1.0,
             ..Display::default()
         };
         let latex_of = |engine: &mut Engine, i: usize| match self.handle(i) {
@@ -369,7 +372,8 @@ impl Inputs<'_> {
                 let var = latex_of(engine, self.var(d));
                 let ic = match *ic {
                     Ok(h) => engine.display_latex(h, &display),
-                    Err(v) if v.is_nan() => String::new(),
+                    // A missing value shows as a blank (VALUES-1.2, #5560).
+                    Err(v) if v.is_nan() => "\u{ff3f}".to_string(),
                     Err(v) => display.number_latex(v),
                 };
                 lines.push(format!("{var}({t0}) &= {ic}\\notag"));

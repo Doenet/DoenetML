@@ -9,3 +9,9 @@ more than three equations: x_1, x_2, ... where variables names none: cells 32 ·
 its right-hand sides and initial conditions, copied: cells 33 · essential 0 · constant 33 · instrs 0 · components 16
 a number right-hand side: cells 30 · essential 0 · constant 30 · instrs 0 · components 6
 warnings: a variable that is the independent variable, two the same: cells 24 · essential 0 · constant 24 · instrs 0 · components 9
+one with no right-hand side warns: cells 18 · essential 0 · constant 18 · instrs 0 · components 8
+an initial condition from an empty input shows a blank: cells 30 · essential 7 · constant 17 · instrs 6 · components 5
+a limit that is no number is read as not written: cells 35 · essential 0 · constant 35 · instrs 0 · components 14
+avoidScientificNotation writes a large and a small number out: cells 18 · essential 0 · constant 18 · instrs 0 · components 4
+an independent variable that is an expression is read as not written: cells 17 · essential 0 · constant 17 · instrs 0 · components 4
+a value of its solution takes its displayDigits: cells 27 · essential 0 · constant 27 · instrs 0 · components 7

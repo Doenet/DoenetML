@@ -1351,7 +1351,8 @@ pub enum SymKind {
     // independent variable (a math cell holding a symbol), its initial
     // value, `chunkSize`, `tolerance`, `maxIterations`,
     // `hideInitialCondition`, `displayDigits`, `displayDecimals`,
-    // `displaySmallAsZero`, `padZeros` ([`ODE_FIXED`] cells), then `n`
+    // `displaySmallAsZero`, `padZeros`, `avoidScientificNotation`
+    // ([`ODE_FIXED`] cells), then `n`
     // variables (math cells holding symbols), `n` right-hand sides'
     // expressions (math cells, NaN where a right-hand side is a number),
     // `n` their values, and `n` initial conditions (numbers or math
@@ -1386,7 +1387,7 @@ pub enum SymKind {
 
 /// How many inputs an ODE system's operators read before its equations'
 /// ([`SymKind::OdeSolution`], [`SymKind::OdeLatex`]).
-pub const ODE_FIXED: usize = 10;
+pub const ODE_FIXED: usize = 11;
 
 /// What input 1 of a [`SymKind::SubstituteFunction`] says is done to the
 /// substituted expression: bit 0 simplifies, bit 1 expands, as a

@@ -195,7 +195,16 @@ pub(crate) fn operands_up_to(
                         PieceKind::Boolean => match text.to_ascii_lowercase().as_str() {
                             "true" => Some(1.0),
                             "false" => Some(0.0),
-                            s => s.parse::<f64>().ok().map(|v| f64::from(u8::from(v == 1.0))),
+                            // A number is not true or false (VALUES-1.4,
+                            // #5596): an error at the tag, and not true.
+                            s if s.parse::<f64>().is_ok() => {
+                                let message = format!(
+                                    "`{text}` is a number, not true or false: write `true` or `false`, or compare it"
+                                );
+                                ctx.type_mix(None, &message);
+                                return Ok(wiring.hidden_wire(Wire::constant(0.0)));
+                            }
+                            _ => None,
                         },
                     };
                     let Some(v) = v else {

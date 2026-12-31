@@ -125,6 +125,14 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             "an <odeSystem> of more than {max} equations"
         )));
     }
+    // Nothing written in it, and no referent it takes them from: no
+    // equation to show or solve (odeSystem.no-equation, DIAGNOSTICS-2.1).
+    if n == 0 && !ctx.extends() && ctx.children_source().trim().is_empty() {
+        ctx.warn(
+            "cells-ode-no-equation",
+            "This `<odeSystem>` has no `<rightHandSide>`, so it has no equation to show or solve. Write each equation's right-hand side in a `<rightHandSide>` inside it.",
+        );
+    }
     let mut wiring = ElemWiring::with_list(ctx.component_type(), n);
 
     // Its independent variable: the one written, else `t`.
@@ -133,15 +141,15 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         "independentVariable",
         attrs.independentVariable.clone(),
     )?;
+    // One that is no variable is an error, read as not written
+    // (DIAGNOSTICS-2.8, #5537).
     let ind_name = match written_ind.first() {
         Some(Some(v)) => v.name.clone(),
-        Some(None) => None,
-        None => Some("t".to_string()),
+        _ => Some("t".to_string()),
     };
     let ind = match written_ind.into_iter().next() {
         Some(Some(v)) => v.wire,
-        Some(None) => Wire::absent(),
-        None => Wire::from(ctx.symbol("t")),
+        _ => Wire::from(ctx.symbol("t")),
     };
     let ind = wiring.hidden_wire(ind);
 
@@ -192,11 +200,22 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         Some(s) => Wire::from(s),
         None => Wire::constant(default),
     };
+    // One written as literal text that is no number is an error at the
+    // attribute, read as not written (DIAGNOSTICS-2.8, #5571).
+    let mut written = |name: &str, source: Option<Source>| match ctx.literal_not_a_number(name) {
+        true => None,
+        false => source,
+    };
+    let (chunk, tolerance, max_iterations) = (
+        written("chunkSize", attrs.chunkSize),
+        written("tolerance", attrs.tolerance),
+        written("maxIterations", attrs.maxIterations),
+    );
     let fixed = [
         scalar(attrs.initialIndependentVariableValue, 0.0),
-        scalar(attrs.chunkSize, 10.0),
-        scalar(attrs.tolerance, 1e-6),
-        scalar(attrs.maxIterations, 1000.0),
+        scalar(chunk, 10.0),
+        scalar(tolerance, 1e-6),
+        scalar(max_iterations, 1000.0),
     ]
     .map(|w| wiring.hidden_wire(w));
     let hide = match attrs.hideInitialCondition {
@@ -216,6 +235,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         at.displayDecimals,
         at.displaySmallAsZero,
         at.padZeros,
+        at.avoidScientificNotation,
     ]);
     inputs.extend(&vars);
     inputs.extend(&rhss);
