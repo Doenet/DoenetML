@@ -321,9 +321,11 @@ pub(crate) fn shown_text(r: &mut Reader<'_>, k: CompIdx) -> String {
 /// An image's and a video's place in the flow (ADR 0078): their width in
 /// pixels, from the size the core settled, and their settings.
 fn media_layout(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
+    // Its preset's, whatever its `width` reads as in a graph.
+    let pixels = crate::components::containers::media::width_of(&r.text(c, "size"));
     out.insert(
         "width".into(),
-        json!({ "size": r.num(c, "width"), "isAbsolute": true }),
+        json!({ "size": pixels, "isAbsolute": true }),
     );
     out.insert(
         "horizontalAlign".into(),
@@ -1026,19 +1028,11 @@ pub(crate) fn contracts() -> &'static [(&'static str, Contract)] {
                 if let Some(graph) = std::iter::successors(doc.parent(c), |&p| doc.parent(p))
                     .find(|&p| doc.component_type(p).tag() == "graph")
                 {
-                    let written = doc
-                        .attr_through(c, "width")
-                        .and_then(|w| crate::components::Length::parse(&w));
-                    let size = match written {
+                    let width = r.text(c, "graphWidth");
+                    let size = match crate::components::Length::parse(&width) {
                         Some(w) if w.absolute => w.size,
-                        Some(w) => w.size / 100.0 * (r.num(graph, "xmax") - r.num(graph, "xmin")),
-                        None => {
-                            crate::components::containers::media::percent_width(
-                                doc.attr_through(c, "size")
-                                    .as_deref()
-                                    .unwrap_or("medium")
-                                    .trim(),
-                            ) / 100.0
+                        w => {
+                            w.map_or(50.0, |w| w.size) / 100.0
                                 * (r.num(graph, "xmax") - r.num(graph, "xmin"))
                         }
                     };

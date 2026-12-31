@@ -408,14 +408,6 @@ impl Record {
         }
     }
 
-    /// A `Length`: the length written, none when absent or no length.
-    pub(crate) fn length(&self, attr: Attr) -> Option<crate::components::Length> {
-        match self.get(attr) {
-            AttrValue::Length(l) => Some(*l),
-            _ => None,
-        }
-    }
-
     /// A `FlagOrWords`: the word written, the text referenced, or the flag.
     pub(crate) fn word_flag(&self, attr: Attr) -> Option<crate::components::WordFlag> {
         use crate::components::WordFlag;
@@ -2348,7 +2340,6 @@ impl Reader<'_> {
                 | AttrKind::Number { .. }
                 | AttrKind::Text
                 | AttrKind::Choice(_)
-                | AttrKind::Length
         );
         if literal_only && self.attr_text(a).is_none() {
             let attr = d.attr_name(a).to_string();
@@ -2782,6 +2773,13 @@ impl Reader<'_> {
                     default
                 }))
             }
+            // A width with text beside its reference (`width="$w%"`): the
+            // planner reads what is written (`media::layout_following`).
+            AttrKind::LengthOrRef
+                if self.attr_text(a).is_none() && self.single_macro(a).is_none() =>
+            {
+                AttrValue::Absent
+            }
             // One reference, for the planner to read as the document runs;
             // an expression is refused (ATTRIBUTES-1.2).
             AttrKind::ChoiceOrRef(_) | AttrKind::LengthOrRef | AttrKind::TextOrRef
@@ -2806,7 +2804,7 @@ impl Reader<'_> {
                     }
                 }
             }
-            AttrKind::Length | AttrKind::LengthOrRef => {
+            AttrKind::LengthOrRef => {
                 let text = self.attr_text(a).unwrap_or_default();
                 match crate::components::Length::parse(&text) {
                     Some(l) => AttrValue::Length(l),

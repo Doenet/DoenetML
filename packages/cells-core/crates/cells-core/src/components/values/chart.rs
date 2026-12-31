@@ -9,7 +9,7 @@ use super::{numbers_of_attribute, plan_list, texts_of_attribute};
 use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::OrRef;
-use crate::components::containers::media::{MEDIUM, layout_following};
+use crate::components::containers::media::{MEDIUM, Shown, layout_following};
 use crate::components::define::*;
 use crate::error::{Error, Result};
 use crate::program::{OpSpec, SymKind, VecOp};
@@ -559,7 +559,14 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     let named = !matches!(written.as_deref(), Some("box" | "histogram"));
     let positions = plan_categories(ctx, &mut wiring, attrs.categories, n, named, &lengths)?;
-    let layout = layout_following(ctx, &mut wiring, attrs.size, attrs.width, MEDIUM, false)?;
+    let layout = layout_following(
+        ctx,
+        &mut wiring,
+        attrs.size,
+        attrs.width,
+        MEDIUM,
+        Shown::Pixels,
+    )?;
     let bins = numbers_of_attribute(ctx, &mut wiring, attrs.bins)?;
     // What a histogram bins: its first series, else its own values.
     let binned = match each_series.first() {

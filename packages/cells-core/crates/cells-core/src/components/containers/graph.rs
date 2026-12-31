@@ -1,7 +1,7 @@
 //! `<graph>`: the container shapes are drawn in, its visible ranges, and
 //! their scales (ADR 0084).
 
-use super::media::{MEDIUM, layout_following};
+use super::media::{MEDIUM, Shown, layout_following};
 use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
@@ -217,7 +217,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let chosen = wiring.hidden(Source::vector(VecOp::Choose { n: 2 }, vec![pick, one, x]));
         a.aspectRatio = Some(Source::own(chosen));
     }
-    let l = layout_following(ctx, &mut wiring, a.size, a.width, MEDIUM, true)?;
+    let l = layout_following(ctx, &mut wiring, a.size, a.width, MEDIUM, Shown::Text)?;
     // A setting given, else shown: a value of its own where the document
     // reads a property of its name, which an input bound to it writes
     // (ATTRIBUTES-2.1, #4076).

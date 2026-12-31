@@ -4477,6 +4477,30 @@ fn an_image_in_a_graph_has_an_anchor_and_a_width_for_the_graph() {
     );
 }
 
+/// Its width written with a reference is as wide as that says (ATTRIBUTES-1.2,
+/// 1.3, #3010), and follows it; an extend in a graph of an image outside one
+/// has the width that one writes.
+#[test]
+fn an_images_width_in_a_graph_follows_a_reference() {
+    let mut doc = load(
+        r#"<mathInput name="w" prefill="40"/><image name="o" source="a.png" width="$w%"/><graph xMin="-10" xMax="30"><image name="p" source="a.png" width="$w%"/><image name="x" source="a.png" width="$w"/><image name="e" extend="$o"/></graph>"#,
+    )
+    .unwrap();
+    let widths = |doc: &_| {
+        let (v, root) = view(doc, DisplayFlags::default());
+        ["p", "x", "e"]
+            .map(|name| props(element(&root, &v, doc, name))["widthForGraph"]["size"].as_f64())
+    };
+    assert_eq!(widths(&doc), [Some(16.0), Some(40.0), Some(16.0)]);
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(props(element(&root, &v, &doc, "o"))["width"]["size"], 255.0);
+    let cell = doc
+        .prop_cells(doc.resolve_path("w").unwrap(), "value")
+        .unwrap()[0];
+    doc.request(&[Request { cell, value: 5.0 }]);
+    assert_eq!(widths(&doc), [Some(2.0), Some(5.0), Some(2.0)]);
+}
+
 /// A legend is drawn on layer 1 unless it writes one (docs/tags/legend.md),
 /// so its box covers the layer-0 curves it describes, as DoenetViewer draws
 /// it.

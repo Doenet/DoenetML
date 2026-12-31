@@ -2602,7 +2602,6 @@ macro_rules! component {
     (@kind Text) => { $crate::components::AttrKind::Text };
     (@kind TextOrRef) => { $crate::components::AttrKind::TextOrRef };
     (@kind Choice($c:expr)) => { $crate::components::AttrKind::Choice($c) };
-    (@kind Length) => { $crate::components::AttrKind::Length };
     (@kind ChoiceOrRef($c:expr)) => { $crate::components::AttrKind::ChoiceOrRef($c) };
     (@kind FlagOrWords($c:expr)) => { $crate::components::AttrKind::FlagOrWords($c) };
     (@kind LengthOrRef) => { $crate::components::AttrKind::LengthOrRef };
@@ -2614,7 +2613,7 @@ macro_rules! component {
     (@kind $other:ident $(($($karg:tt)*))?) => {
         compile_error!(concat!(
             "component!: attribute kind `", stringify!($other),
-            "` is not one of Scalar, Value, Point, Points, Points(max), Flag(default), OptFlag, Bool(default), Number(default), Literal(default), Limit, On, Written, LiteralFlag, Content, Text, TextOrRef, Choice(values), Length, ChoiceOrRef(values), LengthOrRef, Math, Ref, Component, Link, After(event)"
+            "` is not one of Scalar, Value, Point, Points, Points(max), Flag(default), OptFlag, Bool(default), Number(default), Literal(default), Limit, On, Written, LiteralFlag, Content, Text, TextOrRef, Choice(values), ChoiceOrRef(values), LengthOrRef, Math, Ref, Component, Link, After(event)"
         ))
     };
     (@field Scalar) => { Option<$crate::compile::api::Source> };
@@ -2640,7 +2639,6 @@ macro_rules! component {
     (@field Text) => { Option<String> };
     (@field TextOrRef) => { Option<$crate::components::OrRef<String>> };
     (@field Choice($c:expr)) => { Option<&'static str> };
-    (@field Length) => { Option<$crate::components::Length> };
     (@field ChoiceOrRef($c:expr)) => { Option<$crate::components::OrRef<&'static str>> };
     (@field FlagOrWords($c:expr)) => { Option<$crate::components::WordFlag> };
     (@field LengthOrRef) => { Option<$crate::components::OrRef<$crate::components::Length>> };
@@ -2672,7 +2670,6 @@ macro_rules! component {
     (@get Text, $r:ident, $a:expr) => { $r.text($a) };
     (@get TextOrRef, $r:ident, $a:expr) => { $r.text_or_ref($a) };
     (@get Choice($c:expr), $r:ident, $a:expr) => { $r.choice($a) };
-    (@get Length, $r:ident, $a:expr) => { $r.length($a) };
     (@get ChoiceOrRef($c:expr), $r:ident, $a:expr) => { $r.choice_or_ref($a) };
     (@get FlagOrWords($c:expr), $r:ident, $a:expr) => { $r.word_flag($a) };
     (@get LengthOrRef, $r:ident, $a:expr) => { $r.length_or_ref($a) };

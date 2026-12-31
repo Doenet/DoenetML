@@ -392,7 +392,7 @@ fn schema_attr(name: &str, kind: Option<AttrKind>) -> Value {
             "defaultValue": true,
             "values": values,
         }),
-        Some(AttrKind::Length | AttrKind::LengthOrRef) => {
+        Some(AttrKind::LengthOrRef) => {
             json!({ "name": name, "type": "componentSize" })
         }
         Some(AttrKind::Ref | AttrKind::Component | AttrKind::Link | AttrKind::After(_)) => {

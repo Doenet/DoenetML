@@ -365,17 +365,16 @@ pub enum AttrKind {
     /// is none of them is none, as if the attribute were not written, with
     /// an error at the attribute (`cells-bad-keyword`). None when absent.
     Choice(&'static [&'static str]),
-    /// A literal length as the current core's `<componentSize>` reads it:
-    /// a number and a unit, `100`, `100px`, `1in`, `50%` ([`Length`]).
-    /// Text that is no length is none, with an error at the attribute
-    /// (`cells-bad-size`).
-    Length,
     /// A [`Choice`](AttrKind::Choice) as written, or one reference, read
     /// as the document runs (a graph's `size`, ATTRIBUTES-1.2,
     /// CORE-REQUESTS row 142): [`OrRef`].
     ChoiceOrRef(&'static [&'static str]),
-    /// A [`Length`](AttrKind::Length) as written, or one reference (a
-    /// graph's `width`): [`OrRef`].
+    /// A length as the current core's `<componentSize>` reads it, a number
+    /// and a unit, `100`, `100px`, `1in`, `50%` ([`Length`]), or one
+    /// reference (a graph's `width`): [`OrRef`]. Text that is no length is
+    /// none, with an error at the attribute (`cells-bad-size`); a reference
+    /// with text beside it (`width="$w%"`) is none, for the planner to read
+    /// (`media::layout_following`).
     LengthOrRef,
     /// A [`Flag`](AttrKind::Flag) that also takes words (`true` and
     /// `false` among them, the first two): a word written, in any case;
@@ -442,7 +441,7 @@ pub(crate) enum OrRef<T> {
 }
 
 /// A length written as the current core's `<componentSize>` reads it
-/// ([`AttrKind::Length`]).
+/// ([`AttrKind::LengthOrRef`]).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Length {
     /// Its size: in pixels when `absolute`, else a percentage.
