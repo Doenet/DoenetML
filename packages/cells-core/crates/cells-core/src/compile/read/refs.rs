@@ -7045,7 +7045,7 @@ impl<'a> SourceReader<'a> {
                     // ends at that index of the grid.
                     let line = (indices.len() == 1
                         && matches!(address, GridAddress::Rows | GridAddress::Columns)
-                        && read_as.is_none()
+                        && read_as != Some(ReadAs::Point)
                         && ar.whole_grid
                         && i + 1 == parts.len())
                     .then(|| indices[0].clone());
@@ -7054,7 +7054,7 @@ impl<'a> SourceReader<'a> {
                     // reads it as cells: the reference ends at the grid,
                     // and the copy reads the address from it.
                     let whole = placed.is_none()
-                        && (read_as.is_none() && ar.whole_grid
+                        && (read_as != Some(ReadAs::Point) && ar.whole_grid
                             || read_as == Some(ReadAs::Point) && ar.whole_points)
                         && (unindexed || line.is_some())
                         && i + 1 == parts.len();
@@ -16225,6 +16225,9 @@ pub(in crate::compile) struct GridLines {
     /// index a value gives names (`$s.rows[$n]`, #3367): its place in
     /// `lines` is 0, and the reference ends at this index.
     pub(in crate::compile) at: Option<IndexPlan>,
+    /// Whether each place is read once its formula is computed
+    /// (`$s.evaluatedRow1`, #2970).
+    pub(in crate::compile) evaluated: bool,
 }
 
 /// A spreadsheet's element tree as outlining made it, for placing its
@@ -16279,7 +16282,7 @@ impl crate::components::containers::spreadsheet::placement::PlaceTree for Outlin
                 Child::Elem(k) => Some(*k),
                 Child::Macro(k) => {
                     let m = self.rd.outlined(self.t).ref_children[k.index()].node;
-                    if names_whole_grid(self.rd.dast, m) && self.rd.dast.macro_has_index(m) {
+                    if names_grid_cells(self.rd.dast, m) && index_from_a_value(self.rd.dast, m) {
                         self.going.set(true);
                     } else {
                         self.unknown.set(true);
@@ -16857,11 +16860,10 @@ impl SourceReader<'_> {
         }
         let &name = self.dast.macro_path(plan.node).last()?;
         let name = self.dast.strings.get(name).trim();
-        let address = GridAddress::of(name).or_else(|| {
-            GridAddress::read_as(name)
-                .filter(|&(_, r)| r == ReadAs::Point)
-                .map(|(a, _)| a)
-        })?;
+        let (address, read_as) = GridAddress::of(name)
+            .map(|a| (a, None))
+            .or_else(|| GridAddress::read_as(name).map(|(a, r)| (a, Some(r))))?;
+        let evaluated = read_as == Some(ReadAs::Evaluated);
         let display = self.dast.macro_display(plan.node);
         let span = |a: i64, b: i64| a.min(b)..=a.max(b);
         let size = || -> Result<(i64, i64)> {
@@ -16894,26 +16896,31 @@ impl SourceReader<'_> {
                         .map(|r| span(c1, c2).map(|c| (r, c)).collect())
                         .collect(),
                     at: None,
+                    evaluated,
                 },
                 GridAddress::Row(r) => GridLines {
                     part: Part::Row,
                     lines: vec![(1..=size()?.1).map(|c| (r, c)).collect()],
                     at: None,
+                    evaluated,
                 },
                 GridAddress::Column(c) => GridLines {
                     part: Part::Column,
                     lines: (1..=size()?.0).map(|r| vec![(r, c)]).collect(),
                     at: None,
+                    evaluated,
                 },
                 GridAddress::Rows if at.is_some() => GridLines {
                     part: Part::Row,
                     lines: vec![(1..=size()?.1).map(|c| (0, c)).collect()],
                     at: at.clone(),
+                    evaluated,
                 },
                 GridAddress::Columns if at.is_some() => GridLines {
                     part: Part::Column,
                     lines: (1..=size()?.0).map(|r| vec![(r, 0)]).collect(),
                     at: at.clone(),
+                    evaluated,
                 },
                 GridAddress::Rows | GridAddress::Columns => {
                     let (rows, cols) = size()?;
@@ -16923,6 +16930,7 @@ impl SourceReader<'_> {
                             .map(|r| (1..=cols).map(|c| (r, c)).collect())
                             .collect(),
                         at: None,
+                        evaluated,
                     }
                 }
                 GridAddress::Cell(..) => {
@@ -17177,28 +17185,52 @@ impl GridAddress {
     }
 }
 
-/// Whether macro `m` ends at a name for a spreadsheet's whole row,
-/// column, range or grid (`$s.rangeB2C3`, `$s.row2`, `$s.cells`), with no
-/// index: what a copy may read as cells.
-pub(in crate::compile) fn names_whole_grid(d: &Dast, m: NodeId) -> bool {
-    let address = d
-        .macro_path(m)
-        .last()
-        .and_then(|&n| GridAddress::of(d.strings.get(n).trim()));
-    d.macro_path(m).len() > 1
-        && match address {
-            None | Some(GridAddress::Cell(..)) => false,
-            // A row or column an index names (`$s.rows[$n]`, #3367), its
-            // one index at the end.
-            Some(GridAddress::Rows | GridAddress::Columns) if d.macro_has_index(m) => {
-                d.macro_ends_in_index(m)
-                    && d.macro_parts(m)
-                        .rev()
-                        .skip(1)
-                        .all(|p| d.part_indices(p).next().is_none())
-            }
-            Some(_) => !d.macro_has_index(m),
-        }
+/// Whether an index at the end of macro `m` is given by a value (`[$n]`).
+fn index_from_a_value(d: &Dast, m: NodeId) -> bool {
+    (d.macro_parts(m).last()).is_some_and(|p| {
+        (d.part_indices(p)).any(|ix| ix.iter().any(|&c| d.kind(c) != NodeKind::Text))
+    })
+}
+
+/// Whether macro `m` ends at a name for cells of a spreadsheet, as its
+/// formulas are written or computed: a whole row, column, range or grid
+/// (`$s.rangeB2C3`, `$s.row2`, `$s.cells`, `$s.evaluatedRow1`) or one place
+/// ([`names_grid_place`]), which another spreadsheet holds as cells.
+pub(in crate::compile) fn names_grid_cells(d: &Dast, m: NodeId) -> bool {
+    grid_name(d, m).is_some_and(|(written, indices)| written <= indices)
+}
+
+/// Whether it ends at a name for one of them (`$s.cellB3`,
+/// `$s.evaluatedCells[1][$n]`).
+pub(in crate::compile) fn names_grid_place(d: &Dast, m: NodeId) -> bool {
+    let ranged = |&n: &StrId| {
+        let name = d.strings.get(n).trim().to_ascii_lowercase();
+        name.trim_start_matches("evaluated").starts_with("range")
+    };
+    !d.macro_path(m).last().is_some_and(ranged)
+        && grid_name(d, m).is_some_and(|(written, indices)| written == indices)
+}
+
+/// The indices written after such a name, all at the end of macro `m`, and
+/// how many of them name one place. One alone after the grid's name is a
+/// row or column an index names (`$s.rows[$n]`, #3367).
+fn grid_name(d: &Dast, m: NodeId) -> Option<(usize, usize)> {
+    let name = d.strings.get(*d.macro_path(m).last()?).trim();
+    let address = GridAddress::of(name).or_else(|| {
+        GridAddress::read_as(name)
+            .filter(|&(_, r)| r == ReadAs::Evaluated)
+            .map(|(a, _)| a)
+    })?;
+    let mut parts = d.macro_parts(m).rev();
+    let written = parts.next().map_or(0, |p| d.part_indices(p).count());
+    (d.macro_path(m).len() > 1 && parts.all(|p| d.part_indices(p).next().is_none())).then_some((
+        written,
+        match address {
+            GridAddress::Cell(..) | GridAddress::Range(..) => 0,
+            GridAddress::Row(_) | GridAddress::Column(_) => 1,
+            GridAddress::Rows | GridAddress::Columns => 2,
+        },
+    ))
 }
 
 /// A place's letters and digits at the start of `rest` (`B2` of

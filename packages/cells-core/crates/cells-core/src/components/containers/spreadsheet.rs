@@ -547,6 +547,13 @@ pub(crate) mod placement {
         ty == ComponentType::SpreadsheetPlace
     }
 
+    /// What a place shows once its formula is computed (`evaluatedCellB1`):
+    /// its type and that prop of it.
+    pub(crate) fn evaluated() -> Option<(ComponentType, crate::components::PropSel)> {
+        let place = ComponentType::SpreadsheetPlace;
+        Some((place, place.resolve_prop("evaluated")?))
+    }
+
     /// Whether `ty` is a spreadsheet's grid of places.
     pub(crate) fn is_grid(ty: ComponentType) -> bool {
         ty == ComponentType::SpreadsheetGrid

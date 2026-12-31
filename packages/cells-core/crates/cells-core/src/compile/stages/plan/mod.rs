@@ -3266,13 +3266,14 @@ impl<'a> Planning<'a> {
         // but none of what else a `<cell>` holds: an extend of one is not
         // modelled yet (ADR 0134), and is refused rather than read wrong.
         if let Some(p) = extend
-            && self.ar.refs[p.index()].prop.is_none()
             && let Ok((Some(ty), _)) = self.rd.ref_target(&self.ar, t, p)
             && crate::components::containers::spreadsheet::placement::is_place(ty)
         {
-            if let Some(shape) = self.place_text_shape(t, e, p) {
+            if let Some(shape) = shape {
                 return Ok(shape);
             }
+            && let shape = self.place_text_shape(t, e, p)
+            && (shape.is_some() || self.ar.refs[p.index()].prop.is_none())
             return Err(Error::Unsupported(
                 "an extend of a spreadsheet's cell by its address ($s.cellB3): reference its text instead ($s.cellB3.text)".into(),
             ));
@@ -3396,7 +3397,12 @@ impl<'a> Planning<'a> {
     /// from its own record, its content that text. None for anything else.
     fn place_text_shape(&mut self, t: TemplateId, e: ElemId, p: RefId) -> Option<ElemShape> {
         let component_type = self.rd.own_row(t, e).component_type;
-        if self.ar.refs[p.index()].prop.is_some()
+        let prop = self.ar.refs[p.index()].prop;
+        // As written, or once its formula is computed (`$s.evaluatedCellB1`,
+        // #2970).
+        let evaluated = prop.map(|prop| (prop.of, prop.sel))
+            == crate::components::containers::spreadsheet::placement::evaluated();
+        if prop.is_some() && !evaluated
             || component_type.table_part() != Some(crate::components::TablePart::Cell)
         {
             return None;
@@ -3407,10 +3413,14 @@ impl<'a> Planning<'a> {
         if !crate::components::containers::spreadsheet::placement::is_place(ty) {
             return None;
         }
-        let sel = ty.resolve_prop("text")?;
-        let mut plan = self.ar.refs[p.index()].clone();
-        plan.prop = Some(RefProp::of(ty, sel));
-        let text = self.ar.push_ref(plan);
+        let text = if evaluated {
+            p
+        } else {
+            let sel = ty.resolve_prop("text")?;
+            let mut plan = self.ar.refs[p.index()].clone();
+            plan.prop = Some(RefProp::of(ty, sel));
+            self.ar.push_ref(plan)
+        };
         self.place_texts.insert((t, e), text);
         self.tables[t.index()].plans[e.index()].extend = None;
         Some(ElemShape::ByType(None))
