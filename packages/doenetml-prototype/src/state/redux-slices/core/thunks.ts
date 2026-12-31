@@ -558,13 +558,26 @@ export const coreThunks = {
                     );
                 });
             if (worker == null || documentId === undefined) return false;
+            const generation = instance.loadGeneration;
             try {
-                const updates = await worker.dispatchAction({
-                    component: "document",
-                    componentIdx: documentId,
-                    actionName: "submitAllAnswers",
-                    args: {},
-                });
+                // As an action's (`dispatchAction`): a load started meanwhile
+                // gives up on the answer, and the host is told so.
+                const { overtaken, cancel } = whenLoadOvertaken(instance);
+                const updates = await Promise.race([
+                    worker.dispatchAction({
+                        component: "document",
+                        componentIdx: documentId,
+                        actionName: "submitAllAnswers",
+                        args: {},
+                    }),
+                    overtaken.then(() => undefined),
+                ]).finally(cancel);
+                if (
+                    updates === undefined ||
+                    isStaleLoad(instance, generation)
+                ) {
+                    return false;
+                }
                 if (Object.keys(updates.payload).length > 0) {
                     dispatch(
                         _dastReducerActions.processElementUpdates(

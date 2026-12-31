@@ -104,3 +104,47 @@ describe("an action whose load is overtaken", () => {
         expect(store.instance.onLoadOvertaken?.size ?? 0).toBe(0);
     });
 });
+
+describe("a host's submitAllAnswers whose load is overtaken", () => {
+    /** The store, its element the document. */
+    function storeWithDocument() {
+        const store = storeWithElement();
+        const root = structuredClone(store.getState().dast.flatDastRoot);
+        (root.elements[0] as any).name = "document";
+        store.dispatch(_dastReducerActions._setFlatDastRoot(root));
+        return store;
+    }
+
+    it("says it failed at once when a new load starts, though its worker never answers", async () => {
+        const store = storeWithDocument();
+        store.instance.worker = {
+            dispatchAction: vi.fn(() => new Promise(() => {})),
+        } as any;
+        const sent = store.dispatch(coreThunks.submitAllAnswers());
+        startNewLoad(store.instance);
+        expect(await sent).toBe(false);
+    });
+
+    it("drops an answer that comes after a new load started", async () => {
+        const store = storeWithDocument();
+        let answer!: (updates: unknown) => void;
+        store.instance.worker = {
+            dispatchAction: vi.fn(
+                () => new Promise((resolve) => (answer = resolve)),
+            ),
+            diagnostics: vi.fn(async () => []),
+        } as any;
+        const sent = store.dispatch(coreThunks.submitAllAnswers());
+        answer({
+            payload: {
+                0: {
+                    type: "elementUpdate",
+                    changedState: { immediateValue: "9" },
+                },
+            },
+        });
+        startNewLoad(store.instance);
+        expect(await sent).toBe(false);
+        expect(immediateValue(store)).toBe("");
+    });
+});
