@@ -1152,7 +1152,11 @@ fn vector_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         };
         return props([("latex", latex.into()), ("renderMode", "inline".into())]);
     }
-    // Each end's coordinates, as many as it has (#2989).
+    // Each end's coordinates, as many as it has (#2989), which it may gain
+    // or lose: it is described again when it does.
+    if let Some(n) = prop_cell(r.doc, c, "numDimensions") {
+        r.cell(n);
+    }
     let end = |r: &mut Reader<'_>, prop: &str, x: &str, y: &str| -> Value {
         match r.doc.prop_cells(c, prop) {
             Some(cells) if !cells.is_empty() => cells

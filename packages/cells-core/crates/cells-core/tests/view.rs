@@ -7867,3 +7867,42 @@ fn an_update_sends_a_click_target_as_what_decides_it_changes() {
         }
     }
 }
+
+/// A vector or a point in a graph whose coordinates change in number (its
+/// content read from an input) is sent again as it is then: with one
+/// coordinate its view read that one alone, so gaining a second was sent
+/// to no one.
+#[test]
+fn a_vector_that_gains_or_loses_a_coordinate_is_sent_again() {
+    for object in [
+        r#"<vector name="o">$mi</vector>"#,
+        r#"<vector name="o" displacement="$mi"/>"#,
+        r#"<vector name="o" head="$mi"/>"#,
+        r#"<vector name="o" tail="$mi" displacement="$mi"/>"#,
+        r#"<point name="o">$mi</point>"#,
+    ] {
+        for (from, to) in [
+            ("3", "(3,4)"),
+            ("(3,4)", "3"),
+            ("(3,4)", "(3,4,5)"),
+            ("(3,4,5)", "3"),
+        ] {
+            let mut doc = load(&format!(
+                r#"<mathInput name="mi" prefill="{from}"/><graph>{object}</graph>"#
+            ))
+            .unwrap();
+            let (mut v, before) = view(&doc, DisplayFlags::default());
+            let mi = doc.resolve_path("mi").unwrap();
+            let cell = doc.prop_cells(mi, "expr").unwrap()[0];
+            let value = doc.parse_math_for(mi, to).unwrap();
+            let tick = doc.request(&[Request { cell, value }]);
+            let diff = v.after_tick(&doc, &tick);
+            let fresh = view(&doc, DisplayFlags::default()).1;
+            assert_eq!(
+                &after(&before, &diff, &v, &doc, "o"),
+                props(element(&fresh, &v, &doc, "o")),
+                "{object}: {from} to {to}"
+            );
+        }
+    }
+}
