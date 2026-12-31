@@ -63,7 +63,8 @@ type ChoiceInputData = {
         selectedIndices: number[];
         selectMultiple: boolean;
         /**
-         * 1-based indices into node.children giving the display order of choices.
+         * 1-based places of the choices, in display order. The hidden ones
+         * are counted, though node.children does not hold them.
          */
         choiceOrder: number[];
         /** Parallel to choiceOrder: whether each choice (in display order) is disabled. */
@@ -166,7 +167,6 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
     const checkWork = useDelegatedCheckWork(htmlId);
     const { descriptionId, description } = useDescription(props, htmlId);
 
-    // choiceOrder[i] is a 1-based index into node.children (original order).
     // Build the visible, ordered list of choices.
     const choiceOrder = asArray<number>(props.choiceOrder);
     const choicesHidden = asArray<boolean>(props.choicesHidden);
@@ -177,7 +177,12 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
         if (choicesHidden[displayIdx]) {
             continue;
         }
-        const child = node.children[choiceOrder[displayIdx] - 1];
+        // A hidden choice keeps its place but is not among the children.
+        const place = choiceOrder[displayIdx];
+        const hiddenBefore = choiceOrder.filter(
+            (p, i) => p < place && choicesHidden[i],
+        ).length;
+        const child = node.children[place - 1 - hiddenBefore];
         if (!child || typeof child === "string") {
             continue;
         }

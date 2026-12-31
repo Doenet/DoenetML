@@ -229,6 +229,30 @@ describe("an inline choice input", () => {
         expect(removes).toEqual(["Remove c", "Remove a"]);
     });
 
+    test("leaves out only its hidden choice (#3693)", async () => {
+        await open(
+            `<choiceInput inline name="ci"><choice>cat</choice><choice hide>monkey</choice><choice>dog</choice><choice>mouse</choice></choiceInput>`,
+        );
+        await choose("ci", "dog");
+        expect(shown("ci")).toBe("dog");
+        await choose("ci", "mouse");
+        expect(shown("ci")).toBe("mouse");
+        await act(async () => input("ci").focus());
+        await act(async () => {
+            input("ci").dispatchEvent(
+                new KeyboardEvent("keydown", {
+                    key: "ArrowDown",
+                    bubbles: true,
+                }),
+            );
+        });
+        expect([...menuOptions()].map((o) => o.textContent!.trim())).toEqual([
+            "cat",
+            "dog",
+            "mouse",
+        ]);
+    });
+
     test("tells its answer's credit once submitted, by its border and its name", async () => {
         const doc = await open(
             `<answer><choiceInput inline name="ci"><shortDescription>color</shortDescription><choice credit="1">blue</choice><choice>green</choice></choiceInput></answer>`,
@@ -259,6 +283,24 @@ describe("an inline choice input", () => {
         expect(select("ci").className).not.toMatch(
             /custom-select-(unvalidated|correct|incorrect|partialcorrect)/,
         );
+    });
+});
+
+describe("a block choice input", () => {
+    test("leaves out only its hidden choice, whose place still counts (#3693)", async () => {
+        await open(
+            `<p><choiceInput name="ci"><choice hide>cat</choice><choice>dog</choice><choice>mouse</choice></choiceInput></p>`,
+        );
+        const labels = [...container.querySelectorAll("#ci li > label")];
+        expect(labels.map((l) => l.textContent!.trim())).toEqual([
+            "dog",
+            "mouse",
+        ]);
+        await act(async () => (labels[1] as HTMLElement).click());
+        const radios = container.querySelectorAll<HTMLInputElement>(
+            "#ci input[type=radio]",
+        );
+        expect([...radios].map((r) => r.checked)).toEqual([false, true]);
     });
 });
 

@@ -7,7 +7,7 @@
  * `.doenet-viewer`, the viewer's scroll container, is the prototype's
  * `.doenet-document`.
  */
-import { knownFailure, loadPrototype, openInlineChoiceMenu } from "./prototype";
+import { loadPrototype, openInlineChoiceMenu } from "./prototype";
 
 /** The choices of the block choice input `name`, in the order shown. */
 function blockChoiceTexts(name) {
@@ -91,12 +91,8 @@ describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
         }
     });
 
-    knownFailure(
-        "#3693",
-        "a choice has no hide on the cells core",
-        "hidden choice with inline choiceInput",
-        () => {
-            loadPrototype(`
+    it("hidden choice with inline choiceInput", () => {
+        loadPrototype(`
     <choiceInput name="choiceInput1" inline placeHolder="Choose animal">
       <choice name="choice1">cat</choice>
       <choice name="choice2">dog</choice>
@@ -108,29 +104,25 @@ describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
     <p name="p2">Selected index: $choiceInput1.selectedIndex</p>
     `);
 
-            const choices = ["cat", "dog", "monkey", "mouse"];
+        const choices = ["cat", "dog", "monkey", "mouse"];
 
-            for (let i = 0; i < 4; i++) {
-                if (i === 2) {
-                    cy.get("#choiceInput1").click();
-                    openInlineChoiceMenu().within(() => {
-                        cy.contains(choices[i]).should("not.exist");
-                    });
-                    cy.get("#choiceInput1").click();
-                } else {
-                    pickInline("choiceInput1", choices[i]);
-                    cy.get("#p1").should(
-                        "have.text",
-                        "Selected value: " + choices[i],
-                    );
-                    cy.get("#p2").should(
-                        "have.text",
-                        "Selected index: " + (i + 1),
-                    );
-                }
+        for (let i = 0; i < 4; i++) {
+            if (i === 2) {
+                cy.get("#choiceInput1").click();
+                openInlineChoiceMenu().within(() => {
+                    cy.contains(choices[i]).should("not.exist");
+                });
+                cy.get("#choiceInput1").click();
+            } else {
+                pickInline("choiceInput1", choices[i]);
+                cy.get("#p1").should(
+                    "have.text",
+                    "Selected value: " + choices[i],
+                );
+                cy.get("#p2").should("have.text", "Selected index: " + (i + 1));
             }
-        },
-    );
+        }
+    });
 
     it("disabled choice with block choiceInput", () => {
         loadPrototype(`
@@ -163,12 +155,8 @@ describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
         }
     });
 
-    knownFailure(
-        "#3693",
-        "a choice has no hide on the cells core",
-        "hidden choice with block choiceInput",
-        () => {
-            loadPrototype(`
+    it("hidden choice with block choiceInput", () => {
+        loadPrototype(`
     <choiceInput name="choiceInput1">
       <choice name="choice1">cat</choice>
       <choice name="choice2">dog</choice>
@@ -180,25 +168,20 @@ describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
     <p name="p2">Selected index: $choiceInput1.selectedIndex</p>
     `);
 
-            blockChoiceTexts("choiceInput1").should("eql", [
-                "cat",
-                "dog",
-                "mouse",
-            ]);
+        blockChoiceTexts("choiceInput1").should("eql", ["cat", "dog", "mouse"]);
 
-            // The hidden choice keeps its index: mouse is the fourth.
-            const shown = [
-                ["cat", 1],
-                ["dog", 2],
-                ["mouse", 4],
-            ];
-            shown.forEach(([text, index], i) => {
-                cy.get("#choiceInput1 input").eq(i).click();
-                cy.get("#p1").should("have.text", "Selected value: " + text);
-                cy.get("#p2").should("have.text", "Selected index: " + index);
-            });
-        },
-    );
+        // The hidden choice keeps its index: mouse is the fourth.
+        const shown = [
+            ["cat", 1],
+            ["dog", 2],
+            ["mouse", 4],
+        ];
+        shown.forEach(([text, index], i) => {
+            cy.get("#choiceInput1 input").eq(i).click();
+            cy.get("#p1").should("have.text", "Selected value: " + text);
+            cy.get("#p2").should("have.text", "Selected index: " + index);
+        });
+    });
 
     it("embedded textInputs stay visible inside non-inline choices", () => {
         loadPrototype(`
@@ -661,12 +644,8 @@ describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
         );
     });
 
-    knownFailure(
-        "#3693",
-        "a choice has no hide on the cells core",
-        "inline choiceInput displays the selected choice when an earlier choice is hidden",
-        () => {
-            loadPrototype(`
+    it("inline choiceInput displays the selected choice when an earlier choice is hidden", () => {
+        loadPrototype(`
     <choiceInput name="ci" inline placeHolder="Choose animal">
       <choice hide>cat</choice>
       <choice>dog</choice>
@@ -676,17 +655,16 @@ describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
     <p name="p1">Selected value: $ci.selectedValue</p>
     `);
 
-            const shown =
-                '#ci [class*="-single-value"], #ci [class*="-singleValue"]';
-            pickInline("ci", "dog");
-            cy.get("#p1").should("have.text", "Selected value: dog");
-            cy.get(shown).should("have.text", "dog");
+        const shown =
+            '#ci [class*="-single-value"], #ci [class*="-singleValue"]';
+        pickInline("ci", "dog");
+        cy.get("#p1").should("have.text", "Selected value: dog");
+        cy.get(shown).should("have.text", "dog");
 
-            pickInline("ci", "mouse");
-            cy.get("#p1").should("have.text", "Selected value: mouse");
-            cy.get(shown).should("have.text", "mouse");
-        },
-    );
+        pickInline("ci", "mouse");
+        cy.get("#p1").should("have.text", "Selected value: mouse");
+        cy.get(shown).should("have.text", "mouse");
+    });
 
     it("inline choiceInput survives being hidden and shown again", () => {
         loadPrototype(`
