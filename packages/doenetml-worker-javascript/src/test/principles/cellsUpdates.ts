@@ -19,7 +19,15 @@
  *
  *     npx vitest run src/test/principles/cellsUpdates -t "<name>"
  */
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import {
+    afterAll,
+    afterEach,
+    beforeAll,
+    describe,
+    expect,
+    it,
+    vi,
+} from "vitest";
 import {
     CellsDocument,
     FATAL_PREFIX,
@@ -139,6 +147,11 @@ export function checkUpdates(folder: "principles/" | "tags/") {
             if (json) compare(page, parseView(json) as Tree);
             return changes;
         });
+    });
+    // The spy keeps each call's document and changes, so without this every
+    // case's core stayed in memory to the end of the run: gigabytes.
+    afterEach(() => {
+        vi.mocked(CellsDocument.prototype._diff).mockClear();
     });
     afterAll(() => {
         vi.restoreAllMocks();

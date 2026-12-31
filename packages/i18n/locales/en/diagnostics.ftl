@@ -3019,7 +3019,7 @@ bin-counts-too-few-cut-points =
 # placed between numeric cut points, so it is in no bin; the others are
 # counted. $component names the tag the author wrote.
 bin-counts-values-not-numeric =
-    `{ $component }` counts numbers into bins, so a value that is not a number is in no bin.
+    `{ $component }` can only count numeric values into bins, so a value that is not a number is in no bin.
 
 # Raised by `<binCounts>` when the `bins` cut points do not climb: one is
 # smaller than the one before it, so a bin would run backwards and its count

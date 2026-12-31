@@ -3927,7 +3927,7 @@ doenetML: |
     <p hide="$c">a</p><p><math displayDigits="$c">1.234</math></p>
     <answer name="a"><award><when>$c</when></award></answer>
 expect:
-    shows: "a ⟦⟧ 1.234 ⟦⟧ [answer] ⟦⟧"
+    shows: "a ⟦⟧ 1.23 ⟦⟧ [answer] ⟦⟧"
     diagnostics:
         - { level: error, marks: $c }
         - { level: error, marks: $c }

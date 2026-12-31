@@ -252,7 +252,7 @@ name: with colorInputsSeparately each box shows its own award's result, whatever
 doenetML: |
     <answer name="a" numAwardsCredited="2" colorInputsSeparately><fractionInput name="f"/><award credit="0.5"><when>$f.numerator = 2</when></award><award credit="0.5"><when>$f.denominator = 3</when></award></answer>
     <fractionInput name="g" forAnswer="$b"/><answer name="b" numAwardsCredited="2" colorInputsSeparately><award credit="2"><when>$g.numerator = 2</when></award><award credit="2"><when>$g.denominator = 3</when></award></answer>
-expect: { renders: { f: { boxCorrectness: [none, none] }, g: { boxCorrectness: [none, none] } } }
+expect: { renders: { f: { boxCorrectness: [none, none] }, g: { boxCorrectness: [none, none] } }, diagnostics: [{ level: error, marks: 'credit="2"' }, { level: error, marks: 'credit="2"' }] }
 steps:
     - { do: typeMath, name: f, box: numerator, value: "2", expect: { renders: { f: { boxCorrectness: [none, none] } } } }
     - { do: typeMath, name: f, box: denominator, value: "5", expect: { renders: { f: { boxCorrectness: [none, none] } } } }
@@ -261,17 +261,11 @@ steps:
     - { do: typeMath, name: g, box: denominator, value: "3", expect: { renders: { g: { boxCorrectness: [none, none] } } } }
     - { do: submit, name: b, expect: { renders: { g: { boxCorrectness: [incorrect, correct] } }, references: [{ ref: $b.creditAchieved, value: 1 }] } }
 expectedFailures:
-    cells:
-        ref: "#5821"
-        reason: "a credit above 1 is an error at it (answer.credit-formula), which the case doesn't expect"
+    js:
+        ref: "#5284"
+        reason: "no error at a credit above 1"
         fails:
-            - 'after the load: unexpected error doenet-e0111 at "credit=\"2\""'
-            - 'after step 1 (typeMath): unexpected error doenet-e0111 at "credit=\"2\""'
-            - 'after step 2 (typeMath): unexpected error doenet-e0111 at "credit=\"2\""'
-            - 'after step 3 (submit): unexpected error doenet-e0111 at "credit=\"2\""'
-            - 'after step 4 (typeMath): unexpected error doenet-e0111 at "credit=\"2\""'
-            - 'after step 5 (typeMath): unexpected error doenet-e0111 at "credit=\"2\""'
-            - 'after step 6 (submit): unexpected error doenet-e0111 at "credit=\"2\""'
+            - 'no error at "credit=\"2\""'
 ```
 
 ## References to it

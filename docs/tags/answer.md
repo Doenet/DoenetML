@@ -8547,6 +8547,10 @@ applies, and so is a container's. A host's `showCorrectness` flag set to `false`
 everywhere in the document: an author's `showCorrectness="true"` can't undo it, as the host's
 `maxNumAttempts` only lowers a limit (answer.host-attempts).
 
+Where a boxed or collapsible section, or a problem, has a `showCorrectness` of `false`, its heading
+says nothing of the credit either: it keeps the color it has before anything is submitted,
+`notStartedColor`, whatever is submitted in it.
+
 ```yaml case
 name: a section's and a paragraph's showCorrectness pass to the answers in them
 doenetML: |
@@ -8620,6 +8624,41 @@ expectedFailures:
             - "after the load: $a1.showCorrectness is"
             - "after the load: $a2.showCorrectness is"
             - "after the load: $s1.showCorrectness is"
+```
+
+```yaml case
+name: the heading of a boxed problem or section keeps its color where correctness isn't shown, whether its answer is right or wrong
+doenetML: |
+    <problem name="p" boxed showCorrectness="false"><answer name="a">x</answer></problem>
+    <section name="s" boxed aggregateScores showCorrectness="false" notStartedColor="beige" inProgressColor="cyan" completedColor="lightblue"><answer name="b">x</answer><answer name="c">y</answer></section>
+    <problem name="q" boxed><answer name="d">x</answer></problem>
+expect: { renders: { p: { titleColor: "var(--mainGray)" }, s: { titleColor: beige }, q: { titleColor: "var(--mainGray)" } } }
+steps:
+    - { do: typeMath, name: a, value: z, expect: {} }
+    - { do: submit, name: a, expect: { renders: { p: { titleColor: "var(--mainGray)" } } } }
+    - { do: typeMath, name: a, value: x, expect: {} }
+    - { do: submit, name: a, expect: { renders: { p: { titleColor: "var(--mainGray)" } } } }
+    - { do: typeMath, name: b, value: x, expect: {} }
+    - { do: submit, name: b, expect: { renders: { s: { titleColor: beige } } } }
+    - { do: typeMath, name: c, value: y, expect: {} }
+    - { do: submit, name: c, expect: { renders: { s: { titleColor: beige } } } }
+    - { do: typeMath, name: d, value: x, expect: {} }
+    - { do: submit, name: d, expect: { renders: { q: { titleColor: "var(--lightGreen)" } } } }
+expectedFailures:
+    js:
+        ref: "#5941"
+        reason: "the heading's color follows the credit"
+        fails:
+            - "after step 4 (submit): renders p: titleColor"
+            - "after step 6 (submit): renders s: titleColor"
+            - "after step 8 (submit): renders s: titleColor"
+    cells:
+        ref: "#5941"
+        reason: "the heading's color follows the credit"
+        fails:
+            - "after step 4 (submit): renders p: titleColor"
+            - "after step 6 (submit): renders s: titleColor"
+            - "after step 8 (submit): renders s: titleColor"
 ```
 
 ### answer.color-correctness: whether an answer colors its inputs passes down, and is off when correctness isn't shown
