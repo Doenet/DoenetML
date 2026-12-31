@@ -113,6 +113,12 @@ On `03074eef2` the wasm is 10,439.2 kB raw and 2,839.6 kB brotli, 98.7% and 98.5
 | --- | --- | --- |
 | `e4097c2f1`, the view's contracts as constant data | 5.0 kB | 2.8 kB |
 | `58e567935`, an error's Debug as its message | 13.4 kB | 3.2 kB |
+| `95e3b8e65`, Cargo's folder left out of panic messages | 4.9 kB | none |
+| `a65e40fcf`, the last standard sorts | 10.1 kB | 0.8 kB |
 
-`95e3b8e65` (paths in panic messages), `a65e40fcf` (the last standard sorts) and `ba2e9336d` (an unused export) are
-not measured yet.
+`ba2e9336d` (an unused export removed) is not measured yet.
+
+Compiling math-expressions, num-bigint, num-rational and serde_json at opt-level "z" would save 146.5 kB raw and
+22.9 kB brotli, and slow the drags heavy in computation. In 8 interleaved rounds of `packages/benchmark`'s Node driver
+on `03074eef2`, sir's drag took 25% longer (13.3 to 16.6 ms) and a chain of 1,000 symbolic expressions 13% (55 to
+63 ms), slower in every round; loads didn't change measurably. Without math-expressions it saves only 12.1 and 1.8 kB.
