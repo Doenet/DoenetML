@@ -5121,6 +5121,9 @@ fn derivative_of(e: &Expr, var: &str) -> Expr {
         // A blank function's derivative is a blank, not 0 (a function
         // through two points at one x, #5193).
         Expr::Blank => Expr::Blank,
+        // As is that of a number with no value, an empty `<number/>`
+        // (#4825).
+        Expr::Num(n) if n.to_f64().is_nan() => Expr::Blank,
         Expr::Seq(kind @ (SeqKind::Tuple | SeqKind::Vector | SeqKind::AltVector), entries) => {
             Expr::Seq(
                 *kind,
