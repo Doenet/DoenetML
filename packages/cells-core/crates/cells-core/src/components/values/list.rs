@@ -731,9 +731,17 @@ pub(crate) fn hint(text: &str) -> Option<Hint> {
         return None;
     }
     if pieces.iter().all(|p| p.chars().all(char::is_alphabetic)) {
+        // A word math reads as one symbol (`alpha`, `pi`) or a function's
+        // name (`sin`) is no product (LISTS-1.8, #5317).
+        let product = |p: &str| {
+            let mut engine = crate::sym::Engine::new();
+            engine
+                .parse(p)
+                .is_ok_and(|h| engine.symbol(h).is_none() && engine.text(h).contains(' '))
+        };
         return pieces
             .iter()
-            .find(|p| p.chars().count() > 1 && *p != "pi")
+            .find(|p| p.chars().count() > 1 && product(p))
             .map(|p| Hint::Words(p.clone()));
     }
     let tuple = |p: &str| {
