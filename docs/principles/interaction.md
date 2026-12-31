@@ -2578,15 +2578,6 @@ expectedFailures:
         fails:
             - 'no info at "coords=\"$m\""'
             - 'no info at "<point name=\"Pc\"><math>$m</math></point>"'
-    cells:
-        ref: "#3480, #3444, #5180"
-        reason: "the math refuses a tuple of another size; a point whose content is a <math> holding a reference to a tuple is an error; no info at load where a reader could cause it"
-        fails:
-            - 'no info at "coords=\"$m\""'
-            - 'no info at "<point name=\"Pc\"><math>$m</math></point>"'
-            - "after step 1 (typeMath): p shows"
-            - "after step 2 (typeMath): p shows"
-            - "after step 3 (typeMath): p shows"
 ```
 
 ```yaml case
