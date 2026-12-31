@@ -262,13 +262,6 @@ expectedFailures:
         fails:
             - '$a2.degrees is'
             - '$c2.degrees is'
-    cells:
-        ref: "#5636"
-        reason: "degrees written on a copy is ignored beside the radians of its source, and content beside its radians or degrees"
-        fails:
-            - '$a2.degrees is'
-            - '$a3.degrees is'
-            - '$b3.degrees is'
 ```
 
 ```yaml case

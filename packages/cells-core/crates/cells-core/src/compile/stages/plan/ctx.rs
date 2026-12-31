@@ -9838,6 +9838,19 @@ impl<'a> PlanCtx<'_, 'a> {
         Ok(out)
     }
 
+    /// Whether the element's own tag holds a child other than blank text,
+    /// not one a copy takes from its source.
+    pub(crate) fn writes_content(&self) -> bool {
+        let node = self.node();
+        if node == NodeId::NONE {
+            return false;
+        }
+        let d = self.p.rd.dast;
+        d.children(node)
+            .iter()
+            .any(|&c| d.kind(c) != crate::dast::NodeKind::Text || !d.str(c).trim().is_empty())
+    }
+
     /// Whether the element has a child other than blank text: a `<block>`
     /// with none shows nothing.
     pub(crate) fn has_content(&self) -> bool {

@@ -239,6 +239,25 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         [_, _, p3, ..] => Some(wiring.hidden_point_of(p3, attr::through, 2)),
         _ => None,
     };
+    // A measure written on a copy replaces its source's, whichever way
+    // each is written: radians, degrees or content are one measure
+    // (COPIES-1.9, COPIES-2.3, #5636).
+    let own = [
+        ctx.written_attr_nodes("radians").is_some(),
+        ctx.written_attr_nodes("degrees").is_some(),
+        ctx.writes_content(),
+    ];
+    if own.contains(&true) {
+        if !own[0] {
+            attrs.radians = None;
+        }
+        if !own[1] {
+            attrs.degrees = None;
+        }
+        if !own[2] {
+            attrs.children = None;
+        }
+    }
     // The measure's unit, its number and its expression; or a number in
     // radians.
     let (in_degrees, number, expr) = if let Some(r) = &attrs.radians {
