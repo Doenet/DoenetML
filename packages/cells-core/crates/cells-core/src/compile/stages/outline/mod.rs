@@ -2217,6 +2217,39 @@ impl<'a> Outlining<'a> {
         (node != NodeId::NONE).then_some(node)
     }
 
+    /// Whether each case of conditional `n` holds one reference or one
+    /// `<function>` alone, which a function made of the conditional takes
+    /// whole, its domain and its variables with it (#5205).
+    fn cases_may_be_functions(&self, n: NodeId) -> bool {
+        let d = self.dast;
+        let shown = |n: NodeId| {
+            (d.children(n).iter().copied()).filter(move |&k| match d.kind(k) {
+                NodeKind::Text => !d.str(k).trim().is_empty(),
+                kind => matches!(kind, NodeKind::Element | NodeKind::Macro),
+            })
+        };
+        let is_case =
+            |k: NodeId| d.kind(k) == NodeKind::Element && matches!(d.str(k), "case" | "else");
+        let one = |n: NodeId| {
+            // The group the parser may wrap a case's content in.
+            let mut at = n;
+            loop {
+                let mut kids = shown(at);
+                match (kids.next(), kids.next()) {
+                    (Some(k), None) if d.kind(k) == NodeKind::Macro => return true,
+                    (Some(k), None) if d.str(k) == "function" => return true,
+                    (Some(k), None) if d.str(k) == "group" => at = k,
+                    _ => return false,
+                }
+            }
+        };
+        let cases: Vec<NodeId> = shown(n).filter(|&k| is_case(k)).collect();
+        match cases[..] {
+            [] => one(n),
+            _ => cases.into_iter().all(one),
+        }
+    }
+
     /// Whether conditional `n`, written in `holder`, an `<answer>` or an
     /// `<award>`, is math the answer compares: the answer is of no other
     /// type by its `type` or an input written in it, and no case holds a
@@ -2424,6 +2457,15 @@ impl<'a> Outlining<'a> {
                     if tag == "conditionalContent"
                         && let Some(o_node) = self.choice_holder(t, owner)
                         && self.reads_choice_as_math(o_node, n)
+                    {
+                        self.math_choices.insert(n, o_node);
+                    }
+                    // So does a function, of its formula, but where each
+                    // case may be a function whole (#5205).
+                    if tag == "conditionalContent"
+                        && let Some(o_node) = self.choice_holder(t, owner)
+                        && d.str(o_node) == "function"
+                        && !self.cases_may_be_functions(n)
                     {
                         self.math_choices.insert(n, o_node);
                     }

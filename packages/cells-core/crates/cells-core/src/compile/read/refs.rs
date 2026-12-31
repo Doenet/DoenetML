@@ -11722,6 +11722,19 @@ impl<'a> SourceReader<'a> {
         let d = self.dast;
         let el = self.elem(t, e);
         let node = el.node;
+        // One made in a conditional's case of the function a reference
+        // there names (#5205): that function's.
+        if node != NodeId::NONE && d.kind(node) == NodeKind::Macro {
+            let &[name] = d.macro_path(node) else {
+                return None;
+            };
+            let (hops, x) = self.lookup(t, e, name).ok()??;
+            return self.function_variables_within(
+                self.template_up(t, hops),
+                x,
+                steps.checked_sub(1)?,
+            );
+        }
         // A function of a formula, which holds its variables.
         if steps == 0
             || node == NodeId::NONE
