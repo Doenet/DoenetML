@@ -6867,14 +6867,6 @@ doenetML: |
     <setup><number name="a">3</number></setup>
     <p name="p"><list>2<group>$a</group></list>|<list>2<select><option>$a</option></select></list></p>
 expect: { showsOf: [{ name: p, shows: "2, 3|2, 3" }] }
-expectedFailures:
-    cells:
-        ref: "#5730"
-        reason: "it is an item of type group, a type mix"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error doenet-e0076 at "<list>2<group>$a</group></list>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list>2<select><option>$a</option></select></list>"'
 ```
 
 ```yaml case
