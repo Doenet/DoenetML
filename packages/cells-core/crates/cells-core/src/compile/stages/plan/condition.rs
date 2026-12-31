@@ -1629,6 +1629,22 @@ impl<'a> Planning<'a> {
             if self.rd.extends_as_content(t, e) {
                 return None;
             }
+            // An extend or a copy that writes no `unordered` is so as its
+            // source is (REFERENCES-1.5, COPIES-1.1, #5413).
+            if let Some(m) = crate::dast::EXTEND_ATTRS
+                .iter()
+                .find_map(|a| d.attr_peek(node, a))
+                .and_then(|a| self.rd.single_macro(a))
+                .filter(|&m| d.macro_path(m).len() == 1 && !d.macro_has_index(m))
+            {
+                let Ok(Some((hops, next))) = self.rd.lookup(t, row.name_scope, d.macro_path(m)[0])
+                else {
+                    return Some(false);
+                };
+                t = self.rd.template_up(t, hops);
+                e = next;
+                continue;
+            }
             // A type with the setting takes a sole child's (a `<math>`).
             if row.component_type.prop_index("unordered").is_none() {
                 return Some(false);
