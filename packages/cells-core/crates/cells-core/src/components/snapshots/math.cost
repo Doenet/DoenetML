@@ -52,7 +52,7 @@ a literal index past its entries names none: cells 19 · essential 0 · constant
 a point's coordinates from a math are its entries, which a drag writes: cells 74 · essential 12 · constant 24 · instrs 34 · components 12
 valueOnBlank: cells 37 · essential 7 · constant 15 · instrs 15 · components 9
 its shape reads back as a list and a matrix: cells 39 · essential 0 · constant 39 · instrs 0 · components 14
-an m in a math or a list of maths is its math: cells 23 · essential 0 · constant 23 · instrs 0 · components 9
+an m in a math or a list of maths is its math: cells 20 · essential 0 · constant 20 · instrs 0 · components 9
 a math's vector, x, assumptions, functionSymbols and draggable: cells 56 · essential 0 · constant 56 · instrs 0 · components 12
 an anchored value's anchor: cells 51 · essential 12 · constant 20 · instrs 19 · components 6
 a property of several values alone in a math or a number is a blank: cells 41 · essential 8 · constant 30 · instrs 2 · components 10

@@ -235,14 +235,6 @@ doenetML: |
     <p name="p"><math>$e</math> <math extend="$e"/></p>
 expect:
     showsOf: [{ name: p, shows: "y=x y=x" }]
-expectedFailures:
-    cells:
-        ref: "#5565"
-        reason: "a blank with a warning, and an error at the extend"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$e\"/>"'
-            - 'after the load: unexpected error doenet-w0203 at "$e"'
 ```
 
 ```yaml case

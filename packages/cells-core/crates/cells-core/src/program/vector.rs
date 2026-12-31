@@ -4506,11 +4506,11 @@ fn parabola_through_two(a: f64, [x1, y1]: [f64; 2], [x2, y2]: [f64; 2]) -> [f64;
     }
 }
 
-/// The vertex of `y = a x² + b x + c`; NaN when `a` is 0 (a line has
-/// none), as the current core's blank.
+/// The vertex of `y = a x² + b x + c`; blank when `a` is 0 (a line has
+/// none, VALUES-2.3, #5871).
 fn parabola_vertex(a: f64, b: f64, c: f64) -> [f64; 2] {
     if a == 0.0 {
-        return [f64::NAN; 2];
+        return [crate::program::MISSING; 2];
     }
     let x = -b / (2.0 * a);
     [x, c - b * b / (4.0 * a)]

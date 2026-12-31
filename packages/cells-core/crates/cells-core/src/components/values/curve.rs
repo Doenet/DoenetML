@@ -404,6 +404,20 @@ fn is_variable_name(text: &str) -> bool {
         && sub.is_none_or(|s| !s.is_empty() && s.chars().all(char::is_alphanumeric))
 }
 
+/// The symbol `text`, written in a `variable` that takes one variable (a
+/// subset's), names: `x` where it is empty or, an error at the attribute,
+/// where it names none (DIAGNOSTICS-2.8, #5478).
+pub(crate) fn variable_named(ctx: &mut PlanCtx<'_, '_>, text: &str) -> String {
+    let text = text.trim();
+    if !text.is_empty() {
+        if is_variable_name(text) {
+            return text.to_string();
+        }
+        bad_variable(ctx, None, "variable", text.to_string());
+    }
+    "x".to_string()
+}
+
 /// The variables a function's `variables`, else its `variable`, writes
 /// (ADR 0081), in order: text is the symbol it names, a reference the
 /// math it names. Text that names no variable is warned of, and the

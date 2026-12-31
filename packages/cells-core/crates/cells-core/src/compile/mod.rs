@@ -2026,17 +2026,38 @@ fn read_names(
     {
         read.push(name);
     }
-    // A `<latex>` with a name may be read as its math (#4516).
-    let named_latex = (0..dast.len())
+    // A `<latex>` with a name may be read as its math (#4516), and one
+    // written in what reads values, a `<math>`, is (VALUES-2.7, #5505).
+    let is_latex = |n: crate::dast::NodeId| {
+        dast.kind(n) == crate::dast::NodeKind::Element
+            && ComponentType::from_tag(dast.str(n))
+                .is_some_and(|ty| ty.def().default_prop == Some("math"))
+    };
+    let holds_latex = |n: crate::dast::NodeId| {
+        let mut inside: Vec<crate::dast::NodeId> = dast.children(n).to_vec();
+        while let Some(c) = inside.pop() {
+            if is_latex(c) {
+                return true;
+            }
+            if dast.kind(c) == crate::dast::NodeKind::Element {
+                inside.extend_from_slice(dast.children(c));
+            }
+        }
+        false
+    };
+    let read_latex = (0..dast.len())
         .map(crate::dast::NodeId::from_index)
         .any(|n| {
+            if is_latex(n) {
+                return dast.attr_peek(n, "name").is_some();
+            }
             dast.kind(n) == crate::dast::NodeKind::Element
-                && dast.attr_peek(n, "name").is_some()
                 && ComponentType::from_tag(dast.str(n))
-                    .is_some_and(|ty| ty.def().default_prop == Some("math"))
+                    .is_some_and(|ty| !ty.container() && !ty.plays(crate::components::Role::Root))
+                && holds_latex(n)
         });
     // Its LaTeX is that of the values in it.
-    if named_latex && let Some(&name) = all.iter().find(|&&a| a == "latex") {
+    if read_latex && let Some(&name) = all.iter().find(|&&a| a == "latex") {
         read.push(name);
     }
     // A choice input whose choices each hold a math reads each choice's
@@ -2050,7 +2071,7 @@ fn read_names(
                         if f(dast, n).is_some())
                 })
         });
-    if (math_choices || named_latex)
+    if (math_choices || read_latex)
         && let Some(&name) = all.iter().find(|&&a| a == "math")
     {
         read.push(name);

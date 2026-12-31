@@ -478,7 +478,17 @@ impl ComponentType {
             Vector => Named(Typing::of(Object).converts_to(VECTOR)),
             Endpoint | EquilibriumPoint => object_is(&[Point]),
 
-            BestFitLine | EquilibriumLine => object_is(&[Line]),
+            // As a line, each shows its equation (#5565).
+            BestFitLine | EquilibriumLine => {
+                Named(
+                    Typing::of(Object)
+                        .is_a(&[Line])
+                        .stands_in(StandsIn::Shows {
+                            prop: "equation",
+                            ty: Math,
+                        }),
+                )
+            }
             Triangle | Rectangle | RegularPolygon => object_is(&[Polygon]),
             EquilibriumCurve => object_is(&[Curve]),
             Derivative | ClampFunction | WrapFunctionPeriodic | PiecewiseFunction => {

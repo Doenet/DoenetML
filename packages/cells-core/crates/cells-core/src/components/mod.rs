@@ -1064,6 +1064,9 @@ impl ComponentType {
         if word.is_empty() || word.len() == head.len() {
             return false;
         }
+        if self.entry_of_prop(name).is_some() {
+            return true;
+        }
         // A segment's `endpoint1`, `endpoint2`: a family numbered by entry.
         if self.def().combined_props.iter().any(|(n, _)| *n == name) {
             return true;
@@ -1083,6 +1086,21 @@ impl ComponentType {
             || self
                 .given_list()
                 .is_some_and(|(_, coords, alt)| coords.contains(&word) || alt == Some(word))
+    }
+
+    /// The prop whose entry `name` is, by the name made for it, and the
+    /// entry's number, where the prop holds its entries in one math: a
+    /// pattern's `patternMatch2`, `patternMatches[2]` (PROPERTIES-1.5,
+    /// #5872).
+    pub fn entry_of_prop(self, name: &str) -> Option<(&'static str, i64)> {
+        if self != ComponentType::MatchesPattern {
+            return None;
+        }
+        let digits = name.strip_prefix("patternMatch")?;
+        if !digits.bytes().all(|b| b.is_ascii_digit()) || digits.starts_with('0') {
+            return None;
+        }
+        Some(("patternMatches", digits.parse().ok()?))
     }
 
     /// A prop made of several single-cell props: one of the type's combined

@@ -242,15 +242,9 @@ expectedFailures:
         fails:
             - 'no warning at "$a.patternMatch3"'
     cells:
-        ref: "#5872"
-        reason: "the entry name is an error"
+        ref: "#5180"
+        reason: "an info at an entry read only where the pattern matches"
         fails:
-            - 'after the load: q shows'
-            - 'no warning at "$a.patternMatch3"'
-            - 'unexpected error doenet-e0106 at "$a.patternMatch3"'
-            - 'after step 1 (typeMath): q shows'
-            - 'after step 2 (typeMath): q shows'
-            - 'after step 3 (typeMath): q shows'
             - 'after the load: unexpected info doenet-i0054 at "$a.patternMatches[1]"'
             - 'after the load: unexpected info doenet-i0054 at "$a.patternMatches[2]"'
             - 'after the load: unexpected info doenet-i0054 at "$b.patternMatches[1]"'

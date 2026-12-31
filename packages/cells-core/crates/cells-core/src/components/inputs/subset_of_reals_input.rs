@@ -88,7 +88,9 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let at = Props::PORTS;
     let variable_name = match attrs.variable.as_ref().map(|v| &v.value) {
-        Some(ChildValue::Text { text, .. }) if !text.trim().is_empty() => text.trim().to_string(),
+        Some(ChildValue::Text { text, .. }) => {
+            crate::components::values::curve::variable_named(ctx, text)
+        }
         _ => "x".to_string(),
     };
     let variable = ctx.symbol(&variable_name);
@@ -130,22 +132,13 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             // written (DIAGNOSTICS-2.8, #5234).
             // Only one written on it, not one an extend reads from its
             // source, which is read in the source's variable (#5760), and
-            // not one in LaTeX, read apart (#5742). A variable that is no
-            // symbol is read as not written.
+            // not one in LaTeX, read apart (#5742).
             let own = ctx.written_attr_nodes("prefill").is_some();
-            let symbol = variable_name
-                .chars()
-                .next()
-                .is_some_and(char::is_alphabetic)
-                && variable_name
-                    .chars()
-                    .all(|c| c.is_alphanumeric() || c == '_');
-            let var = if symbol { variable_name } else { "x" };
             let refused = own
                 && !latex
                 && parsed.as_ref().is_some_and(|tree| {
                     let h = engine.import(tree);
-                    !engine.names_subset(h, var)
+                    !engine.names_subset(h, variable_name)
                 });
             let parsed = parsed.filter(|_| !refused);
             if own && !latex && parsed.is_none() && !text.trim().is_empty() {

@@ -823,12 +823,6 @@ expect:
         - { name: p75, shows: "false false false false" }
         - { name: p76, shows: "false false false false" }
         - { name: p77, shows: "false false false false" }
-expectedFailures:
-    cells:
-        ref: "#5576"
-        reason: "$5 = 5 is true"
-        fails:
-            - 'after the load: p77 shows'
 ```
 
 ```yaml case

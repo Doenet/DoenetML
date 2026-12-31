@@ -301,12 +301,6 @@ expectedFailures:
             - "after the load: p shows"
             - 'after the load: no error at "variable=\"3\""'
             - 'after the load: unexpected warning doenet-w0017 at "variable=\"3\""'
-    cells:
-        ref: "#5478"
-        reason: "a blank for the number, with no diagnostic"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "variable=\"3\""'
 ```
 
 ## Showing it

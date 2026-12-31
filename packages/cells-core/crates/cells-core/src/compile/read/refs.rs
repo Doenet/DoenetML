@@ -7521,7 +7521,8 @@ impl<'a> SourceReader<'a> {
                             // A name made for an entry by rule is still read,
                             // with a warning that suggests the index form
                             // (PROPERTIES-1.5, #3448).
-                            if (sel.is_some() || named_entry(name).is_some())
+                            let of_prop = component_type.entry_of_prop(name);
+                            if (sel.is_some() || named_entry(name).is_some() || of_prop.is_some())
                                 && component_type.is_entry_name(name)
                             {
                                 ar.warn_with(
@@ -8093,6 +8094,19 @@ impl<'a> SourceReader<'a> {
                                     return Err(Error::PathTooDeep(display.to_string()));
                                 }
                                 prop = part_sel(j).map(prop_of);
+                                break;
+                            }
+                            // `$a.patternMatch2`: an entry of a list a
+                            // property holds, as an index names it (#5872).
+                            if sel.is_none()
+                                && let Some((of, k)) = of_prop
+                                && let Some(whole) = component_type.resolve_prop(of)
+                            {
+                                entries.push(EntryIndex {
+                                    index: IndexPlan::constant(k),
+                                    width: EntryIndex::IN_HANDLE,
+                                });
+                                prop = Some(prop_of(whole));
                                 break;
                             }
                             // A matrix written as one, or an array, has no

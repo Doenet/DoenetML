@@ -2624,7 +2624,10 @@ impl<'t> CondParser<'t> {
         // which allows it (`boolean.allowed-error`, #3535).
         // As written (`symbolicEquality`), always: `2 + 3 = 5` is false,
         // and a reference is its math as written (#3471).
+        // So is an amount of dollars, `$5`, which isn't the number its value
+        // is (`boolean.compare`, #5576).
         // What counts booleans is always a number.
+        let dollars = |o: &Operand| self.toks[o.span.clone()].contains(&Token::Op('$'));
         let in_engine = equality
             && !self.counts(&a.span)
             && !self.counts(&b.span)
@@ -2632,7 +2635,9 @@ impl<'t> CondParser<'t> {
                 || b.numeric.is_none()
                 || self.compare.allowed_error > 0.0
                 || self.compare.error_ref.is_some()
-                || self.compare.syntactic);
+                || self.compare.syntactic
+                || dollars(&a)
+                || dollars(&b));
         let (a, b) = if in_engine {
             let post = self.compare.post;
             let (a, b) = (

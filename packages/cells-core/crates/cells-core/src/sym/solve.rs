@@ -7,6 +7,7 @@
 //! sign (Brent's `fzero`), is 0, or dips toward 0 at a local extremum
 //! (`fminbr` to `1e-10`). The solutions outside the range are dropped.
 
+use crate::order::InOrder as _;
 use std::collections::HashMap;
 
 use math_expressions as me;
@@ -32,12 +33,104 @@ pub(crate) fn solutions(equation: &Expr, var: &str, range: [f64; 2], steps: f64)
             if has_blank(&f) {
                 Vec::new()
             } else {
-                search(&f, var, range, steps)
+                match letters(&f, var) {
+                    letters if letters.is_empty() => search(&f, var, range, steps),
+                    letters => whatever_the_letters_are(&f, var, &letters, range, steps),
+                }
             }
         }
         _ => Vec::new(),
     };
     Expr::Seq(SeqKind::List, found.into_iter().map(number).collect())
+}
+
+/// The letters of `e` that have no value: its symbols, but for `var`, the
+/// numbers `pi`, `e` and `i`, and the names of functions applied.
+fn letters(e: &Expr, var: &str) -> Vec<String> {
+    fn walk(e: &Expr, var: &str, found: &mut Vec<String>) {
+        match e {
+            Expr::Sym(s) => {
+                let name = s.name();
+                if name != var && !matches!(&*name, "pi" | "e" | "i") {
+                    found.push(name.to_string());
+                }
+            }
+            Expr::Apply(head, args) => {
+                // `f^2(x)` and `log_2(x)` hold more than a name there.
+                if !matches!(&**head, Expr::Sym(_)) {
+                    head.children()
+                        .into_iter()
+                        .skip(1)
+                        .for_each(|x| walk(x, var, found));
+                }
+                args.iter().for_each(|x| walk(x, var, found));
+            }
+            _ => e.children().into_iter().for_each(|x| walk(x, var, found)),
+        }
+    }
+    let mut found = Vec::new();
+    walk(e, var, &mut found);
+    found.order();
+    found.dedup();
+    found
+}
+
+/// The solutions of `e = 0` in `var` that don't depend on its `letters`,
+/// which have no value (solveEquations.solutions, #5509): those found
+/// alike with each of two choices of numbers for them. `ab = 0` has the
+/// solution 0 in `b`, and `x^2 - a = 0` none in `x`.
+fn whatever_the_letters_are(
+    e: &Expr,
+    var: &str,
+    letters: &[String],
+    range: [f64; 2],
+    steps: f64,
+) -> Vec<f64> {
+    // Positive, so that a root or a logarithm of one has a value, and in no
+    // simple relation to one another or to the grid.
+    let mut found = [0.734_518_923_1, 1.618_293_754_7].map(|scale: f64| {
+        let values = letters
+            .iter()
+            .enumerate()
+            .map(|(k, name)| {
+                (
+                    name.clone(),
+                    number(scale * crate::fmath::powf(k as f64 + 1.0, scale)),
+                )
+            })
+            .collect();
+        search(&me::substitute(e, &values), var, range, steps)
+    });
+    let [first, second] = &mut found;
+    first.retain(|x| {
+        second
+            .iter()
+            .any(|y| (x - y).abs() <= 1e-9 * (1.0 + x.abs()))
+    });
+    std::mem::take(first)
+}
+
+/// Whether `equation` holds something with no numeric value, whatever its
+/// letters are: a subscript that is no name (`x_(2t)`,
+/// solveEquations.not-solvable, #5510).
+pub(crate) fn cannot_be_evaluated(equation: &Expr) -> bool {
+    fn subscripted(e: &Expr) -> bool {
+        match e {
+            // A logarithm of a base, `log_2(x)`, has one.
+            Expr::Apply(head, args) => {
+                let head = match &**head {
+                    Expr::Index(f, base) if matches!(&**f, Expr::Sym(_)) => base,
+                    head => head,
+                };
+                subscripted(head) || args.iter().any(subscripted)
+            }
+            Expr::Index(..) => true,
+            _ => e.children().into_iter().any(subscripted),
+        }
+    }
+    matches!(equation, Expr::Relation { operands, ops }
+        if ops.as_slice() == [me::RelOp::Eq]
+            && operands.iter().any(|e| subscripted(&me::subscripts_to_strings(e))))
 }
 
 /// The search of `SolveEquations.js` over `e` in `var`.
