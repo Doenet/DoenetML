@@ -621,8 +621,10 @@ impl ComponentType {
                 prop: "text",
                 ty: Text,
             })),
-            // A spreadsheet's place shows its text (`$s.cellB3`, ADR 0134).
-            SpreadsheetPlace => Named(Typing::of(Content).stands_in(StandsIn::Shows {
+            // A spreadsheet's place shows its text (`$s.cellB3`, ADR 0134),
+            // as a table's cell does in a `<text>` (a math reads its math,
+            // `math_in_math`, #4034).
+            SpreadsheetPlace | Cell => Named(Typing::of(Content).stands_in(StandsIn::Shows {
                 prop: "text",
                 ty: Text,
             })),
@@ -653,7 +655,6 @@ impl ComponentType {
             | Tabular
             | Spreadsheet
             | Row
-            | Cell
             | Legend
             | Em
             | Alert

@@ -1370,13 +1370,6 @@ doenetML: |
     <tabular><row><cell name="c">7</cell><cell name="d">x</cell></row></tabular>
     <p><text>$c</text> <math>$c+1</math> <number>$c+1</number> <math>$d^2</math></p>
 expect: { shows: "7x 7 7 + 1 8 x^{2}" }
-expectedFailures:
-    cells:
-        ref: "#4034"
-        reason: "a cell in a text has no value: a blank with a warning (a math and a number read its math)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-w0203 at "$c"'
 ```
 
 ```yaml case
