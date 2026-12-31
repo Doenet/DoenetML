@@ -3554,6 +3554,33 @@ impl<'a> Planning<'a> {
         self.shown_by_within(t, p, 0)
     }
 
+    /// [`Self::shown_by`], and by what the containers around what `p` names
+    /// write where nothing else says (INHERITANCE-1.5, #3214): a text of it,
+    /// not a copy, which takes no container's of its source.
+    pub(super) fn shown_where_it_is(&mut self, t: TemplateId, p: RefId) -> Option<ShownBy> {
+        let by = self.shown_by(t, p);
+        let mut by = match by {
+            None => [None; 6],
+            Some(ShownBy::Settings(by)) => by,
+            other => return other,
+        };
+        let mut owner = self.ar.refs[p.index()].clone();
+        owner.prop = None;
+        owner.entries.clear();
+        let owner = self.ar.push_ref(owner);
+        let around = (self.rd.static_target(&self.ar, t, owner))
+            .and_then(|(rt, x)| self.settings_around(rt, x));
+        let digits = by[0].is_some() || by[1].is_some();
+        for (k, v) in around.iter().flat_map(|a| a.0.into_iter().enumerate()) {
+            if by[k].is_none() && !v.is_nan() && !(k < 2 && digits) {
+                by[k] = Some(Setting::Written(v));
+            }
+        }
+        by.iter()
+            .any(Option::is_some)
+            .then_some(ShownBy::Settings(by))
+    }
+
     /// The display settings the component `p` names, of type `ty`, holds.
     pub(super) fn settings_held(&mut self, p: RefId, ty: ComponentType) -> [Option<Setting>; 6] {
         crate::document::DISPLAY_SETTINGS.map(|name| {

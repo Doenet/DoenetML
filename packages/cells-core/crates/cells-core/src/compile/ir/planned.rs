@@ -26,6 +26,8 @@ pub(in crate::compile) struct Planned {
     /// Each echo row's default, as a value (a text's string id), for the
     /// rows the document reads.
     pub(in crate::compile) echo_defaults: HashMap<u8, f64>,
+    /// The display settings containers write (INHERITANCE-1.5, #3214).
+    pub(in crate::compile) container_settings: crate::document::ContainerSettings,
     /// The style values an element writes as a reference, by its DAST
     /// node: each setting's number (`style::setting_key`; a component's
     /// overrides, #3010, a style definition's values and a palette, #4203)

@@ -1698,6 +1698,8 @@ impl<'a> Planning<'a> {
         self.hide_with_group_of_one(t, e);
         self.hide_while_withheld(t, e);
         self.plan_display(t, e)?;
+        self.container_settings(t, e);
+        self.texts_by_container(t, e);
         self.hide_with_choice(t, e);
         self.plan_entry_numbers(t, e);
         self.plan_label(t, e)?;

@@ -2081,11 +2081,40 @@ pub(crate) fn ignores_setting(ty: ComponentType, name: &str) -> bool {
     let takes = matches!(
         ty,
         T::UntypedList | T::Sort | T::Shuffle | T::ControlVectors
-    );
+    ) || passes_settings(ty);
     (crate::document::DISPLAY_SETTINGS.iter())
         .filter(|_| !takes)
         .find(|s| crate::dast::same_attr(s, name))
         .is_some_and(|s| ty.prop_index(s).is_none() && !echoes_of(ty).any(|(_, d)| d.name == *s))
+}
+
+/// Whether what is written on a `ty` of the display settings is what is in it
+/// shows by, at every level (INHERITANCE-1.5, #3214). A `<module>`'s
+/// attributes are those it declares.
+pub(crate) fn passes_settings(ty: ComponentType) -> bool {
+    ty != ComponentType::Module
+        && (ty.container() || ty.structure_kind().is_some())
+        && ty.prop_index("displayDigits").is_none()
+}
+
+/// How the settings a container writes fill in what derived row `op` reads of
+/// a component of type `ty` in it: by input, `(input, value, other)`, the
+/// `value` where the input is not given, nor input `other`, the one of digits
+/// and decimals this one is not.
+pub(crate) fn filled_by_container(
+    op: u8,
+    ty: ComponentType,
+    around: &crate::document::Settings,
+) -> Vec<(usize, f64, Option<usize>)> {
+    let args = DERIVED[op as usize].args;
+    let place = |name: &str| args.iter().position(|a| *a == name);
+    let coupled = [place("displayDecimals"), place("displayDigits")];
+    (crate::document::DISPLAY_SETTINGS.iter().zip(around.0))
+        .enumerate()
+        // A `<round>`'s digits are its own (INHERITANCE-1.8).
+        .filter(|&(k, (_, v))| !v.is_nan() && !(k < 2 && ty.def().flags.shows_rounded_digits))
+        .filter_map(|(k, (name, v))| Some((place(name)?, v, coupled.get(k).copied().flatten())))
+        .collect()
 }
 
 /// The rows that are echoes of `ty`, with their places.

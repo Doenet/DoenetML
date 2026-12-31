@@ -1304,6 +1304,151 @@ impl Planning<'_> {
         })
     }
 
+    /// The display settings container `e` writes, which what is in it shows
+    /// by (INHERITANCE-1.5, #3214), noted for the build, the template graph
+    /// and the view. Only literal ones: one a value gives is refused, at the
+    /// attribute.
+    pub(super) fn container_settings(&mut self, t: TemplateId, e: ElemId) {
+        if !self.settings_said.contains(&true) {
+            return;
+        }
+        let row = self.rd.own_row(t, e);
+        let (node, d) = (row.node, self.rd.dast);
+        if node == NodeId::NONE || !crate::components::derived::passes_settings(row.component_type)
+        {
+            return;
+        }
+        for &name in &crate::document::DISPLAY_SETTINGS {
+            let Some(a) = d.attr_peek(node, name) else {
+                continue;
+            };
+            let attr = d.attr_name(a).to_string();
+            let error = match self.rd.attr_text(a) {
+                Some(text) if !literal_setting(name, &text).is_nan() => continue,
+                Some(text) => Error::BadNumber {
+                    attr,
+                    text: text.trim().to_string(),
+                },
+                None => Error::UnsupportedAttribute {
+                    tag: self.rd.written_tag(t, e),
+                    attr,
+                },
+            };
+            self.ar.error_at(node, &error);
+        }
+        let said = self.container_says(t, e);
+        if !said.is_none() {
+            self.planned.container_settings.0.insert(node, said);
+        }
+    }
+
+    /// The literal display settings container `e` writes, and after them
+    /// what the container it is a copy of writes.
+    fn container_says(&self, t: TemplateId, e: ElemId) -> crate::document::Settings {
+        let d = self.rd.dast;
+        let mut at = (t, e);
+        let mut said = crate::document::Settings::NONE;
+        // A copy of a copy, as far as one written in a source goes.
+        for _ in 0..64 {
+            let row = self.rd.referent_row(at.0, at.1);
+            if row.node == NodeId::NONE
+                || !crate::components::derived::passes_settings(row.component_type)
+            {
+                break;
+            }
+            let here = crate::document::DISPLAY_SETTINGS.map(|name| {
+                (d.attr_peek(row.node, name))
+                    .and_then(|a| self.rd.attr_text(a))
+                    .map_or(f64::NAN, |text| literal_setting(name, &text))
+            });
+            said = said.or(&crate::document::Settings(here));
+            let Some(of) = (row.extend).and_then(|p| self.rd.static_target(&self.ar, at.0, p))
+            else {
+                break;
+            };
+            at = of;
+        }
+        said
+    }
+
+    /// What the containers around element `e` of template `t` write of the
+    /// display settings; None where they write none.
+    pub(super) fn settings_around(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<crate::document::Settings> {
+        if !self.settings_said.contains(&true) {
+            return None;
+        }
+        let mut said = crate::document::Settings::NONE;
+        let mut at = (t, e);
+        while let Some((t, e, _)) = self.rd.enclosing_row(at.0, at.1) {
+            said = said.or(&self.container_says(t, e));
+            at = (t, e);
+        }
+        (!said.is_none()).then_some(said)
+    }
+
+    /// The texts element `e` makes of its value by its display settings (a
+    /// math's `text` and `latex`), by those the containers around it write
+    /// where it has none (INHERITANCE-1.5, #3214). Its settings stay as they
+    /// are: a reference takes no container's of its source.
+    pub(super) fn texts_by_container(&mut self, t: TemplateId, e: ElemId) {
+        let Some(around) = self.settings_around(t, e) else {
+            return;
+        };
+        let ty = self.rd.own_row(t, e).component_type;
+        let rounded = ty.def().flags.shows_rounded_digits;
+        let at = crate::document::DISPLAY_SETTINGS.map(|name| ty.prop_index(name));
+        let props = &mut self.tables[t.index()].plans[e.index()].props;
+        let texts: Vec<usize> = (props.iter().enumerate())
+            .filter(|(_, s)| {
+                matches!(s, Source::Flow(Flow::Op(op, _))
+                    if matches!(**op, OpSpec::Sym(SymKind::MathText { .. })))
+            })
+            .map(|(pi, _)| pi)
+            .collect();
+        if texts.is_empty() {
+            return;
+        }
+        let mut filled: [Option<Port>; 6] = [None; 6];
+        for (k, &v) in around.0.iter().enumerate() {
+            let (Some(pi), false) = (at[k], v.is_nan() || (k < 2 && rounded)) else {
+                continue;
+            };
+            let own = Port::saturating(pi);
+            let mut push = |source: Source| {
+                props.push(source);
+                Port::saturating(props.len() - 1)
+            };
+            let mut fill = push(Source::constant(v));
+            // Digits and decimals are one: neither where the other is given.
+            if let Some(other) = [1, 0].get(k).and_then(|&o| at[o]) {
+                let given = push(Source::computed_k(
+                    OpSpec::Mul,
+                    Port::saturating(other),
+                    0.0,
+                ));
+                let free = push(Source::computed_k(OpSpec::NanTo, given, 1.0));
+                let some = push(Source::computed_k(OpSpec::Mul, free, v));
+                fill = push(Source::computed(OpSpec::Div, vec![some, free]));
+            }
+            filled[k] = Some(push(Source::computed(OpSpec::NanTo, vec![own, fill])));
+        }
+        for pi in texts {
+            if let Source::Flow(Flow::Op(_, args)) = &mut props[pi] {
+                for arg in args.iter_mut() {
+                    let Arg::Own(p) = *arg else { continue };
+                    let k = at.iter().position(|&a| a == Some(p.index()));
+                    if let Some(port) = k.and_then(|k| filled[k]) {
+                        *arg = Arg::Own(port);
+                    }
+                }
+            }
+        }
+    }
+
     /// A `hide` written as an expression (`hide="not $b"`), a condition
     /// (ATTRIBUTES-1.3, ADR 0113), or as text that is not `true` or `false`
     /// (`hide="1"`, a type mix, #4485), of a type whose planner reads only a

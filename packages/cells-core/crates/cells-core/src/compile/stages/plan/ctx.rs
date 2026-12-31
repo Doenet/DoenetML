@@ -4868,7 +4868,7 @@ impl<'a> PlanCtx<'_, 'a> {
     /// Whose display settings the value `p` names shows by in a text
     /// ([`Planning::shown_by`]); None for the usual ones.
     pub(crate) fn shown_by(&mut self, p: RefId) -> Option<super::ShownBy> {
-        self.p.shown_by(self.t, p)
+        self.p.shown_where_it_is(self.t, p)
     }
 
     /// The display settings the math `p` names holds, by which a number

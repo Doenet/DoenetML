@@ -1913,6 +1913,7 @@ impl Compiler {
             echo_defaults: std::mem::take(&mut planned.echo_defaults),
             style_overrides: std::mem::take(&mut planned.style_overrides),
             given_settings: given_settings.into(),
+            container_settings: Arc::new(std::mem::take(&mut planned.container_settings)),
             templates: (templates.into_iter().zip(tables).zip(sealed))
                 .map(|((outlined, tables), sealed)| Template {
                     outlined,
