@@ -650,7 +650,7 @@ input kind). The rest:
 
 | spec | cases | status |
 |---|---|---|
-| `dynamicalsystem/cobwebpolyline.cy.js` | 2 | ported: `prototype/cobwebpolylineTag.cy.js`, both known failures on CORE-REQUESTS rows 212, 213 and 214, and a case that no id repeats with two copies of a `doenet:` module |
+| `dynamicalsystem/cobwebpolyline.cy.js` | 2 | ported: `prototype/cobwebpolylineTag.cy.js`, both passing, and a case that no id repeats with two copies of a `doenet:` module |
 | `DocViewer/offscreenUpdates.cy.js` | 6 | ported: `prototype/docViewerOffscreenUpdates.cy.js`, what a reader sees (3 cases); the checks on DoenetViewer's update order, its typeset queue and its worker messages are not ported, each named in its header |
 | `DocViewer/unenteredEdits.cy.js` | 2 | ported: `prototype/docViewerUnenteredEdits.cy.js` |
 | `DocViewer/documentStopped.cy.js` | 2 | ported: `prototype/docViewerDocumentStopped.cy.js`; the first case checks the spec's outcome (e0005 at the cycle, the rest renders), a known failure on the cells core |
