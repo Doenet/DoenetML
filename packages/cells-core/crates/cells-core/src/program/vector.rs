@@ -110,7 +110,7 @@ use crate::fmath;
 use crate::index::CellIdx;
 use crate::order::InOrder as _;
 use crate::program::Range;
-use crate::program::scalar::{is_missing, nan_max, nan_min};
+use crate::program::scalar::{MISSING, is_blank_number, is_missing, nan_max, nan_min};
 use crate::tick::invert::PointRequest;
 use std::cmp::Ordering;
 use std::f64::consts::{PI, TAU};
@@ -2157,8 +2157,9 @@ fn sort_values(values: &mut [f64], order: Order) {
     }
 }
 
-/// What a [`VecOp::Scan`] gives of `inp`, into `out`. A NaN makes a
-/// running minimum or maximum NaN from there on, as `Math.min` does.
+/// What a [`VecOp::Scan`] gives of `inp`, into `out`. A blank makes a
+/// running value a blank from there on (VALUES-2.3, #5709), and a NaN a
+/// running minimum or maximum NaN, as `Math.min` does.
 fn scan(op: Scan, inp: &[f64], out: &mut [f64]) {
     if op == Scan::Differences {
         for (k, w) in inp.windows(2).enumerate() {
@@ -2174,6 +2175,7 @@ fn scan(op: Scan, inp: &[f64], out: &mut [f64]) {
             match op {
                 Scan::Sum => running + x,
                 Scan::Product => running * x,
+                _ if is_blank_number(running) || is_blank_number(x) => MISSING,
                 Scan::Min if running.is_nan() || x.is_nan() => f64::NAN,
                 Scan::Max if running.is_nan() || x.is_nan() => f64::NAN,
                 Scan::Min => running.min(x),
