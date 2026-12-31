@@ -1001,4 +1001,35 @@ describe("Function curve tag tests @group3", async () => {
         expect(f(-2)).eq(-8 + 2);
         expect(f(3)).eq(27 - 3);
     });
+
+    it(
+        "a function's range between reversed bounds is in order",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
+    <graph xMin="8" xMax="-2" yMin="6" yMax="-4">
+      <curve name="a"><function>x^2</function></curve>
+      <curve name="b"><function domain="(0,30)">x^2</function></curve>
+      <curve name="c" flipFunction><function>x^2</function></curve>
+    </graph>
+    `,
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            // Past each side of the graph by a tenth of it.
+            for (const [name, from, to] of [
+                ["a", -3, 9],
+                ["b", 0, 9],
+                ["c", -5, 7],
+            ] as const) {
+                const { parMin, parMax } =
+                    stateVariables[await resolvePathToNodeIdx(name)]
+                        .stateValues;
+                expect([name, parMin, parMax]).eqls([name, from, to]);
+            }
+        },
+    );
 });
