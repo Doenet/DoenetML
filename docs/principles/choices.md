@@ -8734,22 +8734,6 @@ steps:
     - { do: submit, name: a1, expect: { showsOf: [{ name: q, shows: "1 0" }] } }
     - { do: typeMath, name: i2, value: "20", expect: {} }
     - { do: submit, name: a2, expect: { showsOf: [{ name: q, shows: "1 1" }] } }
-expectedFailures:
-    cells:
-        ref: "#5628"
-        reason: "a reference to the conditional has no value"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<when>'
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<when>'
-            - "after step 2 (submit): q shows"
-            - 'after step 2 (submit): unexpected error cells-no-default-prop at "<when>'
-            - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<when>'
-            - "after step 4 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
-            - 'after the load: unexpected error doenet-w0203 at "$g"'
-            - 'after step 1 (typeMath): unexpected error doenet-w0203 at "$g"'
-            - 'after step 2 (submit): unexpected error doenet-w0203 at "$g"'
-            - 'after step 3 (typeMath): unexpected error doenet-w0203 at "$g"'
 ```
 
 ```yaml case

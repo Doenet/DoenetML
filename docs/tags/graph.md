@@ -1510,15 +1510,6 @@ expect:
         - { level: info, marks: 'displayXAxis="$cc"' }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { renders: { g: { xAxis: true, xAxisPortion: full } } } }
-expectedFailures:
-    cells:
-        ref: "#5628, #5630"
-        reason: "a reference to a conditional whose cases hold plain text has no value there"
-        fails:
-            - "after the load: renders g: it is not drawn"
-            - 'no info at "displayXAxis=\"$cc\""'
-            - 'unexpected error cells-no-default-prop at "<graph name=\"g\" displayXAxis=\"$cc\"/>"'
-            - "after step 1 (setBoolean): renders g: it is not drawn"
 ```
 
 ```yaml case

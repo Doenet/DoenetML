@@ -6192,7 +6192,6 @@ expectedFailures:
         reason: "a refused index on the way, or a type warning, stops the errors at the other references of that cycle"
         fails:
             - 'no error at "$w1"'
-            - 'no error at "$q1"'
             - 'no error at "$w4"'
             - 'no error at "$v4"'
             - 'no error at "$q4"'

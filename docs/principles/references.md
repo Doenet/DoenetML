@@ -906,15 +906,6 @@ steps:
 name: an index into a collect of paragraphs or divs shows the one gathered
 doenetML: <section name="w"><title>W</title><p>a</p><div>d</div></section><setup><collect name="c" from="$w" componentType="p"/><collect name="d" from="$w" componentType="div"/></setup><div name="i">$c[1]</div><div name="j">$d[1]</div>
 expect: { showsOf: [{ name: i, shows: a }, { name: j, shows: d }] }
-expectedFailures:
-    cells:
-        ref: "#5547"
-        reason: "an index into a collect of paragraphs or divs is refused"
-        fails:
-            - 'after the load: i shows'
-            - 'after the load: j shows'
-            - 'unexpected error cells-uncopyable-type at "$c[1]"'
-            - 'unexpected error cells-uncopyable-type at "$d[1]"'
 ```
 
 ```yaml case
@@ -7937,11 +7928,6 @@ expectedFailures:
         fails:
             - 'after the load: p shows'
             - 'after the load: no error at "<math extend=\"$h\"/>"'
-    cells:
-        ref: "#4716"
-        reason: "a copy of a collected group is refused"
-        fails:
-            - 'after the load: unexpected error cells-uncopyable-type at "$c[1]"'
 ```
 
 ```yaml case

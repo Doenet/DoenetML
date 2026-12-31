@@ -305,15 +305,6 @@ doenetML: |
     <setup><list name="l" type="number">3 1</list><indexOf name="i" target="$l">1 2 3</indexOf><repeat name="r" for="1 2" valueName="v"><list name="l" type="number">$v 5</list><indexOf name="c" copy="$i"/></repeat></setup>
     <p name="p"><indexOf extend="$i"/>|<indexOf copy="$i"/>|$r[1].c|$r[2].c</p>
 expect: { showsOf: [{ name: p, shows: "3, 1|3, 1|3, 1|3, 1" }] }
-expectedFailures:
-    cells:
-        ref: "#5358"
-        reason: "each is an error, as a list made into one thing"
-        fails:
-            - "after the load: p shows"
-            - 'unexpected error doenet-e0064 at "<indexOf name=\"c\" copy=\"$i\"/>"'
-            - 'unexpected error doenet-e0064 at "<indexOf extend=\"$i\"/>"'
-            - 'unexpected error doenet-e0064 at "<indexOf copy=\"$i\"/>"'
 ```
 
 ## Diagnostics
