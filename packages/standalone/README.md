@@ -457,11 +457,6 @@ the hold, by restoring the work. A rebuild of the viewer (a new
 `doenetML`, attempt, or a retry) ends it too, and its own `getState` request
 raises it again if the answer is the same.
 
-The hold covers what goes to the host only. A viewer with
-`flags.allowLocalState` still writes the browser's own IndexedDB copy, and
-on its next boot restores from that copy without asking the host at all, so
-the hold does not carry over to that boot.
-
 So reply with an error whenever stored state exists but cannot be produced —
 for instance when the stored JSON fails to parse — rather than with no state:
 a reply with no state means "nothing saved", and the fresh document reports

@@ -38,7 +38,6 @@ const {
     STATE_REPORT_THROTTLE_MS,
     attemptsCap,
     displayFlags,
-    localStateStore,
 } = await import("../src/cells/worker");
 
 beforeAll(async () => {
@@ -862,20 +861,10 @@ describe("the host's display flags", () => {
     });
 });
 
-describe("saved state, local and the host's", () => {
+describe("saved state", () => {
     const SOURCE = `<booleanInput name="b"/><boolean>$b</boolean>`;
     const ATTEMPT = { activityId: "act", docId: "doc", attemptNumber: 1 };
-    let kept: Map<string, unknown>;
 
-    beforeEach(() => {
-        kept = new Map();
-        vi.spyOn(localStateStore, "get").mockImplementation(async (k) =>
-            kept.get(k),
-        );
-        vi.spyOn(localStateStore, "set").mockImplementation(async (k, v) => {
-            kept.set(k, v);
-        });
-    });
     afterEach(() => {
         vi.restoreAllMocks();
     });
@@ -898,45 +887,17 @@ describe("saved state, local and the host's", () => {
         return { worker, root, reports, props };
     }
 
-    it("keeps a change locally after the debounce, while the throttle holds the host's report back", async () => {
-        vi.useFakeTimers();
-        const { worker, root, reports } = await open({ allowLocalState: true });
-        const before = [...kept.values()];
-        await check(worker, root, true);
-        await vi.advanceTimersByTimeAsync(STATE_REPORT_DELAY_MS);
-        expect(reports).toHaveLength(0);
-        const after = [...kept.values()];
-        expect(after).toHaveLength(1);
-        expect(after[0]).not.toEqual(before[0]);
-        vi.useRealTimers();
-    });
-
-    it("keeps the state locally with allowLocalState, under a key of its own, and restores it", async () => {
-        const first = await open({ allowLocalState: true });
-        await check(first.worker, first.root, true);
-        await first.worker.flushState();
-        expect([...kept.keys()]).toEqual(["cells|act|doc|1"]);
-        expect(kept.get("cells|act|doc|1")).toMatchObject({
-            coreKind: "cells",
-        });
-
-        const second = await open({ allowLocalState: true });
-        expect(await second.worker.stateRestore()).toBe("restored");
-        expect(second.props("boolean").value).toBe(true);
-    });
-
     it("keeps the saved state through a load that traps, and restores it on the next load in the same worker", async () => {
-        const first = await open({ allowLocalState: true });
+        const first = await open({});
         await check(first.worker, first.root, true);
         await first.worker.flushState();
         const saved = first.reports.at(-1)!.state;
-        const local = kept.get("cells|act|doc|1");
 
         const worker = await start(SOURCE);
         const reports: CellsScoreAndState[] = [];
         worker.setStateReporter((r) => reports.push(r));
         await worker.initialize({
-            flags: { ...FLAGS, allowLocalState: true },
+            flags: { ...FLAGS },
             ...ATTEMPT,
             initialState: saved,
         });
@@ -953,9 +914,8 @@ describe("saved state, local and the host's", () => {
             /memory access out of bounds/,
         );
         await worker.flushState();
-        // Nothing is reported or kept for the load that failed.
+        // Nothing is reported for the load that failed.
         expect(reports).toHaveLength(0);
-        expect(kept.get("cells|act|doc|1")).toEqual(local);
 
         // The next load, of the same document in the same worker, restores
         // the student's state.
@@ -971,22 +931,11 @@ describe("saved state, local and the host's", () => {
         expect(await worker.stateRestore()).toBe("restored");
     });
 
-    it("ignores a local record it cannot read, unannounced", async () => {
-        kept.set("cells|act|doc|1", { data_format_version: "0.8" });
-        const { worker, props } = await open({ allowLocalState: true });
-        expect(await worker.stateRestore()).toBe("none");
-        expect(props("boolean").value).toBe(false);
-    });
-
     it("reports to the host only with allowSaveState, and loads its state only with allowLoadState", async () => {
-        const quiet = await open({
-            allowSaveState: false,
-            allowLocalState: true,
-        });
+        const quiet = await open({ allowSaveState: false });
         await check(quiet.worker, quiet.root, true);
         await quiet.worker.flushState();
         expect(quiet.reports).toHaveLength(0);
-        expect(kept.size).toBe(1);
 
         const host = await open({});
         await check(host.worker, host.root, true);
@@ -996,6 +945,22 @@ describe("saved state, local and the host's", () => {
         const refused = await open({ allowLoadState: false }, report);
         expect(await refused.worker.stateRestore()).toBe("none");
         expect(refused.props("boolean").value).toBe(false);
+    });
+
+    it("ignores the removed allowLocalState flag of a host that still passes it", async () => {
+        const first = await open({ allowLocalState: true });
+        await check(first.worker, first.root, true);
+        await first.worker.flushState();
+        const second = await open(
+            { allowLocalState: true },
+            first.reports.at(-1)!.state,
+        );
+        expect(await second.worker.stateRestore()).toBe("restored");
+        expect(second.props("boolean").value).toBe(true);
+        // Nothing was kept in the browser: with no host state, it is fresh.
+        const third = await open({ allowLocalState: true });
+        expect(await third.worker.stateRestore()).toBe("none");
+        expect(third.props("boolean").value).toBe(false);
     });
 
     it("loads fresh when the core cannot restore a state that passed the checks", async () => {
@@ -1026,23 +991,6 @@ describe("saved state, local and the host's", () => {
         await check(worker, root, true);
         await worker.flushState();
         expect(reports).toHaveLength(1);
-    });
-
-    it("restores the host's state when the local one cannot be restored", async () => {
-        const host = await open({});
-        await check(host.worker, host.root, true);
-        await host.worker.flushState();
-        const report = host.reports[0].state;
-        kept.set("cells|act|doc|1", { ...report, state: "not a state" });
-
-        const { worker, props } = await open({ allowLocalState: true }, report);
-        expect(await worker.stateRestore()).toBe("restored");
-        expect(props("boolean").value).toBe(true);
-
-        // With no host state to fall back on, it loads fresh, unannounced.
-        const fresh = await open({ allowLocalState: true });
-        expect(await fresh.worker.stateRestore()).toBe("none");
-        expect(fresh.props("boolean").value).toBe(false);
     });
 
     it("writes a report the JavaScript viewer refuses as another version's", async () => {

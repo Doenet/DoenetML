@@ -8,7 +8,7 @@ taking its version from the DoenetML release (decided 2026-12-31), is done;
 see Migration. It supersedes ADR 0017's step 6 ("State
 never crosses core releases") and corrects ADR 0017's statement that an
 answer's credit is derived. It leaves the rest of ADR 0017 as it is:
-what a *document edit* may change, starting values included, is not
+what a _document edit_ may change, starting values included, is not
 decided here. An edit may be allowed to disturb a student's work more
 than a patch, and is to be settled on its own. Snapshots are named in
 ADR 0120's amendment A18.
@@ -36,7 +36,7 @@ document. This ADR settles what a patch may change and what it must
 keep, so that difference is acceptable.
 
 What a snapshot is: a bag of state keys and values. `save_state`
-(`document/state.rs`) writes every essential cell a student *touched*,
+(`document/state.rs`) writes every essential cell a student _touched_,
 whether or not it equals its default, under its stable key (ADR 0017,
 steps 1 and 2): `[scopePath, element, prop, kind, value]`. It also
 writes the copies a student made (ADR 0056) and what a student changed
@@ -146,6 +146,16 @@ maintainer, 2026-12-31). The document loads fresh, the worker reports
 nothing for that load, and the viewer says so and holds its saves until
 the student chooses to replace the saved work, as it does for a refused
 release. The snapshot then still restores once a patch fixes the failure.
+
+**The browser keeps no copy of its own** (decided by the maintainer,
+2026-12-31). The `allowLocalState` flag, which kept a document's state in
+IndexedDB too, is removed from every viewer. A load restored that copy
+before the host's, whichever was newer. So work saved on another device
+could be replaced by older work, and after a hold a reload saved over the
+work the hold was keeping, without the student choosing to. Saved state is
+now what the host gives back, by `initialState` or `SPLICE.getState`. A
+host that still passes the flag is not told; the flag does nothing. It can
+be added back if a need for it appears.
 
 A change that cannot meet steps 1 and 2 is not a patch. It goes in a
 minor release.

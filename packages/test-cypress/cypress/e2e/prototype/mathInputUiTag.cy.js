@@ -9,7 +9,7 @@
  * are drawn by the document (`<text name="miLatex">$mi.rawRendererValue</text>`)
  * and read there. Where it drove the core with `callAction1`, the reader's
  * action is done instead: raw LaTeX is typed, an input in a graph is dragged.
- * A reload keeps the state in the local store (`allowLocalState`).
+ * A reload keeps the state in the page, as a host does (`hostKeepsState`).
  *
  * Not ported here: the two keystroke races ("keeps every key when core
  * replies before the renderer update", and the same in an answer). They
@@ -741,7 +741,7 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
     `;
 
         cy.get("#testRunner_toggleControls").click();
-        cy.get("#testRunner_allowLocalState").click();
+        cy.get("#testRunner_hostKeepsState").click();
         cy.wait(100);
         cy.get("#testRunner_toggleControls").click();
 

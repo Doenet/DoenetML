@@ -34,7 +34,7 @@ describe("Prototype Math Tag Tests", { tags: ["@group3"] }, function () {
     <p><mathInput name="mi5" bindValueTo="$m5" /></p>
     `;
 
-        setRunnerFlag("allowLocalState");
+        setRunnerFlag("hostKeepsState");
 
         cy.window().then(async (win) => {
             win.postMessage(

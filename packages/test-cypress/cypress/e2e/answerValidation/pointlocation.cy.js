@@ -20,7 +20,7 @@ describe("Point location validation tests", { tags: ["@group5"] }, function () {
     `;
 
         cy.get("#testRunner_toggleControls").click();
-        cy.get("#testRunner_allowLocalState").click();
+        cy.get("#testRunner_hostKeepsState").click();
         cy.wait(100);
         cy.get("#testRunner_toggleControls").click();
 

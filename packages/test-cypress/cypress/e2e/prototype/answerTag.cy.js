@@ -16,8 +16,8 @@
  * the PR.
  *
  * The graph's point is moved by a pointer drag (`dragInGraph`), as the
- * prototype has no `callAction1`; a reload keeps the state in the local
- * store (`allowLocalState`), as in the original.
+ * prototype has no `callAction1`; a reload keeps the state in the page,
+ * as a host keeps it (`hostKeepsState`).
  *
  * The cells core doesn't give the document its automatic name
  * (`$_document1`), so "auto submit" names the document,
@@ -937,11 +937,11 @@ describe("Prototype answer tag Tests", { tags: ["@group1"] }, function () {
     </answer>
     </p>
     `;
-        setRunnerFlag("allowLocalState");
+        setRunnerFlag("hostKeepsState");
         loadPrototype(doenetML);
 
         cy.get("#n textarea").type("1", { force: true });
-        cy.wait(1500); // the local state is saved after a debounce
+        cy.wait(1500); // the state is reported after a debounce
 
         cy.reload();
         loadPrototype(doenetML);
@@ -958,11 +958,11 @@ describe("Prototype answer tag Tests", { tags: ["@group1"] }, function () {
     </answer>
     </p>
     `;
-        setRunnerFlag("allowLocalState");
+        setRunnerFlag("hostKeepsState");
         loadPrototype(doenetML);
 
         cy.get("#ti_input").type("hello", { force: true });
-        cy.wait(1500); // the local state is saved after a debounce
+        cy.wait(1500); // the state is reported after a debounce
 
         cy.reload();
         loadPrototype(doenetML);
@@ -988,7 +988,7 @@ describe("Prototype answer tag Tests", { tags: ["@group1"] }, function () {
         hi
     </feedback>
     `;
-        setRunnerFlag("allowLocalState");
+        setRunnerFlag("hostKeepsState");
         loadPrototype(doenetML);
 
         shows("#ans_button", "unvalidated");
@@ -996,7 +996,7 @@ describe("Prototype answer tag Tests", { tags: ["@group1"] }, function () {
 
         cy.get("#ans_button").click();
         shows("#ans_button", "incorrect");
-        cy.wait(1500); // the local state is saved after a debounce
+        cy.wait(1500); // the state is reported after a debounce
 
         cy.reload();
         loadPrototype(doenetML);

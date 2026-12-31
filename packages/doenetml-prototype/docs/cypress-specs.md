@@ -288,8 +288,9 @@ an `it`.
 Two helpers in `prototype/prototype.js` replace the original specs' core hooks:
 `dragInGraph(board, from, to)` moves an object in a graph with a real pointer drag where the
 original called `callAction1`, and `setRunnerFlag(flag)` turns on a test runner flag
-(`allowLocalState`, `autoSubmit`, `readOnly`) as the originals do by hand. A reload case keeps
-its state in the local store, as in the original.
+(`hostKeepsState`, `autoSubmit`, `readOnly`) as the originals do by hand. A reload case turns on
+`hostKeepsState`: the test page keeps the state the viewer reports and passes it back as
+`initialState`, as a host does.
 
 Estimates count ported tests after dropping the state-variable-only assertions and the
 reload/host cases, which move to family 7.
@@ -345,7 +346,7 @@ reload/host cases, which move to family 7.
      section-wide check work, its attempts and its submit labels. Since then also: the math
      answer's integrated button (known failure, row 41), auto submit through the runner's flag
      (known failure: the buttons still draw), the reload cases of math and text answers and of a
-     just-submitted answer (local store, the point moved with `dragInGraph`), and the
+     just-submitted answer (kept by the test page, the point moved with `dragInGraph`), and the
      document's credit through `<document name="doc">` (`$_document1` is CORE-REQUESTS row 51).
      `problemTag.cy.js` now also holds the list and layout cases, the reload of a problem's
      state, and document-wide check work superseding a section's (a known failure: the
@@ -473,8 +474,8 @@ reload/host cases, which move to family 7.
      `lineFamilyLabelsTag`, `slopeFieldTag`, `pegboardTag`, `polygonBordersTag` and
      `lineSegmentTag` (`.cy.js`). `pointTag` and `circleTag` are ported whole (but a case
      skipped in the original): their reload cases move the object with a real pointer drag,
-     `dragInGraph` in `prototype/prototype.js`, and reload from the local store
-     (`allowLocalState`). `prototype/pointvectorlistsTag.cy.js` drags the list entries with
+     `dragInGraph` in `prototype/prototype.js`, and reload from the test page
+     (`hostKeepsState`). `prototype/pointvectorlistsTag.cy.js` drags the list entries with
      `dragInGraph` where the original called `callAction1`; the vector list's case is a known
      failure (a vector list's copy draws as ＿). `vennMeasure.cy.js` is skipped in the original, so it isn't ported.
      - `tagSpecific/graph.cy.js`
@@ -550,7 +551,7 @@ reload/host cases, which move to family 7.
      - `errorsTag.cy.js` (`errorsAndWarnings/errors.cy.js`): the graph's drawn points
        stand for `graphicalDescendants`; all 4 cases are known failures (CORE-REQUESTS rows 59–61, and
        the placement of an error in a graph).
-     - `variantsSingle.cy.js` (`variants/specifysinglevariant.cy.js`): with local state, a
+     - `variantsSingle.cy.js` (`variants/specifysinglevariant.cy.js`): with state kept by the test page, a
        reload restores the attempt's variant. What each variant selected is read from what
        is drawn (a choice input's choices in the order shown, a selected value), not from
        `choiceOrder` or `selectedIndices`. 3 of the 4 cases are known failures:
@@ -603,7 +604,7 @@ reload/host cases, which move to family 7.
 checks on the page, and `$_document1` became `$doc` on a named `<document>`. The document's
 credit is a known failure: a duplicate name in the document drops an answer from it (row 52).
 `prototype/lineTag.cy.js` holds `tagSpecific/line.cy.js`: the points are dragged with
-`dragInGraph` and read from the page, and the line reloads from the local store.
+`dragInGraph` and read from the page, and the line reloads from the state the test page kept.
 `prototype/spreadsheetTag.cy.js` holds all of `tagSpecific/spreadsheet.cy.js`: the
 extracted points case reads the table drawn and shows each point list in a paragraph.
 The propIndex and pointsIn cases are known failures (#2970), and so are a fixed

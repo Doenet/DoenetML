@@ -8,7 +8,7 @@ describe("SelectFromSequence Tag Tests", { tags: ["@group2"] }, function () {
 
     it("selectfromsequence depending on selectfromsequence handles reload", () => {
         cy.get("#testRunner_toggleControls").click();
-        cy.get("#testRunner_allowLocalState").click();
+        cy.get("#testRunner_hostKeepsState").click();
         cy.wait(100);
         cy.get("#testRunner_toggleControls").click();
 
@@ -56,7 +56,7 @@ describe("SelectFromSequence Tag Tests", { tags: ["@group2"] }, function () {
 
     it("selectfromsequence depending on selectfromsequence handles reload 2", () => {
         cy.get("#testRunner_toggleControls").click();
-        cy.get("#testRunner_allowLocalState").click();
+        cy.get("#testRunner_hostKeepsState").click();
         cy.wait(100);
         cy.get("#testRunner_toggleControls").click();
 

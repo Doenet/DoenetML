@@ -1,8 +1,8 @@
 /**
  * `variants/specifysinglevariant.cy.js` ported to the prototype viewer on
  * the cells core (#2934): each load is sent to the prototype
- * (`usePrototype`), with local state on (`allowLocalState`), so a reload
- * restores the variant of the attempt from IndexedDB.
+ * (`usePrototype`), with the page keeping state (`hostKeepsState`), so a reload
+ * restores the variant of the attempt from it.
  *
  * The original reads what each variant selected from
  * `returnAllStateVariables1` (a select's value, a choice input's
@@ -68,9 +68,9 @@ function newAttemptAndReload() {
     cy.reload();
 }
 
-function allowLocalState() {
+function hostKeepsState() {
     cy.get("#testRunner_toggleControls").click();
-    cy.get("#testRunner_allowLocalState").click();
+    cy.get("#testRunner_hostKeepsState").click();
     cy.wait(100);
     cy.get("#testRunner_toggleControls").click();
 }
@@ -119,7 +119,7 @@ describe(
     `;
 
         it("nested selects, reload", () => {
-            allowLocalState();
+            hostKeepsState();
 
             const firstStringsToInd = {
                 "Favorite color:": 0,
@@ -189,7 +189,7 @@ describe(
                 cy.reload();
 
                 // No variant requested: the attempt's is loaded from
-                // IndexedDB.
+                // its saved state.
                 load(doenetML);
                 cy.get("#a").should("have.text", `${ind}`);
                 cy.get("#textInput1_button").should("contain.text", "Correct");
@@ -217,7 +217,7 @@ describe(
         });
 
         it("choiceInputs, reload", () => {
-            allowLocalState();
+            hostKeepsState();
 
             const lorem = `<choice><lorem generateWords="3" /></choice>`.repeat(
                 5,
@@ -248,7 +248,7 @@ describe(
                     shown = all;
                 });
 
-                // Select a choice, so that the state is saved to IndexedDB.
+                // Select a choice, so that the state is reported.
                 cy.get("#c1 input").eq(0).click();
                 cy.then(() => cy.get("#c1v").should("have.text", shown[0]));
                 cy.get("#c1 input").eq(0).should("be.checked");
@@ -257,7 +257,7 @@ describe(
                 cy.reload();
 
                 // No variant requested: the attempt's is loaded from
-                // IndexedDB.
+                // its saved state.
                 load(doenetML);
                 cy.get("#text1").should("have.text", `${ind}`);
 
@@ -274,7 +274,7 @@ describe(
         });
 
         it("excluded sequence items, reload", () => {
-            allowLocalState();
+            hostKeepsState();
 
             for (let ind = 1; ind <= 4; ind++) {
                 const doenetML = `
@@ -319,7 +319,7 @@ describe(
                 cy.reload();
 
                 // No variant requested: the attempt's is loaded from
-                // IndexedDB.
+                // its saved state.
                 load(doenetML);
                 cy.get("#text1").should("have.text", `${ind}`);
 
@@ -361,7 +361,7 @@ describe(
         });
 
         it("replacements of composites are not included in generated variant info, reload", () => {
-            allowLocalState();
+            hostKeepsState();
 
             const groupsDoc = `
     <group name="g">

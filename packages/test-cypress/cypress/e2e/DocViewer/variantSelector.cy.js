@@ -108,27 +108,6 @@ describe("Variant Selector Tests", { tags: ["@group5"] }, function () {
         cy.get(".variant-select").should("not.exist");
     });
 
-    it("no variant selector if allowLocalState is set", () => {
-        cy.get("#testRunner_toggleControls").click();
-        cy.get("#testRunner_allowLocalState").click();
-        cy.get("#testRunner_includeVariantSelector").click();
-        cy.wait(100);
-        cy.get("#testRunner_toggleControls").click();
-
-        cy.window().then(async (win) => {
-            win.postMessage(
-                {
-                    doenetML: `
-    <selectFromSequence name="s" from="1" to="3" />
-  `,
-                },
-                "*",
-            );
-        });
-        cy.get("#s").should("be.visible");
-        cy.get(".variant-select").should("not.exist");
-    });
-
     it("no variant selector if allowLoadState is set", () => {
         cy.get("#testRunner_toggleControls").click();
         cy.get("#testRunner_allowLoadState").click();

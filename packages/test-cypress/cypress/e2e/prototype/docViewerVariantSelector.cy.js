@@ -88,16 +88,6 @@ describe(
             cy.get(".variant-select").should("not.exist");
         });
 
-        it("no variant selector if allowLocalState is set", () => {
-            toggle("allowLocalState", "includeVariantSelector");
-
-            loadPrototype(`
-    <selectFromSequence name="s" from="1" to="3" />
-  `);
-            cy.get("#s\\:1").should("be.visible");
-            cy.get(".variant-select").should("not.exist");
-        });
-
         it("no variant selector if allowLoadState is set", () => {
             toggle("allowLoadState", "includeVariantSelector");
 

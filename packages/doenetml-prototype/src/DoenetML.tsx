@@ -60,7 +60,6 @@ export type DoenetMLFlags = {
     allowLoadState: boolean;
     allowSaveState: boolean;
     saveRendererState: boolean;
-    allowLocalState: boolean;
     allowSaveEvents: boolean;
     messageParent: boolean;
     autoSubmit: boolean;
@@ -79,7 +78,6 @@ export const defaultFlags: DoenetMLFlags = {
     allowLoadState: true,
     allowSaveState: true,
     saveRendererState: false,
-    allowLocalState: false,
     allowSaveEvents: true,
     messageParent: false,
     autoSubmit: false,
@@ -167,7 +165,7 @@ export type DoenetMLProps = {
     fetchExternalDoenetML?: (arg: string) => Promise<string>;
     /** Whether a variant picker shows above the document when it has more
      * than one variant, as in `DoenetViewer`: the variant picked is drawn,
-     * and `requestedVariantIndex` is ignored. Not with `allowLocalState` or
+     * and `requestedVariantIndex` is ignored. Not with
      * `allowLoadState`, whose saved state names its own variant. */
     includeVariantSelector?: boolean;
     /** Whether each answer shows a button with the count of responses
@@ -364,12 +362,9 @@ export function DoenetMLWithStore({
             forceUnsuppressCheckWork,
         }),
     };
-    if (
-        includeVariantSelector &&
-        (flags.allowLocalState || flags.allowLoadState)
-    ) {
+    if (includeVariantSelector && flags.allowLoadState) {
         console.warn(
-            "includeVariantSelector cannot be used with allowLocalState or allowLoadState. Disabling includeVariantSelector.",
+            "includeVariantSelector cannot be used with allowLoadState. Disabling includeVariantSelector.",
         );
         includeVariantSelector = false;
     }
@@ -380,13 +375,9 @@ export function DoenetMLWithStore({
     // A host that keeps the saved work and passes none is asked for it
     // (`SPLICE.getState`), as `DoenetViewer` asks: only when the host sets
     // `allowLoadState` itself (`DoenetViewer`'s default is off) and passes
-    // no `initialState` (`null` asks for none). Not with `allowLocalState`,
-    // whose state, kept in the browser, `DoenetViewer` restores first: the
-    // prototype's worker restores it without saying whether it found one.
+    // no `initialState` (`null` asks for none).
     const spliceSaved = useSpliceSavedState(
-        specifiedFlags.allowLoadState === true &&
-            !flags.allowLocalState &&
-            initialState === undefined,
+        specifiedFlags.allowLoadState === true && initialState === undefined,
         {
             doenetML,
             activityId,

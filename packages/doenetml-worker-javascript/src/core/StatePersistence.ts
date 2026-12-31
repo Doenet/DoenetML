@@ -3,7 +3,6 @@ import {
     data_format_version,
     type TimerHandle,
 } from "@doenet/utils";
-import { set as idb_set } from "idb-keyval";
 import { reportTimerError, TimerLabels } from "../utils/timerErrors";
 import type Core from "../Core";
 import {
@@ -45,8 +44,7 @@ export class StatePersistence {
      * Ticket dispenser for `saveState`, and the ticket belonging to the pair
      * currently stored above. Saves overlap — a submission's save is
      * deliberately fire-and-forget, the debounced save runs off a timer, and
-     * every save awaits (`creditAchieved`, and `idb_set` when local state is
-     * on) between building its pair and storing it — so an older save can
+     * every save awaits (`creditAchieved`) between building its pair and storing it — so an older save can
      * reach the store last. Comparing tickets is what keeps it from putting
      * its pair over a newer one. Monotonic for the life of the instance:
      * `reset()` takes a ticket of its own rather than starting over, which is
@@ -408,8 +406,6 @@ export class StatePersistence {
                 activityId: core.activityId,
                 onSubmission,
             },
-            coreStateString,
-            rendererStateString,
         };
     }
 
@@ -525,7 +521,7 @@ export class StatePersistence {
 
         const core = this.core;
 
-        if (!core.flags.allowSaveState && !core.flags.allowLocalState) {
+        if (!core.flags.allowSaveState) {
             return;
         }
 
@@ -539,9 +535,7 @@ export class StatePersistence {
         // deliver, so it still goes out (the one the throttle holds back,
         // which `terminate` would otherwise drop).
         if (core.processQueue.stoppedByError !== null) {
-            if (core.flags.allowSaveState) {
-                await this.saveChangesToDatabase(overrideThrottle);
-            }
+            await this.saveChangesToDatabase(overrideThrottle);
             return;
         }
 
@@ -565,7 +559,7 @@ export class StatePersistence {
         // back (`runExclusive`). The payload is built in the same turn, so
         // that no request runs between the snapshots it holds and the state
         // they are compared with.
-        const { payload, coreStateString, rendererStateString } =
+        const { payload } =
             this.unlinkedCopies().length > 0
                 ? await core.processQueue.runExclusive(async () => {
                       await this.recordCopySnapshots(this.unlinkedCopies());
@@ -574,24 +568,15 @@ export class StatePersistence {
                 : this.buildDocStatePayload(onSubmission);
 
         // The credit that goes with this payload, resolved here so the pair
-        // travels together from here on. Skipped when there is no host to
-        // report to, since nothing then reads it.
-        const score = core.flags.allowSaveState
-            ? await core.document.stateValues.creditAchieved
-            : 0;
+        // travels together from here on.
+        const score = await core.document.stateValues.creditAchieved;
 
-        // Claim the save, or stand down. Everything below writes the reader's
-        // work somewhere — the pair a report is built from, and IndexedDB —
-        // and a save that has been overtaken while it resolved its score would
-        // put that work back a step in both. The claim comes before the local
-        // write, not after: `idb_set` is itself an await, so a check on the
-        // far side of it would let an older save land in IndexedDB and only
-        // then discover it should not have.
+        // Claim the save, or stand down: a save that has been overtaken while
+        // it resolved its score would put the reader's work back a step.
         //
-        // A claim is only good until the next await, though, so it is taken
-        // again after the local write below. Nothing else here yields: the
-        // store beneath this is synchronous, and so is the report, up to and
-        // including `_reportStateToMainRealm`.
+        // A claim is only good until the next await. Nothing else here
+        // yields: the store beneath this is synchronous, and so is the
+        // report, up to and including `_reportStateToMainRealm`.
         if (!this._claimSave(sequence)) {
             await this._standDownSupersededSave(overrideThrottle, onSubmission);
             return;
@@ -599,46 +584,12 @@ export class StatePersistence {
 
         // Claim and store together, with nothing awaited in between, so the
         // stored pair always belongs to the save holding the claim.
-        if (core.flags.allowSaveState) {
-            this.docStateToBeSavedToDatabase = payload;
-            this.scoreToBeSavedToDatabase = score;
+        this.docStateToBeSavedToDatabase = payload;
+        this.scoreToBeSavedToDatabase = score;
 
-            // mark presence of changes
-            // so that next call to saveChangesToDatabase will save changes
-            this.changesToBeSaved = true;
-        }
-
-        if (core.flags.allowLocalState) {
-            // Saves that still hold their claim reach here in ticket order,
-            // and IndexedDB runs overlapping read-write transactions in the
-            // order they were created, so the newest work is what is left in
-            // the store.
-            await idb_set(
-                `${core.activityId}|${core.docId}|${core.attemptNumber}|${core.cid}`,
-                {
-                    data_format_version,
-                    coreState: coreStateString,
-                    rendererState: rendererStateString,
-                    coreInfo: core.coreInfoString,
-                },
-            );
-
-            // Writing took a turn, and a newer save can have claimed and
-            // stored its own pair during it. The pair below is that save's
-            // now, so reporting it as though it were this one's would put a
-            // submission's report out unmarked.
-            if (!this._claimSave(sequence)) {
-                await this._standDownSupersededSave(
-                    overrideThrottle,
-                    onSubmission,
-                );
-                return;
-            }
-        }
-
-        if (!core.flags.allowSaveState) {
-            return;
-        }
+        // mark presence of changes
+        // so that next call to saveChangesToDatabase will save changes
+        this.changesToBeSaved = true;
 
         // if not currently in throttle, save changes to database
         await this.saveChangesToDatabase(overrideThrottle);
@@ -658,9 +609,8 @@ export class StatePersistence {
     }
 
     /**
-     * Give up on a save that a later one overtook — while it resolved its
-     * score, or while it wrote local state — without giving up what only
-     * *this* save knew.
+     * Give up on a save that a later one overtook while it resolved its
+     * score, without giving up what only *this* save knew.
      *
      * The work itself is not lost: the save that overtook it was built later,
      * so the pair now stored holds at least as much. What does not survive the
@@ -696,7 +646,7 @@ export class StatePersistence {
      * through the normal `reportScoreAndState` pipeline (via `saveImmediately`)
      * so a persistence host saves them right away — exactly as it does for a
      * routine autosave, with no knowledge that a flush occurred. Reports honor
-     * the `allowSaveState`/`allowLocalState` flags, so nothing is emitted when
+     * the `allowSaveState` flag, so nothing is emitted when
      * saving is off (there is no persistence host to receive it).
      *
      * Returns whether this viewer held any state: `false` before document

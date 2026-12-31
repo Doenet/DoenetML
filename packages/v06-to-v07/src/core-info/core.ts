@@ -27,7 +27,6 @@ type DoenetMLFlags = {
     allowLoadState: boolean;
     allowSaveState: boolean;
     saveRendererState: boolean;
-    allowLocalState: boolean;
     allowSaveEvents: boolean;
     messageParent: boolean;
     autoSubmit: boolean;
@@ -44,7 +43,6 @@ const defaultFlags: DoenetMLFlags = {
     allowLoadState: true,
     allowSaveState: true,
     saveRendererState: false,
-    allowLocalState: false,
     allowSaveEvents: true,
     messageParent: false,
     autoSubmit: false,

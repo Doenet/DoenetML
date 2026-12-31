@@ -11,14 +11,14 @@ describe(
             cy.visit("/");
         });
 
-        it("subsetOfRealsInput state can be reloaded from local state", () => {
+        it("subsetOfRealsInput state can be reloaded", () => {
             const doenetML = `
   <p><subsetOfRealsInput name="sori" /></p>
   <p>Value: <subsetOfReals extend="$sori" name="sor" /></p>
   <p>Value: <mathInput bindValueTo="$sor" name="sormi" /></p>
   `;
             cy.get("#testRunner_toggleControls").click();
-            cy.get("#testRunner_allowLocalState").click();
+            cy.get("#testRunner_hostKeepsState").click();
             cy.wait(100);
             cy.get("#testRunner_toggleControls").click();
 

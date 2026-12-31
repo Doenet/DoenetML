@@ -10,7 +10,7 @@
  * The list numbering and alignment cases run as written, with the
  * original's helpers. The variant's fruit, which the original read from
  * state variables, is read from the prompts the page writes; a reload keeps
- * the state in the local store (`allowLocalState`). The cells core doesn't
+ * the state in the page, as a host does (`hostKeepsState`). The cells core doesn't
  * give the document its automatic name (`$_document1`), so that case names
  * the document, `<document name="doc">`, to read its credit.
  */
@@ -636,7 +636,7 @@ describe("Prototype problem tag Tests", { tags: ["@group2"] }, function () {
     <p>Credit achieved: <number extend="$doc.creditAchieved" name="ca" /></p>
     </document>`;
 
-        setRunnerFlag("allowLocalState");
+        setRunnerFlag("hostKeepsState");
 
         cy.window().then(async (win) => {
             win.postMessage(

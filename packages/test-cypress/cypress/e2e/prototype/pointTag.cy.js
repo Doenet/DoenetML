@@ -252,7 +252,7 @@ describe("Prototype Point Tag Tests", { tags: ["@group4"] }, function () {
     </graph>
     <p name="p">$P</p>
     `;
-        setRunnerFlag("allowLocalState");
+        setRunnerFlag("hostKeepsState");
         loadPrototype(doenetML);
 
         cy.get("#p").should("contain.text", "(0,5)");
@@ -261,7 +261,7 @@ describe("Prototype Point Tag Tests", { tags: ["@group4"] }, function () {
         dragInGraph("#g", [0, 5], [3, 9]);
         cy.get("#p").should("contain.text", "(3,5)");
 
-        cy.wait(1500); // the local state is saved after a debounce
+        cy.wait(1500); // the state is reported after a debounce
 
         cy.reload();
         loadPrototype(doenetML);

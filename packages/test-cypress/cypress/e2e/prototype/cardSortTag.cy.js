@@ -33,9 +33,9 @@ describe("Prototype CardSort Tag Tests", { tags: ["@group3"] }, function () {
         cy.get(`${root} [data-test="matching-premise"]`).should("exist");
     }
 
-    function enableLocalState() {
+    function hostKeepsState() {
         cy.get("#testRunner_toggleControls").click();
-        cy.get("#testRunner_allowLocalState").click();
+        cy.get("#testRunner_hostKeepsState").click();
         cy.wait(100);
         cy.get("#testRunner_toggleControls").click();
     }
@@ -517,7 +517,7 @@ describe("Prototype CardSort Tag Tests", { tags: ["@group3"] }, function () {
     });
 
     it("reset returns every card, and a reload restores the piles", () => {
-        enableLocalState();
+        hostKeepsState();
         post(sortDoenetML());
         movePoolCard(1, "New pile");
         movePoolCard(3, "New pile");

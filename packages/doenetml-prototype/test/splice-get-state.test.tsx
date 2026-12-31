@@ -198,17 +198,28 @@ describe("SPLICE.getState", () => {
         expect(worker.returnDast).toHaveBeenCalledTimes(1);
     });
 
-    it("isn't asked without allowLoadState, with an initialState, or with allowLocalState", async () => {
+    it("isn't asked without allowLoadState, or with an initialState", async () => {
         for (const props of [
             {},
             { flags: { allowLoadState: true }, initialState: saved },
             { flags: { allowLoadState: true }, initialState: null },
-            { flags: { allowLoadState: true, allowLocalState: true } },
         ]) {
             const { requests } = await mount(props);
             await new Promise((r) => setTimeout(r, 20));
             expect(requests, JSON.stringify(props)).toHaveLength(0);
         }
+    });
+
+    // A document kept only in the browser once hid the host's saved work
+    // from a second device: the host is asked whatever else it passes.
+    it("is asked of a host that still passes the removed allowLocalState", async () => {
+        const { requests } = await mount({
+            flags: { allowLoadState: true, allowLocalState: true } as Record<
+                string,
+                boolean
+            >,
+        });
+        await vi.waitFor(() => expect(requests).toHaveLength(1));
     });
 
     it("writes the source's cid into each state it reports", async () => {

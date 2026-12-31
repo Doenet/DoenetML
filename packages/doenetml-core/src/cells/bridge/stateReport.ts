@@ -47,17 +47,6 @@ export type CellsScoreAndState = {
     answerCredits: number[];
 };
 
-/**
- * The key a document's local state is kept under (`allowLocalState`): the
- * JavaScript core's key, `activityId|docId|attemptNumber|cid`, with the
- * core kind in front instead of the `cid`, so neither core finds the
- * other's. Without the `cid`, a state follows a safe edit of the source
- * (ADR 0017).
- */
-export function localStateKey(attempt: CellsAttempt): string {
-    return `cells|${attempt.activityId}|${attempt.docId}|${attempt.attemptNumber}`;
-}
-
 /** Who the reports are about (`initialize`'s attempt). */
 export type CellsAttempt = {
     activityId?: string;

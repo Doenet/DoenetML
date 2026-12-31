@@ -249,10 +249,9 @@ typed work survives the round trip with no user interaction.
   when a page with many activities loads.
 
 **Parking requires a persistence path** so no student work can be lost:
-either `flags.allowSaveState` (the wrapper snapshots the flushed
-`reportScoreAndState` and seeds `initialState` on restore) or
-`flags.allowLocalState` (IndexedDB restores on reboot). Windowed viewers
-with neither flag still mount lazily but, once booted, always stay live
+`flags.allowSaveState` (the wrapper snapshots the flushed
+`reportScoreAndState` and seeds `initialState` on restore). Windowed viewers
+without it still mount lazily but, once booted, always stay live
 (a console warning — once per page — points this out). Hosts that consume
 reports through the `reportScoreAndStateCallback` prop are fully supported:
 the wrapper captures the flushed report for its park snapshot before
@@ -608,11 +607,6 @@ the student scrolls back. If it reported nothing before the failure either,
 the restored viewer asks for its state again and, if the answer is the same,
 holds again; otherwise it restores from its last report from before the
 failure.
-
-The hold covers what goes to the host only. A viewer with
-`flags.allowLocalState` still writes the browser's own IndexedDB copy, and
-on its next boot restores from that copy without asking the host at all, so
-the hold does not carry over to that boot.
 
 So reply with an error whenever stored state exists but cannot be produced —
 for instance when the stored JSON fails to parse — rather than with no state:

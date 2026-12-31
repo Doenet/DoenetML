@@ -23,7 +23,7 @@ describe(
 
         it("nested selects, reload", () => {
             cy.get("#testRunner_toggleControls").click();
-            cy.get("#testRunner_allowLocalState").click();
+            cy.get("#testRunner_hostKeepsState").click();
             cy.wait(100);
             cy.get("#testRunner_toggleControls").click();
 
@@ -139,7 +139,7 @@ describe(
                     cy.reload();
 
                     // don't need to give requested variant here,
-                    // as will load variant from IndexedDB given the attempt number
+                    // as the page gives back the state kept for the attempt, with its variant
                     cy.window().then(async (win) => {
                         win.postMessage(
                             {
@@ -199,7 +199,7 @@ describe(
 
         it("choiceInputs, reload", () => {
             cy.get("#testRunner_toggleControls").click();
-            cy.get("#testRunner_allowLocalState").click();
+            cy.get("#testRunner_hostKeepsState").click();
             cy.wait(100);
             cy.get("#testRunner_toggleControls").click();
 
@@ -314,7 +314,7 @@ describe(
                     cy.reload();
 
                     // don't need to give requested variant here,
-                    // as will load variant from IndexedDB given the attempt number
+                    // as the page gives back the state kept for the attempt, with its variant
                     cy.window().then(async (win) => {
                         win.postMessage(
                             {
@@ -397,7 +397,7 @@ describe(
 
         it("excluded sequence items, reload", () => {
             cy.get("#testRunner_toggleControls").click();
-            cy.get("#testRunner_allowLocalState").click();
+            cy.get("#testRunner_hostKeepsState").click();
             cy.wait(100);
             cy.get("#testRunner_toggleControls").click();
 
@@ -466,7 +466,7 @@ describe(
                     cy.reload();
 
                     // don't need to give requested variant here,
-                    // as will load variant from IndexedDB given the attempt number
+                    // as the page gives back the state kept for the attempt, with its variant
                     cy.window().then(async (win) => {
                         win.postMessage(
                             {
@@ -564,7 +564,7 @@ describe(
 
         it("replacements of composites are not included in generated variant info, reload", () => {
             cy.get("#testRunner_toggleControls").click();
-            cy.get("#testRunner_allowLocalState").click();
+            cy.get("#testRunner_hostKeepsState").click();
             cy.wait(100);
             cy.get("#testRunner_toggleControls").click();
 

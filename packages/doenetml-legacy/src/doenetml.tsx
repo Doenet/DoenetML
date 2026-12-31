@@ -353,12 +353,9 @@ export function DoenetViewer({
 
     const flags: DoenetMLFlags = { ...defaultFlags, ...specifiedFlags };
 
-    if (
-        (flags.allowLocalState || flags.allowLoadState) &&
-        includeVariantSelector
-    ) {
+    if (flags.allowLoadState && includeVariantSelector) {
         console.warn(
-            "includeVariantSelector cannot be used with allowLocalState or allowLoadState. Disabling includeVariantSelector.",
+            "includeVariantSelector cannot be used with allowLoadState. Disabling includeVariantSelector.",
         );
         includeVariantSelector = false;
     }

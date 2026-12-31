@@ -42,7 +42,7 @@
             await new Promise((ok, fail) => {
                 window.renderDoenetViewerToContainer(document.getElementById("viewer"), text, {
                     addVirtualKeyboard: false,
-                    flags: { allowSaveState: false, allowLocalState: false },
+                    flags: { allowSaveState: false },
                     initializedCallback: ok,
                     coreStartFailedCallback: (e) => fail(new Error("core start failed: " + JSON.stringify(e))),
                 });

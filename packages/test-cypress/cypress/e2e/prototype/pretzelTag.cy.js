@@ -51,10 +51,10 @@ describe("Prototype Pretzel Tag Tests", { tags: ["@group3"] }, function () {
     }
 
     /**
-     * Enable local state persistence in the test runner controls.
+     * Have the test page keep the reported state, as a host does.
      */
-    function enableLocalState() {
-        setRunnerFlag("allowLocalState");
+    function hostKeepsState() {
+        setRunnerFlag("hostKeepsState");
     }
 
     /**
@@ -175,7 +175,7 @@ describe("Prototype Pretzel Tag Tests", { tags: ["@group3"] }, function () {
 
         let originalStatementOrder;
 
-        enableLocalState();
+        hostKeepsState();
         postDoenetML(doenetML, 1);
         waitForPretzelLoaded();
 
@@ -205,7 +205,7 @@ describe("Prototype Pretzel Tag Tests", { tags: ["@group3"] }, function () {
 
         let originalStatementOrder;
 
-        enableLocalState();
+        hostKeepsState();
         postDoenetML(doenetML, 1);
         waitForPretzelLoaded();
 

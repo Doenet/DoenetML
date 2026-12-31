@@ -4,8 +4,8 @@
  * name (#3352). A case that fails for a recorded reason is a known failure
  * naming its issue (`knownFailure` in `./prototype.js`).
  *
- * A reload keeps the state in the local store (`allowLocalState`), as in
- * the original.
+ * A reload keeps the state in the page, as a host keeps it
+ * (`hostKeepsState`).
  *
  * Not ported here: the three keystroke races ("keeps every key when core
  * replies before the renderer update", "shows another action's change held
@@ -491,14 +491,14 @@ describe("Prototype textInput UI Tests", { tags: ["@group1"] }, function () {
     <p name="pv">value: $ti</p>
     <p name="piv">immediate value: $ti.immediateValue</p>
     `;
-        setRunnerFlag("allowLocalState");
+        setRunnerFlag("hostKeepsState");
         loadPrototype(doenetML);
 
         cy.get("#ti_input").type("hello");
         cy.get("#piv").should("have.text", "immediate value: hello");
         cy.get("#pv").should("have.text", "value: ");
 
-        cy.wait(1500); // the local state is saved after a debounce
+        cy.wait(1500); // the state is reported after a debounce
 
         cy.reload();
         loadPrototype(doenetML);
@@ -515,7 +515,7 @@ describe("Prototype textInput UI Tests", { tags: ["@group1"] }, function () {
     <p name="fv">focused: <boolean extend="$ti.focused" /></p>
     <p name="piv">immediate value: <text extend="$ti.immediateValue" /></p>
     `;
-        setRunnerFlag("allowLocalState");
+        setRunnerFlag("hostKeepsState");
         loadPrototype(doenetML);
 
         cy.get("#fv").should("have.text", "focused: false");
@@ -528,7 +528,7 @@ describe("Prototype textInput UI Tests", { tags: ["@group1"] }, function () {
         cy.get("#fv").should("have.text", "focused: true");
         cy.get("#piv").should("have.text", "immediate value: hello");
 
-        cy.wait(1500); // the local state is saved after a debounce
+        cy.wait(1500); // the state is reported after a debounce
 
         cy.reload();
         loadPrototype(doenetML);

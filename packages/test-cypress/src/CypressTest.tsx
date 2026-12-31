@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import {
     DoenetEditor,
     DoenetViewer,
@@ -45,7 +45,7 @@ export function CypressTest() {
         allowLoadState: boolean;
         allowSaveState: boolean;
         saveRendererState: boolean;
-        allowLocalState: boolean;
+        hostKeepsState: boolean;
         allowSaveEvents: boolean;
         autoSubmit: boolean;
         render: boolean;
@@ -64,7 +64,7 @@ export function CypressTest() {
         allowLoadState: false,
         allowSaveState: false,
         saveRendererState: false,
-        allowLocalState: false,
+        hostKeepsState: false,
         allowSaveEvents: false,
         autoSubmit: false,
         render: true,
@@ -132,8 +132,10 @@ export function CypressTest() {
     const [saveRendererState, setSaveRendererState] = useState(
         testSettings.saveRendererState,
     );
-    const [allowLocalState, setAllowLocalState] = useState(
-        testSettings.allowLocalState,
+    // Whether this page keeps the state the viewer reports, through a
+    // reload too, and gives it back, as a host does.
+    const [hostKeepsState, setHostKeepsState] = useState(
+        testSettings.hostKeepsState,
     );
     const [allowSaveEvents, setAllowSaveEvents] = useState(
         testSettings.allowSaveEvents,
@@ -309,6 +311,15 @@ export function CypressTest() {
             });
         }
     };
+
+    // Kept per attempt and document, in the page's `localStorage`, which
+    // Cypress clears before each test. Read once per load of a document:
+    // what is reported after that is for the next one.
+    const keptStateKey = `kept state|${attemptNumber}|${doenetMLstring}`;
+    const keptState = useMemo(() => {
+        const kept = hostKeepsState && localStorage.getItem(keptStateKey);
+        return kept ? JSON.parse(kept) : undefined;
+    }, [hostKeepsState, keptStateKey, updateNumber]);
 
     let controls: React.JSX.Element | null = null;
     let buttonText = "show";
@@ -521,21 +532,21 @@ export function CypressTest() {
                     <label>
                         {" "}
                         <input
-                            id="testRunner_allowLocalState"
+                            id="testRunner_hostKeepsState"
                             type="checkbox"
-                            checked={allowLocalState}
+                            checked={hostKeepsState}
                             onChange={() => {
-                                testSettings.allowLocalState =
-                                    !testSettings.allowLocalState;
+                                testSettings.hostKeepsState =
+                                    !testSettings.hostKeepsState;
                                 localStorage.setItem(
                                     "test settings",
                                     JSON.stringify(testSettings),
                                 );
-                                setAllowLocalState((was: boolean) => !was);
+                                setHostKeepsState((was: boolean) => !was);
                                 setUpdateNumber((was: number) => was + 1);
                             }}
                         />
-                        Allow Local Page State
+                        Keep Reported State, as a Host
                     </label>
                 </div>
                 <div>
@@ -756,15 +767,20 @@ export function CypressTest() {
                 solutionDisplayMode,
                 showFeedback,
                 showHints,
-                allowLoadState,
-                allowSaveState,
+                allowLoadState: allowLoadState || hostKeepsState,
+                allowSaveState: allowSaveState || hostKeepsState,
                 saveRendererState,
-                allowLocalState,
                 allowSaveEvents,
                 autoSubmit,
             },
             attemptNumber,
-            initialState,
+            initialState: initialState ?? keptState,
+            // The last report, and at `pagehide` one still held back, reach
+            // a callback before the page is gone, as a message would not.
+            reportScoreAndStateCallback: hostKeepsState
+                ? ({ state }: { state: unknown }) =>
+                      localStorage.setItem(keptStateKey, JSON.stringify(state))
+                : undefined,
             requestedVariantIndex: requestedVariantIndex.current,
             documentStructureCallback: (args: unknown) => {
                 if (typeof args === "object" && args !== null) {
