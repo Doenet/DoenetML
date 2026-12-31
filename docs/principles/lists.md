@@ -3448,24 +3448,14 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0200 at "$s.q.Q"'
             - 'after the load: unexpected warning doenet-w0200 at "$o[1].t.T"'
     cells:
-        ref: "#5142, #4584, #5139"
-        reason: "no suggestion, or one from the last name alone; an index after the name of a repeat in a conditional in a conditional, and its numItems, are refused, and an index into a list a conditional shows is a blank"
+        ref: "#4584, #5139"
+        reason: "an index into a list a conditional shows is a blank, and a property after it, or after the conditional, has no suggestion"
         fails:
             - 'after the load: w shows'
-            - 'after the load: unexpected error cells-banned at "$cc.r[2].P"'
-            - 'after the load: no error at "$cc.r.P" quoting ["$cc.r[1].P"]'
-            - 'after the load: no error at "$r.P" quoting ["$r[1].P"]'
-            - 'after the load: no error at "$s.q.Q" quoting ["$s.q[1].Q"]'
-            - 'after the load: no error at "$o[1].t.T" quoting ["$o[1].t[1].T"]'
             - 'after the load: no error at "$dd.l.x" quoting ["$dd.l[1].x"]'
             - 'after the load: no error at "$dd.x" quoting ["$dd[1].x"]'
-            - 'after the load: unexpected error doenet-w0104 at "$dd.x"'
-            - 'after the load: unexpected error doenet-e0106 at "$cc.r.P"'
-            - 'after the load: unexpected error doenet-e0106 at "$r.P"'
-            - 'after the load: unexpected error doenet-w0200 at "$s.q.Q"'
-            - 'after the load: unexpected error doenet-w0200 at "$o[1].t.T"'
             - 'after the load: unexpected error doenet-e0106 at "$dd.l.x"'
-            - 'after the load: unexpected error doenet-e0106 at "$cc.r.numItems"'
+            - 'after the load: unexpected error doenet-w0104 at "$dd.x"'
 ```
 
 ```yaml case

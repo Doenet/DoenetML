@@ -7278,6 +7278,22 @@ impl<'a> SourceReader<'a> {
                                 e = child;
                                 at = At::Elem(child);
                             }
+                            // A conditional in each case, showing the name
+                            // from inside it: a prop is of what its own cases
+                            // name (`$cc.r.numItems`, #5142).
+                            while after_iface
+                                && let Some(Step::Iface(_, path)) = steps.last()
+                                && let Some(&last) = path.last()
+                                && let Body::Choice(c) = self.outlined(cur_t).elems[e.index()].body
+                                && self.choice(c).reactive
+                                && let Some(&ib) = self.choice(c).branches.first()
+                                && let Some(x) = self.iface_member(ib, &[last])
+                                && (ib, x) != (cur_t, e)
+                            {
+                                cur_t = ib;
+                                e = x;
+                                at = At::Elem(x);
+                            }
                             let component_type =
                                 self.outlined(cur_t).elems[e.index()].component_type;
                             // `$vl[k].displacement`: an entry of a list of
@@ -13162,7 +13178,16 @@ impl<'a> SourceReader<'a> {
             .branches
             .iter()
             .map(|&b| match self.iface_hit(b, id) {
-                NameHit::One(x) => self.collection_item(b, x),
+                NameHit::One(x) => self.collection_item(b, x).or_else(|| {
+                    // A conditional the case holds, that shows the name
+                    // from inside it: its own (#5142).
+                    let Body::Choice(c) = self.outlined(b).elems[x.index()].body else {
+                        return None;
+                    };
+                    (self.choice(c).reactive && !id.is_empty())
+                        .then(|| self.iface_collection(c, &id[id.len() - 1..]))
+                        .flatten()
+                }),
                 _ => None,
             })
             .collect::<Option<_>>()
@@ -13654,6 +13679,11 @@ impl<'a> SourceReader<'a> {
             .all(|&b| match self.iface_member(b, id) {
                 Some(x) => match self.outlined(b).elems[x.index()].body {
                     Body::Repeat { .. } => true,
+                    // A conditional in the case that shows the name from
+                    // inside it: indexable where its own is (#5142).
+                    Body::Choice(c) if self.choice(c).reactive => {
+                        self.iface_indexable(c, &id[id.len() - 1..])
+                    }
                     Body::Choice(c) => !self.choice(c).reactive,
                     // A list of points: each is a point of its own.
                     // One of components: each is one (LISTS-2.5).
@@ -13804,7 +13834,15 @@ impl<'a> SourceReader<'a> {
             .get(&cid)?
             .iter()
             .find(|item| {
-                *item.path == *path
+                (*item.path == *path
+                    // Read from the conditional itself, held in a case of
+                    // another (`$cc.r[2]`, #5142): its item for the name
+                    // each case's one element carries.
+                    || path.is_empty()
+                        && self.choice(cid).branches.iter().all(|&b| {
+                            matches!(self.iface_hit(b, &item.path), NameHit::One(x)
+                                if self.one_elem(b) == Some(x))
+                        }))
                     && *item.rest == *rest
                     && (item.index == *index && index.constant_value().is_some()
                         || beside && same_index(ar, index, hops, &item.index, 1))
@@ -13851,6 +13889,7 @@ impl<'a> SourceReader<'a> {
             return Some(Error::IndexBelowOne(self.dast.macro_written(m)));
         }
         let mut most: Option<(i64, TemplateId, ElemId, crate::error::Holds)> = None;
+        let mut inner = None;
         for &b in &self.choice(cid).branches {
             let x = self.iface_member(b, id)?;
             let (t, e) = self.linked_member(ar, b, x);
@@ -13859,6 +13898,13 @@ impl<'a> SourceReader<'a> {
                     self.written_iterations(t, e)?,
                     crate::error::Holds::Iterations as fn(usize) -> crate::error::Holds,
                 ),
+                // A conditional showing the name from inside it: past
+                // every case of its own, said there (#5142).
+                Body::Choice(c) if self.choice(c).reactive => {
+                    let last = &id[id.len().saturating_sub(1)..];
+                    inner = Some(self.past_every_case(ar, c, last, index, m)?);
+                    continue;
+                }
                 Body::Choice(c) => (
                     i64::from(self.choice(c).num_to_select?),
                     crate::error::Holds::Picks as fn(usize) -> crate::error::Holds,
@@ -13884,8 +13930,10 @@ impl<'a> SourceReader<'a> {
                 most = Some((n, t, e, what(usize::try_from(n).unwrap_or(0))));
             }
         }
-        let (_, t, e, has) = most?;
-        Some(self.past_made(m, t, e, k, has))
+        match most {
+            Some((_, t, e, has)) => Some(self.past_made(m, t, e, k, has)),
+            None => inner,
+        }
     }
 
     /// Whether every branch's element named `id` of choice `cid` is a
