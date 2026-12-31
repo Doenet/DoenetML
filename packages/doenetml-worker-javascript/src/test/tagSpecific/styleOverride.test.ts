@@ -208,7 +208,7 @@ describe("Per-component style override tests @group4", async () => {
     );
 
     it("plain point has no `open` state variable; endpoint and equilibriumPoint do (renderer invariant)", async () => {
-        // The point renderer (`packages/doenetml/src/Viewer/renderers/point.tsx`)
+        // The point renderer (`packages/doenetml-legacy/src/Viewer/renderers/point.tsx`)
         // uses `SVs.open === undefined` to detect "plain point" and only then
         // honors `selectedStyle.markerFilled`. This pins that contract so a
         // future point-like subclass that forgets to define an `open` state

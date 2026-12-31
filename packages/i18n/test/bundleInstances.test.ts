@@ -85,7 +85,7 @@ describe("collectDistScripts", () => {
         const root = packagesTree({
             "standalone/dist/doenet-standalone.js": `x=${MARKER};`,
             "standalone/dist/doenetml-worker/index.js": `y=${MARKER};`,
-            "doenetml/dist/index.js": "nothing",
+            "doenetml-legacy/dist/index.js": "nothing",
         });
         expect(collectDistScripts(MARKER, root)).toEqual(
             expect.arrayContaining([
@@ -97,7 +97,10 @@ describe("collectDistScripts", () => {
                     file: "packages/standalone/dist/doenetml-worker/index.js",
                     instances: 1,
                 },
-                { file: "packages/doenetml/dist/index.js", instances: 0 },
+                {
+                    file: "packages/doenetml-legacy/dist/index.js",
+                    instances: 0,
+                },
             ]),
         );
     });
@@ -134,7 +137,7 @@ describe("instanceProblems", () => {
             instanceProblems(
                 scanned({
                     [SINGLE_INSTANCE_SCRIPT]: 1,
-                    "packages/doenetml/dist/index.js": 1,
+                    "packages/doenetml-legacy/dist/index.js": 1,
                 }),
             ),
         ).toEqual([]);
@@ -194,7 +197,7 @@ describe("instanceProblems", () => {
             "packages/test-cypress/dist/assets/index-DEADBEEF.js": 3,
             // A published bundle, copied into the app.
             "packages/test-cypress/dist/standalone/doenet-standalone-inline.js": 2,
-            "packages/doenetml/dist/index.js": 2,
+            "packages/doenetml-legacy/dist/index.js": 2,
         };
         const problems = instanceProblems(scanned(tooMany));
         expect(problems).toHaveLength(4);
@@ -218,7 +221,9 @@ describe("instanceProblems", () => {
         // Absence is not zero: plenty of builds legitimately do not produce
         // it, and the runner notes the skip rather than inventing a verdict.
         expect(
-            instanceProblems(scanned({ "packages/doenetml/dist/index.js": 1 })),
+            instanceProblems(
+                scanned({ "packages/doenetml-legacy/dist/index.js": 1 }),
+            ),
         ).toEqual([]);
     });
 

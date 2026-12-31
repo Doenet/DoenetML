@@ -32,7 +32,7 @@
             ],
             "dependencies": [
                 "../doenetml-prototype:build",
-                "../doenetml:build",
+                "../doenetml-legacy:build",
                 "../ui-components:build"
             ]
         }

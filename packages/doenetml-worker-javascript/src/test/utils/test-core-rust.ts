@@ -40,8 +40,8 @@ import {
     lezerToDast,
     normalizeDocumentDast,
 } from "@doenet/parser";
-import { defaultFlags } from "../../../../doenetml/src/flags";
-import type { DoenetMLFlags } from "../../../../doenetml/src/flags";
+import { defaultFlags } from "../../../../doenetml-legacy/src/flags";
+import type { DoenetMLFlags } from "../../../../doenetml-legacy/src/flags";
 import { PublicDoenetMLCore as PublicDoenetMLCoreJavascript } from "../../CoreWorker";
 import fs from "node:fs";
 import path from "path";

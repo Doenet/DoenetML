@@ -25,7 +25,7 @@ import { resolveDragTarget } from "./perf/drag-timing";
 const NUM_POINTS = 50;
 
 /**
- * The dot-plot document from `packages/doenetml/dev/testCode.doenet`, with the
+ * The dot-plot document from `packages/doenetml-legacy/dev/testCode.doenet`, with the
  * `<tabular>` made unconditional so the two variants differ only in whether the
  * table exists at all. The original hides it behind a `<booleanInput>`, which
  * is the toggle the reported lag is attributed to.

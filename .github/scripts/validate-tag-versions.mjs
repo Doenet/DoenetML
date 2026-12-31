@@ -14,7 +14,7 @@ if (!releaseVersion) {
 }
 
 const manifests = [
-    "packages/doenetml/package.json",
+    "packages/doenetml-legacy/package.json",
     "packages/standalone/package.json",
     "packages/doenetml-iframe/package.json",
     "packages/doenetml-headless/package.json",

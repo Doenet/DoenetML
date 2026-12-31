@@ -1,6 +1,6 @@
 /**
  * A math input's preview, as `DoenetViewer`'s (`useMathInputPreview` and
- * `MathInputPreviewPopover` in `packages/doenetml/src/Viewer/renderers/
+ * `MathInputPreviewPopover` in `packages/doenetml-legacy/src/Viewer/renderers/
  * mathInput.tsx`), with its markup, classes and stylesheet
  * (`mathInput.css`): beside the field while it is focused, the expression
  * the core parsed what is typed to, typeset, or the reason it could not be

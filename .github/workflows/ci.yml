@@ -173,7 +173,7 @@ jobs:
             # Nothing else in CI runs `tsc`: `Lint Typescript Code` is Prettier
             # plus a filename-collision check, and the packages built with
             # `vite build` only *log* their vite-plugin-dts diagnostics before
-            # exiting 0. Twenty-two type errors sat in packages/doenetml that
+            # exiting 0. Twenty-two type errors sat in packages/doenetml-legacy that
             # way. Run here rather than in the lint job because the root
             # `paths` mapping resolves `@doenet/…` to a package's `dist`, so
             # type-checking needs the build. About 2 minutes. The packages
@@ -688,7 +688,7 @@ jobs:
                   path: |
                       ./packages/test-cypress/cypress/screenshots
                       ./packages/codemirror/cypress/screenshots
-                      ./packages/doenetml/cypress/screenshots
+                      ./packages/doenetml-legacy/cypress/screenshots
                       ./packages/doenetml-iframe/cypress/screenshots
                   if-no-files-found: ignore
 

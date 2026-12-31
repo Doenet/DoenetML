@@ -7,8 +7,8 @@ cells core. `packages/doenetml-prototype` becomes `@doenet/doenetml`.
 and the legacy viewer ship in nothing, and still run locally.
 
 **Status.** The five [decisions](#decisions) were made on 2026-12-29. PR 1
-(#5641), PR 2 (#5642), PR 3 (#5702), PR 4 (#5880) and PR 6 (#5889) are merged.
-PR 5 is under way.
+(#5641), PR 2 (#5642), PR 3 (#5702), PR 4 (#5880), PR 5 (#5893), PR 6 (#5889) and
+PR 8 (#5895) are merged. PR 7 is under way.
 
 **Starting points.** Issues #2862, #2875, #2868, #2953 and #1962;
 [ADR 0147](../packages/cells-core/docs/adr/0147-the-prototype-viewer-is-the-product-viewer.md);
@@ -299,9 +299,9 @@ Needs PR 3: until then the built package imports `@doenet/doenetml`.
   browser tests of the older cores.
 - Check: install the packed tarball in an empty Vite app and type-check it.
 
-Today's `packages/doenetml`, which PR 7 renames `packages/doenetml-legacy`,
-still bundles React DOM's renderer (#3999) and inlines five formats of Symbola
-(#4002). It is not published after PR 9.
+The legacy viewer (`packages/doenetml-legacy` since PR 7) still bundles React
+DOM's renderer (#3999) and inlines five formats of Symbola (#4002). It is not
+published after PR 9.
 
 ### PR 7. Rename `packages/doenetml` to `packages/doenetml-legacy`
 
@@ -356,8 +356,7 @@ doesn't undo what was published ([Rolling back](#rolling-back)).
    (private, no `publish` script). `packages/doenetml-prototype` moves to
    `packages/doenetml` and becomes `@doenet/doenetml`, with its version changed
    from `0.9.0-alpha1` to the group's, and its `description`, which npm shows,
-   no longer that of a prototype. Its `CHANGELOG.md` names `packages/doenetml`,
-   by then `packages/doenetml-legacy`. Point the paths PR 7 changed in the root
+   no longer that of a prototype. Point the paths PR 7 changed in the root
    `package.json`, `publish.yml`, `validate-tag-versions.mjs`, `setup.py` and
    `transform-package-json.test.mjs` back at `packages/doenetml`; otherwise the
    release builds the legacy package. Do the same for the wireit dependencies of

@@ -481,7 +481,7 @@ describe("a failed restore", () => {
  * Which answers to `SPLICE.getState` count, and what a late or stray one
  * may do, ported from `DoenetViewer`'s getStateError,
  * getStateFirstAnswerWins and lateStateError component specs
- * (`packages/doenetml/test/cypress/component`): a wrong call either loses
+ * (`packages/doenetml-legacy/test/cypress/component`): a wrong call either loses
  * the reader's saved work or holds back what they do.
  */
 describe("the answers a getState request heeds", () => {

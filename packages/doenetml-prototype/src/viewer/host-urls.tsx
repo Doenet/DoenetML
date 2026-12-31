@@ -1,7 +1,7 @@
 /**
  * The addresses a host gives for what Doenet serves, as `DoenetViewer`
  * takes them: `doenetViewerUrl`, where a link to another activity goes
- * (`getURLFromRef` in `packages/doenetml/src/Viewer/renderers/ref.tsx`); and
+ * (`getURLFromRef` in `packages/doenetml-legacy/src/Viewer/renderers/ref.tsx`); and
  * `requestScrollTo`, with which a link within the document scrolls a
  * host's pane.
  */

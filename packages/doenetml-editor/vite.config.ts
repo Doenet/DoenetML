@@ -33,7 +33,7 @@ export default defineConfig({
         dts({
             rollupTypes: false,
             // `@doenet/*` stays a package name in the declarations, as in
-            // `packages/doenetml/vite.config.ts`.
+            // `packages/doenetml-legacy/vite.config.ts`.
             pathsToAliases: false,
         }),
         suppressLogPlugin(),

@@ -66,7 +66,7 @@ export {
  * `typeof import('math-expressions').dopri`. Since `index.d.ts` →
  * `engine.d.ts` → `engine-rust.d.ts`, every consumer of `@doenet/math` loads
  * upstream's `types/math-expressions.d.ts` — `tsc --listFiles -p
- * packages/doenetml` lists it — and the 18 packages here running
+ * packages/doenetml-legacy` lists it — and the 18 packages here running
  * `dts({ rollupTypes: true })` run API Extractor over it. That is a real
  * exposure: one upstream commit adding a construct API Extractor cannot
  * analyse (an object binding pattern, as it happens) took out `@doenet/utils`,

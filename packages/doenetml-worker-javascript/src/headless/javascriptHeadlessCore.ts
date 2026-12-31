@@ -39,7 +39,7 @@ import { showReferenceInCore } from "./showReference";
 /**
  * The flags a headless core runs with unless the caller overrides them.
  *
- * The viewer's defaults (`defaultFlags` in `packages/doenetml/src/flags.ts`,
+ * The viewer's defaults (`defaultFlags` in `packages/doenetml-legacy/src/flags.ts`,
  * which this package cannot import), except that it sends no events
  * (`allowSaveEvents`), since no host is listening. The viewer's defaults
  * already keep no local state (`allowLocalState`), post no messages to a

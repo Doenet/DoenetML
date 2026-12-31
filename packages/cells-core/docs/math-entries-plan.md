@@ -91,7 +91,7 @@ entries only the run knows is read through `Evaluate(Entry(m, j))`, as
 
 Decided here, for review: a `<math>` in a `<graph>` is drawn as its LaTeX
 at its anchor, as every value is (ADR 0047) and as the current JS core
-draws one (`doenetml/src/Viewer/renderers/math.tsx:79-151`). It is not a
+draws one (`doenetml-legacy/src/Viewer/renderers/math.tsx:79-151`). It is not a
 draggable point. Today's draggable point is a side effect of
 `settled_type`. Group D's math row moves to dragging the anchor, or to a
 `<point>` of the math.

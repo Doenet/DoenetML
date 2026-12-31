@@ -7,7 +7,7 @@ import {
     createJavascriptHeadlessCoreFactory,
     HEADLESS_DEFAULT_FLAGS,
 } from "../../headless";
-import { defaultFlags } from "../../../../doenetml/src/flags";
+import { defaultFlags } from "../../../../doenetml-legacy/src/flags";
 import { principle } from "../principles/principle";
 
 const wasm = fs.readFileSync(

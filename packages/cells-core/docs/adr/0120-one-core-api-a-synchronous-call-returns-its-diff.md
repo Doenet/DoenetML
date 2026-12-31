@@ -157,7 +157,7 @@ which door it uses.
 
 | Consumer | Needs |
 | --- | --- |
-| Main viewer (`packages/doenetml`) | Load with flags, locale, attempt, variant and saved state. An update stream that the core can push into without an action in flight (animations, deferred batches with back-pressure, a document stopped by a cycle, late diagnostics). Actions with an id. Host services: animation frames, clipboard, events, solution-view permission (a request that needs an answer). State reports, `flushState`, `saveImmediately`, visibility. Many cores per worker, and a way to kill a wedged one. |
+| Main viewer (`packages/doenetml-legacy`) | Load with flags, locale, attempt, variant and saved state. An update stream that the core can push into without an action in flight (animations, deferred batches with back-pressure, a document stopped by a cycle, late diagnostics). Actions with an id. Host services: animation frames, clipboard, events, solution-view permission (a request that needs an answer). State reports, `flushState`, `saveImmediately`, visibility. Many cores per worker, and a way to kill a wedged one. |
 | Prototype viewer | Load, then a flat DAST; actions that return element updates; the variant and document structure; state reports, events, solution-view permission. |
 | Headless grading (`doenetml-headless`) | Create from source, variant, flags and saved state. Resolve a path from the root with `notFound` and `notUnique`. Children, public properties, the flat DAST. Answers with credit now and credit if submitted. Document credit, diagnostics, serialized state. Refused changes from an action. Runs in Node. |
 | Principle cases and docs examples | The headless needs, on every core, plus a reload from serialized state. |
@@ -897,9 +897,9 @@ These stay outside the API, in the cells core's own test utilities:
   in Rust, on the cells core's `Document` and its serde types, and the
   TypeScript ones are generated into the new package (Decision 1). It uses `@doenet/utils` for what is already shared there
   (`DiagnosticRecord`, `savedStateMismatch`). `DoenetMLFlags` and the
-  viewer's `defaultFlags` move from `packages/doenetml/src/flags.ts` to
+  viewer's `defaultFlags` move from `packages/doenetml-legacy/src/flags.ts` to
   `@doenet/utils`, re-exported from where they are, so the core's defaults
-  are the viewer's and `packages/doenetml` does not change.
+  are the viewer's and `packages/doenetml-legacy` does not change.
 - The cells implementation is today's bridge and the document parts of
   `CellsSession` and `loadCellsDocument`, joined behind the new API.
 - **The flat DAST is built in Rust.** Building the flat DAST and its diffs is
@@ -1066,7 +1066,7 @@ step 6, once the API is ready.
    TypeScript into the package with `tsify-next`. Settle the types' names
    here; `DoenetDocument`, `CallResult`, `PropChange`, `AnswerChange` and
    `DocumentAnalysis` are working names until then. Move `DoenetMLFlags` and `defaultFlags` to `@doenet/utils`,
-   re-exported from `packages/doenetml`; the API's flags leave out
+   re-exported from `packages/doenetml-legacy`; the API's flags leave out
    `autoSubmit` and `maxNumAttempts`, which are attempt options.
 2. **Measure analysis.** Done (#3322): the compile can stop after
    outlining, which is 1–9% of a whole load, so `analyze` takes whole source

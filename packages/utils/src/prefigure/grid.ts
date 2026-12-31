@@ -38,7 +38,7 @@ const PREFIGURE_GRID_DELTA: Record<number, number | undefined> = {
 // `grid="dense"` draws JSXGraph's minor tick lines as well as its major ones.
 // JSXGraph puts four minor ticks between major ones — cutting each major
 // interval into five — except when that interval is 2×10^k, where it puts three
-// (`setMinorTicks` in `doenetml/src/Viewer/renderers/utils/jsxgraph.ts`).
+// (`setMinorTicks` in `doenetml-legacy/src/Viewer/renderers/utils/jsxgraph.ts`).
 // PreFigure has no notion of minor ticks, so we subdivide its automatic spacing
 // by the common factor of five rather than tracking which case JSXGraph's own
 // tick interval would have fallen into.

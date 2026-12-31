@@ -23,8 +23,8 @@ import {
 } from "@doenet/parser";
 import { negotiateLocales } from "@doenet/i18n";
 import { resolvePathImmediatelyToNodeIdx } from "@doenet/debug-hooks";
-import { defaultFlags } from "../../../../doenetml/src/flags";
-import type { DoenetMLFlags } from "../../../../doenetml/src/flags";
+import { defaultFlags } from "../../../../doenetml-legacy/src/flags";
+import type { DoenetMLFlags } from "../../../../doenetml-legacy/src/flags";
 
 import util from "util";
 import { createTestCoreRust } from "./test-core-rust";

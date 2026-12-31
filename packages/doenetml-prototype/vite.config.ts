@@ -32,7 +32,7 @@ const require = createRequire(import.meta.url);
 const EXTERNAL_DEPS = ["react", "react-dom", "math-expressions"];
 
 // The range `math-expressions` is published with, not `package.json`'s
-// `file:../math`. `packages/doenetml/vite.config.ts` says why the two differ.
+// `file:../math`. `packages/doenetml-legacy/vite.config.ts` says why the two differ.
 const MATH_EXPRESSIONS_PUBLISHED_RANGE = "^3.0.0-alpha.2";
 
 /** Whether an import is of one of `EXTERNAL_DEPS` or of a path in it: with
@@ -168,7 +168,7 @@ export default defineConfig({
         dts({
             rollupTypes: true,
             // The `@doenet/*` packages stay package names in the
-            // declarations, as in `packages/doenetml/vite.config.ts`: as
+            // declarations, as in `packages/doenetml-legacy/vite.config.ts`: as
             // relative paths into this repository the rollup could not
             // resolve them (`dist/codemirror.d.ts`).
             pathsToAliases: false,

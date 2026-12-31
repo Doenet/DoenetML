@@ -1,6 +1,6 @@
 /**
  * What the prototype's `DoenetML` hands a host, as `DoenetViewer` does
- * (`packages/doenetml/src/Viewer/DocViewer.tsx`): its reports of score and
+ * (`packages/doenetml-legacy/src/Viewer/DocViewer.tsx`): its reports of score and
  * state, the events a document records, the requests to view a solution,
  * and the variant and structure of what it loaded. A host that passes a
  * callback receives it there; the rest go out as the same SPLICE messages
