@@ -1499,6 +1499,13 @@ impl<'c> Stamp<'c> {
                 let walking = self.walking;
                 let (referent, _, _) = self.resolve(p, t);
                 self.walking = walking;
+                // A property is a value of its own, and keeps only the
+                // number display settings (PROPERTIES-1.1).
+                if self.c.plans.refs[p.index()].prop.is_some()
+                    && !crate::components::derived::echoes_a_display_setting(op)
+                {
+                    return self.echo_default(op);
+                }
                 // A clone in a copied container holds its original's
                 // ports, its echo too, read by its own references (#4419).
                 if row.cloned

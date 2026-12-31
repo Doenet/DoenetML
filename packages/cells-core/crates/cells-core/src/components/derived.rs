@@ -1967,6 +1967,12 @@ pub(crate) fn echo_of(op: u8) -> Option<Echo> {
     DERIVED[op as usize].echo
 }
 
+/// Whether row `op` echoes a number display setting (`displayDigits`),
+/// which a property's value keeps (PROPERTIES-1.1).
+pub(crate) fn echoes_a_display_setting(op: u8) -> bool {
+    crate::document::DISPLAY_SETTINGS.contains(&DERIVED[op as usize].name)
+}
+
 /// The echoes no view reads: what an input starts from, what a sampler
 /// draws from.
 const GIVEN_VALUES: &[&str] = &["prefill", "prefillLatex", "from", "to", "step", "type"];

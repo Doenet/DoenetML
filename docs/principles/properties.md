@@ -199,12 +199,6 @@ doenetML: |
     <number name="n" renderAsMath displayDigits="3">1.23456</number><number name="m" extend="$n.value"/><number name="k" extend="$n"/>
     <p name="p">$m.renderAsMath $k.renderAsMath</p>
 expect: { shows: "1.23 1.23 1.23 false true" }
-expectedFailures:
-    cells:
-        ref: "#5242"
-        reason: "renderAsMath follows the value"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

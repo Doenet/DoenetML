@@ -995,6 +995,7 @@ impl<'c> Builder<'c> {
                 links: Vec::new(),
                 own_entries: Default::default(),
                 settings_from: Default::default(),
+                of_property: Default::default(),
                 holds_input: Default::default(),
                 hidden_with: Default::default(),
                 hidden_around: Default::default(),
@@ -3876,6 +3877,18 @@ impl<'c> Builder<'c> {
             .flatten()
     }
 
+    /// Whether component `c` is written as an extend or a copy of a
+    /// property (`extend="$n.value"`).
+    pub(in crate::build) fn extends_a_property(&self, c: CompIdx) -> bool {
+        let instance = (self.comp_instance.get(c.index()).copied())
+            .filter(|&i| i != InstanceId::NONE)
+            .and_then(|i| self.instances.get(i.index()));
+        instance.is_some_and(|inst| {
+            let row = self.compiled.plans.templates[inst.template.index()].row(inst.elem);
+            (row.extend).is_some_and(|p| self.compiled.plans.refs[p.index()].prop.is_some())
+        })
+    }
+
     /// Sources for every prop of one instantiated element.
     pub(in crate::build) fn instance_sources(&mut self, inst: Instance) -> Result<()> {
         let comp = inst.comp;
@@ -3893,6 +3906,9 @@ impl<'c> Builder<'c> {
         // What a renderer reads through the reference (ADR 0024).
         if let Some(referent) = extend {
             self.components.referent[comp.index()] = referent;
+        }
+        if self.extends_a_property(comp) {
+            self.components.of_property.insert(comp);
         }
         // The owner of the prop it copies, whose display settings fill in
         // its own (ADR 0107).

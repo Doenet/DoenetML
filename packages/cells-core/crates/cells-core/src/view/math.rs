@@ -308,6 +308,10 @@ fn renders_as_math(r: &mut Reader<'_>, c: CompIdx) -> bool {
             let text = text.trim();
             return text.is_empty() || text.eq_ignore_ascii_case("true");
         }
+        // A property (`$n.value`) is a value of its own (PROPERTIES-1.1).
+        if r.doc.components.of_property.contains(&at) {
+            break;
+        }
         k = r.doc.referent(at);
     }
     false

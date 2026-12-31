@@ -1157,6 +1157,13 @@ impl<'c> Builder<'c> {
                         (index, of.map(|&m| Resolved::Comp(m)).collect())
                     }
                     None => {
+                        // A property is a value of its own, and keeps only
+                        // the number display settings (PROPERTIES-1.1).
+                        if self.extends_a_property(c)
+                            && !crate::components::derived::echoes_a_display_setting(op)
+                        {
+                            return Ok(None);
+                        }
                         let next = match self.components.referent[c.index()] {
                             CompIdx::NONE => self.written_extend_referent(c),
                             r => Some(r),

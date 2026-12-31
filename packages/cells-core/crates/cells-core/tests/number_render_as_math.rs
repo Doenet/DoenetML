@@ -50,3 +50,21 @@ fn an_extend_and_a_copy_are_typeset_as_it_is() {
         assert_eq!(g, (Some(true.into()), Some("5".into())));
     }
 }
+
+/// A number made from a number's value is a new value, with none of the
+/// number's attributes but its display settings (PROPERTIES-1.1, #5242):
+/// whether or not something reads the property.
+#[test]
+fn one_made_from_the_value_is_text() {
+    let numbers = r#"<number name="n" renderAsMath displayDigits="3">1.23456</number><number name="m" extend="$n.value"/><number name="q" extend="$m"/><number name="z" copy="$n.value"/><number name="k" extend="$n"/><number name="w" extend="$n.value" renderAsMath/>"#;
+    let reads = r#"<p name="p">$m.renderAsMath $q.renderAsMath $z.renderAsMath $k.renderAsMath $w.renderAsMath</p>"#;
+    for src in [numbers.to_string(), format!("{numbers}{reads}")] {
+        let got = props_of(&src, &["m", "q", "z", "k", "w"]);
+        let math = || (Some(Value::from(true)), Some(Value::from("1.23")));
+        let text = || (None, None);
+        assert_eq!(got, [text(), text(), text(), math(), math()], "{src}");
+    }
+    let doc = load(&format!("{numbers}{reads}")).unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "false false false true true");
+}
