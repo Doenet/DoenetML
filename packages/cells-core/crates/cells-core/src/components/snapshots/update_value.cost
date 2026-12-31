@@ -33,7 +33,7 @@ a newValue of another dimension than the target's written one is an error at loa
 a choice input target chooses by text, and a literal naming no choice is an error at load: cells 31 · essential 5 · constant 19 · instrs 7 · components 6
 a repeat's index and a repeatForSequence's value can't be an action's target: cells 51 · essential 4 · constant 41 · instrs 6 · components 37
 a target a value decides the case of, with an else, has no info: cells 22 · essential 5 · constant 12 · instrs 5 · components 9
-a target never shown as written is an error at load: cells 22 · essential 4 · constant 15 · instrs 3 · components 10
+a target never shown as written is an error at load: cells 25 · essential 4 · constant 15 · instrs 6 · components 11
 a wrapper of several can't be an action's target: cells 22 · essential 3 · constant 17 · instrs 2 · components 18
 a repeatForSequence's value an input is bound to can't be an action's target: cells 36 · essential 12 · constant 18 · instrs 6 · components 9
 a new value reads points and a vector's props: cells 31 · essential 7 · constant 13 · instrs 11 · components 9

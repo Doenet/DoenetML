@@ -4425,7 +4425,7 @@ impl<'a> Planning<'a> {
         };
         let Some(cid) = self
             .last_step_in(t, p)
-            .and_then(|rt| self.rd.reactive_choice_of_ones(rt, x))
+            .and_then(|rt| self.rd.reactive_choice_of_ones_from(rt, x, 1))
         else {
             return q;
         };

@@ -10475,11 +10475,24 @@ impl<'a> SourceReader<'a> {
         t: TemplateId,
         e: ElemId,
     ) -> Option<ChoiceId> {
+        self.reactive_choice_of_ones_from(t, e, 2)
+    }
+
+    /// [`Self::reactive_choice_of_ones`] with at least `least` branches: an
+    /// action's target, a conditional of one case, is the one element it
+    /// shows while it shows it, and nothing while it shows none
+    /// (ACTIONS-1.1, #5291).
+    pub(in crate::compile) fn reactive_choice_of_ones_from(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+        least: usize,
+    ) -> Option<ChoiceId> {
         let Body::Choice(cid) = self.outlined(t).elems[e.index()].body else {
             return None;
         };
         let def = self.choice(cid);
-        if !def.reactive || def.branches.len() < 2 {
+        if !def.reactive || def.branches.len() < least {
             return None;
         }
         let mut types = def.branches.iter().map(|&b| {

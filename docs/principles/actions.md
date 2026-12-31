@@ -1030,11 +1030,6 @@ expectedFailures:
             - 'after the load: no info at "<updateValue name=\"uv\" target=\"$cc\" newValue=\"2\"/>"'
             - 'after step 3 (click): no info at "<updateValue name=\"uv\" target=\"$cc\" newValue=\"2\"/>"'
             - 'no info at "<animateFromSequence target=\"$cc\" from=\"1\" to=\"3\"/>"'
-    cells:
-        ref: "#5291"
-        reason: "the click changes the math in the case not shown"
-        fails:
-            - 'after step 2 (setBoolean): p shows'
 ```
 
 ```yaml case
@@ -2051,17 +2046,6 @@ steps:
     - { do: click, name: uv, expect: { showsOf: [{ name: p, shows: "4, 5|4, 5|4, 5|4, 5|4, 5|" }] } }
     - { do: click, name: uj, expect: { showsOf: [{ name: p, shows: "4, 5|4, 5|4, 5|4, 5|4, 5|4, 5" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "4, 5|4, 5|4, 5|4, 5|4, 5|4, 5" }] } }
-expectedFailures:
-    cells:
-        ref: "#5830"
-        reason: "through a conditional, a value with a comma isn't taken"
-        fails:
-            - 'after step 2 (click): p shows'
-            - 'after step 3 (click): p shows'
-            - 'after step 4 (click): p shows'
-            - 'after step 5 (click): p shows'
-            - 'after step 6 (click): p shows'
-            - 'after step 7 (reload): p shows'
 ```
 
 ```yaml case
