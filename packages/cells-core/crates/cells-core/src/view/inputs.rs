@@ -13,7 +13,7 @@ use super::read::{
     BLANK, Reader, children_of_type, described_by, hidden_by_hide, is_tag, kept_child, list_cells,
     prop_cell,
 };
-use super::values::{embedded_input, is_display_math};
+use super::values::{embedded_input, is_display_math, stands_as_shown};
 
 /// What a button is sent: its click, its label, its style.
 pub(crate) fn button_props(r: &mut Reader<'_>, c: CompIdx, click: &str) -> Props {
@@ -97,7 +97,43 @@ fn answer_check_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     out
 }
 
+/// Whether answer `c`'s button sits with its one input: as its plan has it,
+/// but where what is chosen as the document runs or loads (the case shown of
+/// a `<conditionalContent>`, a repeat's iterations, a select's picks) holds
+/// some, by the inputs it has now, which the plan doesn't count.
+fn one_input_checks(r: &mut Reader<'_>, c: CompIdx) -> bool {
+    fn count(r: &mut Reader<'_>, c: CompIdx, chosen: &mut bool) -> usize {
+        let doc = r.doc;
+        let mut n = 0;
+        for k in doc.component_children(c) {
+            let ty = doc.component_type(k);
+            match ty.tag() {
+                _ if ty.response().is_some() => n += 1,
+                "award" | "considerAsResponses" | "answer" => {}
+                "conditionalContent" | "repeat" | "repeatForSequence" | "select" => {
+                    *chosen = true;
+                    if stands_as_shown(r, k) {
+                        n += count(r, k, chosen);
+                    }
+                }
+                "case" if !stands_as_shown(r, k) => {}
+                _ => n += count(r, k, chosen),
+            }
+        }
+        n
+    }
+    let mut chosen = false;
+    let n = count(r, c, &mut chosen);
+    if chosen {
+        n == 1 && !r.bool(c, "delegateCheckWorkToAncestor")
+    } else {
+        r.bool(c, "delegateCheckWorkToInput")
+    }
+}
+
 fn answer_button_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
+    let to_input = one_input_checks(r, c);
+    let to_ancestor = r.bool(c, "delegateCheckWorkToAncestor");
     props([
         ("creditAchieved", r.num(c, "credit").into()),
         ("numSubmissions", r.num(c, "numSubmissions").into()),
@@ -109,17 +145,14 @@ fn answer_button_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         // (answer.show-correctness, answer.color-correctness).
         ("showCorrectness", r.bool(c, "showCorrectness").into()),
         ("colorCorrectness", r.bool(c, "colorCorrectness").into()),
-        ("delegateCheckWork", r.bool(c, "delegateCheckWork").into()),
+        ("delegateCheckWork", (to_ancestor || to_input).into()),
         // Whether it draws a check-work button: none when the document
         // submits by itself (`autoSubmit`), as the current core's
         // `suppressCheckWork` and a matching's `showCheckWork`.
         ("showCheckWork", (!r.doc.auto_submit()).into()),
         // Its button then sits with its one input, compact unless the
         // input takes a block of its own.
-        (
-            "delegateCheckWorkToInput",
-            r.bool(c, "delegateCheckWorkToInput").into(),
-        ),
+        ("delegateCheckWorkToInput", to_input.into()),
         // Its button's label (answer.submit-label): one written (or
         // inherited) is used whether correctness is shown or not; the
         // default where the host hides correctness, which the core does

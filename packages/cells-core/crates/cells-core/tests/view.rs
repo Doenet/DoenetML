@@ -8090,3 +8090,68 @@ fn an_items_number_moves_as_what_starts_it_in_a_div_is_hidden() {
         );
     }
 }
+
+/// An answer's button sits with its one input where a case, a repeat or a
+/// select holds it too, as it does now: with another shown, or none, the
+/// button is the answer's own (#3973).
+#[test]
+fn an_answers_button_follows_the_one_input_it_shows() {
+    const MI: &str = r#"<mathInput name="i"/>"#;
+    let cc = |condition: &str, held: &str| {
+        format!(r#"<conditionalContent condition="{condition}">{held}</conditionalContent>"#)
+    };
+    // What the answer holds, and whether its button is its input's while
+    // `$b` is off, on, and off again.
+    for (held, off, on) in [
+        (cc("true", MI), true, true),
+        (cc("$b", MI), false, true),
+        (format!("<p>{}</p>", cc("$b", MI)), false, true),
+        (format!("{}{}", cc("$b", MI), cc("not $b", MI)), true, true),
+        (format!("{}<textInput/>", cc("$b", MI)), true, false),
+        (cc("$b", "<mathInput/><mathInput/>"), false, false),
+        (format!(r#"<repeat for="1">{MI}</repeat>"#), true, true),
+        (format!(r#"<repeat for="1 2">{MI}</repeat>"#), false, false),
+        (
+            format!("<select><option>{MI}</option></select>"),
+            true,
+            true,
+        ),
+        (format!("<p>{MI}</p>"), true, true),
+        (format!("{MI}<textInput/>"), false, false),
+    ] {
+        let source = format!(
+            r#"<booleanInput name="b"/><answer name="a">{held}<award><when>$b</when></award></answer>"#
+        );
+        let mut doc = load(&source).unwrap();
+        let (mut v, _) = view(&doc, DisplayFlags::default());
+        let a = doc.resolve_path("a").unwrap();
+        let b = doc.resolve_path("b").unwrap();
+        let value = doc.prop_cells(b, "value").unwrap()[0];
+        let mut sent = {
+            let (v, root) = view(&doc, DisplayFlags::default());
+            props(element(&root, &v, &doc, "a")).clone()
+        };
+        let id = v.id_of(a).unwrap();
+        for (turn, expected) in [(None, off), (Some(1.0), on), (Some(0.0), off)] {
+            if let Some(value_now) = turn {
+                let tick = doc.request(&[Request {
+                    cell: value,
+                    value: value_now,
+                }]);
+                let diff = v.after_tick(&doc, &tick);
+                if let Some(changed) = diff.elements.get(&id) {
+                    match (&changed.properties(), &changed.element()) {
+                        (Some(state), _) => {
+                            sent.extend(state.iter().map(|(k, v)| (k.clone(), v.clone())))
+                        }
+                        (None, Some(whole)) => sent = props(whole).clone(),
+                        _ => {}
+                    }
+                }
+            }
+            for name in ["delegateCheckWorkToInput", "delegateCheckWork"] {
+                assert_eq!(sent[name], Value::Bool(expected), "{source} {turn:?}");
+            }
+        }
+    }
+}

@@ -364,6 +364,23 @@ describe("an answer's check-work button", () => {
         );
     });
 
+    test("is submitted by Enter in the one input a case shows", async () => {
+        await open(
+            `<answer name="ans"><conditionalContent condition="true"><textInput name="t1"/></conditionalContent><award><when>false</when></award></answer>`,
+        );
+        const input = container.querySelector("input.text-input")!;
+        await act(async () => {
+            input.dispatchEvent(
+                new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+            );
+        });
+        // Its button is the input's own.
+        expect(container.querySelector("#ans_button")).toBeNull();
+        expect(
+            container.querySelector("button.check-work-incorrect"),
+        ).not.toBeNull();
+    });
+
     test("counts down the attempts left, and is disabled once none are", async () => {
         const doc = await open(
             `<answer name="ans" maxNumAttempts="2"><mathInput name="mi"/><award><math>x</math></award></answer>`,
