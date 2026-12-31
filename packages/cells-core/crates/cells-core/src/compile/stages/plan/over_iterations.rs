@@ -92,6 +92,16 @@ impl Planning<'_> {
         planned: bool,
     ) -> Result<()> {
         let internal = || Error::Internal("a shape over a repeat's points names one".into());
+        // Another shape's vertices, named (`$pl.vertices`): that shape's
+        // points, each of its iterations'.
+        let a_shapes = self.rd.names_a_shapes_vertices(&self.ar, t, source);
+        let source = if a_shapes {
+            let mut shape = self.ar.refs[source.index()].clone();
+            shape.prop = None;
+            self.ar.push_ref(shape)
+        } else {
+            source
+        };
         let own_ty = self.rd.own_row(t, e).component_type;
         let (Some(StructureKind::Repeat { count: own_count }), Some(item)) =
             (own_ty.structure_kind(), own_ty.def().item)
@@ -273,8 +283,9 @@ impl Planning<'_> {
             }
         }
         // A list shows its points by their own settings after its own
-        // (LISTS-1.5).
-        if !planned && own_ty.lists_iterations_points() {
+        // (LISTS-1.5). A shape's have none, and are hidden only as points
+        // drawn beside it.
+        if !planned && !a_shapes && own_ty.lists_iterations_points() {
             plan.entry_elems = vec![(0, EntryOf::Piece(source))];
         }
         // The item: the point of this iteration of the source, `$r[i]`'s
@@ -480,6 +491,9 @@ impl Planning<'_> {
             open: Wire::constant(0.0),
         });
         self.tables[sub.index()].plans[0].props = wiring.finish().0;
+        // Held as what is written inside a container is, by its `fixed`,
+        // and its flags read by what extends it.
+        self.tables[sub.index()].plans[0].hold = self.plan_hold(sub, ElemId::from_index(0))?;
         Ok(())
     }
 

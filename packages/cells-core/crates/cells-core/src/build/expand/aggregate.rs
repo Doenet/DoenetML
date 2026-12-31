@@ -65,6 +65,7 @@ impl<'c> Builder<'c> {
         self.num_columns_all();
         self.grid_sources()?;
         self.value_lists();
+        self.point_measures();
         self.spreadsheet_sources();
         Ok(())
     }
@@ -365,6 +366,67 @@ impl<'c> Builder<'c> {
                     AggOp::Products
                 } else {
                     AggOp::Values { first }
+                };
+                self.fill_aggregate(s, op, source);
+            }
+        }
+    }
+
+    /// Materialize what is measured of the points a component's iterations
+    /// hold ([`AggOp::PointsMean`], [`AggOp::PointsMeasure`]): the
+    /// instruction a shape of as many points written out has.
+    fn point_measures(&mut self) {
+        for c in CompIdx::below(self.components.len()) {
+            let i = self.comp_instance[c.index()];
+            if i.is_none() {
+                continue;
+            }
+            let inst = self.instances[i.index()];
+            let measures: Vec<(SlotId, AggOp)> = self.compiled.plans.templates
+                [inst.template.index()]
+            .plan(inst.elem)
+            .props
+            .iter()
+            .enumerate()
+            .filter_map(|(pi, p)| match p {
+                Source::Flow(Flow::Aggregate(a)) if a.op.over_points(0).is_some() => {
+                    Some((self.slot(c, pi), a.op))
+                }
+                _ => None,
+            })
+            // An elided port is never computed (ADR 0123).
+            .filter(|&(s, _)| Some(s) != self.elided)
+            .collect();
+            if measures.is_empty() {
+                continue;
+            }
+            let mut coords: Vec<SlotId> = Vec::new();
+            for item in self.shown_child_comps(c) {
+                let ty = self.components.component_type[item.index()];
+                let xy = ty.default_sel().and_then(|sel| self.sel_slots(item, sel));
+                coords.extend(xy.into_iter().flatten());
+            }
+            // More than one instruction reads: not measured.
+            let too_many = coords.len() > usize::from(u16::MAX);
+            let n = if too_many { 0 } else { coords.len() / 2 };
+            let mut heads: Vec<(VecOp, [SlotId; 2])> = Vec::new();
+            for (s, op) in measures {
+                let Some((spec, k, none)) = op.over_points(n) else {
+                    continue;
+                };
+                let source = if n == 0 {
+                    BuiltSource::Const(if too_many { f64::NAN } else { none })
+                } else {
+                    let of = match heads.iter().find(|(s, _)| *s == spec) {
+                        Some(&(_, of)) => of,
+                        None => {
+                            let head = self.op_slot(OpSpec::Vec(spec), &coords, inst.scope);
+                            let other = self.anon_slot(BuiltSource::VecOut(head, 1), inst.scope);
+                            heads.push((spec, [head, other]));
+                            [head, other]
+                        }
+                    };
+                    BuiltSource::Alias(of[usize::from(k)])
                 };
                 self.fill_aggregate(s, op, source);
             }

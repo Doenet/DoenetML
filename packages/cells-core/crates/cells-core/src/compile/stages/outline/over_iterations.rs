@@ -62,6 +62,47 @@ impl Outlining<'_> {
                 break;
             }
         }
+        if done.values().any(|&over| over) {
+            self.aim_extends_at_iterations(&done);
+        }
+    }
+
+    /// What extends a vertex of a shape now over a repeat's points
+    /// (`extend="$pl.vertices[2]"`), planned when it was a static shape
+    /// with a list, extends the point of that iteration, or a coordinate
+    /// of it, as `$r[2]` is (#4852).
+    fn aim_extends_at_iterations(&mut self, done: &HashMap<(TemplateId, ElemId), bool>) {
+        use crate::components::PropAt;
+        for t in 0..self.settled.templates.len() {
+            let t = TemplateId::from_index(t);
+            for x in ElemId::below(self.outlined(t).elems.len()) {
+                let Some(p) = self.outlined(t).elems[x.index()].extend else {
+                    continue;
+                };
+                let (k, coord) = match self.ar.refs[p.index()].prop.map(|rp| rp.sel) {
+                    Some(PropSel::At(PropAt::Item(k))) => (k, None),
+                    Some(PropSel::At(PropAt::Coord(k, j))) => (k, Some(["x", "y"][j])),
+                    _ => continue,
+                };
+                let Some((st, se)) = self.rd().static_target(&self.ar, t, p) else {
+                    continue;
+                };
+                if !done.get(&(st, se)).copied().unwrap_or(false) {
+                    continue;
+                }
+                let item = self.outlined(st).elems[se.index()]
+                    .component_type
+                    .def()
+                    .item;
+                let prop = coord.and_then(|name| RefProp::named(item?.ty, name));
+                let plan = self.ar.ref_mut(p);
+                plan.steps.extend([
+                    Step::Iter(IndexPlan::constant(k as i64)),
+                    Step::Elem(ElemId::from_index(0)),
+                ]);
+                plan.prop = prop;
+            }
+        }
     }
 
     /// Settle shape `e` of template `t`, the shape its reference names
@@ -81,6 +122,11 @@ impl Outlining<'_> {
         done.insert((t, e), false);
         let over = self.over_iteration_source(t, e).and_then(|p| {
             let (st, se) = self.rd().static_target(&self.ar, t, p)?;
+            // Another shape's vertices (`vertices="$pl.vertices"`): that
+            // shape, where it is over a repeat's points too.
+            if self.rd().names_a_shapes_vertices(&self.ar, t, p) {
+                return self.settle_over_iteration(st, se, done).then_some(p);
+            }
             // The points of a list whose length a value gives (a cobweb's
             // `vertices`, #2989): a vertex for each it has.
             let own = self.outlined(t).elems[e.index()].component_type;
@@ -161,7 +207,9 @@ impl Outlining<'_> {
                     let ty = self.outlined(st).elems[se.index()].component_type;
                     ty.def().items_named.is_some() && !ty.lists_points()
                 });
-            return (!shape || self.rd().names_all_items(&self.ar, t, p).is_some()).then_some(p);
+            let vertices = self.rd().names_all_items(&self.ar, t, p).is_some()
+                || self.rd().names_a_shapes_vertices(&self.ar, t, p);
+            return (!shape || vertices).then_some(p);
         }
         match d.attr_peek(node, "vertices") {
             Some(a) => {

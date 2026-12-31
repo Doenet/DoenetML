@@ -2106,6 +2106,7 @@ fn gathers_values(ty: crate::components::ComponentType) -> bool {
 fn values_over(ty: crate::components::ComponentType, over: crate::components::Collection) -> bool {
     use crate::components::{AggOp, Aggregate, PropFrom};
     ty.default_prop().is_none()
+        && !ty.is_graphical()
         && ty.prop_defs().iter().any(|d| {
             matches!(
                 d.from,

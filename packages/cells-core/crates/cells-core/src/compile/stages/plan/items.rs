@@ -310,6 +310,16 @@ impl Planning<'_> {
             if i == 0 && ty.def().flags.internal && ty.draws_disabled() {
                 self.hold_as_maker(sub, ElemId::from_index(i));
             }
+            // One nothing holds is free: what extends it (`extend=
+            // "$rp.vertices[2]"`) reads its flags.
+            for k in 0..HOLD_PROPS.len() {
+                let props = &mut self.tables[sub.index()].plans[i].props;
+                if let Some(flag) = ty.hold_prop(k).and_then(|pi| props.get_mut(pi))
+                    && super::fix::is_absent(flag)
+                {
+                    *flag = Source::constant(0.0);
+                }
+            }
         }
     }
 

@@ -1695,6 +1695,25 @@ impl<'a> SourceReader<'a> {
         self.names_a_list(ar, t, p) || self.input_holds_a_list(ar, rt, x) == Some(true)
     }
 
+    /// Whether reference `p` of template `t` names whole the vertices of a
+    /// shape that is, or may be, over a repeat's points (`$pl.vertices`).
+    pub(in crate::compile) fn names_a_shapes_vertices(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> bool {
+        let plan = &ar.refs[p.index()];
+        plan.entries.is_empty()
+            && plan.prop.is_some_and(|rp| rp.name() == "vertices")
+            && self.static_target(ar, t, p).is_some_and(|(st, se)| {
+                let ty = self.outlined(st).elems[se.index()].component_type;
+                ty.is_graphical()
+                    && (ty.over_iterations().is_some()
+                        || ty.def().machinery == Some(Machinery::OverIterations))
+            })
+    }
+
     /// Whether reference `p` of template `t` names whole one math that is a
     /// list of points: a function's `maxima`, or a list input.
     pub(in crate::compile) fn names_points_as_math(

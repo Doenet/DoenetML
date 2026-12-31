@@ -535,6 +535,12 @@ impl Built {
                 .collect::<Option<Vec<_>>>()
                 .map(|v| v.concat());
         }
+        // The vertices of a shape over a repeat's points are the points'
+        // (ADR 0075): what `$pl.vertices` reads whole holds their values,
+        // none of its own, so a write of them is of the points.
+        if (component_type.def().items_named).is_some_and(|i| i.names.contains(&prop)) {
+            return None;
+        }
         let n = self.comp_cells(comp).len();
         let shape = self.components.shape(comp);
         let coord = |k: usize, j: usize| shape.list_slot(n, k, j);

@@ -2046,6 +2046,45 @@ pub enum AggOp {
     /// entry per iteration, the product of what it holds, as math reads
     /// a group of several (ADR 0136).
     Products,
+    /// A coordinate, `y` or `x`, of the mean of the iterations' points
+    /// ([`VecOp::Centroid`](crate::program::VecOp::Centroid)), as a
+    /// polygon's center is of its vertices: a change to it moves them all.
+    /// Blank with no point.
+    PointsMean {
+        /// Whether it is the y-coordinate.
+        y: bool,
+    },
+    /// The length of the path through the iterations' points, or the area
+    /// it encloses
+    /// ([`VecOp::PolygonMeasures`](crate::program::VecOp::PolygonMeasures));
+    /// 0 with no point.
+    PointsMeasure {
+        /// Whether the path ends where it starts.
+        closed: bool,
+        /// Whether it is the area.
+        area: bool,
+    },
+}
+
+impl AggOp {
+    /// The instruction over the coordinates of `n` points that an operator
+    /// over points reads its value from, which of its two outputs that is,
+    /// and the value with no point; None for any other operator.
+    pub(crate) fn over_points(self, n: usize) -> Option<(crate::program::VecOp, u8, f64)> {
+        use crate::program::VecOp;
+        let n = crate::limits::two_bytes(n);
+        match self {
+            AggOp::PointsMean { y } => Some((
+                VecOp::Centroid { n },
+                u8::from(y),
+                crate::components::define::NO_VALUE,
+            )),
+            AggOp::PointsMeasure { closed, area } => {
+                Some((VecOp::PolygonMeasures { n, closed }, u8::from(area), 0.0))
+            }
+            _ => None,
+        }
+    }
 }
 
 /// A prop wired from a collection: `op` over the ports of `over`.

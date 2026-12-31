@@ -336,7 +336,10 @@ pub(super) const fn aggregate(name: &'static str, op: AggOp, over: Collection) -
                     AggOp::Values { .. },
                     Collection::Iterations | Collection::Gathered
                 )
-                | (AggOp::Products, Collection::Iterations)
+                | (
+                    AggOp::Products | AggOp::PointsMean { .. } | AggOp::PointsMeasure { .. },
+                    Collection::Iterations
+                )
         ),
         "an aggregate's operator does not fit its collection"
     );

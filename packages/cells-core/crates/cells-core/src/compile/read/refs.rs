@@ -1846,11 +1846,16 @@ impl<'a> SourceReader<'a> {
     fn item_by_name(&self, t: TemplateId, e: ElemId, name: &str) -> Option<Option<i64>> {
         let el = &self.outlined(t).elems[e.index()];
         let named = el.component_type.def().items_named?;
-        if !matches!(el.body, Body::Repeat { .. }) || el.component_type.prop_index(name).is_some() {
+        if !matches!(el.body, Body::Repeat { .. }) {
             return None;
         }
+        // Also of a type with a prop of them all: an index into it names
+        // the item (`$pl.vertices[2]`).
         if named.names.contains(&name) {
             return Some(None);
+        }
+        if el.component_type.prop_index(name).is_some() {
+            return None;
         }
         let k: i64 = name.strip_prefix(named.one)?.parse().ok()?;
         (k >= 1).then_some(Some(k))
@@ -7635,24 +7640,6 @@ impl<'a> SourceReader<'a> {
                                 }
                             }
                         }
-                        // The vertices of a shape over iterations read
-                        // whole: not yet read so (ADR 0075, #3847), a
-                        // refusal that says how to read them, not that the
-                        // shape is a collection.
-                        At::Elem(e)
-                            if !after_iface
-                                && self.item_by_name(cur_t, e, name) == Some(None)
-                                && d.part_indices(part).next().is_none()
-                                && {
-                                    let ty = self.outlined(cur_t).elems[e.index()].component_type;
-                                    ty.def().machinery == Some(Machinery::OverIterations)
-                                        && ty.is_graphical()
-                                } =>
-                        {
-                            return Err(Error::Unsupported(format!(
-                                "`${display}` read whole, the {name} of a shape through points a build counts: read each by its index, as `${display}[1]`"
-                            )));
-                        }
                         // `$rp.vertices`, `$rp.vertices[2]`, `$rp.vertex2`: a
                         // repeat-like type's items by the names it gives them
                         // (ADR 0091), read as `$rp` and `$rp[2]` are.
@@ -7660,16 +7647,13 @@ impl<'a> SourceReader<'a> {
                             if let Some(k) = (!after_iface)
                                 .then(|| self.item_by_name(cur_t, e, name))
                                 .flatten()
-                                // The vertices of a shape over iterations
-                                // read whole are the shape, which no reader
-                                // takes as its vertices: an error, never a
-                                // blank (#3847).
+                                // Read whole, the prop that is the list of
+                                // them, where the type has one.
                                 .filter(|k| {
                                     let ty = self.outlined(cur_t).elems[e.index()].component_type;
                                     k.is_some()
-                                        || ty.def().machinery != Some(Machinery::OverIterations)
-                                        || !ty.is_graphical()
                                         || d.part_indices(part).next().is_some()
+                                        || ty.prop_index(name).is_none()
                                 }) =>
                         {
                             if let (Some(k), &Body::Repeat { template }) =

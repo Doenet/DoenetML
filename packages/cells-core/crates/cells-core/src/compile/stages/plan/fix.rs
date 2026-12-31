@@ -99,7 +99,7 @@ fn is_constant(source: &Source, v: f64) -> bool {
 }
 
 /// Whether `source` is absent: nothing planned it yet.
-fn is_absent(source: &Source) -> bool {
+pub(super) fn is_absent(source: &Source) -> bool {
     matches!(source, Source::Leaf(Leaf::Const(v)) if v.to_bits() == NO_VALUE.to_bits())
 }
 

@@ -66,6 +66,7 @@ impl<'c> Stamp<'c> {
         self.num_columns_all();
         self.grids();
         self.value_lists();
+        self.point_measures();
         self.spreadsheets();
     }
 
@@ -267,6 +268,62 @@ impl<'c> Stamp<'c> {
                     SymKind::ListOfMath
                 };
                 self.set(s, Def::op(GraphOp::Spec(OpSpec::Sym(kind)), inputs));
+            }
+        }
+    }
+
+    /// The coordinates of the points `c`'s one stamped iteration holds,
+    /// and what is measured of them ([`AggOp::PointsMean`],
+    /// [`AggOp::PointsMeasure`]), each a counted value.
+    fn point_measures(&mut self) {
+        for i in 0..self.instances.len() {
+            let (t, e) = self.instances[i];
+            let c = Comp::Elem(t, e);
+            let measures: Vec<(usize, AggOp)> = self.c.plans.templates[t.index()]
+                .plan(e)
+                .props
+                .iter()
+                .enumerate()
+                .filter_map(|(pi, p)| match p {
+                    Source::Flow(Flow::Aggregate(a)) if a.op.over_points(0).is_some() => {
+                        Some((pi, a.op))
+                    }
+                    _ => None,
+                })
+                .collect();
+            if measures.is_empty() {
+                continue;
+            }
+            let Body::Repeat { template } = self.c.plans.templates[t.index()].row(e).body else {
+                continue;
+            };
+            let missing = self.missing();
+            let mut coords = Vec::new();
+            for item in self.wrapped(template) {
+                let sel = self.component_type(item).default_sel();
+                let xy = sel.and_then(|sel| self.sel_slots(item, sel));
+                coords.extend(xy.into_iter().flatten().map(|x| x.unwrap_or(missing)));
+            }
+            let mut heads: Vec<(crate::program::VecOp, GraphNode)> = Vec::new();
+            for (pi, op) in measures {
+                let Some((spec, k, _)) = op.over_points(coords.len() / 2) else {
+                    continue;
+                };
+                let head = match heads.iter().find(|(s, _)| *s == spec) {
+                    Some(&(_, head)) => head,
+                    None => {
+                        let head = self.op(t, OpSpec::Vec(spec), coords.clone());
+                        heads.push((spec, head));
+                        head
+                    }
+                };
+                let of = match k {
+                    0 => head,
+                    k => self.value(t, Def::VecOut(head, k)),
+                };
+                let s = self.slot(c, pi);
+                self.g.counted.push(s);
+                self.set(s, Def::Alias(of));
             }
         }
     }

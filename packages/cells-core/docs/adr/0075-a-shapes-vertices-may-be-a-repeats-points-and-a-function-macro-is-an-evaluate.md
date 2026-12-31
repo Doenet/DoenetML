@@ -205,3 +205,19 @@ may hold several such shapes: a clone's iterations are keyed by its element
 key (`repeat_node`), no longer by the copy.
 A coordinate of a point written beside the repeat's is saved by its place
 among them (`_vertices3`), where before a moved one was lost on reload.
+
+2026-12-31 (#4852): what is read of such a shape is what a shape of as many
+vertices written out has. Its center (`cx`, `cy`), its `length`, or its
+`perimeter` and `area`, are aggregates over its iterations' points
+(`AggOp::PointsMean`, `AggOp::PointsMeasure`), which the build wires as the
+same `Centroid` and `PolygonMeasures` over the coordinates there are, so a
+change to the center moves every vertex. Its `vertices` read whole is the
+list of their values (`AggOp::Values`), made only where the document reads
+it. An index still names the vertex itself. A shape or a list that takes
+`$pl.vertices` is over that shape's points, as `$pl` was; what extends
+`$pl.vertices[2]`, planned before the shape settles, is aimed at the point of
+that iteration once it does. A vertex is held by its shape's `fixed`, and has
+flags of its own, which what extends it reads. Still an error: `$pl.vertices`
+beside other points, or read as points elsewhere (a line's `through`, a
+best-fit line's `data`). Tested by
+`tests/what_a_shape_over_a_repeat_measures.rs`.

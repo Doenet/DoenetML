@@ -2594,7 +2594,9 @@ impl ComponentType {
         match self.default_prop() {
             Some(_) => self.default_sel(),
             // A collection's list of its items' values, as its table
-            // declares it.
+            // declares it. A shape's is of its vertices, which only their
+            // name reads.
+            None if self.is_graphical() => None,
             None => (0..self.prop_defs().len())
                 .find(|&pi| {
                     matches!(
