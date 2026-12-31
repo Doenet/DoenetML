@@ -550,11 +550,6 @@ expectedFailures:
         reason: "no info: an index past an end that can change is silent"
         fails:
             - 'no info at "$l[$s]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$l[$s]"'
 ```
 
 ### DIAGNOSTICS-1.2: every error shows as an error box
@@ -1590,11 +1585,6 @@ expectedFailures:
         reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
             - 'after step 1 (setBoolean): no info at "<collect from=\"$cc.S\" componentType=\"math\"/>"'
-    cells:
-        ref: "#3075, #5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<collect from=\"$cc.S\" componentType=\"math\"/>"'
 ```
 
 ```yaml case
@@ -2707,14 +2697,13 @@ expectedFailures:
             - 'unexpected warning doenet-w0100 at "$d[2]"'
     cells:
         ref: "#5341, #5180"
-        reason: "an error where a reader can change the math, and no info where a case or a pick decides it"
+        reason: "an error where a reader can change the math, and no info where a pick decides it"
         fails:
             - 'after the load (variant 1): p shows'
             - 'after the load (variant 2): p shows'
             - 'no info at "$a[2]"'
             - 'no info at "$r[1].c[2]"'
             - 'no info at "$z[2]"'
-            - 'no info at "$f.h[2]"'
             - 'no info at "$s.g[2]"'
             - 'unexpected error cells-no-entry at "$a[2]"'
             - 'unexpected error cells-no-entry at "$r[1].c[2]"'
@@ -2862,14 +2851,13 @@ expectedFailures:
             - 'unexpected warning doenet-w0100 at "$c[2]"'
     cells:
         ref: "#5341, #5378, #5180"
-        reason: "an error where the fraction input can change the math, and no diagnostic where a text gives it or a case decides it"
+        reason: "an error where the fraction input can change the math, and no diagnostic where a text gives it"
         fails:
             - 'after the load: p shows'
             - 'after step 1 (setBoolean): p shows'
             - 'no info at "$a[2]"'
             - 'no info at "$b[2]"'
             - 'no error at "$c[2]"'
-            - 'no info at "$f.d[2]"'
             - 'unexpected error cells-no-entry at "$a[2]"'
 ```
 
@@ -2891,14 +2879,6 @@ expectedFailures:
         ref: "#3949"
         reason: "no info at load where a reader could cause it"
         fails:
-            - 'after the load: no info at "$f.d[2]"'
-    cells:
-        ref: "#5180, #5378"
-        reason: "no info at load where a value could cause it: a case decides the math, or it is made from another value"
-        fails:
-            - 'after the load: no info at "$a[2]"'
-            - 'after the load: no info at "$b[2]"'
-            - 'after the load: no info at "$c[2]"'
             - 'after the load: no info at "$f.d[2]"'
 ```
 
@@ -6271,11 +6251,6 @@ expectedFailures:
         fails:
             - 'no info at "$h[1]"'
             - 'unexpected warning doenet-w0104 at "$h[1]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$h[1]"'
 ```
 
 ```yaml case
@@ -7698,11 +7673,6 @@ expectedFailures:
         reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
             - 'after step 1 (setBoolean): no info at "$cc.r[2]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$cc.r[2]"'
 ```
 
 ```yaml case
@@ -7758,11 +7728,6 @@ expectedFailures:
         fails:
             - 'after the load: no info at "$cc[1]"'
             - 'no info at "$e[1]"'
-    cells:
-        ref: "#5180, #5378"
-        reason: "no info"
-        fails:
-            - 'no info at "$cc[1]"'
 ```
 
 ---

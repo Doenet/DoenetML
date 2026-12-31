@@ -183,11 +183,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'after the load: no info at "<point extend=\"$c.selectedValue\"/>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'after the load: no info at "<point extend=\"$c.selectedValue\"/>"'
 ```
 
 ```yaml case
@@ -266,12 +261,6 @@ expectedFailures:
             - 'no info at "<point extend=\"$b.selectedValue\"/>"'
             - 'unexpected error doenet-e0091 at "<point extend=\"$b.selectedValue\"/>"'
             - "after step 1 (choose): shows"
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'after the load: no info at "<point extend=\"$b.selectedValue\"/>"'
-            - 'after step 1 (choose): no info at "<point extend=\"$b.selectedValue\"/>"'
 ```
 
 ```yaml case
@@ -287,11 +276,6 @@ expect:
 expectedFailures:
     js:
         ref: "#3949"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'after the load: no info at "<point extend=\"$a.selectedValue\"/>"'
-    cells:
-        ref: "#5180"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'after the load: no info at "<point extend=\"$a.selectedValue\"/>"'

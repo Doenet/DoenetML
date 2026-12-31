@@ -2506,6 +2506,29 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.ar.report(d);
     }
 
+    /// [`Self::warn_listing`] of the element as an info: what a reader's
+    /// entry decides (DIAGNOSTICS-2.9).
+    pub(crate) fn info_listing(
+        &mut self,
+        code: &'static str,
+        message: &str,
+        args: &[(&'static str, String)],
+        lists: Vec<(&'static str, Vec<String>)>,
+    ) {
+        let node = self.node();
+        if node == NodeId::NONE {
+            return;
+        }
+        let mut d = Diagnostic::info(code, Some(node), message.into());
+        d.args = crate::diagnostics::texts(args.to_vec());
+        d.args.extend(
+            lists
+                .into_iter()
+                .map(|(k, v)| (k, crate::diagnostics::Arg::List(v))),
+        );
+        self.p.ar.report(d);
+    }
+
     /// That the element's content isn't used, its attributes giving all it
     /// would: a warning, or an info where the content reads an input, which
     /// decides how much it would give (VALUES-2.6, DIAGNOSTICS-2.2, #4608).

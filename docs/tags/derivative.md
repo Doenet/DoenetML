@@ -310,12 +310,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<derivative name=\"d1\" variable=\"z\">$f</derivative>"'
             - 'after the load: no warning at "<derivative name=\"d2\" derivVariables=\"x x y\" variables=\"z\">$f</derivative>"'
-    cells:
-        ref: "#4859"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<derivative name=\"d1\" variable=\"z\">$f</derivative>"'
-            - 'after the load: no warning at "<derivative name=\"d2\" derivVariables=\"x x y\" variables=\"z\">$f</derivative>"'
 ```
 
 ```yaml case
@@ -352,11 +346,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "variables=\"$mi\""'
-    cells:
-        ref: "#4859"
-        reason: "no info at the derivative"
-        fails:
-            - 'no info at "<derivative name=\"d\" variables=\"$mi\">$f</derivative>"'
 ```
 
 ```yaml case
@@ -373,14 +362,6 @@ expect:
         - { level: warning, marks: '<derivative copy="$k" variable="b"/>', code: doenet-w0251 }
         - { level: warning, marks: '<derivative extend="$k" VARIABLES="b"/>', code: doenet-w0251 }
         - { level: warning, marks: 'VARIABLES="b"', code: doenet-w0197 }
-expectedFailures:
-    cells:
-        ref: "#4859"
-        reason: "no warning"
-        fails:
-            - 'no warning at "<derivative name=\"d\" variable=\"a\">$f</derivative>"'
-            - 'no warning at "<derivative copy=\"$k\" variable=\"b\"/>"'
-            - 'no warning at "<derivative extend=\"$k\" VARIABLES=\"b\"/>"'
 ```
 
 ```yaml case

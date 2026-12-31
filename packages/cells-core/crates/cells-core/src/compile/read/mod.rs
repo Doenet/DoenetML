@@ -10,6 +10,7 @@
 //! - [`points`]: a point-list attribute's points;
 //! - [`refs`]: reference plans, a name looked up through the template
 //!   scopes and a `$a.b[k].c` path;
+//! - [`entries`]: what a reference with a written index names nothing of;
 //! - [`flat_path`]: a path as the language server writes it, followed
 //!   through the name table for an analysis (ADR 0120, Decision 7);
 //! - [`rebase`]: a record read from another template, through a path;
@@ -24,6 +25,7 @@
 mod answer;
 // markup-text group
 mod doenetml;
+mod entries;
 mod flag_param;
 mod flat_path;
 mod maths;

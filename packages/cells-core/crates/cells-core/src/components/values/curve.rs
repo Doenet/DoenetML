@@ -1515,6 +1515,86 @@ pub(crate) fn formula_binds(attrs: &Attrs) -> Option<Vec<String>> {
     Some(names)
 }
 
+/// A derivative of a function whose own `variables` (or `variable`),
+/// `written`, leave out some of the function's, which are constants in it:
+/// a warning at the derivative that names them, or an info where a value a
+/// reader can change gives one (derivative.variables, #4859). None with
+/// as many or more, for a copy or an extend that writes none of its own,
+/// or where one written is no variable, which is an error.
+fn diagnose_left_out_variables(
+    ctx: &mut PlanCtx<'_, '_>,
+    attrs: &Attrs,
+    nodes: &[crate::dast::NodeId],
+    written: &[Option<Variable>],
+) -> Result<()> {
+    let (name, pieces) = match attrs.variables.is_empty() {
+        true => ("variable", &attrs.variable),
+        false => ("variables", &attrs.variables),
+    };
+    let Some(source) = ctx.written_attr_source(name) else {
+        return Ok(());
+    };
+    let Some(names) = inherited_variables(ctx, nodes)? else {
+        return Ok(());
+    };
+    if written.is_empty()
+        || written.len() >= names.len()
+        || ctx.written_attr_nodes("numInputs").is_some()
+    {
+        return Ok(());
+    }
+    // Each as it is written, or starts as: one given by a reference to
+    // what isn't known here is told of by the reference.
+    let mut given: Vec<String> = Vec::new();
+    for v in written {
+        let Some(v) = v else { return Ok(()) };
+        given.extend(v.name.clone());
+    }
+    for piece in pieces {
+        if let ListPiece::Reference(p) = piece {
+            given.push(match ctx.starts_as(*p) {
+                Some(text) if is_variable_name(text.trim()) => text.trim().to_string(),
+                Some(_) => return Ok(()),
+                None => ctx.ref_shown(*p),
+            });
+        }
+    }
+    let quoted = |names: &[String]| -> Vec<String> {
+        names.iter().map(|name| format!("`{name}`")).collect()
+    };
+    let left_out: Vec<String> = (names.iter())
+        .filter(|name| !given.contains(name))
+        .cloned()
+        .collect();
+    let Some(first) = given.first().filter(|_| !left_out.is_empty()) else {
+        return Ok(());
+    };
+    let suggest = match attrs.derivVariables.is_empty() && attrs.derivVariable.is_empty() {
+        true => "derivVariable",
+        false => "leaveOut",
+    };
+    let attribute = format!("{name}=\"{}\"", source.trim());
+    let (kept, dropped) = (quoted(&given), quoted(&left_out));
+    let message = format!(
+        "`{attribute}` makes this derivative a function of {} alone, dropping {}.",
+        kept.join(" and "),
+        dropped.join(" and ")
+    );
+    let args = [
+        ("attribute", attribute),
+        ("suggest", suggest.to_string()),
+        ("first", first.clone()),
+        ("name", name.to_string()),
+    ];
+    let lists = vec![("kept", kept), ("dropped", dropped)];
+    if ctx.attr_reads_an_input(name) {
+        ctx.info_listing("doenet-w0251", &message, &args, lists);
+    } else {
+        ctx.warn_listing(None, "doenet-w0251", &message, &args, lists);
+    }
+    Ok(())
+}
+
 /// What shows of a function's formula that applies another function, its
 /// `evalExpr`.
 fn unapplied() -> Wire {
@@ -1614,6 +1694,9 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
             }
             _ => false,
         };
+    if !is_function && !inherited {
+        diagnose_left_out_variables(ctx, &attrs, &nodes, &written)?;
+    }
     // A function made of another takes its variables, in their order, where
     // either has several: those it adds come after them, and those it leaves
     // out are constants (function.from-function, #5206).

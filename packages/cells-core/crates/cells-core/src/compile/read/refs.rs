@@ -2854,12 +2854,50 @@ impl<'a> SourceReader<'a> {
                         "'${}' names nothing while what it indexes is shorter, and its length is read from '${length}', which a reader enters: it shows a blank then",
                         written()
                     ),
+                    // What a copy takes at the load has nothing there
+                    // (DIAGNOSTICS-2.6).
+                    _ if self.copied_entry_missing(t, scope, m) => format!(
+                        "'${}' names nothing in the value copied, which is what a reader enters as it is at the start: it shows a blank",
+                        written()
+                    ),
+                    // Past what one of the cases holds there.
+                    _ if self.some_case_is_shorter(t, scope, m) => format!(
+                        "'${}' names nothing while the case shown holds fewer: it shows a blank then",
+                        written()
+                    ),
+                    // A math that is one number, whatever number a reader
+                    // or the variant makes it.
+                    (None, [Step::Elem(x)], false) if self.one_number_given(rt, *x) => format!(
+                        "'${}' names nothing while what it indexes is one number: it shows a blank then",
+                        written()
+                    ),
+                    // As many of a function's extrema as the formula a
+                    // reader enters has.
+                    (None, [Step::Elem(x)], false)
+                        if plan
+                            .prop
+                            .as_ref()
+                            .is_some_and(|p| super::entries::is_extrema(&p.name()))
+                            && self.formula_from_input(rt, *x) =>
+                    {
+                        format!(
+                            "'${}' names nothing while the function has fewer, and its formula is read from what a reader enters: it shows a blank then",
+                            written()
+                        )
+                    }
                     // A conditional with no `<else>`, which may show
                     // nothing (DIAGNOSTICS-2.9, #5180).
-                    (None, [Step::Elem(_), Step::Iface(cid, path)], true)
+                    (None, [Step::Elem(_), Step::Iface(cid, path)], _)
                         if path.is_empty()
                             && self.choice(*cid).reactive
-                            && self.choice(*cid).conditions.iter().all(Option::is_some)
+                            && self.choice(*cid).conditions.iter().all(|c| {
+                                // One written `true` always shows its case.
+                                c.is_some_and(|a| {
+                                    self.attr_text(a).is_none_or(|text| {
+                                        !text.trim().eq_ignore_ascii_case("true")
+                                    })
+                                })
+                            })
                             && self.dast.macro_has_index(m) =>
                     {
                         format!(
@@ -2910,7 +2948,7 @@ impl<'a> SourceReader<'a> {
                     }
                     // An entry of a response a reader enters or submits,
                     // or of the feedbacks shown for it.
-                    (None, [Step::Elem(x)], false)
+                    (None, [Step::Elem(x)] | [Step::Elem(_), Step::Elem(x)], false)
                         if self.dast.macro_has_index(m)
                             && plan.prop.as_ref().is_some_and(|p| {
                                 matches!(
@@ -2924,7 +2962,7 @@ impl<'a> SourceReader<'a> {
                             })
                             && matches!(
                                 self.elem(rt, *x).component_type.tag(),
-                                "answer" | "choice" | "choiceInput" | "award"
+                                "answer" | "choice" | "choiceInput" | "award" | "response"
                             )
                             && plan.entries.first().is_none_or(|e| {
                                 e.index.constant_value().is_none_or(|k| {
@@ -3876,7 +3914,7 @@ impl<'a> SourceReader<'a> {
     /// Whether reference `m` is written in an attribute of an action
     /// (`target`, `triggerWith`).
     /// Whether macro `m` is written in an element's `copy` attribute.
-    fn in_copy_attr(&self, m: NodeId) -> bool {
+    pub(super) fn in_copy_attr(&self, m: NodeId) -> bool {
         let d = self.dast;
         NodeId::below(d.len()).any(|n| {
             d.kind(n) == NodeKind::Element
@@ -4185,6 +4223,11 @@ impl<'a> SourceReader<'a> {
                             Some(ValueKind::Text | ValueKind::Boolean)
                         );
                     return (!one).then(|| d.macro_written(k));
+                }
+                // The iterates of a function, as many as `numIterates`.
+                if d.attr_name(a) == "for" && names.len() == 2 && ty.tag() == "functionIterates" {
+                    let at = self.template_up(t, hops);
+                    return self.length_from_input_within(at, e, &["numIterates"], depth + 1);
                 }
                 let (at, e) = (d.attr_name(a) == "for").then(|| self.for_named(t, x))??;
                 let count = self.count_attrs(self.elem(at, e).component_type)?;

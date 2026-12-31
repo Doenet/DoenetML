@@ -2090,15 +2090,6 @@ expectedFailures:
             - "after the load: renders e: center"
             - 'no info at "<point name=\"Q\" extend=\"$cc.P\"/>"'
             - 'no info at "$cc.P"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$cc.P"'
-            - 'after the load: unexpected info cells-setting-default at "through=\"$cc.P\""'
-            - 'after the load: unexpected info cells-setting-default at "direction=\"$cc.P\""'
-            - 'after step 1 (setBoolean): unexpected info cells-setting-default at "through=\"$cc.P\""'
-            - 'after step 1 (setBoolean): unexpected info cells-setting-default at "direction=\"$cc.P\""'
 ```
 
 ```yaml case
@@ -2338,14 +2329,6 @@ expectedFailures:
             - 'no info at "$f.minimumValues[1]"'
             - 'no info at "<number extend=\"$f.minimumValues[1]\"/>"'
             - 'after step 1 (typeMath): no info at "<point extend=\"$f.minima[1]\"/>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$f.minima[1]"'
-            - 'no info at "$f.minimumValues[1]"'
-            - 'no info at "<number extend=\"$f.minimumValues[1]\"/>"'
-            - 'no info at "<point extend=\"$f.minima[1]\"/>"'
 ```
 
 ```yaml case

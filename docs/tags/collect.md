@@ -918,11 +918,6 @@ expectedFailures:
         reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
             - 'after step 1 (setBoolean): no info at "<collect from=\"$c.g\" componentType=\"point\"/>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<collect from=\"$c.g\" componentType=\"point\"/>"'
 ```
 
 ### collect.extend: an extend of what holds a collect holds a collect of the same source, with its attributes

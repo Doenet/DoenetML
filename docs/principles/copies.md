@@ -986,14 +986,6 @@ steps:
     - { do: typeMath, name: b, value: "((1,2),(3,4))", expect: { showsOf: [{ name: q, shows: "[2]" }, { name: r, shows: "[＿]" }] } }
     - { do: typeMath, name: c, value: "5", expect: { showsOf: [{ name: s, shows: "[＿]" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "[＿]" }, { name: q, shows: "[2]" }, { name: r, shows: "[＿]" }, { name: s, shows: "[＿]" }] } }
-expectedFailures:
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<math copy=\"$m[2]\"/>"'
-            - 'no info at "<math copy=\"$n[2][1]\"/>"'
-            - 'no info at "<math copy=\"$k[2]\"/>"'
 ```
 
 ```yaml case

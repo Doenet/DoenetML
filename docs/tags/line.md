@@ -1874,16 +1874,6 @@ expectedFailures:
             - 'after step 3 (drag): no info at "through=\"$O\""'
             - 'after step 4 (drag): no info at "through=\"$O\""'
             - 'after step 5 (drag): no info at "through=\"$O\""'
-    cells:
-        ref: "#4168"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'after the load: no info at "through=\"$O\""'
-            - 'after step 1 (drag): no info at "through=\"$O\""'
-            - 'after step 2 (drag): no info at "through=\"$O\""'
-            - 'after step 3 (drag): no info at "through=\"$O\""'
-            - 'after step 4 (drag): no info at "through=\"$O\""'
-            - 'after step 5 (drag): no info at "through=\"$O\""'
 ```
 
 ```yaml case

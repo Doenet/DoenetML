@@ -527,8 +527,15 @@ fn made_from_what_is_typed(dast: &Dast, list: &mut Vec<Diagnostic>) {
             && let Some(a) = dast.attr_peek(n, "extend")
             && let [m] = dast.attr_children(a)
             && dast.kind(*m) == NodeKind::Macro
-            && dast.macro_path(*m).len() == 1
             && !dast.macro_has_index(*m)
+            && match dast.macro_path(*m) {
+                [_] => true,
+                // What a choice input has chosen, which starts as nothing.
+                &[_, value] => {
+                    dast.str(n) != "number" && dast.strings.get(value) == "selectedValue"
+                }
+                _ => false,
+            }
         {
             extends.push((n, *m));
         }
@@ -593,6 +600,9 @@ fn made_from_what_is_typed(dast: &Dast, list: &mut Vec<Diagnostic>) {
             continue;
         };
         let source = dast.str(*e);
+        if dast.macro_path(m).len() == 2 && source != "choiceInput" {
+            continue;
+        }
         // A fixed input takes nothing a reader types.
         let fixed = |e: NodeId| {
             dast.attr_peek(e, "fixed").is_some_and(|a| {
@@ -612,6 +622,9 @@ fn made_from_what_is_typed(dast: &Dast, list: &mut Vec<Diagnostic>) {
                         && reaches_text_input(dast, &named, dast.children(*e), 0)) =>
             {
                 "no number"
+            }
+            "point" | "vector" if source == "choiceInput" && dast.macro_path(m).len() == 2 => {
+                "no tuple"
             }
             "point" | "vector" | "angle"
                 if source == "mathInput" && dast.attr_peek(*e, "list").is_none() =>
@@ -685,6 +698,8 @@ fn missing_without_case(dast: &Dast, plans: &Plans, list: &mut Vec<Diagnostic>) 
                             let tag = dast.str(e);
                             tag.ends_with("Input")
                                 || tag == "slider"
+                                // A point's coordinate, which a drag sets.
+                                || (tag == "point" && dast.macro_path(n).len() == 2)
                                 || reads_input(dast, named, dast.children(e), depth + 1)
                         })
                     });
@@ -715,12 +730,81 @@ fn missing_without_case(dast: &Dast, plans: &Plans, list: &mut Vec<Diagnostic>) 
         })
     };
     let mut told: HashSet<NodeId> = list.iter().filter_map(|d| d.node).collect();
-    let in_attr = |m: NodeId| {
-        NodeId::below(dast.len()).any(|n| {
-            dast.kind(n) == NodeKind::Element
-                && dast.attrs(n).any(|a| dast.attr_children(a).contains(&m))
-        })
+    // The attribute a reference is written in, with its element.
+    let attr_of = |m: NodeId| {
+        NodeId::below(dast.len())
+            .filter(|&n| dast.kind(n) == NodeKind::Element)
+            .find_map(|n| {
+                (dast.attrs(n).find(|&a| dast.attr_children(a).contains(&m)))
+                    .map(|a| (n, dast.attr_name(a)))
+            })
     };
+    // A list made from what a case holds, and a collect from it, whose
+    // references are no plans of their own.
+    let mut lists_told: Vec<String> = Vec::new();
+    for n in NodeId::below(dast.len()) {
+        if dast.kind(n) != NodeKind::Element || told.contains(&n) {
+            continue;
+        }
+        let (attr, code) = match dast.str(n) {
+            "collect" => ("from", "doenet-w0072"),
+            "list" if dast.copy_kind(n) == Some(CopyKind::Extend) => ("extend", "doenet-i0055"),
+            _ => continue,
+        };
+        let Some(&[m]) = dast.attr_peek(n, attr).map(|a| dast.attr_children(a)) else {
+            continue;
+        };
+        if dast.kind(m) != NodeKind::Macro || dast.macro_has_index(m) || through_select(m) {
+            continue;
+        }
+        let &[of, held] = dast.macro_path(m) else {
+            continue;
+        };
+        let Some(&[of]) = named.get(dast.strings.get(of)).map(Vec::as_slice) else {
+            continue;
+        };
+        let holds = named
+            .get(dast.strings.get(held))
+            .is_some_and(|els| els.iter().any(|&e| holds_node(dast, of, e)));
+        if dast.str(of) != "conditionalContent" || dast.copy_kind(of).is_some() || !holds {
+            continue;
+        }
+        let conditions: Vec<Option<AttrId>> = std::iter::once(of)
+            .filter(|&n| dast.attr_peek(n, "condition").is_some())
+            .chain(
+                (dast.children(of).iter().copied())
+                    .filter(|&c| dast.kind(c) == NodeKind::Element && dast.str(c) == "case"),
+            )
+            .map(|n| dast.attr_peek(n, "condition"))
+            .collect();
+        if conditions.is_empty()
+            || conditions.iter().any(|c| c.is_none_or(written_true))
+            || !(conditions.iter().flatten())
+                .any(|&a| reads_input(dast, &named, dast.attr_children(a), 0))
+        {
+            continue;
+        }
+        let written = dast.macro_written(m);
+        // The parse reads `$l` of such a list as one more, unnamed and made
+        // from the same: it is told at the list.
+        if dast.attrs(n).count() == 1 && lists_told.contains(&written) {
+            continue;
+        }
+        lists_told.push(written.clone());
+        told.extend([n, m]);
+        list.push(Diagnostic::info(
+            code,
+            Some(n),
+            match code {
+                "doenet-w0072" => format!(
+                    "`${written}` names what a case holds: while no case is shown, this `<collect>` finds no source and gathers nothing."
+                ),
+                _ => format!(
+                    "`${written}` names what a case holds, and the `<conditionalContent>` has no `<else>`: while no case is shown, this `<list>` holds a blank."
+                ),
+            },
+        ));
+    }
     for r in &plans.refs {
         let m = r.node;
         if m.is_none() || dast.kind(m) != NodeKind::Macro || told.contains(&m) {
@@ -755,20 +839,61 @@ fn missing_without_case(dast: &Dast, plans: &Plans, list: &mut Vec<Diagnostic>) 
                 .any(|&a| reads_input(dast, &named, dast.attr_children(a), 0))
             || from_extend
             || through_select(m)
-            || in_attr(m)
         {
             continue;
         }
-        told.insert(m);
         let written = dast.macro_written(m);
+        let at = match attr_of(m) {
+            None => m,
+            // What a tag is made from, at the tag; a copy holds the value
+            // it was made with (COPIES-2.2). One in a case of another
+            // conditional may show whenever that does.
+            Some((n, "extend")) => {
+                let at = plans.templates[def.at.0.index()].row(def.at.1).node;
+                if NodeId::below(dast.len()).any(|c| {
+                    dast.kind(c) == NodeKind::Element
+                        && dast.str(c) == "conditionalContent"
+                        && c != at
+                        && holds_node(dast, c, at)
+                }) {
+                    continue;
+                }
+                n
+            }
+            // What an action does then is the action's, a repeat over none
+            // makes none, and a condition is false.
+            Some((_, "from" | "copy" | "copyWithState" | "bindValueTo" | "for" | "condition")) => {
+                continue;
+            }
+            Some((n, _)) if matches!(dast.str(n), "updateValue" | "callAction" | "triggerSet") => {
+                continue;
+            }
+            Some(_) => m,
+        };
+        if !told.insert(at) {
+            continue;
+        }
+        told.insert(m);
         list.push(Diagnostic::info(
             "doenet-i0055",
-            Some(m),
+            Some(at),
             format!(
                 "`${written}` names what a case holds, and the `<conditionalContent>` has no `<else>`: while no case is shown, it is a blank."
             ),
         ));
     }
+}
+
+/// Whether `inner` is written in `n`, at any depth.
+fn holds_node(dast: &Dast, n: NodeId, inner: NodeId) -> bool {
+    let mut todo = dast.children(n).to_vec();
+    while let Some(k) = todo.pop() {
+        if k == inner {
+            return true;
+        }
+        todo.extend_from_slice(dast.children(k));
+    }
+    false
 }
 
 /// The check's warnings `found` added to `list`, the planners': an index

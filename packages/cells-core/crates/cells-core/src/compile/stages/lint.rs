@@ -101,7 +101,10 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
 /// reader may drag to where they make none, while they are there the
 /// shape blank (DIAGNOSTICS-2.9, #4168): a line's two points at one place
 /// at load, or both held to a grid, which a reader can put at one place;
-/// a circle's three in one line at load; a circle's two beside a radius
+/// or the one it is given at the origin, where its other starts;
+/// a circle's three in one line at load, or two or more held to grids,
+/// whose places can be in a line with where the third starts (#5887); a
+/// circle's two beside a radius
 /// it writes as a number, wherever they start, as a reader drags them too
 /// far apart with no exact coincidence (circle.degenerate). Each is a `<point>` named by a
 /// reference written alone, its coordinates numbers it writes, with no
@@ -218,11 +221,15 @@ fn shapes_a_reader_unmakes(
             ("line", &[(p, gp), (q, gq)]) if p == q || (gp && gq) => {
                 "A reader can drag the two points this `<line>` goes through to one place, where they make no line: while they are there, the line is blank"
             }
-            ("circle", &[([x1, y1], _), ([x2, y2], _), ([x3, y3], _)])
-                if (x2 - x1) * (y3 - y1) == (y2 - y1) * (x3 - x1)
-                    && [x1, y1] != [x2, y2]
-                    && [x1, y1] != [x3, y3]
-                    && [x2, y2] != [x3, y3] =>
+            ("line", &[([0.0, 0.0], _)]) => {
+                "A reader can drag the point this `<line>` goes through, and its other point: while the two are at one place, as they start, the line is blank"
+            }
+            ("circle", &[([x1, y1], g1), ([x2, y2], g2), ([x3, y3], g3)])
+                if [g1, g2, g3].iter().filter(|&&g| g).count() > 1
+                    || (x2 - x1) * (y3 - y1) == (y2 - y1) * (x3 - x1)
+                        && [x1, y1] != [x2, y2]
+                        && [x1, y1] != [x3, y3]
+                        && [x2, y2] != [x3, y3] =>
             {
                 "A reader can drag the three points this `<circle>` goes through into one line, where no circle goes through them: while they are in one line, the circle is blank"
             }

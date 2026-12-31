@@ -95,6 +95,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         if ctx.attr_ref_written(name).is_some_and(|r| r.contains('[')) {
             continue;
         }
+        // What a case holds is no value a reader enters: that it may show
+        // none is told at the reference (VALUES-1.2).
+        if !ctx.position_reads_an_input(Some(name)) {
+            continue;
+        }
         ctx.info_if_reader_decides(
             name,
             crate::diagnostics::Meanwhile::Blank,

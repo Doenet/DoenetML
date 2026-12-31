@@ -4926,12 +4926,6 @@ expectedFailures:
         fails:
             - 'no info at "$paras[2].text"'
             - 'no info at "$atoms[2].symbol"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$paras[2].text"'
-            - 'no info at "$atoms[2].symbol"'
 ```
 
 ```yaml case
@@ -4967,12 +4961,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "an info comes and goes with the value, instead of being there from the load"
-        fails:
-            - 'no info at "<list name=\"l\" extend=\"$cc.r\"/>"'
-            - 'no info at "<list name=\"l2\" extend=\"$cc2.z\"/>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "<list name=\"l\" extend=\"$cc.r\"/>"'
             - 'no info at "<list name=\"l2\" extend=\"$cc2.z\"/>"'

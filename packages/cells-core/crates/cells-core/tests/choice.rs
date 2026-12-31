@@ -2998,12 +2998,13 @@ fn a_collect_from_a_container_in_a_case_follows_the_case() {
 <p name="p"><collect from="$c.g" componentType="point" name="k"/> $k.numItems</p>"#,
     )
     .unwrap();
-    // Only the accessibility notes on the input and the graph.
+    // Beside the accessibility notes on the input and the graph, that it
+    // finds no source while the case isn't shown.
     let said = doc.diagnostics();
-    assert!(
-        said.iter().all(|d| d.code.starts_with("doenet-a")),
-        "{said:?}"
-    );
+    let codes: Vec<_> = (said.iter().map(|d| d.code))
+        .filter(|code| !code.starts_with("doenet-a"))
+        .collect();
+    assert_eq!(codes, ["doenet-w0072"], "{said:?}");
     assert_eq!(text(&doc, "p").trim(), "0");
     for _ in 0..2 {
         set(&mut doc, "bi", "value", 1.0);
@@ -3332,7 +3333,8 @@ fn a_list_of_components_named_in_a_case_is_one_blank_while_none_shows() {
 <list name="l" extend="$cc.r"/><p name="p">$l.numItems: $l</p>"#,
     )
     .unwrap();
-    assert!(doc.diagnostics().iter().all(|d| d.code != "doenet-i0055"));
+    let told = |d: &&cells_core::Diagnostic| d.code == "doenet-i0055";
+    assert_eq!(doc.diagnostics().iter().filter(told).count(), 1);
     assert_eq!(text(&doc, "p"), "1: ＿");
     set(&mut doc, "b", "value", 1.0);
     assert_eq!(text(&doc, "p"), r"2: \text{H}, \text{He}");

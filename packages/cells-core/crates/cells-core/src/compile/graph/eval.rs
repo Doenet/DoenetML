@@ -988,6 +988,7 @@ fn warn_value_indexes(g: &TemplateGraph, k: &mut Constants<'_, '_>, c: CompiledR
         if !k.is_constant(index) {
             continue;
         }
+        info_index_of_some_variants(k, c, index, n, live, p);
         let count = match live {
             None => n as f64,
             Some(live) if k.is_constant(live) => match k.range(live).as_point() {
@@ -1014,6 +1015,60 @@ fn warn_value_indexes(g: &TemplateGraph, k: &mut Constants<'_, '_>, c: CompiledR
         let mut w = Diagnostic::warning(error.code(), Some(node), error.to_string());
         w.args = crate::compile::diagnostics::texts(error.args());
         k.warnings.push(w);
+    }
+}
+
+/// An info at reference `p`, whose index is a value the variant draws,
+/// where some variants draw one past the end of a list of `n` entries, the
+/// same in every one (DIAGNOSTICS-1.1, DIAGNOSTICS-2.2, #5180).
+fn info_index_of_some_variants(
+    k: &mut Constants<'_, '_>,
+    c: CompiledRef<'_>,
+    index: GraphNode,
+    n: usize,
+    live: Option<GraphNode>,
+    p: RefId,
+) {
+    let node = c.plans.refs[p.index()].node;
+    if live.is_some() || node.is_none() || !c.dast.is_macro(node) {
+        return;
+    }
+    let Range::Span(least, most) = k.range(index) else {
+        return;
+    };
+    if least >= most || most <= n as f64 || least > n as f64 {
+        return;
+    }
+    // One that differs by the iteration it is read in is past the end in
+    // that iteration, whatever the variant (VALUES-1.2).
+    let g = k.g;
+    let (mut seen, mut todo) = (vec![index], vec![index]);
+    while let Some(at) = todo.pop() {
+        if matches!(g.scope_leaves.get(&at), Some(ScopeLeaf::IterIndex(_))) {
+            return;
+        }
+        let read: &[GraphNode] = match &g.defs[at.index()] {
+            Def::Alias(of) | Def::VecOut(of, _) => std::slice::from_ref(of),
+            Def::Op(op) => op.inputs(),
+            _ => &[],
+        };
+        for &of in read {
+            if !seen.contains(&of) {
+                seen.push(of);
+                todo.push(of);
+            }
+        }
+    }
+    let written = c.dast.macro_written(node);
+    let info = Diagnostic::info(
+        "doenet-i0054",
+        Some(node),
+        format!(
+            "'${written}' names nothing in the variants whose index is more than {n}: it shows a blank there"
+        ),
+    );
+    if !k.warnings.contains(&info) {
+        k.warnings.push(info);
     }
 }
 

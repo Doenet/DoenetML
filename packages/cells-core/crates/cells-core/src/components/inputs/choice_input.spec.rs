@@ -312,6 +312,7 @@ spec! {
                   <point name="P" extend="$ci.selectedValue"/>
                   <choiceInput name="w"><label>w</label><choice> <math>x</math> </choice><choice><math>y</math></choice></choiceInput>
                   <text name="t">$w</text>"#;
+        diagnostics ["doenet-i0053"]
         request { "m.expr" = "2z" }
         expect { "ci.selectedIndex" = 3, "n.expr" = "z + z", "m.expr" = "z + z" }
         request { "n.expr" = "x" }
