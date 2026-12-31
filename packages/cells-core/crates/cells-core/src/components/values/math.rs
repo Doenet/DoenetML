@@ -424,9 +424,24 @@ fn written_simplify(attrs: &Attrs) -> Option<&str> {
     }
 }
 
-/// A math's `expand` as written, false where a reference gives it.
-fn written_expand(attrs: &Attrs) -> bool {
-    matches!(&attrs.expand, Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v)) if *v != 0.0 && !v.is_nan())
+/// A `true` or `false` setting (`expand`) as written, false where a
+/// reference gives it.
+pub(crate) fn written_flag(flag: &Source) -> bool {
+    matches!(flag, Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v)) if *v != 0.0 && !v.is_nan())
+}
+
+/// A `true` or `false` setting that a reference gives, none where it is
+/// written, or names a value of another type, which is an error at it, read
+/// as not written.
+pub(crate) fn live_flag(ctx: &PlanCtx<'_, '_>, flag: &Source) -> Option<Source> {
+    match flag {
+        Source::Flow(Flow::Alias(Arg::Ref(p, _)))
+            if matches!(ctx.ref_kind(*p), Some(ValueKind::Boolean) | None) =>
+        {
+            Some(flag.clone())
+        }
+        _ => None,
+    }
 }
 
 /// What a math does to its expression, from its `expand` and `simplify`.
@@ -831,16 +846,8 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &MathKind) -> Result<ElemWiring> {
     // typeset as if it were not written (math.render-mode,
     // DIAGNOSTICS-2.8).
     let attrs = Attrs::of(ctx.record());
-    let expand = written_expand(&attrs);
-    // One of another type is an error at it, read as not written.
-    let live_expand = match &attrs.expand {
-        Source::Flow(Flow::Alias(Arg::Ref(p, _)))
-            if matches!(ctx.ref_kind(*p), Some(ValueKind::Boolean) | None) =>
-        {
-            Some(attrs.expand.clone())
-        }
-        _ => None,
-    };
+    let expand = written_flag(&attrs.expand);
+    let live_expand = live_flag(ctx, &attrs.expand);
     if let Some(OrRef::Ref(p)) = attrs.renderMode {
         told_word(ctx, "renderMode", p, &["inline", "display"]);
     }
@@ -1032,7 +1039,9 @@ fn one_expression(
         Some(crate::program::Simplify::Full)
     );
     let mut wiring = match &attrs.assumptions {
-        Some(nodes) if full => assuming(ctx, ty, id, nodes, written_expand(attrs), shapes, n)?,
+        Some(nodes) if full => {
+            assuming(ctx, ty, id, nodes, written_flag(&attrs.expand), shapes, n)?
+        }
         _ => wiring_of_entries(ty, id, post.with_shapes(shapes.0, shapes.1), n),
     };
     // Text alone that is no number as written (`2+3`, ADR 0043),

@@ -173,7 +173,7 @@ component! {
         variable: Entries,
         symbolic: Bool(true),
         simplify: TextOrRef,
-        expand: On,
+        expand: Flag(false),
         numInputs: Literal(NO_VALUE),
         numOutputs: Literal(NO_VALUE),
         domain: Math,
@@ -671,25 +671,39 @@ fn substitute_post(attrs: &Attrs) -> f64 {
         Some(OrRef::Literal(text)) => Some(text.as_str()),
         _ => None,
     };
-    post_code(written, attrs.expand, true)
+    post_code(written, super::math::written_flag(&attrs.expand), true)
 }
 
-/// [`substitute_post`], as the reference `simplify` is written as says as
-/// the document runs (#5710).
+/// [`substitute_post`], where a reference gives `simplify` or `expand`: as
+/// it says as the document runs (#5710, #3010).
 fn live_substitute_post(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
     attrs: &Attrs,
 ) -> Option<Wire> {
-    let Some(OrRef::Ref(p)) = attrs.simplify else {
-        return None;
+    let expand = super::math::written_flag(&attrs.expand);
+    let on = super::math::live_flag(ctx, &attrs.expand);
+    let code = match attrs.simplify {
+        Some(OrRef::Ref(p)) => {
+            let words = crate::components::derived::FUNCTION_SIMPLIFY;
+            let level = super::math::word_of(ctx, wiring, "simplify", p, words);
+            let level = wiring.hidden(level);
+            let code = OpSpec::Sym(SymKind::SubstitutePostOf { expand });
+            Source::computed(code, vec![level])
+        }
+        _ if on.is_some() => Source::constant(substitute_post(attrs)),
+        _ => return None,
     };
-    let words = crate::components::derived::FUNCTION_SIMPLIFY;
-    let level = super::math::word_of(ctx, wiring, "simplify", p, words);
-    let level = wiring.hidden(level);
-    let expand = attrs.expand;
-    let code = OpSpec::Sym(SymKind::SubstitutePostOf { expand });
-    Some(Wire::computed(code, vec![level]))
+    let Some(on) = on else {
+        return Some(code.into());
+    };
+    // The code with `expand` is the one without it and its bit.
+    let code = wiring.hidden(code);
+    let on = wiring.hidden(on);
+    let expanding = wiring.hidden(Source::computed_k(OpSpec::Add, code, 2.0));
+    let pick = wiring.hidden(Source::computed_k(OpSpec::Add, on, 1.0));
+    let choose = OpSpec::Vec(VecOp::Choose { n: 2 });
+    Some(Wire::computed(choose, vec![pick, code, expanding]))
 }
 
 /// The code of what is done to an expression after substituting
