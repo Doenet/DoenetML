@@ -1640,7 +1640,12 @@ fn an_entry_of_a_list_field_is_the_responses_entry() {
         <p name="p">$a.submittedResponses.mi | $a.submittedResponse[2] | $a.submittedResponses.mi[2] | $a.currentResponses.mi[1]</p>"#,
     )
     .unwrap();
-    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    // An entry of what a reader enters, blank until then (#5180).
+    assert!(
+        (doc.diagnostics().iter()).all(|d| d.code == "doenet-i0054"),
+        "{:?}",
+        doc.diagnostics()
+    );
     let p = doc.resolve_path("p").unwrap();
     assert_eq!(doc.rendered_text(p), "＿ | ＿ | ＿ | ＿");
     let mi = doc.resolve_path("mi").unwrap();
