@@ -280,6 +280,10 @@ impl<'c> Builder<'c> {
                     Resolved::Iter(..) => return Err(Error::NotIndexable(display(self))),
                     Resolved::Chosen { .. } => unreachable!("walked above"),
                 };
+                if self.gathering && matches!(step, Step::Item(..)) && self.pointlists.contains(&c)
+                {
+                    self.expand_pointlist_once(c)?;
+                }
                 // A written index of an iteration or of a list's points
                 // reads its one entry: collecting all of each of a
                 // repeat's iterations made a rebuild quadratic (#3576).
@@ -319,6 +323,16 @@ impl<'c> Builder<'c> {
                             .collect()
                     }
                     Step::Item(Collection::Gathered, _) => {
+                        // One gathered from what another gathers, before it.
+                        if self.gathering
+                            && !self.collected.contains_key(&c)
+                            && self.collects.contains(&c)
+                        {
+                            self.expand_collect_once(c)?;
+                            if !self.collected.contains_key(&c) {
+                                return Ok(Resolved::Missing);
+                            }
+                        }
                         let Some(items) = self.collected.get(&c) else {
                             return Err(Error::NotIndexable(display(self)));
                         };
@@ -376,9 +390,85 @@ impl<'c> Builder<'c> {
         })
     }
 
+    /// Whether each of the first `n` entries of a list is within its live
+    /// length, `live`: a slot that holds 1 while it is.
+    fn entries_within(&mut self, live: Option<SlotId>, n: usize, scope: ScopeId) -> Vec<SlotId> {
+        let one = self.const_slot(1.0);
+        (1..=n)
+            .map(|k| match live {
+                None => one,
+                Some(live) => {
+                    let k = self.const_slot(k as f64);
+                    let over = self.op_slot(OpSpec::Lt, &[live, k], scope);
+                    self.op_slot(OpSpec::Add, &[over, one], scope)
+                }
+            })
+            .collect()
+    }
+
+    /// Whether what plan `p`, an indexed reference read from `scope`, names
+    /// exists, as the template graph asks it (`Stamp::present`).
+    pub(in crate::build) fn present(&mut self, p: RefId, scope: ScopeId) -> Result<Present> {
+        let (target, prop) = self.resolve(p, scope)?;
+        let mut all = vec![self.present_at(&target, scope)];
+        let entries = !self.compiled.plans.refs[p.index()].entries.is_empty();
+        if entries && all[0] != Present::Never {
+            self.watched_live = match target {
+                Resolved::Comp(c) => self.live_slot(c),
+                _ => None,
+            };
+            self.entry_watch = Some(Vec::new());
+            let walked = self.value_targets(target, prop, p, None, scope);
+            all.extend(self.entry_watch.take().unwrap_or_default());
+            self.watched_live = None;
+            walked?;
+        }
+        let mut found = Present::Always;
+        for one in all {
+            found = match (found, one) {
+                (Present::Never, _) | (_, Present::Never) => Present::Never,
+                (Present::Always, x) | (x, Present::Always) => x,
+                (Present::When(a), Present::When(b)) => {
+                    Present::When(self.op_slot(OpSpec::Mul, &[a, b], scope))
+                }
+            };
+        }
+        Ok(found)
+    }
+
+    /// Whether `target`, where a walk arrived, is anything.
+    fn present_at(&mut self, target: &Resolved, scope: ScopeId) -> Present {
+        let (index, items) = match target {
+            Resolved::Missing => return Present::Never,
+            Resolved::Comp(_) | Resolved::Iter(..) => return Present::Always,
+            Resolved::Chosen { index, items } => (*index, items),
+        };
+        if items.is_empty() {
+            return Present::Never;
+        }
+        let slots: Vec<SlotId> = items
+            .iter()
+            .map(|item| match self.present_at(item, scope) {
+                Present::Never => self.missing_slot(),
+                Present::Always => self.const_slot(1.0),
+                Present::When(s) => s,
+            })
+            .collect();
+        Present::When(self.choose_over(index, &slots, false, scope))
+    }
+
     /// Of `c`, a list with a live length, the choice between its entry `k`
     /// and nothing: 1 while `k` is within the length, else 2.
     fn live_gate(&mut self, c: CompIdx, k: i64, scope: ScopeId) -> Option<SlotId> {
+        let live = self.live_slot(c)?;
+        let k = self.const_slot(k as f64);
+        let over = self.op_slot(OpSpec::Lt, &[live, k], scope);
+        let one = self.const_slot(1.0);
+        Some(self.op_slot(OpSpec::Add, &[over, one], scope))
+    }
+
+    /// The live length of list `c`, where a value gives it.
+    fn live_slot(&self, c: CompIdx) -> Option<SlotId> {
         let ty = self.components.component_type[c.index()];
         let pi = ty.live_len()?;
         if pi >= self.slots().n_public(c) {
@@ -397,11 +487,7 @@ impl<'c> Builder<'c> {
         {
             return None;
         }
-        let live = self.slot(c, pi);
-        let k = self.const_slot(k as f64);
-        let over = self.op_slot(OpSpec::Lt, &[live, k], scope);
-        let one = self.const_slot(1.0);
-        Some(self.op_slot(OpSpec::Add, &[over, one], scope))
+        Some(self.slot(c, pi))
     }
 
     /// `s`, what entry `k` of `c` gives, while `k` is within `c`'s live
@@ -1324,6 +1410,15 @@ impl<'c> Builder<'c> {
         let n = slots.len() / width;
         if entry.index.is_dynamic() {
             let index = self.dynamic_index(&entry.index, scope)?;
+            if self.entry_watch.is_some() {
+                let live = self.watched_live.take();
+                let within = self.entries_within(live, n, scope);
+                let here = match within.is_empty() {
+                    true => Present::Never,
+                    false => Present::When(self.choose_over(index, &within, false, scope)),
+                };
+                self.entry_watch.as_mut().expect("watched").push(here);
+            }
             let mut out = Vec::with_capacity(width);
             for j in 0..width {
                 let column: Vec<SlotId> = (0..n).map(|k| slots[k * width + j]).collect();
@@ -1335,6 +1430,18 @@ impl<'c> Builder<'c> {
             return Ok(out);
         }
         let k = self.index_value(&entry.index, scope);
+        if self.entry_watch.is_some() {
+            let live = self.watched_live.take();
+            let here = match (in_range(n, k), live) {
+                (None, _) => Present::Never,
+                (Some(_), None) => Present::Always,
+                (Some(i), Some(_)) => {
+                    let within = self.entries_within(live, i + 1, scope);
+                    Present::When(within[i])
+                }
+            };
+            self.entry_watch.as_mut().expect("watched").push(here);
+        }
         Ok(match in_range(n, k) {
             Some(i) => slots[i * width..(i + 1) * width].to_vec(),
             None => vec![self.missing_slot(); width],

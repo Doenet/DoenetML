@@ -508,8 +508,11 @@ impl Plans {
     }
 
     /// Whether any template is a repeat body, or a collect may gather from
-    /// a case (#3848) or has a `maxNumber` that can change (#3832): without either the structure never changes, the schedule's own check is complete, and no later
-    /// build stamps the compile.
+    /// a case (#3848), has a `maxNumber` that can change (#3832) or may
+    /// gather what an index from a value names, or a list as long as a
+    /// value says (#5039): without any the structure never changes, the
+    /// schedule's own check is complete, and no later build stamps the
+    /// compile.
     pub(crate) fn has_repeats(&self) -> bool {
         let any = |is: fn(&Body) -> bool| {
             self.templates
@@ -517,8 +520,19 @@ impl Plans {
                 .any(|t| t.elems.iter().any(|e| is(&e.body)))
         };
         any(|b| matches!(b, Body::Repeat { .. }))
-            || self.choices.iter().any(|c| c.reactive) && any(|b| matches!(b, Body::Collect { .. }))
+            || any(|b| matches!(b, Body::Collect { .. }))
+                && (self.choices.iter().any(|c| c.reactive)
+                    || self.refs.iter().any(RefPlan::indexed_by_a_value)
+                    || self.has_live_lengths())
             || self.collects_by_live_max()
+    }
+
+    /// Whether a value gives how many entries some list has.
+    fn has_live_lengths(&self) -> bool {
+        (0..self.templates.len()).any(|t| {
+            ElemId::below(self.templates[t].elems.len())
+                .any(|e| self.live_length_varies(TemplateId::from_index(t), e))
+        })
     }
 
     /// Whether a collect's `maxNumber` is a value that can change, which

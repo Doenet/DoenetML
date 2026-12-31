@@ -6,7 +6,7 @@
 //! becomes a cell of its own, shared by the elements held alike.
 //! Each makes the definitions of the nodes it makes.
 
-use super::walk::At;
+use super::walk::{At, Present};
 use super::*;
 use crate::components::{ArgFrom, MADE_POINT, PropFrom};
 use crate::error::Error;
@@ -904,6 +904,9 @@ impl<'c> Stamp<'c> {
         let n = self.n_public(c);
         let m = self.make(self.component_type(c), t, n, MadeKind::Alias);
         self.copy_shape(Comp::Made(m), c);
+        if matches!(c, Comp::Made(of) if self.math_refs.contains(&of)) {
+            self.math_refs.insert(m);
+        }
 
         for pi in 0..n {
             let (s, target) = (self.slot(Comp::Made(m), pi), self.slot(c, pi));
@@ -974,6 +977,8 @@ impl<'c> Stamp<'c> {
         let held = self.slot(row, scalar);
         let m = Comp::Made(self.make(ty, t, ty.prop_defs().len(), MadeKind::Alias));
         let own_expr = self.slot(m, expr);
+        // A coordinate that is no number is its math.
+        let symbolic = matches!(row, Comp::Made(of) if self.math_refs.contains(&of));
         let missing = self.missing();
         let hide = self.row_of.get(&row).copied().and_then(|(list, k)| {
             let at = self.shape(list).row_own_hide_slot(self.n_public(list), k)?;
@@ -992,7 +997,7 @@ impl<'c> Stamp<'c> {
                     _ => of(
                         SymKind::NumberAsMath {
                             writes: false,
-                            symbolic: false,
+                            symbolic,
                         },
                         held,
                     ),
@@ -1028,6 +1033,80 @@ impl<'c> Stamp<'c> {
         m
     }
 
+    /// [`Self::expand_collect`], unless it has begun: in its turn, or
+    /// before it, where another gathers through one of its items.
+    pub(super) fn expand_collect_once(&mut self, t: TemplateId, e: ElemId) {
+        if !self.collects_begun.insert((t, e)) {
+            return;
+        }
+        let (context, walking) = (self.context, self.walking);
+        self.context = self.c.plans.templates[t.index()].row(e).node;
+        self.expand_collect(t, e);
+        (self.context, self.walking) = (context, walking);
+    }
+
+    /// [`Self::expand_point_list`], unless it is expanded: in its turn, or
+    /// before it, where a collect gathers one of its points.
+    pub(super) fn expand_point_list_once(&mut self, t: TemplateId, e: ElemId) {
+        if !self.points_expanded.insert((t, e)) {
+            return;
+        }
+        let (context, walking) = (self.context, self.walking);
+        self.context = self.c.plans.templates[t.index()].row(e).node;
+        self.expand_point_list(t, e);
+        (self.context, self.walking) = (context, walking);
+    }
+
+    /// Place made component `m`, which a collect reached, where it is an
+    /// indexed `$ref` child still to be placed, after what it names holds;
+    /// its reference and the template it is in, for one that is indexed.
+    fn place_indexed(&mut self, m: u32) -> Option<(RefId, TemplateId)> {
+        if let Some((t, id)) = self.indexed.remove(&m) {
+            let RefChildPlan::Ref(p) =
+                self.c.plans.templates[t.index()].tables.ref_child_plans[id.index()]
+            else {
+                return None;
+            };
+            if self.waits_for_collects(t, id) {
+                self.indexed.insert(m, (t, id));
+                return None;
+            }
+            let (context, walking) = (self.context, self.walking);
+            let (at, _, _) = self.resolve(p, t);
+            self.place_held(&at);
+            self.place(t, id);
+            (self.context, self.walking) = (context, walking);
+            self.indexed_placed.insert(m, (p, t));
+        }
+        self.indexed_placed.get(&m).copied()
+    }
+
+    /// Whether made component `m` is an indexed `$ref` child.
+    fn is_indexed(&self, m: u32) -> bool {
+        self.indexed.contains_key(&m) || self.indexed_placed.contains_key(&m)
+    }
+
+    /// Place the indexed `$ref` children under what a walk arrived at.
+    fn place_held(&mut self, at: &At) {
+        let mut todo = match at {
+            At::Missing => return,
+            At::Comp(c) => vec![*c],
+            At::Iter(s) => self.root_children(*s),
+            At::Chosen { items, .. } => {
+                for item in items {
+                    self.place_held(item);
+                }
+                return;
+            }
+        };
+        while let Some(c) = todo.pop() {
+            if let Comp::Made(m) = c {
+                self.place_indexed(m);
+            }
+            todo.extend(self.children(c));
+        }
+    }
+
     /// Expand collect `e` of template `t`: its children are
     /// copies of the components of its type under what it gathers from,
     /// and its count reads the counts of the repeats whose iterations
@@ -1045,9 +1124,11 @@ impl<'c> Stamp<'c> {
         let mut found = Vec::new();
         // The cases what it gathers sits in, by whether each is shown.
         let mut gates: Vec<GraphNode> = Vec::new();
+        // The counts of what an indexed reference it gathers indexes.
+        let mut counts: Vec<GraphNode> = Vec::new();
         match at {
             At::Comp(root) => {
-                self.descendants(root, component_type, &mut found, &mut gates);
+                self.descendants(root, component_type, &mut found, &mut gates, &mut counts);
                 // A container named in a case (`$cc.g`) is gathered from
                 // while the case is shown.
                 if !found.is_empty()
@@ -1059,10 +1140,12 @@ impl<'c> Stamp<'c> {
             }
             At::Iter(s) => {
                 for root in self.root_children(s) {
-                    if self.component_type(root).gathered_by(component_type) {
-                        found.push(root);
+                    let (out, gates) = (&mut found, &mut gates);
+                    let indexed = matches!(root, Comp::Made(m) if self.is_indexed(m));
+                    if indexed || self.collected_as(root).gathered_by(component_type) {
+                        self.descend(root, component_type, out, gates, &mut counts);
                     } else {
-                        self.descendants(root, component_type, &mut found, &mut gates);
+                        self.descendants(root, component_type, out, gates, &mut counts);
                     }
                 }
             }
@@ -1082,6 +1165,7 @@ impl<'c> Stamp<'c> {
         // stand-in for every iteration keeps all, so every build's are among
         // them.
         if gates.is_empty()
+            && counts.is_empty()
             && found
                 .iter()
                 .all(|&f| self.enclosing_repeats(self.template_of(f)).is_empty())
@@ -1089,13 +1173,13 @@ impl<'c> Stamp<'c> {
             let ty = tpl.row(e).component_type;
             found.truncate(ty.gathered(&tpl.plan(e).props, found.len()));
         }
-        self.check_gathered_count(t, e, &found, !gates.is_empty());
+        let varies = !gates.is_empty() || !counts.is_empty();
+        self.check_gathered_count(t, e, &found, varies);
         let copies: Vec<Comp> = found
             .iter()
             .map(|&f| {
-                match self.component_type(f) == component_type
-                    || self.component_type(f).built_on(component_type)
-                {
+                let ty = self.collected_as(f);
+                match ty == component_type || ty.built_on(component_type) {
                     true => {
                         let copy = self.copy_of(f, t);
                         // One of a list has rows of its own over its entries.
@@ -1143,7 +1227,8 @@ impl<'c> Stamp<'c> {
         self.elem_children.insert((t, e), copies.clone());
         // The count slots of the repeats whose iterations hold what it
         // gathered, innermost first, each once, after the cases that do.
-        let mut counts: Vec<GraphNode> = gates.clone();
+        let by_index = !counts.is_empty();
+        counts.splice(0..0, gates.iter().copied());
         for &f in &found {
             for (rt, re) in self.enclosing_repeats(self.template_of(f)) {
                 let ty = self.c.plans.templates[rt.index()].row(re).component_type;
@@ -1178,7 +1263,7 @@ impl<'c> Stamp<'c> {
         let count = self.g.port(t, e, count);
         let def = if follows {
             self.g.counted.push(count);
-            if gates.is_empty() {
+            if gates.is_empty() && !by_index {
                 let from = found.iter().map(|&f| self.template_of(f)).collect();
                 self.g.gathered.push((count, (t, e), from));
             }
@@ -1244,6 +1329,66 @@ impl<'c> Stamp<'c> {
         }
     }
 
+    /// The type a collect takes `k` for: its own, but a math for a
+    /// reference to one that is held as a number.
+    fn collected_as(&self, k: Comp) -> ComponentType {
+        let ty = self.component_type(k);
+        match k {
+            Comp::Made(m) if ty == Role::Value.ty() && self.math_refs.contains(&m) => {
+                Role::MathValue.ty()
+            }
+            _ => ty,
+        }
+    }
+
+    /// `k` where it is of `component_type`, else its descendants that are
+    /// ([`Self::descendants`]). An indexed reference (`$l[$i]`) is placed
+    /// first, and gathered while what it names exists (#5039).
+    fn descend(
+        &mut self,
+        k: Comp,
+        component_type: ComponentType,
+        out: &mut Vec<Comp>,
+        gates: &mut Vec<GraphNode>,
+        counts: &mut Vec<GraphNode>,
+    ) {
+        let indexed = match k {
+            Comp::Made(m) => self.place_indexed(m),
+            Comp::Elem(..) => None,
+        };
+        let before = out.len();
+        let ty = self.collected_as(k);
+        if ty.gathered_by(component_type) {
+            out.push(k);
+        } else if ty.collected_through() {
+            self.descendants(k, component_type, out, gates, counts);
+            if out.len() > before
+                && let Some(active) = ty.gate_prop()
+            {
+                let active = self.slot(k, active);
+                if !gates.contains(&active) {
+                    gates.push(active);
+                }
+            }
+        }
+        if out.len() > before
+            && let Some((p, t)) = indexed
+        {
+            let (present, of) = self.present(p, t);
+            match present {
+                Present::Never => out.truncate(before),
+                Present::Always => {}
+                Present::When(node) if gates.contains(&node) => {}
+                Present::When(node) => gates.push(node),
+            }
+            for count in of {
+                if !counts.contains(&count) {
+                    counts.push(count);
+                }
+            }
+        }
+    }
+
     /// The descendants of `c` of `component_type`, in document order, not
     /// entering a match; and the cases one of them sits in, by the port that
     /// says whether each is shown, and the lists whose length a value gives,
@@ -1254,25 +1399,16 @@ impl<'c> Stamp<'c> {
         component_type: ComponentType,
         out: &mut Vec<Comp>,
         gates: &mut Vec<GraphNode>,
+        counts: &mut Vec<GraphNode>,
     ) {
         let first = out.len();
         let paragraphs = self.writes_paragraphs(c, component_type);
         for k in self.children(c) {
-            let ty = self.component_type(k);
-            if paragraphs || ty.gathered_by(component_type) {
+            if paragraphs {
                 out.push(k);
-            } else if ty.collected_through() {
-                let before = out.len();
-                self.descendants(k, component_type, out, gates);
-                if out.len() > before
-                    && let Some(active) = ty.gate_prop()
-                {
-                    let active = self.slot(k, active);
-                    if !gates.contains(&active) {
-                        gates.push(active);
-                    }
-                }
+                continue;
             }
+            self.descend(k, component_type, out, gates, counts);
         }
         // A list whose length a value gives has a row for each entry it
         // might have: a build gathers those it has.

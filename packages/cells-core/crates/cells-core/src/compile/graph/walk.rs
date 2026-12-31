@@ -24,6 +24,18 @@ pub(super) enum At {
     },
 }
 
+/// Whether what an indexed reference names exists, as a collect that
+/// gathers the reference asks (#5039).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(in crate::compile) enum Present {
+    /// It never does: an index past the end.
+    Never,
+    /// It does in every build that finds it.
+    Always,
+    /// While this node holds 1.
+    When(GraphNode),
+}
+
 /// The nodes a reference names, with the label of a read of them.
 type Named = (Vec<Option<GraphNode>>, Label);
 
@@ -77,6 +89,11 @@ impl<'c> Stamp<'c> {
     /// from template `t`: a condition of its need, or for a cell index, no
     /// proof it is stable.
     fn needs_index(&mut self, count: Count, ip: &IndexPlan, t: TemplateId) {
+        if let (Some(counts), Count::Node(count)) = (&mut self.index_counts, &count)
+            && !counts.contains(count)
+        {
+            counts.push(*count);
+        }
         if ip.is_dynamic() {
             self.walk_need.1 = true;
         } else {
@@ -239,6 +256,17 @@ impl<'c> Stamp<'c> {
                         return self.pick(c, to_iface, label, push);
                     }
                     Step::Item(Collection::Gathered, ip) => {
+                        // One gathered from what another gathers, before it.
+                        if self.gathering
+                            && let Comp::Elem(ct, ce) = c
+                            && !self.collected.contains_key(&(ct, ce))
+                            && self.collects.contains(&(ct, ce))
+                        {
+                            self.expand_collect_once(ct, ce);
+                            if !self.collected.contains_key(&(ct, ce)) {
+                                return At::Missing;
+                            }
+                        }
                         // An item of a collect, a copy, is not one.
                         let gathered = match c {
                             Comp::Elem(ct, ce) => self.collected.get(&(ct, ce)).cloned(),
@@ -262,6 +290,12 @@ impl<'c> Stamp<'c> {
                         (items.into_iter().map(At::Comp).collect(), follows)
                     }
                     Step::Item(Collection::ListPoints | Collection::Items, ip) => {
+                        if self.gathering
+                            && let Comp::Elem(lt, le) = c
+                            && self.point_lists.contains(&(lt, le))
+                        {
+                            self.expand_point_list_once(lt, le);
+                        }
                         // A list of components' items: a copied list of
                         // components among its children its items (LISTS-2.5).
                         let mut kids = Vec::new();
@@ -961,6 +995,88 @@ impl<'c> Stamp<'c> {
     }
 
     /// The live length's position of `at`, a list with one.
+    /// Whether each of the first `n` entries of a list is within its live
+    /// length, `live`: a node that holds 1 while it is.
+    fn entries_within(
+        &mut self,
+        live: Option<GraphNode>,
+        n: usize,
+        t: TemplateId,
+    ) -> Vec<GraphNode> {
+        let one = self.constant(1.0);
+        (1..=n)
+            .map(|k| match live {
+                None => one,
+                Some(live) => {
+                    let k = self.constant(k as f64);
+                    let over = self.op(t, OpSpec::Lt, vec![live, k]);
+                    self.op(t, OpSpec::Add, vec![over, one])
+                }
+            })
+            .collect()
+    }
+
+    /// Whether what plan `p`, an indexed reference read from template `t`,
+    /// names exists, and the counts of what it indexes: a build that finds
+    /// more or fewer may find it or not. A build asks the same
+    /// (`Builder::present`).
+    pub(super) fn present(&mut self, p: RefId, t: TemplateId) -> (Present, Vec<GraphNode>) {
+        let walking = self.walking;
+        let outer = self.index_counts.replace(Vec::new());
+        let (at, prop, label) = self.resolve(p, t);
+        let mut all = vec![self.present_at(&at, t)];
+        let plan = &self.c.plans.refs[p.index()];
+        if !plan.entries.is_empty() && all[0] != Present::Never {
+            self.watched_live = (self.live_len_of(&at)).and_then(|pi| match at {
+                At::Comp(c) => Some(self.slot(c, pi)),
+                _ => None,
+            });
+            self.entry_watch = Some(Vec::new());
+            self.value_targets(p, at, prop, label, t, None);
+            all.extend(self.entry_watch.take().unwrap_or_default());
+            self.watched_live = None;
+        }
+        let counts = std::mem::replace(&mut self.index_counts, outer).unwrap_or_default();
+        self.walking = walking;
+        let mut found = Present::Always;
+        for one in all {
+            found = match (found, one) {
+                (Present::Never, _) | (_, Present::Never) => Present::Never,
+                (Present::Always, x) | (x, Present::Always) => x,
+                (Present::When(a), Present::When(b)) => {
+                    Present::When(self.op(t, OpSpec::Mul, vec![a, b]))
+                }
+            };
+        }
+        (found, counts)
+    }
+
+    /// Whether `at`, where a walk from template `t` arrived, is anything.
+    fn present_at(&mut self, at: &At, t: TemplateId) -> Present {
+        let (index, label, items) = match at {
+            At::Missing => return Present::Never,
+            At::Comp(_) | At::Iter(_) => return Present::Always,
+            At::Chosen {
+                index,
+                label,
+                items,
+            } => (*index, label.clone(), items.clone()),
+        };
+        if items.is_empty() {
+            return Present::Never;
+        }
+        let nodes: Vec<GraphNode> = items
+            .iter()
+            .map(|item| match self.present_at(item, t) {
+                Present::Never => self.missing(),
+                Present::Always => self.constant(1.0),
+                Present::When(node) => node,
+            })
+            .collect();
+        let index = self.or_missing(index);
+        Present::When(self.choose_over(index, &label, &nodes, &[], false, t))
+    }
+
     fn live_len_of(&self, at: &At) -> Option<usize> {
         // Only one whose length a value gives, as a build asks.
         let At::Comp(c @ Comp::Elem(t, e)) = at else {
@@ -1418,6 +1534,17 @@ impl<'c> Stamp<'c> {
             let (index, index_label) = self.dynamic_index(&entry.index, t);
             let index = self.or_missing(index);
             self.last_index = Some((index, n));
+            if self.entry_watch.is_some() {
+                let live = self.watched_live.take();
+                let within = self.entries_within(live, n, t);
+                let here = match within.is_empty() {
+                    true => Present::Never,
+                    false => {
+                        Present::When(self.choose_over(index, &index_label, &within, &[], false, t))
+                    }
+                };
+                self.entry_watch.as_mut().expect("watched").push(here);
+            }
             let out = (0..width)
                 .map(|j| {
                     if n == 0 {
@@ -1435,6 +1562,22 @@ impl<'c> Stamp<'c> {
             return (out, Label::new());
         }
         let k = self.index_value(&entry.index, t);
+        if self.entry_watch.is_some() {
+            let live = self.watched_live.take();
+            // By an iteration's position: at each its own, so whether a
+            // build finds one follows the repeat's count.
+            let by_position = (entry.index.terms.iter()).any(|x| matches!(x, IndexTerm::Iter(_)));
+            let here = match (k >= 1 && k as u64 <= n as u64, live) {
+                _ if by_position => Present::Always,
+                (false, _) => Present::Never,
+                (true, None) => Present::Always,
+                (true, Some(_)) => {
+                    let within = self.entries_within(live, k as usize, t);
+                    Present::When(within[k as usize - 1])
+                }
+            };
+            self.entry_watch.as_mut().expect("watched").push(here);
+        }
         match (k >= 1 && k as u64 <= n as u64).then(|| (k - 1) as usize) {
             Some(i) => (nodes[i * width..(i + 1) * width].to_vec(), label),
             None => (vec![None; width], label),

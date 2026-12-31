@@ -411,6 +411,24 @@ impl RefPlan {
             .any(|s| matches!(s, Step::Item(crate::components::Collection::Gathered, _)))
     }
 
+    /// Whether an index of the plan comes from a value (`$l[$i]`).
+    pub(crate) fn indexed_by_a_value(&self) -> bool {
+        self.entries.iter().any(|e| e.index.is_dynamic())
+            || (self.steps.iter())
+                .any(|s| matches!(s, Step::Iter(ip) | Step::Item(_, ip) if ip.is_dynamic()))
+    }
+
+    /// Whether what the plan names, held as a number, is a math to an
+    /// author: a point's coordinate, or an entry of a math. A `<collect>`
+    /// of maths gathers a reference to one, and one of numbers doesn't, as
+    /// the current core does (#5039).
+    pub(crate) fn names_a_math(&self) -> bool {
+        match (self.prop, self.then) {
+            (Some(rp), None) => rp.of.math_held_as_number(rp.sel, !self.entries.is_empty()),
+            _ => false,
+        }
+    }
+
     /// A plan the compile makes itself, from no macro: `steps` from `hops`
     /// templates up, ending on `prop`, shown as `display` in an error.
     pub(crate) fn made(

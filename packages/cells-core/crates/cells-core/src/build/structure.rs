@@ -64,6 +64,20 @@ pub struct Length {
     pub gathered: u32,
 }
 
+/// An indexed reference a `<collect>` gathers (`$l[$i]`), or gathers
+/// through: only while what it names exists, so a change of that rebuilds
+/// (#5039).
+#[derive(Debug, Clone, Copy)]
+pub struct Indexed {
+    /// The cell that holds 1 while it exists.
+    pub present: crate::document::CellIdx,
+    /// The scope it is read in and the reference, which name it in every
+    /// build.
+    pub key: (ScopeId, NodeId),
+    /// Whether the build gathered it.
+    pub open: bool,
+}
+
 /// A reference site as built (a core API `showReference`, ADR 0120): the
 /// site, by its place in the DAST's sites, the component it stands in as
 /// if its last child (in the iteration it is in), and the component the
@@ -173,6 +187,8 @@ pub struct Structure {
     pub gates: Vec<Gate>,
     /// Every list of a live length a collect gathers from.
     pub lengths: Vec<Length>,
+    /// Every indexed reference a collect gathers whose index a value gives.
+    pub indexed: Vec<Indexed>,
     /// Every reference site it built.
     pub sites: Vec<SiteComp>,
     /// Each seeded cell of a copy with state (ADR 0056), in component

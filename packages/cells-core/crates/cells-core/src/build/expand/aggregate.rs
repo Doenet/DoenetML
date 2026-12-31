@@ -473,7 +473,7 @@ impl<'c> Builder<'c> {
         let mut found = Vec::new();
         match target {
             Resolved::Comp(c) => {
-                self.collect_descendants(c, component_type, &mut found);
+                self.collect_descendants(c, component_type, &mut found)?;
                 // A container named in a case (`$cc.g`) is gathered from
                 // while the case is shown.
                 let through = self.compiled.plans.refs[from.index()]
@@ -487,10 +487,13 @@ impl<'c> Builder<'c> {
             }
             Resolved::Iter(repeat, s) => {
                 for c in self.iteration_components(repeat, s) {
-                    if self.components.component_type[c.index()].gathered_by(component_type) {
-                        found.push(c);
+                    let ty = self.collected_as(c);
+                    let indexed =
+                        self.indexed.contains_key(&c) || self.indexed_placed.contains_key(&c);
+                    if indexed || ty.gathered_by(component_type) {
+                        self.descend(c, component_type, &mut found)?;
                     } else {
-                        self.collect_descendants(c, component_type, &mut found);
+                        self.collect_descendants(c, component_type, &mut found)?;
                     }
                 }
             }
@@ -536,7 +539,7 @@ impl<'c> Builder<'c> {
                 inst.scope,
                 0,
             );
-            let found_type = self.components.component_type[c.index()];
+            let found_type = self.collected_as(c);
             if found_type == component_type || found_type.built_on(component_type) {
                 self.copy_into(copy, c);
                 // One of a list has rows of its own over its entries.
@@ -787,7 +790,8 @@ impl<'c> Builder<'c> {
                     _ => self.op_source(
                         OpSpec::Sym(SymKind::NumberAsMath {
                             writes: false,
-                            symbolic: false,
+                            // A coordinate that is no number is its math.
+                            symbolic: self.math_refs.contains(&row),
                         }),
                         &[held],
                     ),

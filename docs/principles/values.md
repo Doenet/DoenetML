@@ -307,16 +307,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "[8]" }, { name: q, shows: "[8]" }, { name: q2, shows: "8" }, { name: q3, shows: "1" }, { name: q4, shows: "1" }] }
 steps:
     - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "[7]" }, { name: q, shows: "[7]" }] } }
-expectedFailures:
-    cells:
-        ref: "#5039"
-        reason: "a collect leaves out a reference to an entry, a coordinate or a value in an iteration"
-        fails:
-            - 'after the load: q shows'
-            - 'after the load: q2 shows'
-            - 'after the load: q3 shows'
-            - 'after the load: q4 shows'
-            - 'after step 1 (click): q shows'
 ```
 
 ### VALUES-2.1: display settings follow a reference or a value component that is the whole content, not one inside an expression

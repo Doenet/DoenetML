@@ -119,6 +119,18 @@ pub(in crate::build) enum Resolved {
     },
 }
 
+/// Whether what an indexed reference names exists, as a collect that
+/// gathers the reference asks (#5039).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(in crate::build) enum Present {
+    /// It doesn't: an index past the end.
+    Never,
+    /// It does, whatever changes.
+    Always,
+    /// While this slot holds 1.
+    When(SlotId),
+}
+
 /// One expanded choice.
 #[derive(Debug, Clone)]
 pub(in crate::build) struct ChoiceInst {
@@ -261,6 +273,26 @@ pub(in crate::build) struct Builder<'c> {
     /// Bare copies of a collect, given copies of what it gathers once it
     /// is expanded: (copy, collect, scope) (CORE-REQUESTS row 97).
     pub(in crate::build) collect_copies: Vec<(CompIdx, CompIdx, ScopeId)>,
+    /// The indexed references a collect gathers while a slot holds 1.
+    pub(in crate::build) present: Vec<(SlotId, (ScopeId, NodeId), bool)>,
+    /// The `$ref` children that name a math held as a number, and their
+    /// copies (`RefPlan::names_a_math`).
+    pub(in crate::build) math_refs: HashSet<CompIdx>,
+    /// While [`Builder::present`] walks a reference: whether each entry it
+    /// takes exists, and the live length of the list it takes the first of.
+    pub(in crate::build) entry_watch: Option<Vec<Present>>,
+    pub(in crate::build) watched_live: Option<SlotId>,
+    /// The indexed `$ref` children still to be placed: after the collects,
+    /// or as a collect that gathers one reaches it (`place_indexed`).
+    pub(in crate::build) indexed: HashMap<CompIdx, (RefId, ScopeId)>,
+    /// Those a collect placed.
+    pub(in crate::build) indexed_placed: HashMap<CompIdx, (RefId, ScopeId)>,
+    /// The collects whose expansion has begun, and the point lists expanded.
+    pub(in crate::build) collects_begun: HashSet<CompIdx>,
+    pub(in crate::build) points_expanded: HashSet<CompIdx>,
+    /// Whether the collects are being expanded: an index into one, or into
+    /// a point list, still to be expanded expands it.
+    pub(in crate::build) gathering: bool,
     /// Each curve a collect gathers into a graph, with its original and
     /// the collect: sampled again over that graph once every prop has its
     /// source (`sampled_in_graph`, #4910).
@@ -449,6 +481,9 @@ pub(in crate::build) struct Expanded<'c> {
     pub(in crate::build) stand_ins: HashMap<CompIdx, Vec<CompIdx>>,
     /// The lists of a live length a collect gathers from.
     pub(in crate::build) lengths: Vec<Length>,
+    /// The indexed references a collect gathers while a slot holds 1:
+    /// that slot, what names each in every build, and whether it was.
+    pub(in crate::build) present: Vec<(SlotId, (ScopeId, NodeId), bool)>,
     pub(in crate::build) sites: Vec<SiteComp>,
     pub(in crate::build) missing: Option<SlotId>,
     /// One slot per constant an operator or a hold reads, by the value's
@@ -657,6 +692,7 @@ impl<'c> Builder<'c> {
             gates,
             stand_ins,
             lengths,
+            present,
             sites,
             missing,
             consts,
@@ -701,6 +737,7 @@ impl<'c> Builder<'c> {
             gates,
             stand_ins,
             lengths,
+            present,
             sites,
             missing,
             consts,
@@ -994,6 +1031,15 @@ impl<'c> Builder<'c> {
             repeats: Vec::new(),
             gates: Vec::new(),
             lengths: Vec::new(),
+            present: Vec::new(),
+            math_refs: Default::default(),
+            entry_watch: None,
+            watched_live: None,
+            indexed: HashMap::default(),
+            indexed_placed: HashMap::default(),
+            collects_begun: Default::default(),
+            points_expanded: Default::default(),
+            gathering: false,
             case_scopes: HashMap::default(),
             sites: Vec::new(),
             deferred_sites: Vec::new(),
@@ -1766,6 +1812,9 @@ impl<'c> Builder<'c> {
                         if node == NodeId::NONE {
                             self.components.ref_node.insert(idx, rc.node);
                         }
+                        if self.compiled.plans.refs[plan.index()].names_a_math() {
+                            self.math_refs.insert(idx);
+                        }
                         self.pending.push((idx, plan, scope, rc.has_index));
                         ChildEntry::comp(idx)
                     }
@@ -1817,13 +1866,16 @@ impl<'c> Builder<'c> {
                 return Err(e);
             }
         }
-        let collects = std::mem::take(&mut self.collects);
-        for comp in collects {
-            if let Err(e) = self.expand_collect(comp) {
-                self.fail_at_comp(comp);
-                return Err(e);
-            }
+        self.indexed = pending
+            .iter()
+            .filter(|p| p.3)
+            .map(|&(idx, plan, scope, _)| (idx, (plan, scope)))
+            .collect();
+        self.gathering = true;
+        for i in 0..self.collects.len() {
+            self.expand_collect_once(self.collects[i])?;
         }
+        self.gathering = false;
         self.collects_done = true;
         let waiting = std::mem::take(&mut self.waiting);
         for &inst in &waiting {
@@ -1846,18 +1898,17 @@ impl<'c> Builder<'c> {
             self.copy_gathered(copy, collect, scope);
         }
         self.gathered_row_givers();
-        let pointlists = std::mem::take(&mut self.pointlists);
-        for comp in pointlists {
-            if let Err(e) = self.expand_pointlist(comp) {
-                self.fail_at_comp(comp);
-                return Err(e);
-            }
+        for i in 0..self.pointlists.len() {
+            self.expand_pointlist_once(self.pointlists[i])?;
         }
         for (copy, list, scope) in std::mem::take(&mut self.point_copies) {
             let kids = self.children_copied(copy, list, scope);
             self.set_children(copy, &kids);
         }
         for &(idx, plan, scope, _) in pending.iter().filter(|p| p.3) {
+            if self.indexed.remove(&idx).is_none() {
+                continue;
+            }
             if let Err(e) = self.place(idx, plan, scope) {
                 self.fail_at(self.compiled.plans.refs[plan.index()].node);
                 return Err(e);
@@ -3148,6 +3199,9 @@ impl<'c> Builder<'c> {
         let component_type = self.components.component_type[referent.index()];
         self.components.component_type[idx.index()] = component_type;
         self.components.referent[idx.index()] = referent;
+        if self.math_refs.contains(&referent) {
+            self.math_refs.insert(idx);
+        }
         let n = self.slots().n_public(referent);
         self.n_public[idx.index()] = self.n_public[referent.index()];
         if let Some(own) = self.components.shape(referent).own {
@@ -3314,6 +3368,123 @@ impl<'c> Builder<'c> {
         originals.into_iter().map(copy).collect()
     }
 
+    /// [`Self::expand_collect`], unless it has begun: in its turn, or
+    /// before it, where another gathers through one of its items.
+    pub(in crate::build) fn expand_collect_once(&mut self, comp: CompIdx) -> Result<()> {
+        if !self.collects_begun.insert(comp) {
+            return Ok(());
+        }
+        self.expand_collect(comp)
+            .inspect_err(|_| self.fail_at_comp(comp))
+    }
+
+    /// [`Self::expand_pointlist`], unless it is expanded: in its turn, or
+    /// before it, where a collect gathers one of its points.
+    pub(in crate::build) fn expand_pointlist_once(&mut self, comp: CompIdx) -> Result<()> {
+        if !self.points_expanded.insert(comp) {
+            return Ok(());
+        }
+        self.expand_pointlist(comp)
+            .inspect_err(|_| self.fail_at_comp(comp))
+    }
+
+    /// Place component `c`, which a collect reached, where it is an
+    /// indexed `$ref` child still to be placed, after what it names holds;
+    /// its reference and scope, for one that is indexed
+    /// (`Stamp::place_indexed`).
+    fn place_indexed(&mut self, c: CompIdx) -> Result<Option<(RefId, ScopeId)>> {
+        if let Some((plan, scope)) = self.indexed.remove(&c) {
+            if self.waits_for_collects(plan, scope) {
+                self.indexed.insert(c, (plan, scope));
+                return Ok(None);
+            }
+            let placed = match self.resolve(plan, scope) {
+                Ok((target, _)) => self
+                    .place_held(&target)
+                    .and_then(|()| self.place(c, plan, scope)),
+                Err(e) => Err(e),
+            };
+            if let Err(e) = placed {
+                self.fail_at(self.compiled.plans.refs[plan.index()].node);
+                return Err(e);
+            }
+            self.indexed_placed.insert(c, (plan, scope));
+        }
+        Ok(self.indexed_placed.get(&c).copied())
+    }
+
+    /// Place the indexed `$ref` children under what a walk arrived at.
+    fn place_held(&mut self, target: &Resolved) -> Result<()> {
+        let mut todo = match target {
+            Resolved::Missing => return Ok(()),
+            Resolved::Comp(c) => vec![*c],
+            Resolved::Iter(repeat, s) => self.iteration_components(*repeat, *s),
+            Resolved::Chosen { items, .. } => {
+                return items.iter().try_for_each(|item| self.place_held(item));
+            }
+        };
+        while let Some(c) = todo.pop() {
+            if c == CompIdx::NONE {
+                continue;
+            }
+            self.place_indexed(c)?;
+            todo.extend(self.child_comps(c));
+        }
+        Ok(())
+    }
+
+    /// The type a collect takes `c` for: its own, but a math for a
+    /// reference to one that is held as a number.
+    pub(in crate::build) fn collected_as(&self, c: CompIdx) -> ComponentType {
+        let ty = self.components.component_type[c.index()];
+        if ty == Role::Value.ty() && self.math_refs.contains(&c) {
+            return Role::MathValue.ty();
+        }
+        ty
+    }
+
+    /// `e` where it is of `component_type`, else its descendants that are
+    /// ([`Self::collect_descendants`]). An indexed reference (`$l[$i]`) is
+    /// placed first, and gathered while what it names exists (#5039).
+    pub(in crate::build) fn descend(
+        &mut self,
+        e: CompIdx,
+        component_type: ComponentType,
+        out: &mut Vec<CompIdx>,
+    ) -> Result<()> {
+        let indexed = self.place_indexed(e)?;
+        let before = out.len();
+        let ty = self.collected_as(e);
+        if ty.gathered_by(component_type) {
+            out.push(e);
+        } else if ty.collected_through() {
+            self.collect_descendants(e, component_type, out)?;
+            if out.len() > before {
+                self.gather_in_case(e, before, out);
+            }
+        }
+        if out.len() > before
+            && let Some((plan, scope)) = indexed
+        {
+            let open = match self.present(plan, scope)? {
+                Present::Never => false,
+                Present::Always => true,
+                Present::When(slot) => {
+                    let key = (scope, self.compiled.plans.refs[plan.index()].node);
+                    let open = self.counts.get(key.0, key.1) != 0;
+                    if !self.present.iter().any(|p| p.1 == key) {
+                        self.present.push((slot, key, open));
+                    }
+                    open
+                }
+            };
+            if !open {
+                out.truncate(before);
+            }
+        }
+        Ok(())
+    }
+
     /// Descendants of `c` of `component_type`, in document order, not
     /// recursing into a match, nor into a case that is not shown (#3848),
     /// each case that holds one kept in `gates`; and of a list whose length
@@ -3323,21 +3494,16 @@ impl<'c> Builder<'c> {
         c: CompIdx,
         component_type: ComponentType,
         out: &mut Vec<CompIdx>,
-    ) {
+    ) -> Result<()> {
         let first = out.len();
         let live = self.live_length_key(c);
         let paragraphs = self.writes_paragraphs(c, component_type);
         for e in self.child_comps(c) {
-            let ty = self.components.component_type[e.index()];
-            if paragraphs || ty.gathered_by(component_type) {
+            if paragraphs {
                 out.push(e);
-            } else if ty.collected_through() {
-                let before = out.len();
-                self.collect_descendants(e, component_type, out);
-                if out.len() > before {
-                    self.gather_in_case(e, before, out);
-                }
+                continue;
             }
+            self.descend(e, component_type, out)?;
         }
         // Its rows are its entries, a place for each it might have.
         if let Some(key) = live
@@ -3356,6 +3522,7 @@ impl<'c> Builder<'c> {
             }
             out.truncate(first + gathered as usize);
         }
+        Ok(())
     }
 
     /// Keeps what was gathered in `case` from `before` on only while the

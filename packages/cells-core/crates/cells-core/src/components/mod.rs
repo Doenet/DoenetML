@@ -1248,6 +1248,27 @@ impl ComponentType {
         }
     }
 
+    /// Whether the prop at `sel`, or with `entry` an entry of it, may be
+    /// held as a number and is a math to an author: a point's coordinate
+    /// (`$P.x`, `$C.center.x`), or an entry of a math (`$m[2]`).
+    pub fn math_held_as_number(self, sel: PropSel, entry: bool) -> bool {
+        let PropSel::At(at) = sel else {
+            return false;
+        };
+        if matches!(at, PropAt::Coord(..)) {
+            return true;
+        }
+        let name = self.sel_name(sel);
+        match self.prop_type(&name) {
+            Some(PropType::ListOf(ComponentType::Math)) => entry,
+            Some(PropType::Is(ComponentType::Number)) => {
+                matches!(at, PropAt::Position(_))
+                    && (matches!(&*name, "x" | "y" | "z") || name.ends_with(['X', 'Y', 'Z']))
+            }
+            _ => false,
+        }
+    }
+
     /// Where an answer, a scored item or a container of them keeps the
     /// digits its credit shows, when `sel` is its credit
     /// (`displayDigitsForCreditAchieved`, #3760): `credit`,

@@ -228,6 +228,9 @@ impl Counts {
         for l in &built.structure.lengths {
             counts.set(l.key.0, l.key.1, built.live_length(l));
         }
+        for i in &built.structure.indexed {
+            counts.set(i.key.0, i.key.1, built.indexed_present(i).into());
+        }
         counts
     }
 

@@ -33,6 +33,7 @@ use crate::compile::FxMap;
 use crate::components::SameCell;
 use crate::components::{Collection, PropAt, PropSel};
 use crate::error::Error;
+use crate::fx::HashSet as FxSet;
 use crate::program::{OpSpec, SymKind, VecOp};
 
 mod aggregate;
@@ -718,6 +719,15 @@ fn stamp_graph(c: CompiledRef<'_>, parents: bool) -> (TemplateGraph, Option<Fail
         context: NodeId::NONE,
         walking: RefId::NONE,
         last_index: None,
+        entry_watch: None,
+        math_refs: FxSet::default(),
+        watched_live: None,
+        index_counts: None,
+        indexed: FxMap::default(),
+        indexed_placed: FxMap::default(),
+        collects_begun: FxSet::default(),
+        points_expanded: FxSet::default(),
+        gathering: false,
         next_elem: false,
         next_pick: false,
         next_option: None,
@@ -858,6 +868,29 @@ pub(super) struct Stamp<'c> {
     /// The index node an entry of a list was last chosen by, with how
     /// many entries it chose among.
     pub(super) last_index: Option<(GraphNode, usize)>,
+    /// The `$ref` children that name a math held as a number, and their
+    /// copies (`RefPlan::names_a_math`).
+    pub(super) math_refs: FxSet<u32>,
+    /// While [`Stamp::present`] walks a reference: whether each entry it
+    /// takes exists.
+    pub(super) entry_watch: Option<Vec<walk::Present>>,
+    /// The live length of the list whose entry it takes first.
+    pub(super) watched_live: Option<GraphNode>,
+    /// While [`Stamp::present`] walks a reference: the counts of what it
+    /// indexes, where they are no constant.
+    pub(super) index_counts: Option<Vec<GraphNode>>,
+    /// The indexed `$ref` children still to be placed: after the collects,
+    /// or as a collect that gathers one reaches it (`place_indexed`).
+    pub(super) indexed: FxMap<u32, (TemplateId, RefChildId)>,
+    /// Those a collect placed, with the reference and its template.
+    pub(super) indexed_placed: FxMap<u32, (RefId, TemplateId)>,
+    /// The collects whose expansion has begun.
+    pub(super) collects_begun: FxSet<(TemplateId, ElemId)>,
+    /// The point lists expanded.
+    pub(super) points_expanded: FxSet<(TemplateId, ElemId)>,
+    /// Whether the collects are being expanded: an index into one, or into
+    /// a point list, still to be expanded expands it.
+    pub(super) gathering: bool,
     /// Whether the step after the one being walked names an element: a
     /// pick of a select of one option then enters that option (#3894).
     pub(super) next_elem: bool,
@@ -1518,6 +1551,11 @@ impl<'c> Stamp<'c> {
             };
             let m = self.make(component_type, t, 0, MadeKind::Alias);
             self.ref_children.insert((t, *id), m);
+            if let RefChildPlan::Ref(p) = tpl.tables.ref_child_plans[id.index()]
+                && self.c.plans.refs[p.index()].names_a_math()
+            {
+                self.math_refs.insert(m);
+            }
             if !placed {
                 self.pending.push((t, *id, has_index));
             }
@@ -1891,11 +1929,17 @@ impl<'c> Stamp<'c> {
                 self.place(t, id);
             }
         }
+        for &(t, id, _) in pending.iter().filter(|p| p.2) {
+            if let Some(&m) = self.ref_children.get(&(t, id)) {
+                self.indexed.insert(m, (t, id));
+            }
+        }
+        self.gathering = true;
         for i in 0..self.collects.len() {
             let (t, e) = self.collects[i];
-            self.context = self.c.plans.templates[t.index()].row(e).node;
-            self.expand_collect(t, e);
+            self.expand_collect_once(t, e);
         }
+        self.gathering = false;
         self.collects_done = true;
         for (t, e) in std::mem::take(&mut self.waiting) {
             self.context = self.c.plans.templates[t.index()].row(e).node;
@@ -1907,8 +1951,7 @@ impl<'c> Stamp<'c> {
         self.gathered_row_givers();
         for i in 0..self.point_lists.len() {
             let (t, e) = self.point_lists[i];
-            self.context = self.c.plans.templates[t.index()].row(e).node;
-            self.expand_point_list(t, e);
+            self.expand_point_list_once(t, e);
         }
         for (m, list, t) in std::mem::take(&mut self.point_copies) {
             let copies = self.children(list).into_iter();
@@ -1916,7 +1959,10 @@ impl<'c> Stamp<'c> {
             self.g.made[m as usize].children = copies;
         }
         for &(t, id, _) in pending.iter().filter(|p| p.2) {
-            self.place(t, id);
+            let m = self.ref_children.get(&(t, id)).copied();
+            if m.is_none_or(|m| self.indexed.remove(&m).is_some()) {
+                self.place(t, id);
+            }
         }
         self.choice_sources();
         for i in 0..self.instances.len() {

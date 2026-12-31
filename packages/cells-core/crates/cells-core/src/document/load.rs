@@ -236,7 +236,8 @@ fn deserialize(bytes: &[u8]) -> crate::Result<Dast> {
 impl Built {
     /// Whether every repeat was expanded with the iteration count its
     /// `count` cell now holds, and every collect gathered from the cases
-    /// now shown and the entries lists now have.
+    /// now shown, the entries lists now have and what its indexed
+    /// references now name.
     pub fn structure_settled(&self) -> bool {
         self.structure
             .repeats
@@ -252,6 +253,16 @@ impl Built {
                 .lengths
                 .iter()
                 .all(|l| self.live_length(l) == l.gathered)
+            && self
+                .structure
+                .indexed
+                .iter()
+                .all(|i| self.indexed_present(i) == i.open)
+    }
+
+    /// Whether what an indexed reference a collect gathers names exists.
+    pub fn indexed_present(&self, i: &crate::build::Indexed) -> bool {
+        self.cells[i.present.index()] == 1.0
     }
 
     /// How many entries list `l`, which a collect gathers from, now has.

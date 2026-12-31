@@ -457,12 +457,6 @@ expectedFailures:
         reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
             - 'no info at "$l[$i]"'
-    cells:
-        ref: "#5039"
-        reason: "a collect leaves out a reference to a list's entry"
-        fails:
-            - "after step 1 (typeMath): p shows"
-            - "after step 1 (typeMath): q shows"
 ```
 
 ```yaml case
