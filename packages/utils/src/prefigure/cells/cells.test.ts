@@ -206,6 +206,16 @@ describe("graphToPrefigure on the cells view", () => {
         );
     });
 
+    it("draws a text whose anchor is two numbers, or none sent (#5644)", () => {
+        const anchorsDrawn = (numericalAnchor?: unknown) =>
+            graphToPrefigure(
+                viewOf([el("text", { value: "T", numericalAnchor })]),
+            ).xml.match(/ anchor="[^"]*"/g);
+        expect(anchorsDrawn([1, 2])).toEqual([' anchor="(1,2)"']);
+        expect(anchorsDrawn()).toEqual([' anchor="(0,0)"']);
+        expect(anchorsDrawn([null, 2])).toBeNull();
+    });
+
     /** The axes of a graph, and the numbers on each. */
     const axesOf = (graph: Record<string, unknown>) => {
         const { xml } = graphToPrefigure(viewOf([], graph));
