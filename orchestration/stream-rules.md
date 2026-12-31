@@ -37,6 +37,7 @@ Spec cases and spec prose (`docs/principles/*.md` Status text included); math pa
 ## Git
 
 - Work on `claude/cells-exit`. Before each push, `git fetch origin claude/cells-exit` and rebase your unpushed commits onto it. Never force-push. This replaces any general advice to merge when a push is rejected.
+- The repo's settings send `git reset --hard`, `git clean` and any force-push to a person for approval, and nobody is watching, so such a command stalls your stream until someone answers. Don't run them, and don't look for another way to discard work or rewrite a pushed branch. A fresh clone is already at the branch tip; to move forward, commit your work, then fetch and rebase.
 - Push small, finished pieces often. Containers are reclaimed, and unpushed work is lost: that has already happened once.
 - End commit messages with the attribution trailers your session gives you. Name no model anywhere in commits, comments or code.
 - Create no PR, merge nothing, close no issue or PR, publish nothing. Don't post on GitHub: the orchestrator posts the status comments.
