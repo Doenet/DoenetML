@@ -436,3 +436,58 @@ fn the_number_of_a_blank_cell_is_nan() {
     assert_eq!(shown(&doc, "p"), "NaN|NaN|NaN|4|5|NaN|3|NaN|NaN|5");
     assert_eq!(shown(&doc, "q"), "＿|＿|5|4");
 }
+
+/// A cell's coordinates may be letters, shown as a point's are, and a list
+/// may be made from the points of the row or column an index names
+/// (spreadsheet.points-in-cells, #2970).
+#[test]
+fn points_with_letters_and_the_points_of_an_indexed_row() {
+    let mut doc = load(
+        r#"<spreadsheet name="s" minNumRows="2" minNumColumns="2">
+          <row><cell>(x,q)</cell><cell>(1,2)</cell></row>
+          <row><cell>hi</cell><cell>(3,4)</cell></row>
+        </spreadsheet>
+        <mathInput name="n" prefill="1"/>
+        <p name="p">$s.pointsInCellA1</p>
+        <p name="q"><pointList extend="$s.pointsInCells"/></p>
+        <p name="r"><pointList extend="$s.pointsInRows[$n]"/></p>
+        <p name="c"><pointList extend="$s.pointsInColumns[$n]"/></p>"#,
+    )
+    .unwrap();
+    let shows =
+        |doc: &cells_core::Document, n: &str| doc.rendered_text(doc.resolve_path(n).unwrap());
+    assert_eq!(shows(&doc, "p"), "(x, q)");
+    assert_eq!(shows(&doc, "q"), "(x, q), (1, 2), ＿, (3, 4)");
+    assert_eq!(shows(&doc, "r"), "(x, q), (1, 2)");
+    assert_eq!(shows(&doc, "c"), "(x, q), ＿");
+    let n = doc.resolve_path("n").unwrap();
+    let two = doc.parse_math_for(n, "2").unwrap();
+    doc.act(n, "updateImmediateValue", &[two]);
+    doc.act(n, "updateValue", &[]);
+    assert_eq!(shows(&doc, "r"), "＿, (3, 4)");
+    assert_eq!(shows(&doc, "c"), "(1, 2), (3, 4)");
+}
+
+/// Such a list drawn in a graph is shown in a paragraph by a reference as
+/// the points it holds (#2970).
+#[test]
+fn a_graphs_list_of_a_cells_point_is_shown_in_a_paragraph() {
+    let doc = load(
+        r#"<spreadsheet name="s" minNumRows="2" minNumColumns="2">
+          <row><cell>(x,q)</cell><cell>(1,2)</cell></row>
+        </spreadsheet><mathInput name="n" prefill="2"/>
+        <graph><pointList name="l" extend="$s.pointsInCellB1"/>
+          <pointList name="k" extend="$s.pointsInRow1[$n]"/>
+          <pointList name="m" extend="$s.pointsInCells"/></graph>
+        <p name="p">$l</p><p name="q">$k</p><p name="r">$m</p>"#,
+    )
+    .unwrap();
+    let errors: Vec<_> = (doc.diagnostics().iter())
+        .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+        .collect();
+    assert!(errors.is_empty(), "{errors:?}");
+    let shows = |n: &str| doc.rendered_text(doc.resolve_path(n).unwrap());
+    assert_eq!(shows("p"), "(1, 2)");
+    assert_eq!(shows("q"), "(1, 2)");
+    assert_eq!(shows("r"), "(x, q), (1, 2), ＿, ＿");
+}

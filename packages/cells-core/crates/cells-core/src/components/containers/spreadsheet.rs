@@ -459,7 +459,8 @@ fn place(ctx: &mut ItemCtx<'_>) -> place::Planned {
         let mut coord = |k: f64| {
             let k = ctx.constant(k);
             let entry = ctx.computed(OpSpec::Sym(SymKind::Entry), vec![own.math, k]);
-            let x = ctx.computed(OpSpec::Sym(SymKind::Evaluate), vec![entry]);
+            // `q` of `(x,q)` is a symbolic number, as a point's (#3441).
+            let x = ctx.computed(OpSpec::Sym(SymKind::Coordinate), vec![entry]);
             Wire::computed(
                 OpSpec::Vec(crate::program::VecOp::Choose { n: 2 }),
                 vec![pick, none, x],

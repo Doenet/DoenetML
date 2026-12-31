@@ -7075,8 +7075,8 @@ impl<'a> SourceReader<'a> {
                     // ends at that index of the grid.
                     let line = (indices.len() == 1
                         && matches!(address, GridAddress::Rows | GridAddress::Columns)
-                        && read_as != Some(ReadAs::Point)
-                        && ar.whole_grid
+                        && (read_as != Some(ReadAs::Point) && ar.whole_grid
+                            || read_as == Some(ReadAs::Point) && ar.whole_points)
                         && i + 1 == parts.len())
                     .then(|| indices[0].clone());
                     let placed = address.place(indices);
@@ -17025,6 +17025,7 @@ impl SourceReader<'_> {
         t: TemplateId,
         p: RefId,
     ) -> Option<Result<Vec<RefId>>> {
+        use crate::components::containers::spreadsheet::placement::Part;
         let plan = ar.refs[p.index()].clone();
         let &name = self.dast.macro_path(plan.node).last()?;
         let (address, _) = GridAddress::read_as(self.dast.strings.get(name).trim())
@@ -17037,6 +17038,11 @@ impl SourceReader<'_> {
             Ok(lines) => lines,
             Err(error) => return Some(Err(error)),
         };
+        // A row or column an index names ends at that index (#2970).
+        let mut plan = plan;
+        if lines.at.is_some() {
+            plan.steps.pop();
+        }
         let Some(&Step::Elem(grid)) = plan.steps.last() else {
             return None;
         };
@@ -17052,6 +17058,7 @@ impl SourceReader<'_> {
         let point = RefProp::named(place_ty, "point")?;
         // Row by row, or by column for `pointsInColumns`, as the current
         // core groups them.
+        let (at, part) = (lines.at, lines.part);
         let mut places: Vec<(i64, i64)> = lines.lines.into_iter().flatten().collect();
         if matches!(address, GridAddress::Columns) {
             places.order_by_key(|&(r, c)| (c, r));
@@ -17059,11 +17066,16 @@ impl SourceReader<'_> {
         let refs = places
             .into_iter()
             .map(|(r, c)| {
+                let (row, col) = match (&at, part) {
+                    (Some(ix), Part::Row) => (ix.clone(), IndexPlan::constant(c)),
+                    (Some(ix), _) => (IndexPlan::constant(r), ix.clone()),
+                    (None, _) => (IndexPlan::constant(r), IndexPlan::constant(c)),
+                };
                 let mut one = plan.clone();
                 one.steps.extend([
-                    Step::Iter(IndexPlan::constant(r)),
+                    Step::Iter(row),
                     Step::Elem(item),
-                    Step::Iter(IndexPlan::constant(c)),
+                    Step::Iter(col),
                     Step::Elem(item),
                 ]);
                 one.prop = Some(point);
