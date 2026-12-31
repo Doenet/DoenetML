@@ -12,7 +12,11 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createDoenetStore } from "../src/state/store";
 import { DoenetMLWithStore } from "../src/DoenetML";
-import { endAskingHold, GET_STATE_HOLD_MS } from "../src/host";
+import {
+    endAskingHold,
+    GET_STATE_HOLD_MS,
+    noteReaderAction,
+} from "../src/host";
 import { cidFromText } from "@doenet/utils";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
@@ -115,7 +119,7 @@ async function answer(data: Record<string, unknown>) {
     });
 }
 
-/** Let the hold for an answer that doesn't come run out (#5943). */
+/** End the hold for the answer, as one that nothing is saved does (#5943). */
 async function holdRunsOut(store: ReturnType<typeof createDoenetStore>) {
     expect(store.instance.stateSaveHold?.reason).toBe("asking");
     await act(async () => endAskingHold(store.instance));
@@ -957,7 +961,7 @@ describe("while the host has not answered", () => {
         await vi.waitFor(() => expect(reports(posted)).toEqual(["restored"]));
     });
 
-    it("reports what it held after ten seconds with no answer", async () => {
+    it("reports what the reader did after ten seconds with no answer", async () => {
         vi.useFakeTimers({
             toFake: ["setTimeout", "clearTimeout"],
             shouldAdvanceTime: true,
@@ -965,12 +969,13 @@ describe("while the host has not answered", () => {
         cleanups.push(async () => {
             vi.useRealTimers();
         });
-        const { worker, posted, requests, id } = await asked();
-        report(worker, "blank");
+        const { store, worker, posted, requests, id } = await asked();
+        noteReaderAction(store.instance, "updateValue");
+        report(worker, "typed");
         await act(async () => vi.advanceTimersByTime(GET_STATE_HOLD_MS - 2000));
         expect(reports(posted)).toEqual([]);
         await act(async () => vi.advanceTimersByTime(2000));
-        expect(reports(posted)).toEqual(["blank"]);
+        expect(reports(posted)).toEqual(["typed"]);
         // The request is still open: a later answer restores the work.
         await answer({ message_id: id, state: saved });
         await vi.waitFor(() =>

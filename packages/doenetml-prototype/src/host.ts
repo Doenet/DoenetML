@@ -198,7 +198,11 @@ export function holdStateSaves(
     const hold = instance.stateSaveHold;
     if (hold) {
         // One that lasts takes over from one that ends by itself.
-        if (hold.reason === "loading" || hold.reason === "asking") {
+        if (
+            hold.reason === "loading" ||
+            hold.reason === "asking" ||
+            hold.reason === "untouched"
+        ) {
             setHold(instance, { held: hold.held, reason });
         }
         return;
@@ -254,15 +258,51 @@ export function holdForSavedState(
 }
 
 /**
- * End the hold for the host's answer, which says that nothing is saved or
- * hasn't come, and hand the host what it kept back. A hold raised for
- * another reason stays.
+ * End the hold for the host's answer, which says that nothing is saved, and
+ * hand the host what it kept back. A hold raised for another reason stays.
  */
 export function endAskingHold(instance: DoenetInstance) {
     const hold = instance.stateSaveHold;
-    if (hold?.reason !== "asking") return;
+    if (hold?.reason !== "asking" && hold?.reason !== "untouched") return;
     setHold(instance, undefined);
     if (hold.held) receiveStateReport(instance, hold.held);
+}
+
+/**
+ * The host has had its time to answer (`GET_STATE_HOLD_MS`). What the reader
+ * did is reported. A document they have done nothing in still isn't: it
+ * says nothing, and a host that answers later, reading its store only then,
+ * would find it in place of the saved work. It is held until they do
+ * something (`noteReaderAction`), or the host says that nothing is saved.
+ */
+export function hostAnswerOverdue(instance: DoenetInstance) {
+    const hold = instance.stateSaveHold;
+    if (hold?.reason !== "asking") return;
+    if (instance.readerActedIn === instance.loadGeneration) {
+        endAskingHold(instance);
+    } else {
+        setHold(instance, { held: hold.held, reason: "untouched" });
+    }
+}
+
+/** What renderers send with no reader's doing, or none that is work. */
+const NOT_READERS = new Set([
+    "recordVisibilityChange",
+    "recordVideoReady",
+    "advanceAnimation",
+    "focusChanged",
+]);
+
+/**
+ * An action is about to be sent to the core: from the reader's first on, the
+ * document is reported though the host hasn't answered
+ * (`hostAnswerOverdue`). What was held of it before says nothing, and is
+ * dropped: the report of the action supersedes it.
+ */
+export function noteReaderAction(instance: DoenetInstance, actionName: string) {
+    if (NOT_READERS.has(actionName)) return;
+    instance.readerActedIn = instance.loadGeneration;
+    releaseStateSaveHold(instance, "untouched");
 }
 
 /**

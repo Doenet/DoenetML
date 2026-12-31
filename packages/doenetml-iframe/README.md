@@ -603,10 +603,11 @@ viewer sends no `SPLICE.reportScoreAndState` and does not call
   has loaded, and the blank one is never reported;
 - you answer with an error: see
   [A failed restore holds saving](#a-failed-restore-holds-saving);
-- about 10 seconds pass with no answer: what was held is then reported. An
-  answer later than that is still restored, in place of what the student has
-  done by then, but the blank document may have been stored over your copy
-  before you read it.
+- about 10 seconds pass with no answer: what the student has done by then is
+  reported. If they have done nothing yet, nothing is reported until they do,
+  so your copy stays as it is. An answer later than that is still restored, in
+  place of what the student has done by then; but once they have done
+  something, it may have been stored over your copy before you read it.
 
 While the viewer waits:
 

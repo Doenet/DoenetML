@@ -14,6 +14,7 @@ import { createDoenetStore } from "../src/state/store";
 import { terminateWorker } from "../src/state/instance";
 import { DoenetMLWithStore } from "../src/DoenetML";
 import { GET_STATE_HOLD_MS } from "../src/host";
+import { coreThunks } from "../src/state/redux-slices/core/thunks";
 import { DEFAULT_FLUSH_TIMEOUT_MS } from "../../doenetml-iframe/src/viewer-lifecycle-manager";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
@@ -68,10 +69,13 @@ function fakeWorker() {
         stateRestore: vi.fn(async () => restore),
         // As the cells worker's: what it has not reported goes out.
         terminate: vi.fn(async () => send()),
-        type(text: string) {
-            work += `+${text}`;
-            send();
-        },
+        dispatchAction: vi.fn(async ({ actionName, args }: any) => {
+            if (actionName === "updateValue") {
+                work += `+${args.text}`;
+                send();
+            }
+            return { payload: {} };
+        }),
     };
 }
 
@@ -151,7 +155,18 @@ async function save(activity: string, work = "saved") {
 
 async function open(activityId = "A", props: Record<string, unknown> = {}) {
     const store = createDoenetStore();
-    const worker = fakeWorker();
+    const act_ = (actionName: string, args = {}) =>
+        void store.dispatch(
+            coreThunks.dispatchAction({
+                component: "textInput",
+                componentIdx: 0,
+                actionName,
+                args,
+            } as any),
+        );
+    const worker = Object.assign(fakeWorker(), {
+        type: (text: string) => act_("updateValue", { text }),
+    });
     store.instance.worker = worker as any;
     store.instance.terminate = vi.fn();
     const root = createRoot(document.createElement("div"));
@@ -180,29 +195,26 @@ async function open(activityId = "A", props: Record<string, unknown> = {}) {
         await act(async () => terminateWorker(store.instance));
     };
     cleanups.push(leave);
-    return { worker, store, render, leave };
+    return { worker, store, render, leave, send: act_ };
 }
 
 describe("saved work and a host slow to answer", () => {
     for (const ms of DELAYS) {
         const inTime = ms < GET_STATE_HOLD_MS;
 
-        it(`${inTime ? "keeps" : "can't keep"} the saved work when the answer takes ${ms} ms`, async () => {
+        it(`keeps the saved work when the answer takes ${ms} ms`, async () => {
             await save("A");
             delay = ms;
             await open();
             await pass(20_000);
-            // An answer later than the hold can still lose work, as the
-            // issue's decision accepts.
-            const work = inTime ? "saved" : "blank";
-            expect(stored.A?.coreState).toBe(work);
-            if (inTime) expect(reports.map((r) => r.work)).toEqual(["saved"]);
+            expect(stored.A?.coreState).toBe("saved");
+            expect(reports.map((r) => r.work)).toEqual(["saved"]);
         });
 
         it(`reports a new student who only opens the document, answered null after ${ms} ms`, async () => {
             delay = ms;
             await open();
-            await pass(Math.max(Math.min(ms, GET_STATE_HOLD_MS), 200) + 50);
+            await pass(Math.max(ms, 200) + 50);
             expect(reports[0]).toEqual({ activity: "A", work: "blank" });
         });
 
@@ -220,6 +232,8 @@ describe("saved work and a host slow to answer", () => {
             const { worker } = await open();
             if (ms > 0) worker.type("x");
             await pass(20_000);
+            // An answer later than the hold can lose the saved work once the
+            // student has done something, as the issue's decision accepts.
             expect(stored.A?.coreState).toBe(inTime ? "saved" : "blank+x");
         });
     }
@@ -306,8 +320,8 @@ describe("saved work and a host slow to answer", () => {
         )[0];
         const read = stored.A;
         await pass(12_000);
-        expect(reports).toEqual([{ activity: "A", work: "blank" }]);
         worker.type("x");
+        expect(reports).toEqual([{ activity: "A", work: "blank+x" }]);
         window.dispatchEvent(
             new MessageEvent("message", {
                 data: {
@@ -321,6 +335,47 @@ describe("saved work and a host slow to answer", () => {
         await pass(2000);
         expect(worker.initialize).toHaveBeenCalledTimes(2);
         expect(stored.A?.coreState).toBe("saved");
+    });
+
+    it("reports nothing after the hold until the reader does something", async () => {
+        delay = null;
+        const { worker, send, store } = await open();
+        await pass(GET_STATE_HOLD_MS + 2000);
+        // What a document sends with no reader's doing.
+        send("recordVisibilityChange");
+        send("recordVideoReady");
+        send("advanceAnimation");
+        send("focusChanged");
+        // A flush is answered, with nothing to save.
+        window.dispatchEvent(
+            new MessageEvent("message", {
+                data: { subject: "SPLICE.flushState", message_id: "f" },
+                origin: window.location.origin,
+            }),
+        );
+        await pass(250);
+        const answers = (window.postMessage as any).mock.calls
+            .map(([m]: any[]) => m)
+            .filter((m: any) => m.subject === "SPLICE.flushState.response");
+        expect(answers).toMatchObject([{ message_id: "f", success: true }]);
+        window.dispatchEvent(new Event("pagehide"));
+        expect(reports).toEqual([]);
+
+        worker.type("x");
+        expect(reports).toEqual([{ activity: "A", work: "blank+x" }]);
+        expect(store.instance.stateSaveHold).toBeUndefined();
+    });
+
+    it("counts what was done in the document on screen, not in one before it", async () => {
+        delay = null;
+        const { worker, render } = await open();
+        await pass(1000);
+        worker.type("x");
+        await render({ attemptNumber: 2 });
+        await pass(GET_STATE_HOLD_MS + 2000);
+        expect(reports).toEqual([]);
+        worker.type("y");
+        expect(reports.length).toBe(1);
     });
 
     it("answers a flush asked for before another attempt once that one's answer is in", async () => {

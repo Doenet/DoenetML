@@ -29,6 +29,7 @@ import { DoenetMLFlags, defaultFlags } from "../../../DoenetML";
 import {
     endLoadingHold,
     holdStateSaves,
+    noteReaderAction,
     receiveStateReport,
     releaseStateSaveHold,
     requestSolutionView,
@@ -454,6 +455,7 @@ export const coreThunks = {
                 // waiting on it takes the new document's values, and an
                 // answer that comes anyway is dropped, as a stale load's is.
                 const { overtaken, cancel } = whenLoadOvertaken(instance);
+                noteReaderAction(instance, action.actionName);
                 const updates = await Promise.race([
                     worker.dispatchAction(action),
                     overtaken.then(() => undefined),
@@ -563,6 +565,7 @@ export const coreThunks = {
                 // As an action's (`dispatchAction`): a load started meanwhile
                 // gives up on the answer, and the host is told so.
                 const { overtaken, cancel } = whenLoadOvertaken(instance);
+                noteReaderAction(instance, "submitAllAnswers");
                 const updates = await Promise.race([
                     worker.dispatchAction({
                         component: "document",

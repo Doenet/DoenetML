@@ -16,8 +16,9 @@
  * host slow to answer would else have stored the clean document over the
  * saved work by the time it reads it. A usable answer keeps the hold up
  * until the restored document has loaded, and drops what the clean one
- * reported; an answer with no state or an empty one, or none for `GET_STATE_HOLD_MS`, ends
- * it, and what it kept back is reported.
+ * reported; an answer with no state or an empty one ends it, and what it
+ * kept back is reported. So does no answer for `GET_STATE_HOLD_MS`, once
+ * the reader has done something (`hostAnswerOverdue`).
  *
  * An error answer leaves it open too, and its message is a notice beside
  * the document (`StateLoadNotice`), as `DocViewer`'s (#1741), with the
@@ -42,6 +43,7 @@ import {
     GET_STATE_HOLD_MS,
     holdForSavedState,
     holdStateSaves,
+    hostAnswerOverdue,
     releaseStateSaveHold,
     replaceSavedState,
 } from "./host";
@@ -138,13 +140,14 @@ export function useSpliceSavedState(
             holdForSavedState(instance, "asking");
         } else {
             releaseStateSaveHold(instance, "asking");
+            releaseStateSaveHold(instance, "untouched");
             releaseStateSaveHold(instance, "host");
         }
         if (!enabled) return;
         const messageId = newMessageId();
         let open = true;
         const holdTimer = setTimeout(
-            () => endAskingHold(instance),
+            () => hostAnswerOverdue(instance),
             GET_STATE_HOLD_MS,
         );
         // Asked once the `cid` is known, so every answer can be checked.
