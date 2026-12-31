@@ -97,6 +97,9 @@ struct Outlining<'a> {
     /// The bare `$ref` children that may name a container, and read
     /// through a container copy whose clones were not made yet.
     awaiting_container_refs: Vec<(TemplateId, RefChildId)>,
+    /// The bare `$ref` child each group showing what a name in a
+    /// conditional's cases names (`$cc.x`) was made for.
+    case_refs: HashMap<(TemplateId, ElemId), RefChildId>,
     /// The names registered for a choice shown again
     /// (`register_shown_names`).
     shown_names: HashSet<(TemplateId, ElemId, NameId)>,
@@ -352,6 +355,7 @@ impl<'a> Outlining<'a> {
             awaiting_choice_refs: Vec::new(),
             awaiting_extends: Vec::new(),
             awaiting_container_refs: Vec::new(),
+            case_refs: HashMap::default(),
             shown_names: HashSet::default(),
             repeat_items: Vec::new(),
             clones_outlined: Vec::new(),

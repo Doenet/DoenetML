@@ -29,6 +29,9 @@ pub(crate) struct ByIndex {
     pub(crate) blank: bool,
     /// A copy's: the case the index names at load, held (COPIES-2.2).
     pub(crate) held: bool,
+    /// A blank shown while conditional `.1`, with no else, shows no case:
+    /// the reference to a name in its cases it stands for.
+    pub(crate) no_case: Option<(NodeId, ChoiceId)>,
 }
 
 /// A choice as compiled: one template per branch, its

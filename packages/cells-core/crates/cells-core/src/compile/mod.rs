@@ -814,17 +814,17 @@ fn missing_without_case(dast: &Dast, plans: &Plans, list: &mut Vec<Diagnostic>) 
             },
         ));
     }
-    for r in &plans.refs {
-        let m = r.node;
+    let through_names = plans.refs.iter().filter_map(|r| {
+        r.steps.iter().find_map(|s| match s {
+            Step::Iface(cid, path) if !path.is_empty() => Some((r.node, *cid)),
+            _ => None,
+        })
+    });
+    let shown_blank = (plans.choices.iter()).filter_map(|c| c.by_index.as_ref()?.no_case);
+    for (m, cid) in through_names.chain(shown_blank) {
         if m.is_none() || dast.kind(m) != NodeKind::Macro || told.contains(&m) {
             continue;
         }
-        let Some(cid) = r.steps.iter().find_map(|s| match s {
-            Step::Iface(cid, path) if !path.is_empty() => Some(*cid),
-            _ => None,
-        }) else {
-            continue;
-        };
         let def = &plans.choices[cid.index()];
         // What an extend or a copy shows is its source's to tell; the
         // conditional read whole is the case shown's items, none then.
