@@ -992,7 +992,7 @@ impl<'c> Builder<'c> {
                     {
                         // Its tail the origin; not dragged (row 70).
                         BuiltSource::Const(0.0)
-                    } else if let Some(v) = row.point_row_default(pi) {
+                    } else if let Some(v) = row.point_row_default(list_ty, pi) {
                         BuiltSource::Const(v)
                     } else if self.graphs && row.anchor_props().is_some_and(|at| at.contains(&pi)) {
                         // Of no component: at the origin (graph.anchor).

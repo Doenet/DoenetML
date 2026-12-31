@@ -892,7 +892,7 @@ impl<'c> Stamp<'c> {
                     } else {
                         Def::Const(Known::of(2.0))
                     }
-                } else if let Some(v) = row.point_row_default(pi) {
+                } else if let Some(v) = row.point_row_default(list_ty, pi) {
                     Def::Const(Known::of(v))
                 } else if self.graphs && row.anchor_props().is_some_and(|at| at.contains(&pi)) {
                     // Of no component: at the origin, as the build's.
