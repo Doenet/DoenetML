@@ -668,6 +668,13 @@ spec! {
         diagnostics []
     }
 
+    // A text that is a math's vector alone is that tuple as the math shows
+    // it (#3444).
+    case "a math's vector as the whole of a text" {
+        doenet r#"<math name="m" displayDigits="2">(3.14159,4)</math><text name="t">$m.vector</text>"#;
+        expect { "t.value" = "(3.1, 4)" }
+    }
+
     // Where a type drawn at its anchor is, a point, on each such type
     // (#2866): an operator's, an `<m>`'s, a `<text>`'s.
     case "an anchored value's anchor" {

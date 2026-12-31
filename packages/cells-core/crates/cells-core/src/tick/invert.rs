@@ -30,7 +30,7 @@ use crate::index::CellIdx;
 use crate::program::Produced;
 use crate::program::{InstrIdx, Program, SymRun};
 use crate::program::{Op, RigidOpts, SymKind, TextRead, VecOp, shape_pivot};
-use crate::sym::Handle;
+use crate::sym::{Handle, math_ops};
 use crate::tick::Request;
 use crate::tick::rigid::{Drag, same};
 use crate::tick::snap::Pt;
@@ -44,6 +44,18 @@ pub struct PointRequest {
     pub cells: [CellIdx; 2],
     /// The x and y asked for.
     pub values: [f64; 2],
+}
+
+/// Whether `kind` reads the whole of a math another way: as a list, a
+/// vector or a matrix of its entries, or its rows or columns.
+fn reads_whole(kind: SymKind) -> bool {
+    matches!(
+        kind,
+        SymKind::EntriesList
+            | SymKind::EntriesVector
+            | SymKind::AsMatrix
+            | SymKind::MatrixLines { .. }
+    )
 }
 
 /// Whether point request `p` asks for the point where it is.
@@ -1281,22 +1293,34 @@ impl RequestEngine<'_> {
 
     /// The entries `cell` is reached by, itself first, each its operator,
     /// the cell of the value it is an entry of and its index: an entry of
-    /// an entry (`$t[1][2]`) reaches on to the value holding both, unless
-    /// the one between is itself asked or holds a value of its own.
+    /// an entry (`$t[1][2]`) reaches on to the value holding both, and an
+    /// entry of a math read another way (`$m.vector[2]`, #3444) to the math,
+    /// its index 0, unless the one between is itself asked or holds a value
+    /// of its own.
     fn entry_links(&self, mut cell: CellIdx) -> Vec<(SymKind, CellIdx, f64)> {
         let mut links = Vec::new();
         while let Some(ins) =
             (self.program.producer_of(cell)).and_then(|p| self.program.instrs.get(p.index()))
-            && let Some(
-                kind @ (SymKind::Entry
-                | SymKind::EntryInside { .. }
-                | SymKind::CoordEntry
-                | SymKind::ListItem),
-            ) = self.sym_kind(ins.op)
+            && let Some(kind) = self.sym_kind(ins.op)
+            && let whole = (reads_whole(kind) && !links.is_empty())
+            && (whole
+                || matches!(
+                    kind,
+                    SymKind::Entry
+                        | SymKind::EntryInside { .. }
+                        | SymKind::CoordEntry
+                        | SymKind::ListItem
+                ))
             && (links.is_empty()
                 || !self.pending.contains_key(&cell) && !self.program.holds.holds(cell, self.cells))
         {
             let mut inputs = ins.op.inputs(&self.program.operands);
+            if whole {
+                let Some(of) = inputs.next() else { break };
+                links.push((kind, of, 0.0));
+                cell = of;
+                continue;
+            }
             let (Some(of), Some(k)) = (inputs.next(), inputs.next()) else {
                 break;
             };
@@ -1332,6 +1356,10 @@ impl RequestEngine<'_> {
             held.push((kind, k, h));
             if at > 0 {
                 h = match kind {
+                    SymKind::EntriesList => math_ops::entries_list(engine, h),
+                    SymKind::EntriesVector => math_ops::entries_vector(engine, h),
+                    SymKind::AsMatrix => engine.as_matrix(h),
+                    SymKind::MatrixLines { cols } => engine.matrix_lines(h, cols),
                     SymKind::ListItem => engine.list_item(h, k)?,
                     SymKind::EntryInside { coordinate: true } => engine.coordinate(h, k)?,
                     _ => engine.entry(h, k)?,
@@ -1340,6 +1368,15 @@ impl RequestEngine<'_> {
         }
         let mut first = true;
         for (kind, k, h) in held.into_iter().rev() {
+            if reads_whole(kind) {
+                d = match kind {
+                    SymKind::EntriesList => math_ops::with_entries_list(engine, h, d)?,
+                    SymKind::EntriesVector => math_ops::with_entries_vector(engine, h, d)?,
+                    SymKind::MatrixLines { cols } => engine.with_matrix_lines(h, d, cols)?,
+                    _ => engine.with_matrix(h, d)?,
+                };
+                continue;
+            }
             let none = match kind {
                 // A coordinate of what has none is refused as it is written.
                 SymKind::EntryInside { coordinate } => !coordinate && engine.is_scalar_value(h),

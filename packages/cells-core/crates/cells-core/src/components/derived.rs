@@ -2186,9 +2186,11 @@ pub(crate) fn derived_type(ty: ComponentType, name: &str) -> Option<super::types
         .find(|d| d.name == name)?;
     match d.spec {
         OpSpec::Sym(SymKind::MathIs { .. }) => Some(Is(ComponentType::Boolean)),
-        // A number's math holds a math (#2987).
+        // A number's math holds a math (#2987), as does the tuple of a
+        // math's entries (`$m.vector`, #3444).
         OpSpec::Sym(
             SymKind::MathNumber
+            | SymKind::EntriesVector
             | SymKind::AsMatrix
             | SymKind::NumberAsMath { .. }
             | SymKind::LatexAsMath,
