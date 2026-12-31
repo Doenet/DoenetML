@@ -54,9 +54,18 @@ Spec cases and spec prose (`docs/principles/*.md` Status text included); math pa
 - **Disk:** run cargo tests with `CARGO_PROFILE_DEV_DEBUG=0`. A full test build otherwise takes about 50 GB. A full disk silently voids test runs, so check `df` if results look odd. `cargo clean` is blocked by a hook; deleting files in your own checkout's `packages/cells-core/target/debug/deps` or `incremental` is fine.
 - **Setup:** the container starts with no `node_modules`, no wasm target and no `wasm-pack`. AGENTS.md and `packages/cells-core/README.md` say what to build. The wasm build's download of binaryen from GitHub releases is blocked here: install the npm package `binaryen` outside the repo and put its `wasm-opt` on the PATH.
 
+## Waiting and calls
+
+Each tool call reads the whole context again, and that is about half of what a session costs. So (the maintainer's decision of 2026-12-31):
+
+- Start a build or a test run that takes minutes in the background and act when you are told that it has finished. Don't look at it in between, and don't `sleep` in a loop to watch it. Go on with other work, or end your turn if there is none.
+- If you must wait in the foreground, wait once, for the whole job, with a condition that ends it.
+- Put commands that don't depend on each other in one call, and print only the lines you need.
+
 ## Working with the orchestrator
 
 - Work unattended. Don't stop to ask: if something needs the maintainer's decision, report it and take the next item.
-- After each push, send the orchestrator (`mcp__claude-code-remote__send_message`, to the session id in your prompt) one short message with: the commit ids, copied from `git log`; for each issue, fixed, or partly fixed and what is still open; the marker change; internal tests changed and why; the checks run and their results, failures included; anything found and not fixed.
+- **Join your reports** (the maintainer's decision of 2026-12-31, to lower cost): report when your queue is empty, or after about three pushes, not after each push. Report at once only a crash, lost or wrongly graded student work, a new red on the tip, a refused permission, or something the next checkpoint waits for.
+- A report goes to the orchestrator (`mcp__claude-code-remote__send_message`, to the session id in your prompt) as one short message with: the commit ids, copied from `git log`; for each issue, fixed, or partly fixed and what is still open; the marker change; internal tests changed and why; the checks run and their results, failures included; anything found and not fixed.
 - Report only what you checked. Say so when something was not run.
 - When your queue is empty, say so and wait for the next one.
