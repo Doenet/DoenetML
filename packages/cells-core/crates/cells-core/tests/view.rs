@@ -8404,3 +8404,56 @@ fn a_curve_says_which_of_its_controls_show() {
     doc.request(&[Request { cell, value: 1.0 }]);
     assert_eq!(of(&doc, "c"), [hidden(true), none, true.into()]);
 }
+
+/// An input a label names through a group or a repeat is sent as its value,
+/// which follows it (REFERENCES-1.11, #5338); a paragraph shows the input.
+#[test]
+fn a_label_holding_an_input_shows_its_value() {
+    let mut doc = load(
+        r#"<setup><group name="g"><mathInput name="mi" prefill="7"/></group><repeat name="r" for="1 2" valueName="v"><mathInput prefill="$v"/></repeat></setup>
+        <graph><point name="Q"><label>$g</label></point><point name="R"><label>$r</label></point></graph><p name="p">$Q.label $R.label</p><p name="q">$g</p>"#,
+    )
+    .unwrap();
+    let labels = |root: &Tree| -> Vec<String> {
+        let mut all: Vec<String> = root
+            .elements
+            .values()
+            .filter_map(|e| match e {
+                Element::Component {
+                    component_type,
+                    children,
+                    ..
+                } if component_type == "label" => Some(
+                    children
+                        .iter()
+                        .map(|c| match c {
+                            Child::Text(t) => t.as_str(),
+                            _ => "[element]",
+                        })
+                        .collect(),
+                ),
+                _ => None,
+            })
+            .collect();
+        all.sort();
+        all
+    };
+    let (mut v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(labels(&root), ["1, 2", "7"]);
+    assert!(matches!(
+        element(&root, &v, &doc, "q"),
+        Element::Component { children, .. } if matches!(children[..], [Child::Element(_)])
+    ));
+    let mi = doc.resolve_path("mi").unwrap();
+    let entered = doc.prop_cells(mi, "value").unwrap()[0];
+    let tick = doc.request(&[Request {
+        cell: entered,
+        value: 5.0,
+    }]);
+    let diff = v.after_tick(&doc, &tick);
+    assert!(diff.elements.values().any(|u| {
+        u.children()
+            .is_some_and(|c| matches!(&c[..], [Child::Text(t)] if t == "5"))
+    }));
+    assert_eq!(labels(&v.tree(&doc)), ["1, 2", "5"]);
+}

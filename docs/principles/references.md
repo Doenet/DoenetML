@@ -1175,12 +1175,6 @@ expectedFailures:
         fails:
             - 'after the load: p5 shows'
             - 'after step 1 (typeMath): p5 shows'
-    cells:
-        ref: "#5338"
-        reason: "the label holds the input, not its value"
-        fails:
-            - 'after the load: p5 shows'
-            - 'after step 1 (typeMath): p5 shows'
 ```
 
 ```yaml case

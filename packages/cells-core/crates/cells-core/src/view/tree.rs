@@ -616,6 +616,16 @@ impl View {
             }
             return;
         }
+        // An input that a label names something through (`<label>$g</label>`
+        // of a group of one, or a repeat of them) is its value, as one it
+        // names itself is (REFERENCES-1.11, #5338).
+        if ty.is_input() && in_a_label(doc, k) {
+            for &cell in doc.comp_cells(k).iter().filter(|&&cell| doc.is_live(cell)) {
+                r.follow(cell);
+            }
+            out.push(ApiChild::Text(doc.rendered_text(k)));
+            return;
+        }
         if let Some(id) = self.id_of(k) {
             out.push(element_ref(id));
         }
@@ -1303,4 +1313,11 @@ fn marked_label_of(doc: &Document, c: CompIdx) -> Option<(CompIdx, Option<bool>)
         at = p;
     }
     None
+}
+
+/// Whether `c` is in a `<label>`, through what stands as its children.
+fn in_a_label(doc: &Document, c: CompIdx) -> bool {
+    std::iter::successors(doc.parent(c), |&p| doc.parent(p))
+        .take_while(|&p| is(doc.component_type(p), TRANSPARENT))
+        .any(|p| is_tag(doc, p, "label"))
 }
