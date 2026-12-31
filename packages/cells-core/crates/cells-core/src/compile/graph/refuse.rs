@@ -82,6 +82,13 @@ impl<'a> Cells<'a> {
         self.engine.get_or_init(Default::default)
     }
 
+    /// What `node` stands for one of, where it is what a load-time pick of
+    /// several options shows (`Stamp::reading`): the build reads the one
+    /// picked alone.
+    fn options(&self, node: GraphNode) -> Option<&[GraphNode]> {
+        (self.g.select_reads.get(&node)).map(|options| &options[..])
+    }
+
     fn def(&self, cell: GraphNode) -> &Def {
         &self.g.defs[self.d.def(cell).index()]
     }
@@ -122,8 +129,9 @@ impl Graph for Cells<'_> {
     }
 
     fn inputs(&self, node: GraphNode) -> impl Iterator<Item = GraphNode> + '_ {
-        let inputs: &[GraphNode] = match &self.g.defs[node.index()] {
-            Def::Op(o) => o.inputs(),
+        let inputs: &[GraphNode] = match (&self.g.defs[node.index()], self.options(node)) {
+            (_, Some(options)) => options,
+            (Def::Op(o), None) => o.inputs(),
             _ => &[],
         };
         inputs.iter().map(|&s| self.d.cell_of(s))
@@ -152,6 +160,9 @@ impl Graph for Cells<'_> {
     }
 
     fn writes(&self, node: GraphNode) -> u64 {
+        if self.options(node).is_some() {
+            return u64::MAX;
+        }
         match &self.g.defs[node.index()] {
             Def::Op(op) => match **op {
                 GraphOp::Spec(spec) => spec.writes(),
@@ -165,6 +176,11 @@ impl Graph for Cells<'_> {
     }
 
     fn kind(&self, node: GraphNode) -> RefuseKind {
+        // As a choice among values: a path through one option, not through
+        // all of them.
+        if self.options(node).is_some() {
+            return RefuseKind::Vector;
+        }
         match &self.g.defs[node.index()] {
             Def::Op(op) => match **op {
                 // A sequence's entry has no way back, as a scalar with none.

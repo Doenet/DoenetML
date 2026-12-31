@@ -314,3 +314,32 @@ fn a_changeable_value_beside_a_computed_value() {
         assert!(takes_beside(s), "{s}");
     }
 }
+
+/// A select shows one option, so a value every option reads reaches what
+/// reads the select once (INTERACTION-1.1, CHOICES-1.5).
+#[test]
+fn a_value_every_option_reads_is_not_refused() {
+    for made in [
+        r#"<select name="s"><option><number name="g" extend="$a"/></option><option><number name="g" extend="$a"/></option></select><mathInput name="m" bindValueTo="$s.g"/>"#,
+        r#"<select name="s"><option><graph name="g" xMin="$a"/></option><option><graph name="g" xMin="$a + 1"/></option></select><graph name="u" extend="$s.g"><point/></graph><mathInput name="m" bindValueTo="$u.xMin"/>"#,
+    ] {
+        let mut doc = load(&format!(r#"<number name="a">-3</number>{made}"#)).unwrap();
+        assert!(
+            !codes(&doc).contains(&"cells-request-reaches-its-source-twice"),
+            "{:?}",
+            doc.diagnostics()
+        );
+        let cell = doc.cell("m", "value").unwrap();
+        assert_eq!(
+            doc.request(&[Request { cell, value: 7.0 }]).dropped.len(),
+            0
+        );
+        assert_eq!(doc.value("m", "value"), Some(7.0));
+    }
+    // One option that reads it twice still is.
+    let doc = load(
+        r#"<number name="a">2</number><select name="s"><option><number name="g">min($a, $a + 1)</number></option><option><number name="g">min($a, $a + 1)</number></option></select><graph><point x="$s.g" y="0"/></graph>"#,
+    )
+    .unwrap();
+    assert!(codes(&doc).contains(&"cells-request-reaches-its-source-twice"));
+}
