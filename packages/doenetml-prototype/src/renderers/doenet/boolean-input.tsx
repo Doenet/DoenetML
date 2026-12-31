@@ -1,8 +1,7 @@
 import React from "react";
 import { useContentT } from "../../i18n";
 import { BasicComponent } from "../types";
-import { ToggleButton } from "@doenet/ui-components";
-// Its toggle button's own styles, which a host page may not load.
+// Its toggle button's styles, `ToggleButton`'s, which a host page may not load.
 import "@doenet/ui-components/style.css";
 import { useAppSelector } from "../../state/hooks";
 import { renderingOnServerSelector } from "../../state/redux-slices/global";
@@ -23,6 +22,51 @@ type BooleanInputData = {
         disabled?: boolean;
     } & InputLabelProps;
 };
+
+/** A toggle button: `ui-components`' `ToggleButton`, a checkbox in a label
+ * drawn as a button, whose `disabled` it does not heed. A disabled one takes
+ * nothing the reader enters, and is drawn so (INHERITANCE-1.4). */
+function Toggle({
+    id,
+    checked,
+    onToggle,
+    disabled,
+    ariaLabel,
+    children,
+}: React.PropsWithChildren<{
+    id?: string;
+    checked: boolean;
+    onToggle: () => void;
+    disabled: boolean;
+    ariaLabel?: string;
+}>) {
+    return (
+        <label
+            className="doenet-toggle-button-label doenet-button action-button"
+            style={
+                disabled ? { opacity: 0.5, cursor: "not-allowed" } : undefined
+            }
+        >
+            <input
+                type="checkbox"
+                className="doenet-toggle-button"
+                id={id}
+                checked={checked}
+                disabled={disabled}
+                onChange={onToggle}
+                onKeyDown={(e) => {
+                    // A button is pressed by Enter too.
+                    if (e.key === "Enter") {
+                        e.preventDefault();
+                        onToggle();
+                    }
+                }}
+                aria-label={ariaLabel}
+            />
+            {children}
+        </label>
+    );
+}
 
 /**
  * BooleanInput component renders a checkbox input for boolean values. 
@@ -124,15 +168,16 @@ export const BooleanInput: BasicComponent<BooleanInputData> = ({
     let input: React.ReactNode;
     if (asToggleButton) {
         input = (
-            <ToggleButton
+            <Toggle
                 id={inputId}
-                isSelected={immediateValue}
-                onClick={toggle}
-                value={label as any}
+                checked={immediateValue}
+                onToggle={toggle}
                 disabled={disabled}
                 // None for an empty one, as `DoenetViewer`'s.
                 ariaLabel={labelProps.shortDescription || undefined}
-            />
+            >
+                {label}
+            </Toggle>
         );
     } else {
         input = (

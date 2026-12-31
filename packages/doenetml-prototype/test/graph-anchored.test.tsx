@@ -256,6 +256,20 @@ describe("an object at an anchor", () => {
         }
     });
 
+    // INHERITANCE-1.4: in a graph or in text, a checkbox or a toggle button.
+    test.each([
+        `<booleanInput disabled asToggleButton/>`,
+        `<booleanInput disabled/>`,
+        `<graph><booleanInput disabled asToggleButton anchor="(1,2)"/></graph>`,
+    ])("%s takes no click", async (source) => {
+        const host = await draw(source);
+        const boxes = host.querySelectorAll<HTMLInputElement>(
+            "input[type=checkbox][id$=_input]",
+        );
+        expect(boxes).toHaveLength(1);
+        expect(boxes[0].disabled).toBe(true);
+    });
+
     // JSXGraph takes the press's default, which is the focus.
     test("a click on a button gives it the focus", async () => {
         const host = await draw(
