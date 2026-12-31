@@ -318,3 +318,34 @@ fn a_list_of_points_attracts_to_a_point_written_in_it() {
         "(5.2, 5.1), (1, 1) | 2 | (5.2, 5.1) | (4.75, 4.75), (1, 1)"
     );
 }
+
+/// A literal index past the coordinates a point-valued property has, where
+/// the DoenetML fixes how many, is an error at it (DIAGNOSTICS-2.7, #5333);
+/// where a reader may give a third, or it is there, it isn't.
+#[test]
+fn an_index_past_a_heads_or_a_centers_coordinates_is_an_error() {
+    let mut doc = load(
+        r#"<mathInput name="mi" prefill="(1,2)"/><setup><vector name="v" head="(1,2)"/><vector name="s" head="(1,2,3)"/><vector name="w" head="$mi"/></setup><graph><circle name="c"/><ray name="r" through="(1,2)" endpoint="(3,4)"/><ray name="far" through="(1,2,5)" endpoint="(3,4,6)"/></graph>
+        <p name="p">$v.head[3] $v.tail[3] $v.head.z $c.center[3] $r.endpoint[3] $s.head[4]</p><p name="q">$s.head[3] $far.endpoint[3] $w.head[3]</p>"#,
+    )
+    .unwrap();
+    let past: Vec<String> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "cells-no-entry")
+        .map(|d| d.message.split('\'').nth(1).unwrap_or_default().to_string())
+        .collect();
+    assert_eq!(
+        past,
+        [
+            "$v.head[3]",
+            "$v.tail[3]",
+            "$c.center[3]",
+            "$r.endpoint[3]",
+            "$s.head[4]"
+        ]
+    );
+    assert_eq!(text(&doc, "q"), "3 6 ＿");
+    type_into(&mut doc, "mi", "(1,2,8)");
+    assert_eq!(text(&doc, "q"), "3 6 8");
+}

@@ -370,7 +370,9 @@ impl<'a> Planning<'a> {
             self.ar.error_at(node, &error);
             return true;
         }
-        let past = self.past_fixed_points(t, p) || self.past_every_branch_s_points(p);
+        let past = self.past_fixed_points(t, p)
+            || self.past_every_branch_s_points(p)
+            || self.past_a_points_coordinates(t, p);
         if past {
             let node = self.ar.refs[p.index()].node;
             let written = self.rd.dast.macro_written(node);
@@ -426,6 +428,62 @@ impl<'a> Planning<'a> {
         plan.node != NodeId::NONE
             && self.rd.dast.kind(plan.node) == NodeKind::Macro
             && self.past_points_of(t, p)
+    }
+
+    /// Whether reference `p` of template `t` is a literal index past the
+    /// coordinates of a property that is a point (`$v.head[3]`,
+    /// `$c.center[3]`), of a component whose DoenetML fixes how many it has:
+    /// it names nothing in any state (DIAGNOSTICS-2.7, #5333). Not a
+    /// coordinate by name (`.head.z`).
+    fn past_a_points_coordinates(&self, t: TemplateId, p: RefId) -> bool {
+        let plan = &self.ar.refs[p.index()];
+        let Some(rp) = plan.prop else {
+            return false;
+        };
+        if plan.node == NodeId::NONE || self.rd.dast.kind(plan.node) != NodeKind::Macro {
+            return false;
+        }
+        let written = self.rd.dast.macro_written(plan.node);
+        let k = match (rp.sel, &plan.entries[..]) {
+            // Planned as an index into its two coordinates.
+            (PropSel::Parts { list: false, .. }, [entry]) if entry.width == 1 => {
+                match entry.index.constant_value() {
+                    Some(k) if k > 2 => k as usize,
+                    _ => return false,
+                }
+            }
+            // Planned as that coordinate's own place.
+            (PropSel::At(PropAt::Position(pi)), []) => {
+                let name = written
+                    .strip_suffix(']')
+                    .and_then(|w| w.rsplit_once('['))
+                    .and_then(|(w, _)| w.rsplit_once('.'))
+                    .map(|(_, name)| name);
+                let point = name.and_then(|name| RefProp::named(rp.of, name));
+                match point.and_then(|q| {
+                    let mut parts = q.sel.parts().iter();
+                    parts.position(|&i| usize::from(i) == pi)
+                }) {
+                    Some(j) if j >= 2 => j + 1,
+                    _ => return false,
+                }
+            }
+            _ => return false,
+        };
+        if !written.ends_with(']') {
+            return false;
+        }
+        self.fixed_target(t, p).is_some_and(|at| {
+            let ty = self.rd.referent_row(at.template, at.elem).component_type;
+            ty == rp.of
+                && !self.tables[at.template.index()].is_box(at.elem)
+                && match ty.prop_index("numDimensions") {
+                    Some(_) => self.fixed_dims(at.template, at.elem, ty),
+                    // In the plane, as a circle is.
+                    None => Some(2),
+                }
+                .is_some_and(|n| k > n)
+        })
     }
 
     /// Whether reference `p` is an index after a name every branch of a
