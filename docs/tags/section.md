@@ -418,11 +418,6 @@ expectedFailures:
             - 'no warning at "<p>stray</p>"'
             - 'no warning at "<graph><point>(1,2)</point></graph>"'
             - 'no warning at "<math>x</math>"'
-    cells:
-        ref: "#4092"
-        reason: "a deprecation warning meant for displayWithCommas"
-        fails:
-            - 'unexpected warning doenet-w0108 at "asList"'
 ```
 
 ```yaml case
@@ -436,11 +431,6 @@ expectedFailures:
         reason: "no warning at what is left out"
         fails:
             - 'no warning at "<section name=\"t\" asList>loose<section><p>a</p></section></section>"'
-    cells:
-        ref: "#4092"
-        reason: "a deprecation warning meant for displayWithCommas"
-        fails:
-            - 'unexpected warning doenet-w0108 at "asList"'
 ```
 
 ```yaml case
