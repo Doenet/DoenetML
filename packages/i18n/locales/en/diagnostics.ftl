@@ -4169,7 +4169,8 @@ attribute-does-nothing =
 
 # $value is what the author wrote for $attribute, an attribute name. $wanted
 # says what the attribute takes; for `whole`, a whole number from
-# $least to $most; for `brackets`, it is a list of points or combinations;
+# $least to $most; for `outputs`, a function's `numOutputs`, only
+# $least, a whole number; for `brackets`, it is a list of points or combinations;
 # for `trigger`, $attribute names a `<$componentType>`, no action or input.
 attribute-value-not-taken =
     { $wanted ->
@@ -4180,6 +4181,9 @@ attribute-value-not-taken =
         [place] `{ $attribute }` can't be `{ $value }`, so it is ignored. It takes a whole number from 1, or letters, where `A` is 1.
         [letterStep] `{ $attribute }` can't be `{ $value }`, so it is ignored. A sequence of letters steps by a whole number other than 0.
         [letterLength] `{ $attribute }` can't be `{ $value }`, so it is ignored: no whole `step` makes that many letters from `from` to `to`.
+        [symbol] `{ $attribute }` can't be `{ $value }`. It takes one symbol, such as `x` or `x_1`.
+        [points] Not every entry of `{ $attribute }`, `{ $value }`, is a point whose coordinates are numbers, such as `(1, 2)`. The entries that aren't are ignored.
+        [outputs] `{ $attribute }` can't be `{ $value }`, so it is ignored. It takes the number of outputs the function's formula has, { $least }.
         [brackets] The brackets in `{ $attribute }` don't all match, so it can't be read. Write each entry in brackets of its own, as in `(1, 2) (3, 4)`.
         [reference] `{ $attribute }` can't be `{ $value }`. It takes a reference, such as `$x`.
         [some] `{ $attribute }` is empty, and it needs a value.

@@ -466,7 +466,7 @@ pub enum Error {
     /// An attribute that takes a count, a number not below 0, holds one
     /// below it, or one that takes letters holds something else: the
     /// element is made as if it were not written (DIAGNOSTICS-2.8, #3798).
-    #[error("{attr}=\"{text}\" is not {wanted}, so the tag is made as if {attr} were not written")]
+    #[error("{attr}=\"{text}\" is not {wanted}{}", wanted.outcome(attr))]
     BadParameter {
         /// The attribute.
         attr: String,
@@ -1270,9 +1270,24 @@ pub enum Wanted {
     LetterStep,
     /// The length of a sequence of letters from one to another.
     LetterLength,
+    /// Points whose coordinates are numbers.
+    Points,
+    /// One symbol, with or without a subscript.
+    Symbol,
+    /// The number of outputs a function's formula gives.
+    Outputs(usize),
 }
 
 impl Wanted {
+    /// What becomes of the element whose attribute `attr` it isn't.
+    fn outcome(self, attr: &str) -> String {
+        match self {
+            Wanted::Symbol => String::new(),
+            Wanted::Points => ", so the entries that aren't are ignored".into(),
+            _ => format!(", so the tag is made as if {attr} were not written"),
+        }
+    }
+
     /// Its name in the message's entry.
     pub(crate) fn key(self) -> &'static str {
         match self {
@@ -1283,6 +1298,9 @@ impl Wanted {
             Wanted::Place => "place",
             Wanted::LetterStep => "letterStep",
             Wanted::LetterLength => "letterLength",
+            Wanted::Points => "points",
+            Wanted::Symbol => "symbol",
+            Wanted::Outputs(_) => "outputs",
         }
     }
 }
@@ -1296,6 +1314,9 @@ impl std::fmt::Display for Wanted {
             Wanted::Whole(least, most) => {
                 return write!(f, "a whole number from {least} to {most}");
             }
+            Wanted::Symbol => "one symbol, such as x or x_1",
+            Wanted::Points => "a list of points whose coordinates are numbers",
+            Wanted::Outputs(n) => return write!(f, "the number of its formula's outputs, {n}"),
             Wanted::Place => "a whole number from 1, or letters (A is 1)",
             Wanted::LetterStep => "a whole number other than 0, once rounded",
             Wanted::LetterLength => "a length that a whole step makes from `from` to `to`",

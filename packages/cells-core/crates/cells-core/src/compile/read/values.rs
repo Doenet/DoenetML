@@ -1084,6 +1084,12 @@ impl<'a> SourceReader<'a> {
                         continue;
                     }
                     if !ar.arena.is_numeric(id) {
+                        // The other slopes stay those of their points
+                        // (function.points-not-numbers, #5201).
+                        if d.attr_name(a).eq_ignore_ascii_case("throughSlopes") {
+                            out.push(Source::constant(f64::NAN));
+                            continue;
+                        }
                         return Err(bad(self));
                     }
                     if exact && !ar.arena.no_cells(id) {

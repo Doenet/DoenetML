@@ -12,6 +12,6 @@ formula, label and applyStyleToLabel read as a function's: cells 439 · essentia
 its extrema leave out the stretches held at a bound: cells 62 · essential 0 · constant 62 · instrs 0 · components 12
 a yScale is read back: cells 31 · essential 0 · constant 31 · instrs 0 · components 7
 its variable and its domain, written on it: cells 36 · essential 0 · constant 36 · instrs 0 · components 8
-a variable or a domain over a function is refused: cells 23 · essential 0 · constant 23 · instrs 0 · components 8
+a variable over a function is refused, and a domain limits it: cells 40 · essential 0 · constant 40 · instrs 0 · components 8
 one input, one output and symbolic are taken, and any other is refused: cells 15 · essential 0 · constant 15 · instrs 0 · components 5
 one describes its style as a function does: cells 8 · essential 0 · constant 7 · instrs 1 · components 3

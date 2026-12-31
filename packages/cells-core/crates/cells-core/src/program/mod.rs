@@ -1555,6 +1555,20 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
             out[0] = crate::sym::piecewise::pieces(engine, vals[0], &vals[1..]).to_value();
         }
+        SymKind::PiecesIn => {
+            let pieces = handle(v(0))
+                .filter(|&h| crate::sym::piecewise::rows_of_pieces(engine.expr(h)).is_some());
+            let mut name = |k| handle(v(k)).and_then(|h| engine.variable_name(h));
+            out[0] = match (pieces, name(1), name(2)) {
+                (Some(h), Some(from), Some(to)) => {
+                    let to = engine.store(math_expressions::Expr::sym(&to));
+                    engine
+                        .over_pieces(h, &mut |engine, h| engine.substitute(h, &from, to))
+                        .to_value()
+                }
+                _ => v(3),
+            };
+        }
         // The blank (a NaN math cell) has nothing to take out.
         SymKind::ExtractMath { what } => {
             out[0] = match handle(v(0)) {
@@ -3548,7 +3562,10 @@ fn substitute_function(engine: &mut Engine, vals: &[f64]) -> Handle {
     // as that has it, a domain's end among it, and shown as its
     // formula where the input is no number.
     let applied = handle(vals[9]).is_some_and(|h| crate::sym::applied::has(engine.expr(h)));
-    let expr = if applied { vals[9] } else { vals[7] };
+    // One interpolated has no formula, but its pieces.
+    let pieces = handle(vals[9])
+        .is_some_and(|h| crate::sym::piecewise::rows_of_pieces(engine.expr(h)).is_some());
+    let expr = if applied || pieces { vals[9] } else { vals[7] };
     let h = eval_function_at(
         engine,
         vals[0] == 1.0,
@@ -3637,6 +3654,21 @@ pub fn eval_function_at(
             blank
         } else {
             engine.num(f64::NAN)
+        };
+    }
+    // A function through points or in pieces, given inputs besides its one,
+    // has its value there whatever they are (function.from-function, #5206).
+    if crate::sym::piecewise::rows_of_pieces(engine.expr(e)).is_some() {
+        let var = engine
+            .store(math_expressions::Expr::sym(&names[0]))
+            .to_value();
+        let mut f = vec![f64::NEG_INFINITY, f64::INFINITY, 0.0, 0.0];
+        f.extend(spline_pieces(engine, e, var).unwrap_or_default());
+        let mut y = [f64::NAN];
+        eval_function(engine, &f, &values[..1], &mut y);
+        return match y[0].is_nan() {
+            true => blank,
+            false => engine.num(y[0]),
         };
     }
     if symbolic {

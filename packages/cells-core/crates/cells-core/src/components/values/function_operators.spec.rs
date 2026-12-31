@@ -167,16 +167,16 @@ spec! {
         expect { "o.value" = "1 2 ＿ t [0, 3] 1 s" }
     }
 
-    // A function in it has its own variable and domain: neither is
-    // replaced here, and past the function's domain there is no value.
-    case "a variable or a domain over a function is refused" {
+    // A function in it has its own variable, which isn't replaced here; a
+    // domain limits it within that function's (wrapFunctionPeriodic.domain,
+    // #5196).
+    case "a variable over a function is refused, and a domain limits it" {
         doenet r#"<function name="f" variable="s" domain="[0,1]">s^2</function>
                   <clampFunction name="c" domain="[0,3]" upperValue="2">$f</clampFunction>
                   <clampFunction name="d" variable="t">$f</clampFunction>
                   <clampFunction name="g" variables="x y">x y</clampFunction>
                   <text name="o">$$c(1) $$c(2) $c.domain $d.variables</text>"#;
-        diagnostics["cells-unsupported-attribute", "cells-unsupported-attribute",
-                    "cells-unsupported-attribute"]
+        diagnostics["cells-unsupported-attribute", "cells-unsupported-attribute"]
         expect { "o.value" = "1 ＿ [0, 1] s" }
     }
 

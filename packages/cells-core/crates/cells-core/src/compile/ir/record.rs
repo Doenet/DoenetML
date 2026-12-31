@@ -2674,7 +2674,15 @@ impl Reader<'_> {
                         self.invalid_value(ar, node, a, InvalidKind::Number);
                         AttrValue::Absent
                     }
-                    list => AttrValue::Scalars(list?),
+                    list => {
+                        let list = list?;
+                        // A slope written that is no number is as if it
+                        // weren't given (function.points-not-numbers).
+                        if decl.name == "throughSlopes" && list.iter().any(is_no_number) {
+                            self.invalid_value(ar, node, a, InvalidKind::Number);
+                        }
+                        AttrValue::Scalars(list)
+                    }
                 }
             }
             AttrKind::Entries => {
@@ -3271,6 +3279,11 @@ pub(in crate::compile) fn is_list_whole(ty: ComponentType) -> bool {
     crate::components::values::over_value::is_over_value(ty)
         || ty.plays(Role::WrittenTexts)
         || ty.plays(Role::WrittenBooleans)
+}
+
+/// Whether `source` is a constant that is no number.
+fn is_no_number(source: &Source) -> bool {
+    matches!(source, Source::Leaf(super::Leaf::Const(v)) if v.is_nan())
 }
 
 #[cfg(test)]

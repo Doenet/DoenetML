@@ -3781,6 +3781,15 @@ impl<'a> PlanCtx<'_, 'a> {
             .then(|| self.p.ar.push_ref(plan))
     }
 
+    /// Whether reference `p` is a `<conditionalContent>` whole that has no
+    /// else, and so shows nothing while none of its conditions holds.
+    pub(crate) fn names_a_conditional_without_else(&self, p: RefId) -> bool {
+        self.conditional_named(p).is_some_and(|cid| {
+            let conditions = &self.p.rd.choice(cid).conditions;
+            conditions.iter().all(Option::is_some)
+        })
+    }
+
     /// The reference attribute `name` of the element holds, as written
     /// (`$r[2].n`), for a message: None when it holds none.
     pub(crate) fn attr_ref_written(&self, name: &str) -> Option<String> {
@@ -3921,9 +3930,9 @@ impl<'a> PlanCtx<'_, 'a> {
     /// How many inputs the function reference `p` names takes, where its
     /// DoenetML fixes it (LISTS-1.7, #4759): a `<function>` or a
     /// `<derivative>` written with no extend, copy or `derivVariables` and
-    /// its content as text, its `variables` (or
-    /// `variable`) written as literal names, else its literal `numInputs`,
-    /// else one. None where a reference or a value may decide it.
+    /// its content as text, its literal `numInputs`,
+    /// else its `variables` (or `variable`) written as literal names, else
+    /// one. None where a reference or a value may decide it.
     pub(crate) fn referent_num_inputs(&self, p: RefId) -> Option<usize> {
         let plan = &self.p.ar.refs[p.index()];
         if plan.prop.is_some() || !plan.entries.is_empty() {
@@ -3964,17 +3973,13 @@ impl<'a> PlanCtx<'_, 'a> {
         if written("numInputs").is_some_and(|a| rd.attr_text(a).is_none()) {
             return None;
         }
-        match (
-            written("variables").or(written("variable")),
-            written("numInputs"),
-        ) {
-            (Some(a), _) => names(a).filter(|&n| n > 0),
-            (None, Some(a)) => rd
-                .attr_text(a)?
-                .trim()
-                .parse::<usize>()
-                .ok()
-                .filter(|&n| n > 0),
+        // A count written stands, with fewer variables named (#5206).
+        let count = written("numInputs")
+            .and_then(|a| rd.attr_text(a))
+            .and_then(|t| crate::components::values::curve::whole_inputs(&t));
+        match (count, written("variables").or(written("variable"))) {
+            (Some(n), _) => Some(n),
+            (None, Some(a)) => names(a).filter(|&n| n > 0),
             (None, None) => Some(1),
         }
     }

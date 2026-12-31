@@ -20,6 +20,15 @@ fn flat_symbol(e: &Expr) -> Option<String> {
     }
 }
 
+/// Whether math text `text` is one symbol, with or without a subscript.
+/// Text that is no math isn't said to be none.
+pub(crate) fn is_one_symbol(text: &str) -> bool {
+    let mut engine = Engine::new();
+    let h = engine.math_of_text(text);
+    let e = engine.expr(h);
+    matches!(e, Expr::Blank) || flat_symbol(e).is_some()
+}
+
 /// `h` with the symbol `matched` holds replaced by `replacement`'s
 /// expression, as `Substitute.js` substitutes (subscripts read as part of
 /// a symbol's name); `h` itself when `matched` is no symbol, which the

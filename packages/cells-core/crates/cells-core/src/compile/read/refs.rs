@@ -11188,66 +11188,103 @@ impl<'a> SourceReader<'a> {
     }
 
     /// The variables of function element `e` of template `t`, by name,
-    /// where its DoenetML writes them (#2998): a `<function>`'s or a
-    /// `<derivative>`'s literal `variables`, else, where it writes none
-    /// and holds one name alone, that function's, followed. None where a
-    /// reference, a value or nothing written decides them.
+    /// where its DoenetML fixes them (#2998): a `<function>`'s literal
+    /// `variables`, else, where it writes none and holds one name alone,
+    /// that function's, followed, else none; as many as its literal
+    /// `numInputs`, the rest having the usual names (#5206). A
+    /// `<derivative>`'s are those written, or its function's. None where a
+    /// reference or a value decides them.
     pub(in crate::compile) fn written_function_variables(
         &self,
         t: TemplateId,
         e: ElemId,
     ) -> Option<Vec<String>> {
-        let (mut t, mut e) = (t, e);
-        let d = self.dast;
         // A chain longer than this is a cycle.
-        for _ in 0..16 {
-            let el = self.elem(t, e);
-            let node = el.node;
-            // A function of a formula, which holds its variables.
-            if node == NodeId::NONE
-                || el.cloned
-                || el.component_type.prop_index("variablesExpr").is_none()
-            {
-                return None;
-            }
-            let written = |name: &str| d.attr_peek(node, name);
-            if ["extend", "copy", "copyWithState"]
-                .iter()
-                .any(|a| written(a).is_some())
-            {
-                return None;
-            }
-            if let Some(a) = written("variables").or(written("variable")) {
+        self.function_variables_within(t, e, 16)
+    }
+
+    /// [`Self::written_function_variables`], through `steps` functions at
+    /// most.
+    fn function_variables_within(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+        steps: usize,
+    ) -> Option<Vec<String>> {
+        let d = self.dast;
+        let el = self.elem(t, e);
+        let node = el.node;
+        // A function of a formula, which holds its variables.
+        if steps == 0
+            || node == NodeId::NONE
+            || el.cloned
+            || el.component_type.prop_index("variablesExpr").is_none()
+        {
+            return None;
+        }
+        let written = |name: &str| d.attr_peek(node, name);
+        if ["extend", "copy", "copyWithState"]
+            .iter()
+            .any(|a| written(a).is_some())
+        {
+            return None;
+        }
+        // One of its derivatives' variables decide a formula's derivative's.
+        let derivative = el.component_type.tag() == "derivative";
+        let count = match written("numInputs") {
+            None => None,
+            Some(_) if derivative => return None,
+            Some(a) => crate::components::values::curve::whole_inputs(&self.attr_text(a)?),
+        };
+        let names = match written("variables").or(written("variable")) {
+            Some(a) => {
                 let names: Vec<String> = self
                     .attr_text(a)?
                     .split(|c: char| c.is_whitespace() || c == ',')
                     .filter(|s| !s.is_empty())
                     .map(str::to_string)
                     .collect();
-                return (!names.is_empty()).then_some(names);
+                if names.is_empty() {
+                    return None;
+                }
+                names
             }
-            if written("numInputs").is_some() {
-                return None;
-            }
-            let mut content = d
-                .children(node)
-                .iter()
-                .copied()
-                .filter(|&c| d.kind(c) != NodeKind::Text || !d.str(c).trim().is_empty());
-            let (Some(m), None) = (content.next(), content.next()) else {
-                return None;
-            };
-            let &[name] = d.macro_path(m) else {
-                return None;
-            };
-            if d.macro_has_index(m) || d.is_function_macro(m) {
-                return None;
-            }
-            let (hops, x) = self.lookup(t, e, name).ok()??;
-            t = self.template_up(t, hops);
-            e = x;
+            None => match self.function_it_is_made_of(t, e) {
+                Some((t, e)) => self.function_variables_within(t, e, steps - 1)?,
+                None if derivative => return None,
+                None => Vec::new(),
+            },
+        };
+        let n = count.unwrap_or(names.len().max(1));
+        Some(crate::components::values::curve::variable_names(
+            names.into_iter().map(Some).collect(),
+            n,
+        ))
+    }
+
+    /// The function that function element `e` of template `t` holds alone
+    /// by its name (`<function>$f</function>`), or that a derivative is of.
+    fn function_it_is_made_of(&self, t: TemplateId, e: ElemId) -> Option<(TemplateId, ElemId)> {
+        let d = self.dast;
+        let mut content = d
+            .children(self.elem(t, e).node)
+            .iter()
+            .copied()
+            .filter(|&c| d.kind(c) != NodeKind::Text || !d.str(c).trim().is_empty());
+        let (Some(m), None) = (content.next(), content.next()) else {
+            return None;
+        };
+        let &[name] = d.macro_path(m) else {
+            return None;
+        };
+        if d.macro_has_index(m) || d.is_function_macro(m) {
+            return None;
         }
-        None
+        let (hops, x) = self.lookup(t, e, name).ok()??;
+        let t = self.template_up(t, hops);
+        (self.elem(t, x).component_type)
+            .plays(crate::components::Role::Function)
+            .then_some((t, x))
     }
 
     /// Whether element `e` of template `t` is a `<math>` written as a

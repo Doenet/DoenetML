@@ -3923,7 +3923,9 @@ mod tests {
         // `linked_list` and `copied_max_number`: a list written whole in a
         // container made with `extend` or `copy` is its source's list, or a
         // copy of it, and shows as its source's settings say (#5602).
-        const PLAN_CTX_METHODS: usize = 390;
+        // `names_a_conditional_without_else`: a function whose content is one
+        // is the function 0 while it shows nothing (#5205).
+        const PLAN_CTX_METHODS: usize = 391;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

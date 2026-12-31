@@ -1088,6 +1088,12 @@ pub enum SymKind {
     /// function's pieces as one piece: at `x`, the first piece whose
     /// domain holds it.
     PiecewisePieces,
+    /// A function made from another, in a variable of its own: where input
+    /// 0, the other's `evalExpr`, is an interpolated or a piecewise
+    /// function's pieces, they are its own, the variable input 1 holds
+    /// replaced by the one input 2 holds in each; else input 3, its
+    /// formula (function.from-function, #5204).
+    PiecesIn,
     // What `<extractMath>` and `<extractMathOperator>` take out of a math
     // (ADR 0104, [`crate::sym::extract`]).
     /// Inputs (math, number): the part of the math `what` names, the
@@ -2353,6 +2359,7 @@ impl SymKind {
                 | SymKind::LatexAsMath
                 | SymKind::PiecewiseCases
                 | SymKind::PiecewisePieces
+                | SymKind::PiecesIn
                 | SymKind::ExtractMath { .. }
                 | SymKind::SimplifyAssuming { .. }
                 | SymKind::Normalize { .. }
@@ -2636,6 +2643,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::Normalize { .. }) => 1,
             OpSpec::Sym(SymKind::NormalizeBy { .. }) => 2,
             OpSpec::Sym(SymKind::MathOnBlank) => 3,
+            OpSpec::Sym(SymKind::PiecesIn) => 4,
             OpSpec::Sym(SymKind::SubstituteFunction { k, .. }) => 10 + *k as usize,
             OpSpec::Sym(SymKind::IterateFunction { .. }) => 11,
             OpSpec::Sym(SymKind::Pack { n } | SymKind::IntervalEnds { n, .. }) => *n as usize,
@@ -3127,6 +3135,7 @@ mod arity {
             OpSpec::Sym(SymKind::FitPoints),
             OpSpec::Sym(SymKind::PiecewiseCases),
             OpSpec::Sym(SymKind::PiecewisePieces),
+            OpSpec::Sym(SymKind::PiecesIn),
             OpSpec::Sym(SymKind::Applied),
             OpSpec::Sym(SymKind::Unapplied),
             OpSpec::Sym(SymKind::ExtractMath {
@@ -3415,6 +3424,7 @@ mod arity {
                     SymKind::ShownTextAsMath => 132,
                     SymKind::TextListAsMath => 149,
                     SymKind::PiecewisePieces => 133,
+                    SymKind::PiecesIn => 175,
                     SymKind::Applied => 152,
                     SymKind::Unapplied => 154,
                     SymKind::OnFunction { .. } => 156,
@@ -3446,7 +3456,7 @@ mod arity {
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 203;
+    const N_TAGS: usize = 204;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.

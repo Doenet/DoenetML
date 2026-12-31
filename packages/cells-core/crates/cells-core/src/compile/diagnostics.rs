@@ -1135,6 +1135,9 @@ impl Error {
                     args.push(("least", least.to_string()));
                     args.push(("most", most.to_string()));
                 }
+                if let crate::error::Wanted::Outputs(n) = wanted {
+                    args.push(("least", n.to_string()));
+                }
                 args
             }
             Error::BadKeyword {

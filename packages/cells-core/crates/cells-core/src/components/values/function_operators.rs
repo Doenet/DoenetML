@@ -9,7 +9,7 @@ use crate::compile::ir::{Leaf, expr::tuple_entries};
 use crate::components::define::*;
 use crate::components::values::curve::{self, FunctionParts, function_curve, referenced_function};
 use crate::error::{Error, Result};
-use crate::program::{Post, SymKind};
+use crate::program::{Post, SymKind, VecOp};
 
 component! {
     /// Its children's function with every value brought into the range from
@@ -113,7 +113,8 @@ component! {
         // `yScale` (#2866).
         yscale: Scalar,
         // The variable of the math in it, and where it is defined, as a
-        // `<function>`'s; refused over a `$f`, which has its own.
+        // `<function>`'s; a variable is refused over a `$f`, which has its
+        // own.
         variable: Entries,
         variables: Entries,
         domain: Math,
@@ -164,17 +165,18 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &SymKind) -> Result<ElemWiring> {
     let mut written = curve::variables_of(ctx, name, written)?;
     // Of a function, in its variable and on its domain (ADR 0049).
     let (of, parts, described) = match referenced_function(ctx, &nodes)? {
-        Some((f, parts)) => {
+        Some((f, mut parts)) => {
             let described = function_description(ctx, &nodes)?;
             // The function's math is in its own variable, which one
             // written here would rename: refused, never read in another.
             if !written.is_empty() {
                 refuse(ctx, name);
             }
-            // Nor a domain, past which that function may have no value:
-            // one written here would show a value there.
-            if attrs.domain.is_some() {
-                refuse(ctx, "domain");
+            // A domain written limits it (wrapFunctionPeriodic.domain,
+            // #5196), within that function's, past which it has no value.
+            let (own, given) = curve::plan_domain(ctx, &mut wiring, attrs.domain.as_deref())?;
+            if given {
+                parts.domain = common_domain(&mut wiring, parts.domain, own);
             }
             // Nor how many inputs and outputs it has, or its symbolic.
             for (name, is_written) in [
@@ -315,6 +317,36 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &SymKind) -> Result<ElemWiring> {
         globalSupremumValue: extrema.global_supremum_value,
     });
     Ok(wiring)
+}
+
+/// What domains `f` and `g`, as [`FunctionParts::domain`] has them, share:
+/// the greater of their lower endpoints and the lesser of their upper ones,
+/// closed where each domain that ends there is.
+fn common_domain(wiring: &mut ElemWiring, f: [Wire; 4], g: [Wire; 4]) -> [Wire; 4] {
+    let f = f.map(|w| wiring.hidden_wire(w));
+    let g = g.map(|w| wiring.hidden_wire(w));
+    let mut end = |k: usize, inner: OpSpec| {
+        let mut op = |op, inputs| wiring.hidden(Source::computed(op, inputs));
+        // 1 where the ends are one, 2 where `f`'s is within `g`'s, else 3.
+        let (within, beyond) = match k {
+            0 => ([g[0], f[0]], [f[0], g[0]]),
+            _ => ([f[1], g[1]], [g[1], f[1]]),
+        };
+        let within = op(OpSpec::Lt, within.to_vec());
+        let beyond = op(OpSpec::Lt, beyond.to_vec());
+        let which = op(OpSpec::Add, vec![beyond, beyond]);
+        let which = op(OpSpec::Add, vec![which, within]);
+        let both = op(OpSpec::Mul, vec![f[k + 2], g[k + 2]]);
+        let pick = wiring.hidden(Source::computed_k(OpSpec::Add, which, 1.0));
+        let closed = OpSpec::Vec(VecOp::Choose { n: 3 });
+        (
+            Wire::computed(inner, vec![f[k], g[k]]),
+            Wire::computed(closed, vec![pick, both, f[k + 2], g[k + 2]]),
+        )
+    };
+    let (lo, lo_closed) = end(0, OpSpec::Max);
+    let (hi, hi_closed) = end(1, OpSpec::Min);
+    [lo, hi, lo_closed, hi_closed]
 }
 
 /// Attribute `attr` refused, as one not taken, on an element made without

@@ -348,7 +348,7 @@ fn plan_function(
     let m = if written_outputs >= 1.0 {
         written_outputs.round() as usize
     } else {
-        tuple_entries(&toks).map_or(1, |entries| entries.len().max(1))
+        vector_entries(&toks).map_or(1, |entries| entries.len().max(1))
     };
     if toks.is_empty() || m != field.outputs {
         if !toks.is_empty() {
