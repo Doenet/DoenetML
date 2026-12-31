@@ -3147,7 +3147,13 @@ impl<'a> Planning<'a> {
             return false;
         };
         let rt = self.rd.template_up(t, plan.hops);
-        let Body::Repeat { template } = self.rd.referent_row(rt, x).body else {
+        let row = self.rd.referent_row(rt, x);
+        // An input stands for its value (REFERENCES-1.11): a matrix
+        // input's rows are no iterations of its (#5150).
+        if row.component_type.is_input() {
+            return false;
+        }
+        let Body::Repeat { template } = row.body else {
             return false;
         };
         if self
