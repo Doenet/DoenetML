@@ -3899,7 +3899,10 @@ mod tests {
         // reference (#5426).
         // `sole_marked_text`: a label's one text in inline markup is written
         // there (#5791).
-        const PLAN_CTX_METHODS: usize = 386;
+        // `word_of_text` and `word_of_boolean`: a math's setting read from a
+        // reference and an answer's or a condition's `simplifyOnCompare`
+        // are read by one rule (ATTRIBUTES-1.4, #5713).
+        const PLAN_CTX_METHODS: usize = 388;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

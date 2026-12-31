@@ -2265,7 +2265,7 @@ impl Planning<'_> {
     /// `doenet-w0279` at attribute `a` of `node`, read from a text that
     /// can't change, `text`, which is none of the words of `choices`
     /// (ATTRIBUTES-1.4, #5711, #5713): read as not written.
-    fn say_text_not_a_word(
+    pub(super) fn say_text_not_a_word(
         &mut self,
         node: NodeId,
         a: AttrId,
@@ -2449,6 +2449,56 @@ impl Planning<'_> {
             self.ar.report(d);
         }
         self.words_setting_of(t, e, a, p, name, choices)
+    }
+
+    /// The word of `choices` that text `p` says, in any case, `true` and
+    /// `false` none of them; their first where it says none
+    /// (ATTRIBUTES-1.4).
+    pub(super) fn word_of_text(
+        &mut self,
+        wiring: &mut ElemWiring,
+        p: RefId,
+        choices: &'static [&'static str],
+    ) -> Source {
+        let default = self.choice_text(choice_value(choices[0]));
+        let mut inputs = vec![wiring.hidden(Source::reference(p)), wiring.hidden(default)];
+        let mut n = 0u8;
+        for (k, v) in setting_words(choices) {
+            for word in [k, v] {
+                let word = self.choice_text(word);
+                inputs.push(wiring.hidden(word));
+            }
+            n += 1;
+        }
+        Source::computed(
+            crate::program::OpSpec::Sym(crate::program::SymKind::TextChoice { n }),
+            inputs,
+        )
+    }
+
+    /// The word of `choices` that boolean `p` stands for (ATTRIBUTES-1.4);
+    /// None where `true` or `false` is none of them.
+    pub(super) fn word_of_boolean(
+        &mut self,
+        wiring: &mut ElemWiring,
+        p: RefId,
+        choices: &'static [&'static str],
+    ) -> Option<Source> {
+        let stands = |b: &str| {
+            choices.iter().find_map(|c| match c.split_once('=') {
+                Some((k, v)) if k == b => Some(v),
+                _ => None,
+            })
+        };
+        let (no, yes) = (stands("false")?, stands("true")?);
+        let at = wiring.hidden(Source::reference(p));
+        let pick = wiring.hidden(Source::computed_k(OpSpec::Add, at, 1.0));
+        let (no, yes) = (self.choice_text(no), self.choice_text(yes));
+        let (no, yes) = (wiring.hidden(no), wiring.hidden(yes));
+        Some(Source::computed(
+            OpSpec::Vec(VecOp::Choose { n: 2 }),
+            vec![pick, no, yes],
+        ))
     }
 
     /// The value setting `name` of words `choices`, written at attribute

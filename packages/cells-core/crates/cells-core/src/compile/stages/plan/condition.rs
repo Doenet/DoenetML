@@ -8,7 +8,7 @@
 
 use super::Planning;
 use crate::compile::*;
-use crate::program::TextMatch;
+use crate::program::{NormalizeFor, TextMatch};
 
 mod against_list;
 mod constant;
@@ -61,10 +61,15 @@ pub(super) struct Compare {
     /// How many items of a list must match a periodic set
     /// (`numPeriodicSetMatchesRequired`), 0 for the default.
     pub(super) periodic_matches: u8,
-    /// `simplifyOnCompare` is written as a literal level, not a
-    /// reference: only then does a content comparison simplify
-    /// ([`Compare::content_equals`]).
-    pub(super) simplify_literal: bool,
+    /// The attribute `simplifyOnCompare` and the element it is written on,
+    /// where it is one reference, in place of `post`'s simplify: the
+    /// comparison is symbolic, and each side is simplified as what it reads
+    /// says as the document runs ([`Planning::with_operands`]).
+    pub(super) level_ref: Option<(NodeId, AttrId)>,
+    /// `level_ref` planned in the wiring compared in, a text.
+    pub(super) level_port: Option<Port>,
+    /// `expandOnCompare`, where `level_ref` is.
+    pub(super) level_expand: bool,
 }
 
 impl Default for Compare {
@@ -86,7 +91,9 @@ impl Default for Compare {
             case_insensitive: false,
             sign_errors: 0,
             periodic_matches: 0,
-            simplify_literal: true,
+            level_ref: None,
+            level_port: None,
+            level_expand: false,
         }
     }
 }
@@ -110,6 +117,40 @@ impl Compare {
             periodic_matches: self.periodic_matches,
             error_from_arg: self.error_port.is_some(),
         }
+    }
+
+    /// Side `a` of a condition's symbolic comparison, simplified as the
+    /// value `simplifyOnCompare` names says (ATTRIBUTES-1.4, #5713).
+    fn side(&self, wiring: &mut ElemWiring, a: Port) -> Port {
+        match self.leveled(wiring, Arg::Own(a), NormalizeFor::Side) {
+            Arg::Own(a) => a,
+            _ => a,
+        }
+    }
+
+    /// The operands of [`Compare::content_equals`], a response and the
+    /// content it is compared with: each simplified as the value
+    /// `simplifyOnCompare` names says (ATTRIBUTES-1.4, #5713), and the
+    /// allowed error read from a value (#5580).
+    pub(super) fn content_operands(&self, wiring: &mut ElemWiring, sides: [Arg; 2]) -> Vec<Arg> {
+        let mut args: Vec<Arg> = sides
+            .into_iter()
+            .map(|a| self.leveled(wiring, a, NormalizeFor::Content))
+            .collect();
+        args.extend(self.error_port.map(Arg::Own));
+        args
+    }
+
+    /// `a` simplified as `level_port` says, itself where there is none.
+    fn leveled(&self, wiring: &mut ElemWiring, a: Arg, to: NormalizeFor) -> Arg {
+        let Some(level) = self.level_port else {
+            return a;
+        };
+        let by = SymKind::NormalizeBy {
+            expand: self.level_expand,
+            to,
+        };
+        Arg::Own(wiring.hidden(Source::op(OpSpec::Sym(by), vec![a, Arg::Own(level)])))
     }
 
     /// The operands of a comparison of `a` and `b` in the engine
@@ -147,9 +188,7 @@ impl Compare {
     /// both sides of its `=`; else [`Compare::equals`].
     pub(super) fn content_equals(&self) -> SymKind {
         match self.post {
-            Post::Simplify | Post::Expand | Post::SimplifyExpand | Post::Level { .. }
-                if self.simplify_literal =>
-            {
+            Post::Simplify | Post::Expand | Post::SimplifyExpand | Post::Level { .. } => {
                 SymKind::Compare {
                     opts: self.pair_opts(),
                 }
@@ -1152,7 +1191,7 @@ impl<'a> Planning<'a> {
         compare: Compare,
         wiring: &mut ElemWiring,
     ) -> Result<Port> {
-        let compare = self.with_error_operand(t, scope, compare, wiring)?;
+        let compare = self.with_operands(t, scope, compare, wiring)?;
         if let Some(port) = self.plan_text_condition(t, scope, nodes, compare, wiring)? {
             return Ok(port);
         }
@@ -1191,6 +1230,7 @@ impl<'a> Planning<'a> {
                 };
                 let a = self.sym_operand(wiring, lhs, compare.post);
                 let b = self.sym_operand(wiring, rhs, compare.post);
+                let (a, b) = (compare.side(wiring, a), compare.side(wiring, b));
                 let eq = wiring.hidden(Source::computed(
                     OpSpec::Sym(compare.equals()),
                     compare.operands(a, b),
@@ -1311,9 +1351,6 @@ impl<'a> Planning<'a> {
         text.starts_with('{') && text.ends_with('}')
     }
 
-    /// How `=` compares, from the first of `els` that gives each attribute
-    /// (`symbolicEquality`, `simplifyOnCompare`, `expandOnCompare`): an
-    /// award's say, then its answer's.
     /// `compare` with its allowed error read from a value
     /// (`allowedErrorInNumbers="$tol"`, #5580) planned in `wiring` from
     /// `scope`, as a number: a math is evaluated; one that is neither is
@@ -1352,6 +1389,68 @@ impl<'a> Planning<'a> {
         Ok(compare)
     }
 
+    /// `compare` with what it reads from values planned in `wiring` from
+    /// `scope`: its allowed error ([`Self::with_error_operand`]), and how
+    /// far a symbolic comparison simplifies ([`Self::with_level_operand`]).
+    pub(super) fn with_operands(
+        &mut self,
+        t: TemplateId,
+        scope: ElemId,
+        compare: Compare,
+        wiring: &mut ElemWiring,
+    ) -> Result<Compare> {
+        let compare = self.with_error_operand(t, scope, compare, wiring)?;
+        self.with_level_operand(t, scope, compare, wiring)
+    }
+
+    /// `compare` with `simplifyOnCompare` read from the value it names, as
+    /// a `<math>`'s `simplify` is (ATTRIBUTES-1.4, #5713): one that is none
+    /// of its words is read as not written, a warning at the attribute for
+    /// a text that can't change, an error at the reference for another
+    /// type.
+    fn with_level_operand(
+        &mut self,
+        t: TemplateId,
+        scope: ElemId,
+        mut compare: Compare,
+        wiring: &mut ElemWiring,
+    ) -> Result<Compare> {
+        use crate::components::values::math::SIMPLIFY;
+        let Some((el, a)) = compare.level_ref.filter(|_| compare.level_port.is_none()) else {
+            return Ok(compare);
+        };
+        let Some(m) = self.rd.single_macro(a) else {
+            return Err(Error::Unsupported(
+                "simplifyOnCompare written with a reference beside other text".into(),
+            ));
+        };
+        let p = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
+        let nothing = self.ar.refs[p.index()].names_nothing();
+        let level = match self.rd.ref_value_kind(&self.ar, t, p) {
+            _ if nothing => None,
+            Some(ValueKind::Text) => {
+                match self.rd.fixed_text(t, scope, self.rd.dast.attr_children(a)) {
+                    Some(text) if !super::display::is_setting_word(&text, SIMPLIFY) => {
+                        self.say_text_not_a_word(el, a, &text, SIMPLIFY);
+                        None
+                    }
+                    _ => Some(self.word_of_text(wiring, p, SIMPLIFY)),
+                }
+            }
+            Some(ValueKind::Boolean) => self.word_of_boolean(wiring, p, SIMPLIFY),
+            _ => {
+                self.setting_type_mix(m, "simplifyOnCompare");
+                None
+            }
+        };
+        let level = level.unwrap_or_else(|| self.choice_text("none"));
+        compare.level_port = Some(wiring.hidden(level));
+        Ok(compare)
+    }
+
+    /// How `=` compares, from the first of `els` that gives each attribute
+    /// (`symbolicEquality`, `simplifyOnCompare`, `expandOnCompare`): an
+    /// award's say, then its answer's.
     pub(super) fn compare_attrs(&mut self, els: &[NodeId]) -> Result<Compare> {
         self.warn_needs_symbolic(els);
         // Each setting further out than the nearest written is read too: it
@@ -1377,11 +1476,14 @@ impl<'a> Planning<'a> {
         // or a level short of it (ADR 0095).
         let simplify_attr = els
             .iter()
-            .find_map(|&el| self.rd.dast.attr(el, "simplifyOnCompare"));
-        let simplify_literal = simplify_attr.is_none_or(|a| self.rd.attr_text(a).is_some());
+            .find_map(|&el| Some((el, self.rd.dast.attr(el, "simplifyOnCompare")?)));
+        // One written as a reference says how far as the document runs, and
+        // acts, as a literal does, where the comparison is symbolic alone.
+        let level_ref = simplify_attr.filter(|&(_, a)| syntactic && self.rd.attr_text(a).is_none());
         let simplify = match simplify_attr {
             None => crate::program::Simplify::None,
-            Some(a) => {
+            Some((_, a)) if self.rd.attr_text(a).is_none() => crate::program::Simplify::None,
+            Some((_, a)) => {
                 let text = self.rd.attr_text(a).unwrap_or_default();
                 crate::program::simplify_level(&text).ok_or_else(|| {
                     Error::Unsupported(format!(
@@ -1506,9 +1608,12 @@ impl<'a> Planning<'a> {
                 }),
             match_blanks: on("matchBlanks"),
             case_insensitive: on("caseInsensitiveMatch"),
-            simplify_literal,
+            level_ref,
+            level_port: None,
+            level_expand: expand,
             post: match syntactic {
                 false => Post::None,
+                true if level_ref.is_some() => Post::None,
                 true => Post::of_level(simplify, expand),
             },
         })
@@ -2190,6 +2295,7 @@ impl<'t> CondParser<'t> {
                 self.symbolic(cp, wiring, &a, post),
                 self.symbolic(cp, wiring, &b, post),
             );
+            let (a, b) = (self.compare.side(wiring, a), self.compare.side(wiring, b));
             // An element matches as the comparison's settings say, whole.
             // An allowed error read from a value isn't carried into a set
             // relation: refused (#5580).
@@ -2529,10 +2635,11 @@ impl<'t> CondParser<'t> {
                 || self.compare.syntactic);
         let (a, b) = if in_engine {
             let post = self.compare.post;
-            (
+            let (a, b) = (
                 self.symbolic(cp, wiring, &a, post),
                 self.symbolic(cp, wiring, &b, post),
-            )
+            );
+            (self.compare.side(wiring, a), self.compare.side(wiring, b))
         } else {
             (self.number(cp, wiring, &a), self.number(cp, wiring, &b))
         };

@@ -926,11 +926,15 @@ impl<'a> Planning<'a> {
             self.plan_considered(t, e, &considered, &responses)?;
             let mut compare = self.compare_attrs(&[el])?;
             let scope = self.rd.own_row(t, e).name_scope;
-            compare = self.with_error_operand(t, scope, compare, &mut wiring)?;
+            compare = self.with_operands(t, scope, compare, &mut wiring)?;
             compare.unordered |= !compare.ordered && self.content_unordered(t, e, &text_nodes);
             let sets = self.content_is_set(&text_nodes);
             self.warn_exact_unneeded(&compare, sets);
             let eq = compare.content_equals();
+            let compared = compare.content_operands(
+                &mut wiring,
+                [Arg::Own(ports.submitted), Arg::Own(ports.correct)],
+            );
             let one_input = made_input || inputs.len() == 1;
             let props = self.answer_props(
                 t,
@@ -944,10 +948,7 @@ impl<'a> Planning<'a> {
                     credit: if nothing {
                         Source::constant(0.0)
                     } else {
-                        Source::computed(
-                            OpSpec::Sym(eq),
-                            compare.operands(ports.submitted, ports.correct),
-                        )
+                        Source::op(OpSpec::Sym(eq), compared)
                     },
                     weight,
                     kind: Kind::Math { list: own_list },
@@ -3713,6 +3714,13 @@ impl<'a> Planning<'a> {
         self.rd.refuse_when_elements(t, w_el)?;
         let nodes = self.rd.value_content_nodes(t, w_el);
         let mut when_wiring = ElemWiring::of(Role::When.ty());
+        // What an award planned of its settings is in its own wiring: the
+        // when plans them again in this one.
+        let compare = super::condition::Compare {
+            error_port: None,
+            level_port: None,
+            ..compare
+        };
         // A `<when>` inside a `<when>` is weighed by the one around it as
         // how far it holds: its value stays that fraction
         // (answer.match-partial).
@@ -3808,7 +3816,7 @@ impl<'a> Planning<'a> {
         els.push(answer_el);
         let compare = self.compare_attrs(&els)?;
         let scope = self.rd.own_row(t, form.e).name_scope;
-        let compare = self.with_error_operand(t, scope, compare, &mut wiring)?;
+        let compare = self.with_operands(t, scope, compare, &mut wiring)?;
         let holds = match form.when {
             Some((w, w_el)) => {
                 self.rd.refuse_when_elements(t, w_el)?;
@@ -3998,17 +4006,11 @@ impl<'a> Planning<'a> {
                     let mut compare = compare;
                     compare.unordered |=
                         !compare.ordered && self.content_unordered(t, form.e, nodes);
+                    let submitted = Arg::Elem(answer_e, answer::Props::PORTS.submitted);
+                    let compared =
+                        compare.content_operands(&mut wiring, [submitted, Arg::Own(correct)]);
                     args.push(
-                        wiring.hidden(Source::op(
-                            OpSpec::Sym(compare.content_equals()),
-                            vec![
-                                Arg::Elem(answer_e, answer::Props::PORTS.submitted),
-                                Arg::Own(correct),
-                            ]
-                            .into_iter()
-                            .chain(compare.error_port.map(Arg::Own))
-                            .collect(),
-                        )),
+                        wiring.hidden(Source::op(OpSpec::Sym(compare.content_equals()), compared)),
                     );
                 }
                 let n = crate::limits::byte(args.len() - 1);
@@ -4029,16 +4031,10 @@ impl<'a> Planning<'a> {
                     !compare.ordered && self.content_unordered(t, form.e, &form.nodes);
                 let sets = self.content_is_set(&form.nodes);
                 self.warn_exact_unneeded(&compare, sets);
-                wiring.hidden(Source::op(
-                    OpSpec::Sym(compare.content_equals()),
-                    vec![
-                        Arg::Elem(answer_e, answer::Props::PORTS.submitted),
-                        Arg::Own(correct),
-                    ]
-                    .into_iter()
-                    .chain(compare.error_port.map(Arg::Own))
-                    .collect(),
-                ))
+                let submitted = Arg::Elem(answer_e, answer::Props::PORTS.submitted);
+                let compared =
+                    compare.content_operands(&mut wiring, [submitted, Arg::Own(correct)]);
+                wiring.hidden(Source::op(OpSpec::Sym(compare.content_equals()), compared))
             }
         };
         // One held in a case or an option is there while that is (#3709).

@@ -4663,6 +4663,26 @@ impl<'a> PlanCtx<'_, 'a> {
         self.chain_nodes_of(self.t, self.elem(), false)
     }
 
+    /// [`Planning::word_of_text`].
+    pub(crate) fn word_of_text(
+        &mut self,
+        wiring: &mut ElemWiring,
+        p: RefId,
+        choices: &'static [&'static str],
+    ) -> Source {
+        self.p.word_of_text(wiring, p, choices)
+    }
+
+    /// [`Planning::word_of_boolean`].
+    pub(crate) fn word_of_boolean(
+        &mut self,
+        wiring: &mut ElemWiring,
+        p: RefId,
+        choices: &'static [&'static str],
+    ) -> Option<Source> {
+        self.p.word_of_boolean(wiring, p, choices)
+    }
+
     /// Whether `fixed` is written on the element or on what it extends or
     /// copies, whose attributes are its own too (COPIES-1.1).
     pub(crate) fn fixed_written(&self) -> bool {
