@@ -480,14 +480,6 @@ steps:
     - { do: submit, name: a, expect: { showsOf: [{ name: q, shows: "1" }] } }
     - { do: click, name: add, expect: { showsOf: [{ name: p, shows: "(1, 2), (0, 0)" }] } }
     - { do: submit, name: a, expect: { showsOf: [{ name: q, shows: "0" }] } }
-expectedFailures:
-    cells:
-        ref: "#5629"
-        reason: "the comparison is refused"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<when>'
-            - "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
 ### collect.list-entries: a list among what a collect gathers gives each of its entries

@@ -126,6 +126,13 @@ impl Planning<'_> {
         // Its own table: the count, and the drag flags the source has
         // (another shape's), else draggable.
         let mut props = vec![Source::absent(); own_ty.prop_defs().len()];
+        // Its points' values, wired by the build from its iterations, as
+        // any collection's are (ADR 0032, decision 4; #5629).
+        for (pi, def) in own_ty.prop_defs().iter().enumerate() {
+            if let crate::components::PropFrom::Aggregate(a) = def.from {
+                props[pi] = Source::aggregate(a);
+            }
+        }
         // That math, held after its props.
         let held = props.len();
         props[own_count] = if as_math {

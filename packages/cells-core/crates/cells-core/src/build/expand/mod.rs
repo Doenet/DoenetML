@@ -2793,6 +2793,17 @@ impl<'c> Builder<'c> {
                     self.value_copy_into(idx, referent, as_type);
                     return Ok(());
                 }
+                // A list of a repeat's or a collect's points shows as the
+                // list of those points, as many as it has (ADR 0091,
+                // #5629).
+                if component_type.lists_iterations_points() {
+                    let targets = self.iteration_point_targets(referent);
+                    let live = component_type
+                        .count_prop()
+                        .map(|pi| self.slot(referent, pi));
+                    self.place_point_list(idx, &targets, live, scope);
+                    return Ok(());
+                }
                 self.copy_into(idx, referent);
                 self.held_where_placed(idx);
                 if let Some(choice) = picked_from {
@@ -2808,6 +2819,39 @@ impl<'c> Builder<'c> {
             }
         }
         Ok(())
+    }
+
+    /// The coordinate slots of the points list `list`, a list of a
+    /// repeat's or a collect's points, holds, in order: two each.
+    fn iteration_point_targets(&self, list: CompIdx) -> Vec<SlotId> {
+        let mut targets = Vec::new();
+        let mut todo: Vec<CompIdx> = self.comp_children(list);
+        todo.reverse();
+        while let Some(k) = todo.pop() {
+            let ty = self.components.component_type[k.index()];
+            match (ty.prop_index("x"), ty.prop_index("y")) {
+                (Some(x), Some(y)) => {
+                    targets.push(self.slot(k, x));
+                    targets.push(self.slot(k, y));
+                }
+                _ => {
+                    let mut more = self.comp_children(k);
+                    more.reverse();
+                    todo.extend(more);
+                }
+            }
+        }
+        targets
+    }
+
+    /// The components among the children of `c`, in order.
+    fn comp_children(&self, c: CompIdx) -> Vec<CompIdx> {
+        let s = self.components.child_start[c.index()] as usize;
+        let n = self.components.child_count[c.index()] as usize;
+        self.components.child_list[s..s + n]
+            .iter()
+            .filter_map(|e| e.as_comp())
+            .collect()
     }
 
     /// Copy `idx` that a bare reference makes, fixed where its source is
