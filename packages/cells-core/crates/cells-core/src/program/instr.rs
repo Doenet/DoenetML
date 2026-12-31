@@ -1087,7 +1087,9 @@ pub enum SymKind {
     /// domain takes what of it no earlier piece took, its formula in the
     /// function's variable; pieces of one formula share a line, and a
     /// piece on the whole line is the last, `otherwise` (as the current
-    /// core's `latex` of one combines them). The value is the formula
+    /// core's `latex` of one combines them). One with a letter for an end
+    /// (its ends math cells, `WRITTEN_END` added to its closedness) is a
+    /// line with its domain as written. The value is the formula
     /// alone when the first piece is on the whole line, else
     /// `piecewise((f1, c1), (f2, c2), ..)`, each condition inequalities in
     /// the variable, `true` for otherwise ([`crate::sym::piecewise`]).

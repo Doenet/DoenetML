@@ -7,7 +7,7 @@ use crate::components::OrRef;
 use crate::components::define::*;
 use crate::components::values::curve::{self, graph_range, plan_domain};
 use crate::error::{Error, Result};
-use crate::program::{SymKind, VecOp};
+use crate::program::{Post, SymKind, VecOp};
 
 component! {
     /// `<piecewiseFunction><function domain="(0, Infinity)">1</function>
@@ -170,7 +170,18 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // Whether each piece is a piecewise function, whose pieces its extrema
     // search in its place (`Pieces::Nested`).
     let mut nested = Vec::new();
+    // The ends of each piece's domain, where one is a letter: the line of
+    // the cases it has holds them as written (#5272).
+    let mut letters: Vec<Option<[Port; 4]>> = Vec::new();
     for piece in &children {
+        letters.push(ctx.letters_of_domain(piece).map(|(ends, closed)| {
+            let [lo, hi] = ends.map(|id| wiring.hidden(Source::sym_expr(id, Post::None)));
+            let [lo_in, hi_in] = closed.map(|c| {
+                let flag = crate::sym::piecewise::WRITTEN_END + f64::from(u8::from(c));
+                wiring.hidden(Source::constant(flag))
+            });
+            [lo, hi, lo_in, hi_in]
+        }));
         nested.push(piece.ty == ComponentType::PiecewiseFunction);
         for name in std::iter::once("evalExpr").chain(crate::components::FUNCTION_PROPS) {
             let port = piece
@@ -208,6 +219,12 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut cases = vec![at.variable];
     cases.extend(pieces.iter().copied());
     let eval_expr = Wire::computed(OpSpec::Sym(SymKind::PiecewisePieces), cases.clone());
+    let (own, _) = cases[1..].as_chunks_mut::<{ crate::program::PIECE_CELLS }>();
+    for (piece, ends) in own.iter_mut().zip(&letters) {
+        if let Some(ends) = ends {
+            piece[2..].copy_from_slice(ends);
+        }
+    }
     // A function operator has a value and no formula to write, so the whole
     // has none, as with an interpolated piece.
     let operator = |ty| {

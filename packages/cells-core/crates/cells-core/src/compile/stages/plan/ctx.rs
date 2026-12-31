@@ -10270,6 +10270,59 @@ impl<'a> PlanCtx<'_, 'a> {
         Ok(out)
     }
 
+    /// The ends of the domain piece `piece` writes, or the function it
+    /// extends does, and whether each is in it, where one of them has a
+    /// letter and none reads a value (#5272).
+    pub(crate) fn letters_of_domain(
+        &mut self,
+        piece: &Reached,
+    ) -> Option<([ExprId; 2], [bool; 2])> {
+        let d = self.p.rd.dast;
+        let (mut t, mut e) = (self.t, piece.inner.elem());
+        let mut seen = Vec::new();
+        let written = loop {
+            // One that extends itself is an error of its own.
+            if seen.contains(&(t, e)) {
+                return None;
+            }
+            seen.push((t, e));
+            let node = self.p.rd.own_row(t, e).node;
+            if node == NodeId::NONE {
+                return None;
+            }
+            if let Some(a) = d.attr_peek(node, "domain") {
+                break d.attr_children(a);
+            }
+            // Its pieces are planned after it, so by what is written.
+            let from = (d.attrs(node))
+                .find(|&a| crate::dast::is_extend_attr(d.attr_name(a)))
+                .map(|a| d.attr_children(a))?;
+            let &[n] = from else { return None };
+            if d.kind(n) != NodeKind::Macro {
+                return None;
+            }
+            let scope = self.p.rd.own_row(t, e).name_scope;
+            let p = self.p.rd.plan_ref(&mut self.p.ar, t, scope, n).ok()?;
+            (t, e) = self.p.rd.static_target(&self.p.ar, t, p)?;
+        };
+        let text = self.literal_text(written)?;
+        let text = text.trim();
+        let closed = [text.starts_with('['), text.ends_with(']')];
+        let inner = text
+            .strip_prefix(['(', '['])
+            .and_then(|s| s.strip_suffix([')', ']']))?;
+        let (lo, hi) = inner.split_once(',')?;
+        // Most ends with a word are infinite, or a number still.
+        let letters = inner
+            .split(|c: char| !c.is_alphabetic())
+            .any(|w| !matches!(w.to_ascii_lowercase().as_str(), "" | "infinity" | "pi"));
+        if !letters || hi.contains(',') {
+            return None;
+        }
+        let ends = [lo, hi].map(|x| self.text_math_as(x.trim(), crate::sym::ParseOpts::default()));
+        Some((ends, closed))
+    }
+
     /// A child of a `<piecewiseFunction>` that is no function, written at
     /// `node`, is left out, with one warning at it (DIAGNOSTICS-2.1, #5211).
     fn no_piece(&mut self, node: NodeId, child: String) {

@@ -396,7 +396,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#5272"
-        reason: "the piece is left out"
+        reason: "the same line, with no braces around the s"
         fails:
             - "after the load: p shows"
 ```
@@ -409,7 +409,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#5272"
-        reason: "the piece is left out"
+        reason: "the same line, with no braces around the s"
         fails:
             - "after the load: p shows"
 ```

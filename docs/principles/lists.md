@@ -7200,9 +7200,10 @@ expectedFailures:
             - 'after the load: no warning at "/"'
     cells:
         ref: "#4704"
-        reason: 'no warning at "/"'
+        reason: "the warning is at the list, not at the entry"
         fails:
             - 'after the load: no warning at "/"'
+            - 'after the load: unexpected warning cells-missing-operand at "<list name=\"l\">3 / 4</list>"'
 ```
 
 ```yaml case
