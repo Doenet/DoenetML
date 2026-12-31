@@ -287,12 +287,6 @@ expectedFailures:
         fails:
             - 'no info at "<searchSorted target=\"4\">1 $mi 5</searchSorted>"'
             - 'no info at "<searchSorted target=\"4\">$nl</searchSorted>"'
-    cells:
-        ref: "#4179"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<searchSorted target=\"4\">1 $mi 5</searchSorted>"'
-            - 'no info at "<searchSorted target=\"4\">$nl</searchSorted>"'
 ```
 
 ```yaml case
@@ -371,11 +365,6 @@ expectedFailures:
         reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
             - 'after the load: no info at "<searchSorted target=\"2\">$mi</searchSorted>"'
-    cells:
-        ref: "#4179"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<searchSorted target=\"2\">$mi</searchSorted>"'
 ```
 
 ```yaml case

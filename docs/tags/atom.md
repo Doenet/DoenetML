@@ -59,11 +59,6 @@ expectedFailures:
             - "after the load: p shows"
             - 'no info at "symbol=\"$ti\""'
             - "after step 1 (typeText): p shows"
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "symbol=\"$ti\""'
 ```
 
 ```yaml case
@@ -134,11 +129,6 @@ steps:
 expectedFailures:
     js:
         ref: "#3949"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "symbol=\"$ti\""'
-    cells:
-        ref: "#5180"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "symbol=\"$ti\""'
@@ -250,11 +240,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "atomicNumber=\"$n\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "atomicNumber=\"$n\""'
 ```
 
 ```yaml case
@@ -270,11 +255,6 @@ expect:
 expectedFailures:
     js:
         ref: "#3949"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "symbol=\"$ti\""'
-    cells:
-        ref: "#5180"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "symbol=\"$ti\""'
@@ -422,11 +402,6 @@ steps:
 expectedFailures:
     js:
         ref: "#3949"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "atomicNumber=\"$n\""'
-    cells:
-        ref: "#5180"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "atomicNumber=\"$n\""'

@@ -18,6 +18,7 @@ spec! {
         doenet r#"<numberInput name="k" value="1"><label>k</label></numberInput>
                   <pluralize name="a" basedOnNumber="3">dog</pluralize>
                   <pluralize name="b" basedOnNumber="$k">goose</pluralize>"#;
+        diagnostics["cells-setting-default"]
         expect { "a.basedOnNumber" = 3, "b.basedOnNumber" = 1 }
         request { "k.value" = 2 }
         expect { "b.basedOnNumber" = 2 }

@@ -246,10 +246,8 @@ expectedFailures:
             - 'after the load: no info at "<argMin><sequence length=\"$n\"/></argMin>"'
     cells:
         ref: "#4179"
-        reason: "no info at load where a reader could cause it"
+        reason: "a second info, at the length"
         fails:
-            - 'after the load: no info at "<argMin><sequence length=\"$n\"/></argMin>"'
-            - 'after step 1 (typeMath): no info at "<argMin><sequence length=\"$n\"/></argMin>"'
             - 'after the load: unexpected info cells-parameter-may-empty at "length=\"$n\""'
             - 'after step 1 (typeMath): unexpected info cells-parameter-may-empty at "length=\"$n\""'
 ```

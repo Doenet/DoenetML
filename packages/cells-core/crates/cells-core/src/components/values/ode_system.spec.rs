@@ -48,6 +48,7 @@ spec! {
                   </odeSystem>
                   <evaluate name="fT" function="$ode.numericalSolution" input="$T" />
                   <boolean name="ok">abs($fT - e^$T) < 10^(-6) e^$T</boolean>"#;
+        diagnostics["cells-setting-default", "cells-setting-default"]
         expect { "ok.value" = 1 }
         request { "T.expr" = "20" }
         expect { "ok.value" = 0, "fT.value" = f64::NAN }
@@ -69,6 +70,7 @@ spec! {
                   <evaluate name="e0" function="$f" input="0" />
                   <evaluate name="e2" function="$f" input="2" />
                   <boolean name="ok">abs($e2 - e^2) < 10^(-5)</boolean>"#;
+        diagnostics["cells-setting-default", "cells-setting-default"]
         expect {
             "ode.latex" = r"\frac{dx}{dt} &=  x\notag\\x(0) &= 1\notag",
             "e0.value" = 1, "ok.value" = 1,
@@ -115,6 +117,7 @@ spec! {
                   <evaluate name="after" function="$ode.numericalSolution" input="$t3" />
                   <evaluate name="before" function="$ode.numericalSolution" input="$tm" />
                   <boolean name="ok">abs($after - e^3) < 10^(-6) e^3</boolean>"#;
+        diagnostics["cells-setting-default"]
         expect {
             "ode.latex" = r"\frac{dx}{dt} &=  x\notag\\x(0) &= 1\notag",
             "ode.initialIndependentVariableValue" = 0, "ok.value" = 1,
@@ -289,6 +292,7 @@ spec! {
         doenet r#"<mathInput name="a"/><mathInput name="ic" prefill="1"/><mathInput name="mi" prefill="1000"/>
                   <odeSystem name="ode" initialConditions="$ic" maxIterations="$mi"><rightHandSide>$a x</rightHandSide></odeSystem>
                   <text name="s">$$(ode.numericalSolution)(0) $$(ode.numericalSolution)(1)</text>"#;
+        diagnostics["cells-setting-default"]
         expect { "s.value" = "1 \u{ff3f}" }
         request { "a.expr" = "1" }
         expect { "s.value" = "1 2.72" }

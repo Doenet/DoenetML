@@ -100,7 +100,7 @@ spec! {
     case "a prefill the load does not know is refused" {
         doenet r#"<mathInput name="n" prefill="5"/><atom atomicNumber="$n" name="a"/>
                   <orbitalDiagramInput name="o" prefill="$a.orbitalDiagram"><label>o</label></orbitalDiagramInput>"#;
-        diagnostics ["cells-unsupported"]
+        diagnostics ["cells-setting-default", "cells-unsupported"]
     }
 
     // A prefill with an entry that is no box is an error at it, read as

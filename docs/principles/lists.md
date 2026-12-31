@@ -8131,12 +8131,11 @@ expectedFailures:
             - 'no info at "<list type=\"math\">-1 3</list>"'
             - 'no info at "credit=\"$k\""'
     cells:
-        ref: "#3311, #3949"
-        reason: "no info at the list, nor at a credit a reader can make unusable"
+        ref: "#3311"
+        reason: "no info at the list"
         fails:
             - 'no info at "<list type=\"math\">-1 2</list>"'
             - 'no info at "<list type=\"math\">-1 3</list>"'
-            - 'no info at "credit=\"$k\""'
 ```
 
 ```yaml case

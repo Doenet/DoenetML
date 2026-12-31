@@ -79,11 +79,10 @@ expectedFailures:
             - 'no info at "symbol=\"$ti\""'
     cells:
         ref: "#3010, #5180"
-        reason: "a prefill that can change is refused, and there is no info at symbol"
+        reason: "a prefill that can change is refused"
         fails:
             - 'after the load: p shows'
             - 'after step 1 (typeText): p shows'
-            - 'no info at "symbol=\"$ti\""'
             - 'unexpected error cells-unsupported at "<orbitalDiagramInput name=\"o\"'
 ```
 

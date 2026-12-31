@@ -3583,6 +3583,16 @@ impl<'a> SourceReader<'a> {
                         if values_only && d.attr_name(a).eq_ignore_ascii_case("condition") {
                             continue;
                         }
+                        // Where a sequence written there ends decides how
+                        // many it gives, not what each is.
+                        if values_only
+                            && matches!(d.str(n), "sequence" | "repeatForSequence")
+                            && ["to", "length"]
+                                .iter()
+                                .any(|c| d.attr_name(a).eq_ignore_ascii_case(c))
+                        {
+                            continue;
+                        }
                         todo.extend(d.attr_children(a).iter().map(|&c| (t, scope, c)));
                     }
                 }
@@ -3600,6 +3610,11 @@ impl<'a> SourceReader<'a> {
                     let at = (self.template_up(t, hops), e);
                     let el = self.elem(at.0, e);
                     if el.component_type.is_input() {
+                        // What a choice input offers, of which it has some
+                        // whatever a reader chooses.
+                        if self.names_choices_offered(el, d.macro_path(n)) {
+                            continue;
+                        }
                         // A slider whose literal settings give only
                         // numbers gives a value that stays one.
                         if values_only && self.gives_only_numbers(el) {
@@ -3653,6 +3668,20 @@ impl<'a> SourceReader<'a> {
             }
         }
         false
+    }
+
+    /// Whether `path` names what choice input `el` offers, not what a
+    /// reader chooses in it (`$ci.choiceTexts`), where a choice is written
+    /// in it, so it always offers one.
+    fn names_choices_offered(&self, el: &Elem, path: &[StrId]) -> bool {
+        let d = self.dast;
+        el.component_type.tag() == "choiceInput"
+            && matches!(path, [_, last]
+                if matches!(d.strings.get(*last).trim(), "choiceTexts" | "choiceMaths" | "numChoices"))
+            && el.node != NodeId::NONE
+            && d.children(el.node)
+                .iter()
+                .any(|&c| d.kind(c) == NodeKind::Element && d.str(c) == "choice")
     }
 
     /// Whether element `el`, a value, is what some input's `bindValueTo`

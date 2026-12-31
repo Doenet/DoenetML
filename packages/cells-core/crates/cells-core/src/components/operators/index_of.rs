@@ -270,6 +270,13 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &find: &Find) -> Result<ElemWiring> {
             ty.tag()
         )));
     }
+    info_what_a_reader_leaves(
+        ctx,
+        ty.tag(),
+        &written,
+        find == Find::Place && !unsorted,
+        as_text,
+    );
     if find == Find::Place && !unsorted {
         warn_unless_sorted(ctx, ty.tag(), &pieces, as_text, as_math);
     }
@@ -482,6 +489,74 @@ fn side_and_unsorted(side: Option<&str>, allow: Option<Option<bool>>) -> Result<
         }
     };
     Ok((right, unsorted))
+}
+
+/// The info of a search (written `tag`) among `items` a reader could leave
+/// it none of, or, where they are to be in order (`ordered`), out of it,
+/// which gives 0 (DIAGNOSTICS-2.9, #4179).
+fn info_what_a_reader_leaves(
+    ctx: &mut PlanCtx<'_, '_>,
+    tag: &str,
+    items: &[ListEntry],
+    ordered: bool,
+    as_text: bool,
+) {
+    let none = super::info_if_items_may_be_none_then(
+        ctx,
+        items,
+        "position",
+        &format!("`<{tag}>` gives 0"),
+    );
+    if none
+        || !ordered
+        || !super::reader_decides_items(ctx, items)
+        || stay_in_order(ctx, items, as_text)
+    {
+        return;
+    }
+    ctx.info_at_attribute(
+        None,
+        "cells-items-may-be-unsorted",
+        &format!(
+            "what `<{tag}>` looks through is read from what a reader enters: while it isn't in ascending order, `<{tag}>` gives 0"
+        ),
+        &[("component", tag.to_string())],
+    );
+}
+
+/// Whether no reader can put `items` out of order: there is one, or each
+/// is a number written, or a slider's, none of whose values passes any of
+/// the next one's.
+fn stay_in_order(ctx: &mut PlanCtx<'_, '_>, items: &[ListEntry], as_text: bool) -> bool {
+    if let [item] = items {
+        return !matches!(*item, ListEntry::Ref(p) if ctx.reference_entries(p).is_some()
+            || super::over_math::names_live_items(ctx, p));
+    }
+    if as_text {
+        return false;
+    }
+    let mut last = f64::NEG_INFINITY;
+    for item in items {
+        let texts = match *item {
+            ListEntry::Ref(p) => ctx.texts_a_reader_gives(p),
+            _ => None,
+        };
+        let Some(texts) = texts.or_else(|| Some(vec![ctx.entry_written(item)?])) else {
+            return false;
+        };
+        let Some(values) = texts
+            .iter()
+            .map(|t| real_number(t))
+            .collect::<Option<Vec<f64>>>()
+        else {
+            return false;
+        };
+        if values.iter().any(|&v| v < last) {
+            return false;
+        }
+        last = values.into_iter().fold(last, f64::max);
+    }
+    true
 }
 
 /// The warning of a `<searchSorted>` (written `tag`) whose values the
@@ -768,6 +843,7 @@ pub(crate) mod list {
                 "<{tag}> of a collection whose count a value gives: only maths, or numbers with one collection, written last"
             )));
         }
+        info_what_a_reader_leaves(ctx, &tag, &written, place && !unsorted, as_text);
         if place && !unsorted {
             warn_unless_sorted(ctx, &tag, &pieces, as_text, as_math);
         }

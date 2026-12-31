@@ -4936,11 +4936,6 @@ expectedFailures:
         reason: "no info while the credit isn't a number"
         fails:
             - 'no info at "credit=\"$$f($x)\""'
-    cells:
-        ref: "#3734"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "credit=\"$$f($x)\""'
 ```
 
 ```yaml case
@@ -4967,11 +4962,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "credit=\"$$f($x)\""'
-    cells:
-        ref: "#3734"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "credit=\"$$f($x)\""'
 ```
@@ -5071,11 +5061,6 @@ expectedFailures:
     js:
         ref: "#3733"
         reason: "no info"
-        fails:
-            - 'no info at "credit=\"$$f($x)\""'
-    cells:
-        ref: "#3734"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "credit=\"$$f($x)\""'
 ```
@@ -6777,11 +6762,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "credit=\"$mi\""'
-    cells:
-        ref: "#3734"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "credit=\"$mi\""'
 ```
 
 ```yaml case
@@ -6936,12 +6916,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "numAwardsCredited=\"$nAwards\""'
-            - 'no info at "credit=\"$combined\""'
-    cells:
-        ref: "#5180, #3734"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "numAwardsCredited=\"$nAwards\""'
             - 'no info at "credit=\"$combined\""'
@@ -7311,11 +7285,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "credit=\"$catCredit\""'
-    cells:
-        ref: "#3734"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "credit=\"$catCredit\""'
 ```
@@ -8100,11 +8069,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "maxNumAttempts=\"$limit\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "maxNumAttempts=\"$limit\""'
 ```

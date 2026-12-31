@@ -4008,7 +4008,11 @@ mod tests {
         // element's children are something else (#5927).
         // `written_up_to_it`: a `<controlVectors>` with no `pointNumber`
         // is for the point after the one before it (#5266).
-        const PLAN_CTX_METHODS: usize = 393;
+        // `texts_a_reader_gives` and `content_values_read_an_input`: what a
+        // tally counts or a search looks through is an info at load where a
+        // reader could leave it in no category or out of order (#4179,
+        // #4180).
+        const PLAN_CTX_METHODS: usize = 395;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

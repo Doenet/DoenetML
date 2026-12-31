@@ -1925,13 +1925,6 @@ expectedFailures:
             - 'after step 1 (typeMath): no info at "bins=\"$n\""'
             - 'after step 2 (typeMath): no info at "$last"'
             - 'after step 2 (typeMath): no info at "bins=\"$n\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'after the load: no info at "bins=\"$n\""'
-            - 'after step 1 (typeMath): no info at "bins=\"$n\""'
-            - 'after step 2 (typeMath): no info at "bins=\"$n\""'
 ```
 
 ```yaml case

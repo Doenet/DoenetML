@@ -4633,9 +4633,24 @@ ode-system-no-equation =
 region-between-curves-needs-two-functions =
     a `<regionBetweenCurves>` is between two functions, and this one has { $count }: nothing is drawn
 
-# $component is a tag name, such as `mean`; it stays in English.
+# $component is a tag name, such as `mean`; it stays in English. $gives is what
+# it gives with no items: `zero`, `statistics` (a count and others), or a blank.
 operator-items-may-be-none =
-    what `<{ $component }>` computes from is read from what a reader enters: while it holds no items, `<{ $component }>` is a blank
+    { $gives ->
+        [position] What `<{ $component }>` looks through is read from what a reader enters. While it holds no items, `<{ $component }>` gives 0.
+        [statistics] What `<{ $component }>` computes from is read from what a reader enters. While it holds no items, its count is 0 and its other statistics are blank.
+       *[blank] What `<{ $component }>` computes from is read from what a reader enters. While it holds no items, `<{ $component }>` is a blank.
+    }
+
+# $component is the tag name `searchSorted`; it stays in English.
+operator-items-may-be-unsorted =
+    What `<{ $component }>` looks through is read from what a reader enters. While it isn't in ascending order, `<{ $component }>` gives 0.
+
+tally-item-may-be-uncounted =
+    What this `<tally>` counts is read from what a reader enters. While an item equals no category, it isn't counted.
+
+tally-category-may-repeat =
+    `categories` is read from what a reader enters. While it names a category twice, each of its places has the same count.
 
 region-boundary-values-written-empty =
     `boundaryValues` is written empty, so the region is from 0 to 1, as if it weren't written.
@@ -4667,6 +4682,13 @@ ion-atom-passed-over =
 # $componentType is `ionicCompound`.
 ionic-compound-charges-same-sign =
     These two make no ionic compound: it takes a positive ion and a negative one, so it is shown as invalid.
+
+# $componentType is `ionicCompound`.
+ionic-compound-may-be-none =
+    The charges of these two are read from what a reader enters. While they aren't one positive and one negative, this `<{ $componentType }>` is shown as invalid.
+
+start-open-may-be-ignored =
+    `collapsible` is read from what a reader enters. While it is false, `startOpen` is ignored and the content is shown.
 
 # $componentType is `orbitalDiagram`.
 orbital-diagram-entry-not-a-box =

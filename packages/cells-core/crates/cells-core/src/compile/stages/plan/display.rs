@@ -2176,7 +2176,8 @@ impl Planning<'_> {
             // A choice input holds none until a choice is made (#4210),
             // unless one is chosen from the start, each of its settings.
             Some(crate::components::ResponseKind::Index(_))
-                if !self.choice_input_holds_a_setting(input, choices) => {}
+                if !self
+                    .choice_input_always_gives(input, |t| pick_choice(choices, t).is_some()) => {}
             _ => return,
         }
         let attr = d.attr_name(a).to_string();
@@ -2194,10 +2195,14 @@ impl Planning<'_> {
         self.ar.report(info);
     }
 
-    /// Whether the choice input written at `node` holds one of `choices`
-    /// from the start and for good: a choice chosen from the start, no
-    /// `bindValueTo`, and each choice the literal text of a setting.
-    fn choice_input_holds_a_setting(&self, node: NodeId, choices: &'static [&'static str]) -> bool {
+    /// Whether the choice input written at `node` holds a text `takes`
+    /// accepts from the start and for good: a choice chosen from the start,
+    /// no `bindValueTo`, and each choice the literal text of one.
+    pub(super) fn choice_input_always_gives(
+        &self,
+        node: NodeId,
+        takes: impl Fn(&str) -> bool,
+    ) -> bool {
         let d = self.rd.dast;
         if node == NodeId::NONE || d.kind(node) != NodeKind::Element {
             return false;
@@ -2219,11 +2224,7 @@ impl Planning<'_> {
         let setting = |k: NodeId| {
             d.str(k).eq_ignore_ascii_case("choice")
                 && d.children(k).iter().all(|&c| d.kind(c) == NodeKind::Text)
-                && pick_choice(
-                    choices,
-                    &d.children(k).iter().map(|&c| d.str(c)).collect::<String>(),
-                )
-                .is_some()
+                && takes(&d.children(k).iter().map(|&c| d.str(c)).collect::<String>())
         };
         chosen
             && d.attr_peek(node, "bindValueTo").is_none()

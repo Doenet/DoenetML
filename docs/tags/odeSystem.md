@@ -167,12 +167,6 @@ expectedFailures:
         fails:
             - 'no info at "independentVariable=\"$iv\""'
             - 'no info at "variables=\"$dv\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "independentVariable=\"$iv\""'
-            - 'no info at "variables=\"$dv\""'
 ```
 
 ### odeSystem.variables-invalid: a variable that isn't a symbol, or is used twice, leaves no solution
@@ -295,12 +289,6 @@ expectedFailures:
             - 'after step 5 (typeMath): no info at "independentVariable=\"$iv\""'
             - 'after step 6 (typeMath): no info at "independentVariable=\"$iv\""'
             - 'after step 6 (typeMath): no info at "variables=\"$dv\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "independentVariable=\"$iv\""'
-            - 'no info at "variables=\"$dv\""'
 ```
 
 ### odeSystem.initial-conditions: `initialConditions` are the values at the start, 0 unless written
@@ -348,11 +336,6 @@ steps:
 expectedFailures:
     js:
         ref: "#3949"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "initialIndependentVariableValue=\"$t0\""'
-    cells:
-        ref: "#5180"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "initialIndependentVariableValue=\"$t0\""'
@@ -584,13 +567,6 @@ expectedFailures:
             - 'no info at "maxIterations=\"$mi\""'
             - 'no info at "tolerance=\"$tol\""'
             - 'no info at "chunkSize=\"$cs\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "maxIterations=\"$mi\""'
-            - 'no info at "tolerance=\"$tol\""'
-            - 'no info at "chunkSize=\"$cs\""'
 ```
 
 ```yaml case
@@ -607,11 +583,6 @@ steps:
 expectedFailures:
     js:
         ref: "#3949"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "tolerance=\"$tol\""'
-    cells:
-        ref: "#5180"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "tolerance=\"$tol\""'
@@ -734,12 +705,6 @@ expectedFailures:
             - "after step 4 (typeMath): p shows"
             - 'after step 4 (typeMath): no info at "variables=\"$v\""'
             - 'after step 5 (typeMath): no info at "variables=\"$v\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "variables=\"$v\""'
-            - 'no info at "independentVariable=\"$iv\""'
 ```
 
 ```yaml case
@@ -768,13 +733,6 @@ expectedFailures:
             - 'no info at "tolerance=\"$tol\""'
             - "after step 1 (typeMath): p shows"
             - "after step 3 (typeMath): p shows"
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "initialIndependentVariableValue=\"$t0\""'
-            - 'no info at "maxIterations=\"$mi\""'
-            - 'no info at "tolerance=\"$tol\""'
 ```
 
 ```yaml case
@@ -797,11 +755,6 @@ expectedFailures:
         fails:
             - 'after the load: no info at "chunkSize=\"$cs\""'
             - 'after step 1 (typeMath): Error: The core refused the action "updateValue": workspace.calculatedNumericSolutions[chunk] is not a function'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "chunkSize=\"$cs\""'
 ```
 
 ## Properties

@@ -926,11 +926,6 @@ expectedFailures:
         reason: "with the input blank the list keeps every entry, but with no info"
         fails:
             - 'no info at "maxNumber=\"$n\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "maxNumber=\"$n\""'
 ```
 
 ```yaml case
@@ -956,11 +951,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "maxNumber=\"$n\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "maxNumber=\"$n\""'
 ```
@@ -996,11 +986,6 @@ expectedFailures:
         reason: "with the input blank the list keeps every entry, but with no info"
         fails:
             - 'no info at "maxNumber=\"$n\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "maxNumber=\"$n\""'
 ```
 
 ```yaml case
@@ -1034,11 +1019,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "maxNumber=\"$n\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "maxNumber=\"$n\""'
 ```
@@ -1092,12 +1072,6 @@ expectedFailures:
         reason: "the extend's larger maxNumber is ignored, and no info where a reader could leave a maxNumber blank"
         fails:
             - "after the load: p shows"
-            - 'no info at "maxNumber=\"$m\""'
-            - 'no info at "maxNumber=\"$k\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'no info at "maxNumber=\"$m\""'
             - 'no info at "maxNumber=\"$k\""'
 ```

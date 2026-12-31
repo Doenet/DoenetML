@@ -7555,11 +7555,6 @@ expectedFailures:
             - 'no info at "maxNumber=\"$n\""'
             - 'unexpected info doenet-e0064 at "<math extend=\"$k\"/>"'
             - 'unexpected info doenet-e0064 at "<coords extend=\"$l\"/>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "maxNumber=\"$n\""'
 ```
 
 ```yaml case

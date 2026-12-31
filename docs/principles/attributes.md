@@ -587,7 +587,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "numRows=\"$n\""'
-            - 'no info at "maxNumber=\"$n\""'
 ```
 
 ```yaml case

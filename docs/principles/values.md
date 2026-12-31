@@ -2177,11 +2177,6 @@ expectedFailures:
             - 'no error at "$s[4]"'
             - 'no info at "$l[$k]"'
             - 'no info at "maxNumber=\"$max\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "maxNumber=\"$max\""'
 ```
 
 ```yaml case

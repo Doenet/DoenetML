@@ -997,6 +997,9 @@ export type MessageKey =
     | "ode-system-no-equation"
     | "region-between-curves-needs-two-functions"
     | "operator-items-may-be-none"
+    | "operator-items-may-be-unsorted"
+    | "tally-item-may-be-uncounted"
+    | "tally-category-may-repeat"
     | "region-boundary-values-written-empty"
     | "parabola-given-too-many-points"
     | "region-between-curves-function-ignored"
@@ -1005,6 +1008,8 @@ export type MessageKey =
     | "chemical-element-none-named"
     | "ion-atom-passed-over"
     | "ionic-compound-charges-same-sign"
+    | "ionic-compound-may-be-none"
+    | "start-open-may-be-ignored"
     | "orbital-diagram-entry-not-a-box"
     | "list-draws-only-items"
     | "sort-by-no-coordinate"
@@ -2086,6 +2091,9 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "ode-system-no-equation",
     "region-between-curves-needs-two-functions",
     "operator-items-may-be-none",
+    "operator-items-may-be-unsorted",
+    "tally-item-may-be-uncounted",
+    "tally-category-may-repeat",
     "region-boundary-values-written-empty",
     "parabola-given-too-many-points",
     "region-between-curves-function-ignored",
@@ -2094,6 +2102,8 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "chemical-element-none-named",
     "ion-atom-passed-over",
     "ionic-compound-charges-same-sign",
+    "ionic-compound-may-be-none",
+    "start-open-may-be-ignored",
     "orbital-diagram-entry-not-a-box",
     "list-draws-only-items",
     "sort-by-no-coordinate",

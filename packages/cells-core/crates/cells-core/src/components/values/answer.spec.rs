@@ -1010,6 +1010,7 @@ spec! {
                     <award name="g1" credit="0.5"><when>$mi > 1</when></award>
                     <award name="g2" credit="0.3"><when>$mi > 2</when></award>
                   </answer>"#;
+        diagnostics["cells-setting-default"]
         request { "mi.expr" = "3" }
         act("ans", "submitAnswer")
         expect { "ans.credit" = 0.5, "g1.awarded" = 1, "g2.awarded" = 0 }

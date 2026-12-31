@@ -9233,6 +9233,26 @@ impl<'a> PlanCtx<'_, 'a> {
         rd.reads_an_input(self.t, scope, rd.dast.children(node))
     }
 
+    /// [`Self::content_reads_an_input`], of the values there alone, not of
+    /// how many a repeat or a sequence among them makes.
+    pub(crate) fn content_values_read_an_input(&self) -> bool {
+        let node = self.node();
+        let rd = &self.p.rd;
+        if node == NodeId::NONE || !self.p.input_written {
+            return false;
+        }
+        // An input written there is an error at it, not a value.
+        let is_input = |&n: &NodeId| {
+            rd.dast.kind(n) == NodeKind::Element
+                && ComponentType::from_tag(rd.dast.str(n)).is_some_and(|ty| ty.is_input())
+        };
+        if rd.dast.children(node).iter().any(is_input) {
+            return false;
+        }
+        let scope = rd.own_row(self.t, self.e).name_scope;
+        rd.values_read_an_input(self.t, scope, rd.dast.children(node))
+    }
+
     /// The references written directly in the element's content that read
     /// an input by any chain of references (`$mi` in a chart's `4 $mi`, or
     /// `$v` a repeat over one gives): each a value a reader decides
@@ -9374,6 +9394,29 @@ impl<'a> PlanCtx<'_, 'a> {
             Some(values) if values.iter().all(|&v| valid(v)) => None,
             _ => Some(input),
         }
+    }
+
+    /// Every text a reader can make the input that `p` names whole hold: a
+    /// slider's values, by literal settings, or a choice input's choices,
+    /// one chosen from the start. None where `p` names anything else, or
+    /// what can hold any text (DIAGNOSTICS-2.9).
+    pub(crate) fn texts_a_reader_gives(&self, p: RefId) -> Option<Vec<String>> {
+        if self.choice_input_always_holds(p, |_| true) {
+            return self.ref_written_choice_texts(p)?.into_iter().collect();
+        }
+        let r = &self.p.ar.refs[p.index()];
+        if r.prop.is_some() || !r.entries.is_empty() {
+            return None;
+        }
+        let row = self.ref_written_row(p)?;
+        let rd = &self.p.rd;
+        let written = |name: &str| {
+            rd.dast
+                .attr_peek(row.node, name)
+                .map(|a| rd.attr_text(a).unwrap_or_else(|| "$".into()))
+        };
+        let values = crate::components::inputs::slider::values_taken(row.component_type, written)?;
+        Some(values.iter().map(f64::to_string).collect())
     }
 
     /// How a reader can set the `x` that reference `p` gives, a point named

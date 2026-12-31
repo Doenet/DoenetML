@@ -121,6 +121,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     super::info_if_items_may_be_none_then(
         ctx,
         &pieces,
+        "statistics",
         "its count is 0 and its other statistics are blank",
     );
     // The items of a repeat or a collect among them are data each.

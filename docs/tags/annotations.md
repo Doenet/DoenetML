@@ -231,12 +231,6 @@ expectedFailures:
             - 'after the load: no info at "text=\"$t\""'
             - 'after the load: unexpected warning doenet-w0099 at "<graph name=\"g\" renderer=\"prefigure\"><annotations><annotation text=\"$t\"/></annotations></graph>"'
             - 'after step 1 (typeText): no info at "text=\"$t\""'
-    cells:
-        ref: "#5643"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'after the load: no info at "text=\"$t\""'
-            - 'after step 1 (typeText): no info at "text=\"$t\""'
 ```
 
 ### annotations.ref: an annotation is about the graph, or one object the graph draws, that its `ref` names

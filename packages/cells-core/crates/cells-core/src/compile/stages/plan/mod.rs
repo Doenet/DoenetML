@@ -18,6 +18,7 @@ mod label;
 mod lists;
 mod over_iterations;
 mod planner;
+mod reader_settings;
 mod remap;
 mod repeat_group;
 mod repeat_literal;
@@ -1049,6 +1050,7 @@ impl<'a> Planning<'a> {
         let planned_as = self.rd.own_row(t, e).planned_as;
         let _s = crate::trace::tally(planned_as.tag());
         self.info_module_attr_from_input(t, e);
+        self.info_settings_from_input(t, e);
         // A clone of a copy is planned as its original (ADR 0056).
         let row = self.rd.own_row(t, e);
         // One a module's attribute gives the content of is planned from

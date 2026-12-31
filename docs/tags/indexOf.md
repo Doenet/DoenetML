@@ -352,11 +352,6 @@ expectedFailures:
         reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
             - 'after the load: no info at "<indexOf target=\"2\">$mi</indexOf>"'
-    cells:
-        ref: "#4179"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<indexOf target=\"2\">$mi</indexOf>"'
 ```
 
 ### indexOf.no-target: with no `target`, it is an error

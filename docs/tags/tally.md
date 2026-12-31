@@ -322,11 +322,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'after the load: no info at "<tally categories=\"1 $a\">1 1</tally>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<tally categories=\"1 $a\">1 1</tally>"'
 ```
 
 ## As the document runs
@@ -355,11 +350,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "<tally categories=\"1 2 3\">1 $mi</tally>"'
-    cells:
-        ref: "#4180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<tally categories=\"1 2 3\">1 $mi</tally>"'
 ```
 
 ```yaml case
@@ -373,11 +363,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "<tally categories=\"a b\">$t $ci</tally>"'
-    cells:
-        ref: "#4180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "<tally categories=\"a b\">$t $ci</tally>"'
 ```

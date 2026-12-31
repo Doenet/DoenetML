@@ -79,6 +79,16 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             &[("componentType", "ionicCompound".into())],
         );
     }
+    // Charges a reader could make not one of each sign (DIAGNOSTICS-2.9,
+    // #5180).
+    if statics.len() == 2 && statics.contains(&None) && ctx.content_reads_an_input() {
+        ctx.info_at_attribute(
+            None,
+            "cells-ionic-compound-may-be-none",
+            "The charges of these two are read from what a reader enters. While they aren't one positive and one negative, this `<ionicCompound>` is shown as invalid.",
+            &[("componentType", "ionicCompound".into())],
+        );
+    }
     let mut inputs = Vec::with_capacity(4);
     if ions.len() == 2 {
         for (_, number, charge) in ions {
