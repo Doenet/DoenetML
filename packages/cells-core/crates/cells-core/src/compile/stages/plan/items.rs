@@ -86,7 +86,15 @@ impl ItemCtx<'_> {
             }));
             plan.steps.push(Step::Elem(ElemId::from_index(0)));
         }
-        plan.prop = Some(RefProp::named(self.item_ty, name)?);
+        // A private prop, which no reference names, by its place.
+        let prop = RefProp::named(self.item_ty, name).or_else(|| {
+            let at = self.item_ty.prop_index(name)?;
+            Some(RefProp::of(
+                self.item_ty,
+                crate::components::PropSel::At(crate::components::PropAt::Position(at)),
+            ))
+        })?;
+        plan.prop = Some(prop);
         Some(Source::reference(self.ar.push_ref(plan)))
     }
 
@@ -111,6 +119,11 @@ impl ItemCtx<'_> {
     /// position).
     pub(crate) fn constant(&mut self, v: f64) -> Port {
         self.wiring.hidden(Source::constant(v))
+    }
+
+    /// The empty text, which a text the reader is still to type starts as.
+    pub(crate) fn empty_text(&mut self) -> StrId {
+        self.ar.intern_literal(self.dast, "")
     }
 
     /// Port `port` of the repeat's table, read from the iteration.

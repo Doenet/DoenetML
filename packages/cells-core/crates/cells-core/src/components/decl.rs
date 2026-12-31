@@ -1996,6 +1996,9 @@ pub enum AggOp {
         rows: u8,
         /// The position of the port holding how many columns.
         cols: u8,
+        /// Whether it is of what is being typed in each box, its
+        /// `immediateValue` (#5820), else of the boxes' expressions.
+        immediate: bool,
     },
     /// The weighted mean of the items' progress credit (ADR 0062): their
     /// credit, but a hand-graded answer's 1 once answered. What a

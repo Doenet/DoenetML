@@ -219,6 +219,11 @@ impl ActionView<'_> {
         }
     }
 
+    /// The component that holds component `comp`, if any.
+    pub fn parent_of(&self, comp: CompIdx) -> Option<CompIdx> {
+        self.doc.parent(comp)
+    }
+
     /// The type of component `comp`.
     pub fn type_of(&self, comp: CompIdx) -> crate::components::ComponentType {
         self.doc.component_type(comp)

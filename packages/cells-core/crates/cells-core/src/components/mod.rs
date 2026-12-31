@@ -2640,7 +2640,11 @@ impl ComponentType {
 
     /// The expression a box of a grid stands for (ADR 0045): the prop its
     /// default prop stands for, or the default prop itself.
-    pub fn box_expr(self) -> Option<usize> {
+    /// With `immediate`, what is being typed in it (#5820).
+    pub fn box_expr(self, immediate: bool) -> Option<usize> {
+        if immediate {
+            return self.prop_index("immediateValue");
+        }
         let at = self.prop_index(self.default_prop()?)?;
         Some(self.expr_of(at).map_or(at, |x| usize::from(x.at)))
     }

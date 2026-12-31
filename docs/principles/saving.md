@@ -1138,14 +1138,6 @@ steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: 3/2 }] } }
     - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: p, shows: 3/2 }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: 3/2 }] } }
-expectedFailures:
-    cells:
-        ref: "#5820"
-        reason: "the edit is lost"
-        fails:
-            - 'after step 2 (setBoolean): p shows'
-            - 'after step 3 (setBoolean): p shows'
-            - 'after step 4 (reload): p shows'
 ```
 
 ```yaml case
@@ -1167,7 +1159,6 @@ expectedFailures:
             - 'after step 1 (editMath): unexpected error cells-unsupported at "<matrixInput name=\"mc\" copyWithState=\"$mx\"/>"'
             - 'after step 2 (drag): $mc.text is'
             - 'after step 2 (drag): unexpected error cells-unsupported at "<matrixInput name=\"mc\" copyWithState=\"$mx\"/>"'
-            - 'after step 3 (reload): p shows'
             - 'after step 3 (reload): $mc.text is'
             - 'after step 3 (reload): unexpected error cells-unsupported at "<matrixInput name=\"mc\" copyWithState=\"$mx\"/>"'
 ```

@@ -1076,17 +1076,23 @@ impl ComponentType {
                 ("immediateValueChanged", Is(Boolean)),
                 ("rawRendererValue", Is(Text)),
             ],
-            MatrixInputCell | FractionInputPart => &[("value", Is(Math))],
+            MatrixInputCell | FractionInputPart => {
+                &[("value", Is(Math)), ("immediateValue", Is(Math))]
+            }
             FractionInput => &[
                 ("value", Is(Math)),
                 ("numerator", Is(Math)),
                 ("denominator", Is(Math)),
                 ("valueChanged", Is(Boolean)),
+                ("immediateValue", Is(Math)),
+                ("immediateValueChanged", Is(Boolean)),
                 ("minComponentWidth", Is(Text)),
             ],
             MatrixInput | BoundMatrixInput => &[
                 ("value", Is(Math)),
                 ("valueChanged", Is(Boolean)),
+                ("immediateValue", Is(Math)),
+                ("immediateValueChanged", Is(Boolean)),
                 ("minComponentWidth", Is(Text)),
             ],
             MatrixInputRow | SpreadsheetGrid => &[],

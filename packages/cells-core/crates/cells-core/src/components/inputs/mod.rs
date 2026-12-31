@@ -125,6 +125,87 @@ pub(crate) fn focus_changed(
     vec![view.request(pi, if focused { 1.0 } else { 0.0 })]
 }
 
+/// Whether a reader changed an input of boxes, port `changed`, or typed in
+/// one of them, port `typed` (INTERACTION-1.8, #5820).
+fn changed_or_typed(
+    wiring: &mut crate::compile::api::ElemWiring,
+    changed: crate::compile::api::Port,
+    typed: crate::compile::api::Port,
+) -> crate::compile::api::Wire {
+    use crate::compile::api::*;
+    use crate::components::define::*;
+    let both = wiring.hidden(Source::computed(OpSpec::Add, vec![changed, typed]));
+    Source::op(OpSpec::Lt, vec![Arg::Const(0.0), Arg::Own(both)]).into()
+}
+
+/// The requests that set to 1 flag `name` of the input whose box acts.
+fn mark_owner(view: &crate::document::ActionView<'_>, name: &str) -> Option<crate::tick::Request> {
+    let mut at = view.parent_of(view.comp());
+    while let Some(c) = at {
+        if let Some(pi) = view.type_of(c).prop_index(name) {
+            return Some(view.request_of(c, pi, 1.0));
+        }
+        at = view.parent_of(c);
+    }
+    None
+}
+
+/// The props of a box that hold what is typed in it: its expression, the
+/// edit, what it was typed over, and its LaTeX.
+fn box_edit_props(view: &crate::document::ActionView<'_>) -> Option<[usize; 4]> {
+    let ty = view.type_of(view.comp());
+    Some([
+        ty.prop_index("expr")?,
+        ty.prop_index("immediateEdit")?,
+        ty.prop_index("immediateBase")?,
+        ty.prop_index("typedLatex")?,
+    ])
+}
+
+/// `updateImmediateValue(expr, latex?)` of a box of a matrix or a fraction
+/// input: what is being typed in it, as a math input's (#5820).
+pub(crate) fn update_box_edit(
+    view: &crate::document::ActionView<'_>,
+    args: &[f64],
+) -> Vec<crate::tick::Request> {
+    let (Some([expr, edit, base, typed]), Some(&new)) = (box_edit_props(view), args.first()) else {
+        return Vec::new();
+    };
+    let latex = args.get(1).copied().unwrap_or(crate::compile::ir::NO_VALUE);
+    let mut out = vec![
+        view.request(edit, new),
+        view.request(base, view.value(expr)),
+        view.request(typed, latex),
+    ];
+    out.extend(mark_owner(view, "boxTyped"));
+    out
+}
+
+/// `updateValue` of a box: what is being typed in it entered, where it was
+/// typed over the expression the box holds. An entry equal to it changes
+/// nothing, but ends the following of a prefill (INTERACTION-1.8).
+pub(crate) fn enter_box_edit(
+    view: &crate::document::ActionView<'_>,
+    _args: &[f64],
+) -> Vec<crate::tick::Request> {
+    let Some([expr, edit, base, _]) = box_edit_props(view) else {
+        return Vec::new();
+    };
+    let (over, now, new) = (view.value(base), view.value(expr), view.value(edit));
+    let same = |a: f64, b: f64| a == b || (a.is_nan() && b.is_nan());
+    if over == crate::document::NO_EDIT || !same(over, now) {
+        return Vec::new();
+    }
+    let mut out = vec![
+        view.request(expr, new),
+        view.request(base, crate::document::NO_EDIT),
+    ];
+    if !same(new, now) {
+        out.extend(mark_owner(view, "valueChanged"));
+    }
+    out
+}
+
 pub(crate) mod call_action;
 pub mod choice_input;
 pub(crate) mod fraction_input;

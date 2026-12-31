@@ -278,27 +278,32 @@ impl<'c> Stamp<'c> {
         for i in 0..self.instances.len() {
             let (t, e) = self.instances[i];
             let c = Comp::Elem(t, e);
-            let grids: Vec<(usize, u8, u8)> = self.c.plans.templates[t.index()]
+            let grids: Vec<(usize, u8, u8, bool)> = self.c.plans.templates[t.index()]
                 .plan(e)
                 .props
                 .iter()
                 .enumerate()
                 .filter_map(|(pi, p)| match p {
                     Source::Flow(Flow::Aggregate(Aggregate {
-                        op: AggOp::Grid { rows, cols },
+                        op:
+                            AggOp::Grid {
+                                rows,
+                                cols,
+                                immediate,
+                            },
                         ..
-                    })) => Some((pi, *rows, *cols)),
+                    })) => Some((pi, *rows, *cols, *immediate)),
                     _ => None,
                 })
                 .collect();
-            for (pi, rows, cols) in grids {
+            for (pi, rows, cols, immediate) in grids {
                 let mut inputs = vec![
                     self.slot(c, usize::from(rows)),
                     self.slot(c, usize::from(cols)),
                 ];
                 if let Some(b) = self.grid_box(t, e) {
                     let ty = self.component_type(b);
-                    if let Some(at) = ty.box_expr() {
+                    if let Some(at) = ty.box_expr(immediate) {
                         inputs.push(self.slot(b, at));
                     }
                 }

@@ -383,16 +383,21 @@ impl<'c> Builder<'c> {
             }
             let inst = self.instances[i.index()];
             let plans = self.compiled.plans;
-            let grids: Vec<(usize, u8, u8)> = plans.templates[inst.template.index()]
+            let grids: Vec<(usize, u8, u8, bool)> = plans.templates[inst.template.index()]
                 .plan(inst.elem)
                 .props
                 .iter()
                 .enumerate()
                 .filter_map(|(pi, p)| match p {
                     Source::Flow(Flow::Aggregate(Aggregate {
-                        op: AggOp::Grid { rows, cols },
+                        op:
+                            AggOp::Grid {
+                                rows,
+                                cols,
+                                immediate,
+                            },
                         ..
-                    })) => Some((pi, *rows, *cols)),
+                    })) => Some((pi, *rows, *cols, *immediate)),
                     _ => None,
                 })
                 .collect();
@@ -408,7 +413,7 @@ impl<'c> Builder<'c> {
                 let ki = b.comp_instance[k.index()];
                 !ki.is_none() && b.instances[ki.index()].template == t
             };
-            for (pi, rows, cols) in grids {
+            for (pi, rows, cols, immediate) in grids {
                 let mut inputs = vec![
                     self.slot(c, usize::from(rows)),
                     self.slot(c, usize::from(cols)),
@@ -419,7 +424,7 @@ impl<'c> Builder<'c> {
                     }
                     for b in self.child_comps(row) {
                         let ty = self.components.component_type[b.index()];
-                        if let Some(at) = ty.box_expr() {
+                        if let Some(at) = ty.box_expr(immediate) {
                             inputs.push(self.slot(b, at));
                         }
                     }
@@ -431,7 +436,15 @@ impl<'c> Builder<'c> {
                     return Err(crate::limits::too_many_boxes(boxes));
                 }
                 let source = self.op_source(OpSpec::Sym(SymKind::Grid), &inputs);
-                self.fill_aggregate(s, AggOp::Grid { rows, cols }, source);
+                self.fill_aggregate(
+                    s,
+                    AggOp::Grid {
+                        rows,
+                        cols,
+                        immediate,
+                    },
+                    source,
+                );
             }
         }
         Ok(())

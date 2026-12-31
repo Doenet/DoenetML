@@ -82,12 +82,6 @@ steps:
     - { do: typeMath, name: mi, box: [1, 2], value: "x", expect: { showsOf: [{ name: p, shows: "[[＿, x]]|\\begin{bmatrix} ＿ & x \\end{bmatrix}|[[＿, x]]" }] } }
     - { do: typeMath, name: e, box: [1, 1], value: "y+1", expect: { showsOf: [{ name: p, shows: "[[y + 1, x]]|\\begin{bmatrix} y + 1 & x \\end{bmatrix}|[[y + 1, x]]" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "[[y + 1, x]]|\\begin{bmatrix} y + 1 & x \\end{bmatrix}|[[y + 1, x]]" }] } }
-expectedFailures:
-    cells:
-        ref: "#5820"
-        reason: "what is typed isn't in the immediate value until it is entered"
-        fails:
-            - 'after step 1 (editMath): p shows'
 ```
 
 ```yaml case
@@ -749,11 +743,6 @@ expectedFailures:
             - 'no info at "$f[2][1]"'
             - 'no info at "<math name=\"x\">1</math>"'
             - 'unexpected warning doenet-w0194 at "<matrix name=\"N\">'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$f[2][1]"'
 ```
 
 ```yaml case
@@ -981,12 +970,6 @@ steps:
     - { do: typeMath, name: a, box: [1, 1], value: "z", expect: { showsOf: [{ name: p, shows: "true true|false false|false false" }] } }
     - { do: addRow, name: c, expect: { showsOf: [{ name: p, shows: "true true|false false|true true" }] } }
     - { do: typeMath, name: b, box: [1, 1], value: "w", expect: { showsOf: [{ name: p, shows: "true true|true true|true true" }] } }
-expectedFailures:
-    cells:
-        ref: "#5820, #4938"
-        reason: "immediateValueChanged stays false while typing, and there is a warning at the input bound to another"
-        fails:
-            - 'after step 1 (editMath): p shows'
 ```
 
 ```yaml case

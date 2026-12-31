@@ -1348,9 +1348,20 @@ impl<'a> Planning<'a> {
                     Some(self.ar.push_ref(plan))
                 }
             };
+            // It starts with what is being typed in its source's box
+            // entered, and none typed in its own (SAVING-2.4, #5820).
+            let ty = self.rd.own_row(t, x).component_type;
+            let (expr, immediate) = (ty.prop_index("expr"), ty.prop_index("immediateValue"));
             let props = &mut self.tables[t.index()].plans[x.index()].props;
             for (i, source) in props.iter_mut().enumerate() {
+                if ty.prop_defs().get(i).is_some_and(|d| d.written_by_action) {
+                    continue;
+                }
                 if super::attrs::is_seeded_leaf(source) {
+                    let i = match immediate {
+                        Some(typed) if Some(i) == expr => typed,
+                        _ => i,
+                    };
                     let arg = match at {
                         None => Arg::Elem(rx, Port::table(i)),
                         Some(q) => Arg::Ref(q, Sel::Port(i as u16)),

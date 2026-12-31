@@ -340,33 +340,21 @@ export function boundToNumber(t: CellsTable, c: number): boolean {
 
 /**
  * A box of a matrix or a fraction input, drawn as a math input, so typed
- * into as one: LaTeX typed (`updateRawValue`), parsed by the core with the
- * box's options and kept until Enter (`updateValue` with no text), which
- * writes it, since a box has no edit apart from its value. Text written
- * into it (`updateValue` with `text`) is entered as a math input's.
+ * into as one: LaTeX typed (`updateRawValue`) is the box's edit, which the
+ * core keeps apart from its value (#5820), and Enter (`updateValue` with no
+ * text) enters it. Text written into it (`updateValue` with `text`) is
+ * entered as a math input's.
  */
 const MATH_BOX: Record<"updateRawValue" | "updateValue", Resolver> = {
-    updateRawValue: (t, c, { rawRendererValue }) => {
-        const latex = String(rawRendererValue ?? "");
-        t._typedLatex.set(c, {
-            latex,
-            handle: parseTypedLatex(t.core, c, latex),
-            base: t.value(cellOf(t, c, "expr")),
-        });
-        return { kind: "none" };
-    },
+    updateRawValue: (t, c, args) =>
+        RENDERER_ACTIONS.mathInput.updateRawValue(t, c, args),
     updateValue: (t, c, args) => {
         if (args.text !== undefined) {
             return RENDERER_ACTIONS.mathInput.updateValue(t, c, args);
         }
-        const typed = t._typedLatex.get(c);
         t._typedLatex.delete(c);
-        return typed === undefined
-            ? { kind: "none" }
-            : {
-                  kind: "request",
-                  pairs: [[cellOf(t, c, "expr"), typed.handle]],
-              };
+        t.core.view_type_latex(c, undefined, NaN, NaN);
+        return { kind: "act", component: c, action: "updateValue" };
     },
 };
 
@@ -641,7 +629,7 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
             // No text (a renderer's Enter or blur): a math input's edit
             // typed is entered, as a textInput's is (#3277), as a number by
             // one bound to a number (#3460); a box (a matrix input's, a
-            // fraction input's) has none.
+            // fraction input's) enters its own (`MATH_BOX`).
             if (text === undefined) {
                 if (t.componentType(c) !== "mathInput") return { kind: "none" };
                 t._typedLatex.delete(c);
@@ -791,9 +779,8 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
         }),
     },
     // A matrix input's box: text written into it, as a math input's
-    // (`updateValue` with `text`); or LaTeX typed into it, parsed by the
-    // core with the box's options and kept until Enter (`updateValue`
-    // with none), which writes it: a box has no edit apart from its value.
+    // (`updateValue` with `text`); or LaTeX typed into it, its edit until
+    // Enter (`updateValue` with none), which enters it (`MATH_BOX`).
     _matrixComponentInput: {
         updateRawValue: (t, c, args) => MATH_BOX.updateRawValue(t, c, args),
         updateValue: (t, c, args) => MATH_BOX.updateValue(t, c, args),

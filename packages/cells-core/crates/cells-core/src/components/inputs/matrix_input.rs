@@ -6,6 +6,7 @@
 use crate::compile::api::*;
 use crate::components::define::*;
 use crate::components::{AggOp, Aggregate, Collection};
+use crate::document::NO_EDIT;
 use crate::error::{Error, Result};
 use crate::limits::MAX_MATRIX_BOXES;
 use crate::program::{Post, SymKind, VecOp};
@@ -43,6 +44,11 @@ component! {
         // Whether a student changed it: the bridge writes 1 with a
         // student's write (ADR 0094).
         valueChanged: by_planner { interactive, boolean },
+        // Whether a student changed or typed in it (INTERACTION-1.8,
+        // #5820); `boxTyped`, whether they typed in a box.
+        immediateValueChanged: by_planner { boolean },
+        boxTyped: by_planner { private, written_by_action, boolean },
+        immediateValue: by_planner { expr_of: immediateValue },
         // Attributes read back as the current core shows them (ADR 0124).
         labelPosition: choice(crate::components::INPUT_LABEL_POSITIONS) { rendered },
         // Its label as text (INHERITANCE-1.9; `plan_label`).
@@ -77,8 +83,6 @@ component! {
         matrixSize: [numRows, numColumns],
     }
     alternate_names {
-        immediateValueChanged: valueChanged,
-        immediateValue: value,
         // The value as a matrix, as the current core's `matrix`.
         matrix: value,
     }
@@ -100,7 +104,7 @@ component! {
         parseScientificNotation: Bool(false),
     }
     actions { focusChanged: crate::components::inputs::focus_changed [Edit] }
-    params { VALUE_CHANGED, FOCUSED, ROWS_ENTERED, COLUMNS_ENTERED }
+    params { VALUE_CHANGED, BOX_TYPED, FOCUSED, ROWS_ENTERED, COLUMNS_ENTERED }
     children: None,
     planner: Plan(plan),
 }
@@ -140,6 +144,11 @@ pub(crate) mod bound {
             // Whether a student changed it: the bridge writes 1 with a
             // student's write (ADR 0094).
             valueChanged: by_planner { interactive, boolean },
+            // Whether a student changed or typed in it (INTERACTION-1.8,
+            // #5820); `boxTyped`, whether they typed in a box.
+            immediateValueChanged: by_planner { boolean },
+            boxTyped: by_planner { private, written_by_action, boolean },
+            immediateValue: by_planner { expr_of: immediateValue },
             // Attributes read back as the current core shows them (ADR 0124).
             labelPosition: choice(crate::components::INPUT_LABEL_POSITIONS) { rendered },
             // Its label as text (INHERITANCE-1.9; `plan_label`).
@@ -172,8 +181,6 @@ pub(crate) mod bound {
             matrixSize: [numRows, numColumns],
         }
         alternate_names {
-            immediateValueChanged: valueChanged,
-            immediateValue: value,
             // The value as a matrix, as the current core's `matrix`.
             matrix: value,
         }
@@ -195,7 +202,7 @@ pub(crate) mod bound {
             parseScientificNotation: Bool(false),
         }
         actions { focusChanged: crate::components::inputs::focus_changed [Edit] }
-        params { VALUE_CHANGED, MEMORY, FOCUSED }
+        params { VALUE_CHANGED, BOX_TYPED, MEMORY, FOCUSED }
         children: None,
         planner: Plan(plan),
     }
@@ -240,12 +247,16 @@ pub(crate) mod bound {
         let min_width =
             super::super::min_component_width(ctx, &mut wiring, attrs.minComponentWidth.as_ref())?;
         super::super::Defaults::of(ctx).plan(&mut wiring, at.displayDigits, at.displaySmallAsZero);
+        let touched = super::super::changed_or_typed(&mut wiring, at.valueChanged, at.boxTyped);
         wiring.set_planned(Planned {
+            immediateValueChanged: touched,
+            boxTyped: Wire::param(param::BOX_TYPED, 0.0),
+            immediateValue: Source::aggregate(super::grid(at.numRows, at.numColumns, true)).into(),
             minComponentWidth: min_width,
             valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
             focused: Wire::param(param::FOCUSED, 0.0),
             value: Wire::computed(OpSpec::Sym(SymKind::Evaluate), vec![at.expr]),
-            expr: Source::aggregate(super::grid(at.numRows, at.numColumns)).into(),
+            expr: Source::aggregate(super::grid(at.numRows, at.numColumns, false)).into(),
             numRows: size(false),
             numColumns: size(true),
             bound: Source::Flow(Flow::MathHandle(id, Post::None)).into(),
@@ -310,18 +321,32 @@ pub(crate) mod cell {
         props {
             value: by_planner { interactive, rendered, expr_of: expr },
             expr: by_planner { interactive, rendered, expr_of: expr },
+            // What is typed in it and not entered, as a math input's
+            // (`super::super::update_box_edit`, #5820): the value being
+            // typed, and, state of the reader's, the expression typed,
+            // what it was typed over and its LaTeX as typed.
+            immediateValue: by_planner { rendered, expr_of: immediateValue },
+            immediateEdit: by_planner { private, written_by_action, expr_of: immediateEdit },
+            immediateBase: by_planner { private, written_by_action },
+            typedLatex: by_planner { private, text, written_by_action },
         }
-        params { ENTERED }
+        actions {
+            updateImmediateValue: crate::components::inputs::update_box_edit [Edit],
+            updateValue: crate::components::inputs::enter_box_edit,
+        }
+        params { ENTERED, IMMEDIATE_EDIT, IMMEDIATE_BASE, TYPED_LATEX }
         children: None,
     }
 }
 
-/// The grid of the boxes' expressions, `rows` by `cols` (ADR 0045).
-fn grid(rows: Port, cols: Port) -> Aggregate {
+/// The grid of the boxes' expressions, `rows` by `cols` (ADR 0045); with
+/// `immediate`, of what is being typed in each (#5820).
+fn grid(rows: Port, cols: Port, immediate: bool) -> Aggregate {
     Aggregate {
         op: AggOp::Grid {
             rows: rows.index() as u8,
             cols: cols.index() as u8,
+            immediate,
         },
         over: Collection::Boxes,
     }
@@ -427,12 +452,16 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let num_columns = size(columns, attr::numColumns, prefill_size.1, true);
     let min_width = super::min_component_width(ctx, &mut wiring, attrs.minComponentWidth.as_ref())?;
     super::Defaults::of(ctx).plan(&mut wiring, at.displayDigits, at.displaySmallAsZero);
+    let touched = super::changed_or_typed(&mut wiring, at.valueChanged, at.boxTyped);
     wiring.set_planned(Planned {
+        immediateValueChanged: touched,
+        boxTyped: Wire::param(param::BOX_TYPED, 0.0),
+        immediateValue: Source::aggregate(grid(at.numRows, at.numColumns, true)).into(),
         minComponentWidth: min_width,
         valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
         focused: Wire::param(param::FOCUSED, 0.0),
         value: Wire::computed(OpSpec::Sym(SymKind::Evaluate), vec![at.expr]),
-        expr: Source::aggregate(grid(at.numRows, at.numColumns)).into(),
+        expr: Source::aggregate(grid(at.numRows, at.numColumns, false)).into(),
         numRows: num_rows,
         numColumns: num_columns,
         prefill: match followed {
@@ -516,10 +545,8 @@ fn cell(ctx: &mut ItemCtx<'_>) -> cell::Planned {
     } else {
         ctx.seed_entry(at.prefill, at.defaultEntry).into()
     };
-    cell::Planned {
-        value: Wire::computed(OpSpec::Sym(SymKind::Evaluate), vec![own.expr]),
-        expr,
-    }
+    let value = Wire::computed(OpSpec::Sym(SymKind::Evaluate), vec![own.expr]);
+    typed_cell(ctx, value, expr)
 }
 
 /// A row of a bound grid: its count of columns, its position, and the
@@ -544,9 +571,40 @@ fn bound_cell(ctx: &mut ItemCtx<'_>) -> cell::Planned {
     let row = ctx.owner(at.rowIndex);
     let col = ctx.index();
     let line = ctx.computed(OpSpec::Sym(SymKind::Entry), vec![bound, row]);
+    let value = Wire::computed(OpSpec::Sym(SymKind::Evaluate), vec![own.expr]);
+    let expr = Wire::computed(OpSpec::Sym(SymKind::Entry), vec![line, col]);
+    typed_cell(ctx, value, expr)
+}
+
+/// A box holding `expr`, and what is typed in it and not entered (#5820),
+/// as a math input's: an extend's box shares its source's edit.
+fn typed_cell(ctx: &mut ItemCtx<'_>, value: Wire, expr: Wire) -> cell::Planned {
+    let at = cell::Props::PORTS;
+    let over = ctx.computed(OpSpec::Same, vec![at.immediateBase, at.expr]);
+    let one = ctx.constant(1.0);
+    let pick = ctx.computed(OpSpec::Add, vec![over, one]);
+    let empty = ctx.empty_text();
+    let mut shared = |name: &str, own: Wire| ctx.source_item(name).map_or(own, Wire::from);
     cell::Planned {
-        value: Wire::computed(OpSpec::Sym(SymKind::Evaluate), vec![own.expr]),
-        expr: Wire::computed(OpSpec::Sym(SymKind::Entry), vec![line, col]),
+        value,
+        expr,
+        immediateValue: Source::vector(
+            VecOp::Choose { n: 2 },
+            vec![pick, at.expr, at.immediateEdit],
+        )
+        .into(),
+        immediateEdit: shared(
+            "immediateEdit",
+            Wire::given_math(GivenId::Param(cell::param::IMMEDIATE_EDIT), None),
+        ),
+        immediateBase: shared(
+            "immediateBase",
+            Wire::param(cell::param::IMMEDIATE_BASE, NO_EDIT),
+        ),
+        typedLatex: shared(
+            "typedLatex",
+            Wire::given_text(GivenId::Param(cell::param::TYPED_LATEX), empty),
+        ),
     }
 }
 
