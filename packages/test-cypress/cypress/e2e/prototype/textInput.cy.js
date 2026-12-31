@@ -2,17 +2,14 @@
  * End-to-end coverage for the `doenetml` renderers driven through the
  * FlatDast format, on the cells core.
  *
- * The harness in `CypressTest.tsx` renders the prototype `DoenetML` component
- * (instead of the `@doenet/doenetml` viewer) when a message carries
- * The prototype wraps its output in
- * `.doenet-document`, so the assertions below target that subtree.
+ * The test page (`/`) renders the `@doenet/doenetml` viewer, which wraps its
+ * output in `.doenet-document`, so the assertions below target that subtree.
  */
 
 import { loadPrototype } from "./prototype";
 
-// The prototype renderers do not emit name-based html ids the way the
-// `@doenet/doenetml` viewer does, so target the input/echoes structurally
-// within the prototype's `.doenet-document` wrapper.
+// The input and its echoes are found by their place within the viewer's
+// `.doenet-document` wrapper.
 const inputSelector = ".doenet-document input.text-input";
 
 describe("Prototype textInput Tests", { tags: ["@group1"] }, function () {

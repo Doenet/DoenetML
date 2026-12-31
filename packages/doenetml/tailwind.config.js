@@ -1,7 +1,13 @@
 /** @type {import('tailwindcss').Config} */
 export default {
     mode: "jit",
-    darkMode: "class",
+    // `dark:` follows the theme of the viewer an element is in, which its
+    // frame names (`document.tsx`), not a class of the host's page.
+    // `:where` keeps the rule as specific as one class would.
+    darkMode: [
+        "variant",
+        '&:is(.doenet-viewer *):where([data-theme="dark"] > .doenet-viewer *)',
+    ],
     content: ["./index.html", "./src/**/*.{js,ts,jsx,tsx}", "./src/**/*.css"],
     theme: {
         extend: {},
