@@ -34,6 +34,7 @@ import {
 import { useDraggableRefs } from "./utils/useDraggableRefs";
 import { useJSXGraphCleanup } from "./utils/useJSXGraphCleanup";
 import { clickActionArgs } from "./utils/gestureId";
+import { functionRange } from "./utils/functionRange";
 
 interface CurveSVs extends DraggableGraphicalSVs {
     curveType: "function" | "parameterization" | "bezier";
@@ -240,20 +241,24 @@ export default React.memo(function Curve(props: UseDoenetRendererProps) {
         } else {
             let f = createFunctionFromDefinition(SVs.fDefinitions[0]);
             if (SVs.flipFunction) {
-                let yMin = SVs.graphYmin;
-                let yMax = SVs.graphYmax;
-                let minForF = Math.max(yMin - (yMax - yMin) * 0.1, SVs.parMin);
-                let maxForF = Math.min(yMax + (yMax - yMin) * 0.1, SVs.parMax);
+                const [minForF, maxForF] = functionRange(
+                    SVs.graphYmin,
+                    SVs.graphYmax,
+                    SVs.parMin,
+                    SVs.parMax,
+                );
                 newCurveJXG = board!.create(
                     "curve",
                     [f, (x: number) => x, minForF, maxForF],
                     curveAttributes,
                 );
             } else {
-                let xMin = SVs.graphXmin;
-                let xMax = SVs.graphXmax;
-                let minForF = Math.max(xMin - (xMax - xMin) * 0.1, SVs.parMin);
-                let maxForF = Math.min(xMax + (xMax - xMin) * 0.1, SVs.parMax);
+                const [minForF, maxForF] = functionRange(
+                    SVs.graphXmin,
+                    SVs.graphXmax,
+                    SVs.parMin,
+                    SVs.parMax,
+                );
                 newCurveJXG = board!.create(
                     "functiongraph",
                     [f, minForF, maxForF],
@@ -881,28 +886,20 @@ export default React.memo(function Curve(props: UseDoenetRendererProps) {
                 let f = createFunctionFromDefinition(SVs.fDefinitions[0]);
                 if (SVs.flipFunction) {
                     curveJXG.current!.X = f;
-                    let yMin = SVs.graphYmin;
-                    let yMax = SVs.graphYmax;
-                    let minForF = Math.max(
-                        yMin - (yMax - yMin) * 0.1,
+                    const [minForF, maxForF] = functionRange(
+                        SVs.graphYmin,
+                        SVs.graphYmax,
                         SVs.parMin,
-                    );
-                    let maxForF = Math.min(
-                        yMax + (yMax - yMin) * 0.1,
                         SVs.parMax,
                     );
                     curveJXG.current!.minX = () => minForF;
                     curveJXG.current!.maxX = () => maxForF;
                 } else {
                     curveJXG.current!.Y = f;
-                    let xMin = SVs.graphXmin;
-                    let xMax = SVs.graphXmax;
-                    let minForF = Math.max(
-                        xMin - (xMax - xMin) * 0.1,
+                    const [minForF, maxForF] = functionRange(
+                        SVs.graphXmin,
+                        SVs.graphXmax,
                         SVs.parMin,
-                    );
-                    let maxForF = Math.min(
-                        xMax + (xMax - xMin) * 0.1,
                         SVs.parMax,
                     );
                     curveJXG.current!.minX = () => minForF;
