@@ -356,8 +356,8 @@ fn read_back_threshold(
     Source::computed_k(OpSpec::NonNegTo, p, default).into()
 }
 
-/// What a setting of a drawing takes (#5234): a finite number, or one
-/// other than 0 (a spacing, `dx`).
+/// What a setting of a drawing takes (#5234): a finite number, one other
+/// than 0 (a spacing, `dx`), or one not below 0 (a count, `numPoints`).
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Takes {
     /// A finite number.
@@ -366,6 +366,8 @@ pub(crate) enum Takes {
     Extended,
     /// A number other than 0.
     NonZero,
+    /// A finite number, 0 or more.
+    NotNegative,
 }
 
 impl Takes {
@@ -375,6 +377,7 @@ impl Takes {
             Takes::Number => v.is_finite(),
             Takes::Extended => !v.is_nan(),
             Takes::NonZero => v.is_finite() && v != 0.0,
+            Takes::NotNegative => v.is_finite() && v >= 0.0,
         }
     }
 }
@@ -395,6 +398,7 @@ pub(crate) fn refuse_untaken(ctx: &mut PlanCtx<'_, '_>, name: &str, takes: Takes
         let (wants, wanted) = match takes {
             Takes::Number | Takes::Extended => ("a number", "number"),
             Takes::NonZero => ("a number other than 0", "nonZero"),
+            Takes::NotNegative => ("a number 0 or more", "notNegative"),
         };
         let message = format!(
             "`{name}` can't be `{}`, so it is ignored. It takes {wants}.",
@@ -440,6 +444,10 @@ pub(crate) fn setting(
     let x = match takes {
         Takes::Number | Takes::Extended => x,
         Takes::NonZero => wiring.hidden(Source::computed_k(OpSpec::ZeroTo, x, default)),
+        Takes::NotNegative => {
+            let finite = wiring.hidden(Source::computed_k(OpSpec::FiniteTo, x, default));
+            wiring.hidden(Source::computed_k(OpSpec::NonNegTo, finite, default))
+        }
     };
     Source::computed_k(OpSpec::FiniteTo, x, default).into()
 }
