@@ -1,6 +1,6 @@
-//! Where each DAST node the core numbers is written in the source, for a
-//! reader of diagnostics: a diagnostic names its node
-//! ([`cells_core::Diagnostic::node`]), and the core keeps no positions.
+//! Where each DAST node the core numbers is written in the source, for the
+//! test that a diagnostic names the right node
+//! ([`cells_core::Diagnostic::node`]): the core keeps no positions.
 
 use std::collections::HashMap;
 
@@ -88,6 +88,7 @@ mod tests {
     use std::io::Write as _;
     use std::process::{Command, Stdio};
 
+    use cells_core::dast::NodeId;
     use cells_core::testing::test_utils::repo_root;
     use serde_json::Value;
 
@@ -118,8 +119,8 @@ mod tests {
     fn marks_each_diagnostic_at_its_node() {
         let source = r#"<p><bogus/>$nothing</p><math foo="1">x</math><list name="l">1 2</list><p>$l[$nope]</p>"#;
         let json = dast_with_positions(source);
-        let out = super::super::dast_positions_json(json.as_bytes()).unwrap();
-        let positions: Vec<(u32, Value)> = serde_json::from_str(&out).unwrap();
+        let dast = cells_core::dast::load(json.as_bytes()).unwrap();
+        let positions = super::node_positions(&dast, &serde_json::from_str(&json).unwrap());
         let utf16: Vec<u16> = source.encode_utf16().collect();
         let diagnostics: Vec<Value> =
             serde_json::from_str(&super::super::diagnose_json(json.as_bytes()).unwrap()).unwrap();
@@ -128,7 +129,7 @@ mod tests {
             .filter(|d| d["kind"] != "accessibility")
             .map(|d| {
                 let node = d["node"].as_u64().unwrap() as u32;
-                let (_, p) = positions.iter().find(|(n, _)| *n == node).unwrap();
+                let p = &positions[&NodeId::new(node)];
                 let (s, e) = (
                     p["start"]["offset"].as_u64().unwrap() as usize,
                     p["end"]["offset"].as_u64().unwrap() as usize,

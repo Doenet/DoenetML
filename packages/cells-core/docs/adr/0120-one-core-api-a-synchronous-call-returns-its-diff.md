@@ -811,9 +811,9 @@ interface DocumentAnalysis {
 `AnalysisResolution` is what the language server's adapter needs: resolved,
 `notFound`, `notUnique` or `indeterminate`, with the unresolved rest of the
 path. It is the same resolver a document uses, so the language server
-resolves names as the core does (#2951, #3047). The cells core already has
-whole-document functions with no TypeScript caller that cover part of this
-(`diagnose_json`, `dast_positions_json`). The language server already runs in
+resolves names as the core does (#2951, #3047). The cells core already has a
+whole-document function with no TypeScript caller that covers part of this
+(`diagnose_json`). The language server already runs in
 its own web worker, so the synchronous calls never block an editor.
 
 Analysis computes no values. If the language server later needs some (a

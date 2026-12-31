@@ -22,6 +22,7 @@ mod alloc_count;
 mod analysis;
 mod host;
 mod panic;
+#[cfg(test)]
 mod positions;
 pub use analysis::Analysis;
 pub use panic::{install_panic_hooks, take_last_panic_message};
@@ -36,26 +37,6 @@ pub use panic::{install_panic_hooks, take_last_panic_message};
 pub fn diagnose_json(dast: &[u8]) -> Result<String, JsError> {
     let dast = cells_core::dast::load(dast).map_err(|e| JsError::new(&e.to_string()))?;
     serde_json::to_string(&cells_core::diagnose(&dast)).map_err(|e| JsError::new(&e.to_string()))
-}
-
-/// Where each DAST node is written in the source, as a JSON array of
-/// `[node, position]` pairs: the `position` the parser gave the node in
-/// `dast_json`, the DAST JSON the document was loaded from. A diagnostic
-/// names its node (`diagnostics_json`'s `node`); this is how a reader finds
-/// the source text it marks. Nodes with no position (the root, and what the
-/// normalizer made) are not in it.
-#[wasm_bindgen]
-pub fn dast_positions_json(dast_json: &[u8]) -> Result<String, JsError> {
-    let dast = cells_core::dast::load(dast_json).map_err(|e| JsError::new(&e.to_string()))?;
-    let json: serde_json::Value =
-        serde_json::from_slice(dast_json).map_err(|e| JsError::new(&e.to_string()))?;
-    // Each node has one position, so in the order of the nodes there is
-    // nothing to sort.
-    let mut positions = positions::node_positions(&dast, &json);
-    let pairs: Vec<(u32, serde_json::Value)> = (0..dast.len() as u32)
-        .filter_map(|n| Some((n, positions.remove(&NodeId::new(n))?)))
-        .collect();
-    serde_json::to_string(&pairs).map_err(|e| JsError::new(&e.to_string()))
 }
 
 /// Whether publishing the document `new` over `old` is safe for every
