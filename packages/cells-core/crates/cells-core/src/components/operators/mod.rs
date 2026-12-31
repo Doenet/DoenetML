@@ -208,7 +208,9 @@ pub(crate) fn operands_up_to(
                         }
                         // A word is not true or false (VALUES-1.4): an
                         // error at the tag, and not true (#5734).
-                        if let PieceKind::Boolean = kind {
+                        if let PieceKind::Boolean = kind
+                            && text.chars().all(char::is_alphanumeric)
+                        {
                             let message = format!(
                                 "`{text}` is not true or false: write `true` or `false`, or compare it"
                             );

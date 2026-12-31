@@ -925,6 +925,7 @@ fn entry_wire(
                         if !word.eq_ignore_ascii_case("true")
                             && !word.eq_ignore_ascii_case("false")
                             && word.parse::<f64>().is_err()
+                            && word.chars().all(char::is_alphanumeric)
                         {
                             let message = format!(
                                 "`{word}` is not true or false: write `true` or `false`, or compare it"
