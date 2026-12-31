@@ -407,12 +407,14 @@ impl<'a> Planning<'a> {
             by.push(HoldBy { flag, spares });
         }
         // A prop that takes no change is held always, whatever holds the
-        // rest (ATTRIBUTES, Tier 3, #5337).
+        // rest (ATTRIBUTES, Tier 3, #5337), where a reference names one: a
+        // hold on every math is memory for nothing where none does.
         let defs = component_type.prop_defs();
-        if defs
-            .iter()
-            .enumerate()
-            .any(|(pi, d)| d.takes_no_change && pi < n_props)
+        if self.unchanging_named
+            && defs
+                .iter()
+                .enumerate()
+                .any(|(pi, d)| d.takes_no_change && pi < n_props)
         {
             let spares = (defs.iter().enumerate())
                 .filter(|(_, d)| !d.takes_no_change)

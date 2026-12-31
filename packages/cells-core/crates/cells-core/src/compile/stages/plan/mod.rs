@@ -92,6 +92,11 @@ struct Planning<'a> {
     /// reference anywhere (`$P.fixed`): where it does not, a flag nothing
     /// gives is a constant 0, and holds nothing (ADR 0087).
     flags_named: [bool; 3],
+    /// Whether the source names, in a reference anywhere, a prop that takes
+    /// no change (`PropDef::takes_no_change`, `$m.format`): where it does
+    /// not, no request can reach one, and it needs no hold. Read once: a
+    /// scan of the whole source.
+    unchanging_named: bool,
     /// Per flag of [`HOLD_PROPS`], whether the source writes it as an
     /// attribute anywhere (`fixed="true"`), read once: what is planned per
     /// reference must not scan the document again.
@@ -276,6 +281,10 @@ impl<'a> Planning<'a> {
         reads: Vec<Read>,
     ) -> Self {
         let flags_named = HOLD_PROPS.map(|name| rd.dast.mentions_part(name));
+        let unchanging_named = ComponentType::ALL
+            .iter()
+            .flat_map(|ty| ty.prop_defs())
+            .any(|d| d.takes_no_change && rd.dast.mentions_part(d.name));
         let flags_written = HOLD_PROPS.map(|name| rd.dast.writes_attr(name));
         let hidden_named = rd.dast.mentions_part("hidden");
         // A request to `hidden` sets `hide` (INTERACTION-1.2, #4771).
@@ -297,6 +306,7 @@ impl<'a> Planning<'a> {
             style_written,
             style_named: style::named_with(rd.dast, "styleNumber"),
             flags_named,
+            unchanging_named,
             flags_written,
             flag_holders: HOLD_PROPS.map(|name| style::named_with(rd.dast, name)),
             hide_named,
