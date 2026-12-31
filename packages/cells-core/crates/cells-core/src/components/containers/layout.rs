@@ -608,7 +608,7 @@ pub(crate) mod axis_label {
         let mut wiring = ElemWiring::of(ctx.component_type());
         // Literal text alone is state, as a `<text>`'s: what an input
         // bound to its graph's `xLabel` writes is kept (#3000).
-        let nodes = ctx.content_nodes();
+        let nodes = ctx.content_nodes_of(None);
         let literal = (!nodes.is_empty())
             .then(|| ctx.literal_text(&nodes))
             .flatten();

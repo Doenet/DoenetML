@@ -647,7 +647,7 @@ fn one_math(ctx: &mut PlanCtx<'_, '_>, pieces: &[ListPiece], text_beside: bool) 
     if !pieces.iter().any(|p| matches!(p, ListPiece::Element(_))) {
         // With the references its `referencesAreFunctionSymbols` names
         // function symbols (#2986).
-        let nodes = ctx.content_nodes();
+        let nodes = ctx.content_nodes_of(None);
         let opts = crate::sym::ParseOpts {
             ref_functions: ctx.ref_function_symbols(&[]),
             ..ctx.list_read_opts().unwrap_or_default()

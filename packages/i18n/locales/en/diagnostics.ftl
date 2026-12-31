@@ -3949,6 +3949,9 @@ select-from-sequence-coprime-ignored-for-one =
 circle-through-points-in-a-line =
     No circle goes through three points that lie on one line.
 
+function-formula-ignored =
+    The formula of this `<function>` is ignored: `through`, `minima`, `maxima` or `extrema` give its values. Remove the formula or those attributes.
+
 line-through-one-point-twice =
     The two points this `<line>` goes through are the same point, so they do not make a line.
 

@@ -908,6 +908,7 @@ export type MessageKey =
     | "collect-missing-from-or-component-type"
     | "select-from-sequence-coprime-ignored-for-one"
     | "circle-through-points-in-a-line"
+    | "function-formula-ignored"
     | "line-through-one-point-twice"
     | "parabola-through-points-above-one-another"
     | "parabola-through-points-may-stand-above-one-another"
@@ -2016,6 +2017,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "collect-missing-from-or-component-type",
     "select-from-sequence-coprime-ignored-for-one",
     "circle-through-points-in-a-line",
+    "function-formula-ignored",
     "line-through-one-point-twice",
     "parabola-through-points-above-one-another",
     "parabola-through-points-may-stand-above-one-another",
