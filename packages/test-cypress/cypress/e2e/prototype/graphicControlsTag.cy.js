@@ -1,9 +1,9 @@
 /**
  * `tagSpecific/graphicControls.cy.js`, ported whole to the prototype viewer
  * on the cells core (#2934): the same cases, each load sent to the prototype.
- * Its prefigure cases load the prototype too, which has no prefigure graph
- * renderer yet. A case that fails for a recorded reason is a known failure
- * naming its issue (`knownFailure` in `./prototype.js`).
+ * Its prefigure cases load the prototype too. A case that fails for a
+ * recorded reason is a known failure naming its issue (`knownFailure` in
+ * `./prototype.js`).
  */
 import { knownFailure } from "./prototype";
 import {
@@ -180,13 +180,9 @@ describe(
             cy.get('[aria-label="x coordinate for C"]').should("exist");
         });
 
-        knownFailure(
-            "#3345",
-            "a graph drawn by PreFigure has no controls panel",
-            "uses the same collapse defaults on prefigure renderer",
-            () => {
-                loadGraphTest(
-                    `
+        it("uses the same collapse defaults on prefigure renderer", () => {
+            loadGraphTest(
+                `
 <text name="ready">ready</text>
 <graph name="g" renderer="prefigure" addControls="slidersOnly" controlsPosition="left">
   <point name="A" labelIsName>(1,1)</point>
@@ -198,28 +194,27 @@ describe(
   <point name="G" labelIsName>(7,7)</point>
 </graph>
 `,
-                    { prefigure: true },
-                );
+                { prefigure: true },
+            );
 
-                cy.get("#g-controls h3 button[aria-expanded]")
-                    .eq(0)
-                    .should("have.attr", "aria-expanded", "true");
-                cy.get("#g-controls h3 button[aria-expanded]")
-                    .eq(1)
-                    .should("have.attr", "aria-expanded", "true");
-                cy.get("#g-controls h3 button[aria-expanded]")
-                    .eq(2)
-                    .should("have.attr", "aria-expanded", "false");
+            cy.get("#g-controls h3 button[aria-expanded]")
+                .eq(0)
+                .should("have.attr", "aria-expanded", "true");
+            cy.get("#g-controls h3 button[aria-expanded]")
+                .eq(1)
+                .should("have.attr", "aria-expanded", "true");
+            cy.get("#g-controls h3 button[aria-expanded]")
+                .eq(2)
+                .should("have.attr", "aria-expanded", "false");
 
-                cy.get('[aria-label="x coordinate for C"]').should("not.exist");
+            cy.get('[aria-label="x coordinate for C"]').should("not.exist");
 
-                cy.contains("#g-controls h3", "C")
-                    .find("button[aria-expanded]")
-                    .click();
+            cy.contains("#g-controls h3", "C")
+                .find("button[aria-expanded]")
+                .click();
 
-                cy.get('[aria-label="x coordinate for C"]').should("exist");
-            },
-        );
+            cy.get('[aria-label="x coordinate for C"]').should("exist");
+        });
 
         it("updates from sliders and inline inputs on default graph renderer", () => {
             loadGraphTest(`
@@ -1428,13 +1423,9 @@ describe(
             cy.get("#g").parent().should("have.css", "order", "2");
         });
 
-        knownFailure(
-            "#3345",
-            "a graph drawn by PreFigure has no controls panel",
-            "renders point sliders and updates an unconstrained point on prefigure renderer",
-            () => {
-                loadGraphTest(
-                    `
+        it("renders point sliders and updates an unconstrained point on prefigure renderer", () => {
+            loadGraphTest(
+                `
 <text name="ready">ready</text>
 <graph name="g" renderer="prefigure" addControls>
   <point name="Q">(3,4)</point>
@@ -1445,53 +1436,52 @@ describe(
 <p>Px: <number name="Px">$P.x</number></p>
 <p>Py: <number name="Py">$P.y</number></p>
 `,
-                    { prefigure: true },
-                );
+                { prefigure: true },
+            );
 
-                cy.get('[aria-label="x coordinate for Point 1"]').should(
-                    "have.value",
-                    "3",
-                );
-                cy.get('[aria-label="y coordinate for Point 1"]').should(
-                    "have.value",
-                    "4",
-                );
-                cy.get('[aria-label="x coordinate for P"]').should(
-                    "have.value",
-                    "-2",
-                );
-                cy.get('[aria-label="y coordinate for P"]').should(
-                    "have.value",
-                    "1",
-                );
+            cy.get('[aria-label="x coordinate for Point 1"]').should(
+                "have.value",
+                "3",
+            );
+            cy.get('[aria-label="y coordinate for Point 1"]').should(
+                "have.value",
+                "4",
+            );
+            cy.get('[aria-label="x coordinate for P"]').should(
+                "have.value",
+                "-2",
+            );
+            cy.get('[aria-label="y coordinate for P"]').should(
+                "have.value",
+                "1",
+            );
 
-                cy.get('[aria-label="x coordinate for Point 1"]').trigger(
-                    "pointerdown",
-                    { pointerId: 1, buttons: 1 },
-                );
-                cy.get('[aria-label="x coordinate for Point 1"]')
-                    .invoke("val", "5.6")
-                    .trigger("input");
+            cy.get('[aria-label="x coordinate for Point 1"]').trigger(
+                "pointerdown",
+                { pointerId: 1, buttons: 1 },
+            );
+            cy.get('[aria-label="x coordinate for Point 1"]')
+                .invoke("val", "5.6")
+                .trigger("input");
 
-                cy.get("#Qx").scrollIntoView().should("have.text", "5.6");
-                cy.get("#Qy").scrollIntoView().should("have.text", "4");
-                cy.get('[aria-label="x coordinate for Point 1"]').should(
-                    "have.value",
-                    "5.6",
-                );
+            cy.get("#Qx").scrollIntoView().should("have.text", "5.6");
+            cy.get("#Qy").scrollIntoView().should("have.text", "4");
+            cy.get('[aria-label="x coordinate for Point 1"]').should(
+                "have.value",
+                "5.6",
+            );
 
-                cy.get('[aria-label="x coordinate for Point 1"]').trigger(
-                    "pointerup",
-                    { pointerId: 1, buttons: 0 },
-                );
-                cy.get("#Qx").scrollIntoView().should("have.text", "5.6");
-                cy.get("#Qy").scrollIntoView().should("have.text", "4");
-                cy.get('[aria-label="x coordinate for Point 1"]').should(
-                    "have.value",
-                    "5.6",
-                );
-            },
-        );
+            cy.get('[aria-label="x coordinate for Point 1"]').trigger(
+                "pointerup",
+                { pointerId: 1, buttons: 0 },
+            );
+            cy.get("#Qx").scrollIntoView().should("have.text", "5.6");
+            cy.get("#Qy").scrollIntoView().should("have.text", "4");
+            cy.get('[aria-label="x coordinate for Point 1"]').should(
+                "have.value",
+                "5.6",
+            );
+        });
 
         it("snaps a constrained point slider to the core value on mouseup", () => {
             cy.clearIndexedDB();
@@ -1592,13 +1582,9 @@ describe(
             cy.get("#Px").scrollIntoView().should("have.text", "4");
         });
 
-        knownFailure(
-            "#3345",
-            "a graph drawn by PreFigure has no controls panel",
-            "preserves latest other-axis value across rapid slider interactions",
-            () => {
-                loadGraphTest(
-                    `
+        it("preserves latest other-axis value across rapid slider interactions", () => {
+            loadGraphTest(
+                `
 <text name="ready">ready</text>
 <graph renderer="prefigure" addControls="slidersOnly">
   <point name="P" labelIsName>(1,2)</point>
@@ -1606,59 +1592,46 @@ describe(
 <p>Px: <number name="Px">$P.x</number></p>
 <p>Py: <number name="Py">$P.y</number></p>
 `,
-                    { prefigure: true },
-                );
+                { prefigure: true },
+            );
 
-                cy.get('[aria-label="x coordinate for P"]').trigger(
-                    "pointerdown",
-                    {
-                        pointerId: 1,
-                        pointerType: "mouse",
-                        buttons: 1,
-                        force: true,
-                    },
-                );
-                cy.get('[aria-label="x coordinate for P"]')
-                    .invoke("val", "4.2")
-                    .trigger("input", { force: true });
+            cy.get('[aria-label="x coordinate for P"]').trigger("pointerdown", {
+                pointerId: 1,
+                pointerType: "mouse",
+                buttons: 1,
+                force: true,
+            });
+            cy.get('[aria-label="x coordinate for P"]')
+                .invoke("val", "4.2")
+                .trigger("input", { force: true });
 
-                cy.get('[aria-label="x coordinate for P"]').trigger(
-                    "pointerup",
-                    {
-                        pointerId: 1,
-                        pointerType: "mouse",
-                        force: true,
-                    },
-                );
+            cy.get('[aria-label="x coordinate for P"]').trigger("pointerup", {
+                pointerId: 1,
+                pointerType: "mouse",
+                force: true,
+            });
 
-                cy.get("#Px").scrollIntoView().should("have.text", "4.2");
+            cy.get("#Px").scrollIntoView().should("have.text", "4.2");
 
-                cy.get('[aria-label="y coordinate for P"]').trigger(
-                    "pointerdown",
-                    {
-                        pointerId: 1,
-                        pointerType: "mouse",
-                        buttons: 1,
-                        force: true,
-                    },
-                );
-                cy.get('[aria-label="y coordinate for P"]')
-                    .invoke("val", "6.4")
-                    .trigger("input", { force: true });
+            cy.get('[aria-label="y coordinate for P"]').trigger("pointerdown", {
+                pointerId: 1,
+                pointerType: "mouse",
+                buttons: 1,
+                force: true,
+            });
+            cy.get('[aria-label="y coordinate for P"]')
+                .invoke("val", "6.4")
+                .trigger("input", { force: true });
 
-                cy.get('[aria-label="y coordinate for P"]').trigger(
-                    "pointerup",
-                    {
-                        pointerId: 1,
-                        pointerType: "mouse",
-                        force: true,
-                    },
-                );
+            cy.get('[aria-label="y coordinate for P"]').trigger("pointerup", {
+                pointerId: 1,
+                pointerType: "mouse",
+                force: true,
+            });
 
-                cy.get("#Px").scrollIntoView().should("have.text", "4.2");
-                cy.get("#Py").scrollIntoView().should("have.text", "6.4");
-            },
-        );
+            cy.get("#Px").scrollIntoView().should("have.text", "4.2");
+            cy.get("#Py").scrollIntoView().should("have.text", "6.4");
+        });
 
         it("syncs non-dragged axis while constrained drag is still transient", () => {
             cy.clearIndexedDB();
@@ -1725,13 +1698,9 @@ describe(
             cy.get("#Py").scrollIntoView().should("have.text", "2");
         });
 
-        knownFailure(
-            "#3345",
-            "a graph drawn by PreFigure has no controls panel",
-            "keyboard arrow keys accumulate as transient and commit final value on blur",
-            () => {
-                loadGraphTest(
-                    `
+        it("keyboard arrow keys accumulate as transient and commit final value on blur", () => {
+            loadGraphTest(
+                `
 <text name="ready">ready</text>
 <graph renderer="prefigure" addControls size="small">
   <point name="P" labelIsName><constrainToGrid/>(0,0)</point>
@@ -1739,64 +1708,63 @@ describe(
 <p>Px: <number name="Px">$P.x</number></p>
 <p>Py: <number name="Py">$P.y</number></p>
 `,
-                    { prefigure: true },
-                );
+                { prefigure: true },
+            );
 
-                cy.get('[aria-label="x coordinate for P"]').should(
-                    "have.value",
-                    "0",
-                );
+            cy.get('[aria-label="x coordinate for P"]').should(
+                "have.value",
+                "0",
+            );
 
-                const xSlider = '[aria-label="x coordinate for P"]';
-                const xNumberInput = 'input[aria-label="x value input for P"]';
-                cy.get(xSlider).focus();
+            const xSlider = '[aria-label="x coordinate for P"]';
+            const xNumberInput = 'input[aria-label="x value input for P"]';
+            cy.get(xSlider).focus();
 
-                for (let i = 1; i <= 4; i++) {
-                    keyboardStepRangeRight(xSlider);
-                }
+            for (let i = 1; i <= 4; i++) {
+                keyboardStepRangeRight(xSlider);
+            }
 
-                // Before blur the slider holds the accumulated, unconstrained
-                // transient value, and the number input mirrors it. Read both
-                // elements in a single retried callback: capturing the slider
-                // value with a non-retrying command and then asserting the input
-                // against that captured string can pin a value the slider has
-                // already moved past. `cy.$$` queries the application under test,
-                // so both reads see the same document as `cy.get`.
-                //
-                // The slider step is (xMax - xMin) / 100 = 0.2 on the default
-                // -10..10 graph (`size` sets the graph's width, not its axis
-                // bounds), so four accumulated steps give 0.8. The lower bound is
-                // deliberately loose rather than pinned to 0.8: each step round
-                // trips through the worker, and `keyboardStepRangeRight` calls
-                // `stepUp()` on whatever value React last wrote to the slider, so
-                // a slow round trip legitimately drops one step and leaves 0.6.
-                // That was measured on cold page loads, so requiring 0.8 here
-                // reintroduces exactly the kind of flake this spec setup fixes.
-                // What the bounds do establish is that steps accumulated past a
-                // single 0.2 nudge and that the slider is not already showing the
-                // constrained value of 1.
-                cy.get(xSlider).should(($slider) => {
-                    const transientValue = $slider.val();
-                    const transientNumber = Number(transientValue);
-                    expect(transientNumber).to.be.greaterThan(0.5);
-                    expect(transientNumber).to.be.lessThan(0.9);
-                    expect(
-                        cy.$$(xNumberInput).val(),
-                        "number input mirrors the transient slider value",
-                    ).to.equal(transientValue);
-                });
+            // Before blur the slider holds the accumulated, unconstrained
+            // transient value, and the number input mirrors it. Read both
+            // elements in a single retried callback: capturing the slider
+            // value with a non-retrying command and then asserting the input
+            // against that captured string can pin a value the slider has
+            // already moved past. `cy.$$` queries the application under test,
+            // so both reads see the same document as `cy.get`.
+            //
+            // The slider step is (xMax - xMin) / 100 = 0.2 on the default
+            // -10..10 graph (`size` sets the graph's width, not its axis
+            // bounds), so four accumulated steps give 0.8. The lower bound is
+            // deliberately loose rather than pinned to 0.8: each step round
+            // trips through the worker, and `keyboardStepRangeRight` calls
+            // `stepUp()` on whatever value React last wrote to the slider, so
+            // a slow round trip legitimately drops one step and leaves 0.6.
+            // That was measured on cold page loads, so requiring 0.8 here
+            // reintroduces exactly the kind of flake this spec setup fixes.
+            // What the bounds do establish is that steps accumulated past a
+            // single 0.2 nudge and that the slider is not already showing the
+            // constrained value of 1.
+            cy.get(xSlider).should(($slider) => {
+                const transientValue = $slider.val();
+                const transientNumber = Number(transientValue);
+                expect(transientNumber).to.be.greaterThan(0.5);
+                expect(transientNumber).to.be.lessThan(0.9);
+                expect(
+                    cy.$$(xNumberInput).val(),
+                    "number input mirrors the transient slider value",
+                ).to.equal(transientValue);
+            });
 
-                // Actual point snaps to 1 even during the transient
-                cy.get("#Px").scrollIntoView().should("have.text", "1");
+            // Actual point snaps to 1 even during the transient
+            cy.get("#Px").scrollIntoView().should("have.text", "1");
 
-                cy.get(xSlider).blur();
+            cy.get(xSlider).blur();
 
-                // After blur: slider and input both snap to constrained value
-                cy.get(xSlider).should("have.value", "1");
-                cy.get(xNumberInput).should("have.value", "1");
-                cy.get("#Px").scrollIntoView().should("have.text", "1");
-            },
-        );
+            // After blur: slider and input both snap to constrained value
+            cy.get(xSlider).should("have.value", "1");
+            cy.get(xNumberInput).should("have.value", "1");
+            cy.get("#Px").scrollIntoView().should("have.text", "1");
+        });
 
         it("keyboard blur on constrained point does not send another movePoint", () => {
             cy.clearIndexedDB();
