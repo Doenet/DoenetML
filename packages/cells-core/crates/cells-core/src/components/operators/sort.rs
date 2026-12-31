@@ -385,8 +385,13 @@ fn component_operands(
             || component && (is_content || ctx.entry_kind(&ListEntry::Ref(*p)).is_none())
         {
             // An object beside content is two types (LISTS-2.5, #5764).
-            if component && !is_content && !kept {
-                objects.extend(ty.map(|ty| ty.tag()));
+            if component
+                && !kept
+                && let Some(ty) = ty.filter(|ty| {
+                    ty.typing().is_some_and(|t| t.kind == TypeKind::Object)
+                })
+            {
+                objects.push(ty.tag());
             }
             refs.push(*p);
         } else if let Some(kind) = ctx.entry_kind(&ListEntry::Ref(*p)).and_then(ItemType::of) {
