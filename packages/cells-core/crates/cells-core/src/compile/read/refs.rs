@@ -15098,6 +15098,7 @@ impl SourceReader<'_> {
                             .all(|part| d.part_indices(part).next().is_none())
                 })
                 .map(|&(_, r)| r)
+                .or_else(|| self.considered_list_named(ar, t, e, field))
         };
         // The path from the answer, as a reference resolves it: its first
         // name from the answer, each after it a name inside the last.
@@ -15155,6 +15156,40 @@ impl SourceReader<'_> {
                 .map_or_else(|| prop_of(e), Ok);
         }
         by_path().map_or_else(|| Err(none()), prop_of)
+    }
+
+    /// The response of answer `e` of template `t` for the list made around
+    /// a collection its `<considerAsResponses>` holds
+    /// ([`crate::dast::Dast::with_shown_items`]), by the path `field` that
+    /// names it there, or its own name (#3412).
+    fn considered_list_named(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        e: ElemId,
+        field: &[StrId],
+    ) -> Option<ElemId> {
+        let d = self.dast;
+        let same = |path: &[StrId]| {
+            path.len() == field.len()
+                && (path.iter().zip(field))
+                    .all(|(&a, &b)| d.strings.get(a).trim() == d.strings.get(b).trim())
+        };
+        self.settled
+            .value_responses
+            .get(&(t, e))?
+            .iter()
+            .find(|&&(p, _)| {
+                let item = self
+                    .static_target(ar, t, p)
+                    .and_then(|(at, x)| d.shown_list_item(self.outlined(at).elems[x.index()].node));
+                item.is_some_and(|item| match d.kind(item) {
+                    NodeKind::Macro => same(d.macro_path(item)),
+                    _ => matches!(field, &[name] if d.written_name(item)
+                        == Some(d.strings.get(name).trim())),
+                })
+            })
+            .map(|&(_, r)| r)
     }
 
     /// Whether response `x` of answer `e` of template `t` (the answer

@@ -1098,15 +1098,31 @@ impl Outlining<'_> {
                     }
                     let mut refs = Vec::new();
                     for &n in d.children(el.written()) {
-                        if d.kind(n) != NodeKind::Macro {
-                            continue;
-                        }
-                        let p = Reader::new(self.dast, &self.settled).plan_ref(
-                            &mut self.ar,
-                            tb,
-                            ROOT_SCOPE,
-                            n,
-                        )?;
+                        let p = match d.kind(n) {
+                            NodeKind::Macro => Reader::new(self.dast, &self.settled).plan_ref(
+                                &mut self.ar,
+                                tb,
+                                ROOT_SCOPE,
+                                n,
+                            )?,
+                            // A component of one value: a response of it, as
+                            // one written there with no repeat is (#3412).
+                            NodeKind::Element => {
+                                let Some(y) = self.rd().one_value_elem(tb, n) else {
+                                    continue;
+                                };
+                                self.ar.push_ref(RefPlan::made(
+                                    0,
+                                    vec![Step::Elem(y)],
+                                    None,
+                                    RefDisplay::Spelled(
+                                        format!("(each iteration's <{}>, a response)", d.str(n))
+                                            .into(),
+                                    ),
+                                ))
+                            }
+                            _ => continue,
+                        };
                         let r = self
                             .push_elem(
                                 tb,
@@ -1130,7 +1146,9 @@ impl Outlining<'_> {
                 // element each of one type: a response of the shown one's
                 // value (#3680); cases of several types are an error at it
                 // (CHOICES-1.5).
-                let node = at.unwrap_or(el.written());
+                // A list made around what is written there: at that.
+                let written = d.shown_list_item(el.written()).unwrap_or(el.written());
+                let node = at.unwrap_or(written);
                 if let Body::Choice(cid) = el.body
                     && node != NodeId::NONE
                     && self.settled.choices[cid.index()].reactive
@@ -1230,6 +1248,9 @@ impl Outlining<'_> {
             self.settled.undecided_responses.insert((t, e), ());
         }
         let considering = |scope: &ElemId| considered.contains(scope) || sources.contains(scope);
+        // Whether a when reads, or a `<considerAsResponses>` names, an input
+        // in an iteration of a `<repeat>`.
+        let mut iteration_read = false;
         for &(scope, n) in &names {
             if d.kind(n) != NodeKind::Macro {
                 continue;
@@ -1246,6 +1267,19 @@ impl Outlining<'_> {
                     also.push(key);
                 }
                 continue;
+            }
+            // A repeat of the answer's own, named whole: each input in it is
+            // a response of its own, one per iteration (ANSWERS-1.2, #3412);
+            // so is one by its iteration, whether or not a when reads it.
+            if considering(&scope) {
+                let inputs = self.rd().iteration_inputs(&self.ar, t, e, p);
+                if !inputs.is_empty() {
+                    for (tb, x) in inputs {
+                        self.add_iteration_response(tb, x, (t, e));
+                    }
+                    iteration_read = true;
+                    continue;
+                }
             }
             // A `<conditionalContent>` named, its cases one element each
             // of one type: the shown one's value (#3680).
@@ -1277,8 +1311,6 @@ impl Outlining<'_> {
         }
         // The references its whens read, each planned once.
         let mut reads: Vec<(WhenRef, RefId)> = Vec::new();
-        // Whether a when reads an input in an iteration of a `<repeat>`.
-        let mut iteration_read = false;
         for form in &forms {
             let Some((_, w_el)) = form.when else {
                 continue;

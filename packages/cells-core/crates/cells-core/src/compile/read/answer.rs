@@ -1409,6 +1409,57 @@ impl SourceReader<'_> {
         .then_some((tb, x))
     }
 
+    /// The inputs of a `<repeat>` that is a child of answer `e` which
+    /// reference `p` names, planned from template `t`, each with the body
+    /// template it is in: the one in an iteration ([`Self::iteration_input`]),
+    /// or, where `p` is the repeat whole (`$r`), each its iterations hold.
+    /// Empty for any other, and where the repeat holds an input that isn't
+    /// recorded one per iteration.
+    pub(in crate::compile) fn iteration_inputs(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        e: ElemId,
+        p: RefId,
+    ) -> Vec<(TemplateId, ElemId)> {
+        if let Some(one) = self.iteration_input(ar, t, e, p) {
+            return vec![one];
+        }
+        let r = &ar.refs[p.index()];
+        let &[.., Step::Elem(rep)] = &r.steps[..] else {
+            return Vec::new();
+        };
+        if r.hops != 0
+            || r.prop.is_some()
+            || !r.entries.is_empty()
+            || !self.elem_children(t, e).contains(&rep)
+        {
+            return Vec::new();
+        }
+        let Body::Repeat { template: tb } = self.outlined(t).elems[rep.index()].body else {
+            return Vec::new();
+        };
+        let inputs: Vec<(ElemId, ComponentType)> = (self.outlined(tb).children.iter())
+            .filter_map(|c| match *c {
+                Child::Elem(x) => {
+                    let ty = self.outlined(tb).elems[x.index()].component_type;
+                    ty.is_input().then_some((x, ty))
+                }
+                _ => None,
+            })
+            .collect();
+        let recorded = |ty: ComponentType| {
+            matches!(
+                ty.response(),
+                Some(ResponseKind::Math(_) | ResponseKind::Boolean(_))
+            )
+        };
+        if !inputs.iter().all(|&(_, ty)| recorded(ty)) {
+            return Vec::new();
+        }
+        inputs.into_iter().map(|(x, _)| (tb, x)).collect()
+    }
+
     /// The responses answer `e` of template `t` makes one per iteration of
     /// a `<repeat>` among its children, where they are all it records and
     /// each repeat's count is written (`for="1 2"`): by repeat, its count

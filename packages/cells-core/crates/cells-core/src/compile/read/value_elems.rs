@@ -500,6 +500,20 @@ impl SourceReader<'_> {
             .map(ElemId::from_index)
     }
 
+    /// The element of template `t` written at `n`, where it is one value a
+    /// response keeps (answer.consider-as-responses): no list, structure or
+    /// input.
+    pub(in crate::compile) fn one_value_elem(&self, t: TemplateId, n: NodeId) -> Option<ElemId> {
+        let elems = &self.outlined(t).elems;
+        let x = elems.iter().position(|el| el.node == n && !el.cloned)?;
+        let ty = elems[x].component_type;
+        (ty.structure_kind().is_none()
+            && ty.response().is_none()
+            && ty.default_prop().is_some()
+            && !matches!(ty.type_decl(), crate::components::TypeDecl::ListOf(_)))
+        .then(|| ElemId::from_index(x))
+    }
+
     /// Whether element `n` is notation whose LaTeX a `<math>` reads as math
     /// (an `<m>`, #3163): of a type with a `math` prop and no default one.
     pub(in crate::compile) fn reads_as_its_math(&self, n: NodeId) -> bool {

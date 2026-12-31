@@ -4369,25 +4369,31 @@ impl<'a> Planning<'a> {
                             .is_some_and(|v| values.contains(&v));
                     // An input in an iteration of a `<repeat>` in the
                     // answer, a response per iteration (ANSWERS-1.2).
-                    let iteration = self.rd.iteration_input(&self.ar, t, answer_e, p).is_some();
+                    // So is each a repeat named whole holds.
+                    let iteration = !self
+                        .rd
+                        .iteration_inputs(&self.ar, t, answer_e, p)
+                        .is_empty();
                     if !input && !value && !iteration {
                         return Err(refused());
                     }
                 }
                 NodeKind::Text if d.str(n).trim().is_empty() => {}
                 NodeKind::Other => {}
-                // A `<repeat>` whose body is references alone: each a
-                // response per iteration (#3680).
+                // A `<repeat>` whose body is references, and components of
+                // one value: each a response per iteration (#3680, #3412).
                 NodeKind::Element
                     if self
                         .rd
                         .considered_repeats_of(t, answer_e)
                         .iter()
-                        .any(|(x, _, _)| {
+                        .any(|(x, tb, _)| {
                             self.rd.owned_row(t, answer_e, *x).written() == n
-                                && d.children(n)
-                                    .iter()
-                                    .all(|&c| d.kind(c) == NodeKind::Macro || self.rd.is_blank(c))
+                                && d.children(n).iter().all(|&c| {
+                                    d.kind(c) == NodeKind::Macro
+                                        || self.rd.is_blank(c)
+                                        || self.rd.one_value_elem(*tb, c).is_some()
+                                })
                         }) => {}
                 // A `<conditionalContent>` whose cases hold one element
                 // each of one type, a response of the shown one (#3680),
