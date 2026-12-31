@@ -7,7 +7,7 @@
 
 mod common;
 
-use cells_core::testing::test_utils::{load, load_error};
+use cells_core::testing::test_utils::load;
 use cells_core::{Document, Request};
 use common::set;
 
