@@ -910,11 +910,13 @@ impl Reader<'_> {
             && self.dast.kind(source) == NodeKind::Element
             && (self.dast.str(source) == "option"
                 // A case of a conditional in a boolean, a boolean of its
-                // own reading the case (#5217).
-                || planned_as.tag() == "boolean"
+                // own reading the case (#5217); one of words alone, a text
+                // of its own (#5628).
+                // The group is what the parser wraps a case's content in.
+                || matches!(planned_as.tag(), "boolean" | "text")
                     && matches!(
                         self.dast.str(source),
-                        "case" | "else" | "conditionalContent"
+                        "case" | "else" | "conditionalContent" | "group"
                     ))
         {
             let children = self.parse_children(
@@ -2185,6 +2187,9 @@ impl Reader<'_> {
             (1, _) if texts.iter().all(|&n| d.str(n).trim().is_empty()) => {
                 let p = self.plan_value_ref(ar, t, scope, macro_node, "a value")?;
                 match self.shown_by_choice(ar, t, p) {
+                    // Of words alone with no else: those, the empty text
+                    // while no case is shown (CHOICES-1.3).
+                    Some(_) if self.words_at_times(ar, t, p) => ChildValue::Math,
                     Some(q) => ChildValue::Reference(q),
                     // A conditional no stand-in reads, a case holding a
                     // `$ref`: its content as written, which shows nothing

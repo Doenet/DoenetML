@@ -202,6 +202,10 @@ pub(in crate::compile) struct Settled {
     /// type, read bare in a math: the name of the math made in each case,
     /// which the math reads through it (CHOICES-1.8, #5017).
     pub(in crate::compile) case_maths: HashMap<ChoiceId, NameId>,
+    /// The conditionals whose cases each hold words alone, a text made of
+    /// each (CHOICES-1.8, #5628): a condition compares them with a number
+    /// or a math as a math, by [`Self::case_maths`].
+    pub(in crate::compile) word_cases: std::collections::HashSet<ChoiceId>,
     /// By conditional, what an index into a collection every case declares
     /// reads (`$cc.x[2]`, #4584).
     pub(in crate::compile) branch_items: HashMap<ChoiceId, Vec<BranchItem>>,

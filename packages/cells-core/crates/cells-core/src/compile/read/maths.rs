@@ -599,7 +599,13 @@ impl SourceReader<'_> {
             // A group of one stands in as its component, read as its
             // value here as in a text (ADR 0076 §5, LISTS-2.4); not a
             // `<when>`, which an award reads as its condition.
-            let p = match self.stand_in_plan(ar, t, p) {
+            // In a condition, a conditional of words alone is the math they
+            // write (#5628).
+            let words = match ar.booleans_in_math {
+                true => self.word_cases_math(ar, t, p),
+                false => None,
+            };
+            let p = match words.or_else(|| self.stand_in_plan(ar, t, p)) {
                 Some(q)
                     if !self.static_target(ar, t, q).is_some_and(|(qt, qe)| {
                         self.elem(qt, qe).component_type.plays(Role::When)
@@ -1919,6 +1925,52 @@ impl SourceReader<'_> {
                     && matches!(self.outlined(rt).elems[re.index()].body,
                         Body::Choice(c) if self.choice(c).reactive)
             })
+    }
+
+    /// Whether the document has a conditional of words alone.
+    pub(in crate::compile) fn has_word_cases(&self) -> bool {
+        !self.settled.word_cases.is_empty()
+    }
+
+    /// Whether choice `cid` is one of them.
+    pub(in crate::compile) fn of_words_alone(&self, cid: ChoiceId) -> bool {
+        self.settled.word_cases.contains(&cid)
+    }
+
+    /// The conditional of words alone reference `p`, planned from `t`,
+    /// names whole ([`Settled::word_cases`]).
+    pub(in crate::compile) fn names_word_cases(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<ChoiceId> {
+        if self.settled.word_cases.is_empty() || !self.names_reactive_choice(ar, t, p) {
+            return None;
+        }
+        let (rt, re) = self.static_target(ar, t, p)?;
+        match self.outlined(rt).elems[re.index()].body {
+            Body::Choice(cid) => self.settled.word_cases.contains(&cid).then_some(cid),
+            _ => None,
+        }
+    }
+
+    /// Whether reference `p`, planned from `t`, names whole a conditional
+    /// of words alone that has no else.
+    pub(in crate::compile) fn words_at_times(&self, ar: &Arenas, t: TemplateId, p: RefId) -> bool {
+        self.names_word_cases(ar, t, p).is_some_and(|cid| {
+            self.choice(cid)
+                .conditions
+                .last()
+                .is_some_and(|c| c.is_some())
+        })
+    }
+
+    /// The math the case shown writes, of the conditional of words alone
+    /// `p` names.
+    fn word_cases_math(&self, ar: &mut Arenas, t: TemplateId, p: RefId) -> Option<RefId> {
+        self.names_word_cases(ar, t, p)?;
+        self.cases_in_math(ar, t, p)
     }
 
     /// The conditional reference `p`, planned from `t`, names bare, with

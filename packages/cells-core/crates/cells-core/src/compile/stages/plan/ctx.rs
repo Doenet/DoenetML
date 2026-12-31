@@ -1410,8 +1410,11 @@ impl<'a> PlanCtx<'_, 'a> {
         show: &dyn Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
     ) -> Option<Source> {
         let cid = self.conditional_named(p)?;
-        // Cases of one component each: the value of the one shown.
-        if let Some(q) = self.stand_in(p) {
+        // Cases of one component each: the value of the one shown. Of words
+        // alone: the empty text while no case is.
+        if !self.p.rd.of_words_alone(cid)
+            && let Some(q) = self.stand_in(p)
+        {
             return Some(show(self, wiring, q));
         }
         let whole = self.p.ar.refs[p.index()].clone();
@@ -1500,6 +1503,15 @@ impl<'a> PlanCtx<'_, 'a> {
                     }
                     Child::Elem(j) => {
                         let el = self.p.rd.own_row(b, j);
+                        // The text a case of words alone is (#5628).
+                        if el.node == NodeId::NONE
+                            && matches!(el.component_type.text_kind(), Some(TextKind::Text(_)))
+                            && let [Child::Text(s)] = el.children[..]
+                        {
+                            let id = self.p.ar.intern_literal(d, d.strings.get(s));
+                            parts.push(wiring.hidden(Source::Leaf(Leaf::GivenText(Some(id)))));
+                            continue;
+                        }
                         let text_alone =
                             matches!(el.component_type.text_kind(), Some(TextKind::Text(_)))
                                 && el.node != NodeId::NONE

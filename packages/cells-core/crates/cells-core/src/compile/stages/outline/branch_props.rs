@@ -193,7 +193,7 @@ impl Outlining<'_> {
                 }
             }
         }
-        if bare.is_empty() {
+        if bare.is_empty() && self.settled.word_cases.is_empty() {
             return;
         }
         let (Some(math), Some(text)) = (
@@ -214,7 +214,14 @@ impl Outlining<'_> {
                 continue;
             }
             let name = d.strings.get(el.name).trim();
-            let Some(&(_, m)) = bare.iter().find(|(b, _)| **b == *name) else {
+            // One of words alone is a math only where a condition compares
+            // it with one (#5628).
+            let words = self.settled.word_cases.contains(&cid);
+            let m = match words {
+                true => self.in_a_condition(name),
+                false => (bare.iter().find(|(b, _)| **b == *name)).map(|&(_, m)| m),
+            };
+            let Some(m) = m else {
                 continue;
             };
             let xs: Option<Vec<ElemId>> = branches
@@ -226,7 +233,7 @@ impl Outlining<'_> {
                 })
                 .collect();
             let Some(xs) = xs else { continue };
-            if self.rd().branches_type(&branches).is_some() {
+            if !words && self.rd().branches_type(&branches).is_some() {
                 continue;
             }
             let given: Vec<Given> = xs
@@ -254,6 +261,31 @@ impl Outlining<'_> {
             self.make_in_branches(&branches, &given, math, id, m);
             self.settled.case_maths.insert(cid, id);
         }
+    }
+
+    /// The first reference that names `name` whole in a condition: in a
+    /// `<when>` or a `<boolean>`, or in an attribute.
+    fn in_a_condition(&self, name: &str) -> Option<NodeId> {
+        let d = self.dast;
+        let names = |&m: &NodeId| {
+            d.kind(m) == NodeKind::Macro
+                && !d.macro_has_index(m)
+                && matches!(d.macro_path(m), [.., part] if d.strings.get(*part).trim() == name)
+        };
+        (0..d.len()).map(NodeId::from_index).find_map(|n| {
+            if d.kind(n) != NodeKind::Element {
+                return None;
+            }
+            let content = match d.str(n) {
+                "when" | "boolean" => d.children(n),
+                _ => &[],
+            };
+            (content.iter().copied().find(names)).or_else(|| {
+                d.attrs(n)
+                    .filter(|&a| !crate::dast::is_extend_attr(d.attr_name(a)))
+                    .find_map(|a| d.attr_children(a).iter().copied().find(names))
+            })
+        })
     }
 
     /// The name-table id of `text`, a name no author can write.

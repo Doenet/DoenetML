@@ -965,6 +965,56 @@ impl<'a> Planning<'a> {
         Ok(port)
     }
 
+    /// The conditional of words alone that reference `m`, read from `scope`
+    /// of `t`, names whole.
+    fn word_cases_at(&mut self, t: TemplateId, scope: ElemId, m: NodeId) -> Option<ChoiceId> {
+        if !self.rd.has_word_cases() || self.rd.dast.kind(m) != NodeKind::Macro {
+            return None;
+        }
+        let n = self.ar.refs.len();
+        let p = self.rd.plan_ref_naming(&mut self.ar, t, scope, m).ok();
+        let cid = p.and_then(|p| self.rd.names_word_cases(&self.ar, t, p));
+        self.ar.truncate_refs(n);
+        cid
+    }
+
+    /// Whether the texts clause `spelled` reads are all conditionals of
+    /// words alone, compared with a number or a math, ordered, or in an
+    /// expression: written there, their words would be math, and so they
+    /// are read (CHOICES-1.8, #5628). Alone, beside another text or beside
+    /// plain words they are texts.
+    fn words_as_math(&mut self, c: &Clauses<'_>, spelled: &str) -> bool {
+        let (t, scope) = (c.t, c.scope);
+        let (mut words, mut others) = (0, 0);
+        for k in placeholders(spelled) {
+            if self.word_cases_at(t, scope, c.refs[k]).is_some() {
+                words += 1;
+            } else if self.reads_text(t, scope, c.refs[k]) {
+                return false;
+            } else {
+                others += 1;
+            }
+        }
+        if words == 0 || split_set_relation(spelled).is_some() {
+            return false;
+        }
+        let one = |s: &str| {
+            let s = s.trim();
+            placeholders(s).count() == 1 && s.starts_with('\u{0}') && s.ends_with('\u{0}')
+        };
+        if others > 0 {
+            return true;
+        }
+        match split_equality(spelled) {
+            Some((l, r, _)) => ![&l, &r].into_iter().all(|s| {
+                one(s)
+                    || !s.contains('\u{0}')
+                        && !s.contains(|ch: char| ch.is_ascii_digit() || "+*/^".contains(ch))
+            }),
+            None => !one(spelled),
+        }
+    }
+
     /// One comparison with a text value, `spelled` its text with each
     /// reference a placeholder.
     fn text_clause(
@@ -973,6 +1023,9 @@ impl<'a> Planning<'a> {
         spelled: &str,
         wiring: &mut ElemWiring,
     ) -> Result<Port> {
+        if self.words_as_math(c, spelled) {
+            return self.math_clause(c, spelled, wiring);
+        }
         let (t, scope, refs) = (c.t, c.scope, c.refs);
         let d = self.rd.dast;
         let refuse = |what: &str| Error::UnsupportedFor {
