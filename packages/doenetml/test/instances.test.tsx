@@ -619,14 +619,15 @@ describe("what the editor's viewer is handed", () => {
         }
     });
 
-    it("takes the theme the editor resolved, as the dark class on <html>", async () => {
-        const html = document.documentElement;
+    it("takes the theme the editor resolved, on its frame", async () => {
         for (const darkMode of ["dark", "light"] as const) {
             const shown = await show("<p>theme</p>", { darkMode });
             try {
-                expect(html.classList.contains("dark")).toBe(
-                    darkMode === "dark",
-                );
+                expect(
+                    shown.container
+                        .querySelector("[data-theme]:has(> .doenet-viewer)")
+                        ?.getAttribute("data-theme"),
+                ).toBe(darkMode);
             } finally {
                 await shown.unmount();
             }

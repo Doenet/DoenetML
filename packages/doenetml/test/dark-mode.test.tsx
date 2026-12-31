@@ -95,6 +95,16 @@ describe("the darkMode setting", () => {
         expect(documentTheme()).toBe("light");
     });
 
+    it("leaves the host's page alone, `dark` class or not", async () => {
+        const page = document.documentElement;
+        await follow("dark");
+        expect(page.className).toBe("");
+        page.className = "dark";
+        await follow("light");
+        expect(page.className).toBe("dark");
+        page.className = "";
+    });
+
     it('"system" follows the OS as it changes, until the setting changes', async () => {
         const system = fakeSystemTheme(true);
         await follow("system");
