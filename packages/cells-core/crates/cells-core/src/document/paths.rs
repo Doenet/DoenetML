@@ -454,13 +454,17 @@ impl Built {
                         iteration = Some(*self.picks(c).get(k.checked_sub(1)?)?);
                     }
                     // A capped list names no entry past its live length
-                    // (ADR 0041, decision 2).
-                    ct if ct
-                        .live_len()
-                        .and_then(|pi| self.comp_cells(c).get(pi).copied())
-                        .is_some_and(|cell| {
-                            self.cells[cell.index()].is_nan() || k as f64 > self.cells[cell.index()]
-                        }) =>
+                    // (ADR 0041, decision 2). Its root names are those of
+                    // every entry it may have, as it grows with a value
+                    // (#2970).
+                    ct if look.gates
+                        && ct
+                            .live_len()
+                            .and_then(|pi| self.comp_cells(c).get(pi).copied())
+                            .is_some_and(|cell| {
+                                self.cells[cell.index()].is_nan()
+                                    || k as f64 > self.cells[cell.index()]
+                            }) =>
                     {
                         return None;
                     }
