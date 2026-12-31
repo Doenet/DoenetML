@@ -2109,6 +2109,12 @@ impl Planning<'_> {
             .iter()
             .copied()
             .filter(|&k| d.kind(k) == NodeKind::Element)
+            // What describes it offers no choice.
+            .filter(|&k| {
+                !["label", "shortDescription", "description"]
+                    .iter()
+                    .any(|t| d.str(k).eq_ignore_ascii_case(t))
+            })
             .collect();
         let chosen = d.attr_peek(node, "preselectChoice").is_some()
             || kids.iter().any(|&k| d.attr_peek(k, "preSelect").is_some());

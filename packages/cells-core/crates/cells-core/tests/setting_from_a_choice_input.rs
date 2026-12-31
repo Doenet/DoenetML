@@ -29,4 +29,11 @@ fn a_label_position_from_a_choice_input() {
         )
         .is_empty()
     );
+    // Its label offers no choice (docs answer.mdx's example).
+    assert!(
+        infos(
+            r#"<choiceInput name="s" inline preselectChoice="1"><label>Pick</label><choice>none</choice><choice>numbersPreserveOrder</choice><choice>full</choice></choiceInput><answer symbolicEquality simplifyOnCompare="$s">x^2</answer>"#
+        )
+        .is_empty()
+    );
 }
