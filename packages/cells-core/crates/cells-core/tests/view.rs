@@ -8053,6 +8053,60 @@ fn an_update_sends_a_click_target_as_what_decides_it_changes() {
     }
 }
 
+/// A copy's `<label>` is the copy's own, which says of the copy what its
+/// source's says of the source (COPIES-1.4, #5135): what `$P2.label` shows,
+/// and what is drawn, in that label's own style. An extend of the copy
+/// shows the copy's, and a copy of the copy its own.
+#[test]
+fn a_copied_label_says_where_the_copy_is() {
+    for copy in ["copy", "copyWithState"] {
+        let mut doc = load(&format!(
+            r#"<setup><styleDefinition styleNumber="3" textColor="red"/></setup><graph><point name="P">(0,0)<label styleNumber="3">a $P</label></point><point name="P2" {copy}="$P"/><point name="P3" copy="$P2"/><point name="P4" extend="$P2"/></graph><p name="p">$P.label|$P2.label|$P3.label|$P4.label</p>"#
+        ))
+        .unwrap();
+        let (mut v, mut before) = view(&doc, DisplayFlags::default());
+        for (name, to, expected) in [
+            (
+                "P2",
+                [3.0, 4.0],
+                ["a (0, 0)", "a (3, 4)", "a (0, 0)", "a (3, 4)"],
+            ),
+            (
+                "P3",
+                [5.0, 6.0],
+                ["a (0, 0)", "a (3, 4)", "a (5, 6)", "a (3, 4)"],
+            ),
+            (
+                "P",
+                [-1.0, 2.0],
+                ["a (-1, 2)", "a (3, 4)", "a (5, 6)", "a (3, 4)"],
+            ),
+        ] {
+            let point = doc.resolve_path(name).unwrap();
+            let asked: Vec<Request> = (doc.prop_cells(point, "xs").unwrap().iter())
+                .zip(to)
+                .map(|(&cell, value)| Request { cell, value })
+                .collect();
+            let tick = doc.request(&asked);
+            let diff = v.after_tick(&doc, &tick);
+            let drawn = ["P", "P2", "P3", "P4"]
+                .map(|n| after(&before, &diff, &v, &doc, n)["labelForGraph"].clone());
+            let latex = expected.map(|l| {
+                let l = l.replace('(', r"\(\left( ").replace(')', r" \right)\)");
+                Value::from(l)
+            });
+            assert_eq!(drawn, latex, "{copy}: {name}");
+            before = view(&doc, DisplayFlags::default()).1;
+            let read = doc.rendered_text(doc.resolve_path("p").unwrap());
+            assert_eq!(read, expected.join("|"), "{copy}: {name}");
+        }
+        let color = |n: &str| props(element(&before, &v, &doc, n))["selectedStyle"].clone();
+        for name in ["P2", "P3", "P4"] {
+            assert_eq!(color(name), color("P"), "{copy}: {name}");
+        }
+    }
+}
+
 /// A vector or a point in a graph whose coordinates change in number (its
 /// content read from an input) is sent again as it is then: with one
 /// coordinate its view read that one alone, so gaining a second was sent

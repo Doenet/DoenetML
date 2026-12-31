@@ -55,7 +55,8 @@ impl Planning<'_> {
                         .then_some(k)
                 }
                 _ => None,
-            });
+            })
+            .or_else(|| self.rd.copied_label(t, e));
         // Not a graphical object's, whose `label` is refused (#4060).
         let written = (node != NodeId::NONE && !component_type.is_graphical())
             .then(|| d.attr(node, "label"))

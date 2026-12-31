@@ -1801,6 +1801,11 @@ impl<'a> SourceReader<'a> {
         let d = self.dast;
         let mut e = e;
         for _ in 0..16 {
+            // A copy has a label of its own, which reads the copy
+            // (COPIES-1.4, #5135).
+            if let Some(own) = self.copied_label(t, e) {
+                return Some(own);
+            }
             let el = self.elem(t, e);
             if el.cloned
                 || el.node == NodeId::NONE
@@ -1828,6 +1833,29 @@ impl<'a> SourceReader<'a> {
             e = oe;
         }
         None
+    }
+
+    /// The `<label>` copy `e` of template `t` has from its source, a clone
+    /// of that one's: what it says of the source it says of the copy
+    /// (`copy="$P"` of a `P` labeled `a $P`, COPIES-1.4, #5135). None for
+    /// one that names itself with `labelIsName`, or an extend, which shows
+    /// its source's own.
+    pub(in crate::compile) fn copied_label(&self, t: TemplateId, e: ElemId) -> Option<ElemId> {
+        let el = self.elem(t, e);
+        if el.cloned
+            || !el.copy.unlinked()
+            || el.node == NodeId::NONE
+            || self.dast.attr_peek(el.node, "labelIsName").is_some()
+        {
+            return None;
+        }
+        el.children.iter().rev().find_map(|ch| match *ch {
+            Child::Elem(k) => {
+                let label = self.elem(t, k);
+                (label.cloned && label.component_type.tag() == "label").then_some(k)
+            }
+            _ => None,
+        })
     }
 
     /// The component that is the entry of a list of points element `e` of
