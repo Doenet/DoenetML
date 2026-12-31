@@ -1130,13 +1130,6 @@ steps:
     - { do: submit, name: a, expect: { shows: "[answer]" } }
     - { do: typeMath, name: mi, box: [2, 1], value: "5", expect: { shows: "[answer]" } }
     - { do: submit, name: a, expect: { shows: "[answer] next" } }
-expectedFailures:
-    cells:
-        ref: "#5825"
-        reason: "a blank matrix completes the answer"
-        fails:
-            - 'after step 1 (submit): shows'
-            - 'after step 2 (typeMath): shows'
 ```
 
 ## References to it

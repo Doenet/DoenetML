@@ -1200,6 +1200,36 @@ spec! {
         expect { "m.responded" = 0, "t.responded" = 0 }
     }
 
+    // A matrix input submitted as it was is no response (#5825), and any one
+    // of several is: the second input written in it, one it considers.
+    case "a hand-graded answer is complete once any response holds an entry" {
+        doenet r#"<answer handGraded name="m"><matrixInput numRows="2"/></answer>
+                  <answer handGraded name="s"><mathInput/><mathInput name="j"/></answer>
+                  <mathInput name="i"/>
+                  <answer handGraded name="c"><considerAsResponses>$i</considerAsResponses></answer>
+                  <answer handGraded name="r"><repeat for="1 2" name="p"><matrixInput name="i"/></repeat></answer>
+                  <answer name="g"><matrixInput name="k"/><award><when>$k != 1</when></award></answer>"#;
+        act("m", "submitAnswer")
+        act("s", "submitAnswer")
+        act("c", "submitAnswer")
+        act("r", "submitAnswer")
+        act("g", "submitAnswer")
+        expect {
+            "m.responded" = 0, "s.responded" = 0, "c.responded" = 0, "r.responded" = 0,
+            "g.creditAchieved" = 1,
+        }
+        request { "m[1][1][1][1].expr" = "x" }
+        request { "j.expr" = "x" }
+        request { "i.expr" = "x" }
+        request { "p[2].i[1][1][1].expr" = "x" }
+        expect { "m.responded" = 0, "s.responded" = 0, "c.responded" = 0, "r.responded" = 0 }
+        act("m", "submitAnswer")
+        act("s", "submitAnswer")
+        act("c", "submitAnswer")
+        act("r", "submitAnswer")
+        expect { "m.responded" = 1, "s.responded" = 1, "c.responded" = 1, "r.responded" = 1 }
+    }
+
     case "refused: a text answer with nothing to check" {
         doenet r#"<answer name="a" type="text"/>"#;
         diagnostics["cells-unsupported"]

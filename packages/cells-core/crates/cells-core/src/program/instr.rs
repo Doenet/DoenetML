@@ -374,7 +374,11 @@ pub enum SymKind {
     /// 1 when input 0 is wholly blank (`isblank()`, VALUES-2.5):
     /// the blank, missing or NaN, or an expression that is the blank
     /// itself; 0 for anything else, `x + ＿` included. Never blank.
-    IsBlank,
+    IsBlank {
+        /// Whether a matrix of blanks alone is blank too: a matrix input
+        /// submitted as it was, which is no response (#5825).
+        matrix: bool,
+    },
     /// Input 0, unless it is wholly blank, then input 1: a math's
     /// `valueOnBlank` (VALUES-2.5). Input 2 is 1 when input 0 is one
     /// reference to a math, whose NaN is the blank.
@@ -2003,7 +2007,7 @@ impl SymKind {
     pub fn shape_only(self) -> bool {
         matches!(
             self,
-            SymKind::Count | SymKind::CoordCount | SymKind::ListCount | SymKind::IsBlank
+            SymKind::Count | SymKind::CoordCount | SymKind::ListCount | SymKind::IsBlank { .. }
         )
     }
 
@@ -2588,7 +2592,7 @@ impl OpSpec {
                 | SymKind::MathText { .. },
             ) => usize::MAX,
             OpSpec::Sym(
-                SymKind::IsBlank
+                SymKind::IsBlank { .. }
                 | SymKind::Evaluate
                 | SymKind::Coordinate
                 | SymKind::EntryNumber
@@ -3045,7 +3049,7 @@ mod arity {
                 lists: 0,
                 opts: crate::sym::CompareOpts::default(),
             }),
-            OpSpec::Sym(SymKind::IsBlank),
+            OpSpec::Sym(SymKind::IsBlank { matrix: false }),
             OpSpec::Sym(SymKind::TextFind {
                 n: 3,
                 kinds: 0,
@@ -3452,7 +3456,7 @@ mod arity {
                     SymKind::LineEquation { .. } => 68,
                     SymKind::NumberAsMath { .. } => 69,
                     SymKind::SetRelation { .. } => 70,
-                    SymKind::IsBlank => 71,
+                    SymKind::IsBlank { .. } => 71,
                     SymKind::TextOnBlank => 72,
                     SymKind::MathOnBlank => 73,
                     SymKind::TextFind { .. } => 74,

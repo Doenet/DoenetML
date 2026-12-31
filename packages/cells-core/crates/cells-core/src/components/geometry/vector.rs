@@ -876,7 +876,10 @@ fn live_content(
         if !alone {
             return refused();
         }
-        let blank = wiring.hidden(Source::computed(OpSpec::Sym(SymKind::IsBlank), vec![expr]));
+        let blank = wiring.hidden(Source::computed(
+            OpSpec::Sym(SymKind::IsBlank { matrix: false }),
+            vec![expr],
+        ));
         let dims = wiring.hidden(Source::computed(OpSpec::Sym(SymKind::Count), vec![expr]));
         return Ok(Some(Live {
             coords: Some([x, y]),
@@ -907,7 +910,10 @@ fn live_content(
         id,
         crate::program::Post::None,
     )));
-    let blank = wiring.hidden(Source::computed(OpSpec::Sym(SymKind::IsBlank), vec![expr]));
+    let blank = wiring.hidden(Source::computed(
+        OpSpec::Sym(SymKind::IsBlank { matrix: false }),
+        vec![expr],
+    ));
     let dims = wiring.hidden(Source::dims(p));
     Ok(Some(Live {
         coords: listed.then(|| [Source::coord(p, 0), Source::coord(p, 1)]),
@@ -1366,7 +1372,7 @@ fn lone_blank(
         crate::program::Post::None,
     )));
     let blank = wiring.hidden(Source::computed(
-        OpSpec::Sym(crate::program::SymKind::IsBlank),
+        OpSpec::Sym(crate::program::SymKind::IsBlank { matrix: false }),
         vec![expr],
     ));
     let dims = wiring.hidden(Source::dims(p));

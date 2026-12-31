@@ -377,7 +377,7 @@ pub(crate) fn function_kind(
     } else if ty.prop_index("pieces").is_some() {
         let pieces = wiring.hidden(Source::reference(ctx.with_prop(p, "pieces")?));
         let blank = wiring.hidden(Source::computed(
-            OpSpec::Sym(crate::program::SymKind::IsBlank),
+            OpSpec::Sym(crate::program::SymKind::IsBlank { matrix: false }),
             vec![pieces],
         ));
         let zero = wiring.hidden_wire(Wire::constant(0.0));

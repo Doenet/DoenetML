@@ -233,7 +233,8 @@ fn submit(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
         requests.extend(view.act(r, "submit"));
     }
     if !view.value(at.enteredBelow).is_nan() {
-        let entered = below.iter().any(|&r| view.holds_entry(r));
+        let hand = view.value(at.handGraded) == 1.0;
+        let entered = below.iter().any(|&r| view.holds_entry(r, hand));
         requests.push(view.request(at.enteredBelow, f64::from(u8::from(entered))));
     }
     // The submission before this one counts as incorrect when it earned

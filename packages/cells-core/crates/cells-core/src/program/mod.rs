@@ -1730,10 +1730,11 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 (true, None) => engine.num(v(1)).to_value(),
             };
         }
-        SymKind::IsBlank => {
+        SymKind::IsBlank { matrix } => {
             out[0] = match handle(v(0)) {
                 None => 1.0,
                 Some(h) if engine.is_wholly_blank(h) => 1.0,
+                Some(h) if matrix && engine.is_blank_matrix(h) => 1.0,
                 Some(_) => 0.0,
             }
         }

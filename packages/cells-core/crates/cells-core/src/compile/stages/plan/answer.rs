@@ -128,7 +128,7 @@ impl<'a> Planning<'a> {
         wiring: &mut ElemWiring,
         t: TemplateId,
         (p, r): (RefId, ElemId),
-        ever: Port,
+        (ever, hand): (Port, bool),
     ) -> Port {
         // A list held entry by entry: its entries joined.
         let listed = self.rd.entry_response(t, r).is_some();
@@ -154,9 +154,9 @@ impl<'a> Planning<'a> {
                 wiring.hidden(Source::computed_k(OpSpec::NanTo, some, 0.0))
             }
             Some(ValueKind::Math | ValueKind::Point) => {
-                response_entered(wiring, r, (None, false), ever)
+                response_entered(wiring, r, (None, false), (ever, hand))
             }
-            Some(ValueKind::List) => response_entered(wiring, r, (None, true), ever),
+            Some(ValueKind::List) => response_entered(wiring, r, (None, true), (ever, hand)),
             Some(ValueKind::Boolean) | None => ever,
         }
     }
@@ -1690,7 +1690,7 @@ impl<'a> Planning<'a> {
         self.rd.dast.attr(el, "displayDigitsForResponses");
         let credit = if hand { Source::constant(0.0) } else { credit };
         let responded = match kind {
-            Kind::Math { list } => math_entered(wiring, ports.submitted, list),
+            Kind::Math { list } => math_entered(wiring, ports.submitted, (list, hand)),
             Kind::Text => {
                 let empty = self.ar.intern_literal(d, "");
                 let empty = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(empty))));
@@ -1725,16 +1725,28 @@ impl<'a> Planning<'a> {
         // records, which may be blank too.
         let below = self.rd.iteration_responses_of(t, e).next().is_some();
         let values = self.rd.value_responses_of(t, e);
-        let guarded = !hand
-            && (!match_blanks || despite_blank.is_some())
-            && (own || below || !entered_by.is_empty() || !values.is_empty());
-        let entered_below = if guarded && below {
+        let entered_by = if hand {
+            // Whatever its form reads of them: any completes it.
+            let kinds = self.response_kinds.iter().filter(|k| k.0 == t);
+            kinds
+                .map(|k| k.1)
+                .filter(|&r| {
+                    (self.rd.enclosing_row(t, r)).is_some_and(|(at, of, _)| (at, of) == (t, e))
+                })
+                .collect()
+        } else {
+            entered_by
+        };
+        let any = own || below || !entered_by.is_empty() || !values.is_empty();
+        let guarded = !hand && any && (!match_blanks || despite_blank.is_some());
+        // A hand-graded one is complete once any of them is (ADR 0098).
+        let entered_below = if (guarded || hand) && below {
             Source::given(0.0)
         } else {
             Source::absent()
         };
-        let (credit, entered) = if !guarded {
-            (credit, Source::constant(1.0))
+        let entered = if !guarded && !(hand && any) {
+            None
         } else {
             let mut entered = own.then_some(responded_port);
             if below {
@@ -1760,7 +1772,7 @@ impl<'a> Planning<'a> {
                         wiring,
                         r,
                         (kind, self.list_responses.contains(&(t, r))),
-                        ever,
+                        (ever, hand),
                     ),
                 };
                 entered = Some(match entered {
@@ -1769,26 +1781,33 @@ impl<'a> Planning<'a> {
                 });
             }
             for &(p, r) in values {
-                let one = self.value_entered(wiring, t, (p, r), ever);
+                let one = self.value_entered(wiring, t, (p, r), (ever, hand));
                 entered = Some(match entered {
                     None => one,
                     Some(b) => wiring.hidden(Source::computed(OpSpec::Max, vec![b, one])),
                 });
             }
-            let credit = wiring.hidden(credit);
-            let earned = Source::computed(OpSpec::Mul, vec![credit, ports.entered]);
-            (
-                match despite_blank {
+            entered
+        };
+        let responded = Source::own(match entered {
+            Some(entered) if hand => entered,
+            _ => responded_port,
+        });
+        let (credit, entered) = match entered.filter(|_| guarded) {
+            None => (credit, Source::constant(1.0)),
+            Some(entered) => {
+                let credit = wiring.hidden(credit);
+                let earned = Source::computed(OpSpec::Mul, vec![credit, ports.entered]);
+                let credit = match despite_blank {
                     None => earned,
                     Some(kept) => {
                         let earned = wiring.hidden(earned);
                         Source::computed(OpSpec::Max, vec![earned, kept])
                     }
-                },
-                Source::own(entered.expect("a guard")),
-            )
+                };
+                (credit, Source::own(entered))
+            }
         };
-        let responded = Source::own(responded_port);
         // No credit before the first submission (ANSWERS-1.9, #3009): a
         // credit is a record of a submission.
         let raw = wiring.hidden(credit);
@@ -5998,13 +6017,13 @@ fn best_award(wiring: &mut ElemWiring, awards: &[ElemId]) -> Port {
 
 /// Whether response `r` (reading its input as `kind`) holds something
 /// entered: a math not missing, a text not empty, a choice selected; a
-/// boolean, once its answer was submitted (`ever`). As a hidden port of
-/// `wiring`.
+/// boolean, once its answer was submitted (`ever`); for an answer graded by
+/// `hand`, not a matrix of blanks either. As a hidden port of `wiring`.
 fn response_entered(
     wiring: &mut ElemWiring,
     r: ElemId,
     (kind, list): (Option<ResponseKind>, bool),
-    ever: Port,
+    (ever, hand): (Port, bool),
 ) -> Port {
     let sub = wiring.hidden(Source::alias(Arg::Elem(
         r,
@@ -6012,7 +6031,7 @@ fn response_entered(
     )));
     match kind {
         Some(ResponseKind::Math(_)) | None => {
-            let entered = math_entered(wiring, sub, list);
+            let entered = math_entered(wiring, sub, (list, hand));
             wiring.hidden(entered)
         }
         Some(ResponseKind::Index(_)) => {
@@ -6036,8 +6055,15 @@ fn empty_list_if_missing(live: Arg) -> Source {
 
 /// Whether the math submitted at `port` is something entered (ANSWERS-1.9):
 /// not missing, as a wholly blank one is submitted
-/// (`ActionView::submitted_value`), and a `list` input's with an entry.
-fn math_entered(wiring: &mut ElemWiring, port: Port, list: bool) -> Source {
+/// (`ActionView::submitted_value`), and a `list` input's with an entry. For
+/// an answer graded by `hand`, not a matrix of blanks either, as a matrix
+/// input left as it was submits (#5825).
+fn math_entered(wiring: &mut ElemWiring, port: Port, (list, hand): (bool, bool)) -> Source {
+    if hand && !list {
+        let blank = OpSpec::Sym(SymKind::IsBlank { matrix: true });
+        let blank = wiring.hidden(Source::computed(blank, vec![port]));
+        return Source::computed(OpSpec::Not, vec![blank]);
+    }
     let finite = wiring.hidden(Source::computed(OpSpec::IsFinite, vec![port]));
     let entered = if list {
         let count = wiring.hidden(Source::computed(

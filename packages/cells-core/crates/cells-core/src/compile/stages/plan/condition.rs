@@ -2409,7 +2409,10 @@ impl<'t> CondParser<'t> {
                     )));
                 }
                 let h = cp.sym_operand(wiring, render_tokens(inner), Post::None);
-                return Ok(wiring.hidden(Source::computed(OpSpec::Sym(SymKind::IsBlank), vec![h])));
+                return Ok(wiring.hidden(Source::computed(
+                    OpSpec::Sym(SymKind::IsBlank { matrix: false }),
+                    vec![h],
+                )));
             }
             // `isnumber(v)` and `isinteger(v)`: whether `v`, read as
             // written, is a finite number, or an integer (VALUES-2.9), the

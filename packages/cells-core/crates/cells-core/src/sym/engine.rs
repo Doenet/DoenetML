@@ -3936,6 +3936,12 @@ impl Engine {
         matches!(&self.exprs[h.index()], Expr::Blank)
     }
 
+    /// Whether `h` is a matrix each of whose entries is the blank.
+    pub fn is_blank_matrix(&self, h: Handle) -> bool {
+        matches!(&self.exprs[h.index()], Expr::Matrix(m)
+            if m.entries().iter().all(|e| matches!(e, Expr::Blank)))
+    }
+
     /// Whether `a` stands in relation `rel` to `b` (ANSWERS-1.6), each
     /// side whose bit of `lists` is set a list's entries, as a set; elements
     /// compare as `opts` says.

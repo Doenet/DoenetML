@@ -395,8 +395,9 @@ impl ActionView<'_> {
 
     /// Whether response `r` holds something entered (ANSWERS-1.9): a math
     /// not wholly blank, a list input's with an entry, a text not empty; a
-    /// boolean always does.
-    pub(crate) fn holds_entry(&self, r: CompIdx) -> bool {
+    /// boolean always does. For an answer graded by `hand`, a matrix of
+    /// blanks holds none either (#5825).
+    pub(crate) fn holds_entry(&self, r: CompIdx, hand: bool) -> bool {
         use crate::program::ValueType;
         let Some(submit) = self.doc.component_type(r).def().submit else {
             return false;
@@ -407,13 +408,9 @@ impl ActionView<'_> {
             ValueType::Text => !self.doc.text_value(live).trim().is_empty(),
             ValueType::Math => {
                 let v = self.doc.submitted_value(live);
-                !v.is_nan()
-                    && self
-                        .doc
-                        .math
-                        .engine
-                        .list_count(crate::sym::Handle::from_value(v))
-                        > 0
+                let engine = &self.doc.math.engine;
+                let h = crate::sym::Handle::from_value(v);
+                !v.is_nan() && engine.list_count(h) > 0 && !(hand && engine.is_blank_matrix(h))
             }
         }
     }

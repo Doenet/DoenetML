@@ -672,8 +672,10 @@ pub(super) fn plan_as(
                         id,
                         crate::program::Post::None,
                     )));
-                    let blank =
-                        wiring.hidden(Source::computed(OpSpec::Sym(SymKind::IsBlank), vec![expr]));
+                    let blank = wiring.hidden(Source::computed(
+                        OpSpec::Sym(SymKind::IsBlank { matrix: false }),
+                        vec![expr],
+                    ));
                     let shown = wiring.hidden(match is_made_from {
                         true => Source::op(OpSpec::Lt, vec![Arg::Const(1.0), Arg::Own(held)]),
                         false => Source::computed(OpSpec::Not, vec![blank]),

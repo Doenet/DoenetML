@@ -1414,7 +1414,7 @@ fn planned(
         vec![at.expr],
     ));
     let blank = wiring.hidden(Source::computed(
-        OpSpec::Sym(SymKind::IsBlank),
+        OpSpec::Sym(SymKind::IsBlank { matrix: false }),
         vec![at.expr],
     ));
     let blank_count = wiring.hidden(Source::computed(OpSpec::Mul, vec![count, blank]));
