@@ -1051,6 +1051,11 @@ pub(crate) fn wire_order(
                         _ => None,
                     };
                     let xy = match (p, pairs.iter().find(|(k, _)| *k == i)) {
+                        // One of one coordinate has no second.
+                        (Some(p), _) if dims_of(ctx, o) == Some(1) => {
+                            [Source::coord(p, 0), Source::constant(NO_VALUE)]
+                                .map(|c| wiring.hidden(c))
+                        }
                         (Some(p), _) => [0, 1].map(|j| wiring.hidden(Source::coord(p, j))),
                         (None, Some((_, xy))) => xy.clone().map(|c| wiring.hidden(c)),
                         (None, None) => unreachable!("a point operand is a reference or a pair"),
@@ -1267,17 +1272,26 @@ pub(crate) fn wire_order(
     Ok((wiring, live_len))
 }
 
+/// How many coordinates the point operand `o` has, a reference to one,
+/// where the DoenetML fixes it.
+fn dims_of(ctx: &mut PlanCtx<'_, '_>, o: &Operand) -> Option<usize> {
+    let ListEntry::Ref(p) = o.entry else {
+        return None;
+    };
+    let ty = ctx.reference_type(p).ok().flatten()?;
+    ctx.referent_dims(p, ty)
+}
+
 /// Whether points of other than two coordinates are among `ops` (`(3,4,5)`,
 /// #2989, ADR 0137 amended): each entry is its point's value, a math, so it
-/// keeps its own dimension, ordered as points are.
+/// keeps its own dimension, ordered as points are. Of one whose count a
+/// value gives, a sort with a name or in a graph keeps two: what draws it
+/// and `$s[1].x` read an entry's coordinates (#3444).
 fn of_other_dims(ctx: &mut PlanCtx<'_, '_>, ops: &[Operand]) -> bool {
-    ops.iter().any(|o| match o.entry {
-        ListEntry::Ref(p) => ctx
-            .reference_type(p)
-            .ok()
-            .flatten()
-            .is_some_and(|t| ctx.referent_dims(p, t).is_some_and(|d| d != 2)),
-        _ => false,
+    let two = ctx.has_a_name() || ctx.draws_in_graph();
+    ops.iter().any(|o| match dims_of(ctx, o) {
+        Some(n) => n != 2,
+        None => !two && matches!(o.entry, ListEntry::Ref(p) if ctx.names_live_dims(p)),
     })
 }
 
@@ -1601,6 +1615,19 @@ fn prop_key(
     };
     if let Some(v) = ctx.ref_of_elem(p) {
         return match ctx.ref_prop(v, name) {
+            // A point that is a blank, of an empty input, is one coordinate
+            // (#3444).
+            Some(q)
+                if ctx.ref_cells(q) == Some(1)
+                    && kind == Some(ValueKind::Point)
+                    && name.eq_ignore_ascii_case("numDimensions") =>
+            {
+                let dims = wiring.hidden(Source::reference(q));
+                Ok(wiring.hidden(Source::op(
+                    OpSpec::NanTo,
+                    vec![Arg::Own(dims), Arg::Const(1.0)],
+                )))
+            }
             Some(q) if ctx.ref_cells(q) == Some(1) => Ok(wiring.hidden(Source::reference(q))),
             _ => missing(wiring),
         };

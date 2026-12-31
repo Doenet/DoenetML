@@ -16695,8 +16695,9 @@ impl SourceReader<'_> {
     /// ([`Self::past_grid_edge`]).
     /// The count of coordinates element `e` of template `t` writes, a
     /// point's or a vector's fixed at the load (#2989): the entries of the
-    /// literal tuple that is its content, with no attribute giving
-    /// coordinates; `None` when the source doesn't fix it.
+    /// literal tuple that is its content or its `coords`, one for a lone
+    /// value there, three with a `z` and no content, as many as a literal
+    /// `xs` has; `None` when the source doesn't fix it.
     pub(in crate::compile) fn written_dims(&self, t: TemplateId, e: ElemId) -> Option<usize> {
         let row = self.elem(t, e);
         let (d, node) = (self.dast, row.node);
@@ -16704,13 +16705,34 @@ impl SourceReader<'_> {
             row.component_type.text_kind(),
             Some(crate::components::TextKind::Coords(..))
         ) || node == NodeId::NONE
-            || ["coords", "xs", "x", "y", "z", "extend", "copy"]
-                .iter()
-                .any(|a| d.attr_peek(node, a).is_some())
         {
             return None;
         }
+        let given = |names: &[&str]| names.iter().any(|a| d.attr_peek(node, a).is_some());
+        if given(&["extend", "copy", "copyWithState"]) {
+            return None;
+        }
         let children = d.children(node);
+        // Attributes alone (#3444).
+        if given(&["coords", "xs", "x", "y", "z"]) {
+            let bare = (children.iter()).all(|&n| {
+                self.is_not_content(n) || d.kind(n) == NodeKind::Text && d.str(n).trim().is_empty()
+            });
+            if !bare || given(&["tail", "head", "displacement"]) {
+                return None;
+            }
+            if given(&["z"]) {
+                return Some(3);
+            }
+            if given(&["x", "y"]) {
+                return None;
+            }
+            if let Some(a) = d.attr_peek(node, "coords") {
+                return self.literal_coord_count(d.attr_children(a));
+            }
+            let xs = self.attr_text(d.attr_peek(node, "xs")?)?;
+            return (!xs.contains(['(', ',', '$'])).then(|| xs.split_whitespace().count());
+        }
         // A vector of no content: its literal pieces, when they agree.
         if children.is_empty() {
             let pieces = ["tail", "head", "displacement"];
@@ -16733,7 +16755,20 @@ impl SourceReader<'_> {
             }
             return dims;
         }
-        self.literal_tuple_len(children)
+        self.literal_coord_count(children)
+    }
+
+    /// The entries of the literal tuple `nodes` write, or one for a lone
+    /// value (`w`), text alone.
+    fn literal_coord_count(&self, nodes: &[NodeId]) -> Option<usize> {
+        self.literal_tuple_len(nodes).or_else(|| {
+            let d = self.dast;
+            let text: String = (nodes.iter())
+                .map(|&n| (d.kind(n) == NodeKind::Text).then(|| d.str(n)))
+                .collect::<Option<_>>()?;
+            let lone = !text.trim().is_empty() && !text.contains([',', '(', '[', '{', '⟨', '\\']);
+            (lone && self.math_text(nodes).is_ok()).then_some(1)
+        })
     }
 
     /// The entries of the literal tuple `nodes` write, text alone with no

@@ -4259,6 +4259,13 @@ impl<'a> PlanCtx<'_, 'a> {
         node != NodeId::NONE && (nodes.iter()).all(|n| self.p.rd.dast.children(node).contains(n))
     }
 
+    /// Whether the element is written with a `name`, or isn't written: a
+    /// reference may then read an entry of it.
+    pub(crate) fn has_a_name(&self) -> bool {
+        let node = self.node();
+        node == NodeId::NONE || self.p.rd.dast.attr_peek(node, "name").is_some()
+    }
+
     /// Whether a graph above the element may draw and drag what it makes,
     /// or a reference names an `anchor`: else where it is drawn costs no
     /// state, as an anchor's doesn't (ADR 0019, 0047).
@@ -8797,6 +8804,25 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.rd.names_live_math(&self.p.ar, self.t, p)
     }
 
+    /// Where `p` names whole a math written as a tuple that takes one of
+    /// any size (`<math>(1,2)</math>`, #3480), a reference to that math as
+    /// one value, not to the entries it was written with (#3444).
+    pub(crate) fn held_tuple(&mut self, p: RefId) -> Option<RefId> {
+        // Its `vector` is one value.
+        let plan = &self.p.ar.refs[p.index()];
+        if (plan.prop.as_ref()).is_some_and(|rp| rp.name() == "vector") && self.names_live_math(p) {
+            return Some(p);
+        }
+        if !self.p.rd.names_held_tuple(&self.p.ar, self.t, p) {
+            return None;
+        }
+        let ty = ComponentType::Math;
+        let expr = PropAt::Position(ty.prop_index("expr")?);
+        let mut plan = self.p.ar.refs[p.index()].clone();
+        plan.prop = Some(RefProp::of(ty, PropSel::At(expr)));
+        Some(self.p.ar.push_ref(plan))
+    }
+
     /// The point or the points `p` names whole of a shape whose dimension
     /// is a value's points', as math, a reference each (ADR 0137).
     pub(crate) fn live_shape_points(&mut self, p: RefId) -> Option<Vec<RefId>> {
@@ -8845,6 +8871,12 @@ impl<'a> PlanCtx<'_, 'a> {
             return planned;
         }
         rd.written_dims(rt, re)
+    }
+
+    /// As the reader's: whether `p` names whole a point of as many
+    /// coordinates as a math has as the document runs.
+    pub(crate) fn names_live_dims(&mut self, p: RefId) -> bool {
+        self.p.rd.names_live_dims(&mut self.p.ar, self.t, p, 0)
     }
 
     /// As the reader's: whether what `p` gives coordinates of may have none.

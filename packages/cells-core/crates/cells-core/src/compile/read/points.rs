@@ -618,6 +618,14 @@ impl<'a> SourceReader<'a> {
     /// math's that isn't written as one tuple of two (#2989).
     pub(in crate::compile) fn names_live_math(&self, ar: &Arenas, t: TemplateId, p: RefId) -> bool {
         let d = self.dast;
+        // A math's `vector` is its tuple in one cell (#3444).
+        let plan = &ar.refs[p.index()];
+        if plan.entries.is_empty()
+            && plan.then.is_none()
+            && (plan.prop.as_ref()).is_some_and(|rp| rp.name() == "vector")
+        {
+            return true;
+        }
         if self.ref_value_kind(ar, t, p) != Some(ValueKind::Math) || self.names_math_list(ar, t, p)
         {
             return false;
@@ -648,6 +656,68 @@ impl<'a> SourceReader<'a> {
         let fixed = crate::compile::tuple_dims(&text).is_some_and(|n| n != 3)
             && !self.holds_a_listed_tuple(mt, me);
         !listed && !fixed
+    }
+
+    /// Whether reference `p`, planned from `t`, names whole a `<math>`
+    /// written as a tuple whose text names nothing: one expression, which
+    /// takes a tuple of any size (#3480).
+    pub(in crate::compile) fn names_held_tuple(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> bool {
+        let plan = &ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() || plan.then.is_some() {
+            return false;
+        }
+        let (d, target) = (self.dast, self.static_target(ar, t, p));
+        target.is_some_and(|(mt, me)| {
+            let node = self.elem(mt, me).node;
+            node != NodeId::NONE
+                && d.str(node) == "math"
+                && d.children(node)
+                    .iter()
+                    .all(|&n| d.kind(n) == NodeKind::Text)
+                && self.held_entries(ar, mt, me).is_some()
+        })
+    }
+
+    /// Whether reference `p`, planned from `t`, names whole a point or a
+    /// vector whose coordinates are one reference to a math of as many as
+    /// it has as the document runs (`coords="$mi"`).
+    pub(in crate::compile) fn names_live_dims(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+        depth: u8,
+    ) -> bool {
+        let Some((t, e)) = self.whole_coords(ar, t, p).filter(|_| depth < 32) else {
+            return false;
+        };
+        let (el, d) = (self.elem(t, e), self.dast);
+        if el.node == NodeId::NONE {
+            return false;
+        }
+        let nodes = match d.attr_peek(el.node, "coords") {
+            Some(a) => d.attr_children(a),
+            None => d.children(el.node),
+        };
+        let said: Vec<NodeId> = (nodes.iter().copied())
+            .filter(|&n| !self.is_not_content(n))
+            .filter(|&n| d.kind(n) != NodeKind::Text || !d.str(n).trim().is_empty())
+            .collect();
+        match said[..] {
+            [] => (el.extend).is_some_and(|q| self.names_live_dims(ar, t, q, depth + 1)),
+            [m] if d.kind(m) == NodeKind::Macro => (self.plan_ref_naming(ar, t, el.name_scope, m))
+                .is_ok_and(|q| {
+                    self.names_live_math(ar, t, q)
+                        || self.names_held_tuple(ar, t, q)
+                        || self.names_live_dims(ar, t, q, depth + 1)
+                }),
+            _ => false,
+        }
     }
 
     /// Whether reference `p`, planned from `t`, names whole a point or a
