@@ -3792,10 +3792,14 @@ impl<'a> PlanCtx<'_, 'a> {
     /// (INHERITANCE-1.5, #3214), a constant; else `own`, the default. A
     /// container's written with a reference is refused: no element of it
     /// would follow the reference.
+    /// One that names a conditional is the container's while that shows
+    /// nothing (#5716).
     pub(crate) fn draggable(&mut self, own: Source) -> Result<Source> {
-        if self.written_attr_nodes("draggable").is_some() {
-            return Ok(own);
-        }
+        let shown = match &own {
+            _ if self.written_attr_nodes("draggable").is_none() => None,
+            Source::Flow(Flow::Op(op, args)) if matches!(**op, OpSpec::NanTo) => Some(args[0]),
+            _ => return Ok(own),
+        };
         let rd = &self.p.rd;
         let Some((at, ae, _)) = rd.enclosing_row(self.t, self.e) else {
             return Ok(own);
@@ -3811,15 +3815,25 @@ impl<'a> PlanCtx<'_, 'a> {
             return Ok(own);
         }
         match rd.attr_text(giver.attr) {
-            Some(_) => Ok(Source::constant(if rd.attr_flag(node, "draggable") {
-                1.0
-            } else {
-                0.0
-            })),
+            Some(_) => {
+                let v = f64::from(u8::from(rd.attr_flag(node, "draggable")));
+                Ok(match shown {
+                    Some(own) => Source::op(OpSpec::NanTo, vec![own, Arg::Const(v)]),
+                    None => Source::constant(v),
+                })
+            }
+            None if shown.is_some() => Ok(own),
             None => Err(Error::Unsupported(format!(
                 "'draggable' written with a reference on a <{tag}>: write it on each object it should hold"
             ))),
         }
+    }
+
+    /// The attribute's `source`, or `default` while the conditional it
+    /// names shows nothing ([`SourceReader::or_default`]).
+    pub(crate) fn or_default(&mut self, source: Option<Source>, default: Arg) -> Option<Source> {
+        let t = self.t;
+        source.map(|s| self.p.rd.or_default(&mut self.p.ar, t, s, default))
     }
 
     /// The nodes of attribute `name` as the element writes it, or None.
@@ -11288,6 +11302,31 @@ impl Planning<'_> {
         ports: (Port, Port),
     ) -> Correctness {
         let (own_show, own_color) = own;
+        // One a conditional gives is read as not written while that shows
+        // nothing (#5716).
+        let [own_show, own_color] = [
+            (own_show, "showCorrectness"),
+            (own_color, "colorCorrectnessWritten"),
+        ]
+        .map(|(own, name)| {
+            let around = match (&own, name) {
+                (Some(Source::Flow(Flow::Alias(Arg::Ref(..)))), "showCorrectness")
+                    if hand_graded =>
+                {
+                    Some(Source::constant(0.0))
+                }
+                (Some(Source::Flow(Flow::Alias(Arg::Ref(..)))), _) => {
+                    self.check_work_ancestor(t, e, name)
+                }
+                _ => None,
+            };
+            let default = match around {
+                Some(Source::Flow(Flow::Alias(arg))) => arg,
+                Some(Source::Leaf(Leaf::Const(v))) => Arg::Const(v),
+                _ => Arg::Const(1.0),
+            };
+            own.map(|s| self.rd.or_default(&mut self.ar, t, s, default))
+        });
         // Writing neither, it takes its container's settings as they are.
         let inherits = own_show.is_none() && own_color.is_none() && !hand_graded;
         let show = match own_show {

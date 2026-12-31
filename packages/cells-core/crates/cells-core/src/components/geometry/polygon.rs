@@ -300,8 +300,10 @@ pub(super) fn plan_vertices(
         };
         [cx, cy, perimeter, area]
     };
+    let own_draggable = ctx.draggable(attrs.draggable)?;
     let [draggable, vertices_draggable] = super::drag::flags(
-        ctx.draggable(attrs.draggable)?,
+        ctx,
+        own_draggable,
         attr::draggable,
         attrs.verticesDraggable,
         attr::verticesDraggable,

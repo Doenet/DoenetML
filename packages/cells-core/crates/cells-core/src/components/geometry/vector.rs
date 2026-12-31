@@ -560,19 +560,19 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
     }
     let own_draggable = ctx.draggable(attrs.draggable.clone())?;
-    let draggable_flags = |wiring: &mut ElemWiring| {
-        let [draggable, head_draggable] = super::drag::flags(
-            own_draggable.clone(),
-            attr::draggable,
-            attrs.headDraggable.clone(),
-            attr::headDraggable,
-            at.draggable,
-        );
-        let tail_draggable = Wire::attr(attr::tailDraggable, attrs.tailDraggable.clone())
-            .unwrap_or(Wire::own(at.draggable));
-        let _ = wiring;
-        (draggable, head_draggable, tail_draggable)
-    };
+    let [draggable, head_draggable] = super::drag::flags(
+        ctx,
+        own_draggable,
+        attr::draggable,
+        attrs.headDraggable.clone(),
+        attr::headDraggable,
+        at.draggable,
+    );
+    let tail_draggable = ctx.or_default(attrs.tailDraggable.clone(), Arg::Own(at.draggable));
+    let tail_draggable =
+        Wire::attr(attr::tailDraggable, tail_draggable).unwrap_or_else(|| Wire::own(at.draggable));
+    let flags = (draggable, head_draggable, tail_draggable);
+    let draggable_flags = |_: &mut ElemWiring| flags.clone();
     if lives.iter().any(Option::is_some)
         && [&displacement, &tail, &head]
             .iter()

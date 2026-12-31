@@ -221,20 +221,24 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // A setting given, else shown: a value of its own where the document
     // reads a property of its name, which an input bound to it writes
     // (ATTRIBUTES-2.1, #4076).
-    let given = |source: &Option<Source>, id: Attr| {
-        source
-            .clone()
+    // Read as not written while a conditional it names shows nothing (#5716).
+    let given = |ctx: &mut PlanCtx<'_, '_>, source: &Option<Source>, id: Attr, default: Arg| {
+        ctx.or_default(source.clone(), default)
             .map(|s| Wire::scalar(s, GivenId::Attr(id, 0)))
     };
-    let flag = |source: &Option<Source>, id: Attr| {
-        given(source, id).unwrap_or_else(|| match ctx.names_part(id.name()) {
+    let flag = |ctx: &mut PlanCtx<'_, '_>, source: &Option<Source>, id: Attr| {
+        given(ctx, source, id, Arg::Const(1.0)).unwrap_or_else(|| match ctx.names_part(id.name()) {
             true => Wire::given_by(id, 1.0),
             false => Wire::constant(1.0),
         })
     };
     // A tick label given, else as the axis's ticks, until a change sets it.
-    let labels = |wiring: &mut ElemWiring, source: &Option<Source>, id: Attr, ticks: Port| {
-        given(source, id).unwrap_or_else(|| match ctx.names_part(id.name()) {
+    let labels = |ctx: &mut PlanCtx<'_, '_>,
+                  wiring: &mut ElemWiring,
+                  source: &Option<Source>,
+                  id: Attr,
+                  ticks: Port| {
+        given(ctx, source, id, Arg::Own(ticks)).unwrap_or_else(|| match ctx.names_part(id.name()) {
             true => {
                 let own = wiring.hidden_wire(Wire::given_by(id, NO_VALUE));
                 Wire::computed(OpSpec::NanTo, vec![own, ticks])
@@ -249,22 +253,24 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         y_axis: Wire::absent(),
         x_portion: Wire::absent(),
         y_portion: Wire::absent(),
-        x_ticks: flag(&a.displayXAxisTicks, attr::displayXAxisTicks),
-        y_ticks: flag(&a.displayYAxisTicks, attr::displayYAxisTicks),
+        x_ticks: flag(ctx, &a.displayXAxisTicks, attr::displayXAxisTicks),
+        y_ticks: flag(ctx, &a.displayYAxisTicks, attr::displayYAxisTicks),
         x_labels: labels(
+            ctx,
             &mut wiring,
             &a.displayXAxisTickLabels,
             attr::displayXAxisTickLabels,
             at.displayXAxisTicks,
         ),
         y_labels: labels(
+            ctx,
             &mut wiring,
             &a.displayYAxisTickLabels,
             attr::displayYAxisTickLabels,
             at.displayYAxisTicks,
         ),
-        navigation: flag(&a.showNavigation, attr::showNavigation),
-        border: flag(&a.showBorder, attr::showBorder),
+        navigation: flag(ctx, &a.showNavigation, attr::showNavigation),
+        border: flag(ctx, &a.showBorder, attr::showBorder),
         decorative: Wire::scalar(a.decorative, GivenId::Attr(attr::decorative, 0)),
         x_label: axis_label(ctx, "xLabel"),
         y_label: axis_label(ctx, "yLabel"),
@@ -643,10 +649,13 @@ fn axis(
     use crate::components::WordFlag;
     let one = || Wire::constant(1.0);
     Ok(match value {
-        WordFlag::Flag(source) => (
-            Wire::scalar(source.clone(), GivenId::Attr(id, 0)),
-            Wire::own(own),
-        ),
+        WordFlag::Flag(source) => {
+            let source = ctx.or_default(Some(source.clone()), Arg::Const(1.0));
+            (
+                Wire::attr(id, source).expect("a flag given"),
+                Wire::own(own),
+            )
+        }
         WordFlag::Word(word) => {
             let held = wiring.hidden_wire(Wire::scalar(
                 Source::given(portion_of(word)),

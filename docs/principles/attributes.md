@@ -1330,11 +1330,9 @@ expectedFailures:
             - 'no info at "addControls=\"$w\""'
             - 'unexpected info doenet-i0048 at "<point name=\"P\" draggable=\"$c\" addControls=\"$w\">(1,2)</point>"'
     cells:
-        ref: "#5716, #5713"
-        reason: "a boolean is false, with no info, nor one at addControls"
+        ref: "#5716"
+        reason: "no info at a boolean or at addControls"
         fails:
-            - "after the load: renders g: border"
-            - "after the load: $P.draggable is"
             - 'no info at "showBorder=\"$c\""'
             - 'no info at "draggable=\"$c\""'
             - 'no info at "addControls=\"$w\""'

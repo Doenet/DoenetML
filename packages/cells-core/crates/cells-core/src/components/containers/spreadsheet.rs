@@ -322,8 +322,8 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let min_cols = least(attrs.minNumColumns, attr::minNumColumns, 4.0);
     let fixed_rows = least(attrs.fixedRowsTop, attr::fixedRowsTop, 0.0);
     let fixed_cols = least(attrs.fixedColumnsLeft, attr::fixedColumnsLeft, 0.0);
-    let flag = |source: Option<Source>, a: Attr| {
-        source
+    let flag = |ctx: &mut PlanCtx<'_, '_>, source: Option<Source>, a: Attr| {
+        ctx.or_default(source, Arg::Const(1.0))
             .map(|s| Wire::scalar(s, GivenId::Attr(a, 0)))
             .unwrap_or_else(|| Wire::constant(1.0))
     };
@@ -382,8 +382,8 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         minNumColumns: min_cols,
         fixedRowsTop: fixed_rows,
         fixedColumnsLeft: fixed_cols,
-        rowHeaders: flag(attrs.rowHeaders, attr::rowHeaders),
-        columnHeaders: flag(attrs.columnHeaders, attr::columnHeaders),
+        rowHeaders: flag(ctx, attrs.rowHeaders, attr::rowHeaders),
+        columnHeaders: flag(ctx, attrs.columnHeaders, attr::columnHeaders),
         numRows: Wire::computed(OpSpec::Max, vec![at.minNumRows, at.placedRows]),
         numColumns: Wire::computed(OpSpec::Max, vec![at.minNumColumns, at.placedColumns]),
     });

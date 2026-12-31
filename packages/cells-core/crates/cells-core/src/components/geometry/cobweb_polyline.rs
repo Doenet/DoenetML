@@ -654,8 +654,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     );
     let [variable, curve, xmin, xmax, samples] = function_curve;
     let [length, cx, cy] = measures(ctx, &mut wiring, &attrs, &items);
+    let own_draggable = ctx.draggable(attrs.draggable)?;
     let [draggable, vertices_draggable] = super::drag::flags(
-        ctx.draggable(attrs.draggable)?,
+        ctx,
+        own_draggable,
         attr::draggable,
         attrs.verticesDraggable,
         attr::verticesDraggable,

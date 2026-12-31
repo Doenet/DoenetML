@@ -1993,6 +1993,47 @@ impl SourceReader<'_> {
             })
     }
 
+    /// `source`, given to an attribute read from `t`, or `default` while
+    /// it is one reference to a conditional with no else that shows nothing:
+    /// the attribute is then read as not written (ATTRIBUTES-1.2, #5716). A
+    /// change still goes to what it references (ATTRIBUTES-2.2).
+    pub(in crate::compile) fn or_default(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        source: Source,
+        default: Arg,
+    ) -> Source {
+        match source {
+            Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole)))
+                if self.shows_nothing_at_times(ar, t, p) =>
+            {
+                let shown = Arg::Ref(self.word_shown(ar, t, p), Sel::Whole);
+                Source::op(OpSpec::NanTo, vec![shown, default])
+            }
+            source => source,
+        }
+    }
+
+    /// Whether `p`, planned from `t`, names a conditional with no else, or
+    /// something in one by its name.
+    fn shows_nothing_at_times(&self, ar: &Arenas, t: TemplateId, p: RefId) -> bool {
+        let no_else = |cid: ChoiceId| {
+            let def = self.choice(cid);
+            def.reactive && def.conditions.last().is_some_and(|c| c.is_some())
+        };
+        let plan = &ar.refs[p.index()];
+        plan.steps
+            .iter()
+            .any(|s| matches!(s, Step::Iface(cid, _) if no_else(*cid)))
+            || self.static_target(ar, t, p).is_some_and(|(rt, re)| {
+                match self.outlined(rt).elems[re.index()].body {
+                    Body::Choice(cid) => no_else(cid),
+                    _ => false,
+                }
+            })
+    }
+
     /// Whether the document has a conditional of words alone.
     pub(in crate::compile) fn has_word_cases(&self) -> bool {
         !self.settled.word_cases.is_empty()

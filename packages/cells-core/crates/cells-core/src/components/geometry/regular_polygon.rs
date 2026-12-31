@@ -270,8 +270,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let hi = wiring.hidden(Source::constant(MAX_PLACED_VERTICES as f64));
     let num_vertices = Wire::computed(OpSpec::Vec(VecOp::Clamp), vec![rounded, lo, hi]);
     let n = at.numVertices;
+    let own_draggable = ctx.draggable(attrs.draggable.clone())?;
     let [draggable, vertices_draggable] = super::drag::flags(
-        ctx.draggable(attrs.draggable.clone())?,
+        ctx,
+        own_draggable,
         attr::draggable,
         attrs.verticesDraggable.clone(),
         attr::verticesDraggable,

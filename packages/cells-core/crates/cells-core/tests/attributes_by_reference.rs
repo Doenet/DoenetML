@@ -364,3 +364,30 @@ fn an_attribute_of_words_follows_the_case_a_conditional_shows() {
     doc.request(&[req(&doc, "b", "value", 1.0)]);
     assert_eq!(text(&doc, "p"), "none|large|2 x|true");
 }
+
+/// A boolean attribute a conditional gives is at its default while that
+/// shows nothing, and a change to it still goes to the case shown
+/// (ATTRIBUTES-1.2, ATTRIBUTES-2.2, #5716).
+#[test]
+fn a_boolean_of_a_conditional_that_shows_nothing_is_the_default() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><conditionalContent name="c" hide><case condition="$b"><boolean name="t">false</boolean></case></conditionalContent>
+        <graph name="g" showBorder="$c" showNavigation="$c" displayXAxis="$c" displayXAxisTicks="$c" displayYAxisTickLabels="$c"><point name="P" draggable="$c">(1,2)</point>
+        <polygon name="y" vertices="(0,0) (1,0) (1,1)" verticesDraggable="$c"/><lineSegment name="s" endpointsDraggable="$c"/><vector name="v" headDraggable="$c" tailDraggable="$c"/></graph>
+        <spreadsheet name="sp" rowHeaders="$c"/><answer name="n" showCorrectness="$c">1</answer><answer name="k" colorCorrectness="$c">1</answer>
+        <p name="p">$P.draggable $y.verticesDraggable $s.endpointsDraggable $v.headDraggable $v.tailDraggable $g.showBorder $g.showNavigation $g.displayXAxis $g.displayXAxisTicks $g.displayYAxisTickLabels $sp.rowHeaders $n.showCorrectness $k.colorCorrectness</p>
+        <group draggable="false"><graph><point name="Q" draggable="$c">(1,2)</point></graph></group>
+        <graph><polygon name="z" vertices="(0,0) (1,0) (1,1)" draggable="false" verticesDraggable="$c"/></graph>
+        <section showCorrectness="false"><answer name="m" showCorrectness="$c">1</answer></section>
+        <booleanInput name="i" bindValueTo="$P.draggable"/>
+        <p name="q">$Q.draggable $z.verticesDraggable $m.showCorrectness</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), ["true"; 13].join(" "));
+    // What is around the element is what it would have, not written.
+    assert_eq!(text(&doc, "q"), "false false false");
+    doc.request(&[req(&doc, "b", "value", 1.0)]);
+    assert_eq!(text(&doc, "p"), ["false"; 13].join(" "));
+    doc.request(&[req(&doc, "i", "value", 1.0)]);
+    assert_eq!(text(&doc, "p"), ["true"; 13].join(" "));
+}

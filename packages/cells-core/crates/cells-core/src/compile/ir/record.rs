@@ -2707,11 +2707,15 @@ impl Reader<'_> {
                     commas,
                 )?)
             }
-            AttrKind::Flag { .. } => AttrValue::Scalar(match self.single_macro(a) {
+            AttrKind::Flag { default } => AttrValue::Scalar(match self.single_macro(a) {
                 // A reference is bound, where it fits (ADR 0076 §4).
                 Some(_) => {
                     let source = self.plan_scalar_as_held(ar, t, scope, d.attr_children(a))?;
-                    self.fitted(ar, t, decl, source)
+                    let source = self.fitted(ar, t, decl, source);
+                    match default {
+                        true => self.or_default(ar, t, source, Arg::Const(1.0)),
+                        false => source,
+                    }
                 }
                 // A literal: a bare attribute is true; text that is no
                 // boolean is an error at it, read as not written
