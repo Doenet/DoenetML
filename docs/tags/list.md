@@ -294,13 +294,6 @@ expectedFailures:
         reason: "the error box takes the item's place, with no ＿ and no comma: ⟦e0098⟧3"
         fails:
             - "after the load: p shows"
-    cells:
-        ref: "#4280"
-        reason: "the error marks the whole list, which shows only an error box"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "<math>1,2</math>"'
-            - 'after the load: unexpected error doenet-e0098 at "<mathList><math>1,2</math><math>3</math></mathList>"'
 ```
 
 ```yaml case

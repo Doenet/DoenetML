@@ -6534,14 +6534,6 @@ expect:
         - { name: p1, shows: "1, \\begin{bmatrix} a \\ b \\end{bmatrix}" }
         - { name: p2, shows: "1, \\begin{bmatrix} a \\ b \\end{bmatrix}" }
         - { name: p3, shows: "2" }
-expectedFailures:
-    cells:
-        ref: "#5150"
-        reason: "an error at each reference, that it would make a list of lists, and a blank for the entry"
-        fails:
-            - "after the load: p1 shows"
-            - "after the load: p2 shows"
-            - 'after the load: unexpected error cells-list-of-lists at "$mi"'
 ```
 
 ```yaml case
