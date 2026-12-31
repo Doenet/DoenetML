@@ -82,9 +82,9 @@ impl Outlining<'_> {
             }
             let Some(&((ft, a), root)) = self.work.clones.of.get(&(t, ne)) else {
                 // A row of a repeat rebuilt for an extend, linked to its
-                // counterpart through the iteration (#3015): the input
-                // its original made, linked the same way.
-                self.link_rebuilt_answer_input(t, ne);
+                // counterpart through the iteration (#3015): the input and
+                // the responses its original made, linked the same way.
+                self.link_rebuilt_answer_children(t, ne);
                 continue;
             };
             let Some(map) = self.work.clones.maps.get(&(t, root)) else {
@@ -790,29 +790,7 @@ impl Outlining<'_> {
         // A `<when>` that is all its content, with no award, is its
         // condition, compared with no input it makes (#3667).
         let content = self.rd().answer_content(t, e, el);
-        let kept: Vec<NodeId> = content
-            .iter()
-            .copied()
-            .filter(|&n| !self.rd().is_blank(n))
-            .collect();
-        // Written there, or shown by a composite there.
-        let whens: Vec<NodeId> = self
-            .rd()
-            .elem_children(t, e)
-            .into_iter()
-            .filter(|&k| {
-                self.outlined(t).elems[k.index()]
-                    .component_type
-                    .plays(Role::When)
-            })
-            .map(|k| self.outlined(t).elems[k.index()].written())
-            .collect();
-        let lone_when = forms.is_empty()
-            && match (&kept[..], &whens[..]) {
-                ([], [_]) => true,
-                ([w], [one]) => w == one,
-                _ => false,
-            };
+        let lone_when = forms.is_empty() && self.rd().lone_when(t, e, &content).is_some();
         let needs_input = (!content.is_empty() && !lone_when)
             || awards.iter().any(|&a| !self.is_condition(t, a))
             || (forms.is_empty() && self.rd().hand_graded(el)?)
@@ -1689,9 +1667,21 @@ impl Outlining<'_> {
                     .plays(Role::Award)
             })
             .collect();
+        let mut whens = Vec::new();
+        if awards.is_empty() {
+            // A `<when>` that is all it holds reads as an award's does.
+            let el = self.outlined(t).elems[e.index()].written();
+            let content = self.rd().answer_content(t, e, el);
+            if let Some((w, w_el)) = self.rd().lone_when(t, e, &content) {
+                whens.push(self.rd().when_macros(t, w, w_el));
+            }
+        }
         for a in awards {
             let form = self.rd().award_form(&self.ar, t, a)?;
-            for (m, scope) in form.when_macros(&self.rd(), t)? {
+            whens.push(form.when_macros(&self.rd(), t)?);
+        }
+        for macros in whens {
+            for (m, scope) in macros {
                 let p =
                     Reader::new(self.dast, &self.settled).plan_ref(&mut self.ar, t, scope, m)?;
                 let r = &self.ar.refs[p.index()];
@@ -2003,8 +1993,10 @@ impl Outlining<'_> {
     /// each input its counterpart made (an implicit input), reached by the
     /// same path as the answer, ending at the input. It is the same input
     /// again, so the clone shows and types into the input it shares
-    /// (#3015, CORE-REQUESTS row 75).
-    fn link_rebuilt_answer_input(&mut self, t: TemplateId, ne: ElemId) {
+    /// (#3015, CORE-REQUESTS row 75). Each response its counterpart keeps
+    /// is linked too, so submitting the clone submits what its counterpart
+    /// records.
+    fn link_rebuilt_answer_children(&mut self, t: TemplateId, ne: ElemId) {
         let Some(&(ft, a)) = self.work.clones.linked.get(&(t, ne)) else {
             return;
         };
@@ -2015,14 +2007,12 @@ impl Outlining<'_> {
             .children
             .iter()
             .filter_map(|c| match *c {
-                Child::Elem(c)
-                    if self.outlined(ft).elems[c.index()].node == NodeId::NONE
-                        && self.outlined(ft).elems[c.index()]
-                            .component_type
-                            .response()
-                            .is_some() =>
-                {
-                    Some(c)
+                Child::Elem(c) => {
+                    let el = &self.outlined(ft).elems[c.index()];
+                    let ty = el.component_type;
+                    (el.node == NodeId::NONE
+                        && (ty.response().is_some() || ty.plays(Role::Response)))
+                    .then_some(c)
                 }
                 _ => None,
             })
@@ -2061,9 +2051,12 @@ impl Outlining<'_> {
             crate::compile::read::record_read(&mut self.work.reads, t, nc, ep);
             self.work.to_plan.push((t, nc));
             if rebuilt.is_none() {
-                self.outlined_mut(t).elems[ne.index()]
-                    .children
-                    .insert(0, Child::Elem(nc));
+                let kids = &mut self.outlined_mut(t).elems[ne.index()].children;
+                if ty.plays(Role::Response) {
+                    kids.push(Child::Elem(nc));
+                } else {
+                    kids.insert(0, Child::Elem(nc));
+                }
             }
         }
     }

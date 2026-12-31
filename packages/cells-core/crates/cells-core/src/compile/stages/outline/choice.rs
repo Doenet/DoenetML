@@ -2364,6 +2364,13 @@ impl Outlining<'_> {
             if seed && row.component_type != self.outlined(xs).elems[x.index()].component_type {
                 continue;
             }
+            // An extend written there has no state of its own to be seeded:
+            // it goes on being what it names, in the iteration
+            // (`<boolean extend="$bi"/>` in an award's `<when>`).
+            if seed && row.node != NodeId::NONE && self.dast.attr_peek(row.node, "extend").is_some()
+            {
+                continue;
+            }
             let link = self.ar.push_ref(plan);
             if seed {
                 // Made again when first shown, as a copy with state is.
