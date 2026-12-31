@@ -232,7 +232,22 @@ pub(crate) fn text_of_children(
                 .is_some_and(|ty| ty.default_prop().is_none()) =>
         {
             match ctx.stand_in(p) {
-                Some(q) => of_reference(ctx, wiring, q),
+                Some(_) => {
+                    // Through a group of a conditional or a pick (#5350).
+                    let q = ctx.through_groups_of_one(p);
+                    let valueless = |ctx: &mut PlanCtx<'_, '_>, q| {
+                        let ty = ctx.reference_type(q).ok().flatten();
+                        ty.is_some_and(|ty| ty.default_prop().is_none())
+                    };
+                    if valueless(ctx, q) {
+                        text_of(ctx, wiring, q).into()
+                    } else {
+                        of_reference(ctx, wiring, q)
+                    }
+                }
+                // A group of one that stands in as none: a conditional or a
+                // pick, or one component beside a setup (LISTS-2.4, #5350).
+                None if ctx.through_groups_of_one(p) != p => text_of(ctx, wiring, p).into(),
                 // A group of several: its content (PLACEMENT-1.1).
                 None if ctx.group_of_several(p) => ctx
                     .content_joined(children, wiring, text_of)?
@@ -450,6 +465,8 @@ pub(crate) fn shown_text_of(
 /// The text of reference `p` among other content: a static sequence's
 /// entries joined, a value its text ([`shown`]), a text itself.
 pub(crate) fn text_of(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -> Source {
+    // A group of one is what it holds (LISTS-2.4, #5350).
+    let p = ctx.through_groups_of_one(p);
     if let Some(text) = label_as_text(ctx, wiring, p) {
         return text;
     }

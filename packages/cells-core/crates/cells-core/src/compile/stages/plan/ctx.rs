@@ -764,6 +764,9 @@ impl<'a> PlanCtx<'_, 'a> {
         let children = self.p.rd.own_row(gt, ge).children.clone();
         let d = self.p.rd.dast;
         for c in children {
+            if self.p.rd.never_shown(gt, &c) {
+                continue;
+            }
             let source = match c {
                 Child::Text(s) => Source::Leaf(Leaf::GivenText(Some(
                     self.p.ar.intern_literal(d, d.strings.get(s)),
@@ -882,12 +885,14 @@ impl<'a> PlanCtx<'_, 'a> {
 
     /// Element `k` among a container's children, as it draws in text: one
     /// hidden by its own `hide`, or made by a reference to one that is,
-    /// draws nothing (INHERITANCE-1.12, INHERITANCE-2.4).
+    /// draws nothing (INHERITANCE-1.12, INHERITANCE-2.4). `drawn` as
+    /// [`Self::elem_text`] takes it.
     fn elem_unless_hidden(
         &mut self,
         k: ElemId,
         wiring: &mut ElemWiring,
         show: &dyn Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
+        drawn: bool,
     ) -> Result<Drawn> {
         let row = self.p.rd.own_row(self.t, k);
         let made = row.node == NodeId::NONE || self.p.rd.dast.kind(row.node) == NodeKind::Macro;
@@ -896,7 +901,7 @@ impl<'a> PlanCtx<'_, 'a> {
         {
             return Ok(Drawn::Nothing);
         }
-        let Some(source) = self.elem_shown(k, wiring, show)? else {
+        let Some(source) = self.elem_text(k, wiring, show, drawn)? else {
             return Ok(Drawn::Unknown);
         };
         Ok(Drawn::Text(match self.written_child_hide(k) {
@@ -983,12 +988,31 @@ impl<'a> PlanCtx<'_, 'a> {
         // A reactive choice: the text of the case it shows (CHOICES-1.3,
         // #3837).
         if let Body::Choice(cid) = row.body {
+            // An input written in it is no value here, but an error at the
+            // input (REFERENCES-1.11).
+            let written = !row.cloned && row.extend.is_none();
+            if !drawn
+                && written
+                && self.p.rd.choice(cid).branches.iter().any(|&b| {
+                    (self.p.rd.one_elem(b))
+                        .is_some_and(|x| self.p.rd.own_row(b, x).component_type.is_input())
+                })
+            {
+                return Ok(None);
+            }
             let whole = RefPlan::made(
                 0,
                 vec![Step::Elem(k)],
                 None,
                 RefDisplay::Spelled("<conditionalContent>".into()),
             );
+            // A select of one: its pick's value (#5350).
+            if !drawn && !self.p.rd.choice(cid).reactive {
+                let p = self.p.ar.push_ref(whole);
+                let pick = self.pick_of(p);
+                let pick = pick.filter(|&q| self.entry_kind(&ListEntry::Ref(q)).is_some());
+                return Ok(pick.map(|q| show(self, wiring, q)));
+            }
             return self.choice_shown(&whole, cid, wiring, show, drawn);
         }
         // A list, or a text's pieces, a reference among this element's
@@ -1108,6 +1132,9 @@ impl<'a> PlanCtx<'_, 'a> {
             parts.push(wiring.hidden(Source::Leaf(Leaf::GivenText(Some(id)))));
         }
         for ch in children {
+            if self.p.rd.never_shown(self.t, &ch) {
+                continue;
+            }
             let source = match ch {
                 Child::Text(s) => {
                     let id = self.p.ar.intern_literal(d, d.strings.get(s));
@@ -1120,7 +1147,7 @@ impl<'a> PlanCtx<'_, 'a> {
                         None => continue,
                     }
                 }
-                Child::Elem(j) => match self.elem_unless_hidden(j, wiring, show)? {
+                Child::Elem(j) => match self.elem_unless_hidden(j, wiring, show, drawn)? {
                     Drawn::Nothing => continue,
                     Drawn::Text(source) => source,
                     Drawn::Unknown => return Ok(None),
@@ -1467,6 +1494,16 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.showing.push(cid);
         let shown = self.cases_shown(whole, (at, k), cid, wiring, show, drawn);
         self.p.showing.pop();
+        // Of one component each with a value and no text (an input): the
+        // value of the one shown, the empty text while none is (#5350).
+        if !drawn && matches!(shown, Ok(None)) {
+            let p = self.p.ar.push_ref(whole.clone());
+            if let Some(q) = self.p.rd.shown_by_choice(&mut self.p.ar, self.t, p) {
+                let value = show(self, wiring, q);
+                let texts = vec![wiring.hidden(value); def.branches.len()];
+                return Ok(Some(self.case_text(whole, (at, k), texts, wiring)));
+            }
+        }
         shown
     }
 
@@ -1484,9 +1521,7 @@ impl<'a> PlanCtx<'_, 'a> {
         use crate::components::TextKind;
         let def = self.p.rd.choice(cid);
         let d = self.p.rd.dast;
-        // Shown while no case is, a constant: a change then lands nowhere.
-        let empty = self.p.ar.intern_literal(d, "");
-        let mut texts = vec![wiring.hidden(Source::constant(empty.to_value()))];
+        let mut texts = Vec::with_capacity(def.branches.len());
         for &b in &def.branches {
             let mut parts = Vec::new();
             let mut may_be_missing = false;
@@ -1558,6 +1593,22 @@ impl<'a> PlanCtx<'_, 'a> {
             };
             texts.push(wiring.hidden(joined));
         }
+        Ok(Some(self.case_text(whole, (at, k), texts, wiring)))
+    }
+
+    /// The one of `texts`, a text for each case of the choice `whole` names,
+    /// component `k` of template `at`, of the case it shows; the empty text
+    /// while it shows none.
+    fn case_text(
+        &mut self,
+        whole: &RefPlan,
+        (at, k): (TemplateId, ElemId),
+        texts: Vec<Port>,
+        wiring: &mut ElemWiring,
+    ) -> Source {
+        let empty = self.p.ar.intern_literal(self.p.rd.dast, "");
+        // A constant: a change while it shows none lands nowhere.
+        let empty = wiring.hidden(Source::constant(empty.to_value()));
         // The case shown, 1-based, 0 for none: one more, to pick past the
         // empty text.
         let ty = self.p.rd.own_row(at, k).component_type;
@@ -1568,15 +1619,15 @@ impl<'a> PlanCtx<'_, 'a> {
             OpSpec::Add,
             vec![Arg::Ref(choice, Sel::Whole), Arg::Const(1.0)],
         ));
-        let n = texts.len();
-        let mut args = vec![pick];
+        let n = texts.len() + 1;
+        let mut args = vec![pick, empty];
         args.extend(texts);
-        Ok(Some(Source::vector(
+        Source::vector(
             crate::program::VecOp::Choose {
                 n: crate::limits::byte(n),
             },
             args,
-        )))
+        )
     }
 
     /// Reference `p`, planned in a template one level down (a choice's
@@ -1637,7 +1688,7 @@ impl<'a> PlanCtx<'_, 'a> {
                         None => continue,
                     }
                 }
-                Child::Elem(k) => match self.elem_unless_hidden(k, wiring, &show)? {
+                Child::Elem(k) => match self.elem_unless_hidden(k, wiring, &show, true)? {
                     Drawn::Nothing => continue,
                     Drawn::Text(source) => source,
                     Drawn::Unknown => return Ok(None),
@@ -4116,6 +4167,39 @@ impl<'a> PlanCtx<'_, 'a> {
     /// ([`Planning::operands_kind`]).
     pub(crate) fn operands_kind(&mut self, p: RefId) -> Option<ValueKind> {
         self.p.operands_kind(self.t, p)
+    }
+
+    /// Reference `p`, or, where it names a group of one or a pick of one,
+    /// what that holds.
+    pub(crate) fn through_groups_of_one(&mut self, p: RefId) -> RefId {
+        let q = (self.p.rd.through_groups_of_one(&mut self.p.ar, self.t, p)).unwrap_or(p);
+        // A select a group holds: its pick, as a reference to it names.
+        let q = (q != p).then(|| self.pick_of(q)).flatten().unwrap_or(q);
+        (self.p.rd.through_picks_of_one(&mut self.p.ar, self.t, q)).unwrap_or(q)
+    }
+
+    /// The pick of the select of one that reference `p` names whole.
+    fn pick_of(&mut self, p: RefId) -> Option<RefId> {
+        let rd = &self.p.rd;
+        let plan = &self.p.ar.refs[p.index()];
+        let &Step::Elem(x) = plan.steps.last()? else {
+            return None;
+        };
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let (rt, _) = rd.static_target(&self.p.ar, self.t, p)?;
+        let Body::Choice(cid) = rd.own_row(rt, x).body else {
+            return None;
+        };
+        let def = rd.choice(cid);
+        if def.reactive || def.num_to_select != Some(1) {
+            return None;
+        }
+        let mut plan = plan.clone();
+        let first = IndexPlan::constant(1);
+        plan.steps.push(Step::Item(Collection::Picks, first));
+        Some(self.p.ar.push_ref(plan))
     }
 
     /// Whose display settings the value `p` names shows by in a text

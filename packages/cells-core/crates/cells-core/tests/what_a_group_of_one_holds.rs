@@ -1,0 +1,87 @@
+//! A `<group>` of one is what it holds in a `<text>` and a `<list>`
+//! (LISTS-2.4, #5350): a `<setup>` beside it is no part of it, and a
+//! conditional, a pick or an input in it is its value.
+
+mod common;
+
+use cells_core::testing::test_utils::load;
+
+/// Each document's `p`, with no warning or error.
+fn shows(cases: &[(&str, &str)]) {
+    for (source, shown) in cases {
+        let doc = load(source).unwrap();
+        assert!(
+            (doc.diagnostics().iter()).all(|d| d.code.starts_with("doenet-a")),
+            "{source}: {:?}",
+            doc.diagnostics()
+        );
+        assert_eq!(common::text(&doc, "p"), *shown, "{source}");
+    }
+}
+
+#[test]
+fn a_setup_is_no_part_of_it() {
+    shows(&[
+        (
+            r#"<p name="p"><text><group><setup><math name="y">8</math></setup>$y</group></text></p>"#,
+            "8",
+        ),
+        (
+            r#"<p name="p"><text><group><setup><math name="y">8</math></setup>a $y b</group></text></p>"#,
+            "a 8 b",
+        ),
+        (
+            r#"<setup><group name="h"><setup><math name="y">8</math></setup>$y</group></setup><p name="p"><text>$h</text>|<text>a $h</text></p>"#,
+            "8|a 8",
+        ),
+        (
+            r#"<p name="p"><list><group><setup><math name="y">8</math></setup>$y</group> 3</list></p>"#,
+            "8, 3",
+        ),
+    ]);
+}
+
+#[test]
+fn a_conditional_or_a_pick_in_it_is_read_through_it() {
+    shows(&[
+        (
+            r#"<setup><group name="h"><conditionalContent><case condition="true"><mathInput prefill="8"/></case></conditionalContent></group></setup><p name="p"><text>$h</text>|<text><group extend="$h"/></text></p>"#,
+            "8|8",
+        ),
+        (
+            r#"<setup><group name="h"><conditionalContent><case condition="false"><math>8</math></case><else><math>3</math></else></conditionalContent></group></setup><p name="p"><text>$h</text></p>"#,
+            "3",
+        ),
+        // Nothing while no case is shown (VALUES-1.7).
+        (
+            r#"<setup><group name="h"><conditionalContent><case condition="false"><math>8</math></case></conditionalContent></group></setup><p name="p">[<text>$h</text>]</p>"#,
+            "[]",
+        ),
+        (
+            r#"<setup><group name="h"><select><option><math>8</math></option></select></group></setup><p name="p"><text>$h</text>|<text><group extend="$h"/></text></p>"#,
+            "8|8",
+        ),
+    ]);
+}
+
+#[test]
+fn an_extend_of_it_is_an_item_of_its_type() {
+    shows(&[
+        (
+            r#"<setup><group name="g"><mathInput prefill="7"/></group></setup><p name="p"><list><group extend="$g"/> 2</list></p>"#,
+            "7, 2",
+        ),
+        (
+            r#"<setup><group name="g"><text>a</text></group></setup><p name="p"><list><group extend="$g"/> b</list></p>"#,
+            "a, b",
+        ),
+    ]);
+}
+
+#[test]
+fn inputs_a_reference_names_are_their_values_in_a_list() {
+    shows(&[(
+        r#"<setup><repeat name="r" for="1 2" valueName="v"><mathInput prefill="$v"/></repeat></setup><p name="p"><list name="l">$r</list>|$l[2]|<list>$r 5</list>|<list extend="$r"/></p>"#,
+        "1, 2|2|1, 2, 5|1, 2",
+    )]);
+}

@@ -880,15 +880,17 @@ impl SourceReader<'_> {
         if !el.component_type.plays(Role::Group) {
             return None;
         }
-        let (mut elems, mut text) = (0, false);
+        let (mut elems, mut text, mut aside) = (0, false, false);
         for c in &el.children {
             match c {
+                // A setup is no component of it (LISTS-2.4).
+                c if self.never_shown(gt, c) => aside = true,
                 Child::Elem(_) => elems += 1,
                 Child::Text(s) => text |= !self.dast.strings.get(*s).trim().is_empty(),
                 Child::Macro(_) => return None,
             }
         }
-        (elems >= 2 || elems == 1 && text).then_some((gt, ge))
+        (elems >= 2 || (elems == 1 || aside) && text).then_some((gt, ge))
     }
 
     /// The group reference `p`, planned from `t`, names, when it holds
@@ -2349,7 +2351,7 @@ impl SourceReader<'_> {
             }
             let mut kids = el.children.iter().filter(|c| match c {
                 Child::Text(id) => !self.dast.strings.get(*id).trim().is_empty(),
-                _ => true,
+                c => !self.never_shown(rt, c),
             });
             let (Some(&Child::Macro(id)), None) = (kids.next(), kids.next()) else {
                 break;

@@ -1192,13 +1192,11 @@ expectedFailures:
             - 'after the load: p5 shows'
             - 'after step 1 (typeMath): p5 shows'
     cells:
-        ref: "#5338, #5350"
-        reason: "the label and the list hold the input, not its value"
+        ref: "#5338"
+        reason: "the label holds the input, not its value"
         fails:
             - 'after the load: p5 shows'
             - 'after step 1 (typeMath): p5 shows'
-            - 'after the load: p6 shows'
-            - 'after step 1 (typeMath): p6 shows'
 ```
 
 ```yaml case
@@ -1267,28 +1265,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "to=\"$n\""'
-    cells:
-        ref: "#3798, #5350"
-        reason: "no info at load where a reader could cause it, and a conditional's input isn't read through a group, with a warning"
-        fails:
-            - "after the load: p shows"
-            - "after step 2 (setBoolean): p shows"
-            - "after step 4 (setBoolean): p shows"
-            - "after step 6 (setBoolean): p shows"
-            - 'after the load: unexpected error doenet-w0203 at "$g"'
-            - 'after the load: unexpected error doenet-w0203 at "$h"'
-            - 'after step 1 (typeMath): unexpected error doenet-w0203 at "$g"'
-            - 'after step 1 (typeMath): unexpected error doenet-w0203 at "$h"'
-            - 'after step 2 (setBoolean): unexpected error doenet-w0203 at "$g"'
-            - 'after step 2 (setBoolean): unexpected error doenet-w0203 at "$h"'
-            - 'after step 3 (typeMath): unexpected error doenet-w0203 at "$g"'
-            - 'after step 3 (typeMath): unexpected error doenet-w0203 at "$h"'
-            - 'after step 4 (setBoolean): unexpected error doenet-w0203 at "$g"'
-            - 'after step 4 (setBoolean): unexpected error doenet-w0203 at "$h"'
-            - 'after step 5 (setBoolean): unexpected error doenet-w0203 at "$g"'
-            - 'after step 5 (setBoolean): unexpected error doenet-w0203 at "$h"'
-            - 'after step 6 (setBoolean): unexpected error doenet-w0203 at "$g"'
-            - 'after step 6 (setBoolean): unexpected error doenet-w0203 at "$h"'
 ```
 
 ```yaml case
@@ -1310,15 +1286,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0107 at "<text>$g</text>"'
             - 'unexpected warning doenet-w0107 at "<text>$g3</text>"'
             - 'after step 2 (typeMath): Error: The core refused the action "updateRawValue": Cannot read properties of undefined (reading ''replace'')'
-    cells:
-        ref: "#5350"
-        reason: "a conditional's math isn't read through a group, with a warning"
-        fails:
-            - "after the load: q shows"
-            - "after step 1 (setBoolean): q shows"
-            - 'after the load: unexpected error doenet-w0203 at "$h"'
-            - 'after step 1 (setBoolean): unexpected error doenet-w0203 at "$h"'
-            - 'after step 2 (typeMath): unexpected error doenet-w0203 at "$h"'
 ```
 
 ```yaml case
@@ -1898,9 +1865,6 @@ expectedFailures:
             - 'after the load: no error at "<group copy=\"$gs\"/>"'
             - 'after the load: no error at "<group copy=\"$adds\"/>"'
             - 'after the load: unexpected error doenet-e0100 at "<mathInput prefill=\"$v\"/>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list><group name=\"u\" copy=\"$g\"/> 3</list>"'
-            - 'after the load: unexpected error cells-unsupported at "<text><group copy=\"$cc\"/></text>"'
-            - 'after the load: unexpected error cells-unsupported at "<text><group copy=\"$sel\"/></text>"'
             - 'after the load: unexpected error doenet-w0203 at "<p copy=\"$pp\"/>"'
 ```
 
@@ -1910,12 +1874,6 @@ doenetML: |
     <setup><group name="g"><mathInput name="mi" prefill="7"/></group><group name="linked"><group extend="$g"/></group><group name="defines"><setup><mathInput name="x" prefill="8"/></setup>$x</group><group name="several"><mathInput prefill="7"/> and text</group></setup>
     <p name="p"><point>(<number copy="$mi"/>, <number copyWithState="$mi"/>)</point> <text><math copy="$g"/></text> <text><group copy="$linked"/></text> <text><group copy="$defines"/></text></p><p name="q"><list><group copy="$several"/></list></p>
 expect: { showsOf: [{ name: p, shows: "(7, 7) 7 7 8" }, { name: q, shows: "[7] and text" }] }
-expectedFailures:
-    cells:
-        ref: "#5350"
-        reason: "the setup's content is shown too"
-        fails:
-            - 'after the load: p shows'
 ```
 
 ```yaml case

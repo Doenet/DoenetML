@@ -1233,6 +1233,10 @@ impl Outlining<'_> {
             .filter(|c| {
                 !matches!(c, Child::Elem(k)
                     if list_groups.contains(k)
+                        // Typed among the references, as `$g` is (#5350).
+                        || self
+                            .group_from(self.outlined(t).elems[k.index()].node)
+                            .is_some_and(|m| refs.iter().any(|p| self.ar.refs[p.index()].node == m))
                         || self.repeats_written_collections(t, *k)
                         || self.repeats_an_input(t, *k))
             })
@@ -1286,6 +1290,7 @@ impl Outlining<'_> {
         }) {
             return Err(error);
         }
+        let written_items = items.len();
         for &p in refs {
             // A name every case gives a list of components: one of those of
             // the case shown (LISTS-1.8, #3840).
@@ -1434,6 +1439,16 @@ impl Outlining<'_> {
                     continue;
                 }
                 items.push(entry(x).unwrap_or(x));
+            }
+        }
+        // Inputs a reference names (a repeat of them) are their values
+        // (REFERENCES-1.11, #5350).
+        for i in &mut items[written_items..] {
+            if i.is_input()
+                && let Some(crate::components::types::StandsIn::IsItsValue { ty, .. }) =
+                    i.typing().and_then(|t| t.stands_in)
+            {
+                *i = entry(ty).unwrap_or(ty);
             }
         }
         // A repeat or a collect written in it makes as many items as it
@@ -2473,6 +2488,36 @@ impl Outlining<'_> {
         })
     }
 
+    /// The reference element `n`, a `<group>` that writes nothing of its own
+    /// but a `name`, extends or copies.
+    fn group_from(&self, n: NodeId) -> Option<NodeId> {
+        let d = self.dast;
+        if n == NodeId::NONE || d.kind(n) != NodeKind::Element || d.str(n) != "group" {
+            return None;
+        }
+        let mut attrs = d.attrs(n).filter(|&a| d.attr_name(a) != "name");
+        let (Some(a), None) = (attrs.next(), attrs.next()) else {
+            return None;
+        };
+        let bare = (d.children(n).iter())
+            .all(|&c| d.kind(c) == NodeKind::Text && d.str(c).trim().is_empty());
+        (bare && matches!(d.attr_name(a), "extend" | "copy"))
+            .then(|| self.rd().single_macro(a))
+            .flatten()
+    }
+
+    /// Whether reference `p` of template `t` names a group of one, which an
+    /// item of a list made from it stands for (LISTS-2.4, #5350).
+    fn names_group_of_one(&self, t: TemplateId, p: RefId) -> bool {
+        let rd = self.rd();
+        rd.static_target(&self.ar, t, p).is_some_and(|(rt, re)| {
+            let from = &self.outlined(rt).elems[re.index()];
+            from.component_type.plays(Role::Group)
+                && (rd.stands_in_element(rt, re).is_some()
+                    || from.node != NodeId::NONE && lone_reference(self.dast, from.node).is_some())
+        })
+    }
+
     pub(super) fn list_refs(&mut self, t: TemplateId, e: ElemId) -> Vec<RefId> {
         let d = self.dast;
         let el = &self.outlined(t).elems[e.index()];
@@ -2494,8 +2539,19 @@ impl Outlining<'_> {
         {
             macros.push(m);
         }
-        let rd = Reader::new(self.dast, &self.settled);
+        let made: Vec<NodeId> = (d.children(node).iter())
+            .filter_map(|&n| self.group_from(n))
+            .collect();
         let mut out = Vec::new();
+        for m in made {
+            let rd = Reader::new(self.dast, &self.settled);
+            if let Ok(p) = rd.plan_ref_naming(&mut self.ar, t, scope, m)
+                && self.names_group_of_one(t, p)
+            {
+                out.push(p);
+            }
+        }
+        let rd = Reader::new(self.dast, &self.settled);
         for m in macros {
             let Ok(p) = rd.plan_ref_naming(&mut self.ar, t, scope, m) else {
                 // A select of several gives each pick as an item.
@@ -2644,8 +2700,8 @@ type SourceTypes = HashMap<(TemplateId, ElemId), String>;
 
 /// The one reference element `n` holds, where it is a `<group>` or a
 /// `<select>` of one `<option>` written with no attribute and holding that
-/// reference and blank text alone: an item of the reference's type in a
-/// list (#5730).
+/// reference, blank text and `<setup>`s alone: an item of the reference's
+/// type in a list (#5730, #5350).
 fn lone_reference(d: &crate::dast::Dast, n: NodeId) -> Option<NodeId> {
     let one = |n: NodeId| {
         let mut found = None;
@@ -2653,6 +2709,7 @@ fn lone_reference(d: &crate::dast::Dast, n: NodeId) -> Option<NodeId> {
             match d.kind(c) {
                 NodeKind::Text if d.str(c).trim().is_empty() => {}
                 NodeKind::Macro if found.is_none() => found = Some(c),
+                NodeKind::Element if d.str(c) == "setup" => {}
                 _ => return None,
             }
         }
