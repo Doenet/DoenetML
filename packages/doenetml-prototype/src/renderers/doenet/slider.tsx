@@ -6,7 +6,7 @@ import "@doenet/ui-components/style.css";
 import { useAppSelector } from "../../state/hooks";
 import { renderingOnServerSelector } from "../../state/redux-slices/global";
 import { ariaProps, InputLabelProps, ownLabel } from "./_labeled-input";
-import { sliderLabels } from "./_slider-labels";
+import { sliderLabels, textSliderLabels } from "./_slider-labels";
 import { suffixedId } from "../utils";
 import { sizeToCSS } from "../../utils/size-to-css";
 
@@ -25,8 +25,12 @@ type SliderData = {
         to: number | null;
         step: number | null;
         /** NaN (or null) when no value is set; the slider then shows
-         * `from`. */
-        value: number | null;
+         * `from`. For a slider of texts, the text it is at. */
+        value: number | string | null;
+        /** `"text"` for a slider that moves between texts. */
+        type?: string;
+        /** Where its value is among its items, from 0. */
+        index?: number | null;
         /** A slider of items (`<slider><number>1</number>…`): the values
          * it moves between, in order; empty for a slider over a range. */
         items?: unknown[];
@@ -55,7 +59,7 @@ type SliderData = {
 const DEFAULT_WIDTH = 300;
 
 /** A slider's items when they are all numbers, else null (a slider over
- * a range, or one of text items). */
+ * a range, or one of texts). */
 function numberItems(items: unknown[] | undefined): number[] | null {
     return Array.isArray(items) &&
         items.length > 0 &&
@@ -79,7 +83,7 @@ function nearestIndex(items: number[], v: number): number {
 }
 
 /** `v` when it is a finite number, else `fallback`. */
-function finiteOr(v: number | null | undefined, fallback: number): number {
+function finiteOr(v: unknown, fallback: number): number {
     return typeof v === "number" && Number.isFinite(v) ? v : fallback;
 }
 
@@ -134,7 +138,7 @@ export const Slider: BasicComponent<SliderData> = ({ node, htmlId }) => {
     const sendAction = useCoreAction("slider", node.data.id);
     // The value the reader moved to, until every action they sent is
     // answered; null when none is waiting.
-    const [pending, setPending] = React.useState<number | null>(null);
+    const [pending, setPending] = React.useState<number | string | null>(null);
     const inFlight = React.useRef(0);
     // Whether the reader holds the handle: while they do, it stays where
     // they put it, and takes the core's value when they let go, as
@@ -161,6 +165,8 @@ export const Slider: BasicComponent<SliderData> = ({ node, htmlId }) => {
         to: toProp,
         step: stepProp,
         value,
+        type,
+        index: coreIndex,
         items,
         showTicks,
         showControls,
@@ -200,7 +206,9 @@ export const Slider: BasicComponent<SliderData> = ({ node, htmlId }) => {
     if (value === undefined) {
         return null;
     }
-    const shown = pending ?? finiteOr(value, from);
+    // A slider of texts moves over its texts' places, and sends the text.
+    const textItems = type === "text" ? (items ?? []).map(String) : null;
+    const shown = finiteOr(pending ?? value, from);
     // The core's rounding of its value, as DoenetViewer shows it (#2981);
     // while a move waits on the core, the value the reader moved to.
     const shownText =
@@ -208,8 +216,10 @@ export const Slider: BasicComponent<SliderData> = ({ node, htmlId }) => {
         (typeof valueForDisplay === "number" ||
             typeof valueForDisplay === "string")
             ? String(valueForDisplay)
-            : written(shown);
-    async function send(v: number) {
+            : textItems
+              ? String(pending ?? value ?? "")
+              : written(shown);
+    async function send(v: number | string) {
         inFlight.current += 1;
         try {
             await sendAction("changeValue", { value: v });
@@ -223,7 +233,7 @@ export const Slider: BasicComponent<SliderData> = ({ node, htmlId }) => {
             }
         }
     }
-    function change(v: number) {
+    function change(v: number | string) {
         setPending(v);
         send(v).catch((e) => console.warn("Slider action failed", e));
     }
@@ -237,28 +247,37 @@ export const Slider: BasicComponent<SliderData> = ({ node, htmlId }) => {
     // items' values when they ascend (so a value set on it reads as the
     // value), else over their indices. One over a range runs over the
     // values themselves.
-    const itemValues = numberItems(items);
+    const itemValues = textItems ? null : numberItems(items);
+    // Its items, numbers or texts; null for one over a range.
+    const listed: (number | string)[] | null = textItems ?? itemValues;
     const byValue = itemValues != null && ascending(itemValues);
-    const numItems = itemValues
-        ? itemValues.length
+    const numItems = listed
+        ? listed.length
         : step > 0 && Number.isFinite(from) && Number.isFinite(to)
           ? Math.floor((to - from) / step + 1e-10) + 1
           : 0;
-    const index = itemValues
-        ? nearestIndex(itemValues, shown)
-        : numItems > 0
-          ? Math.round((shown - from) / step)
-          : 0;
-    const valueOf = (i: number) =>
-        itemValues ? itemValues[i] : Number((from + i * step).toPrecision(12));
+    const index = textItems
+        ? Math.max(
+              0,
+              pending === null
+                  ? finiteOr(coreIndex, textItems.indexOf(String(value)))
+                  : textItems.indexOf(String(pending)),
+          )
+        : itemValues
+          ? nearestIndex(itemValues, shown)
+          : numItems > 0
+            ? Math.round((shown - from) / step)
+            : 0;
+    const valueOf = (i: number): number | string =>
+        listed ? listed[i] : Number((from + i * step).toPrecision(12));
     // Where on the range input item `i` sits, and the item a position on
     // it moves to.
-    const positionOf = (i: number) => (itemValues && !byValue ? i : valueOf(i));
+    const positionOf = (i: number) => (listed && !byValue ? i : valueOf(i));
     const moveTo = (position: number) =>
-        !itemValues
+        !listed
             ? position
             : valueOf(
-                  byValue
+                  itemValues && byValue
                       ? nearestIndex(itemValues, position)
                       : Math.round(position),
               );
@@ -268,24 +287,30 @@ export const Slider: BasicComponent<SliderData> = ({ node, htmlId }) => {
     const labels =
         showTicks === false
             ? []
-            : itemValues
-              ? sliderLabels(
-                    0,
-                    itemValues.length - 1,
-                    1,
+            : textItems
+              ? textSliderLabels(
+                    textItems,
                     inputWidth || DEFAULT_WIDTH,
                     rotateTickLabels,
-                ).map(({ index: i }) => ({
-                    index: i,
-                    label: written(itemValues[i]),
-                }))
-              : sliderLabels(
-                    from,
-                    to,
-                    step,
-                    inputWidth || DEFAULT_WIDTH,
-                    rotateTickLabels,
-                );
+                )
+              : itemValues
+                ? sliderLabels(
+                      0,
+                      itemValues.length - 1,
+                      1,
+                      inputWidth || DEFAULT_WIDTH,
+                      rotateTickLabels,
+                  ).map(({ index: i }) => ({
+                      index: i,
+                      label: written(itemValues[i]),
+                  }))
+                : sliderLabels(
+                      from,
+                      to,
+                      step,
+                      inputWidth || DEFAULT_WIDTH,
+                      rotateTickLabels,
+                  );
 
     // The label: the author's, then ` = value` when the value is shown;
     // the value alone without a label.
@@ -331,18 +356,18 @@ export const Slider: BasicComponent<SliderData> = ({ node, htmlId }) => {
                     id={inputId}
                     type="range"
                     style={{ width: "100%", margin: 0 }}
-                    min={itemValues ? positionOf(0) : from}
-                    max={itemValues ? positionOf(itemValues.length - 1) : to}
-                    step={
+                    min={byValue ? positionOf(0) : listed ? 0 : from}
+                    max={
                         byValue
-                            ? "any"
-                            : itemValues
-                              ? 1
-                              : step > 0
-                                ? step
-                                : "any"
+                            ? positionOf(numItems - 1)
+                            : listed
+                              ? Math.max(0, numItems - 1)
+                              : to
                     }
-                    value={itemValues ? positionOf(index) : shown}
+                    step={
+                        byValue ? "any" : listed ? 1 : step > 0 ? step : "any"
+                    }
+                    value={byValue ? positionOf(index) : listed ? index : shown}
                     list={ticksId}
                     disabled={disabled}
                     {...ariaProps(labelProps)}
