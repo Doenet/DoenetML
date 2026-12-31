@@ -98,3 +98,31 @@ fn a_dragged_anchor_follows_its_entry_when_the_order_changes() {
     assert_eq!(at(&doc, "s[2]"), (Some(0.0), Some(0.0)));
     assert_eq!(at(&doc, "s[3]"), (Some(4.0), Some(4.0)));
 }
+
+/// A point of a sort of a repeat's moves where a reader drags it, in both
+/// coordinates, whichever iteration it is; the sort sorts again when the
+/// drag ends (LISTS-1.2, #5140).
+#[test]
+fn a_point_of_a_sorted_repeat_is_dragged() {
+    for graph in [
+        r#"<graph><sort name="so"><repeat for="3 1" valueName="v"><point>($v,5)</point></repeat></sort></graph>"#,
+        r#"<graph><repeat name="r" for="3 1" valueName="v"><point>($v,5)</point></repeat></graph><graph><sort name="so">$r</sort></graph>"#,
+        r#"<number name="a">3</number><number name="d">1</number><graph><sort name="so"><repeat for="$a $d" valueName="v"><point>($v,5)</point></repeat></sort></graph>"#,
+    ] {
+        let mut doc = load(&format!(r#"{graph}<p name="p">$so</p>"#)).unwrap();
+        let twice =
+            |d: &&cells_core::Diagnostic| d.code == "cells-request-reaches-its-source-twice";
+        assert_eq!(doc.diagnostics().iter().filter(twice).count(), 0, "{graph}");
+        assert_eq!(common::text(&doc, "p"), "(1, 5), (3, 5)", "{graph}");
+        let cells = [
+            doc.cell("so[1]", "x").unwrap(),
+            doc.cell("so[1]", "y").unwrap(),
+        ];
+        let outcome = doc.request_points(&[PointRequest {
+            cells,
+            values: [7.0, 8.0],
+        }]);
+        assert!(outcome.dropped.is_empty(), "{graph}: {:?}", outcome.dropped);
+        assert_eq!(common::text(&doc, "p"), "(3, 5), (7, 8)", "{graph}");
+    }
+}
