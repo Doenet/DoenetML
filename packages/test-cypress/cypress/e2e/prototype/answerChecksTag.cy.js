@@ -1311,6 +1311,53 @@ describe("Prototype answer checks Tests", { tags: ["@group2"] }, function () {
     // Rust/WASM math engine grades faster than React paints, so the button reads
     // `Correct` by the time the assertion runs. See the note on
     // `accessibility/answerPendingAccessibility.cy.js`.
+
+    for (const [type, field] of [
+        ["mathInput", "#in textarea"],
+        ["textInput", "#in_input"],
+    ]) {
+        it(`Enter in a ${type} submits each new entry, however quickly typed, and an unchanged one no more (#3973)`, () => {
+            const numAttempts = 20;
+            loadPrototype(`
+  <p><answer name="ans" maxNumAttempts="${numAttempts}">
+    <${type} name="in" />
+    <award><when>$in = 12345678</when></award>
+  </answer></p>
+  <p name="submitted">Submissions: $ans.numSubmissions</p>
+  `);
+            const submitted = (n) => {
+                cy.get("#submitted").should("have.text", `Submissions: ${n}`);
+                cy.get("[data-test=attempts-remaining]").should(
+                    "contain.text",
+                    `${numAttempts - n} attempts remaining`,
+                );
+            };
+            const button = (kind) =>
+                cy.get("#in_button").should("have.class", `check-work-${kind}`);
+            submitted(0);
+
+            // Eight entries, each a digit longer than the last, with no
+            // wait for a verdict between them.
+            cy.get(field).type(
+                [..."12345678"].map((digit) => `${digit}{enter}`).join(""),
+                { force: true, delay: 0 },
+            );
+            button("correct");
+            submitted(8);
+
+            // The last entry is checked: Enter again uses no attempt.
+            cy.get(field).type("{enter}{enter}", { force: true });
+            cy.wait(500);
+            submitted(8);
+
+            // The next new entry is submitted, once.
+            cy.get(field).type("{end}9{enter}{enter}", { force: true });
+            button("incorrect");
+            submitted(9);
+            cy.wait(500);
+            submitted(9);
+        });
+    }
 });
 
 function getCSSVariableAsRGB(win, varName) {
