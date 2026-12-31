@@ -4164,6 +4164,10 @@ attribute-does-nothing =
             [through] Only the first { $used } points written in `{ $attribute }` are used: an extend is its source's angle, which they only place.
            *[other] Only the first line written in `{ $attribute }` is used: an extend is its source's angle, which it only places.
         } The rest are ignored.
+        [seriesX] The `{ $attribute }` attribute is ignored: only a line or a scatter chart draws a value at an `x`.
+        [names] Only the first { $used } names in `{ $attribute }` are used, one for each position of the chart. The rest are ignored.
+        [numberedAxis] The `{ $attribute }` attribute is ignored, because this chart's horizontal axis is numbered by its series' `x`.
+        [namedAxis] The `{ $attribute }` attribute is ignored, because this chart's horizontal axis has names, not numbers. Give a `<series>` an `x` to number it.
        *[tabular] The `{ $attribute }` attribute is ignored: a `<tabular>` is built row by row, in the order written.
     }
 
@@ -4176,6 +4180,8 @@ attribute-value-not-taken =
     { $wanted ->
         [notNegative] `{ $attribute }` can't be `{ $value }`, so it is ignored. It takes a number 0 or more.
         [positive] `{ $attribute }` can't be `{ $value }`, so it is ignored. It takes a number above 0.
+        [finite] `{ $attribute }` can't be `{ $value }`, so it is ignored. It takes a finite number.
+        [numbers] Not every entry of `{ $attribute }`, `{ $value }`, is a number. The values beside the entries that aren't are not drawn.
         [letters] `{ $attribute }` can't be `{ $value }`, so it is ignored. It takes letters, such as `a` or `AB`.
         [whole] `{ $attribute }` can't be `{ $value }`, so it is ignored. It takes a whole number from { $least } to { $most }.
         [place] `{ $attribute }` can't be `{ $value }`, so it is ignored. It takes a whole number from 1, or letters, where `A` is 1.
@@ -4319,6 +4325,18 @@ coords-overridden-now = `x` and `y` give every coordinate of this `<{ $component
 # $reference is the reference as written, such as `$mi`.
 chart-value-from-input =
     `{ $reference }` is read from what a reader enters: while that isn't a number, it has no place on this chart.
+
+# $minimum and $maximum are attribute names, such as `yMin` and `yMax`; they
+# stay in English.
+chart-bounds-crossed =
+    `{ $minimum }` must be less than `{ $maximum }`, so both are ignored.
+
+chart-value-past-bound =
+    A value here lies past a bound of this chart's axes, or could, and isn't drawn while it does.
+
+# $attribute is an attribute name, such as `yMax`; it stays in English.
+chart-bound-may-hide =
+    A reader can set `{ $attribute }` so that a value lies past it. The value isn't drawn then.
 
 graph-bounds-may-cross =
     { $axes ->

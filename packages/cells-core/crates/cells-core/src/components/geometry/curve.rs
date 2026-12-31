@@ -393,7 +393,7 @@ fn point_number(
             ];
             let code = "cells-bad-attribute-value";
             if literal {
-                ctx.error_at_attribute_of(node, NAME, code, &message, &args);
+                ctx.error_at_attribute_of(node, Some(NAME), code, &message, &args);
             } else {
                 ctx.warn_at_attribute_of(node, Some(NAME), code, &message, &args);
             }

@@ -112,7 +112,7 @@ spec! {
                   <number name="w">0.3</number><chart name="d" type="bar" barWidth="$w"><shortDescription>d</shortDescription>4</chart>
                   <text name="t">$a.barWidth $a.aspectRatio [$a.title]|$b.barWidth $b.aspectRatio [$b.title]|$d.barWidth</text>"#;
         expect { "t.value" = "0.5 2 [Sales]|0.8 1.5 []|0.3" }
-        diagnostics ["doenet-w0143"]
+        diagnostics ["cells-bad-attribute-value", "doenet-w0143"]
     }
 
     // Its size and width as a graph's, its short description, and the
@@ -169,7 +169,7 @@ spec! {
                  "s.xMin" = 0, "s.xMax" = 4, "s.yMin" = 0, "s.yMax" = 10,
                  "w.xMin" = -5, "w.xMax" = 15, "x.yMin" = 40, "x.yMax" = 100,
                  "r.xMin" = 0, "r.xMax" = 4, "l.yMax" = 10, "u.value" = "[＿][＿]" }
-        diagnostics []
+        diagnostics ["cells-chart-value-past-bound"]
     }
 
     // A series a repeat makes gives its `x` as one written does (#2960).

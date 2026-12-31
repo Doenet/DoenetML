@@ -470,7 +470,9 @@ pub(crate) fn threshold_checks(
             ];
             let code = "cells-bad-attribute-value";
             match (node, literal) {
-                (Some(node), true) => ctx.error_at_attribute_of(node, name, code, &message, &args),
+                (Some(node), true) => {
+                    ctx.error_at_attribute_of(node, Some(name), code, &message, &args)
+                }
                 (Some(node), false) => {
                     ctx.warn_at_attribute_of(node, Some(name), code, &message, &args)
                 }

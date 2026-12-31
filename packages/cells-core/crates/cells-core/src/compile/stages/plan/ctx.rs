@@ -2131,6 +2131,92 @@ impl<'a> PlanCtx<'_, 'a> {
         self.elem().node
     }
 
+    /// Where a diagnostic about the element goes, beside those about what
+    /// it holds ([`Self::piece_written`]); none for one written nowhere.
+    pub(crate) fn place_written(&self) -> Option<NodeId> {
+        Some(self.node()).filter(|&n| n != NodeId::NONE)
+    }
+
+    /// What each child of the element child `p`, a chart's `<series>`,
+    /// gives as a value, as the DoenetML shows it: a piece of text, a
+    /// `<number>` or a `<math>` of text alone, or a reference to one or to
+    /// a slider. None where `p` is written nowhere, or is made from
+    /// another (#5581).
+    pub(crate) fn values_written_in(
+        &self,
+        p: RefId,
+    ) -> Option<Vec<crate::components::values::chart_diagnostics::ChartValue>> {
+        use crate::components::values::chart_diagnostics::{ChartValue, Given};
+        use crate::dast::NodeKind;
+        let rd = &self.p.rd;
+        let d = rd.dast;
+        let (t, e) = rd.static_target(&self.p.ar, self.t, p)?;
+        let row = rd.referent_row(t, e);
+        let node = row.node;
+        if node == NodeId::NONE || d.copy_kind(node).is_some() {
+            return None;
+        }
+        // The text of a number or a math that is its text alone.
+        let plain = |n: NodeId| {
+            let changed = [
+                "hide",
+                "extend",
+                "copy",
+                "copyWithState",
+                "format",
+                "splitSymbols",
+                "functionSymbols",
+                "parseScientificNotation",
+            ];
+            (matches!(d.str(n), "number" | "integer" | "math")
+                && changed.iter().all(|a| d.attr_peek(n, a).is_none()))
+            .then(|| {
+                (d.children(n).iter())
+                    .map(|&c| (d.kind(c) == NodeKind::Text).then(|| d.str(c)))
+                    .collect::<Option<String>>()
+            })
+            .flatten()
+            .map(|text| Given::Text(text.trim().to_string()))
+        };
+        let mut out = Vec::new();
+        for &c in d.children(node) {
+            let given = match d.kind(c) {
+                NodeKind::Text => {
+                    out.extend(
+                        crate::components::values::list::split_pieces(d.str(c))
+                            .into_iter()
+                            .map(|text| ChartValue {
+                                node: None,
+                                given: Given::Text(text),
+                            }),
+                    );
+                    continue;
+                }
+                NodeKind::Element if d.str(c) == "label" => continue,
+                NodeKind::Other => continue,
+                NodeKind::Element => plain(c),
+                NodeKind::Macro => {
+                    self.p
+                        .plain_reference(t, row.name_scope, c)
+                        .and_then(|(ty, n)| {
+                            let written = |name: &str| {
+                                d.attr_peek(n, name)
+                                    .map(|a| rd.attr_text(a).unwrap_or_else(|| "$".into()))
+                            };
+                            crate::components::inputs::slider::values_taken(ty, written)
+                                .map(Given::Reader)
+                                .or_else(|| plain(n))
+                        })
+                }
+            };
+            out.push(ChartValue {
+                node: Some(c),
+                given: given.unwrap_or(Given::Unknown),
+            });
+        }
+        Some(out)
+    }
+
     /// The function macro written with no parentheses (`$$s`) that the
     /// element, an `<evaluate>`, stands for, as written; None for any
     /// other (#5118).
@@ -9165,7 +9251,7 @@ impl<'a> PlanCtx<'_, 'a> {
     pub(crate) fn error_at_attribute_of(
         &mut self,
         node: NodeId,
-        attr: &str,
+        attr: Option<&str>,
         code: &'static str,
         message: &str,
         args: &[(&'static str, String)],
@@ -9173,7 +9259,7 @@ impl<'a> PlanCtx<'_, 'a> {
         let mut d = Diagnostic::warning(code, Some(node), message.into());
         d.kind = crate::diagnostics::Kind::Error;
         d.args = crate::diagnostics::texts(args.to_vec());
-        d.attribute = Some(attr.to_string());
+        d.attribute = attr.map(str::to_string);
         self.p.ar.report(d);
     }
 

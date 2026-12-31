@@ -959,6 +959,9 @@ export type MessageKey =
     | "point-blank-coordinate"
     | "coords-overridden-now"
     | "chart-value-from-input"
+    | "chart-bounds-crossed"
+    | "chart-value-past-bound"
+    | "chart-bound-may-hide"
     | "graph-bounds-may-cross"
     | "anchor-may-be-no-point"
     | "constraint-may-have-no-object"
@@ -2053,6 +2056,9 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "point-blank-coordinate",
     "coords-overridden-now",
     "chart-value-from-input",
+    "chart-bounds-crossed",
+    "chart-value-past-bound",
+    "chart-bound-may-hide",
     "graph-bounds-may-cross",
     "anchor-may-be-no-point",
     "constraint-may-have-no-object",

@@ -557,7 +557,7 @@ fn bad_variable(
     match at {
         Some(node) => ctx.error_at_attribute_of(
             node,
-            attr,
+            Some(attr),
             error.code(),
             &error.to_string(),
             &[("value", text)],

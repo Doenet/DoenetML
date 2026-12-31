@@ -2395,11 +2395,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0144 at "<chart type=\"bar\"><shortDescription>S</shortDescription><title>$ti</title><math>4</math> <math>x</math></chart>"'
             - 'after the load: unexpected warning doenet-w0144 at "<chart type=\"bar\"><shortDescription>T</shortDescription><math>4</math> <math displayDigits=\"$n\">y</math></chart>"'
             - 'after the load: unexpected warning doenet-w0144 at "<chart type=\"bar\"><shortDescription>U</shortDescription><series styleNumber=\"$n\"><label>$ti</label><math>4</math> <math>z</math></series></chart>"'
-    cells:
-        ref: "#5250, #5180"
-        reason: "no warning, and no info at load where a reader could cause it"
-        fails:
-            - 'after the load: no warning at "<math>z</math>"'
 ```
 
 ```yaml case
@@ -7213,16 +7208,6 @@ expect:
         - { level: warning, marks: markers, quotes: [markers, bar, line], code: doenet-w0217 }
         - { level: warning, marks: yMin="0", quotes: [yMin, pie, bar, line, scatter, box, histogram], code: doenet-w0217 }
         - { level: warning, marks: bins="4", quotes: [bins, pie, histogram], code: doenet-w0217 }
-expectedFailures:
-    cells:
-        ref: "#5089"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "yMin=\"2\""'
-            - 'after the load: no warning at "bins=\"3\""'
-            - 'after the load: no warning at "markers"'
-            - 'after the load: no warning at "yMin=\"0\""'
-            - 'after the load: no warning at "bins=\"4\""'
 ```
 
 ```yaml case

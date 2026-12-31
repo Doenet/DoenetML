@@ -4045,7 +4045,9 @@ mod tests {
         // is empty, not a blank (VALUES-1.7).
         // `placed_lines` and `placed_entries`: a matrix's rows and columns
         // are placed through a group, a select or a conditional (#5381).
-        const PLAN_CTX_METHODS: usize = 400;
+        // `values_written_in`, and `place_written`: what a chart
+        // says of the values it does not draw, at each (#5581, #5585).
+        const PLAN_CTX_METHODS: usize = 402;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

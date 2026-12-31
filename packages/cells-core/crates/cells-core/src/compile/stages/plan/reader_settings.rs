@@ -288,6 +288,22 @@ impl Planning<'_> {
             .is_some_and(|values| values.iter().all(|v| takes(&v.to_string())))
     }
 
+    /// The type and node of the element reference `m`, one name alone,
+    /// names.
+    pub(super) fn plain_reference(
+        &self,
+        t: TemplateId,
+        scope: ElemId,
+        m: NodeId,
+    ) -> Option<(ComponentType, NodeId)> {
+        let d = self.rd.dast;
+        let &[name] = d.macro_path(m) else {
+            return None;
+        };
+        (self.named_element(t, scope, name, m))
+            .filter(|&(_, n)| n != NodeId::NONE && !d.macro_has_index(m))
+    }
+
     /// The type and node of what `name`, the start of reference `m`, names.
     fn named_element(
         &self,
