@@ -1118,7 +1118,14 @@ impl<'a> Outlining<'a> {
             .copied()
             .filter(|&c| d.kind(c) == NodeKind::Element)
             .collect();
-        self.add_evaluations_in(t, within, e);
+        // A module's are read from its parent, where they are written,
+        // not among the names it holds (ADR 0117, #5761).
+        let row = &self.outlined(t).elems[e.index()];
+        let scope = match row.component_type.plays(Role::Module) {
+            true => row.name_scope,
+            false => e,
+        };
+        self.add_evaluations_in(t, within, scope);
     }
 
     /// Builds the evaluations among nodes `within`, an attribute's, and the

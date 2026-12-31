@@ -288,7 +288,17 @@ impl<'a> Planning<'a> {
                                     .attr_text(a)
                                     .is_some_and(|f| f.trim().eq_ignore_ascii_case("latex"))
                             });
-                        let site = &sites[child_site];
+                        // A module attribute that is its content is read
+                        // where it is written, from the module's parent
+                        // (ADR 0117, #5761): an expression's references too.
+                        let mut site = sites[child_site].clone();
+                        if let Some(&first) = children.nodes.first()
+                            && let Some((_, a)) = self.rd.module_attr(&self.ar, site.t, site.e)
+                            && d.attr_children(a).contains(&first)
+                        {
+                            site.scope = self.rd.module_attr_scope(&self.ar, site.t, site.e);
+                        }
+                        let site = &site;
                         let source = match self.plan_choice_value(
                             site.t,
                             site.e,
