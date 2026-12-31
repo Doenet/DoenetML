@@ -811,8 +811,8 @@ pub(crate) fn split_pieces(text: &str) -> Vec<String> {
         let mut any = false;
         for c in text.chars() {
             match c {
-                '(' | '[' | '{' if balanced => depth += 1,
-                ')' | ']' | '}' if balanced => depth -= 1,
+                '(' | '[' | '{' | '⟨' if balanced => depth += 1,
+                ')' | ']' | '}' | '⟩' if balanced => depth -= 1,
                 _ => {}
             }
             if depth <= 0 && sep(c) {

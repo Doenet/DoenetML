@@ -96,3 +96,52 @@ fn beside_a_plain_math_input_it_suggests_a_list_input() {
         cells_core::components::ComponentType::Boolean
     );
 }
+
+/// With `matchPartial` what is said follows from the credit the award can
+/// earn: a warning, an info where another award or a part joined by `or`
+/// can give it all, nothing under `not` or with `!=`.
+#[test]
+fn with_match_partial_it_follows_from_the_credit() {
+    use DiagnosticKind::{Info, Warning};
+    let answer = |awards: &str| format!(r#"<mathInput name="i"/><answer>{awards}</answer>"#);
+    let first = "<award><when matchPartial>$i = <list>1 2</list></when></award>";
+    for (awards, kind) in [
+        (first.to_string(), Some(Warning)),
+        (
+            format!("{first}<award><when>$i = 7</when></award>"),
+            Some(Info),
+        ),
+        (
+            format!(r#"{first}<award credit="0.5"><when>$i = 7</when></award>"#),
+            Some(Warning),
+        ),
+        (
+            "<award><when matchPartial>$i = <list>1 2</list> or $i = 7</when></award>".to_string(),
+            Some(Info),
+        ),
+        (
+            "<award><when matchPartial>$i = <list>1 2</list> and $i = 1</when></award>".to_string(),
+            Some(Warning),
+        ),
+        (
+            "<award><when matchPartial>not ($i = <list>1 2</list>)</when></award>".to_string(),
+            None,
+        ),
+        (
+            "<award><when matchPartial>$i != <list>1 2</list></when></award>".to_string(),
+            None,
+        ),
+    ] {
+        let expected: Vec<_> = (kind.iter())
+            .map(|&kind| (kind, "cells-list-part-of-the-credit"))
+            .collect();
+        assert_eq!(said(&answer(&awards)), expected, "{awards}");
+    }
+}
+
+/// A sequence whose length a reader enters may hold one value.
+#[test]
+fn a_sequence_of_a_length_a_reader_enters_is_an_info() {
+    let src = r#"<mathInput name="i"/><mathInput name="n" prefill="2"/><setup><sequence name="s" length="$n"/></setup><p><boolean>$i = $s</boolean></p>"#;
+    assert_eq!(said(src), [(DiagnosticKind::Info, "cells-list-may-be-one")]);
+}
