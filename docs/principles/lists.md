@@ -8338,14 +8338,13 @@ expectedFailures:
             - 'no warning at "<list>1 6</list>"'
             - 'no warning at "<list>1 7</list>"'
     cells:
-        ref: "#3311, #5719"
-        reason: "no warning, and no info, at the list; `or` gives 1, not the credit of the best part"
+        ref: "#3311"
+        reason: "no warning, and no info, at the list"
         fails:
             - 'no warning at "<list>1 2</list>"'
             - 'no info at "<list>1 3</list>"'
             - 'no warning at "<list>1 6</list>"'
             - 'no warning at "<list>1 7</list>"'
-            - 'after step 5 (submit): p shows'
 ```
 
 ```yaml case

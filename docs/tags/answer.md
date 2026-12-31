@@ -3347,17 +3347,6 @@ steps:
     - { do: typeMath, name: l, value: "1, 6", expect: {} }
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "1 0.5 0.5 0" }] } }
     - { do: submit, name: d, expect: { showsOf: [{ name: p, shows: "1 0.5 0.5 1" }] } }
-expectedFailures:
-    cells:
-        ref: "#5719"
-        reason: "`or` gives 1 as soon as a part earns some credit, not the credit of the best part"
-        fails:
-            - 'after step 2 (submit): p shows'
-            - 'after step 3 (submit): p shows'
-            - 'after step 5 (submit): p shows'
-            - 'after step 6 (submit): p shows'
-            - 'after step 8 (submit): p shows'
-            - 'after step 9 (submit): p shows'
 ```
 
 ```yaml case
@@ -3374,13 +3363,6 @@ steps:
     - { do: typeMath, name: i, value: "3", expect: {} }
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "0.75 0" }] } }
     - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "0.75 0.25" }] } }
-expectedFailures:
-    cells:
-        ref: "#5719"
-        reason: "`or` gives 1 as soon as a part earns some credit, not the credit of the best part"
-        fails:
-            - 'after step 3 (submit): p shows'
-            - 'after step 4 (submit): p shows'
 ```
 
 ```yaml case

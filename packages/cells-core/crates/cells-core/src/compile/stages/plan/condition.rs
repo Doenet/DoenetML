@@ -859,11 +859,12 @@ impl<'a> Planning<'a> {
                         ports,
                     )));
                 }
-                // A blank operand is not true (VALUES-1.3).
+                // A blank operand is not true (VALUES-1.3). With
+                // `matchPartial`, an `or` is its best operand (#5719).
                 let op = if and { OpSpec::Min } else { OpSpec::Max };
                 let mut joined: Option<Port> = None;
                 for p in ports {
-                    let p = wiring.hidden(Source::computed(OpSpec::Truthy, vec![p]));
+                    let p = operand_held(wiring, c.compare.partial, p);
                     joined = Some(match joined {
                         None => p,
                         Some(lhs) => wiring.hidden(Source::computed(op, vec![lhs, p])),
@@ -1806,6 +1807,15 @@ struct Operand {
     numeric: Option<Source>,
 }
 
+/// Operand `p` of a connective: whether it holds, a blank not (VALUES-1.3);
+/// where conditions earn `partial` credit, how far it does.
+fn operand_held(wiring: &mut ElemWiring, partial: bool, p: Port) -> Port {
+    wiring.hidden(match partial {
+        true => Source::computed_k(OpSpec::NanTo, p, 0.0),
+        false => Source::computed(OpSpec::Truthy, vec![p]),
+    })
+}
+
 impl<'t> CondParser<'t> {
     /// What reference `p` reads, where the templates tell, and its node.
     fn kind_of(&self, p: RefId) -> Option<RefKind> {
@@ -2002,8 +2012,16 @@ impl<'t> CondParser<'t> {
             lhs = match folded {
                 Some(port) => port,
                 None => {
-                    let a = wiring.hidden(Source::computed(OpSpec::Truthy, vec![lhs]));
-                    let b = wiring.hidden(Source::computed(OpSpec::Truthy, vec![rhs]));
+                    // An operand that earns only part of its credit does
+                    // not hold.
+                    let partial = self.compare.partial;
+                    let mut held = |p| {
+                        wiring.hidden(match partial {
+                            true => Source::computed_k(OpSpec::Eq, p, 1.0),
+                            false => Source::computed(OpSpec::Truthy, vec![p]),
+                        })
+                    };
+                    let (a, b) = (held(lhs), held(rhs));
                     let same = wiring.hidden(Source::computed(OpSpec::Eq, vec![a, b]));
                     wiring.hidden(Source::computed(OpSpec::Not, vec![same]))
                 }
@@ -2083,13 +2101,14 @@ impl<'t> CondParser<'t> {
                 return Ok(lhs);
             }
             // A blank operand is not true (VALUES-1.3): `＿ or true` is
-            // true, `＿ and true` false.
+            // true, `＿ and true` false. With `matchPartial`, an `or` is
+            // its best operand (#5719), and an `and` doesn't come here.
             if !joined {
-                lhs = wiring.hidden(Source::computed(OpSpec::Truthy, vec![lhs]));
+                lhs = operand_held(wiring, self.compare.partial, lhs);
                 joined = true;
             }
             let rhs = next(self, cp, wiring)?;
-            let rhs = wiring.hidden(Source::computed(OpSpec::Truthy, vec![rhs]));
+            let rhs = operand_held(wiring, self.compare.partial, rhs);
             lhs = wiring.hidden(Source::computed(op, vec![lhs, rhs]));
         }
     }

@@ -799,7 +799,7 @@ impl Outlining<'_> {
                 _ => false,
             };
         let needs_input = (!content.is_empty() && !lone_when)
-            || forms.iter().any(|f| f.when.is_none())
+            || awards.iter().any(|&a| !self.is_condition(t, a))
             || (forms.is_empty() && self.rd().hand_graded(el)?)
             // Only awards boxed for how they are made: the answer still has
             // the input planning gives an answer with nothing to check.
@@ -1255,7 +1255,9 @@ impl Outlining<'_> {
             if d.kind(n) != NodeKind::Macro {
                 continue;
             }
-            let p = Reader::new(self.dast, &self.settled).plan_ref(&mut self.ar, t, scope, n)?;
+            let rd = Reader::new(self.dast, &self.settled);
+            let p = rd.plan_ref(&mut self.ar, t, scope, n)?;
+            let p = rd.through_groups_of_one(&mut self.ar, t, p)?;
             let at = moved.get(&n).copied().unwrap_or(n);
             if let Some((key, _)) = self.rd().input_named(&self.ar, t, p) {
                 if let Some(&name) = self.settled.marked_names.get(&n) {
@@ -1325,6 +1327,11 @@ impl Outlining<'_> {
                 let p =
                     Reader::new(self.dast, &self.settled).plan_ref(&mut self.ar, t, scope, m)?;
                 self.settled.when_refs.insert((t, scope, m), p);
+                let p = Reader::new(self.dast, &self.settled).through_groups_of_one(
+                    &mut self.ar,
+                    t,
+                    p,
+                )?;
                 // An input in an iteration of a `<repeat>` in the answer:
                 // that iteration's response (ANSWERS-1.2).
                 if let Some((tb, x)) = self.rd().iteration_input(&self.ar, t, e, p) {
@@ -1568,7 +1575,7 @@ impl Outlining<'_> {
     /// Whether answer `e`, written as `el`, holds nothing an input of its
     /// own would be compared with, and no input: awards, each a condition
     /// (`<when>`), or one `<when>` that is all its content (#3667).
-    fn conditions_alone(&self, t: TemplateId, e: ElemId, el: NodeId) -> Result<bool> {
+    fn conditions_alone(&mut self, t: TemplateId, e: ElemId, el: NodeId) -> Result<bool> {
         if self.dast.attr(el, "response").is_some() || self.rd().hand_graded(el)? {
             return Ok(false);
         }
@@ -1584,7 +1591,7 @@ impl Outlining<'_> {
             } else if node != NodeId::NONE
                 && ty.plays(Role::Award)
                 && !self.made_by_reference(node)
-                && (self.rd().award_form(&self.ar, t, k)).is_ok_and(|f| f.when.is_some())
+                && self.is_condition(t, k)
             {
                 awards += 1;
             } else if self.rd().inputs_in_cases(t, k) == Some(true) {
@@ -1596,6 +1603,18 @@ impl Outlining<'_> {
         let content = self.rd().answer_content(t, e, el);
         let no_more = |&n: &NodeId| self.rd().is_blank(n) || whens.contains(&n);
         Ok(content.iter().all(no_more) && (awards == 0) == (whens.len() == 1) && whens.len() <= 1)
+    }
+
+    /// Whether award `a` is a condition: a `<when>`, its own or a group's
+    /// that is all its content names (#5091).
+    fn is_condition(&mut self, t: TemplateId, a: ElemId) -> bool {
+        let rd = Reader::new(self.dast, &self.settled);
+        rd.award_form(&self.ar, t, a).is_ok_and(|form| {
+            form.when.is_some()
+                || rd
+                    .content_group_when(&mut self.ar, t, a, &form.nodes)
+                    .is_some()
+        })
     }
 
     /// Make a response of answer `e` for `one`, unless it has one already.

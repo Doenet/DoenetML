@@ -733,7 +733,8 @@ impl<'a> Planning<'a> {
                                             let ty = self.rd.referent_row(rt, x).component_type;
                                             ty.plays(Role::When) || ty.plays(Role::BooleanValue)
                                         });
-                                (boolean && !value) || self.group_shown_when(t, p).is_some()
+                                (boolean && !value)
+                                    || self.rd.group_shown_when(&self.ar, t, p).is_some()
                             }
                             Err(_) => false,
                         }
@@ -741,8 +742,11 @@ impl<'a> Planning<'a> {
                     _ => false,
                 };
                 // Or a copy of a group showing a `<when>` (#3667).
-                let condition =
-                    condition || self.content_group_when(t, form.e, &form.nodes).is_some();
+                let condition = condition
+                    || self
+                        .rd
+                        .content_group_when(&mut self.ar, t, form.e, &form.nodes)
+                        .is_some();
                 if !condition {
                     self.warn_several_inputs(form.el, inputs.len(), false);
                     never.push(form.e);
@@ -780,11 +784,17 @@ impl<'a> Planning<'a> {
                     let row = self.rd.owned_row(t, e, k);
                     row.written() == NodeId::NONE && row.component_type.plays(Role::ImplicitInput)
                 }));
-        // An award comparing an expression needs a response to compare.
+        // An award comparing an expression needs a response to compare; one
+        // naming a group of a `<when>` is a condition (#5091).
+        let compared = |f: &AwardForm| {
+            f.when.is_none()
+                && self
+                    .rd
+                    .content_group_when(&mut self.ar, t, f.e, &f.nodes)
+                    .is_none()
+        };
         let needs_input = !several
-            && (nothing_beside_input
-                || !text_nodes.is_empty()
-                || forms.iter().any(|f| f.when.is_none()));
+            && (nothing_beside_input || !text_nodes.is_empty() || forms.iter().any(compared));
 
         let ports = answer::Props::PORTS;
         let mut wiring = ElemWiring::of(self.rd.own_row(t, e).component_type);
@@ -1134,54 +1144,6 @@ impl<'a> Planning<'a> {
                 [("text", text.trim().to_string())].into(),
             );
         }
-    }
-
-    /// The `<when>` group `p` names shows (`<group name="g"><when>…</when>
-    /// </group>`, #3667), in the template the reference is planned in.
-    fn group_shown_when(&self, t: TemplateId, p: RefId) -> Option<ElemId> {
-        let plan = &self.ar.refs[p.index()];
-        if plan.prop.is_some() || !plan.entries.is_empty() {
-            return None;
-        }
-        let (rt, x) = self.rd.static_target(&self.ar, t, p)?;
-        if rt != t {
-            return None;
-        }
-        let row = self.rd.referent_row(rt, x);
-        if !row.component_type.plays(Role::Group) || row.node == NodeId::NONE {
-            return None;
-        }
-        let w_el = self.rd.named_group_shown_when(row.node)?;
-        self.rd
-            .elem_children(rt, x)
-            .into_iter()
-            .find(|&k| self.rd.referent_row(rt, k).node == w_el)
-    }
-
-    /// Award content `nodes` (of award `a`) that is one reference to a
-    /// group showing a `<when>`: that when ([`Self::group_shown_when`]).
-    fn content_group_when(&mut self, t: TemplateId, a: ElemId, nodes: &[NodeId]) -> Option<ElemId> {
-        let d = self.rd.dast;
-        let kept: Vec<NodeId> = nodes
-            .iter()
-            .copied()
-            .filter(|&n| !self.rd.is_blank(n))
-            .collect();
-        let [m] = kept[..] else {
-            return None;
-        };
-        let scope = self.rd.own_row(t, a).name_scope;
-        let p = match d.kind(m) {
-            NodeKind::Macro => self.rd.plan_ref(&mut self.ar, t, scope, m).ok()?,
-            // A copy of a group (`<group copy="$h"/>`): the group it copies.
-            NodeKind::Element if d.str(m) == "group" && d.attr_peek(m, "copy").is_some() => {
-                let a_el = d.attr_peek(m, "copy")?;
-                let mac = self.rd.single_macro(a_el)?;
-                self.rd.plan_ref(&mut self.ar, t, scope, mac).ok()?
-            }
-            _ => return None,
-        };
-        self.group_shown_when(t, p)
     }
 
     /// The first reference in award `award` (written in answer `answer`)
@@ -3946,8 +3908,12 @@ impl<'a> Planning<'a> {
                 wiring.hidden(Source::constant(0.0))
             }
             // One reference to a group showing a `<when>`: that when is
-            // the condition (answer.when-condition, #3667).
-            None if several && let Some(w) = self.content_group_when(t, form.e, &form.nodes) => {
+            // the condition (answer.when-condition, #3667), whatever
+            // inputs the answer has (#5091).
+            None if let Some(w) =
+                self.rd
+                    .content_group_when(&mut self.ar, t, form.e, &form.nodes) =>
+            {
                 // A copy of the group, in the award, holds a clone of
                 // that when, which the award plans as its own.
                 let cloned = self.rd.elem_children(t, form.e).into_iter().find_map(|g| {
@@ -4292,6 +4258,7 @@ impl<'a> Planning<'a> {
                 NodeKind::Macro if self.rd.response_as_list(n) => {}
                 NodeKind::Macro => {
                     let p = self.rd.plan_ref(&mut self.ar, t, form.e, n)?;
+                    let p = self.rd.through_groups_of_one(&mut self.ar, t, p)?;
                     let named = self.rd.input_named(&self.ar, t, p);
                     // An input no when reads by a reference, as one a
                     // `<math extend>` in a when reads (#3679), is a response
@@ -4358,6 +4325,7 @@ impl<'a> Planning<'a> {
                     if self.ar.refs[p.index()].names_nothing() {
                         continue;
                     }
+                    let p = self.rd.through_groups_of_one(&mut self.ar, t, p)?;
                     let named = self.rd.input_named(&self.ar, t, p);
                     let input =
                         named.is_some_and(|(key, _)| responses.iter().any(|(k, _)| *k == key));
@@ -4498,6 +4466,8 @@ impl<'a> Planning<'a> {
             Some(c) => {
                 let nodes = d.attr_children(c);
                 let v = (self.rd).plan_value(&mut self.ar, t, a, "credit", nodes, None)?;
+                // A text is the number it spells, else no credit (#5739).
+                let v = self.rd.number_of_text_ref(&self.ar, t, v);
                 if let Some(&at) = els.iter().find(|&&el| d.attr_peek(el, "credit").is_some()) {
                     self.rd.warn_credit_of_blank(&mut self.ar, t, at, &v);
                     crate::compile::diagnostics::credit_out_of_range(&mut self.ar, d, at);
