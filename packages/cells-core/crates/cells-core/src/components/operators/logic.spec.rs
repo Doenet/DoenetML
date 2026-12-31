@@ -69,9 +69,12 @@ spec! {
         expect { "c.value" = 1, "b.value" = 1 }
     }
 
-    case "a piece that is no boolean is refused" {
-        doenet r#"<and name="a">true x</and>"#;
-        diagnostics["cells-unsupported"]
+    // A word is not true or false: an error at the tag, and not true
+    // (VALUES-1.4, #5734).
+    case "a piece that is no boolean is not true, with an error" {
+        doenet r#"<and name="a">true x</and><or name="o">x true</or>"#;
+        diagnostics["doenet-w0203", "doenet-w0203"]
+        expect { "a.value" = 0, "o.value" = 1 }
     }
 
     // Its value as the word it shows, as a `<boolean>`'s `text`.
