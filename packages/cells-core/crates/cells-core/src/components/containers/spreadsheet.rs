@@ -8,6 +8,7 @@
 //! typed there.
 
 use crate::compile::api::*;
+use crate::compile::ir::{Arg, Flow, Sel};
 use crate::components::ComponentType;
 use crate::components::define::*;
 use crate::document::{ActionView, CompIdx};
@@ -344,38 +345,64 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let unit = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(ctx.intern("px")))));
         Wire::computed(super::section::join_with(2, Sep::Empty), vec![px, unit])
     };
-    // A list written as numbers, read back as the list of them; one
-    // written with a reference is the renderer's alone.
+    // A list written as numbers and references to them, read back as the
+    // list of them.
     let mut hidden = |name: &str| -> Result<Wire> {
         if !ctx.reads_prop(name) {
             return Ok(Wire::absent());
         }
-        let referenced = ctx
-            .written_attr_nodes(name)
-            .is_some_and(|nodes| !nodes.is_empty());
-        let text = match ctx.written_attr_text(name) {
-            Some(text) => text,
-            None if referenced && !crate::compile::name_in_path(name) => return Ok(Wire::absent()),
-            None if referenced => {
-                return Err(crate::Error::Unsupported(format!(
-                    "<spreadsheet {name}> written with a reference, read back"
-                )));
+        let apart = |c: char| c.is_whitespace() || c == ',';
+        let nodes = ctx.written_attr_nodes(name).unwrap_or_default();
+        let mut entries = Vec::new();
+        for (i, &n) in nodes.iter().enumerate() {
+            let Some(text) = ctx.written_text(&[n]) else {
+                // An entry by itself, not a part of one (`$n+1`).
+                let bounded = |at: Option<usize>, end: bool| {
+                    at.and_then(|at| nodes.get(at)).is_none_or(|&m| {
+                        ctx.written_text(&[m]).is_some_and(|t| {
+                            if end {
+                                t.ends_with(apart)
+                            } else {
+                                t.starts_with(apart)
+                            }
+                        })
+                    })
+                };
+                let whole = bounded(i.checked_sub(1), true) && bounded(Some(i + 1), false);
+                let v = ctx.scalar_of(&[n])?;
+                let number = match &v {
+                    Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) => matches!(
+                        ctx.ref_kind(*p),
+                        Some(ValueKind::Number | ValueKind::Math | ValueKind::Text)
+                    ),
+                    _ => false,
+                };
+                if !(whole && number) {
+                    // The page draws it from what is written, so only what
+                    // names it can't have it.
+                    if !crate::compile::name_in_path(name) {
+                        return Ok(Wire::absent());
+                    }
+                    return Err(crate::Error::Unsupported(format!(
+                        "<spreadsheet {name}> written with a reference that isn't one number, read back"
+                    )));
+                }
+                // Never a text's id read as a number.
+                entries.push(ctx.number_of_text(v));
+                continue;
+            };
+            for t in text.split(apart).filter(|t| !t.is_empty()) {
+                match t.parse::<f64>() {
+                    Ok(v) => entries.push(Source::constant(v)),
+                    Err(_) => return Ok(Wire::absent()),
+                }
             }
-            None => String::new(),
-        };
-        let numbers: Option<Vec<f64>> = text
-            .split(|c: char| c.is_whitespace() || c == ',')
-            .filter(|t| !t.is_empty())
-            .map(|t| t.parse::<f64>().ok())
-            .collect();
-        let Some(numbers) = numbers else {
-            return Ok(Wire::absent());
-        };
+        }
         let mut args = Vec::new();
-        for v in numbers {
+        for v in entries {
             // No expression: the entry is the number.
             args.push(wiring.hidden(Source::constant(NO_VALUE)));
-            args.push(wiring.hidden(Source::constant(v)));
+            args.push(wiring.hidden(v));
         }
         Ok(Wire::computed(OpSpec::Sym(SymKind::ListOfMath), args))
     };

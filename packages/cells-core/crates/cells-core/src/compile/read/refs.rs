@@ -432,6 +432,21 @@ impl<'a> SourceReader<'a> {
         last.map(|e| (self.template_up(t, plan.hops), e))
     }
 
+    /// What a copy or an extend by reference `p` is made from, whole: as
+    /// [`Self::static_target`] names it, or in an iteration (`$r[1].c`).
+    pub(in crate::compile) fn made_from(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<(TemplateId, ElemId)> {
+        self.static_target(ar, t, p).or_else(|| {
+            (ar.refs[p.index()].entries.is_empty())
+                .then(|| self.target_in_iterations(ar, t, p))
+                .flatten()
+        })
+    }
+
     /// The element reference `p` of template `t` names, through elements
     /// and the iterations of repeats (`$r[$i].P`): in the template of the
     /// innermost's body. Its entries are not followed.

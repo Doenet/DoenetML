@@ -177,3 +177,19 @@ fn a_step_is_boxed_as_its_cascades_box_all_reads() {
     set(&mut doc, "b", "value", 1.0);
     assert_eq!(text(&doc, "p"), "true true false");
 }
+
+/// A group made from one in an iteration was refused in a `<text>`
+/// (REFERENCES-1.3, #5386).
+#[test]
+fn a_text_holds_a_group_made_from_one_in_an_iteration() {
+    let doc = load(
+        r#"<repeat name="r" for="1 2" valueName="v"><group name="g"><math>$v</math></group>
+        <group name="h"><math>$v</math><math>3</math></group></repeat>
+        <text name="a">a <group copy="$r[1].g"/> b</text><text name="b"><group extend="$r[2].g"/></text>
+        <text name="c"><group copy="$r[1].h"/></text>"#,
+    )
+    .unwrap();
+    for (name, says) in [("a", "a 1 b"), ("b", "2"), ("c", "13")] {
+        assert_eq!(text(&doc, name), says, "{name}");
+    }
+}

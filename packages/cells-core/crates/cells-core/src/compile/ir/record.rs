@@ -769,8 +769,18 @@ impl Record {
         // (`Arenas::written_at`); an element among them, or a member, a
         // path cannot rewrite, so the copy takes none and its planning
         // says so.
-        let members = self.children.groups.iter().any(|g| !g.is_empty());
-        self.children.groups.clear();
+        // A `<choice>`'s own record is rewritten as this one is (#5386);
+        // another member may name a component, which no path reaches.
+        let mut members = false;
+        for m in self.children.groups.iter_mut().flatten() {
+            members |= !m.component_type.plays(Role::Choice) || !m.cases.is_empty() || {
+                let lost = m.record.rebase(rw);
+                lost.content || lost.members
+            };
+        }
+        if members {
+            self.children.groups.clear();
+        }
         let keeps = match &mut self.children.content {
             Content::Absent => true,
             Content::Math(nodes) => rw.no_elements(nodes),

@@ -3591,7 +3591,7 @@ impl<'a> Planning<'a> {
         while let Some(&(t, e)) = out.last()
             && let Some(p) = self.rd.referent_row(t, e).extend
             && self.ar.refs[p.index()].prop.is_none()
-            && let Some((t, e)) = self.rd.static_target(&self.ar, t, p)
+            && let Some((t, e)) = self.rd.made_from(&self.ar, t, p)
             && crate::components::is_choice_input(self.rd.referent_row(t, e).component_type)
             && !out.contains(&(t, e))
         {

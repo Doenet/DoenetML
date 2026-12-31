@@ -842,6 +842,24 @@ impl<'a> PlanCtx<'_, 'a> {
                     }
                     Some(k) => match self.elem_text(k, wiring, &show, false)? {
                         Some(source) => source,
+                        // A group made from one in an iteration, which
+                        // holds nothing here: what a reference to it reads
+                        // (#5386).
+                        None if self.p.rd.own_row(self.t, k).extend.is_some() => {
+                            let p = self.p.ar.push_ref(RefPlan {
+                                then: None,
+                                hops: 0,
+                                steps: vec![Step::Elem(k)],
+                                prop: None,
+                                entries: Vec::new(),
+                                display: RefDisplay::Spelled("<group>".into()),
+                                node: n,
+                            });
+                            match self.through_groups_of_one(p) {
+                                q if q == p => return Ok(None),
+                                q => show(self, wiring, q),
+                            }
+                        }
                         None => return Ok(None),
                     },
                     None => return Ok(None),
@@ -9642,7 +9660,7 @@ impl<'a> PlanCtx<'_, 'a> {
     fn extend_node(&self) -> Option<NodeId> {
         let p = self.elem().extend?;
         let rd = &self.p.rd;
-        let (rt, re) = rd.static_target(&self.p.ar, self.t, p)?;
+        let (rt, re) = rd.made_from(&self.p.ar, self.t, p)?;
         Some(rd.referent_row(rt, re).node).filter(|&n| n != NodeId::NONE)
     }
 
@@ -9662,7 +9680,7 @@ impl<'a> PlanCtx<'_, 'a> {
         let rd = &self.p.rd;
         let (mut t, mut p) = (self.t, self.elem().extend?);
         for _ in 0..32 {
-            let (rt, re) = rd.static_target(&self.p.ar, t, p)?;
+            let (rt, re) = rd.made_from(&self.p.ar, t, p)?;
             let row = rd.referent_row(rt, re);
             if row.node != NodeId::NONE
                 && let Some(a) = rd.dast.attr_peek(row.node, name)

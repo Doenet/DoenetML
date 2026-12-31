@@ -1708,17 +1708,6 @@ expect:
         - { level: error, marks: '<mathInput/>', quotes: ["`<choice>`"] }
         - { level: error, marks: '<textInput/>', quotes: ["`<choice>`"] }
         - { level: error, marks: '<group copy="$r[1].g"/>', quotes: ["`<text>`"] }
-expectedFailures:
-    cells:
-        ref: "#5340, #5386"
-        reason: "another error, at the whole tag, which a copy with no input in it has too"
-        fails:
-            - 'after the load: no error at "<mathInput/>"'
-            - 'after the load: no error at "<textInput/>"'
-            - 'after the load: no error at "<group copy=\"$r[1].g\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<choiceInput copy=\"$r[1].c\"><choice><mathInput/></choice></choiceInput>"'
-            - 'after the load: unexpected error cells-unsupported at "<choiceInput copy=\"$c2\"><choice><textInput/></choice></choiceInput>"'
-            - 'after the load: unexpected error cells-unsupported at "<text><group copy=\"$r[1].g\"/></text>"'
 ```
 
 ```yaml case

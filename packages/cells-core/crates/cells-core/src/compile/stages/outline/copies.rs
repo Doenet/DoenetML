@@ -703,7 +703,11 @@ impl Outlining<'_> {
             if let Some((it, y, n)) = self.value_by_index(t, e, p) {
                 return self.copy_value_by_index(t, e, p, (it, y), n);
             }
-            return Ok(());
+            // A choice input by an index written holds clones of its
+            // source's choices, as one of any other does (#5386).
+            if !self.choice_input_copy(self.outlined(t).elems[e.index()].node) {
+                return Ok(());
+            }
         }
         // A referent that is itself a copy has its clones first; one that
         // is a box has none to clone.

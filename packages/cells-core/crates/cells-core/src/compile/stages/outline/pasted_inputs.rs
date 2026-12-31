@@ -225,10 +225,27 @@ impl Outlining<'_> {
         }
         let scope = self.outlined(t).elems[e.index()].name_scope;
         self.ar.whole_select = true;
-        let of = self.whole_target(t, scope, m);
+        let of = (self.whole_target(t, scope, m)).or_else(|| self.made_in_iteration(t, scope, m));
         self.ar.whole_select = false;
         let (rt, r) = of.filter(|&at| at != (t, e))?;
         self.input_held(rt, r, item, depth + 1)
+    }
+
+    /// The element of an iteration reference `m` names whole (`$r[1].g`).
+    fn made_in_iteration(
+        &mut self,
+        t: TemplateId,
+        scope: ElemId,
+        m: NodeId,
+    ) -> Option<(TemplateId, ElemId)> {
+        let n = self.ar.refs.len();
+        let of = Reader::new(self.dast, &self.settled)
+            .plan_ref_naming(&mut self.ar, t, scope, m)
+            .ok()
+            .filter(|p| self.ar.refs[p.index()].prop.is_none())
+            .and_then(|p| self.rd().made_from(&self.ar, t, p));
+        self.ar.truncate_refs(n);
+        of
     }
 
     /// The tag of an input written in element `e` of template `t`, or pasted
