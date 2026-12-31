@@ -665,6 +665,24 @@ impl Document {
         };
         let alive = scopes(built);
         let comps = &self.built.components;
+        // The iterations of the repeats of a type that forgets them, whose
+        // scope names no element of the source (`_addedChildren`, #5798).
+        let forgetting: crate::fx::HashSet<ScopeId> = (self.built.structure.repeats.iter())
+            .filter(|r| comps.component_type[r.comp.index()].forgets_dropped_iterations())
+            .flat_map(|r| r.iter_scopes.iter().copied())
+            .collect();
+        let in_forgetting = |session: &Session, mut s: ScopeId| {
+            for _ in 0..64 {
+                if forgetting.contains(&s) {
+                    return true;
+                }
+                if s == ScopeId::NONE || s == ScopeId::DOCUMENT {
+                    return false;
+                }
+                s = session.scopes[s].0;
+            }
+            false
+        };
         #[allow(clippy::iter_over_hash_type, reason = "each forgets its own scope")]
         for scope in scopes(&self.built) {
             if alive.contains(&scope) || scope == ScopeId::NONE {
@@ -675,7 +693,8 @@ impl Document {
                 .dast_node
                 .iter()
                 .zip(&comps.component_type)
-                .any(|(&n, ty)| n == node && ty.forgets_dropped_iterations());
+                .any(|(&n, ty)| n == node && ty.forgets_dropped_iterations())
+                || in_forgetting(session, scope);
             if forgets {
                 session.forget(scope);
                 Arc::make_mut(&mut session.withheld).retain(|&(s, ..), _| s != scope);

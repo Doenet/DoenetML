@@ -206,14 +206,6 @@ steps:
     - { do: reload, expect: { showsOf: [{ name: ps, shows: "(1,2), (6,7)" }] } }
     - { do: click, name: add, expect: { renders: { "s.g/point[3]": { coords: [3, 4] } } } }
     - { do: reload, expect: { renders: { "s.g/point[2]": { coords: [6, 7] }, "s.g/point[3]": { coords: [3, 4] } } } }
-expectedFailures:
-    cells:
-        ref: "#5798"
-        reason: "it comes back where it was dragged"
-        fails:
-            - 'after step 8 (click): renders s.g/point[3]: coords is [0,1], expected [3,4]'
-            - 'after step 11 (click): renders s.g/point[3]: coords is [0,1], expected [3,4]'
-            - 'after step 12 (reload): renders s.g/point[3]: coords is [0,1], expected [3,4]'
 ```
 
 ```yaml case
