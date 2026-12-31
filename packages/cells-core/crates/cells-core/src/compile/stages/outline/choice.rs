@@ -2364,11 +2364,10 @@ impl Outlining<'_> {
             if seed && row.component_type != self.outlined(xs).elems[x.index()].component_type {
                 continue;
             }
-            // An extend written there has no state of its own to be seeded:
-            // it goes on being what it names, in the iteration
+            // An extend of a neighbour in the iteration has no state of its
+            // own to be seeded: it goes on being that one, which has
             // (`<boolean extend="$bi"/>` in an award's `<when>`).
-            if seed && row.node != NodeId::NONE && self.dast.attr_peek(row.node, "extend").is_some()
-            {
+            if seed && self.extends_a_neighbour(ys, y) {
                 continue;
             }
             let link = self.ar.push_ref(plan);
@@ -2386,6 +2385,29 @@ impl Outlining<'_> {
             self.work.clones.linked.insert((ys, y), (xs, x));
             crate::compile::read::record_read(&mut self.work.reads, ys, y, link);
         }
+    }
+
+    /// Whether element `y` of body `ys` is written as an `extend` of
+    /// another element of that body, named alone.
+    fn extends_a_neighbour(&mut self, ys: TemplateId, y: ElemId) -> bool {
+        let row = &self.outlined(ys).elems[y.index()];
+        let (node, scope) = (row.node, row.name_scope);
+        if node == NodeId::NONE || self.dast.copy_kind(node) != Some(CopyKind::Extend) {
+            return false;
+        }
+        let Some(a) = self.dast.attr_peek(node, "extend") else {
+            return false;
+        };
+        let &[m] = self.dast.attr_children(a) else {
+            return false;
+        };
+        self.dast.kind(m) == NodeKind::Macro
+            && self.dast.macro_path(m).len() == 1
+            && Reader::new(self.dast, &self.settled)
+                .plan_ref(&mut self.ar, ys, scope, m)
+                .ok()
+                .and_then(|p| self.rd().static_target(&self.ar, ys, p))
+                .is_some_and(|(t, _)| t == ys)
     }
 
     /// Each `$ref` child of body `ys`, shown again from body `xs`, which
