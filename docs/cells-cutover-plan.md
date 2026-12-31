@@ -357,7 +357,8 @@ doesn't undo what was published ([Rolling back](#rolling-back)).
    `packages/doenetml` and becomes `@doenet/doenetml`, with its version changed
    from `0.9.0-alpha1` to the group's, and its `description`, which npm shows,
    no longer that of a prototype. Point the paths PR 7 changed in the root
-   `package.json`, `publish.yml`, `validate-tag-versions.mjs`, `setup.py` and
+   `package.json`, `publish.yml`, `validate-tag-versions.mjs`, `setup.py` (and
+   the `files` entry beside it, in the Python package's `package.json`) and
    `transform-package-json.test.mjs` back at `packages/doenetml`; otherwise the
    release builds the legacy package. Do the same for the wireit dependencies of
    what now uses the new package, and for `docs-nextra`'s fonts path. Leave
