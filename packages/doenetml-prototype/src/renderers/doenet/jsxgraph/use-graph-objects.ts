@@ -304,35 +304,45 @@ function oncePerEvent(send: () => unknown) {
 
 /** Send the core `actionName` (`pointClicked`, `lineClicked`, …) when one
  * of `objects`, an element's own, is clicked (#3346): what waits on a click
- * of the element (`triggerWhenObjectsClicked`) acts. */
+ * of the element (`triggerWhenObjectsClicked`) acts. Returned is what adds
+ * more of the element's objects, whose press with one of the first is one. */
 export function sendClicked(
     objects: JSG.GeometryElement[],
     send: (actionName: string) => unknown,
     actionName: string,
 ) {
     const once = oncePerEvent(() => send(actionName));
-    for (const o of objects) {
-        onClick(o, once);
-    }
+    const add = (more: JSG.GeometryElement[]) => {
+        for (const o of more) {
+            onClick(o, once);
+        }
+    };
+    add(objects);
+    return add;
 }
 
 /** Send the core `actionName` (`pointFocused`, …) when one of `objects`,
  * an element's own, is pressed, or focused by a key (JSXGraph's `hit`), as
  * `DoenetViewer` does (#5903): what waits on its focus
  * (`triggerWhenObjectsFocused`) acts. The focus a press itself gives the
- * drawing is that press's. */
+ * drawing is that press's. Returned is what adds more objects, as
+ * `sendClicked`'s. */
 export function sendFocused(
     objects: JSG.GeometryElement[],
     send: (actionName: string) => unknown,
     actionName: string,
 ) {
     const once = oncePerEvent(() => send(actionName));
-    for (const o of objects) {
-        o.on("down", once);
-        o.on("hit", (e: unknown) => {
-            if (!isBoardPressed()) {
-                once(e);
-            }
-        });
-    }
+    const add = (more: JSG.GeometryElement[]) => {
+        for (const o of more) {
+            o.on("down", once);
+            o.on("hit", (e: unknown) => {
+                if (!isBoardPressed()) {
+                    once(e);
+                }
+            });
+        }
+    };
+    add(objects);
+    return add;
 }

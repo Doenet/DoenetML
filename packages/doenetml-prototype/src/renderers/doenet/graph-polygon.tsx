@@ -123,8 +123,18 @@ function Shape({
             borders.forEach((border, i) =>
                 onDrag(border, vertices, resync, moveAll, i),
             );
-            // A vertex's drag once it may be dragged, as DoenetViewer
-            // attaches it (a vertex not dragged has no hit target).
+            const addClicked = sendClicked(
+                [polygon],
+                send,
+                `${vertexType}Clicked`,
+            );
+            const addFocused = sendFocused(
+                [polygon],
+                send,
+                `${vertexType}Focused`,
+            );
+            // A vertex's handlers once it may be dragged, as DoenetViewer
+            // attaches them (a vertex not dragged has no hit target).
             let vertexHandlers = false;
             const attachVertexHandlers = () => {
                 if (vertexHandlers) return;
@@ -132,10 +142,10 @@ function Shape({
                 vertices.forEach((v, i) => {
                     onDrag(v, [v], resync, ([p]) => move({ [i]: p }));
                 });
+                addClicked(vertices);
+                addFocused(vertices);
             };
             const objects = [polygon, ...vertices];
-            sendClicked(objects, send, `${vertexType}Clicked`);
-            sendFocused(objects, send, `${vertexType}Focused`);
             return { objects, polygon, vertices, attachVertexHandlers };
         },
         update: ({ polygon, vertices, attachVertexHandlers }, props) => {
