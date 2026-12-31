@@ -15,4 +15,5 @@ a limit that is no number is read as not written: cells 35 · essential 0 · con
 avoidScientificNotation writes a large and a small number out: cells 18 · essential 0 · constant 18 · instrs 0 · components 4
 an independent variable that is an expression is read as not written: cells 17 · essential 0 · constant 17 · instrs 0 · components 4
 a value of its solution takes its displayDigits: cells 27 · essential 0 · constant 27 · instrs 0 · components 7
+an index into a solution names nothing: cells 22 · essential 0 · constant 22 · instrs 0 · components 8
 a blank input gives a blank solution: cells 63 · essential 21 · constant 20 · instrs 22 · components 10

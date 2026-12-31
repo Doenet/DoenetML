@@ -8247,8 +8247,8 @@ impl<'a> SourceReader<'a> {
                                     }
                                 };
                                 // A scalar has no entries (NAMES-1.3): one
-                                // number, boolean or text, or one coordinate
-                                // of a point (`$P.x`). An index into one names
+                                // number, boolean, text or function, or one
+                                // coordinate of a point (`$P.x`). An index into one names
                                 // nothing in any state, an error at load
                                 // (DIAGNOSTICS-2.7, #4547).
                                 // The words an element writes are entries, one each.
@@ -8279,7 +8279,9 @@ impl<'a> SourceReader<'a> {
                                                 Some(PropSel::Parts { .. })
                                             ))
                                         || (component_type.holds_a_set()
-                                            && component_type.default_sel() == Some(one)));
+                                            && component_type.default_sel() == Some(one))
+                                        // One function (#5537).
+                                        || component_type.prop_is_a_function(name));
                                 // How many indices its value takes: a
                                 // matrix's two (a row, then an entry), a list
                                 // of points' two (a point, then a coordinate), a

@@ -2264,6 +2264,12 @@ impl ComponentType {
         )
     }
 
+    /// Whether its property `name` is one function, which has no entries: an
+    /// index into it names nothing (odeSystem.solution, #5537).
+    pub fn prop_is_a_function(self, name: &str) -> bool {
+        self == ComponentType::OdeSystem && self.canonical_prop(name) == "numericalSolution"
+    }
+
     /// Whether it draws in a style's colors (INHERITANCE-1.5): a graphical
     /// object, or a button. Its default style is 1, and style 0, the
     /// page's text, which draws no graphics, is read on it as not written.

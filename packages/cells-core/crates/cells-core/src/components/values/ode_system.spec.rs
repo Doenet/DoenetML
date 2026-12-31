@@ -272,6 +272,16 @@ spec! {
         expect { "s.value" = "2.7183 2.7183" }
     }
 
+    // One solution is one function, with no entries (DIAGNOSTICS-2.7,
+    // NAMES-1.3, #5537).
+    case "an index into a solution names nothing" {
+        doenet r#"<odeSystem name="ode" initialConditions="1"><rightHandSide>x</rightHandSide></odeSystem>
+                  <text name="s">$ode.numericalSolution[2]</text><text name="t">$ode.numericalSolutions[1][2]</text>
+                  <text name="u">$$ode.numericalSolutions[1](1)</text>"#;
+        diagnostics["cells-no-entry", "cells-path-too-deep"]
+        expect { "u.value" = "2.72" }
+    }
+
     // Blank while what it is computed from is (VALUES-2.3, #5590): a blank
     // right-hand side away from the start, a blank initial condition or
     // start everywhere; a blank maxIterations is read as not written.

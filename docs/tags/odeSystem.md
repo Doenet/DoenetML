@@ -542,12 +542,6 @@ expectedFailures:
             - "after the load: q shows"
             - 'after the load: no error at "$ode.numericalSolution[2]"'
             - 'after the load: unexpected warning doenet-w0100 at "$ode.numericalSolution[2]"'
-    cells:
-        ref: "#5537"
-        reason: "the index is a blank with no diagnostic"
-        fails:
-            - "after the load: q shows"
-            - 'after the load: no error at "$ode.numericalSolution[2]"'
 ```
 
 ### odeSystem.limits: `chunkSize`, `tolerance` and `maxIterations` say how far it is solved
