@@ -911,8 +911,8 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "3 3 3 3 3" }] }
 expectedFailures:
     cells:
-        ref: "#5342, #5346"
-        reason: "a number a point outside a graph reads is an error, and a text is read as a wrong number"
+        ref: "#5346"
+        reason: "a number a point outside a graph reads is an error"
         fails:
             - 'after the load: p shows'
             - 'after the load: unexpected error doenet-e0070 at "to=\"$j\""'

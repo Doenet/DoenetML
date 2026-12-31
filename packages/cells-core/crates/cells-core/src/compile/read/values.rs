@@ -357,7 +357,8 @@ impl<'a> SourceReader<'a> {
                 ValueKind::Point
             });
         }
-        let Typed::Is(ty) = self.ref_type(ar, t, p) else {
+        let rt = self.ref_type(ar, t, p);
+        let Typed::Is(ty) = rt else {
             return None;
         };
         if plan.then.is_some() {
@@ -383,6 +384,15 @@ impl<'a> SourceReader<'a> {
                 // A point's `xs` is a list of its coordinates (#2989).
                 Some(PropSel::Parts { list: true, .. }) => return Some(ValueKind::List),
                 Some(PropSel::Parts { .. }) => return Some(ValueKind::Point),
+                // A group of one text stands for the text (LISTS-2.4),
+                // read as a number as the text is (#5342).
+                None if of.plays(crate::components::Role::Group)
+                    && matches!(ty, PropType::Is(_))
+                    && ty.value_kind() == Some(ValueKind::Text)
+                    && plan.prop.is_none() =>
+                {
+                    return Some(ValueKind::Text);
+                }
                 // An object with no value of its own to a reference (a
                 // vector, which its reader reads by its displacement).
                 None => return None,

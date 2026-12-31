@@ -567,6 +567,26 @@ impl<'a, 'c> Constants<'a, 'c> {
                     [x] if self.edge(u, x) != Verdict::Missing => self.math_value(x),
                     _ => Range::Top,
                 },
+                // A constant text is the number it writes, as math reads
+                // it (VALUES-1.4, #5342): a parameter may read one.
+                GraphOp::Spec(OpSpec::Sym(SymKind::TextAsNumber { latex: false, .. })) => {
+                    match op.inputs()[..] {
+                        [x] => match self.read(u, x).as_point() {
+                            Some(v)
+                                if v >= 0.0
+                                    && v.fract() == 0.0
+                                    && (v as usize) < self.c.dast.strings.len() =>
+                            {
+                                let id = crate::dast::StrId::from_value(v);
+                                let text = self.c.dast.strings.get(id).trim();
+                                crate::compile::ir::expr::number_as_math(text)
+                                    .map_or(Range::Top, Range::point)
+                            }
+                            _ => Range::Top,
+                        },
+                        _ => Range::Top,
+                    }
+                }
                 GraphOp::Spec(spec) => {
                     let rs: Vec<Range> = op.inputs().iter().map(|&v| self.read(u, v)).collect();
                     apply(spec, &rs, 0)

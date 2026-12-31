@@ -687,6 +687,26 @@ pub(super) fn plan_draws_with(
         .into_iter()
         .map(|s| ctx.as_number(&mut wiring, s))
         .collect();
+    // A parameter read from a text is the number it writes, never the
+    // text's own cell (VALUES-1.4, #5342).
+    let params: Vec<Source> = params
+        .into_iter()
+        .map(|s| match s {
+            Source::Flow(Flow::Alias(Arg::Ref(p, _)))
+                if ctx.ref_kind(p) == Some(ValueKind::Text) =>
+            {
+                let text = wiring.hidden(s);
+                Source::computed(
+                    OpSpec::Sym(crate::program::SymKind::TextAsNumber {
+                        nan: false,
+                        latex: false,
+                    }),
+                    vec![text],
+                )
+            }
+            s => s,
+        })
+        .collect();
     let inputs: Vec<Port> = params
         .into_iter()
         .chain(excludes)

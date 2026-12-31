@@ -653,13 +653,6 @@ expectedFailures:
             - 'after the load: no error at "$v.numItems"'
             - 'after the load: unexpected warning doenet-w0104 at "$w.numItems"'
             - 'after the load: unexpected warning doenet-w0104 at "$v.numItems"'
-    cells:
-        ref: "#5693"
-        reason: "it is 1"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "$w.numItems"'
-            - 'after the load: no error at "$v.numItems"'
 ```
 
 ## Reported moments

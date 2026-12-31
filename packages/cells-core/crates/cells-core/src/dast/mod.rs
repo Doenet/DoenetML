@@ -1186,7 +1186,11 @@ impl Dast {
                 && (v < 0.0 || v.fract() != 0.0)
             {
                 let whole = crate::program::js_round(v).max(0.0) + 0.0;
+                let was = self.str_id(text);
                 self.str_[text.index()] = self.intern_late(&whole.to_string());
+                // As written, for what it is quoted as, and for a sampler
+                // of `1.4`, which still has entries (#5693).
+                self.rare_mut().settled.push((text, was));
             }
         }
     }
@@ -1287,8 +1291,14 @@ impl Dast {
         }
     }
 
+    /// The text of text node `n` as written, before loading settled or
+    /// rounded it.
+    pub(crate) fn written_text(&self, n: NodeId) -> &str {
+        self.strings.get(self.written_id(n))
+    }
+
     /// The text node `n` as written, where loading settled it
-    /// ([`Dast::settle_conditions`]).
+    /// ([`Dast::settle_conditions`]) or rounded it ([`Dast::round_counts`]).
     fn written_id(&self, n: NodeId) -> StrId {
         let settled = self.rare.iter().flat_map(|r| &r.settled);
         (settled.copied().find(|&(m, _)| m == n)).map_or_else(|| self.str_id(n), |(_, was)| was)

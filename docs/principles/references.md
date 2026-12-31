@@ -1226,14 +1226,6 @@ expect:
 steps:
     - { do: typeMath, name: mi, value: "5", expect: { showsOf: [{ name: p, shows: "5 5 5|3 3 3|2 2 2|true true" }, { name: shown, shows: "[5]" }] } }
     - { do: typeText, name: ti, value: "4", expect: { showsOf: [{ name: p, shows: "5 5 5|3 3 3|4 4 4|true true" }, { name: shown, shows: "[5]" }] } }
-expectedFailures:
-    cells:
-        ref: "#5342"
-        reason: "a number made from the text input's group is a wrong number"
-        fails:
-            - 'after the load: p shows'
-            - 'after step 1 (typeMath): p shows'
-            - 'after step 2 (typeText): p shows'
 ```
 
 ```yaml case

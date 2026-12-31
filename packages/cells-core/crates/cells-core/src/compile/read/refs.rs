@@ -691,6 +691,23 @@ impl<'a> SourceReader<'a> {
         }
     }
 
+    /// Whether sampler `e` of template `t` writes no `numSamples`, or
+    /// writes it as `1`: one written `1.4` draws one value, rounded, and
+    /// still has entries (sampleRandomNumbers.num-samples, #5693).
+    fn samples_one_as_written(&self, t: TemplateId, e: ElemId) -> bool {
+        let el = &self.outlined(t).elems[e.index()];
+        if el.node == NodeId::NONE {
+            return true;
+        }
+        let Some(a) = self.dast.attr(el.node, "numSamples") else {
+            return true;
+        };
+        match self.dast.attr_children(a) {
+            &[n] if self.dast.kind(n) == NodeKind::Text => self.dast.written_text(n).trim() == "1",
+            _ => false,
+        }
+    }
+
     /// Whether element `e` of template `t` is a selection that picks one
     /// (CHOICES-1.8): a `select…` tag written with no `numToSelect`, or
     /// with `numToSelect="1"`. Which it is comes from what is written.
@@ -7912,12 +7929,17 @@ impl<'a> SourceReader<'a> {
                                 // A selection that picks one is no collection
                                 // and has no count (CHOICES-1.8); a copy or an
                                 // extend of one is as its source (#5392).
+                                // So is a sampler of one value, which stands
+                                // for that number (#5693).
                                 let uncounted = own == "numItems"
-                                    && self.selects_one(cur_t, e)
-                                    && (!matches!(
-                                        component_type.default_sel(),
-                                        Some(PropSel::At(PropAt::List))
-                                    ) || self.makes_one_value(ar, cur_t, e, 0));
+                                    && (self.selects_one(cur_t, e)
+                                        && (!matches!(
+                                            component_type.default_sel(),
+                                            Some(PropSel::At(PropAt::List))
+                                        ) || self.makes_one_value(ar, cur_t, e, 0))
+                                        || component_type.tag().starts_with("sample")
+                                            && self.samples_one_as_written(cur_t, e)
+                                            && self.makes_one_value(ar, cur_t, e, 0));
                                 // The text, LaTeX and math of a selection's
                                 // number are that one number's: none where it
                                 // picks several, or picks no number (#5224).
