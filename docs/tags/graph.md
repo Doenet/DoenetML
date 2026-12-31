@@ -6901,17 +6901,6 @@ doenetML: <graph name="g" renderer="prefigure"><text anchor="(a,2)">T</text><tex
 expect:
     renders:
         g: { kind: prefigure, draws: [{ text: shown }] }
-expectedFailures:
-    js:
-        ref: "#5644"
-        reason: "it is drawn, the coordinate read as 0"
-        fails:
-            - 'after the load: renders g: draws: 2 drawn (text, text), expected 1'
-    cells:
-        ref: "#5644"
-        reason: "it is drawn, the coordinate read as 0"
-        fails:
-            - 'after the load: renders g: draws: 2 drawn (text, text), expected 1'
 ```
 
 ```yaml case
