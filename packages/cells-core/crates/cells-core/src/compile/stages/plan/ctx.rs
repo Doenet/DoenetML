@@ -10519,14 +10519,26 @@ impl<'a> PlanCtx<'_, 'a> {
             .strip_prefix(['(', '['])
             .and_then(|s| s.strip_suffix([')', ']']))?;
         let (lo, hi) = inner.split_once(',')?;
-        // Most ends with a word are infinite, or a number still.
-        let letters = inner
-            .split(|c: char| !c.is_alphabetic())
-            .any(|w| !matches!(w.to_ascii_lowercase().as_str(), "" | "infinity" | "pi"));
-        if !letters || hi.contains(',') {
+        if hi.contains(',') {
             return None;
         }
-        let ends = [lo, hi].map(|x| self.text_math_as(x.trim(), crate::sym::ParseOpts::default()));
+        // An infinite end as the domain itself reads one (`-inf`). Any other
+        // with a word may be a number still (`pi`), as its value tells.
+        let ends = [lo, hi].map(|x| (x.trim(), crate::compile::read::infinite_end_written(x)));
+        let letters = |(x, infinite): (&str, Option<f64>)| {
+            infinite.is_none() && x.contains(char::is_alphabetic)
+        };
+        if !ends.into_iter().any(letters) {
+            return None;
+        }
+        let ends = ends.map(|(x, infinite)| {
+            let x = match infinite {
+                Some(end) if end < 0.0 => "-infinity",
+                Some(_) => "infinity",
+                None => x,
+            };
+            self.text_math_as(x, crate::sym::ParseOpts::default())
+        });
         Some((ends, closed))
     }
 

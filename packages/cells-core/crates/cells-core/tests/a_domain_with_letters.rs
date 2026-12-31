@@ -76,3 +76,57 @@ fn an_extend_has_the_domain_of_its_source() {
     .unwrap();
     assert!(!doc.diagnostics().is_empty());
 }
+
+/// Every way the domain itself reads an infinite end is one here too, alone
+/// or beside a letter.
+#[test]
+fn an_infinite_end_is_no_letter() {
+    for inf in ["inf", "Inf", "infinity", "Infinity", "oo", "\u{221e}"] {
+        assert_eq!(
+            cases(
+                "",
+                &format!(
+                    r#"<function domain="(-{inf},0]">x</function><function domain="(0,+{inf})">7</function>"#
+                )
+            ),
+            [r"x & \text{if } x \le 0", r"7 & \text{if } x > 0"],
+            "{inf}"
+        );
+        assert_eq!(
+            cases(
+                "",
+                &format!(
+                    r#"<function domain="(-{inf},a]">x</function><function domain="(b,{inf})">7</function>"#
+                )
+            ),
+            [r"x & \text{if } x \le a", r"7 & \text{if } x > b"],
+            "{inf}"
+        );
+    }
+}
+
+/// So are the words that are numbers; a letter is one end's alone.
+#[test]
+fn a_word_that_is_a_number_is_one() {
+    for (end, shown) in [("pi", "3.14"), ("e", "2.72"), ("2pi", "6.28")] {
+        assert_eq!(
+            cases("", &format!(r#"<function domain="[0,{end})">x</function>"#)),
+            [format!(r"x & \text{{if }} 0 \le x < {shown}")],
+            "{end}"
+        );
+    }
+}
+
+/// LaTeX is not how a domain is written, a piece's or any function's: an
+/// error at it.
+#[test]
+fn an_end_in_latex_is_no_domain() {
+    for source in [
+        r#"<function domain="[0,\infty)">x</function>"#,
+        r#"<piecewiseFunction><function domain="[0,\infty)">x</function></piecewiseFunction>"#,
+    ] {
+        let doc = load(source).unwrap();
+        let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+        assert_eq!(codes, ["cells-bad-math"], "{source}");
+    }
+}
